@@ -9,8 +9,10 @@
 // wasi-libc and the C++ library in it. On Debian and Ubuntu that is
 // `apt install clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32
 // libc++-18-dev-wasm32 libc++abi-18-dev-wasm32` with WASI_SYSROOT=/usr, and
-// anywhere else wasi-sdk's own sysroot. The first build compiles all of Jolt,
-// which takes a minute or so on every core. Later ones reuse the library.
+// anywhere else wasi-sdk's own sysroot. Debian adds -18 to the names of the
+// programs, and docs/INSTALL.md says how to give them their plain ones. The first
+// build compiles all of Jolt, which takes a minute or so on every core. Later ones
+// reuse the library.
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
@@ -126,6 +128,10 @@ const recipe = () => {
     for (const name of readdirSync(dir).sort()) {
       hash.update(name).update(readFileSync(path.join(dir, name)))
     }
+  }
+  // The C++ library is copied beside Jolt, and this file says how it is all compiled.
+  for (const file of [...cxxLibraries, fileURLToPath(import.meta.url)]) {
+    hash.update(readFileSync(file))
   }
   return hash.digest("hex")
 }

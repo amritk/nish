@@ -25,6 +25,10 @@ apt install clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32 \
 export WASI_SYSROOT=/usr
 ```
 
+These install `clang-18`, `clang++-18` and `wasm-ld-18`, and the build runs them
+by their plain names. [Installing Nish](../../docs/INSTALL.md#ubuntu--debian) has
+the few lines that add those to your `PATH`.
+
 Elsewhere, set `WASI_SYSROOT` to the sysroot that comes with
 [wasi-sdk](https://github.com/WebAssembly/wasi-sdk). The first build compiles
 all of Jolt, which takes a minute or so on every core. Later builds reuse it.
@@ -66,7 +70,8 @@ Nish program can hold:
   `joltCentre` writes into an array the page lends it, and takes the array's
   length.
 - **Answer failure with a value.** Printing is dropped in a page, and `abort`
-  ends the call.
+  ends the call. Refuse what the library would abort on: `joltWorld` answers
+  `false` for a world larger than the memory it has for one.
 
 ### 2. Build the library for wasm
 
@@ -83,9 +88,11 @@ puts the objects in one archive. These flags are the ones to keep:
 A page has one thread, and a C++ library built for one leaves out `std::mutex`,
 `std::shared_mutex` and `std::thread`. A library that names them does not
 compile, even when it can run without them. The headers in
-[`one-thread/`](one-thread) fill that in: a lock is a flag, and starting a thread
-traps. Copy them, and tell your library to use no threads: `jolt.c` gives Jolt's
-job system none, so it runs each job where it would have waited for it.
+[`one-thread/`](one-thread) fill that in: a lock is a flag, and code that starts
+a thread does not compile. Copy them, with `shared-mutex` renamed to the
+`shared_mutex` that C++ calls it, as `writeOneThread` does. Then look for your
+library's own way to use no threads. Jolt starts none when it is built for wasm:
+it runs each job where it would have waited for it.
 
 Copy `libc++.a` and `libc++abi.a` from the sysroot beside your archive.
 `nish.link` names files inside the package, and the sysroot is outside it.
@@ -126,7 +133,7 @@ part out.
 
 | | |
 | --- | --- |
-| `page.wasm` | 1,108,810 bytes, 397,081 gzipped |
+| `page.wasm` | 1,108,844 bytes, 397,105 gzipped |
 | one step, ball and boxes moving | 10.5 us |
 
 Measured on 2026-12-28 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @

@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { unpack } from "../../examples/jolt-page/fetch.mjs"
 
 /** The ball, then the sixteen boxes. */
@@ -19,14 +20,74 @@ const parsed = (text) => {
   }
 }
 
-/** Whether everything is on the floor: no centre lower than half a box, or higher than a ball on a box. */
-const settled = (places) =>
-  places.length === BODIES &&
-  places.every((place) => place.length === 3 && place.every(Number.isFinite)) &&
-  places.every(([, y]) => y > 0.4 && y < 1.6)
+/** Fewer steps than the ball takes to fall ten metres to the boxes, so it cannot be at rest yet. */
+const FALLING = 80
+
+/**
+ * Whether the scene ended as it must: every box flat on the floor within the
+ * square they were dropped in, the ball held up by them, and no two bodies in
+ * one another. The boxes are 1 wide and the ball as much across, so centres
+ * nearer than that overlap. A contact may sink by a few hundredths.
+ */
+const settled = ([ball, ...boxes]) =>
+  boxes.length === BODIES - 1 &&
+  [ball, ...boxes].every((place) => place.length === 3 && place.every(Number.isFinite)) &&
+  boxes.every(([x, y, z]) => Math.abs(y - 0.5) < 0.05 && Math.abs(x) < 2.5 && Math.abs(z) < 2.5) &&
+  ball[1] > 1.2 &&
+  ball[1] < 1.6 &&
+  [ball, ...boxes].every((a, i, all) =>
+    all.slice(i + 1).every((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.95)
+  )
+
+/** What jolt.h promises at its limits: an export of edges.ts, and what it holds to. */
+const EDGES = [
+  ["beforeAWorld", "a step before there is a world answers false"],
+  ["refusesACount", "a world for 0 or for too many is refused, and the one before it goes on"],
+  ["saysWhenFull", "a body that does not go into a full world answers JOLT_NO_BODY"],
+  ["saysWhenTooManyTouch", "a step with more contacts than the world was made for answers false"],
+  ["runsTheLargest", "the largest world runs with four thousand boxes on its floor, twice"],
+]
+
+/** Builds edges.ts against the library the example built, and gives back its exports, or why not. */
+const edgesPage = async (root, nish, out, env) => {
+  const ir = path.join(out, "edges.ir")
+  const wasm = path.join(out, "edges.wasm")
+  const run = (command, ...args) => spawnSync(command, args, { cwd: root, encoding: "utf8", env })
+  const dts = path.join(out, "edges.d.ts")
+  const compiled = run(
+    nish,
+    "tests/page-jolt/edges.ts",
+    "--target",
+    "wasm32",
+    "--emit-dts",
+    dts,
+    "-o",
+    `${ir}/`
+  )
+  if (compiled.status !== 0) {
+    return { failed: compiled }
+  }
+  const linked = run(
+    "bash",
+    "scripts/build.sh",
+    ...fs.readdirSync(ir).map((name) => path.join(ir, name)),
+    "runtime/runtime-wasm.c",
+    "-o",
+    wasm,
+    "--profile",
+    "wasm-host",
+    "--link-file",
+    path.join(root, "examples/jolt-page/build/page.link")
+  )
+  if (linked.status !== 0) {
+    return { failed: linked }
+  }
+  const { load } = await import(pathToFileURL(path.join(out, "edges.mjs")).href)
+  return { page: await load(fs.readFileSync(wasm)) }
+}
 
 /** Runs the checks. `out` is the section's build directory, which is empty. */
-export const runPageJoltChecks = ({ root, nish, out, env, check, shown }) => {
+export const runPageJoltChecks = async ({ root, nish, out, env, check, shown }) => {
   const example = path.join(root, "examples/jolt-page")
   // The first build compiles the whole of Jolt.
   const node = (script, ...args) =>
@@ -114,8 +175,25 @@ export const runPageJoltChecks = ({ root, nish, out, env, check, shown }) => {
   )
   const { places, rest } = parsed(first.stdout)
   check(
-    "page-jolt: every body lands on the floor, and the ball comes to rest",
-    settled(places) && rest !== undefined,
+    "page-jolt: the boxes land flat, and the ball comes to rest on top of them",
+    settled(places) && Number(rest) > FALLING,
     shown(first)
   )
+
+  // ---- the limits jolt.h states -------------------------------------------------
+  const { failed, page } = await edgesPage(root, nish, out, env)
+  check("page-jolt: a second page links the same library", failed === undefined, failed && shown(failed))
+  if (failed !== undefined) {
+    return
+  }
+  for (const [name, promise] of EDGES) {
+    let held = false
+    let why = "it answered false"
+    try {
+      held = page[name]()
+    } catch (error) {
+      why = String(error)
+    }
+    check(`page-jolt: ${promise}`, held === true || held === 1, why)
+  }
 }

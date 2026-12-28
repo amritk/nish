@@ -29,13 +29,22 @@ static void set_up(void) {
   JPH_ObjectLayerPairFilterTable_EnableCollision(engine.collides, STILL, MOVING);
   JPH_ObjectLayerPairFilterTable_EnableCollision(engine.collides, MOVING, MOVING);
   engine.meets = JPH_ObjectVsBroadPhaseLayerFilterTable_Create(engine.layers, LAYERS, engine.collides, LAYERS);
+  // Jolt takes 500 bytes of this for each contact a world is made for, whether or
+  // not it is used, and ends the page when they do not fit. JOLT_MOST of them do.
   engine.room = JPH_TempAllocatorImpl_Create(4 * 1024 * 1024);
-  // A page has one thread. Jolt runs its jobs where it would wait for them.
-  const JobSystemThreadPoolConfig one = {.numThreads = 0};
-  engine.jobs = JPH_JobSystemThreadPool_Create(&one);
+  // Built for wasm, Jolt starts no threads: it runs its jobs where it would wait for them.
+  engine.jobs = JPH_JobSystemThreadPool_Create(NULL);
+}
+
+/** Whether a world can be made for so many. joltc takes 0 to mean a large number of its own. */
+static bool fits(uint32_t count) {
+  return count > 0 && count <= JOLT_MOST;
 }
 
 bool joltWorld(uint32_t bodies, uint32_t pairs, uint32_t contacts) {
+  if (!fits(bodies) || !fits(pairs) || !fits(contacts)) {
+    return false;
+  }
   if (!engine.jobs) {
     set_up();
   }
@@ -49,7 +58,7 @@ bool joltWorld(uint32_t bodies, uint32_t pairs, uint32_t contacts) {
       .objectVsBroadPhaseLayerFilter = engine.meets,
   };
   world = JPH_PhysicsSystem_Create(&settings);
-  return world != NULL;
+  return true;
 }
 
 /** Puts a body in the world and lets go of its shape, which the body holds from then on. */
@@ -75,9 +84,9 @@ uint32_t joltBox(float size, float x, float y, float z) {
   return add((JPH_Shape *)JPH_BoxShape_Create(&half, JPH_DEFAULT_CONVEX_RADIUS), JPH_MotionType_Dynamic, x, y, z);
 }
 
-void joltFloor(float size) {
+uint32_t joltFloor(float size) {
   const JPH_Vec3 half = {size / 2, 1, size / 2};
-  add((JPH_Shape *)JPH_BoxShape_Create(&half, JPH_DEFAULT_CONVEX_RADIUS), JPH_MotionType_Static, 0, -1, 0);
+  return add((JPH_Shape *)JPH_BoxShape_Create(&half, JPH_DEFAULT_CONVEX_RADIUS), JPH_MotionType_Static, 0, -1, 0);
 }
 
 void joltOptimize(void) {

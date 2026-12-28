@@ -8092,7 +8092,7 @@ export const pageSizesSections = () => {
   }
 }
 
-export const pageJoltSections = () => {
+export const pageJoltSections = async () => {
   if (!picks("pageJolt")) {
     return
   }
@@ -8113,5 +8113,5 @@ export const pageJoltSections = () => {
   const out = path.join(buildDir, "page-jolt")
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+  await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
 }

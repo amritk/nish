@@ -344,6 +344,6 @@ await stdJsonRecoverSections()
 netHttp2TlsClockSections()
 tiersSections()
 pageCSections()
-pageJoltSections()
+await pageJoltSections()
 
 summarise()

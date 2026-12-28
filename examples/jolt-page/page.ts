@@ -2,6 +2,7 @@
 // `start` once and `step` once a frame, then reads where everything is from
 // `places`.
 import {
+  JOLT_NO_BODY,
   joltAwake,
   joltBall,
   joltBox,
@@ -34,23 +35,25 @@ const read = (): void => {
   }
 }
 
-/** Makes the world, or makes it again. False when Jolt could not. */
+/** Makes the world, or makes it again. False when not everything went in. */
 export const start = (): boolean => {
   if (!joltWorld(64, 1024, 1024)) {
     return false
   }
   // Four rows of four boxes fall on the floor, and the ball on them, near where
   // four corners meet, which is where it settles.
-  joltFloor(40)
+  let whole = joltFloor(40) !== JOLT_NO_BODY
   ids[0] = joltBall(0.5, 0.2, 10, 0.1)
+  whole = whole && ids[0] !== JOLT_NO_BODY
   for (let i = 0; i < 16; i++) {
     const across = toF32(i % 4) * 1.2 - 1.8
     const along = toF32(i / 4) * 1.2 - 1.8
     ids[i + 1] = joltBox(1, across, 2, along)
+    whole = whole && ids[i + 1] !== JOLT_NO_BODY
   }
   joltOptimize()
   read()
-  return true
+  return whole
 }
 
 /** Moves the world on by a sixtieth of a second. False when Jolt could not. */
