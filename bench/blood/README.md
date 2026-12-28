@@ -61,7 +61,9 @@ is wall clock for the whole process, peak RSS is `ru_maxrss` from
 `n` is Blood's own default. Each port does the same arithmetic in the same
 order as its Blood program. They differ in these places:
 
-- **`nbody.ts`** keeps the bodies as seven `f64[]` columns, not five structs.
+- **`nbody.ts`** keeps the same seven columns, but as `f64[]`, whose length is
+  not part of its type as it is in Blood's `[f64; 5]`. The port tests the lengths
+  once before the loop, and Nish then drops the loop's bounds checks.
 - **`spectral-norm.ts`** indexes with `i32`, where Blood uses a 64-bit integer.
   The matrix denominator is still worked out in 64 bits. The index type is what
   lets Nish prove every index in the hot loops and drop the bounds checks.
@@ -77,4 +79,62 @@ whole, as the arena version does. The table shows both.
 
 ## Results
 
-Not recorded yet.
+Nish and Blood take the same time on the four compute programs. Nish is ahead on
+binary-trees, and its binaries are about a tenth the size of Blood's.
+
+| Program | Column | Median ms | Range ms | Time / Nish | Range | Peak RSS KB | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| nbody | Nish | 227 | 224–229 | 1 | - | 1,944 | 26,872 |
+| nbody | Nish copy | 227 | 223–268 | 1.00 | 0.99–1.18 | 1,912 | 26,872 |
+| nbody | Blood | 225 | 225–232 | 1.00 | 0.98–1.03 | 1,984 | 165,592 |
+| nbody | C | 287 | 283–318 | 1.26 | 1.25–1.40 | 2,180 | 14,512 |
+| spectral-norm | Nish | 265 | 264–267 | 1 | - | 2,052 | 24,352 |
+| spectral-norm | Nish copy | 265 | 264–267 | 1.00 | 0.99–1.01 | 1,944 | 24,352 |
+| spectral-norm | Blood | 265 | 264–277 | 1.00 | 0.99–1.05 | 1,988 | 171,096 |
+| spectral-norm | C | 266 | 265–331 | 1.00 | 0.99–1.25 | 2,308 | 14,512 |
+| fannkuch-redux | Nish | 203 | 201–203 | 1 | - | 1,512 | 11,136 |
+| fannkuch-redux | Nish copy | 203 | 202–243 | 1.00 | 1.00–1.20 | 1,512 | 11,136 |
+| fannkuch-redux | Blood | 204 | 204–239 | 1.01 | 1.00–1.18 | 1,912 | 156,248 |
+| fannkuch-redux | C | 200 | 200–201 | 0.99 | 0.98–0.99 | 2,116 | 14,512 |
+| mandelbrot | Nish | 794 | 780–799 | 1 | - | 3,428 | 9,832 |
+| mandelbrot | Nish copy | 796 | 781–800 | 1.00 | 0.99–1.02 | 3,432 | 9,832 |
+| mandelbrot | Blood | 797 | 778–800 | 1.00 | 0.99–1.02 | 3,892 | 153,056 |
+| mandelbrot | C | 790 | 774–796 | 1.00 | 0.98–1.01 | 3,976 | 14,512 |
+| binary-trees | Nish | 61.5 | 60.2–63.2 | 1 | - | 5,592 | 11,768 |
+| binary-trees | Nish copy | 61.3 | 58.9–61.9 | 1.00 | 0.96–1.02 | 5,584 | 11,768 |
+| binary-trees | Blood | 220 | 217–235 | 3.56 | 3.47–3.81 | 10,160 | 150,296 |
+| binary-trees | Blood, arena | 82.7 | 79.2–84.2 | 1.35 | 1.28–1.40 | 4,020 | 155,168 |
+| binary-trees | C | 202 | 199–206 | 3.29 | 3.18–3.41 | 10,308 | 14,512 |
+
+"Time / Nish" is the median of each round's own ratio, so above 1 is slower than
+Nish. Geometric means over Nish:
+
+| Measure | Blood | C | Nish's own copy |
+| --- | ---: | ---: | ---: |
+| Time, without binary-trees | 1.00 | 1.06 | 1.00 |
+| Stripped size, all five programs | 10.38 | 0.95 | 1 |
+
+These are 15 rounds after one warm-up:
+`node bench/blood/run.mjs --rounds 15`. The machine is a 4-core cloud container
+on an Intel Xeon at 2.30 GHz (model 167). The compilers are Nish 0.76.0 built at
+`053300f`, Blood 0.0.25 and Clang 18.1.3. No process was pinned to a CPU.
+
+A second run straight after gave the same time means. No program's median ratio
+moved by more than 0.03 between the two, and the Nish copy's median ratio was
+1.00 on every program in both.
+
+## What the gaps are
+
+- **binary-trees: how memory is freed.** Blood's strict program and C free every
+  node. Nish frees a tree whole, as Blood's arena version does, and that version
+  is the closer comparison: it takes 1.35 times as long as Nish and uses less
+  memory, 4.0 MB against 5.6 MB.
+- **fannkuch-redux: bounds checks.** C is 1% ahead of Nish. Nish cannot prove
+  the indexes here, because they come from the array's own values. With every
+  index in the hot loops unchecked, the program took 188 ms against 203 ms
+  checked and 201 ms for C (medians of 21 interleaved rounds). The port keeps
+  the checks.
+- **nbody: the length test.** Before the port tested its column lengths ahead of
+  the loop, Nish took 231 ms against Blood's 222 ms (medians of 15 interleaved
+  rounds). The test cut its instructions at n = 200000 from 158.5 to 94.1
+  million, counted by cachegrind, and closed the gap.

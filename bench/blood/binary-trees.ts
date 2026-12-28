@@ -35,8 +35,7 @@ const bottomUpTree = (depth: i32): TreeNode => {
 
 /** The node count: a leaf counts 1. */
 const itemCheck = (t: TreeNode): i64 => {
-  const left = t.left
-  const right = t.right
+  const { left, right } = t
   if (left === null || right === null) {
     return 1
   }

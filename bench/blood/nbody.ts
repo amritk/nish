@@ -90,13 +90,15 @@ const energy = (s: System): f64 => {
 }
 
 const advanceSteps = (s: System, n: i32, dt: f64): void => {
-  const x = s.x
-  const y = s.y
-  const z = s.z
-  const vx = s.vx
-  const vy = s.vy
-  const vz = s.vz
-  const mass = s.mass
+  const { x, y, z, vx, vy, vz, mass } = s
+  // Blood's and C's columns are 5 long by their type. Tested once here, the
+  // length proves every index below, so the loop has no bounds checks.
+  if (x.length < 5 || y.length < 5 || z.length < 5 || mass.length < 5) {
+    return
+  }
+  if (vx.length < 5 || vy.length < 5 || vz.length < 5) {
+    return
+  }
   for (let step: i32 = 0; step < n; step++) {
     for (let i: i32 = 0; i < 5; i++) {
       const xi = x[i]
