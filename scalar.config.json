@@ -4180,6 +4180,21 @@
                               ]
                             }
                           },
+                          "/client12": {
+                            "type": "page",
+                            "title": "client12",
+                            "filepath": "docs/reference/net/tls/client12.md",
+                            "head": {
+                              "title": "client12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "client12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/client12"
+                                }
+                              ]
+                            }
+                          },
                           "/codec": {
                             "type": "page",
                             "title": "codec",

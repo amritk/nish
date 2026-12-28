@@ -224,112 +224,111 @@ const ROWS = [
 ]
 
 export const stdPropertySections = () => {
-  if (!dealtHere("stdProperty")) {
-    return
-  }
-  const dir = path.join(buildDir, "std_property.env")
-  fs.mkdirSync(dir, { recursive: true })
-  // A variable the suite was started with would change every row.
-  const clean = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("NISH_PROPERTY_"))
-  )
-  const given = (env) => ({ ...NATIVE_RUN_LIMIT, env: { ...clean, ...env } })
-  const write = (name, text) => {
-    const entry = path.join(dir, `${name}.ts`)
-    fs.writeFileSync(entry, text)
-    return entry
-  }
-  /** The program built, or null once the failed build is recorded. */
-  const build = (name, entry, flags) => {
-    const exe = path.join(dir, name)
-    const built = spawnNish(
-      [
-        entry,
-        "-o",
-        path.join(dir, `${name}.ll.d`) + path.sep,
-        "--link",
-        exe,
-        ...flags,
-        ...linkProfile("std_property"),
-      ],
-      { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT }
+  if (dealtHere("stdProperty")) {
+    const dir = path.join(buildDir, "std_property.env")
+    fs.mkdirSync(dir, { recursive: true })
+    // A variable the suite was started with would change every row.
+    const clean = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.startsWith("NISH_PROPERTY_"))
     )
-    return check(`std_property: ${name} builds`, built.status === 0, shown(built)) ? exe : null
-  }
-  const run = (exe, env) => spawnSync(exe, [], { cwd: root, encoding: "utf8", ...given(env) })
-  const answers = (r, row) =>
-    r.status === (row.status ?? 1) && r.stdout === row.out && r.stderr === (row.err ?? "")
-  const wanted = (r, row) =>
-    `${shown(r)}\n--- wanted ${row.status ?? 1}\n${row.out}--- wanted stderr\n${row.err ?? ""}`
-
-  const pair = write("pair", PAIR)
-  for (const row of ROWS) {
-    const r = runUnderPrelude(pair, [], "main", given(row.env))
-    check(`std_property: ${row.what} (Node)`, answers(r, row), wanted(r, row))
-  }
-  for (const [program, status] of [
-    ["std_property", 0],
-    ["std_property_fail", 1],
-  ]) {
-    const at = path.join(root, "tests", "link", program)
-    const r = runUnderPrelude(path.join(at, "main.ts"), [], "main", given({}))
-    const want = fs.readFileSync(path.join(at, "expected.out"), "utf8")
-    check(
-      `std_property: Node prints what the native ${program} prints`,
-      r.status === status && r.stdout === want,
-      shown(r)
-    )
-  }
-
-  // There is no environment to read in a page or an instance, and the module
-  // says so rather than answering as if no variable were set.
-  const wasm = spawnNish([pair, "--target", "wasm32", "-o", path.join(dir, "pair.wasm.d") + path.sep], {
-    cwd: root,
-    encoding: "utf8",
-    ...NATIVE_RUN_LIMIT,
-  })
-  check(
-    "std_property: the module is refused on wasm32, by its getenv",
-    wasm.status === 1 && wasm.stderr.includes("getenv"),
-    shown(wasm)
-  )
-
-  if (!HAS_CLANG) {
-    skip(
-      "skipped: std_property: no clang, so the environment rows and the trace are checked under Node alone"
-    )
-    return
-  }
-  for (const mode of ["i32", "f64"]) {
-    const exe = build(`pair-${mode}`, pair, ["--number-mode", mode])
-    for (const row of exe === null ? [] : ROWS) {
-      const r = run(exe, row.env)
-      check(`std_property: ${row.what} (${mode})`, answers(r, row), wanted(r, row))
+    const given = (env) => ({ ...NATIVE_RUN_LIMIT, env: { ...clean, ...env } })
+    const write = (name, text) => {
+      const entry = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(entry, text)
+      return entry
     }
-  }
+    /** The program built, or null once the failed build is recorded. */
+    const build = (name, entry, flags) => {
+      const exe = path.join(dir, name)
+      const built = spawnNish(
+        [
+          entry,
+          "-o",
+          path.join(dir, `${name}.ll.d`) + path.sep,
+          "--link",
+          exe,
+          ...flags,
+          ...linkProfile("std_property"),
+        ],
+        { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT }
+      )
+      return check(`std_property: ${name} builds`, built.status === 0, shown(built)) ? exe : null
+    }
+    const run = (exe, env) => spawnSync(exe, [], { cwd: root, encoding: "utf8", ...given(env) })
+    const answers = (r, row) =>
+      r.status === (row.status ?? 1) && r.stdout === row.out && r.stderr === (row.err ?? "")
+    const wanted = (r, row) =>
+      `${shown(r)}\n--- wanted ${row.status ?? 1}\n${row.out}--- wanted stderr\n${row.err ?? ""}`
 
-  // A panic ends the program, so the trace is all that names the case. Its
-  // last line has to be the seed that died, and `done` when a property did not.
-  const trace = { NISH_PROPERTY_TRACE: "1" }
-  const lastTrace = (r) => r.stderr.split("\n").findLast((line) => line.startsWith("nish-property: "))
-  const dies = build("dies", write("dies", DIES), ["--allow-panics"])
-  if (dies !== null) {
-    const r = run(dies, trace)
+    const pair = write("pair", PAIR)
+    for (const row of ROWS) {
+      const r = runUnderPrelude(pair, [], "main", given(row.env))
+      check(`std_property: ${row.what} (Node)`, answers(r, row), wanted(r, row))
+    }
+    for (const [program, status] of [
+      ["std_property", 0],
+      ["std_property_fail", 1],
+    ]) {
+      const at = path.join(root, "tests", "link", program)
+      const r = runUnderPrelude(path.join(at, "main.ts"), [], "main", given({}))
+      const want = fs.readFileSync(path.join(at, "expected.out"), "utf8")
+      check(
+        `std_property: Node prints what the native ${program} prints`,
+        r.status === status && r.stdout === want,
+        shown(r)
+      )
+    }
+
+    // There is no environment to read in a page or an instance, and the module
+    // says so rather than answering as if no variable were set.
+    const wasm = spawnNish([pair, "--target", "wasm32", "-o", path.join(dir, "pair.wasm.d") + path.sep], {
+      cwd: root,
+      encoding: "utf8",
+      ...NATIVE_RUN_LIMIT,
+    })
     check(
-      "std_property: a property that panics leaves its seed as the trace's last line",
-      r.status !== 0 &&
-        r.stderr.includes("nish-property: dies\n") &&
-        lastTrace(r) === "nish-property: case 2",
-      shown(r)
+      "std_property: the module is refused on wasm32, by its getenv",
+      wasm.status === 1 && wasm.stderr.includes("getenv"),
+      shown(wasm)
     )
-  }
-  const later = build("later", write("later", DIES_LATER), ["--allow-panics"])
-  if (later !== null) {
-    const r = run(later, trace)
-    check(
-      "std_property: a panic after a property leaves done as the trace's last line",
-      r.status !== 0 && lastTrace(r) === "nish-property: done",
-      shown(r)
-    )
+
+    if (!HAS_CLANG) {
+      skip(
+        "skipped: std_property: no clang, so the environment rows and the trace are checked under Node alone"
+      )
+    } else {
+      for (const mode of ["i32", "f64"]) {
+        const exe = build(`pair-${mode}`, pair, ["--number-mode", mode])
+        for (const row of exe === null ? [] : ROWS) {
+          const r = run(exe, row.env)
+          check(`std_property: ${row.what} (${mode})`, answers(r, row), wanted(r, row))
+        }
+      }
+
+      // A panic ends the program, so the trace is all that names the case. Its
+      // last line has to be the seed that died, and `done` when a property did not.
+      const trace = { NISH_PROPERTY_TRACE: "1" }
+      const lastTrace = (r) => r.stderr.split("\n").findLast((line) => line.startsWith("nish-property: "))
+      const dies = build("dies", write("dies", DIES), ["--allow-panics"])
+      if (dies !== null) {
+        const r = run(dies, trace)
+        check(
+          "std_property: a property that panics leaves its seed as the trace's last line",
+          r.status !== 0 &&
+            r.stderr.includes("nish-property: dies\n") &&
+            lastTrace(r) === "nish-property: case 2",
+          shown(r)
+        )
+      }
+      const later = build("later", write("later", DIES_LATER), ["--allow-panics"])
+      if (later !== null) {
+        const r = run(later, trace)
+        check(
+          "std_property: a panic after a property leaves done as the trace's last line",
+          r.status !== 0 && lastTrace(r) === "nish-property: done",
+          shown(r)
+        )
+      }
+    }
   }
 }

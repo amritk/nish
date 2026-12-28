@@ -1,6 +1,7 @@
 # TLS client
 
-`nish/net/tls/client` speaks the client side of TLS 1.3 (RFC 8446): it builds
+`nish/net/tls/client` speaks the client side of TLS 1.3 (RFC 8446), and of
+[TLS 1.2](#tls-12) when you ask for it: it builds
 the ClientHello, reads the server's flight, derives the keys and writes the
 Finished. `nish/net/tls/record-client` wraps it in the record layer, so bytes
 from a TCP socket go in and bytes to send come out, and once the handshake is
@@ -259,7 +260,7 @@ whoever answered, so never skip it.
 ## Client certificates
 
 Some servers ask the client to prove who it is as well, which is often called
-mutual TLS. Give the client a certificate chain and its key, and it answers
+mutual TLS. It works over TLS 1.3 only. Give the client a certificate chain and its key, and it answers
 such a server with them:
 
 <!-- nish:ok -->
@@ -358,9 +359,69 @@ must be one of `groups`). The client's fourth argument is the P-256 private
 key and its fifth the ML-KEM seed. It refuses, with an
 alert:
 
-- **TLS 1.2 and older.** A server that cannot speak 1.3 fails the handshake.
+- **TLS 1.2 and older.** A server that cannot speak 1.3 fails the handshake,
+  unless you turn [TLS 1.2](#tls-12) on. TLS 1.1 and older are always refused.
 - **A bad key share.** An X25519 share that gives an all-zero secret, or a
   P-256 share that is not an uncompressed point on the curve, is
   `illegal_parameter`.
 - **Resumption.** A NewSessionTicket is checked and dropped; every connection
   is a full handshake.
+
+<a id="tls-12" style="scroll-margin-top: 65px"></a>
+
+## TLS 1.2
+
+Some servers have not moved to TLS 1.3. For those, the client can offer TLS 1.2
+beside it. It is off by default, and a server that has both versions still
+gives you TLS 1.3. Turn it on for the servers that need it, not for every
+connection your program makes.
+
+With [`nish/net/fetch`](http-client.md), set `minTlsVersion`:
+
+<!-- nish:ok -->
+```ts
+import { FetchSyncClient, HttpOptions, HttpRequest, TLS_VERSION_1_2 } from "nish/net/fetch";
+
+export const main = (): number => {
+  const options = new HttpOptions();
+  options.minTlsVersion = TLS_VERSION_1_2;
+  const client = new FetchSyncClient(options);
+  const res = client.fetch(new HttpRequest("GET", "https://localhost:8443/"));
+  console.log(res === null ? client.errorText : `status ${res.status}`);
+  client.close();
+  return 0;
+};
+```
+
+An async `fetch` takes the same options in its `RequestInit`. `minTlsVersion`
+is `TLS_VERSION_1_3` by default, and a value that is neither of the two
+constants means TLS 1.3 only.
+
+On a client of your own, set `allowTls12` on the `TlsClientConfig`, for
+`TlsTcpClient` or `TlsRecordClient`. After the handshake,
+`client.conn.tls.version()` on a `TlsTcpClient`, or `conn.tls.version()` on a
+`TlsRecordClient`, is the version the server picked: 0x0303 is TLS 1.2 and
+0x0304 is TLS 1.3.
+
+**What the server must have.** Only the safe part of TLS 1.2 is spoken:
+
+- **Key exchange:** ECDHE over X25519 or P-256. A server with only RSA key
+  exchange, finite-field DHE or P-384 is refused.
+- **Cipher suites:** AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305, under an
+  ECDSA P-256 or an RSA certificate. A server with only CBC suites is refused.
+- **Extensions:** the extended master secret (RFC 7627) and secure
+  renegotiation (RFC 5746). A server that answers without either is refused.
+
+There is no compression and no resumption, and the client never renegotiates. A
+client certificate is never sent under TLS 1.2: a
+server that asks is told there is none. The certificate is checked as it is under TLS
+1.3: the chain, the name, the dates and the keys you distrust.
+
+**Checking a TLS 1.2 server yourself.** The exchange differs in one way. The
+server signs its key exchange, not a CertificateVerify, and the client checks
+that signature itself when you accept the certificate. So under TLS 1.2, check
+the chain with `nish/net/tls/verify`'s `tlsClientChain`, then call
+`authenticate(true)`, whose answer is 0 or the alert that refused the
+signature. Do not use `tlsClientAuthenticate` there: it refuses a server that
+signs with RSA PKCS#1 v1.5, which TLS 1.2 allows. `TlsTcpClient` does this for
+you.

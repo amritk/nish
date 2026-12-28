@@ -71,7 +71,8 @@
  * extra flags — compiled module by module, assembled and verified the same way,
  * and checked against `expected.err` for a program that must be refused, or
  * `expected.code`, `expected.out`, `expected.ir` and any per-module
- * `<module>.ll` golden for one that must not be. It links under the profile
+ * `<module>.ll` golden for one that must not be. A `ulimit` file is the
+ * arguments to bash's `ulimit` that the program runs under. It links under the profile
  * `tests/run.js` gives it: `--profile debug` unless `tests/speed-link.txt`
  * names it or its `args` name a profile. An `expected.status` beside
  * `expected.err` is the status that refusal exits with, 1 (a diagnostic)
@@ -1119,7 +1120,11 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     return;
   }
   const stdoutPath = `${work}.run.out`;
-  const ran = spawnSyncTo([exe], stdoutPath, `${work}.run.err`);
+  // As tests/suite/harness.js does: bash sets the limit on itself and `exec`s
+  // the program, so the compile and the link above never run under it.
+  const limits = trim(readOrEmpty(`${dir}/ulimit`));
+  const runArgv: string[] = limits.length === 0 ? [exe] : ["bash", "-c", `ulimit ${limits} && exec "$0"`, exe];
+  const ran = spawnSyncTo(runArgv, stdoutPath, `${work}.run.err`);
   const wantedCode = parseInt(trim(expectedCode));
   // A missing `expected.out` means no output, which is what most of these
   // programs have: they return a number from `main` and print nothing.
