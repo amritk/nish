@@ -1018,6 +1018,27 @@ class JsonSchemaResources {
   }
 }
 
+/** What the text of a reference says in the resource with the URI `base`. */
+class JsonSchemaLead {
+  /** The absolute URI of the resource, without a fragment, or `null` where it is not a URI reference. */
+  uri: string | null
+  /** The fragment, decoded, or `null` when it cannot be, and its tokens where it is a JSON Pointer. */
+  fragment: string | null
+  tokens: string[] | null
+  /** Whether it is a fragment alone. */
+  here: boolean
+
+  constructor(text: string, base: string) {
+    const hash: i32 = toI32(text.indexOf("#"))
+    const uri: string = hash < 0 ? text : sliceOf(text, 0, hash)
+    const fragment: string | null = fragmentOf(text, hash)
+    this.uri = uri === "" ? base : resolveUri(base, uri)
+    this.fragment = fragment
+    this.tokens = fragment !== null && fragment.startsWith("/") ? jsonPointerParse(fragment) : null
+    this.here = uri === ""
+  }
+}
+
 /** Fills the tables from a schema, one node at a time, then points each reference at its node. */
 class JsonSchemaBuilder {
   t: JsonSchemaTables
@@ -1056,6 +1077,8 @@ class JsonSchemaBuilder {
   refNode: i32[] = []
   refText: i32[] = []
   resolved: Map<i64, i32> = new Map<i64, i32>()
+  /** What the text of a reference says, by (resource, label). */
+  leadOf: Map<i64, JsonSchemaLead> = new Map<i64, JsonSchemaLead>()
 
   patternOf: Map<string, i32> = new Map<string, i32>()
   /** The references that have no node yet. */
@@ -1924,15 +1947,11 @@ class JsonSchemaBuilder {
   }
 
   /**
-   * The node the JSON Pointer `p` leads to from resource `r`, `-1` while there
-   * is none. A place no keyword gave a node gets one, below the last node on
-   * the way.
+   * The node the JSON Pointer of `tokens` leads to from resource `r`, `-1`
+   * while there is none. A place no keyword gave a node gets one, below the
+   * last node on the way.
    */
-  walk(r: i32, p: string): i32 {
-    const tokens: string[] | null = jsonPointerParse(p)
-    if (tokens === null) {
-      return -1
-    }
+  walk(r: i32, tokens: string[]): i32 {
     const t: JsonSchemaTables = this.t
     let near: i32 = cell(this.resourceNode, r)
     if (near < 0) {
@@ -1967,30 +1986,39 @@ class JsonSchemaBuilder {
   }
 
   /**
-   * The absolute URI, without a fragment, of the resource reference `i` is to,
-   * or `null` where it is not a URI reference.
+   * What the text of reference `i` says. A round asks it of every reference
+   * that still waits, so it is read once and kept: the memory of a compile
+   * would grow with the rounds otherwise. Each answer is charged all the same.
    */
-  resourceNamed(i: i32): string | null {
+  lead(i: i32): JsonSchemaLead {
     const from: i32 = cell(this.t.nodeResource, cell(this.refNode, i))
-    const text: string = textAt(this.t.labels, cell(this.refText, i))
+    const label: i32 = cell(this.refText, i)
+    const text: string = textAt(this.t.labels, label)
     const base: string = textAt(this.resourceBase, from)
     this.charge(readingCost(addSizes(toI32(text.length), toI32(base.length))))
-    const hash: i32 = toI32(text.indexOf("#"))
-    const uri: string = hash < 0 ? text : sliceOf(text, 0, hash)
-    return uri === "" ? base : resolveUri(base, uri)
+    const key: i64 = pairKey(from, label)
+    const known: JsonSchemaLead | undefined = this.leadOf.get(key)
+    if (known !== undefined) {
+      return known
+    }
+    const lead: JsonSchemaLead = new JsonSchemaLead(text, base)
+    this.leadOf.set(key, lead)
+    return lead
   }
 
-  /** The node `fragment` names in resource `r`, `-1` while there is none. */
-  within(r: i32, fragment: string): i32 {
-    if (r < 0) {
+  /** The node the fragment of `lead` names in resource `r`, `-1` while there is none. */
+  within(r: i32, lead: JsonSchemaLead): i32 {
+    const { fragment, tokens } = lead
+    if (r < 0 || fragment === null) {
       return -1
     }
     if (fragment === "") {
       return cell(this.resourceNode, r)
     }
-    return fragment.startsWith("/")
-      ? this.walk(r, fragment)
-      : (this.anchors.get(pairKey(r, this.t.label(fragment))) ?? -1)
+    if (fragment.startsWith("/")) {
+      return tokens === null ? -1 : this.walk(r, tokens)
+    }
+    return this.anchors.get(pairKey(r, this.t.label(fragment))) ?? -1
   }
 
   /** The node reference `i` leads to, `-1` while there is none. */
@@ -2004,19 +2032,17 @@ class JsonSchemaBuilder {
     if (known >= 0) {
       return known
     }
-    const text: string = textAt(t.labels, label)
-    const hash: i32 = toI32(text.indexOf("#"))
-    const whole: string | null = this.resourceNamed(i)
-    const fragment: string | null = fragmentOf(text, hash)
-    if (whole === null || fragment === null) {
+    const lead: JsonSchemaLead = this.lead(i)
+    const whole: string | null = lead.uri
+    if (whole === null || lead.fragment === null) {
       return -1
     }
     // A fragment alone stays in its own resource, even where another holds the name.
-    const r: i32 = hash === 0 || text === "" ? from : this.own(cell(t.nodeSource, near), whole)
-    let node: i32 = this.within(r, fragment)
+    const r: i32 = lead.here ? from : this.own(cell(t.nodeSource, near), whole)
+    let node: i32 = this.within(r, lead)
     // Where the document has nothing of the resource, or only a fragment, the rest is another's.
     if (node < 0 && (r < 0 || cell(this.resourceNode, r) < 0)) {
-      node = this.within(this.resourceOf.get(whole) ?? -1, fragment)
+      node = this.within(this.resourceOf.get(whole) ?? -1, lead)
     }
     if (node >= 0) {
       this.resolved.set(key, node)
@@ -2086,14 +2112,15 @@ class JsonSchemaBuilder {
     let opened: boolean = false
     for (let k: i32 = 0; k < toI32(waiting.length) && this.error === ""; k++) {
       const i: i32 = cell(waiting, k)
-      const uri: string | null = this.resourceNamed(i)
+      const uri: string | null = this.lead(i).uri
+      const held: i32 = uri === null ? -1 : (this.resourceOf.get(uri) ?? -1)
+      // One that is held is not put in `asked`, which each round makes anew.
+      if (held >= 0 && cell(this.resourceNode, held) >= 0) {
+        continue
+      }
       if (uri !== null && !asked.has(uri)) {
         asked.add(uri)
-        const held: i32 = this.resourceOf.get(uri) ?? -1
         const known: i32 = this.added.numberOf.get(uri) ?? -1
-        if (held >= 0 && cell(this.resourceNode, held) >= 0) {
-          continue
-        }
         if (known >= 0) {
           this.openAdded(uri, known)
           opened = true
@@ -2130,7 +2157,7 @@ class JsonSchemaBuilder {
           continue
         }
         // Only the first error stays, so this one is for when nothing is missing.
-        const uri: string | null = this.resourceNamed(first)
+        const uri: string | null = this.lead(first).uri
         const own: string = textAt(this.resourceBase, cell(this.t.nodeResource, cell(this.refNode, first)))
         this.lost(first, `leads nowhere in ${uri === null || uri === own ? "this document" : uri}`)
         return
@@ -2141,17 +2168,18 @@ class JsonSchemaBuilder {
         return
       }
       this.round = round + 1
-      const still: i32[] = []
+      let still: i32 = 0
       for (let k: i32 = 0; k < toI32(waiting.length) && this.error === ""; k++) {
         const at: i32 = cell(waiting, k)
         const node: i32 = this.target(at)
         if (node >= 0) {
           this.point(at, node)
         } else {
-          still.push(at)
+          putCell(waiting, still, at)
+          still = addSizes(still, 1)
         }
       }
-      this.waiting = still
+      cutTo(waiting, still)
     }
   }
 

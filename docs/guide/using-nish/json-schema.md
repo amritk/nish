@@ -370,15 +370,15 @@ export const main = (): i32 => {
 
 It reads `schemas/order.yaml`, then each file that one refers to, and so on. A
 relative reference is looked for beside the file it is written in, or where that
-file's `$id` says. An absolute `file:` URI works too. A reference with another
-scheme, such as `https:`, is an error unless you
-[added that document](#from-anywhere-else) yourself, by the URI the reference
-uses, or the schema has already led to a file with that URI as its `$id`.
+file's `$id` says. An absolute `file:` URI works too. For a reference with
+another scheme, such as `https:`, [add that document](#from-anywhere-else)
+yourself, by the URI the reference uses. Do so for a file that has such a URI as
+its `$id` too.
 
 A file whose name ends in `.json` must hold JSON. Any other file is read as JSON
 if it is JSON, and as one YAML document if it is not. A `.json` file is refused
-when it has a string over 1,048,576 bytes, a number over 256, or more than 128
-levels.
+when it has more than 262,144 values or 64 levels, a string over 1,048,576 bytes,
+or a number whose text is over 256 bytes.
 
 **Set a root when the schemas are not your own.** Without `setRoot`, a schema
 can name any file your program can read. With it, a file is read only if it is

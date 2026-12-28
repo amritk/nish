@@ -136,6 +136,17 @@ const mixes = (t: Suite): void => {
   const beside = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-07/schema#","$ref":"#/definitions/a","definitions":{"a":{}},"type":"string"}');
   beside.setDialect(SCHEMA_DRAFT_2020_12);
   t.eqStr("draft-07's $ref in one hides what is beside it", says(beside, ref, "1"), "valid");
+  // Each keyword a later dialect dropped, both ways round.
+  const older = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-07/schema#","items":[{}],"additionalItems":false}');
+  older.setDialect(SCHEMA_DRAFT_2020_12);
+  t.eqStr("draft-07's additionalItems in an added document", says(older, ref, "[1,2]"), 'additionalItems "" http://a/x#/additionalItems {"limit":1}');
+  const newer = holding("http://a/x", '{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalItems":1}');
+  t.eqStr("which 2020-12 does not have", says(newer, ref, "[1,2]"), "valid");
+  const id = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-04/schema#","id":"http://b/","allOf":[{"$ref":"y"}]}');
+  t.eqStr("draft-04's id in one is its base", loads(id, ref), "missing http://b/y");
+  const recursive = holding("http://a/x", '{"$schema":"https://json-schema.org/draft/2019-09/schema","type":"array","items":{"$recursiveRef":"#"}}');
+  recursive.setDialect(SCHEMA_DRAFT_2020_12);
+  t.eqStr("2019-09's $recursiveRef in one", says(recursive, ref, "[1]"), 'type "/0" http://a/x#/type {"type":"array"}');
 };
 
 /** `http://a/i` with a `g` that has `id`, reached by the reference `by`. */

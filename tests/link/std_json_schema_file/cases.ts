@@ -211,8 +211,36 @@ const peak = (): i32 => {
 const grows = (t: Suite): void => {
   const before: i32 = peak();
   t.eqStr("a chain of files compiles", ofFile("chain/1.json", '{ "1": 0 }'), "valid");
-  const grown: i32 = peak() - before;
-  t.ok("a chain of files keeps one compile, not one for every file", grown < 40000);
+  under(t, "a chain of files keeps one compile, not one for every file", before, 40000);
+};
+
+/** Check that no more than `most` KB were added to `before`, or skip where the host does not say. */
+const under = (t: Suite, name: string, before: i32, most: i32): void => {
+  if (before === 0) {
+    t.skip(name, "no /proc/self/status");
+    return;
+  }
+  t.ok(name, peak() - before < most);
+};
+
+/**
+ * What references that wait take while a chain is followed: each of 128
+ * documents is found only through the one before and has 20 references that
+ * lead nowhere. Reading the text of each again for every document is 580 MB.
+ */
+const waits = (t: Suite): void => {
+  const compiler: SchemaCompiler = new SchemaCompiler();
+  for (let i: i32 = 0; i < 128; i++) {
+    const doc: JsonDocument = new JsonDocument(new JsonLimits());
+    const refs: string[] = [i < 127 ? `{"$ref":"${i + 1}.json"}` : "true"];
+    for (let k: i32 = 0; k < 20; k++) {
+      refs.push(`{"$ref":"0.json#/x/${i}_${k}"}`);
+    }
+    compiler.addResource(`https://example.com/${i}.json`, doc, doc.parseText(`{"allOf":[${refs.join(",")}]}`));
+  }
+  const before: i32 = peak();
+  t.eqStr("a reference that waits for a chain", ofRef(new SchemaFileLoader(compiler), compiler, "https://example.com/0.json"), 'https://example.com/0.json#/allOf/1/$ref: "0.json#/x/0_0" leads nowhere in this document');
+  under(t, "is read once, not once for every document", before, 8000);
 };
 
 /** What a root is compared as. A path with a drive has no form the fence holds, so it is no root. */
@@ -231,5 +259,6 @@ export const jsfCases = (t: Suite): void => {
   holds(t);
   bounds(t);
   grows(t);
+  waits(t);
   prefixes(t);
 };

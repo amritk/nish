@@ -447,6 +447,10 @@ PASS  2020-12's $anchor in an added document has no colon
 PASS  draft-07's $id of a fragment in one
 PASS  draft-07's items of an array in one
 PASS  draft-07's $ref in one hides what is beside it
+PASS  draft-07's additionalItems in an added document
+PASS  which 2020-12 does not have
+PASS  draft-04's id in one is its base
+PASS  2019-09's $recursiveRef in one
 PASS  const and enum compare with the added document
 PASS  and quote it
 PASS  a document that is a boolean
@@ -478,4 +482,4 @@ PASS  and does not compile again
 PASS  4,096 resources in one document
 PASS  and one more in another
 PASS  one resource however often it is named
-std/json-schema: 480 passed, 0 failed, 0 skipped
+std/json-schema: 484 passed, 0 failed, 0 skipped

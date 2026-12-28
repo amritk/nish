@@ -921,6 +921,167 @@
               "panics": []
             },
             {
+              "name": "Map<i64, JsonSchemaLead>.addOne",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:521:19", "proven": true },
+                { "kind": "overflow", "at": "std/collections.ts:525:19", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.clear",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/collections.ts:352:18", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:353:22", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:354:24", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:355:24", "allowed": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.delete",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.dropOne",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:533:19", "proven": true },
+                { "kind": "overflow", "at": "std/collections.ts:537:19", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.has",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.insertAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:501:20", "proven": true },
+                { "kind": "oom", "at": "std/collections.ts:502:5", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:503:5", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:504:5", "allowed": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.keyAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/collections.ts:463:14", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.probe",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.rebuild",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:556:17", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.reserveSlots",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/collections.ts:587:23", "allowed": true },
+                { "kind": "overflow", "at": "std/collections.ts:589:21", "proven": true },
+                { "kind": "overflow", "at": "std/collections.ts:596:19", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.set",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.setValueAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/collections.ts:489:7", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.valueAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/collections.ts:476:14", "proven": true }
+              ]
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.walkClose",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.walkKeys",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.walkNext",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.walkOpen",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Map<i64, JsonSchemaLead>.walkValues",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
               "name": "Map<i64, i32>.addOne",
               "exported": true,
               "capabilities": [],
@@ -2036,7 +2197,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3357:17", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3385:17", "allowed": true }
               ]
             },
             {
@@ -2045,10 +2206,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3370:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3373:9", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3378:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3378:94", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3398:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3401:9", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3406:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3406:94", "allowed": true }
               ]
             },
             {
@@ -2064,9 +2225,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3592:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3594:12", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3594:15", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3620:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3622:12", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3622:15", "allowed": true }
               ]
             },
             {
@@ -2082,8 +2243,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3417:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3418:19", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3445:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3446:19", "allowed": true }
               ]
             },
             {
@@ -2141,14 +2302,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3553:19", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3555:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3561:16", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3565:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3565:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3567:38", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3570:12", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3571:7", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3581:19", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3583:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3589:16", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3593:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3593:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3595:38", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3598:12", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3599:7", "allowed": true }
               ]
             },
             {

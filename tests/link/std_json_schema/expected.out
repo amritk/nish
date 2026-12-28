@@ -447,6 +447,10 @@ PASS  2020-12's $anchor in an added document has no colon
 PASS  draft-07's $id of a fragment in one
 PASS  draft-07's items of an array in one
 PASS  draft-07's $ref in one hides what is beside it
+PASS  draft-07's additionalItems in an added document
+PASS  which 2020-12 does not have
+PASS  draft-04's id in one is its base
+PASS  2019-09's $recursiveRef in one
 PASS  const and enum compare with the added document
 PASS  and quote it
 PASS  a document that is a boolean
@@ -801,4 +805,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 803 passed, 0 failed, 0 skipped
+std/json-schema: 807 passed, 0 failed, 0 skipped

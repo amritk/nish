@@ -80,9 +80,11 @@ PASS  and still fails
 PASS  a resource the compiler was given is not looked for
 PASS  a chain of files compiles
 PASS  a chain of files keeps one compile, not one for every file
+PASS  a reference that waits for a chain
+PASS  is read once, not once for every document
 PASS  a root ends in a slash
 PASS  the root of the file system is one already
 PASS  a path with a drive is no root
 PASS  nor is the root of a drive
 PASS  nor a path that did not resolve
-std/json-schema-file: 87 passed, 0 failed, 0 skipped
+std/json-schema-file: 89 passed, 0 failed, 0 skipped
