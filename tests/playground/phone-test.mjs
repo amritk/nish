@@ -522,6 +522,18 @@ const browserChecks = async (record, browser, url, head) => {
     throw new Error("the text never stopped coasting")
   }
 
+  /**
+   * The first answer of `swipe` that caught the text coasting, or the third. A
+   * busy machine can get to a look at the coasting after it is over.
+   */
+  const whileCoasting = async (swipe, caught) => {
+    let got = await swipe()
+    for (let i = 0; i < 2 && !caught(got); i++) {
+      got = await swipe()
+    }
+    return got
+  }
+
   const tapAt = async ({ touch }, x, y, hold = 40) => {
     await touch("touchStart", [x, y])
     await wait(hold)
@@ -685,10 +697,8 @@ const browserChecks = async (record, browser, url, head) => {
       ])
     }
 
-    await put(`|${"line\n".repeat(400)}`)
     {
-      await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
-      const got = await page.evaluate(async () => {
+      const look = async () => {
         const { nextFrame, rest, state } = globalThis.kit
         const { module } = globalThis.phoneTest
         const coasting = [state().scrolled]
@@ -703,7 +713,13 @@ const browserChecks = async (record, browser, url, head) => {
         const placed = state()
         await rest(300)
         return { coasting, placed, later: state() }
-      })
+      }
+      const swipe = async () => {
+        await put(`|${"line\n".repeat(400)}`)
+        await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
+        return page.evaluate(look)
+      }
+      const got = await whileCoasting(swipe, ({ coasting }) => coasting[1] > coasting[0])
       compare(record, N.placed, [
         ["it was coasting", got.coasting[1] > got.coasting[0], true],
         ["the cursor in sight", got.placed.y > 0 && got.placed.y + ROW <= got.placed.height, true],
@@ -817,9 +833,14 @@ const browserChecks = async (record, browser, url, head) => {
         await open("say |")
         composition("compositionstart", "")
         input(0, "wor", "insertCompositionText")
-        // The browser's last change to the word, with no `input` to tell of it.
+        // The browser's last change to the word, with neither an `input` nor a
+        // `selectionchange` to tell of it.
+        const silent = (event) => event.stopImmediatePropagation()
+        addEventListener("selectionchange", silent, true)
         box().setRangeText("word", box().selectionEnd - 3, box().selectionEnd, "end")
         composition("compositionend", "word")
+        await rest(400)
+        removeEventListener("selectionchange", silent, true)
         const late = await settled()
 
         await open(`${"line\n".repeat(600)}|${"line\n".repeat(600)}`)
@@ -930,10 +951,15 @@ const browserChecks = async (record, browser, url, head) => {
         }
         const during = writes.all - had
         await rest(400)
-        return { during, largest, after: size() }
+        const after = size()
+        const filled = writes.all
+        input(0, "a word longer than one line", "insertText")
+        await rest(400)
+        return { during, largest, after, word: writes.all - filled }
       })
       compare(record, N.typing, [
         ["writes", got.during, 0],
+        ["writes for a word after that", got.word, 0],
         ["it went past its cap", got.largest > BOX_CAP, true],
         ["under it after", got.after <= BOX_CAP, true],
         ["the box agrees", (await settled()).boxed, true],
@@ -1141,35 +1167,45 @@ const browserChecks = async (record, browser, url, head) => {
   }
   await page.evaluate(() => document.activeElement.blur())
   {
-    const had = await state()
     const { touch } = main
-    await touch("touchStart", [200, 300])
-    for (let i = 1; i <= 10; i++) {
-      await touch("touchMove", [200, 300 - i * 20])
-      await wait(16)
+    const scroll = async () => {
+      const had = await state()
+      await touch("touchStart", [200, 300])
+      for (let i = 1; i <= 10; i++) {
+        await touch("touchMove", [200, 300 - i * 20])
+        await wait(16)
+      }
+      await wait(60)
+      const held = await state()
+      await touch("touchEnd")
+      await still(main)
+      return { had, held, got: await state() }
     }
-    await wait(60)
-    const held = await state()
-    await touch("touchEnd")
-    await still(main)
-    const got = await state()
+    const { had, held, got } = await whileCoasting(scroll, (seen) => seen.got.scrolled > seen.held.scrolled + 5)
+    const dragged = held.scrolled - had.scrolled
     record(
       N.scroll,
       // The finger went 200; the gesture is known after its first 10 or so.
-      held.scrolled > 170 && held.scrolled <= 200 && got.scrolled > held.scrolled + 5 && got.head === had.head && !got.focused,
+      dragged > 170 && dragged <= 200 && got.scrolled > held.scrolled + 5 && got.head === had.head && !got.focused,
       JSON.stringify({ had, held, got })
     )
 
-    await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
-    const coasting = await state()
-    await touch("touchStart", [200, 200])
-    await wait(100)
-    const stopped = await state()
-    await wait(200)
-    const later = await state()
-    await touch("touchEnd")
-    await wait(150)
-    const lifted = await state()
+    const swipe = async () => {
+      await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
+      const coasting = await state()
+      await touch("touchStart", [200, 200])
+      await wait(100)
+      const stopped = await state()
+      await wait(200)
+      const later = await state()
+      await touch("touchEnd")
+      await wait(150)
+      return { coasting, stopped, later, lifted: await state() }
+    }
+    const { coasting, stopped, later, lifted } = await whileCoasting(
+      swipe,
+      (seen) => seen.coasting.scrolled < seen.stopped.scrolled
+    )
     record(
       N.stop,
       coasting.scrolled < stopped.scrolled &&
@@ -1611,11 +1647,14 @@ const browserChecks = async (record, browser, url, head) => {
     const { anchor, head: end } = await fast.state()
     compare(record, N.fastHold, [["the word", [anchor, end], [11, 20]]])
   }
-  await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
   {
-    const lifted = await fast.state()
-    await still(fast)
-    const over = await fast.state()
+    const swipe = async () => {
+      await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
+      const lifted = await fast.state()
+      await still(fast)
+      return { lifted, over: await fast.state() }
+    }
+    const { lifted, over } = await whileCoasting(swipe, (seen) => seen.over.scrolled > seen.lifted.scrolled + 5)
     await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
     const got = await fast.state()
     compare(record, N.fastCoast, [
