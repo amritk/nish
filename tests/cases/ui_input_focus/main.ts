@@ -97,7 +97,7 @@ class World {
     if (focus.current.peek() !== node.id) {
       return 'another id'
     }
-    for (let i = 0; i < this.nodes.length && i < this.names.length; i += 1) {
+    for (let i = toI32(0); i < toI32(this.nodes.length) && i < toI32(this.names.length); i += 1) {
       if (this.nodes[i] === node) {
         return this.names[i]
       }
@@ -108,7 +108,7 @@ class World {
   // Where so many presses of Tab go.
   tabs(count: i32, modifiers: i32): string {
     const seen: string[] = []
-    for (let i = 0; i < count; i += 1) {
+    for (let i = toI32(0); i < count; i += 1) {
       this.input.key(KEY_TAB, 0, modifiers, ACTION_PRESS)
       seen.push(this.at())
     }
@@ -117,7 +117,7 @@ class World {
 
   // So many rounds of a Tab, a frame, a click by Enter and a character.
   keys(count: i32): void {
-    for (let i = 0; i < count; i += 1) {
+    for (let i = toI32(0); i < count; i += 1) {
       this.input.key(KEY_TAB, 0, 0, ACTION_PRESS)
       this.frame()
       this.input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
@@ -218,25 +218,7 @@ const checkKeys = (): void => {
 }
 
 // A handler of a key that sends the focus to a node of its own choice.
-class Jump {
-  readonly focus: Focus
-  readonly to: UiNode
-
-  constructor(focus: Focus, to: UiNode) {
-    this.focus = focus
-    this.to = to
-  }
-}
-
-const jump = (c: Jump): void => {
-  c.focus.focus(c.to)
-}
-
-const JUMPS = new Array<Store<Jump> | null>(1)
-
-const updateJumps = (_rt: Rt, n: i32): boolean => JUMPS[0]?.update(n) ?? false
-
-// An effect on the focus that sends it on from one node.
+// Sends the focus on from one node, from an effect or from a handler.
 class Guard {
   readonly focus: Focus
   readonly from: UiNode
@@ -255,6 +237,10 @@ const guard = (c: Guard): void => {
   }
 }
 
+const jump = (c: Guard): void => {
+  c.focus.focus(c.to)
+}
+
 const GUARDS = new Array<Store<Guard> | null>(1)
 
 const updateGuards = (_rt: Rt, n: i32): boolean => GUARDS[0]?.update(n) ?? false
@@ -262,13 +248,13 @@ const updateGuards = (_rt: Rt, n: i32): boolean => GUARDS[0]?.update(n) ?? false
 const checkMoved = (): void => {
   const w = new World()
   const { input, root, rt } = w
-  const jumps = new Store<Jump>(rt, rt.addStore(updateJumps))
-  JUMPS[0] = jumps
+  const guards = new Store<Guard>(rt, rt.addStore(updateGuards))
+  GUARDS[0] = guards
   const a = w.box('a', 0, 0)
   const b = w.box('b', 50, 0)
   const c = w.box('c', 100, 0)
   root.child(a).child(b).child(c)
-  a.onKey(jumps.handler(new Jump(input.focus, c), jump))
+  a.onKey(guards.handler(new Guard(input.focus, a, c), jump))
   w.frame()
   w.tabs(1, 0)
   input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
@@ -279,8 +265,6 @@ const checkMoved = (): void => {
   input.key(KEY_ESCAPE, 27, 0, ACTION_PRESS)
   same('nor Escape take it away', w.at(), 'c')
 
-  const guards = new Store<Guard>(rt, rt.addStore(updateGuards))
-  GUARDS[0] = guards
   const first = a.states()
   const second = b.states()
   guards.effect(new Guard(input.focus, b, a), guard)

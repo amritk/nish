@@ -39,7 +39,7 @@ const same = (name: string, got: string, want: string): void => {
 }
 
 // One of the nodes a control is made of. The control itself, which fails the check, if there is none.
-const part = (n: UiNode, i: i32): UiNode => (i >= 0 && i < n.children.length ? n.children[i] : n)
+const part = (n: UiNode, i: i32): UiNode => (i >= 0 && i < toI32(n.children.length) ? n.children[i] : n)
 
 class Count {
   clicks: f64 = 0

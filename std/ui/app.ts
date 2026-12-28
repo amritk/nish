@@ -60,13 +60,13 @@ export type Painter = (ui: Ui) => void
 // window that does so lets go of all that was held first, each where it was pressed, and
 // that must not click what the pointer has long left.
 const isCut = (events: TermEvent[], at: i32): boolean => {
-  if (at < 0 || at >= events.length) {
+  if (at < 0 || at >= toI32(events.length)) {
     return false
   }
   if (events[at].type !== EVENT_MOUSE) {
     return false
   }
-  for (let i = at; i < events.length; i += 1) {
+  for (let i = at; i < toI32(events.length); i += 1) {
     const e = events[i]
     if (e.type === EVENT_FOCUS) {
       return !e.gained
@@ -128,22 +128,22 @@ const shrunk = (side: i32, shrink: f64): i32 => toI32(Math.floor(toF64(side) * s
 export class UiApp {
   /** The tree this draws. */
   readonly ui: Ui
-  /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
-  painter: Painter | null = null
   /** What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. */
   readonly paint: Paint
   private readonly pixels: CpuPainter = new CpuPainter()
+  /**
+   * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
+   * once a node has a handler, `states` or another setter for input.
+   */
+  readonly input: Input
+  /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
+  painter: Painter | null = null
   /**
    * Given each event before the frame it caused is laid out. Leave it `null` in
    * a game that calls `gfxReadInput()` itself, and give its nodes no handlers: an
    * event is read once, so the two would each see some of them.
    */
   onEvent: OnEvent | null = null
-  /**
-   * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
-   * once a node has a handler, `states` or another setter for input.
-   */
-  readonly input: Input
   /**
    * The frame's width in pixels, as the events last read left it: the unit an
    * event's `x` counts in. It is 0 until events are read, so a program with no
@@ -197,7 +197,7 @@ export class UiApp {
       this.width = input.width
       this.height = input.height
       const { events } = input.step
-      for (let i = 0; i < events.length; i += 1) {
+      for (let i = toI32(0); i < toI32(events.length); i += 1) {
         if (onEvent !== null) {
           onEvent(events[i])
         }
@@ -229,7 +229,7 @@ export class UiApp {
 
   // Asked for each event whether a node wants it: the one before may have added the first handler.
   private route(events: TermEvent[], at: i32): void {
-    if (!this.ui.routing.isUsed || at < 0 || at >= events.length) {
+    if (!this.ui.routing.isUsed || at < 0 || at >= toI32(events.length)) {
       return
     }
     if (isCut(events, at)) {
