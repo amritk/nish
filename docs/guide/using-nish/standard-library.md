@@ -3691,6 +3691,56 @@ far it moves the pen, how a pair is kerned, and its outline, which
 `coverGlyph` turns into a bitmap. `nish` ships no font, so a program loads its
 own. See [Text in your own font](ui-text.md#read-a-font-without-a-tree).
 
+## `nish/png`
+
+Reads a PNG picture into pixels: four bytes each, for red, green, blue and alpha,
+in rows from the top. You say how many pixels you are ready to hold, and a larger
+picture is refused before any memory is taken for it.
+
+<!-- nish:ok -->
+```ts
+import { decodePng, readPngSize } from "nish/png";
+
+export const main = (): i32 => {
+  const read = readBytesSync("picture.png");
+  if (read.isErr()) {
+    console.log("no such picture");
+    return 1;
+  }
+  const size = readPngSize(read.value);
+  if (size.isOk()) {
+    console.log(`${size.value.width} by ${size.value.height}`);
+  }
+  // At most 4096 × 4096 pixels, which take 64 MiB.
+  const decoded = decodePng(read.value, 16777216);
+  if (decoded.isErr()) {
+    console.log(decoded.error);
+    return 1;
+  }
+  const { pixels } = decoded.value;
+  console.log(`${toI32(pixels.length)} bytes of pixels`);
+  return 0;
+};
+```
+
+- **Every kind of PNG file is read**: each colour type and bit depth, interlaced or
+  not. A sample of 16 bits becomes the nearest one of 8.
+- **Alpha is straight.** A transparent pixel keeps its colour. Multiply the colours
+  by alpha yourself if what draws them expects that.
+- **Colours are the numbers in the file.** Colour profiles and gamma are skipped,
+  and an animated PNG gives its still image.
+- **`readPngSize` needs only the first 33 bytes**, so you can look at the size of a
+  picture before you read the rest. Each side is at most `PNG_MAX_SIDE`, 16,384.
+- **A damaged file is an error, never a panic.** The error says what is wrong:
+  `png: a chunk with a wrong checksum`. What a skipped chunk such as `iCCP` or `tEXt`
+  holds is not checked, so a mistake in there is not an error.
+
+While it decodes, `decodePng` holds more than the 4 bytes a pixel it gives you: the
+image data, up to 8 bytes a pixel and one for each row (of each pass, if the picture
+is interlaced), and a copy of the compressed data when the file splits it over
+several chunks. Choose `maxPixels` with that in mind: a program that runs out of
+memory ends.
+
 ## `nish/ui/node` and `nish/ui/dirty`
 
 A tree of rows, columns and texts that you build once: each property is set to a
