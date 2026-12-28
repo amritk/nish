@@ -177,7 +177,7 @@ const checkSelecting = (t: Suite): void => {
 }
 
 // Every move from every one of these places, and whether each ends at one of them.
-const moveAll = (buffer: TextBuffer, cursor: Selection, stops: readonly i32[]): boolean => {
+const moveAll = (buffer: TextBuffer, cursor: Selection, stops: readonly i32[], starts: Set<i32>): boolean => {
   const moves: readonly Move[] = [
     Move.Left, Move.Right, Move.WordLeft, Move.WordRight, Move.LineStart, Move.LineEnd, Move.Up, Move.Down,
     Move.PageUp, Move.PageDown, Move.FileStart, Move.FileEnd,
@@ -187,7 +187,7 @@ const moveAll = (buffer: TextBuffer, cursor: Selection, stops: readonly i32[]): 
     for (const move of moves) {
       cursor.place(at)
       moveSelection(buffer, cursor, move, (at & 1) === 0, PAGE)
-      isAtStart = isAtStart && stops.includes(cursor.head)
+      isAtStart = isAtStart && starts.has(cursor.head)
     }
   }
   return isAtStart
@@ -200,15 +200,18 @@ const checkArena = (t: Suite): void => {
   ]
   const buffer = opened(t, pieces.join(''))
   const stops: i32[] = [0]
+  const starts = new Set<i32>()
+  starts.add(0)
   let end: i32 = 0
   for (const piece of pieces) {
     end += toI32(piece.length)
     stops.push(end)
+    starts.add(end)
   }
   const cursor = new Selection()
-  moveAll(buffer, cursor, stops)
+  moveAll(buffer, cursor, stops, starts)
   const before = Arena.mark()
-  const isAtStart = moveAll(buffer, cursor, stops)
+  const isAtStart = moveAll(buffer, cursor, stops, starts)
   const isFree = Arena.mark() === before
   t.ok('every move from every visible character ends at one', isAtStart)
   t.ok('and allocates nothing', isFree)

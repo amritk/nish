@@ -70,6 +70,13 @@ PASS  a quote after an escape
 PASS  a quote after an escape: its answer
 PASS  a quote after an escape: one undo step
 PASS  a quote after an escape: undone
+PASS  a quote after an escaped backslash
+PASS  a quote after an escaped backslash: its answer
+PASS  a quote after an escaped backslash: no undo step
+PASS  and after one more
+PASS  and after one more: its answer
+PASS  and after one more: one undo step
+PASS  and after one more: undone
 PASS  a quote after a quote
 PASS  a quote after a quote: its answer
 PASS  a quote after a quote: one undo step
@@ -276,6 +283,9 @@ PASS  lines with and without: undone
 PASS  nothing to take
 PASS  nothing to take: its answer
 PASS  nothing to take: no undo step
+PASS  by a step that is none
+PASS  by a step that is none: its answer
+PASS  by a step that is none: no undo step
 PASS  comment a line
 PASS  comment a line: its answer
 PASS  comment a line: one undo step
@@ -420,6 +430,8 @@ PASS  no room for a new line
 PASS  no room for a new line: nothing changes
 PASS  no room for two deep indents
 PASS  no room for two deep indents: nothing changes
+PASS  no room for one
+PASS  no room for one: nothing changes
 PASS  no room for an indent
 PASS  no room for an indent: nothing changes
 PASS  no room for a comment
@@ -459,4 +471,4 @@ PASS  leaves one byte of room
 PASS  every command from every place is made
 PASS  and allocates nothing
 PASS  and undone
-ui editor text commands: 461 passed, 0 failed, 0 skipped
+ui editor text commands: 473 passed, 0 failed, 0 skipped

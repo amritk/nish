@@ -325,7 +325,8 @@ const checkSizes = (t: Suite): void => {
   let taken: i32 = 0
   for (let i: i32 = 0; i < 6; i++) {
     const end = buffer.length()
-    taken += buffer.replace(end, end, repeated(toU8(97 + i), 50000 + i * 1000)).isOk() ? 1 : 0
+    const size: i32 = i * 1000 + 50000
+    taken += buffer.replace(end, end, repeated(toU8(97 + i), size)).isOk() ? 1 : 0
   }
   t.eqI32('six steps of different sizes', taken, 6)
   t.eqI32('of which two are dropped too', undoAll(buffer, cursor), 4)

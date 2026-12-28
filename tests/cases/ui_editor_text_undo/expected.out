@@ -24,6 +24,8 @@ PASS  a clock that went back ends one
 PASS  the cursor moved, and the text is typed there
 PASS  a cursor move ends a run
 PASS  the cursor is where it was moved to
+PASS  and one that comes back to where it was
+PASS  with the typing before it a step
 PASS  endRun ends a run
 PASS  two characters are erased
 PASS  erasing ends typing, and is one step
@@ -53,6 +55,12 @@ PASS  and one redo makes
 PASS  with the cursor after it
 PASS  a replace alone is a step
 PASS  whose undo selects the part
+PASS  a step in an open one is taken
+PASS  and is a step of its own
+PASS  after the open one
+PASS  which ended where the next began
+PASS  a step after an open one that is too large
+PASS  is the only one
 PASS  five edits of a quarter of the history
 PASS  leave four to undo
 PASS  and the text of the first
@@ -69,6 +77,18 @@ PASS  six steps of different bytes
 PASS  of which two are dropped
 PASS  are made again
 PASS  each with its own bytes
+PASS  six steps of different sizes
+PASS  of which two are dropped too
+PASS  leaving the first two
+PASS  the rest are made again
+PASS  each in its own place
+PASS  three edits that fit each are taken
+PASS  and together empty the history
+PASS  leaving the text whole
+PASS  a step of 65,536 edits
+PASS  is kept
+PASS  one of an edit more
+PASS  empties the history
 PASS  of 20,000 small steps the last 16,384 are kept
 PASS  and the rest are in the text
-ui editor text undo: 73 passed, 0 failed, 0 skipped
+ui editor text undo: 93 passed, 0 failed, 0 skipped

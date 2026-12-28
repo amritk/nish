@@ -26,6 +26,8 @@ PASS  a joiner between a picture and a letter, on
 PASS  a joiner between a picture and a letter, back
 PASS  marks of other scripts, on
 PASS  marks of other scripts, back
+PASS  marks past the first block of a script, on
+PASS  marks past the first block of a script, back
 PASS  CRLF, on
 PASS  CRLF, back
 PASS  a carriage return or a line feed alone, on
@@ -43,6 +45,10 @@ PASS  what is not ASCII is part of a word
 PASS  back too
 PASS  a mark stays with its character
 PASS  back from the word after it
+PASS  a mark does not end a run of punctuation
+PASS  back too
+PASS  nor is one over a blank a word
+PASS  back too
 PASS  nothing to go over
 PASS  to the start of a line
 PASS  to its end
@@ -77,6 +83,6 @@ PASS  left goes to the start of it
 PASS  right goes to the end of it
 PASS  extending goes on from the head
 PASS  any other move leaves nothing selected
-PASS  every move from every place ends at a character
+PASS  every move from every visible character ends at one
 PASS  and allocates nothing
-ui editor text moves: 81 passed, 0 failed, 0 skipped
+ui editor text moves: 87 passed, 0 failed, 0 skipped
