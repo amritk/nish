@@ -90,17 +90,20 @@ export const wrapperText = (
   return `${beforeName(result)} ${symbol}(${list}) {\n  ${gives}${callee}(${args.toText()});\n}\n`
 }
 
-/** What comes before the wrappers: the `-D` macros the import read the header under, and the header. */
-export const companionHead = (header: string, defines: string[]): string => {
+/** The `-D` macros the import read the header under, as the `#define`s that say them again. */
+export const defineLines = (defines: string[]): string => {
   const out = new StringBuilder()
   for (const define of defines) {
     const eq = define.indexOf("=")
     // `-D NAME` defines it as 1.
     out.add(eq < 0 ? `#define ${define} 1\n` : `#define ${define.slice(0, eq)} ${define.slice(eq + 1)}\n`)
   }
-  out.add(`#include "${header}"\n${WRAPPER_ERRORS}`)
   return out.toText()
 }
+
+/** What comes before the wrappers: the `-D` macros the import read the header under, and the header. */
+export const companionHead = (header: string, defines: string[]): string =>
+  `${defineLines(defines)}#include "${header}"\n${WRAPPER_ERRORS}`
 
 /** The `)` that closes the `(` at `open` in `spelling`, or -1. */
 export const closingParen = (spelling: string, open: i32): i32 => {
@@ -134,6 +137,6 @@ export const prototypeOf = (name: string, signature: string): string => {
   return isCSpelling(result, false) && isCSpelling(rest, true) ? `${result} ${name}${rest};` : ""
 }
 
-/** Where the companion of the module at `out` goes: the same name, ending in `.c`. */
-export const companionPath = (out: string): string =>
-  `${out.endsWith(".ts") ? out.slice(0, out.length - 3) : out}.c`
+/** Where the companion of the module at `out` goes: the same name, ending in `.c`, or in `.cpp` for a C++ header. */
+export const companionPath = (out: string, isCxx: boolean): string =>
+  `${out.endsWith(".ts") ? out.slice(0, out.length - 3) : out}.${isCxx ? "cpp" : "c"}`

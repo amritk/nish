@@ -7362,6 +7362,71 @@ export const main = (): i32 => {
           before.stdout + before.stderr + after.stdout + after.stderr
         )
 
+        // A C++ source keys it as a C one does, by its own bytes and by the headers
+        // clang++ says it reads: `<stdexcept>` is one only a C++ compile finds.
+        const cppApp = path.join(pkgDir, "cpp")
+        fs.cpSync(path.join(root, "tests", "link", "pkg_link_cpp"), cppApp, { recursive: true })
+        const cppRun = () =>
+          spawnNish(["run", "main.ts"], {
+            cwd: cppApp,
+            encoding: "utf8",
+            env: { ...process.env, XDG_CACHE_HOME: path.join(pkgDir, "cache") },
+          })
+        const cppBefore = cppRun()
+        const half = path.join(cppApp, "c", "half.cpp")
+        fs.writeFileSync(half, fs.readFileSync(half, "utf8").replace("return -1", "return CAUGHT"))
+        fs.appendFileSync(path.join(cppApp, "c", "caught.hpp"), "#define CAUGHT -2\n")
+        fs.writeFileSync(half, `#include "caught.hpp"\n${fs.readFileSync(half, "utf8")}`)
+        const cppSource = cppRun()
+        fs.writeFileSync(path.join(cppApp, "c", "caught.hpp"), "#define CAUGHT -3\n")
+        const cppHeader = cppRun()
+        check(
+          "package-link: `nish run` links again after a change to a C++ source, and to a header it alone includes",
+          cppBefore.stdout === "4\n-1\n12\n15\n" &&
+            cppSource.stdout === "4\n-2\n12\n15\n" &&
+            cppHeader.stdout === "4\n-3\n12\n15\n",
+          [cppBefore, cppSource, cppHeader].map((r) => r.stdout + r.stderr).join("")
+        )
+        // And an unchanged one is a hit: a source `--link-depends` refused would be
+        // linked again each time, right and never cached.
+        const cppCached = () =>
+          fs
+            .readdirSync(path.join(pkgDir, "cache"), { recursive: true })
+            .map((f) => path.join(pkgDir, "cache", String(f)))
+            .filter((f) => fs.statSync(f).isFile() && fs.readFileSync(f).includes("caught.hpp"))
+            .map((f) => `${f} ${fs.statSync(f).mtimeMs}`)
+            .join("\n")
+        const cppFirst = cppCached()
+        const cppAgain = cppRun()
+        check(
+          "package-link: `nish run` keeps a program with a C++ source, and does not link it again unchanged",
+          cppFirst !== "" && cppAgain.stdout === cppHeader.stdout && cppCached() === cppFirst,
+          `${cppAgain.stdout}${cppAgain.stderr}\n--- before\n${cppFirst}\n--- after\n${cppCached()}`
+        )
+        // An exception is caught in every profile, because the tables that find its
+        // handler survive each one's flags.
+        for (const profile of ["speed", "size"]) {
+          const exe = path.join(pkgDir, `cpp-${profile}`)
+          const linked = spawnNish(
+            [
+              "main.ts",
+              "-o",
+              path.join(pkgDir, `cpp-${profile}-ir`) + path.sep,
+              "--link",
+              exe,
+              "--profile",
+              profile,
+            ],
+            { cwd: path.join(root, "tests", "link", "pkg_link_cpp"), encoding: "utf8" }
+          )
+          const ran = spawnSync(exe, [], { encoding: "utf8" })
+          check(
+            `package-link: a C++ source catches what it throws under --profile ${profile}`,
+            linked.status === 0 && ran.stdout === "4\n-1\n12\n15\n",
+            linked.stderr + ran.stdout + ran.stderr
+          )
+        }
+
         // A header the source includes keys the cache too: an edit to `add.h` alone
         // leaves the IR and `add.c` as they were, and must still link again.
         fs.writeFileSync(path.join(pkgDir, "app", "c", "add.h"), "#define PKG_LINK_SCALE 1\n")
@@ -7564,6 +7629,25 @@ export const main = (): i32 => {
             escaped.stdout === "" &&
             escaped.stderr.includes("`c/mul.c` is no file inside the package"),
           escaped.stdout + escaped.stderr
+        )
+        // Nor may the name say C and the file it reaches be compiled as C++.
+        fs.rmSync(linked)
+        fs.writeFileSync(
+          path.join(path.dirname(linked), "real.cpp"),
+          'extern "C" int pkg_link_mul(int a, int b) { return a * b; }\n'
+        )
+        fs.symlinkSync("real.cpp", linked)
+        const renamed = spawnNish(["run", "main.ts"], {
+          cwd: depDir,
+          encoding: "utf8",
+          env: { ...process.env, XDG_CACHE_HOME: path.join(pkgDir, "cache") },
+        })
+        check(
+          "package-link: a granted `.c` source that is a symbolic link to a `.cpp` file is refused, and nothing runs",
+          renamed.status === 1 &&
+            renamed.stdout === "" &&
+            renamed.stderr.includes("`c/mul.c` is no file inside the package"),
+          renamed.stdout + renamed.stderr
         )
 
         // ---- WP99 S11: the other keys of `nish.link` --------------------------------
@@ -11789,6 +11873,11 @@ export const pageCSections = () => {
       `--c-heap takes a whole number of MiB from 1 to 1024, not '${mib}'`,
     ]),
     [["--link-file", path.join(out, "missing.link")], "missing.link' is not a file"],
+    [["--link-source", at("count.cpp")], "count.cpp is C++, and a page has no C++ standard library to link"],
+    [
+      ["--link-source", at("count.cxx")],
+      "--link-source takes the absolute path of a .c, .cpp or .cc file, not",
+    ],
     [["--link-file", linkFile("other.link", ["--opt", "speed"])], "has '--opt' where a --link- flag belongs"],
     [["--link-file", linkFile("short.link", ["--link-lib"])], "ends after --link-lib, which takes a value"],
     [
