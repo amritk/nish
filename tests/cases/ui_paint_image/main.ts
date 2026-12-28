@@ -10,7 +10,7 @@ import { CpuPainter } from 'nish/ui/paint-cpu'
 const SIDE: i32 = 24
 
 // A red pixel, two green ones and a blue one, twice.
-const RGBA: u8[] = [
+const rgba = (): u8[] => [
   255, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255,
   255, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255,
 ]
@@ -51,9 +51,12 @@ const show = (ui: Ui, paint: Paint, screen: CpuPainter): void => {
   screen.repaint(paint)
 }
 
-const put = (ui: Ui, at: f64, side: f64): UiNode => {
-  const n = makeControls(ui).image(RGBA, 4, 2)
-  return n.absolute().left(at).top(at).width(side).height(side).background(0x808080)
+// An image in a tree: `left` and `top` are from the corner of a parent.
+const put = (ui: Ui, at: i32, side: i32): UiNode => {
+  const n = makeControls(ui).image(rgba(), 4, 2)
+  n.absolute().left(at).top(at).width(side).height(side).background(0x808080)
+  ui.row().child(n)
+  return n
 }
 
 export const main = (): i32 => {
