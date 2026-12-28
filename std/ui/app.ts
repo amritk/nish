@@ -137,7 +137,7 @@ const stretchOf = (asked: i32, scale: f64, window: i32): f64 =>
 
 // The pixel of the picture that is drawn at one of the window: a whole one, so that the
 // last of the window is the last of the picture and not past it.
-const pixelAt = (p: i32, stretch: f64): f64 => Math.floor((toF64(p) + 0.5) * stretch)
+const windowToPicture = (p: i32, stretch: f64): f64 => Math.floor((toF64(p) + 0.5) * stretch)
 
 /** One `Ui`, on the frame loop. */
 export class UiApp {
@@ -268,8 +268,8 @@ export class UiApp {
     if (isCut(events, at)) {
       this.input.leave()
     } else if (e.type === EVENT_MOUSE) {
-      const x = pixelAt(e.px, this.stretchX())
-      const y = pixelAt(e.py, this.stretchY())
+      const x = windowToPicture(e.px, this.stretchX())
+      const y = windowToPicture(e.py, this.stretchY())
       this.input.pointer(x, y, e.button, e.modifiers, e.action)
     } else {
       this.input.take(e)
