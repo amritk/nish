@@ -25,7 +25,8 @@ const REST_MS = 250
 
 const LINE_FEED = 10
 const encoder = new TextEncoder()
-const decoder = new TextDecoder()
+// Without `ignoreBOM` a U+FEFF at the front is dropped, and every place after it is wrong.
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
 
 const bytesIn = (text) => encoder.encode(text).length
 
@@ -47,23 +48,20 @@ const lineEnd = (bytes, at) => {
 
 /**
  * The whole lines round `from` to `to` that fit in `cap` bytes, about as many
- * before as after. A line that does not fit is cut between two characters.
+ * before as after.
+ *
+ * Where a line does not fit, whole lines can leave the range at the very edge
+ * of the box with more text past it. A keyboard cannot delete what the box does
+ * not hold, so lines are then cut, between two characters, to keep text on both
+ * sides.
  */
 export const windowAround = (bytes, from, to, cap) => {
   const first = lineStart(bytes, from)
   const last = lineEnd(bytes, to)
-  if (last - first > cap) {
-    const room = Math.max(0, cap - (to - from))
-    const start = Math.max(first, Math.min(from - (room >> 1), last - cap))
-    return {
-      start: Math.min(from, boundary(bytes, start, 1)),
-      end: Math.max(to, boundary(bytes, Math.min(last, start + cap), -1)),
-    }
-  }
   let start = first
   let end = last
-  let above = start > 0
-  let below = end < bytes.length
+  let above = start > 0 && end - start <= cap
+  let below = end < bytes.length && end - start <= cap
   while (above || below) {
     if (above) {
       const next = lineStart(bytes, start - 1)
@@ -78,7 +76,16 @@ export const windowAround = (bytes, from, to, cap) => {
       below &&= end < bytes.length
     }
   }
-  return { start, end }
+  const stuck = (start === from && start > 0) || (end === to && end < bytes.length)
+  if (!stuck && end - start <= cap) {
+    return { start, end }
+  }
+  const room = Math.max(0, cap - (to - from))
+  const cut = Math.max(0, Math.min(from - (room >> 1), bytes.length - cap))
+  return {
+    start: Math.min(from, boundary(bytes, cut, 1)),
+    end: Math.max(to, boundary(bytes, Math.min(bytes.length, cut + cap), -1)),
+  }
 }
 
 /** Whether `at` is between the two halves of one character of `text`. */
@@ -131,7 +138,7 @@ export const startMirror = (box, doc) => {
 
   const point = (bytes, { anchor, head }) => {
     start = offsetOf(bytes, Math.min(anchor, head))
-    end = offsetOf(bytes, Math.max(anchor, head))
+    end = anchor === head ? start : offsetOf(bytes, Math.max(anchor, head))
     const direction = head < anchor ? "backward" : "forward"
     // Setting what is set already would still end an iPhone's suggestions.
     if (box.selectionStart !== start || box.selectionEnd !== end || box.selectionDirection !== direction) {
@@ -166,9 +173,9 @@ export const startMirror = (box, doc) => {
     const before = base > 0 ? Math.min(anchor, head) - base : BOX_CAP
     const after = stop < bytes.length ? stop - Math.max(anchor, head) : BOX_CAP
     const over = stop - base > BOX_CAP
-    if (!composing && (before <= 0 || after <= 0 || over)) {
+    if (before <= 0 || after <= 0 || over) {
       refresh()
-    } else if (composing || before < MARGIN || after < MARGIN) {
+    } else if (before < MARGIN || after < MARGIN) {
       resting = setTimeout(refresh, REST_MS)
     }
   }
@@ -214,9 +221,8 @@ export const startMirror = (box, doc) => {
     }
     if (composing) {
       // Nothing else ends a word that the box must let go of. The word itself
-      // is in the document already.
+      // is in the document already, and `blur` is heard before the next line.
       box.blur()
-      composing = false
       box.focus({ preventScroll: true })
     }
     refresh()
@@ -235,30 +241,16 @@ export const startMirror = (box, doc) => {
       refresh()
     }, REST_MS)
   }
-  const left = () => {
-    composing = false
-    sync()
-  }
 
   box.addEventListener("input", sync)
   box.addEventListener("compositionstart", compose)
   box.addEventListener("compositionend", composed)
-  box.addEventListener("blur", left)
+  // A box that is left while composing is not always told that the word ended.
+  box.addEventListener("blur", composed)
   // Setting the box ourselves also tells us so, later, by which time the
   // selection is the one we know.
   box.ownerDocument.addEventListener("selectionchange", sync)
   refresh()
 
-  return {
-    follow,
-    refresh,
-    stop: () => {
-      clearTimeout(resting)
-      box.removeEventListener("input", sync)
-      box.removeEventListener("compositionstart", compose)
-      box.removeEventListener("compositionend", composed)
-      box.removeEventListener("blur", left)
-      box.ownerDocument.removeEventListener("selectionchange", sync)
-    },
-  }
+  return { follow, refresh }
 }

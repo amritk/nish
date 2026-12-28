@@ -81,6 +81,19 @@ const documentOf = (module) => ({
   select: (anchor, head) => module.chooseRange(anchor, head) === 1,
 })
 
+/**
+ * Gives the box the focus, which opens the keyboard. A keyboard put away with
+ * its own button leaves the focus where it was, and focusing the box a second
+ * time then opens nothing, so the box is left first.
+ */
+const openKeyboard = () => {
+  const away = stageFor(true, innerHeight, window.visualViewport ?? null).height === null
+  if (away && document.activeElement === box) {
+    box.blur()
+  }
+  box.focus({ preventScroll: true })
+}
+
 /** Opens the keyboard for a tap. An iPhone allows that inside `touchend` and nowhere later. */
 const openOnTap = (module) => {
   let startX = 0
@@ -104,11 +117,11 @@ const openOnTap = (module) => {
     const touch = event.changedTouches[0]
     const moved = Math.hypot(touch.clientX - startX, touch.clientY - startY) > SLOP
     if (still && !moved && module.wantsKeyboard() === 1) {
-      box.focus({ preventScroll: true })
+      openKeyboard()
     }
     still = false
   })
-  canvas.addEventListener("click", () => box.focus({ preventScroll: true }))
+  canvas.addEventListener("click", openKeyboard)
 }
 
 const keepAboveKeyboard = () => {

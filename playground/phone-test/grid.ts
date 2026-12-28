@@ -217,10 +217,12 @@ const isUtf8 = (length: i32): boolean => {
  */
 export const replaceText = (from: i32, to: i32, length: i32): boolean => {
   const had = GRID[GRID_LENGTH]
-  if (from < 0 || from > to || to > had || length < 0 || length > TEXT_MAX) {
+  // No place outside the text is a boundary.
+  if (from > to || !isBoundary(from) || !isBoundary(to)) {
     return false
   }
-  if (!isBoundary(from) || !isBoundary(to) || had - (to - from) > TEXT_MAX - length || !isUtf8(length)) {
+  // No more than `INPUT` has room for either, since what is kept is never under 0.
+  if (length < 0 || had - (to - from) > TEXT_MAX - length || !isUtf8(length)) {
     return false
   }
   copyBytes(TEXT, from + length, TEXT, to, had - to)

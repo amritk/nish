@@ -1,13 +1,22 @@
 // The phone test page's program: text we draw ourselves, with a cursor, a
 // selection and touch, over the parts of `nish/ui` that ship today. It knows
 // nothing of keyboards: the page's `mirror.mjs` turns those into `edit` and
-// `chooseRange`. After `start`, a key, a frame and a gesture allocate nothing.
+// `chooseRange`. A key, a frame and a gesture allocate nothing, once every row
+// on the screen has been filled and every character met.
 
+import { copyBytes } from "nish/bytes"
 import { Font, parseFont } from "nish/font/ttf"
 import { App, runApp } from "nish/gfx"
 import { GFX_RUN_WAIT_EVENTS, requestRedraw } from "nish/gfx/clock"
 import { GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "nish/gfx/framebuffer"
-import { GFX_EVENT_TOUCH, GFX_EVENT_WORDS, GFX_INPUT, GfxInput, GfxTouch } from "nish/gfx/input"
+import {
+  GFX_EVENT_TOUCH,
+  GFX_EVENT_WORDS,
+  GFX_INPUT,
+  GFX_TIME_FIXED,
+  GfxInput,
+  GfxTouch,
+} from "nish/gfx/input"
 import { GfxDrag } from "nish/gfx/touch"
 import { ringShift, ringSize } from "nish/host/ring"
 import { ACTION_PRESS, ACTION_RELEASE } from "nish/term"
@@ -108,6 +117,8 @@ class Editor {
   // From the finger to the place it moves, in the text's own coordinates.
   offsetX: f64 = 0
   offsetY: f64 = 0
+  // The row a sideways drag moves the cursor along.
+  row: i32 = 0
 
   constructor(painter: CpuPainter, list: DisplayList, drag: GfxDrag, box: Shape) {
     this.painter = painter
@@ -170,11 +181,18 @@ const rowUnder = (e: Editor, y: f64): i32 => {
   return toI32(Math.max(NONE, Math.min(row, toF64(GRID[GRID_ROWS] - 1))))
 }
 
-// The place nearest a point of the canvas; `shift` is 0.5 for the gap between two
+// The place on `row` nearest `x`; `shift` is 0.5 for the gap between two
 // characters and 0 for the character itself.
-const placeUnder = (e: Editor, x: f64, y: f64, shift: f64): i32 => {
+const placeOn = (e: Editor, row: i32, x: f64, shift: f64): i32 => {
   const col = Math.floor((x / e.scale - PAD) / ADVANCE + shift)
-  return placeAt(rowUnder(e, y), toI32(Math.max(NONE, Math.min(col, toF64(GRID[GRID_COLS])))))
+  return placeAt(row, toI32(Math.max(NONE, Math.min(col, toF64(GRID[GRID_COLS])))))
+}
+
+// The same, but always on `row`: the end of a wrapped row is the start of the
+// next, so the last character before it is the furthest a finger there gets.
+const placeWithin = (e: Editor, row: i32, x: f64, shift: f64): i32 => {
+  const at = placeOn(e, row, x, shift)
+  return rowOf(at) === row ? at : placeAt(row, GRID[GRID_COLS] - 1)
 }
 
 const xOf = (e: Editor, at: i32): f64 => (PAD + toF64(colOf(rowOf(at), at)) * ADVANCE) * e.scale
@@ -261,7 +279,8 @@ const dragHandle = (e: Editor, x: f64, y: f64): void => {
   } else if (y > toF64(e.height) - rowHeight(e)) {
     scrollTo(e, e.scroll + rowHeight(e) / 4.0)
   }
-  const at = placeUnder(e, x + e.offsetX, y + e.offsetY, 0.5)
+  // Not kept on its row: the end of a row is a place for a selection to end.
+  const at = placeOn(e, rowUnder(e, y + e.offsetY), x + e.offsetX, 0.5)
   if (at !== e.anchor && Math.abs(at - e.anchor) <= SELECT_MAX) {
     choose(e, e.anchor, at)
   }
@@ -273,12 +292,13 @@ const follow = (e: Editor): void => {
   const y = toF64(drag.y)
   if (e.gesture === Gesture.Pending) {
     if (drag.longPressed) {
-      chooseWord(e, placeUnder(e, e.startX, e.startY, 0.0))
+      chooseWord(e, placeWithin(e, rowUnder(e, e.startY), e.startX, 0.0))
       e.gesture = Gesture.Selecting
     } else if (drag.moved) {
       if (Math.abs(x - e.startX) > Math.abs(y - e.startY)) {
         e.gesture = Gesture.Cursor
         e.offsetX = xOf(e, e.head) - e.startX
+        e.row = rowOf(e.head)
       } else {
         e.gesture = Gesture.Scroll
         e.following = false
@@ -290,17 +310,17 @@ const follow = (e: Editor): void => {
     e.speed = e.speed * (1.0 - SMOOTH) - drag.dy * SMOOTH
   } else if (e.gesture === Gesture.Cursor) {
     // Sideways means along the cursor's row; a finger never holds a level line.
-    const at = placeUnder(e, x + e.offsetX, yOf(e, e.head) + rowHeight(e) / 2.0, 0.5)
+    const at = placeWithin(e, e.row, x + e.offsetX, 0.5)
     choose(e, at, at)
     reveal(e)
-  } else if (e.gesture === Gesture.Handle) {
+  } else if (e.gesture === Gesture.Handle && drag.moved) {
     dragHandle(e, x, y)
   }
 }
 
 const finish = (e: Editor, tapped: boolean): void => {
   if (e.gesture === Gesture.Pending && tapped) {
-    const at = placeUnder(e, e.startX, e.startY, 0.5)
+    const at = placeWithin(e, rowUnder(e, e.startY), e.startX, 0.5)
     choose(e, at, at)
     reveal(e)
   }
@@ -320,7 +340,7 @@ const coast = (e: Editor): void => {
 }
 
 // Moves the kept touches by one of the ring's records, as `gfxReadInput` does.
-const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
+const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32, time: f64): void => {
   let free: GfxTouch | null = null
   for (const t of input.touches) {
     if (t.down && t.id === id) {
@@ -328,6 +348,7 @@ const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
         t.down = false
         t.released = true
       }
+      t.changedAt = time
       t.x = x
       t.y = y
       return
@@ -340,6 +361,8 @@ const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
     free.id = id
     free.down = true
     free.pressed = true
+    free.downAt = time
+    free.changedAt = time
     free.x = x
     free.y = y
   }
@@ -347,6 +370,9 @@ const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
 
 // Reads the step's touches into the one input the editor keeps. `gfxReadInput`
 // makes a new one each call and keeps about 1 KB of the arena doing it (GFX-34).
+// A lift ends the step's reading, because of two taps in one step `GfxDrag`
+// would see only the first. What is left is read on the next step,
+// which `draw` asks for.
 const readTouches = (input: GfxInput): void => {
   for (const t of input.touches) {
     t.pressed = false
@@ -361,10 +387,13 @@ const readTouches = (input: GfxInput): void => {
     const action = ringShift(GFX_INPUT)
     const x = ringShift(GFX_INPUT)
     const y = ringShift(GFX_INPUT)
-    // `GfxDrag` counts steps, so the time is not used.
-    ringShift(GFX_INPUT)
+    // `GfxDrag` tells two taps from two fingers by it.
+    const time = toF64(ringShift(GFX_INPUT)) / toF64(GFX_TIME_FIXED)
     if (type === GFX_EVENT_TOUCH) {
-      touch(input, what, action, x, y)
+      touch(input, what, action, x, y, time)
+      if (action === ACTION_RELEASE) {
+        break
+      }
     }
   }
 }
@@ -375,9 +404,7 @@ const touchStep = (e: Editor): void => {
   drag.update(e.input, STEP_MS)
   const landed = drag.down && drag.heldMs === 0
   const had = e.gesture !== Gesture.Idle
-  // One finger can lift and the next land in one step, so the last gesture ends
-  // on what was kept of it, before the new one begins.
-  if (had && (landed || !drag.down)) {
+  if (had && !drag.down) {
     finish(e, drag.tapped)
   }
   if (landed) {
@@ -420,6 +447,8 @@ const resize = (e: Editor, width: i32, height: i32): boolean => {
     GRID[GRID_COLS] = cols
     layOut()
     e.scroll = toF64(rowOf(top)) * rowHeight(e)
+    // A sideways drag goes on, along the row the cursor is on now.
+    e.row = rowOf(e.head)
   }
   const seen = toI32(toF64(height) / rowHeight(e)) + 2
   while (toI32(e.lines.length) < seen) {
@@ -465,11 +494,16 @@ const drawChosen = (e: Editor, row: i32, y: f64): void => {
   e.list.fill(e.box.place(x, y, cells * ADVANCE * e.scale, rowHeight(e)).round(0.0), opaque(CHOSEN))
 }
 
+/** The upright line of the cursor, and of each handle, before the character at `at`. */
+const drawBar = (e: Editor, at: i32): void => {
+  e.list.fill(e.box.place(xOf(e, at) - e.scale, yOf(e, at), 2.0 * e.scale, rowHeight(e)).round(0.0), opaque(ACCENT))
+}
+
 const drawHandle = (e: Editor, at: i32): void => {
   const size = HANDLE * e.scale
   const x = xOf(e, at)
   const y = yOf(e, at)
-  e.list.fill(e.box.place(x - e.scale, y, 2.0 * e.scale, rowHeight(e)).round(0.0), opaque(ACCENT))
+  drawBar(e, at)
   e.list.fill(
     e.box.place(x - size, y + rowHeight(e), 2.0 * size, 2.0 * size).round(size),
     opaque(ACCENT),
@@ -496,8 +530,7 @@ const paint = (e: Editor): void => {
     }
   }
   if (e.anchor === e.head) {
-    const x = xOf(e, e.head) - e.scale
-    e.list.fill(e.box.place(x, yOf(e, e.head), 2.0 * e.scale, rowHeight(e)).round(0.0), opaque(ACCENT))
+    drawBar(e, e.head)
   } else {
     drawHandle(e, e.anchor)
     drawHandle(e, e.head)
@@ -515,7 +548,7 @@ export const draw = (_alpha: f64): void => {
   paint(theEditor())
   // The first frame after a sleep runs no step, so a finger that woke the loop
   // is still unread here, and only this makes the runner go on to a frame that reads it.
-  if (GFX_INPUT[0] !== GFX_INPUT[1]) {
+  if (ringSize(GFX_INPUT) > 0) {
     requestRedraw()
   }
   ARENA[0] += toF64(Arena.mark()) - toF64(mark)
@@ -539,10 +572,8 @@ export const loadFont = (length: i32): boolean => {
   if (length < 0 || length > FONT_BYTES_MAX) {
     return false
   }
-  const bytes: u8[] = []
-  for (let i: i32 = 0; i < length; i++) {
-    bytes.push(FONT_BYTES[i])
-  }
+  const bytes: u8[] = new Array<u8>(length)
+  copyBytes(bytes, 0, FONT_BYTES, 0, length)
   const font: Result<Font, string> = parseFont(bytes)
   if (font.isErr()) {
     return false
@@ -581,6 +612,8 @@ export const chooseRange = (anchor: i32, head: i32): boolean => {
   }
   const e = theEditor()
   choose(e, anchor, head)
+  // A coast would carry the text away from the cursor again.
+  e.speed = 0
   reveal(e)
   requestRedraw()
   return true

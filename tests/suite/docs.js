@@ -448,11 +448,16 @@ export const playgroundSections = async () => {
             owe(file, `${file}.txt`, path.join(root, file))
           }
         }
+        for (const file of fs.readdirSync(path.join(playground, "fonts"))) {
+          if (file.startsWith("LICENSE-")) {
+            owe(file, `fonts/${file}.txt`, path.join(playground, "fonts", file))
+          }
+        }
         // The table of what the playground ships says where each text is served,
         // so one dropped from playground/licenses/ is missed too.
         const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
         const table = (notices.split("\n## What the playground ships\n")[1] ?? "").split("\n## ")[0]
-        const named = [...table.matchAll(/`((?:toolchain|npm)\/[^`<*]+\.txt)`/g)].map((m) => m[1])
+        const named = [...table.matchAll(/`((?:toolchain|npm|fonts)\/[^`<*]+\.txt)`/g)].map((m) => m[1])
         for (const file of named.filter((entry) => !served.includes(entry))) {
           problems.push(`THIRD_PARTY_NOTICES.md names licenses/${file}, which is not in the build`)
         }
@@ -1126,6 +1131,30 @@ export const playgroundSections = async () => {
         report()
       }
     `
+      // One check for each name in `names`, from the results a driver printed as
+      // JSON. A name nobody asked for fails, and so does one answered twice:
+      // the second answer would hide the first.
+      const reportDriver = (prefix, run, names) => {
+        let answers
+        try {
+          answers = JSON.parse(run.stdout)
+        } catch {
+          answers = []
+        }
+        for (const failed of answers.filter((result) => !names.includes(result.name))) {
+          check(`${name}: ${prefix}${failed.name}`, false, failed.detail)
+        }
+        for (const wanted of names) {
+          const [got, ...more] = answers.filter((result) => result.name === wanted)
+          let detail = got?.detail
+          if (got === undefined) {
+            detail = `the driver gave no answer: signal ${run.signal}\n${shown(run)}`
+          } else if (more.length > 0) {
+            detail = `the driver answered ${more.length + 1} times`
+          }
+          check(`${name}: ${prefix}${wanted}`, got?.ok === true && more.length === 0, detail)
+        }
+      }
       const driven = spawnSync(
         "node",
         [
@@ -1139,25 +1168,7 @@ export const playgroundSections = async () => {
         ],
         { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 900000 }
       )
-      let drivenResults = []
-      try {
-        drivenResults = JSON.parse(driven.stdout)
-      } catch {
-        drivenResults = []
-      }
-      for (const failed of drivenResults.filter((result) => !browserChecks.includes(result.name))) {
-        check(`${name}: ${failed.name}`, false, failed.detail)
-      }
-      for (const wanted of browserChecks) {
-        const got = drivenResults.find((result) => result.name === wanted)
-        check(
-          `${name}: Chromium: ${wanted}`,
-          got?.ok === true,
-          got === undefined
-            ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}`
-            : got.detail
-        )
-      }
+      reportDriver("Chromium: ", driven, browserChecks)
 
       // The phone test page: what it draws, and what its touches and its hidden
       // text box do to the text (tests/playground/phone-test.mjs).
@@ -1168,25 +1179,7 @@ export const playgroundSections = async () => {
         maxBuffer: 64 << 20,
         timeout: 300000,
       })
-      let phoneResults = []
-      try {
-        phoneResults = JSON.parse(phone.stdout)
-      } catch {
-        phoneResults = []
-      }
-      for (const failed of phoneResults.filter((result) => !phoneChecks.includes(result.name))) {
-        check(`${name}: the phone test: ${failed.name}`, false, failed.detail)
-      }
-      for (const wanted of phoneChecks) {
-        const got = phoneResults.find((result) => result.name === wanted)
-        check(
-          `${name}: the phone test: ${wanted}`,
-          got?.ok === true,
-          got === undefined
-            ? `the driver gave no answer: signal ${phone.signal}\n${shown(phone)}`
-            : got.detail
-        )
-      }
+      reportDriver("the phone test: ", phone, phoneChecks)
 
       // The share link's caps, read in Node from the page's own module: a hash
       // past its length cap, a small link that inflates past the source cap,

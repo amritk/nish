@@ -24,7 +24,8 @@ The page prints the commit it was built from, and so does its report.
 
 ## Changes
 
-The site is deployed only when a push touches `playground/`. A fix for this page
-that is made in `std/` or `runtime/` adds a line here, and that deploys it.
+A push to `main` deploys the site only when it touches `playground/` or the root
+`package.json`. A fix for this page that is made in `std/` or `runtime/` adds a
+line here, and that deploys it.
 
 - The first version.

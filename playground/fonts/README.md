@@ -2,7 +2,7 @@
 
 | File | What it is |
 | --- | --- |
-| `mono-subset.ttf` | JetBrains Mono Regular 2.304, cut to 375 glyphs: ASCII, Latin-1, the arrows (U+2190 to U+21FF) and the box-drawing characters (U+2500 to U+257F). OFL-1.1: see `LICENSE-jetbrains-mono`. |
+| `mono-subset.ttf` | JetBrains Mono Regular 2.304, cut to 375 glyphs: ASCII, Latin-1, the ellipsis (U+2026), the arrows (U+2190 to U+21FF), the box-drawing characters (U+2500 to U+257F) and the replacement character (U+FFFD). OFL-1.1: see `LICENSE-jetbrains-mono`. |
 
 Text the playground draws itself uses this font. Today that is the phone test
 page ([`playground/phone-test/`](../phone-test/README.md)).
