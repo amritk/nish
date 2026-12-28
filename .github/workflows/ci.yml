@@ -428,7 +428,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
 
       # gcc-mingw-w64-x86-64 and mingw-w64-x86-64-dev are the mingw-w64
       # sysroot (/usr) the `windows` section links `nish --link --target

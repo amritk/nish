@@ -51,6 +51,7 @@ import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
+import { isSortInstance } from "../checker/arrays"
 import { layoutClass } from "../checker/structs"
 import {
   builtinCalleesNamed,
@@ -89,6 +90,7 @@ import {
   FLOW_LEAKS,
   FLOW_LOCAL,
   FLOW_RETURNED,
+  holdsNoMemory,
   isScalarArgument,
   rootsHoldNoPointer,
   ScopeBar,
@@ -1026,6 +1028,15 @@ export class FunctionFacts {
    * clear, with plain arguments, is a clean value (`ValueDesc.fresh`).
    */
   returnsForeign: boolean
+  /**
+   * The function or method may answer memory that was there before the call
+   * (fixpoint, rising). It starts true, and `noteReturnsFresh` clears it when
+   * every `return` is an array of its own. Unlike `returnsForeign` it says
+   * nothing of whether the answer was also kept somewhere: a method that
+   * counts its calls writes shared memory and still answers an array of its
+   * own. `EscapeAnalysis.answersOwn` reads it.
+   */
+  answersOlder: boolean
   /** The functions whose answer this one returns as its own (`returnsForeign`). */
   freshCalls: string[]
   /** `freshCalls` resolved (`FactGraph`). */
@@ -1034,6 +1045,10 @@ export class FunctionFacts {
   freshCtors: string[]
   /** `freshCtors` resolved (`FactGraph`). */
   freshCtorFacts: (FunctionFacts | null)[]
+  /** The functions and methods whose array this one answers, directly or through a local (`answersOlder`). */
+  ownCalls: string[]
+  /** `ownCalls` resolved (`FactGraph`). */
+  ownCallFacts: (FunctionFacts | null)[]
   /**
    * The user callees reached other than through a call whose arguments are
    * composed: a fused lookup, a walk's methods, a routed map instance. Their
@@ -1186,6 +1201,23 @@ export class FunctionFacts {
    * call allocated, whatever `contained` reads off its roots.
    */
   feedsTasks: boolean
+  /**
+   * Does more with `process.argv`, or a local it initialises, than read it
+   * (`FactCollector.noteArgv`), directly or through a callee (fixpoint).
+   * The checker refuses a write spelled on `process.argv`, but not one through
+   * another name for it, so what this function grows may be that array, which
+   * no parameter names.
+   */
+  handsArgv: boolean
+  /**
+   * The parameters `process.argv` is handed to, as a callee and an index
+   * (`argvIndices`) each, which the fixpoint reads `handsArgv` off: a callee
+   * that only reads its parameter leaves this function only reading too.
+   * `argvFacts` is each callee resolved (`FactGraph`).
+   */
+  argvCallees: string[]
+  argvIndices: i32[]
+  argvFacts: (FunctionFacts | null)[]
   /** Calls to pointer-returning user functions and where each result flows. */
   callSites: CallSite[]
   /** `EscapeResult.escapingNodes`: the sites whose value escapes. */
@@ -1340,10 +1372,13 @@ export class FunctionFacts {
     this.paramStores = []
     this.keepsUnknown = false
     this.returnsForeign = true
+    this.answersOlder = true
     this.freshCalls = []
     this.freshCallFacts = []
     this.freshCtors = []
     this.freshCtorFacts = []
+    this.ownCalls = []
+    this.ownCallFacts = []
     this.wholeCallees = new StringSet()
     this.routed = false
     this.privateArrays = []
@@ -1392,6 +1427,10 @@ export class FunctionFacts {
     this.makesBuilders = false
     this.builderScope = false
     this.feedsTasks = false
+    this.handsArgv = false
+    this.argvCallees = []
+    this.argvIndices = []
+    this.argvFacts = []
     this.callSites = []
     this.escapingNodes = []
     this.carriedStores = []
@@ -2582,6 +2621,30 @@ const pointerTarget = (table: TypeTable, type: i32): i32 => {
   return type
 }
 
+/**
+ * Whether the use of the `string[]` at `node` only reads it, in place: an
+ * element, its length, a walk, an `indexOf` or a `join`, which answers a string
+ * of its own. Anything not named here may give the array a name it can be grown
+ * through.
+ */
+const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
+  const parent = parents.parentOf(node)
+  if (parent === null) {
+    return false
+  }
+  if (parent.kind === NodeKind.ForOf) {
+    return parent.children[1] === node
+  }
+  if (parent.kind === NodeKind.Member) {
+    return parent.text === "length" || parent.text === "indexOf" || parent.text === "join"
+  }
+  if (parent.kind !== NodeKind.Index) {
+    return false
+  }
+  // A string has no slot to store into, so only an assignment to the element writes.
+  return !isAssignmentTarget(parents.parentOf(parent), parent)
+}
+
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
 export const takesArray = (table: TypeTable, callee: FunctionSig, index: i32): boolean =>
   index >= 0 && index < callee.paramTypes.length && table.isArray(table.stripNull(callee.paramTypes[index]))
@@ -2606,6 +2669,8 @@ class FactCollector {
   declsGathered: boolean
   /** Whether the body has an arrow in it: -1 until asked, then 0 or 1 (`namedInArrow`). */
   arrows: i32
+  /** Whether a `return` names a `let` (`isFreshAnswer`). */
+  answersLet: boolean
   /** Every call answer and local followed so far, for each parameter (`settleAnswers`). */
   answers: AnswerNode[]
   /** Where in `answers` each of those locals is, by the parameter and its declaration's node id. */
@@ -2630,6 +2695,7 @@ class FactCollector {
     this.declBuckets = []
     this.declsGathered = false
     this.arrows = -1
+    this.answersLet = false
     this.answers = []
     this.holders = new StringMap()
   }
@@ -3581,13 +3647,18 @@ class FactCollector {
   }
 
   /**
-   * Clear `returnsForeign` for a plain function every `return` of which, in
-   * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
-   * the answers or the constructions of for the fixpoint.
+   * Clear `returnsForeign`, which the alias facts read, for a plain function
+   * every `return` of which, in `body`, is a fresh value (`isFreshAnswer`) and
+   * none a `let`, and `answersOlder` for a function or method every `return`
+   * of which is an array of its own. For plain elements `isOwnArray` says
+   * which are; an array of objects or arrays must be a fresh value. Both record
+   * the functions the fixpoint has to ask, and `returnsForeign` the
+   * constructors too. A dispatcher answers for every class it routes to, so its
+   * `answersOlder` stays.
    */
   noteReturnsFresh(body: Node): void {
     const sig = this.sig
-    if (sig.owner !== null || sig.foreign() || sig.role !== ROLE_FUNCTION) {
+    if (sig.foreign() || sig.role === ROLE_CONSTRUCTOR) {
       return
     }
     const returned: Node[] = []
@@ -3597,6 +3668,18 @@ class FactCollector {
     } else {
       returned.push(body)
     }
+    const plain = this.isPlainArray(sig.returnType)
+    if (plain && !sig.isDispatcher()) {
+      const own: string[] = []
+      let allOwn = true
+      for (const r of returned) {
+        allOwn = allOwn && this.isOwnArray(body, r, own, [], 0)
+      }
+      if (allOwn) {
+        this.facts.answersOlder = false
+        this.facts.ownCalls = own
+      }
+    }
     const calls: string[] = []
     const ctors: string[] = []
     for (const r of returned) {
@@ -3604,20 +3687,128 @@ class FactCollector {
         return
       }
     }
-    this.facts.returnsForeign = false
-    this.facts.freshCalls = calls
-    this.facts.freshCtors = ctors
+    if (!plain && !sig.isDispatcher()) {
+      this.facts.answersOlder = false
+      this.facts.ownCalls = calls
+    }
+    if (sig.owner === null && sig.role === ROLE_FUNCTION && !this.answersLet) {
+      this.facts.returnsForeign = false
+      this.facts.freshCalls = calls
+      this.facts.freshCtors = ctors
+    }
+  }
+
+  /** Whether `type`, or what it is when not `null`, is an array whose elements hold no memory of the program's. */
+  isPlainArray(type: i32): boolean {
+    if (type < 0) {
+      return false
+    }
+    const array = this.table.stripNull(type)
+    return this.table.isArray(array) && this.isPlainValue(this.table.refOf(array))
+  }
+
+  /**
+   * Whether `e`, which `body` answers as an array of plain elements, is one
+   * allocated during this call, or `null`: an array literal, `new Array`, a
+   * `?:` of two such, a local that only such an array is ever put in, or what a
+   * function or method answers when the fixpoint finds that its own too
+   * (`calls`), whatever it is handed. `sortWith` answers the array it is
+   * handed, so its call is judged by that one.
+   *
+   * A null `calls` refuses every call. `seen` holds the locals already asked
+   * about: the way back to one brings no array the walk has not looked at.
+   */
+  isOwnArray(body: Node, e: Node, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    const program = this.unit.program
+    const v = unwrapParens(e)
+    if (v.kind === NodeKind.Null) {
+      return true
+    }
+    if (depth >= FRESH_ANSWER_DEPTH) {
+      return false
+    }
+    if (v.kind === NodeKind.Array || v.kind === NodeKind.New) {
+      return true
+    }
+    if (v.kind === NodeKind.Conditional) {
+      return (
+        this.isOwnArray(body, v.children[1], calls, seen, depth + 1) &&
+        this.isOwnArray(body, v.children[2], calls, seen, depth + 1)
+      )
+    }
+    if (v.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[v.id]
+      return local !== null && this.isOwnLocal(body, local, calls, seen, depth)
+    }
+    const callee: FunctionSig | null = v.kind === NodeKind.Call ? program.nodeCallees[v.id] : null
+    // `m.get(k)` is recorded as a call of `probe`, which answers a number.
+    if (calls === null || callee === null || !this.isPlainArray(callee.returnType)) {
+      return false
+    }
+    if (isSortInstance(callee.instance)) {
+      const handed = v.children[1].children
+      return handed.length > 0 && this.isOwnArray(body, handed[0], calls, seen, depth + 1)
+    }
+    if (callee.foreign()) {
+      return false
+    }
+    calls.push(callee.name)
+    return true
+  }
+
+  /**
+   * `isOwnArray` for everything `local` is bound to: its initializer and, for
+   * a `let`, every assignment. The checker refuses an arrow that assigns a
+   * captured `let`; should it accept one, `collectRefs` might miss the
+   * assignment, so a `let` an arrow names is never the call's own.
+   */
+  isOwnLocal(body: Node, local: Local, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    if (seen.some((s: Local): boolean => s === local)) {
+      return true
+    }
+    if (local.storage !== STORAGE_LOCAL) {
+      return false
+    }
+    const decl = this.declarationOf(body, local)
+    if (decl === null || (local.mutable && this.namedInArrow(body, local))) {
+      return false
+    }
+    seen.push(local)
+    if (!this.isOwnArray(body, decl.children[2], calls, seen, depth + 1)) {
+      return false
+    }
+    if (!local.mutable) {
+      return true
+    }
+    const refs: Node[] = []
+    collectRefs(this.unit.program, body, local, refs)
+    for (const ref of refs) {
+      let target = ref
+      let parent = this.unit.parents.parentOf(target)
+      while (parent !== null && parent.kind === NodeKind.Paren) {
+        target = parent
+        parent = this.unit.parents.parentOf(target)
+      }
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, target) &&
+        !this.isOwnArray(body, parent.children[1], calls, seen, depth + 1)
+      ) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
    * Whether `e`, returned from `body`, is a value only this call allocated,
    * built of plain values and other such values: no value at all (a bare
    * `return`), a plain value, `null`, `new Array`, a `new`, array or
-   * object literal of such parts, a `const` array of plain elements bound to
-   * an array literal or `new Array`, or the answer of a function call, whose
-   * own answer the fixpoint judges (`freshCalls`). A `new` records the
-   * constructor that runs (`freshCtors`), or for a class with none the
-   * constructors its initializers run (`implicitCtors`).
+   * object literal of such parts, an array local of plain elements that only
+   * an array literal or `new Array` is ever put in, or the answer of a
+   * function call, whose own answer the fixpoint judges (`freshCalls`). A
+   * `new` records the constructor that runs (`freshCtors`), or for a class
+   * with none the constructors its initializers run (`implicitCtors`).
    */
   isFreshAnswer(body: Node, e: Node, calls: string[], ctors: string[], depth: i32): boolean {
     if (depth >= FRESH_ANSWER_DEPTH) {
@@ -3676,13 +3867,17 @@ class FactCollector {
       const local = program.nodeLocals[v.id]
       if (
         local === null ||
-        local.mutable ||
         !table.isArray(local.type) ||
-        !this.isPlainValue(table.refOf(local.type))
+        !this.isPlainValue(table.refOf(local.type)) ||
+        !isFreshArrayLocal(table, local, this.declarationOf(body, local))
       ) {
         return false
       }
-      return isFreshArrayLocal(table, local, this.declarationOf(body, local))
+      if (local.mutable) {
+        this.answersLet = true
+        return this.isOwnLocal(body, local, null, [], 0)
+      }
+      return true
     }
     if (v.kind === NodeKind.Call) {
       const callee = program.nodeCallees[v.id]
@@ -3802,22 +3997,9 @@ class FactCollector {
     this.facts.dirt.push(mark)
   }
 
-  /**
-   * Whether a value of `type` holds no memory: a number, a ranged integer, a
-   * `boolean`, an enum or a string, or any of them through `| null` or the
-   * `| undefined` a `get` answers. A type the checker did not record may hold
-   * anything.
-   */
+  /** `holdsNoMemory`, where a type the checker did not record is not an expression a value can be read from. */
   isPlainValue(type: i32): boolean {
-    if (type < 0) {
-      return true // no recorded type: not an expression a value can be read from
-    }
-    const table = this.table
-    let t = table.stripNull(type)
-    if (table.isMaybe(t)) {
-      t = table.stripNull(table.refOf(t))
-    }
-    return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+    return type < 0 || holdsNoMemory(this.table, type)
   }
 
   /** What `value` may be (`ValueDesc`). */
@@ -4363,9 +4545,10 @@ class FactCollector {
       const above = this.unit.parents.parentOf(parent)
       return (
         above !== null &&
-        above.kind === NodeKind.Call &&
-        above.children[1] === parent &&
-        this.callKeeps(above, node, pointer)
+        ((above.kind === NodeKind.Call &&
+          above.children[1] === parent &&
+          this.callKeeps(above, node, pointer)) ||
+          (above.kind === NodeKind.New && this.newKeeps(above, node, pointer)))
       )
     }
     return pk === NodeKind.ExprStmt
@@ -4403,10 +4586,47 @@ class FactCollector {
       return false
     }
     for (const other of call.children[1].children) {
-      if (unwrapParens(other) !== arg && this.meetsArgument(other, arg)) {
+      if (unwrapParens(other) === arg || !this.meetsArgument(other, arg)) {
+        continue
+      }
+      // A compile-time function is memory only through what it captures, and
+      // an arrow may store what it is handed there.
+      const at = boundParamIndex(call, callee, unwrapParens(other))
+      if (at < 0 || !callee.isCompileTime(at) || capturesOf(callee).length > 0) {
         return false
       }
     }
+    return true
+  }
+
+  /**
+   * `callKeeps` of a `new` handed `arg`: the object is what comes back, so its
+   * constructor must not let `arg` out (storing it in a field does), and no
+   * other argument may be memory it could store `arg` into. The constructor's
+   * own `leaks` covers such a store already, so asking the arguments too only
+   * ever keeps more.
+   */
+  newKeeps(node: Node, arg: Node, pointer: PointerParamFacts): boolean {
+    const program = this.unit.program
+    const ctor = constructorOf(program, this.table, intrinsicType(program, node))
+    if (ctor === null || ctor.body() === null) {
+      return false
+    }
+    let at = -1
+    let i = 0
+    for (const other of node.children[2].children) {
+      if (unwrapParens(other) === arg) {
+        at = i + 1 // 0 is `this`
+      } else if (this.meetsArgument(other, arg)) {
+        return false
+      }
+      i = i + 1
+    }
+    if (at < 0) {
+      return false
+    }
+    pointer.leaksVia.push(ctor.name)
+    pointer.leaksViaAt.push(at)
     return true
   }
 
@@ -5420,6 +5640,48 @@ class FactCollector {
   }
 
   /**
+   * What the body does with `process.argv` at `node`, there or through the
+   * local it initialises. The checker's refusal of a write covers the first
+   * and not the local, so every use of that is looked at (`args[0] = word`).
+   */
+  noteArgv(node: Node): void {
+    const program = this.unit.program
+    const parent = this.unit.parents.parentOf(node)
+    if (parent === null || parent.kind !== NodeKind.VarDecl) {
+      this.noteArgvUse(node)
+      return
+    }
+    const body = this.sig.body()
+    const local = program.nodeLocals[parent.id]
+    if (
+      body === null ||
+      local === null ||
+      local.storage !== STORAGE_LOCAL ||
+      this.namedInArrow(body, local)
+    ) {
+      this.facts.handsArgv = true
+      return
+    }
+    const refs: Node[] = []
+    collectRefs(program, body, local, refs)
+    for (const ref of refs) {
+      this.noteArgvUse(ref)
+    }
+  }
+
+  /** One use of `process.argv`: a read, an argument the callee's facts answer for, or more than either. */
+  noteArgvUse(ref: Node): void {
+    const found = classifyUse(this.unit, this.table, ref)
+    const callee = found.callee
+    if (found.kind === USE_ARGUMENT && callee !== null) {
+      this.facts.argvCallees.push(callee.name)
+      this.facts.argvIndices.push(found.index)
+    } else if (!readsArrayOnly(this.unit.parents, ref)) {
+      this.facts.handsArgv = true
+    }
+  }
+
+  /**
    * The namespace properties that are not constants. The load of `@nish_argv`
    * reads memory the function does not own, so the caller is at most
    * `readonly`; `process.platform` and `process.arch` are one `readnone`
@@ -5444,6 +5706,7 @@ class FactCollector {
     }
     if (name === "process.argv") {
       this.facts.readsMemory = true
+      this.noteArgv(node)
     } else if (name === "process.platform") {
       this.facts.callees.add("nish_platform")
     } else if (name === "process.arch") {
@@ -6682,7 +6945,8 @@ export const analyzeFunctions = (
     f.arenaScope = f.directArena && !f.allocLeaks && !f.returnsAllocation && !f.feedsTasks
     // What a function stores into a parameter it fills is its caller's, so
     // no scope of its own may release it; nor what a task it spawned holds.
-    f.contained = (f.contained || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
+    // Parameters that hold no pointer prove nothing about `process.argv`.
+    f.contained = ((f.contained && !f.handsArgv) || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
   }
   scopeParallelBodies(units, facts)
   settleCalleeScopes(facts)
@@ -7090,7 +7354,7 @@ const clearRecursiveWillReturn = (facts: FactsTable): void => {
  * entry, its name and whether the caller hands it a receiver whole
  * (`FunctionFacts.wholeCallees`). Every other name a visit reads is resolved
  * onto the record that holds it: `ArgEdge.target`, `CallSite.target`,
- * `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
+ * `FunctionFacts.argvFacts`, `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
  * `ValueDesc.ctorFacts`.
  *
  * `callers` is each of those reads turned round, once per pair: the functions
@@ -7256,6 +7520,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const site of f.callSites) {
       site.target = reads.resolve(site.callee)
     }
+    f.argvFacts = f.argvCallees.map((name) => reads.resolve(name))
     for (const pp of f.pointerParams) {
       pp.passedToFacts = []
       for (const name of pp.passedToCallees) {
@@ -7294,6 +7559,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const name of f.freshCtors) {
       f.freshCtorFacts.push(reads.resolve(name))
     }
+    f.ownCallFacts = f.ownCalls.map((name) => reads.resolve(name))
     fi = fi + 1
   }
   graph.calleeStart.push(graph.calleeName.length)
@@ -7547,6 +7813,12 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.returnsForeign !== g.returnsForeign) {
     return "returnsForeign"
   }
+  if (f.answersOlder !== g.answersOlder) {
+    return "answersOlder"
+  }
+  if (f.handsArgv !== g.handsArgv) {
+    return "handsArgv"
+  }
   return ""
 }
 
@@ -7572,11 +7844,19 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   if (settleKeeps(f)) {
     changed = true
   }
+  if (!f.handsArgv && handsArgvOn(f)) {
+    f.handsArgv = true
+    changed = true
+  }
   if (
     !f.returnsForeign &&
     (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
   ) {
     f.returnsForeign = true
+    changed = true
+  }
+  if (!f.answersOlder && answersAnyOlder(f.ownCallFacts)) {
+    f.answersOlder = true
     changed = true
   }
   // A pointer-returning callee that allocates makes its result an allocation of this function.
@@ -7776,6 +8056,10 @@ const propagateCallee = (
     }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {
       f.feedsTasks = true
+      changed = true
+    }
+    if (calleeFacts.handsArgv && !f.handsArgv) {
+      f.handsArgv = true
       changed = true
     }
   }
@@ -7980,6 +8264,28 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
   }
   const target = g.pointerParamAt(index)
   return target === null || target.captured
+}
+
+/**
+ * Whether a callee `f` hands `process.argv` to may grow it or store into it, or
+ * keep or answer it. `storesReach` covers both writes, because an element is a
+ * string, and leaves out a number stored in some other object the callee was
+ * not handed, which `writesReach` counts against every parameter. A callee
+ * without facts for the parameter, which no accepted program has, may do any
+ * of it.
+ */
+const handsArgvOn = (f: FunctionFacts): boolean => {
+  let i = 0
+  while (i < f.argvFacts.length && i < f.argvIndices.length) {
+    const g = f.argvFacts[i]
+    const index = f.argvIndices[i]
+    const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
+    if (target === null || target.storesReach || target.captured) {
+      return true
+    }
+    i = i + 1
+  }
+  return false
 }
 
 /** Mark the parameter `name` as written in `f` (`PointerParamFacts.writesReach`), `deep` past its own slots; answers whether that moved anything. */
@@ -8608,7 +8914,7 @@ const markPath = (f: FunctionFacts, path: MemPath, deep: boolean): boolean => {
 const valueClean = (f: FunctionFacts, value: ValueDesc): boolean =>
   value.params.length === 0 && !valueUnknown(f, value)
 
-/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is "", and as stored into (`storeName`); answers whether that moved anything. */
+/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is ""; answers whether that moved anything. */
 const polluteName = (f: FunctionFacts, name: string): boolean => {
   let changed = false
   for (const pp of f.pointerParams) {
@@ -8617,11 +8923,15 @@ const polluteName = (f: FunctionFacts, name: string): boolean => {
       changed = true
     }
   }
-  // A polluting store is a pointer store too, and the lent judgement reads only that.
-  return storeName(f, name) || changed
+  return changed
 }
 
-/** A callee may store memory not the caller's into what `path` names: pollute the parameter it is rooted at, or every one for an unknown root. */
+/**
+ * A callee may store memory not the caller's into what `path` names: pollute
+ * the parameter it is rooted at, or every one for an unknown root. Whether it
+ * stores there at all is the callee's `storesReach`, which `composeArguments`
+ * reads on its own: a store of unknown origin pollutes a parameter it cannot reach.
+ */
 const pollutePath = (f: FunctionFacts, path: MemPath): boolean => {
   if (path.kind === ROOT_PARAM) {
     return polluteName(f, path.name)
@@ -8704,6 +9014,10 @@ const answersForeign = (fresh: (FunctionFacts | null)[]): boolean => {
   }
   return false
 }
+
+/** Whether a function of `fresh` may answer memory older than its call (`FunctionFacts.answersOlder`). */
+const answersAnyOlder = (fresh: (FunctionFacts | null)[]): boolean =>
+  fresh.some((g) => g === null || g.answersOlder)
 
 /** Whether `value`, as `f` sees it now, may be memory of unknown origin: an object of `f`'s own that is dirty, or a constructor that keeps anything. */
 const valueUnknown = (f: FunctionFacts, value: ValueDesc): boolean => {
@@ -8928,7 +9242,14 @@ const composeArguments = (f: FunctionFacts): boolean => {
     }
   }
   for (const store of f.paramStores) {
-    if (!valueClean(f, store.value) && polluteName(f, store.name)) {
+    if (valueClean(f, store.value)) {
+      continue
+    }
+    if (polluteName(f, store.name)) {
+      changed = true
+    }
+    // A polluting store is a pointer store too, and the lent judgement reads only that.
+    if (storeName(f, store.name)) {
       changed = true
     }
   }
