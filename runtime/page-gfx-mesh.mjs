@@ -1,22 +1,24 @@
-// nish/gfx/mesh's page half: the vertex, index and instance buffers its
-// meshes are drawn from, the vertex layout and culling of a GfxShaderDesc,
+// nish/gfx/mesh's page half: its three host calls, the vertex, index and
+// instance buffers its meshes are drawn from, the vertex layout and culling of a GfxShaderDesc,
 // and the checks a mesh draw is held to. page-gfx.mjs imports this file for a
 // game that imports nish/gfx/mesh, so a page that draws no mesh never
 // requests it. Plain ECMAScript importing nothing.
 
 // std/gfx/mesh.ts's limits and records.
 const MAX_SHADERS = 32;
-const MAX_MESHES = 256;
-const MAX_MESH_FLOATS = 49152;
-const MAX_MESH_INDICES = 32768;
+const MAX_MESHES = 1024;
+const MAX_MESH_FLOATS = 33554432;
+const MAX_MESH_WORDS = 16777216;
+const MAX_INDEX = 65535;
+const MAX_WINDOW = 65536;
 const MAX_INSTANCE_FLOATS = 65536;
 const MAX_ATTRIBUTES = 16;
 const MAX_STRIDE = 2048;
 const FRAME_BYTES = 1024;
-// GFX_MESH_TABLE's row: first float, floats, first index, indices, largest
-// index, and 1 once the runner holds the mesh.
-const MESH_INTS = 6;
-const MESH_LIVE = 5;
+// The bytes of a buffer meshes share, as nish-gfx.c has them. A mesh larger
+// than one has a buffer of its own.
+const VERTEX_BUFFER = 4194304;
+const INDEX_BUFFER = 1048576;
 // GFX_MESH_ATTRIBUTES's row: format, offset, location, 1 for per instance.
 const ATTRIBUTE_INTS = 4;
 /** GFX_VERTEX_F32 and the three after it, by floats. */
@@ -32,40 +34,11 @@ const SHADER_INTS = 19;
 const SHADER_CULL = 6;
 const SHADER_ENTRIES = 7;
 const SHADER_LAYOUT = 11;
-// GFX_PASS_STATE's mesh slots.
-const STATE_MESHES = 22;
-const STATE_VERTEX_FLOATS = 23;
-const STATE_INDEX_WORDS = 24;
+// GFX_PASS_STATE's slot of the frame's instance floats.
 const STATE_INSTANCE_FLOATS = 25;
 
 /** Whether `n` is a whole number from `low` to `high`. */
 const within = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
-
-/**
- * The meshes `setup` declared, each `{ start, floats, firstIndex, count,
- * largest }`, or null for one whose ranges leave the pools. The largest index
- * is read from the indices again: a draw trusts nothing the table says of it.
- */
-const readMeshes = (s, vertexFloats, indices) => {
-  const table = s.GFX_MESH_TABLE;
-  const n = s.GFX_PASS_STATE[STATE_MESHES];
-  const out = [];
-  for (let id = 0; id < n && id < MAX_MESHES; id++) {
-    const [start, floats, firstIndex, count] = table.subarray(id * MESH_INTS);
-    const ok =
-      within(start, 0, vertexFloats) &&
-      within(floats, 1, vertexFloats - start) &&
-      within(firstIndex, 0, indices) &&
-      within(count, 1, indices - firstIndex);
-    let largest = 0;
-    for (let i = firstIndex; ok && i < firstIndex + count; i++) {
-      const pair = s.GFX_MESH_INDICES[i >> 1];
-      largest = Math.max(largest, (i & 1 ? pair >>> 16 : pair) & 0xffff);
-    }
-    out.push(ok ? { start, floats, firstIndex, count, largest } : null);
-  }
-  return out;
-};
 
 /**
  * A GfxShaderDesc's entry point names, vertex buffers and cull mode, as
@@ -119,44 +92,94 @@ const readShader = (s, id) => {
 };
 
 /**
- * The mesh half of a game's passes, made after `setup` on `device`: the
- * declared meshes uploaded once, and one instance buffer written once a frame.
+ * The mesh half of a game's passes, made before `setup` on `device`: the
+ * module's calls make its meshes and fill them, front to back, and one
+ * instance buffer is written once a frame. A call answers 0 for what it will
+ * not do, and nothing the module says of a mesh is taken on trust.
  */
-export const createGfxMeshes = ({ device, memory, layout, storage }) => {
+export const createGfxMeshes = ({ device, memory, layout }) => {
   const usage = globalThis.GPUBufferUsage ?? { INDEX: 0x10, VERTEX: 0x20, COPY_DST: 0x8 };
-  const s = storage();
-  const st = s.GFX_PASS_STATE;
-  const vertexFloats = within(st[STATE_VERTEX_FLOATS], 0, MAX_MESH_FLOATS) ? st[STATE_VERTEX_FLOATS] : 0;
-  const indexWords = within(st[STATE_INDEX_WORDS], 0, MAX_MESH_INDICES / 2) ? st[STATE_INDEX_WORDS] : 0;
-  const meshes = readMeshes(s, vertexFloats, indexWords * 2);
+  /** Each `{ floats, count, vertices, indices, sentFloats, sentIndices, largest }`. */
+  const meshes = [];
+  const buffers = [];
   const strides = new Array(MAX_SHADERS).fill(null);
-  let vertices = null;
-  let indices = null;
+  const packed = new Uint16Array(MAX_WINDOW);
   let instances = null;
-  const destroy = () => {
-    vertices?.destroy();
-    indices?.destroy();
-    instances?.destroy();
+  let heldFloats = 0;
+  let heldWords = 0;
+  const buffer = (size, kind) => {
+    const b = device.createBuffer({ size, usage: kind | usage.COPY_DST });
+    buffers.push(b);
+    return b;
   };
-  if (meshes.some((m) => m !== null)) {
-    const buffer = (size, kind) => device.createBuffer({ size, usage: kind | usage.COPY_DST });
-    try {
-      vertices = buffer(vertexFloats * 4, usage.VERTEX);
-      indices = buffer(indexWords * 4, usage.INDEX);
-      instances = buffer(MAX_INSTANCE_FLOATS * 4, usage.VERTEX);
-      device.queue.writeBuffer(vertices, 0, memory.buffer, layout.GFX_MESH_POOL.at, vertexFloats * 4);
-      device.queue.writeBuffer(indices, 0, memory.buffer, layout.GFX_MESH_INDICES.at, indexWords * 4);
-    } catch (e) {
-      destroy();
-      throw e;
-    }
-  }
-  meshes.forEach((m, id) => {
-    s.GFX_MESH_TABLE[id * MESH_INTS + MESH_LIVE] = m === null ? 0 : 1;
-  });
-  /** The mesh whose vertices the open pass has bound, or -1 before its first. */
-  let bound = -1;
+  // Finds `bytes` for one half of a mesh, in the buffer being filled, in the
+  // next one, or in its own.
+  const shelf = (size, kind) => {
+    let current = null;
+    let used = size;
+    return (bytes) => {
+      if (bytes > size) return { buffer: buffer(bytes, kind), at: 0 };
+      if (used + bytes > size) {
+        current = buffer(size, kind);
+        used = 0;
+      }
+      used += bytes;
+      return { buffer: current, at: used - bytes };
+    };
+  };
+  const placeVertices = shelf(VERTEX_BUFFER, usage.VERTEX);
+  const placeIndices = shelf(INDEX_BUFFER, usage.INDEX);
+  // The module's window of `n` elements of 4 bytes, or null when it leaves
+  // memory or is not the next `n` of the `size` its mesh declared.
+  const window = (View, ptr, at, n, to, sent, size) => {
+    const from = (ptr >>> 0) + (at >>> 0) * 4;
+    const ok = within(n, 1, MAX_WINDOW) && to >>> 0 === sent && sent + n <= size && from % 4 === 0;
+    return ok && from + n * 4 <= memory.buffer.byteLength ? new View(memory.buffer, from, n) : null;
+  };
+  /** The mesh the open pass drew last, or null before its first. */
+  let bound = null;
   return {
+    make(floats, count, flags) {
+      const words = Math.ceil(count / 2);
+      const ok =
+        flags === 0 &&
+        meshes.length < MAX_MESHES &&
+        within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&
+        within(count, 1, (MAX_MESH_WORDS - heldWords) * 2);
+      if (!ok) return 0;
+      instances ??= buffer(MAX_INSTANCE_FLOATS * 4, usage.VERTEX);
+      const vertices = placeVertices(floats * 4);
+      const indices = placeIndices(words * 4);
+      heldFloats += floats;
+      heldWords += words;
+      return meshes.push({ floats, count, vertices, indices, sentFloats: 0, sentIndices: 0, largest: 0 });
+    },
+    vertices(id, to, ptr, at, n) {
+      const m = meshes[id];
+      const from = m && window(Float32Array, ptr, at, n, to, m.sentFloats, m.floats);
+      if (!from) return 0;
+      device.queue.writeBuffer(m.vertices.buffer, m.vertices.at + m.sentFloats * 4, from);
+      m.sentFloats += n;
+      return 1;
+    },
+    // A write is a multiple of 4 bytes, so only a mesh's last window may be
+    // odd: a 0 follows it.
+    indices(id, to, ptr, at, n) {
+      const m = meshes[id];
+      const from = m && window(Uint32Array, ptr, at, n, to, m.sentIndices, m.count);
+      if (!from || (n % 2 !== 0 && m.sentIndices + n !== m.count)) return 0;
+      let largest = m.largest;
+      for (let i = 0; i < n; i++) {
+        largest = Math.max(largest, from[i]);
+        packed[i] = from[i];
+      }
+      if (largest > MAX_INDEX) return 0;
+      if (n % 2 !== 0) packed[n] = 0;
+      device.queue.writeBuffer(m.indices.buffer, m.indices.at + m.sentIndices * 2, packed, 0, n + (n % 2));
+      m.largest = largest;
+      m.sentIndices += n;
+      return 1;
+    },
     shader(views, id) {
       const options = readShader(views, id);
       strides[id] = options.strides;
@@ -174,6 +197,8 @@ export const createGfxMeshes = ({ device, memory, layout, storage }) => {
       return (
         stride !== null &&
         mesh !== null &&
+        mesh.sentFloats === mesh.floats &&
+        mesh.sentIndices === mesh.count &&
         stride[0] > 0 &&
         (mesh.largest + 1) * stride[0] <= mesh.floats * 4 &&
         within(first, 0, MAX_INSTANCES) &&
@@ -189,21 +214,19 @@ export const createGfxMeshes = ({ device, memory, layout, storage }) => {
       }
     },
     begin() {
-      bound = -1;
+      bound = null;
     },
     draw(pass, commands, at) {
-      const id = commands[at + 2];
-      const mesh = meshes[id];
-      if (bound === -1) {
-        pass.setIndexBuffer(indices, "uint16");
-        pass.setVertexBuffer(1, instances);
-      }
-      if (bound !== id) {
-        pass.setVertexBuffer(0, vertices, mesh.start * 4);
-        bound = id;
-      }
-      pass.drawIndexed(mesh.count, commands[at + 7], mesh.firstIndex, 0, commands[at + 9]);
+      const mesh = meshes[commands[at + 2]];
+      const { vertices, indices } = mesh;
+      if (bound === null) pass.setVertexBuffer(1, instances);
+      if (bound?.indices.buffer !== indices.buffer) pass.setIndexBuffer(indices.buffer, "uint16");
+      if (bound !== mesh) pass.setVertexBuffer(0, vertices.buffer, vertices.at, mesh.floats * 4);
+      bound = mesh;
+      pass.drawIndexed(mesh.count, commands[at + 7], indices.at / 2, 0, commands[at + 9]);
     },
-    destroy,
+    destroy() {
+      for (const b of buffers) b.destroy();
+    },
   };
 };

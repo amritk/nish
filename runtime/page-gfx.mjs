@@ -207,8 +207,8 @@ const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
 const PASS_WRITE_FLOATS = 20;
 const PASS_WRITES = 21;
-// The meshes declared, their vertex floats and index words, and the frame's
-// instance floats: page-gfx-mesh.mjs reads them.
+// The meshes declared, and the frame's instance floats: page-gfx-mesh.mjs
+// reads the second.
 const PASS_MESHES = 22;
 const PASS_MESH_INSTANCE_FLOATS = 25;
 // The window's depth format, whether the frame drew into the window, the
@@ -1666,9 +1666,9 @@ fn fs(i: U) -> @location(0) vec4<f32> {
  * binding samples and the uniform block's buffer. A frame then makes
  * nothing but the bind groups a 16-entry cache does not hold. `window` is
  * the samples, the depth format and whether the view is sRGB of the window
- * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game that links
- * nish/gfx/image makes its images in `setup`, so the file that makes them is
- * loaded first and put in `lending`, whose `images` the module's imports call.
+ * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game makes its
+ * images and meshes in `setup`, so the files that hold them are loaded first
+ * and put in `lending`, whose `images` and `meshes` the module's imports call.
  *
  * @returns the pass resources `createGfxRenderer` takes as `passes`
  */
@@ -1718,7 +1718,7 @@ export const createGfxPasses = async ({
     }
   };
   try {
-    // Both files at once, before the hook that makes the images: a game with
+    // Both files at once, before the hook that makes what they hold: a game with
     // both waits one round trip.
     const [imageFile, meshFile] = await Promise.all([
       game.layout?.GFX_IMAGE_TABLE !== undefined &&
@@ -1735,11 +1735,12 @@ export const createGfxPasses = async ({
       made.push(images);
       lending.images = images;
     }
-    game.setup?.();
     if (meshFile) {
-      meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
+      meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout });
       made.push(meshes);
+      lending.meshes = meshes;
     }
+    game.setup?.();
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
       const use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST;
@@ -3685,8 +3686,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
   // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
   // to the renderer, which answers 0 until it exists. std/gfx/image.ts's two
-  // go to the file createGfxPasses loads, and answer 0 without it.
-  const lending = { present: () => 0, images: null };
+  // and std/gfx/mesh.ts's three go to the files createGfxPasses loads, and
+  // answer 0 without them.
+  const lending = { present: () => 0, images: null, meshes: null };
   const imports = {
     ...shared,
     "nish/page/gfx": {
@@ -3695,6 +3697,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
         lending.images?.make(image, width, height, layers, format, flags) ?? 0,
       nishPageGfxImageWrite: (ptr, at, n, image, layer, x, y, width, height) =>
         lending.images?.write(ptr, at, n, image, layer, x, y, width, height) ?? 0,
+      nishPageGfxMeshNew: (floats, count, flags) => lending.meshes?.make(floats, count, flags) ?? 0,
+      nishPageGfxMeshVertices: (mesh, to, ptr, at, n) => lending.meshes?.vertices(mesh, to, ptr, at, n) ?? 0,
+      nishPageGfxMeshIndices: (mesh, to, ptr, at, n) => lending.meshes?.indices(mesh, to, ptr, at, n) ?? 0,
     },
   };
   const game = await loader.load(threading.module, imports);

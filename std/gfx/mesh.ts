@@ -1,6 +1,6 @@
 /**
  * `nish/gfx/mesh` — indexed meshes, drawn many at a time: a shader with a
- * vertex layout, a mesh in a shared pool, and one buffer of instances.
+ * vertex layout, meshes the GPU holds, and one buffer of instances.
  *
  *     import { GFX_CULL_BACK, GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GFX_VERTEX_F32X4,
  *       GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
@@ -34,11 +34,14 @@
  * 7 (`array<vec4<f32>, 64>`): the camera and the lights go there, written
  * once a frame, rather than into the 32 floats each draw has at binding 4.
  *
- * Every mesh is copied into one pool, so changing mesh changes no buffer. A
- * triangle whose corners run counter-clockwise on the target faces the
+ * `gfxMesh` sends a mesh to the GPU before it returns and keeps nothing of
+ * it, so build a large one in a function of its own and its arrays are freed
+ * when that returns. Small meshes share their buffers. A triangle whose corners run counter-clockwise on the target faces the
  * viewer; `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only
  * them.
  */
+// @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/features/module-storage/page.ts): no file for tsc.
+import { nishPageGfxMeshIndices, nishPageGfxMeshNew, nishPageGfxMeshVertices } from "nish/gfx/page"
 import {
   GFX_COMPARE_LESS,
   GFX_DEPTH_OFF,
@@ -98,13 +101,22 @@ export const GFX_MAX_ATTRIBUTES: i32 = 16
 export const GFX_MAX_STRIDE: i32 = 2048
 
 /** The meshes a game declares at most. */
-export const GFX_MAX_MESHES: i32 = 256
+export const GFX_MAX_MESHES: i32 = 1024
 
-/** The floats every mesh's vertices take together at most, 192 KiB of the pool. */
-export const GFX_MAX_MESH_FLOATS: i32 = 49152
+/** The floats the meshes hold together at most, 128 MiB. */
+const MESH_FLOATS: i32 = 33554432
 
-/** The indices every mesh has together at most, the pool's other 64 KiB. */
-export const GFX_MAX_MESH_INDICES: i32 = 32768
+/** The index words the meshes hold together at most, 64 MiB of 16-bit indices, two a word. */
+const MESH_INDEX_WORDS: i32 = 16777216
+
+/** The largest index: the GPU's copy of a mesh's indices is 16 bits wide. */
+const MESH_LARGEST_INDEX: i32 = 65535
+
+/**
+ * The elements one call lends the GPU's half at most, 256 KiB: a page whose
+ * `--memory` is pinned copies them through a 1 MiB exchange area it cannot grow.
+ */
+const MESH_WINDOW: i32 = 65536
 
 /** The floats of `GFX_MESH_INSTANCES`. */
 export const GFX_MAX_INSTANCE_FLOATS: i32 = 65536
@@ -116,7 +128,7 @@ export const GFX_FRAME_UNIFORM_FLOATS: i32 = 256
 export const GFX_ATTRIBUTE_INTS: i32 = 4
 
 /** The ints of one mesh's entry in `GFX_MESH_TABLE`. */
-export const GFX_MESH_INTS: i32 = 6
+export const GFX_MESH_INTS: i32 = 4
 
 /**
  * The instances the frame's `gfxDrawMesh` calls read, one record of the
@@ -130,19 +142,11 @@ export const GFX_MESH_INSTANCES = new Float32Array(65536)
 /** For a runner: the block at binding 7, as `gfxFrameUniform` filled it. */
 export const GFX_MESH_FRAME = new Float32Array(256)
 
-/** For a runner: every mesh's vertices, one mesh after another. */
-export const GFX_MESH_POOL = new Float32Array(49152)
-
-/** For a runner: every mesh's 16-bit indices, two an int, the first in the low half. */
-export const GFX_MESH_INDICES = new Int32Array(16384)
-
 /**
- * For a runner: where each mesh sits. A mesh's first float in
- * `GFX_MESH_POOL` and its number of floats, its first index in
- * `GFX_MESH_INDICES` and its number of indices, its largest index, and 1
- * once the runner has uploaded it.
+ * For a runner: what each mesh is. Its number of floats, its number of
+ * indices, its largest index, and 1 once the GPU holds all of it.
  */
-export const GFX_MESH_TABLE = new Int32Array(256 * 6)
+export const GFX_MESH_TABLE = new Int32Array(1024 * 4)
 
 /**
  * For a runner: each shader's attributes, `GFX_MAX_ATTRIBUTES` entries a
@@ -443,80 +447,116 @@ const entryRow = (name: string, usual: string): i32 => {
 }
 
 /**
- * Copies a mesh of triangles into the pool. Call it from `App.setup`: the
- * runner uploads the pool once `setup` returns.
+ * Sends elements `from` to `end` of a large mesh's vertices. The copy is this
+ * call's own, so it is freed before the next one is made: a window is proven
+ * in range, and so cannot panic, only when it lends the whole of an array.
+ */
+const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
+  if (from < 0 || from > end || end > vertices.length) {
+    return false
+  }
+  const part = vertices.slice(from, end)
+  return nishPageGfxMeshVertices(id, toU32(from), part, 0, toU32(part.length)) === 1
+}
+
+/** `sendVertexPart`, of indices. */
+const sendIndexPart = (id: i32, indices: Int32Array, from: i32, end: i32): boolean => {
+  if (from < 0 || from > end || end > indices.length) {
+    return false
+  }
+  const part = indices.slice(from, end)
+  return nishPageGfxMeshIndices(id, toU32(from), part, 0, toU32(part.length)) === 1
+}
+
+/** Sends all of a mesh's vertices, in order. A mesh of one window is not copied. */
+const sendVertices = (id: i32, vertices: Float32Array, floats: i32): boolean => {
+  if (floats <= MESH_WINDOW) {
+    return nishPageGfxMeshVertices(id, 0, vertices, 0, toU32(vertices.length)) === 1
+  }
+  for (let from: i32 = 0; from >= 0 && from < floats && from < MESH_FLOATS; from += MESH_WINDOW) {
+    const end: i32 = floats - from < MESH_WINDOW ? floats : from + MESH_WINDOW
+    if (!sendVertexPart(id, vertices, from, end)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** `sendVertices`, of indices. */
+const sendIndices = (id: i32, indices: Int32Array, count: i32): boolean => {
+  if (count <= MESH_WINDOW) {
+    return nishPageGfxMeshIndices(id, 0, indices, 0, toU32(indices.length)) === 1
+  }
+  for (let from: i32 = 0; from >= 0 && from < count && from < MESH_FLOATS; from += MESH_WINDOW) {
+    const end: i32 = count - from < MESH_WINDOW ? count : from + MESH_WINDOW
+    if (!sendIndexPart(id, indices, from, end)) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Sends a mesh of triangles to the GPU, which keeps it until the game ends.
+ * Call it from `App.setup`. Both arrays are read during the call and never
+ * after it.
  *
  * @param vertices the vertices, records of the stride of the shaders that draw it
- * @param indices three indices a triangle, counted in vertices; one or two
- * left over at the end draw nothing
+ * @param indices three indices a triangle, counted in vertices, each 0 to
+ * 65535; one or two left over at the end draw nothing
  * @returns the mesh's id, or -1 for no vertices or no indices, an index
- * below 0 or not below the number of floats in `vertices`, `GFX_MAX_MESHES`
- * meshes already, or a mesh past `GFX_MAX_MESH_FLOATS` or
- * `GFX_MAX_MESH_INDICES` in all. An index past the vertices themselves is
- * found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+ * below 0, past 65535 or not below the number of floats in `vertices`,
+ * `GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
+ * MiB in all, or no GPU to send it to. An index past the vertices themselves
+ * is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
  */
 export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]
   const usedFloats: f64 = GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT]
-  const usedIndices: f64 = GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT]
-  if (!(n >= 0.0) || !(usedFloats >= 0.0) || !(usedIndices >= 0.0)) {
-    return -1
-  }
-  const id: i32 = toI32(n)
-  const firstFloat: i32 = toI32(usedFloats)
-  const firstWord: i32 = toI32(usedIndices)
+  const usedWords: f64 = GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT]
   const floats: i32 = toI32(vertices.length)
   const count: i32 = toI32(indices.length)
-  if (id < 0 || id >= GFX_MAX_MESHES || floats < 1 || count < 1) {
+  if (!(n >= 0.0) || n >= toF64(GFX_MAX_MESHES) || floats < 1 || count < 1) {
     return -1
   }
-  if (firstFloat < 0 || firstFloat > GFX_MAX_MESH_FLOATS || floats > GFX_MAX_MESH_FLOATS - firstFloat) {
-    return -1
-  }
-  if (firstWord < 0 || firstWord > 16384 || count > GFX_MAX_MESH_INDICES - firstWord * 2) {
+  // Two indices a word; a last odd one takes a whole word.
+  const words: f64 = Math.floor((toF64(count) + 1.0) / 2.0)
+  if (!(usedFloats + toF64(floats) <= toF64(MESH_FLOATS)) || !(usedWords + words <= toF64(MESH_INDEX_WORDS))) {
     return -1
   }
   let largest: i32 = 0
-  for (let i: i32 = 0; i < count && i < toI32(indices.length); i++) {
-    const index: i32 = indices[i]
+  for (const index of indices) {
     // The stride is the shader's, so a draw checks the index against it; no
     // stride is shorter than a float.
-    if (index < 0 || index >= floats) {
+    if (index < 0 || index >= floats || index > MESH_LARGEST_INDEX) {
       return -1
     }
     if (index > largest) {
       largest = index
     }
   }
-  let to: i32 = firstFloat
-  for (const value of vertices) {
-    if (to >= 0 && to < GFX_MAX_MESH_FLOATS && to < toI32(GFX_MESH_POOL.length)) {
-      GFX_MESH_POOL[to] = value
-      to++
-    }
-  }
-  // Two indices an int; a last odd one leaves the high half 0.
-  let word: i32 = firstWord
-  for (let i: i32 = 0; i < GFX_MAX_MESH_INDICES && i < toI32(indices.length); i += 2) {
-    if (word >= 0 && word < 16384 && word < toI32(GFX_MESH_INDICES.length)) {
-      const high: i32 = i + 1 < toI32(indices.length) ? indices[i + 1] : 0
-      GFX_MESH_INDICES[word] = indices[i] | (high << 16)
-      word++
-    }
-  }
-  const at: i32 = id * GFX_MESH_INTS
-  if (at < 0 || at + 5 >= toI32(GFX_MESH_TABLE.length)) {
+  const id: i32 = toI32(n)
+  if (id < 0 || id >= GFX_MAX_MESHES) {
     return -1
   }
-  GFX_MESH_TABLE[at] = firstFloat
-  GFX_MESH_TABLE[at + 1] = floats
-  GFX_MESH_TABLE[at + 2] = firstWord * 2
-  GFX_MESH_TABLE[at + 3] = count
-  GFX_MESH_TABLE[at + 4] = largest
-  GFX_MESH_TABLE[at + 5] = 0
+  const at: i32 = id * GFX_MESH_INTS
+  if (at < 0 || at + 3 >= toI32(GFX_MESH_TABLE.length)) {
+    return -1
+  }
+  if (nishPageGfxMeshNew(toU32(floats), toU32(count), 0) !== id + 1) {
+    return -1
+  }
+  GFX_MESH_TABLE[at] = floats
+  GFX_MESH_TABLE[at + 1] = count
+  GFX_MESH_TABLE[at + 2] = largest
+  GFX_MESH_TABLE[at + 3] = 0
   GFX_PASS_STATE[GFX_PASS_MESHES_AT] = n + 1.0
-  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = toF64(to)
-  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = toF64(word)
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = usedFloats + toF64(floats)
+  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = usedWords + words
+  if (!sendVertices(id, vertices, floats) || !sendIndices(id, indices, count)) {
+    return -1
+  }
+  GFX_MESH_TABLE[at + 3] = 1
   return id
 }
 
@@ -563,15 +603,15 @@ export const gfxDrawMesh = (shader: i32, mesh: i32, first: i32, count: i32): boo
   }
   const layout: i32 = shader * GFX_SHADER_INTS + GFX_SHADER_LAYOUT_AT
   const at: i32 = mesh * GFX_MESH_INTS
-  if (layout + 1 >= toI32(GFX_PASS_SHADERS.length) || at + 5 >= toI32(GFX_MESH_TABLE.length)) {
+  if (layout + 1 >= toI32(GFX_PASS_SHADERS.length) || at + 3 >= toI32(GFX_MESH_TABLE.length)) {
     return gfxPassRefuse()
   }
-  if (GFX_MESH_TABLE[at + 5] !== 1) {
+  if (GFX_MESH_TABLE[at + 3] !== 1) {
     return gfxPassRefuse()
   }
   // In f64, where neither product can overflow.
   const vertexFloats: f64 = toF64(GFX_PASS_SHADERS[layout]) / 4.0
-  if ((toF64(GFX_MESH_TABLE[at + 4]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at + 1])) {
+  if ((toF64(GFX_MESH_TABLE[at + 2]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at])) {
     return gfxPassRefuse()
   }
   const floats: f64 = ((toF64(first) + toF64(count)) * toF64(GFX_PASS_SHADERS[layout + 1])) / 4.0
