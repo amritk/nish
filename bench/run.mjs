@@ -1187,6 +1187,10 @@ const STD_COUNTED = [
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
+  {
+    name: "std-property",
+    what: "checkProperty over 20,000 cases that hold, each drawing ints, a bool and bytes",
+  },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",

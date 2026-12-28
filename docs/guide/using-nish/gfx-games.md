@@ -752,9 +752,15 @@ export const main = (): number => {
 }
 ```
 
-- `gfxMesh(vertices, indices)` copies a mesh into a pool every mesh shares and
-  answers its id. Call it in `setup`: a mesh declared later is never drawn. The
-  pool holds 256 meshes, 49,152 floats of vertices and 32,768 indices.
+- `gfxMesh(vertices, indices)` sends a mesh to the GPU and answers its id. Call
+  it in `setup`: a mesh declared by a later frame is drawn too, but that frame
+  then makes the mesh's GPU copy, and natively the first one of all also makes
+  what the instances cross in. A program holds up to 1,024 meshes, with 128 MiB of vertices
+  and 64 MiB of indices between them, at 2 bytes an index. An index is at most
+  65,535, so a mesh has at most 65,536 vertices: split a larger one.
+- Nish keeps no copy of a mesh. Build and send each large one in a function of
+  its own, and its arrays are freed when that function returns. The memory you
+  give a page with `--memory` then has to fit the largest mesh, not all of them.
 - `GFX_MESH_INSTANCES` is an array of 65,536 floats. Fill it in place each
   frame, four floats an instance in the shader above. The runner sends the part
   the frame's draws read to the GPU in one write.
@@ -778,13 +784,16 @@ hold several pairs of entries.
 
 `gfxShaderFrom` answers -1 for an attribute that does not fit its stride, a
 location used twice, or a format or cull mode it does not know. `gfxMesh`
-answers -1 for an index below 0 or not below the number of floats in the
-vertices, and for a mesh the pool has no room for. It does not know the stride
-the mesh will be drawn with, so an index past the last vertex is `gfxDrawMesh`'s
-to refuse: it answers false, and the frame is not ready, for a mesh with fewer
-vertices at the shader's stride than its indices name, for a shader with no
-vertex layout or that did not compile, and for instances past
-`GFX_MESH_INSTANCES`.
+answers -1 for an index below 0, past 65,535 or not below the number of floats
+in the vertices, for a mesh with no vertices or no indices, for one past the
+limits above, and when there is no GPU to send it to. A page whose game sets
+neither `scene` nor `post` has none for meshes, so `gfxMesh` answers -1 there.
+
+`gfxMesh` does not know the stride the mesh will be drawn with, so an index past
+the last vertex is `gfxDrawMesh`'s to refuse. It answers false, and the frame is
+not ready, for a mesh with fewer vertices at the shader's stride than its indices
+name, for a shader with no vertex layout or that did not compile, and for
+instances past `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and

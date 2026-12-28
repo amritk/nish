@@ -60,6 +60,7 @@ import {
   collectTypeParamNames,
   declareMethodTypeParameters,
   instantiateStruct,
+  isCollectionKey,
   isCollectionStruct,
   isGenericStruct,
   isMapOwner,
@@ -179,7 +180,7 @@ import {
   StructTemplateInfo,
 } from "./program"
 import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "../analysis/bounds"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
+import { isArrayWriteMethod, isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "../codegen/result"
 import { checkHygiene } from "./hygiene"
@@ -3262,6 +3263,7 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
     checkNotInlinable(walk, node)
     checkArrayChain(walk, node)
     checkLoopSort(walk, node)
+    checkLoopIncludes(walk, node)
     checkBuiltKey(walk, node)
   } else if (node.kind === NodeKind.Member) {
     checkCountByFilter(walk, node)
@@ -3374,9 +3376,9 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
 // meaning as written: the array or table is a local the innermost loop did not
 // declare, so every pass sees the same one; a copy or a table the loop builds
 // never leaves the pass; nothing between a `has` and its `get` writes the
-// table or the key. Three patterns of the same family are not here, because
-// the language refuses them before this walk runs: an array's `includes`,
-// `shift`, `unshift` and `splice`, and a spread copy (`[...xs]`).
+// table or the key. Two patterns of the same family are not here, because
+// the language refuses them before this walk runs: an array's `shift`,
+// `unshift` and `splice`, and a spread copy (`[...xs]`).
 
 /**
  * The method `call` names, or `""` when it is not `x.name(...)` or sits in a
@@ -3478,6 +3480,82 @@ const checkLoopSort = (walk: PerfWalk, call: Node): void => {
   )
 }
 
+/**
+ * `xs.includes(x)` in a loop: a search of the whole array every pass, where a
+ * `Set` built once answers each with one probe. It fires for an element a
+ * `Set` takes as its key, in a loop that does no more to `xs` than read it and
+ * push to it. The loop is read for the name `xs` alone: a store through an
+ * alias, or in a closure made before the loop, is not seen.
+ */
+const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
+  const ctx = walk.ctx
+  const local = outerArrayLocal(walk, call, "includes")
+  if (
+    local === null ||
+    !isCollectionKey(ctx, ctx.table.refOf(ctx.program.nodeTypes[perfReceiverOf(call).id]))
+  ) {
+    return
+  }
+  if (!onlyReadOrPushed(ctx, walk.loops[walk.loops.length - 1], local)) {
+    return
+  }
+  const name = ctx.program.localText(local)
+  ctx.performance(
+    call,
+    `\`${name}.includes\` searches \`${name}\` from its first element on every pass of this loop: ` +
+      "build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`"
+  )
+}
+
+/**
+ * Whether `expr` is a name for `local`. Both sides are followed to the local
+ * they were captured from: inside an arrow, `local` may itself be a capture.
+ */
+const namesLocal = (ctx: CheckContext, expr: Node, local: Local): boolean => {
+  const target = unwrapPerfParens(expr)
+  if (target.kind !== NodeKind.Ident) {
+    return false
+  }
+  const bound: Local | null = sourceLocal(ctx.program.nodeLocals[target.id])
+  return bound !== null && bound === (local.captureOf ?? local)
+}
+
+/** The target `root` assigns, or steps with `++` or `--`; `null` when `root` itself writes nothing. */
+const writtenTarget = (root: Node): Node | null => {
+  const writes =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  return writes ? unwrapPerfParens(root.children[0]) : null
+}
+
+/**
+ * Whether `root` only grows the array `local` or reads it: an element read, a
+ * `.length`, or a method that takes no element out and stores over none. A
+ * bare mention (an argument, an alias, an assignment) could do either
+ * somewhere else, so it answers no.
+ */
+const onlyReadOrPushed = (ctx: CheckContext, root: Node, local: Local): boolean => {
+  const target = writtenTarget(root)
+  if (target !== null && target.kind === NodeKind.Index && namesLocal(ctx, target.children[0], local)) {
+    return false
+  }
+  if (root.kind === NodeKind.Member && namesLocal(ctx, root.children[0], local)) {
+    return root.text === "push" || !isArrayWriteMethod(root.text)
+  }
+  if (root.kind === NodeKind.Index && namesLocal(ctx, root.children[0], local)) {
+    return onlyReadOrPushed(ctx, root.children[1], local)
+  }
+  if (namesLocal(ctx, root, local)) {
+    return false
+  }
+  for (const child of root.children) {
+    if (!onlyReadOrPushed(ctx, child, local)) {
+      return false
+    }
+  }
+  return true
+}
+
 /** `xs.map(f).filter(g)` and the other chains of the two: an array built only to be walked once. */
 const checkArrayChain = (walk: PerfWalk, call: Node): void => {
   const ctx = walk.ctx
@@ -3572,16 +3650,9 @@ const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
 
 /** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
 const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
-  const written =
-    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
-  if (written) {
-    const target = unwrapPerfParens(root.children[0])
-    const bound: Local | null =
-      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
-    if (bound !== null && bound === local) {
-      return true
-    }
+  const target = writtenTarget(root)
+  if (target !== null && namesLocal(ctx, target, local)) {
+    return true
   }
   for (const child of root.children) {
     if (assignedIn(ctx, child, local)) {
@@ -3972,8 +4043,7 @@ const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): bo
     return readOnlyIn(ctx, root.children[0], local, skip) && readOnlyIn(ctx, root.children[2], local, skip)
   }
   if (root.kind === NodeKind.Ident) {
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    return !namesLocal(ctx, root, local)
   }
   for (const child of root.children) {
     if (!readOnlyIn(ctx, child, local, skip)) {

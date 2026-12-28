@@ -355,6 +355,16 @@
                   ]
                 }
               },
+              "/testing": {
+                "type": "page",
+                "title": "Testing a program",
+                "filepath": "docs/guide/using-nish/testing.md",
+                "head": {
+                  "title": "Testing a program · Nish",
+                  "meta": [{ "property": "og:title", "content": "Testing a program" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/testing" }]
+                }
+              },
               "/interop": {
                 "type": "page",
                 "title": "Calling Nish from other languages",
@@ -447,6 +457,16 @@
                   "title": "SQLite · Nish",
                   "meta": [{ "property": "og:title", "content": "SQLite" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
+                }
+              },
+              "/state-machines": {
+                "type": "page",
+                "title": "State machines",
+                "filepath": "docs/guide/using-nish/state-machines.md",
+                "head": {
+                  "title": "State machines · Nish",
+                  "meta": [{ "property": "og:title", "content": "State machines" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/state-machines" }]
                 }
               },
               "/signals": {
@@ -1607,6 +1627,18 @@
                           "meta": [{ "property": "og:title", "content": "pair" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/pair" }
+                          ]
+                        }
+                      },
+                      "/property": {
+                        "type": "page",
+                        "title": "property",
+                        "filepath": "docs/reference/property.md",
+                        "head": {
+                          "title": "property · Nish",
+                          "meta": [{ "property": "og:title", "content": "property" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/property" }
                           ]
                         }
                       },
