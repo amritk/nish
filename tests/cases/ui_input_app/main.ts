@@ -27,6 +27,7 @@ class Tally {
   ups: f64 = 0
   wheelY: f64 = 0
   told: string[] = []
+  drawn: UiNode[] = []
 
   constructor(ui: Ui, gap: Signal<i32>) {
     this.ui = ui
@@ -72,6 +73,50 @@ const rings = (app: UiApp, n: UiNode): boolean => {
   const ring = app.input.focus.ring
   const out = toF64(RING_GAP + RING_WIDTH)
   return ring !== null && ring.x() === n.x() - out && ring.y() === n.y() - out && ring.w() === n.w() + out * 2
+}
+
+const drawn = (ui: Ui): void => {
+  const t = TALLY[0]
+  if (t === null) {
+    return
+  }
+  for (const n of ui.dirty.laidOut) {
+    t.drawn.push(n)
+  }
+  for (const n of ui.dirty.painted) {
+    t.drawn.push(n)
+  }
+}
+
+const hurt = (app: UiApp): i32 => {
+  const { paint } = app
+  let area: i32 = 0
+  for (let i: i32 = 0; i < paint.damageCount; i++) {
+    area += (paint.damageRight(i) - paint.damageLeft(i)) * (paint.damageBottom(i) - paint.damageTop(i))
+  }
+  return area
+}
+
+// The ring that follows a node takes a second pass, which what draws the tree must not see.
+const followed = (t: Suite, app: UiApp, tally: Tally, node: UiNode): void => {
+  app.input.focus.focus(node)
+  app.draw()
+  tally.gap.set(60)
+  app.draw()
+  t.ok('the ring follows the focused node', rings(app, node))
+  const area = hurt(app)
+  t.ok('and only what moved is drawn again', area > 0 && area < 40000)
+  app.painter = drawn
+  tally.gap.set(70)
+  app.draw()
+  const { ring } = app.input.focus
+  let hasNode = false
+  let hasRing = false
+  for (const n of tally.drawn) {
+    hasNode = hasNode || n === node
+    hasRing = hasRing || (ring !== null && n === ring)
+  }
+  t.ok('a painter is told of the node and of the ring', hasNode && hasRing)
 }
 
 export const main = (): i32 => {
@@ -153,5 +198,6 @@ export const main = (): i32 => {
   gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
   app.draw()
   t.ok('nor does one that loses it after another event', tally.clicks === 5)
+  followed(t, app, tally, node)
   return t.done()
 }

@@ -43,9 +43,9 @@ import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
 import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
-import { Dirty } from "./dirty"
+import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
-import { Ui } from "./node"
+import { Ui, UiNode } from "./node"
 import { Paint } from "./paint"
 import { CpuPainter } from "./paint-cpu"
 
@@ -80,6 +80,15 @@ const isCut = (events: TermEvent[], at: i32): boolean => {
 
 /** What `UiApp.onEvent` holds: called with each key, mouse and focus event, oldest first. */
 export type OnEvent = (event: TermEvent) => void
+
+// Turns the order round, so there and back a list is as it was.
+const move = (from: UiNode[], to: UiNode[]): void => {
+  let n = takeLast(from)
+  while (n !== null) {
+    to.push(n)
+    n = takeLast(from)
+  }
+}
 
 const wake = (_dirty: Dirty): void => {
   requestRedraw()
@@ -153,6 +162,9 @@ export class UiApp {
   /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
   height: i32 = 0
   private drawing: boolean = false
+  // What the first of two passes changed. Kept, so that a frame with two makes no lists.
+  private readonly laidOut: UiNode[] = []
+  private readonly painted: UiNode[] = []
 
   /**
    * Connects a tree to the loop, by setting its `dirty.requestRedraw`.
@@ -210,7 +222,7 @@ export class UiApp {
     dirty.frame()
     // The ring goes where this frame put the node, so a node that moved costs a second pass.
     if (this.input.focus.place()) {
-      dirty.frame()
+      this.again()
     }
     dirty.requestRedraw = ask
     // What a measure function marked waits for the next frame, and asked `already` for it.
@@ -225,6 +237,19 @@ export class UiApp {
     }
     this.drawing = false
     return true
+  }
+
+  // A second pass, which looks like one frame with the first to what draws the tree. Without
+  // that, a painter would miss what the first changed, and a `Paint` would draw the whole window.
+  private again(): void {
+    const { laidOut, painted } = this
+    const { dirty } = this.ui
+    move(dirty.laidOut, laidOut)
+    move(dirty.painted, painted)
+    dirty.frame()
+    dirty.frames -= 1
+    move(laidOut, dirty.laidOut)
+    move(painted, dirty.painted)
   }
 
   // Asked for each event whether a node wants it: the one before may have added the first handler.

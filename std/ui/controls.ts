@@ -96,7 +96,8 @@ class Slide {
     this.rest = rest
     this.min = min
     this.max = max
-    this.step = step
+    // `max` counts as a step, so a longer one than the range is the range. An infinite one would make NaN.
+    this.step = step > max - min ? max - min : step
   }
 
   // The number a slider can be at that is nearest to `v`. NaN counts as the lowest.
@@ -395,10 +396,20 @@ export class Controls {
 // that calls it, as `nish/ui/node` finds its `Ui`.
 const LAST = new Array<Controls | null>(1)
 
+// The one it finds goes first: a closed graph stays in the list, and each run of a control
+// would otherwise pass every one closed since.
 const ownerOf = (rt: Rt): Controls | null => {
-  let at = LAST[0]
+  const first = LAST[0]
+  let at = first
+  let passed: Controls | null = null
   while (at !== null && at.ui.rt !== rt) {
+    passed = at
     at = at.before
+  }
+  if (at !== null && passed !== null) {
+    passed.before = at.before
+    at.before = first
+    LAST[0] = at
   }
   return at
 }

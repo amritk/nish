@@ -240,6 +240,7 @@ const edges = (): void => {
   same('from above the slider', steps(500, 0, 100, 10, [KEY_LEFT]), '90')
   same('from below it', steps(-500, 0, 100, 10, [KEY_RIGHT]), '10')
   same('from no number', steps(LOW / LOW, 0, 100, 10, [KEY_RIGHT]), '10')
+  same('a step longer than the slider', steps(5, 0, 10, 1 / LOW, [KEY_RIGHT, KEY_LEFT]), '10 0')
   same('ends the wrong way round', steps(5, 10, 0, 1, [KEY_RIGHT, KEY_END, KEY_LEFT]), '10 10 10')
 
   const w = new World()

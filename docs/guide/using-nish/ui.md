@@ -650,7 +650,8 @@ run a program in a web page, where the page calls the exported `start` and `draw
   and `UiApp.height` are the window's size in the same pixels. Read them in
   `onEvent`: they are set just before it is called, so in `painter` they can be 0
   or the size at an earlier event.
-- **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
+- **`onEvent` is not given touches or gamepads.** The nodes are not given them either, so in
+  a web page a finger on the screen clicks nothing. A turn of the mouse wheel is
   given as a press of a `MOUSE_WHEEL_*` button. How far it turned goes to
   [a node's `onWheel`](#what-a-node-is-told).
 - **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)

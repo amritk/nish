@@ -1395,7 +1395,8 @@ export class UiNode {
 
   /**
    * Keeps the handler that a mouse button coming up fires. For the left button it is
-   * that of the node that took the press, wherever the pointer is by then.
+   * that of the node that took the press, wherever the pointer is by then. A window that
+   * loses the focus ends the press without it.
    *
    * @param h - the handler, in place of any before.
    * @returns the node.

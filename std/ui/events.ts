@@ -93,7 +93,10 @@ export class UiEvent {
    * `MOUSE_LEFT` while a node holds the pointer, and otherwise `MOUSE_NONE`.
    */
   button: i32 = MOUSE_NONE
-  /** The `MOD_` bits of `nish/term` that were held. */
+  /**
+   * The `MOD_` bits of `nish/term` that were held. A native window gives none with a move.
+   * A wheel event leaves those of the event before it.
+   */
   modifiers: i32 = 0
   /** The key's `KEY_` kind of `nish/term`, or 0 when the event is not a key. */
   key: i32 = 0
@@ -441,7 +444,8 @@ export class Input {
       }
       if (action === ACTION_RELEASE) {
         this.hold(null)
-        fire(to, On.Up)
+        // Not to the node under the pointer: a press on nothing has no node to tell.
+        fire(held, On.Up)
         if (held !== null && holds(held, over)) {
           fire(held, On.Click)
         }
