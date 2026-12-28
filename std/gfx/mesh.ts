@@ -521,7 +521,10 @@ export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   }
   // Two indices a word; a last odd one takes a whole word.
   const words: f64 = Math.floor((toF64(count) + 1.0) / 2.0)
-  if (!(usedFloats + toF64(floats) <= toF64(MESH_FLOATS)) || !(usedWords + words <= toF64(MESH_INDEX_WORDS))) {
+  if (
+    !(usedFloats + toF64(floats) <= toF64(MESH_FLOATS)) ||
+    !(usedWords + words <= toF64(MESH_INDEX_WORDS))
+  ) {
     return -1
   }
   let largest: i32 = 0
