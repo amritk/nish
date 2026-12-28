@@ -8108,15 +8108,9 @@ export const main = (): i32 => {
         // An edit is a new program: the IR changes, so the key does, and the old
         // entry is left where it is rather than overwritten under a running copy.
         const script = path.join(runDir, "script.ts")
-        fs.writeFileSync(
-          script,
-          'export const main = (): i32 => {\n  console.log("one");\n  return 0;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("one");\n  return 0;\n};\n')
         const before = nishRun([script])
-        fs.writeFileSync(
-          script,
-          'export const main = (): i32 => {\n  console.log("two");\n  return 5;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("two");\n  return 5;\n};\n')
         const after = nishRun([script])
         check(
           "nish run: an edited script is rebuilt, and the run answers the new program",
@@ -11149,10 +11143,7 @@ export const main = (): i32 => {
               return { status: r.status, out: (r.stdout || "").replace(/\r/g, "") }
             }
             const hello = path.join(upDir, "hello.ts")
-            fs.writeFileSync(
-              hello,
-              'export const main = (): i32 => {\n  console.log("hi")\n  return 0\n}\n'
-            )
+            fs.writeFileSync(hello, 'export const main = (): i32 => {\n  console.log("hi")\n  return 0\n}\n')
             const lines = (out) => out.split("\n").filter((l) => l === notice).length
             plant(Date.now())
             const quiet = tty("--version", { NISH_NO_UPDATE_CHECK: "1" })
