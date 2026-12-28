@@ -3372,6 +3372,17 @@ export const workflowPermissionsSections = async () => {
       "std/term.ts",
       "runtime/nish.d.ts",
     ]
+    // What the `rust` section opens of its own.
+    const rustOwn = [
+      "tests/run.js",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+      "tests/suite/link.js",
+      ...filesUnder("tests/rust"),
+      ...["handles", "names", "values"].map((name) => `tests/hpp/${name}/lib.ts`),
+      ...filesUnder("tests/link/rust_static_library"),
+      "docs/guide/using-nish/rust.md",
+    ]
     const laneCommands = snakeKeys({
       bootstrap: {
         "bash scripts/bootstrap.sh --verify": [
@@ -3469,6 +3480,10 @@ export const workflowPermissionsSections = async () => {
           "bench/techempower/db-main.ts",
           "bench/techempower/async-db-main.ts",
         ],
+      },
+      rust: {
+        "compiler-cache": compilerCache,
+        "node tests/run.js rust": [...importsOf("tests/run.js"), ...rustOwn],
       },
       gfx: {
         "compiler-cache": compilerCache,
@@ -3766,6 +3781,24 @@ export const workflowPermissionsSections = async () => {
       "ci-scope: a compiler lane comes on, or is deferred by name, for every file its own commands open that is not a program",
       harnessGaps.length === 0,
       harnessGaps.join("\n")
+    )
+
+    // No shard has a Rust toolchain, so no shard stands in for this lane: a pull
+    // request must turn it on for each of these, programs included.
+    const rustOff = [...rustOwn, "src/interop/rust.ts", "runtime/nish.h", "scripts/build.sh"].filter((f) => {
+      const changed = [{ path: f, status: "modified" }]
+      return !ciScope.decide({ event: "pull_request", files: changed, jobs: [], tree }).lanes.rust
+    })
+    const rustUnasked = ciScope.decide({
+      event: "pull_request",
+      files: [{ path: "tests/cases/arr_push.ts", status: "modified" }],
+      jobs: [],
+      tree,
+    }).lanes.rust
+    check(
+      "ci-scope: a pull request that changes a file only the rust section reads runs the rust job, and one that changes another case does not",
+      rustOff.length === 0 && rustUnasked === false,
+      `left off: ${rustOff.join(", ") || "none"}; on for another case: ${rustUnasked}`
     )
 
     // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope:

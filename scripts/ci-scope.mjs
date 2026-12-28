@@ -366,6 +366,32 @@ export const LANES = [
     inert: [...INERT, "tests/**", "examples/**", "bench/**", "CHANGELOG.md", "changelog/**"],
   },
   {
+    name: "rust",
+    jobs: ["rust"],
+    names: ["rust"],
+    // An estimate until a run records the job: a toolchain, a seed fetch and
+    // the section.
+    minutes: 4,
+    // tests/run.js "rust", which skips on every shard for want of a toolchain,
+    // so this lane is not deferred, and `harness` holds what the section reads
+    // of its own. The modules tests/run.js only imports for other sections are
+    // left to the shards, which fail to start without them.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/guide/using-nish/rust.md"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+    harness: [
+      ...SEED_BUILD,
+      "tests/run.js",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+      "tests/suite/link.js",
+      "tests/rust/**",
+      "tests/hpp/**",
+      "tests/link/rust_static_library/**",
+      "docs/guide/using-nish/rust.md",
+    ],
+  },
+  {
     name: "gfx",
     jobs: ["gfx"],
     names: ["gfx (ubuntu-latest, lavapipe)"],
