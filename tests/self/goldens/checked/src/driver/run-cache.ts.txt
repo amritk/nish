@@ -19,6 +19,15 @@ function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: 
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (source) => ... -> @linkSetLines$arrow0
+function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.24.addDirectoryLines$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: addDirectoryLines$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @addDirectoryLines$arrow0
 function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.underRoot$arrow0
@@ -4477,7 +4486,7 @@ function linkSetLines(links: LinkSet): string -> @linkSetLines [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addFileLines
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addDirectoryLines addFileLines addWordLines nish.map$$LinkSource$str$fn.19.linkSetLines$arrow0 nish_str_concat nish_str_from_i32
-  pointer links: size=64 writesThrough=false captured=false passedTo=addDirectoryLines#1
+  pointer links: size=64 writesThrough=true captured=true passedTo=addDirectoryLines#1
   stackSites=1 stackLocals=1
   local +0:9 key: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
@@ -4505,23 +4514,30 @@ function addWordLines(key: StringBuilder, tag: string, words: string[]): void ->
   stackSites=0 stackLocals=0
   local +0:14 word: string (const)
   callee +1:5 StringBuilder.add -> @StringBuilder.add
+function libraryFileNames(links: LinkSet): string[] -> @libraryFileNames [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow nish_str_concat
+  pointer links: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 files: string[] (const)
+  local +1:14 name: string (const)
 function addDirectoryLines(key: StringBuilder, links: LinkSet, at: i32): void -> @addDirectoryLines
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_readdir_list
-  escaping: at
-  calls: StringBuilder.add addDirectoryLines addFileLines nish_alloc_struct nish_array_grow nish_readdir_list nish_str_concat nish_str_from_i32 sha256Hex
+  escaping: at links
+  calls: StringBuilder.add addDirectoryLines addFileLines libraryFileNames nish.map$str$str$fn.24.addDirectoryLines$arrow0 nish_alloc_struct nish_readdir_list nish_str_concat nish_str_from_i32 sha256Hex
   pointer key: size=8 writesThrough=false captured=false passedTo=StringBuilder.add#0 addFileLines#0 addDirectoryLines#0
-  pointer links: size=64 writesThrough=false captured=false passedTo=addDirectoryLines#1
-  stackSites=1 stackLocals=1
+  pointer links: size=64 writesThrough=true captured=true passedTo=libraryFileNames#0 addDirectoryLines#1
+  stackSites=0 stackLocals=0
   local +0:9 dir: string (const)
   local +1:9 read: Result<string[], i32> (const)
   local +2:9 names: string[] | null (const)
   callee +3:3 StringBuilder.add -> @StringBuilder.add
   callee +3:67 sha256Hex -> @sha256Hex
-  local +4:9 files: string[] (const)
-  local +5:14 name: string (const)
-  callee +11:3 addFileLines -> @addFileLines
-  callee +12:3 addDirectoryLines -> @addDirectoryLines
+  callee +4:3 addFileLines -> @addFileLines
+  callee +7:5 map<string, string, (name) => ...> -> @nish.map$str$str$fn.24.addDirectoryLines$arrow0
+  callee +7:5 libraryFileNames -> @libraryFileNames
+  callee +10:3 addDirectoryLines -> @addDirectoryLines
 function addFileLines(key: StringBuilder, tag: string, paths: string[], at: i32): void -> @addFileLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.add
@@ -4775,4 +4791,8 @@ function (module) => ...(module: EmittedModule): boolean -> @anyReadsTrustStore$
 function (source) => ...(source: LinkSource): string -> @linkSetLines$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer source: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function (name) => ...(name: string, dir: string): string -> @addDirectoryLines$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
   stackSites=0 stackLocals=0

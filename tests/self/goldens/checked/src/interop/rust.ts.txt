@@ -4358,6 +4358,8 @@ import HeaderEnum from "./abi" -> struct HeaderEnum
 import headerEnums from "./abi" -> function @headerEnums
 import headerHandles from "./abi" -> function @headerHandles
 import headerLayouts from "./abi" -> function @headerLayouts
+import isIdentByteOf from "./abi" -> function @isIdentByteOf
+import methodClass from "./abi" -> function @methodClass
 import ownName from "./abi" -> function @ownName
 import paramCTypes from "./abi" -> function @paramCTypes
 import POS_RETURN from "./abi" -> const POS_RETURN
@@ -4367,6 +4369,8 @@ import resultTypesUsed from "./abi" -> function @resultTypesUsed
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import typedView from "./abi" -> function @typedView
 import cEnumName from "./abi" -> function @cEnumName
+import withoutBreaks from "./abi" -> function @withoutBreaks
+import writesElements from "./abi" -> function @writesElements
 import handleFreeSymbol from "../features/handles/handles" -> function @handleFreeSymbol
 import K_ARRAY from "../checker/types" -> const K_ARRAY
 import K_RESULT from "../checker/types" -> const K_RESULT
@@ -4379,19 +4383,12 @@ import StringSet from "../support/map" -> struct StringSet
 import splitByte from "../support/strings" -> function @splitByte
 import Array.prototype.map from "nish/array" -> generic function map
 const CHAR_SPACE: i32 = 32
-const CHAR_ZERO: i32 = 48
-const CHAR_NINE: i32 = 57
-const CHAR_UPPER_A: i32 = 65
-const CHAR_UPPER_Z: i32 = 90
-const CHAR_UNDERSCORE: i32 = 95
-const CHAR_LOWER_A: i32 = 97
-const CHAR_LOWER_Z: i32 = 122
 const RUST_KEYWORDS: string = "as async await break const continue crate dyn else enum extern false fn for gen if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final macro override priv try typeof unsized virtual yield"
 const TYPE_NAMES: string = "bool char str i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f16 f32 f64 f128 Option Some None Result Ok Err String Vec Box Drop Copy Clone Send Sync Sized Unpin Fn FnMut FnOnce Default Debug Hash PartialEq Eq PartialOrd Ord Iterator IntoIterator Extend From Into TryFrom TryInto FromIterator AsRef AsMut ToOwned ToString DoubleEndedIterator ExactSizeIterator Future IntoFuture AsyncFn AsyncFnMut AsyncFnOnce Nish Text ffi glue nish_str nish_array"
-const LOCAL_NAMES: string = "_call result Some None Ok Err"
+const LOCAL_NAMES: string = "_call result Text Some None Ok Err"
 const RUNTIME_NAMES: string = "nish_init nish_set_panic_hook nish_builders_release nish_reset_arena nish_str_new nish_alloc_array nish_alloc_struct"
 const HEAD: string = "//\n// Safe Rust over the C ABI of a library that `nish … --lib static` made. A build\n// script writes this file and links the archive; the crate includes it:\n//\n//     mod greeter { include!(concat!(env!(\"OUT_DIR\"), \"/greeter.rs\")); }\n//\n// `Nish::init()` gives the one value every call goes through. Text and arrays\n// are copied both ways. Objects stay in the library's memory until\n// `Nish::reset` or the end of the process. A failed check in Nish code ends\n// the process: it is not a Rust panic, so nothing unwinds and no `Drop` runs.\n// Needs Rust 1.82.\n\n#[allow(\n    clippy::all,\n    dead_code,\n    improper_ctypes,\n    non_camel_case_types,\n    non_snake_case,\n    non_upper_case_globals,\n    unsafe_op_in_unsafe_fn,\n    unused_unsafe\n)]\nmod nish_library {"
-const SUPPORT: string = "\n    /// The permission to call the library. There is one in a process at a time,\n    /// it stays on the thread that made it, and dropping it lets `init` make\n    /// another.\n    pub struct Nish {\n        busy: ::core::cell::Cell<bool>,\n        _thread: ::core::marker::PhantomData<*const ()>,\n    }\n\n    impl Drop for Nish {\n        fn drop(&mut self) {\n            glue::nish_rust_token.store(false, ::core::sync::atomic::Ordering::Release);\n        }\n    }\n\n    /// Text the library gave, copied out. A Nish string is bytes, and one that\n    /// was cut inside a character is not UTF-8, so `to_str` can fail.\n    #[derive(Clone, PartialEq, Eq, Hash)]\n    pub struct Text(Vec<u8>);\n\n    impl Text {\n        pub fn as_bytes(&self) -> &[u8] {\n            &self.0\n        }\n        pub fn into_bytes(self) -> Vec<u8> {\n            self.0\n        }\n        pub fn to_str(&self) -> Result<&str, ::core::str::Utf8Error> {\n            ::core::str::from_utf8(&self.0)\n        }\n        pub fn to_string_lossy(&self) -> ::std::borrow::Cow<'_, str> {\n            String::from_utf8_lossy(&self.0)\n        }\n    }\n\n    impl ::core::fmt::Display for Text {\n        fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {\n            f.pad(&self.to_string_lossy())\n        }\n    }\n\n    impl ::core::fmt::Debug for Text {\n        fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {\n            ::core::fmt::Debug::fmt(&self.to_string_lossy(), f)\n        }\n    }\n\n    impl ::std::error::Error for Text {}\n\n    impl PartialEq<str> for Text {\n        fn eq(&self, other: &str) -> bool {\n            self.0 == other.as_bytes()\n        }\n    }\n\n    impl PartialEq<&str> for Text {\n        fn eq(&self, other: &&str) -> bool {\n            self.0 == other.as_bytes()\n        }\n    }\n\n    mod glue {\n        use super::{ffi, Text};\n        use ::core::cell::Cell;\n        use ::core::ptr::NonNull;\n        use ::core::sync::atomic::AtomicBool;\n\n        /// Taken while a `Nish` exists. It is a symbol of the program so that\n        /// a second copy of this file does not link, rather than claim twice.\n        #[unsafe(no_mangle)]\n        pub static nish_rust_token: AtomicBool = AtomicBool::new(false);\n\n        /// Marks the library busy for as long as one call into it lasts.\n        pub struct Call<'n>(&'n Cell<bool>);\n\n        impl<'n> Call<'n> {\n            pub fn try_enter(busy: &'n Cell<bool>) -> Option<Self> {\n                if busy.replace(true) { None } else { Some(Call(busy)) }\n            }\n            pub fn enter(busy: &'n Cell<bool>) -> Self {\n                Self::try_enter(busy).expect(\"a function that Nish called may not call Nish\")\n            }\n        }\n\n        impl Drop for Call<'_> {\n            fn drop(&mut self) {\n                self.0.set(false);\n            }\n        }\n\n        /// A numeric enum of the library.\n        pub trait Member {\n            fn from_c(value: i32) -> Self;\n        }\n\n        /// A number whose every bit pattern is a value.\n        pub trait Number: Copy {}\n        impl Number for i8 {}\n        impl Number for i16 {}\n        impl Number for i32 {}\n        impl Number for i64 {}\n        impl Number for u8 {}\n        impl Number for u16 {}\n        impl Number for u32 {}\n        impl Number for u64 {}\n        impl Number for f32 {}\n        impl Number for f64 {}\n\n        pub unsafe fn text(from: &str) -> *mut ffi::nish_str {\n            ffi::nish_str_new(from.as_ptr().cast(), from.len() as u64)\n        }\n\n        pub unsafe fn maybe_text(from: Option<&str>) -> *mut ffi::nish_str {\n            from.map_or(::core::ptr::null_mut(), |x| text(x))\n        }\n\n        pub unsafe fn numbers<T: Number>(from: &[T]) -> *mut ffi::nish_array {\n            let array = ffi::nish_alloc_array(size_of::<T>() as u64, from.len() as u64);\n            if !from.is_empty() {\n                ::core::ptr::copy_nonoverlapping(from.as_ptr().cast::<u8>(), (*array).data.cast(), size_of_val(from));\n            }\n            array\n        }\n\n        pub unsafe fn maybe_numbers<T: Number>(from: Option<&[T]>) -> *mut ffi::nish_array {\n            from.map_or(::core::ptr::null_mut(), |x| numbers(x))\n        }\n\n        /// The elements as the function left them; one it added has no place in `to`.\n        pub unsafe fn copy_back<T: Number>(array: *const ffi::nish_array, to: &mut [T]) {\n            let count = to.len().min((*array).len as usize);\n            if count > 0 {\n                ::core::ptr::copy_nonoverlapping((*array).data.cast::<u8>(), to.as_mut_ptr().cast(), count * size_of::<T>());\n            }\n        }\n\n        pub unsafe fn given_text(from: *const ffi::nish_str) -> Text {\n            let data = ::core::ptr::addr_of!((*from).data).cast::<u8>();\n            Text(::core::slice::from_raw_parts(data, (*from).len as usize).to_vec())\n        }\n\n        pub unsafe fn given_numbers<T: Number>(from: *const ffi::nish_array) -> Vec<T> {\n            let count = (*from).len as usize;\n            let mut out = Vec::<T>::with_capacity(count);\n            if count > 0 {\n                ::core::ptr::copy_nonoverlapping((*from).data.cast::<u8>(), out.as_mut_ptr().cast(), count * size_of::<T>());\n                out.set_len(count);\n            }\n            out\n        }\n\n        pub fn present<T>(from: *const T) -> Option<*mut T> {\n            if from.is_null() { None } else { Some(from.cast_mut()) }\n        }\n\n        pub fn held<T>(from: *mut T) -> NonNull<T> {\n            NonNull::new(from).expect(\"Nish gave NULL for a value that is never null\")\n        }\n    }"
+const SUPPORT: string = "\n    /// The permission to call the library. There is one in a process at a time,\n    /// it stays on the thread that made it, and dropping it lets `init` make\n    /// another.\n    pub struct Nish {\n        busy: ::core::cell::Cell<bool>,\n        _thread: ::core::marker::PhantomData<*const ()>,\n    }\n\n    impl Drop for Nish {\n        fn drop(&mut self) {\n            glue::nish_rust_token.store(false, ::core::sync::atomic::Ordering::Release);\n        }\n    }\n\n    /// Text the library gave, copied out. A Nish string is bytes, and one that\n    /// was cut inside a character is not UTF-8, so `to_str` can fail.\n    #[derive(Clone, PartialEq, Eq, Hash)]\n    pub struct Text(Vec<u8>);\n\n    impl Text {\n        pub fn as_bytes(&self) -> &[u8] {\n            &self.0\n        }\n        pub fn into_bytes(self) -> Vec<u8> {\n            self.0\n        }\n        pub fn to_str(&self) -> Result<&str, ::core::str::Utf8Error> {\n            ::core::str::from_utf8(&self.0)\n        }\n        pub fn to_string_lossy(&self) -> ::std::borrow::Cow<'_, str> {\n            String::from_utf8_lossy(&self.0)\n        }\n    }\n\n    impl ::core::fmt::Display for Text {\n        fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {\n            f.pad(&self.to_string_lossy())\n        }\n    }\n\n    impl ::core::fmt::Debug for Text {\n        fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {\n            ::core::fmt::Debug::fmt(&self.to_string_lossy(), f)\n        }\n    }\n\n    impl ::std::error::Error for Text {}\n\n    impl PartialEq<str> for Text {\n        fn eq(&self, other: &str) -> bool {\n            self.0 == other.as_bytes()\n        }\n    }\n\n    impl PartialEq<&str> for Text {\n        fn eq(&self, other: &&str) -> bool {\n            self.0 == other.as_bytes()\n        }\n    }\n\n    mod glue {\n        use super::{ffi, Text};\n        use ::core::cell::Cell;\n        use ::core::ptr::NonNull;\n        use ::core::sync::atomic::AtomicBool;\n\n        /// Taken while a `Nish` exists. It is a symbol of the program so that\n        /// a second copy of this file does not link, rather than claim twice.\n        #[unsafe(no_mangle)]\n        pub static nish_rust_token: AtomicBool = AtomicBool::new(false);\n\n        /// Marks the library busy for as long as one call into it lasts.\n        pub struct Call<'n>(&'n Cell<bool>);\n\n        impl<'n> Call<'n> {\n            pub fn try_enter(busy: &'n Cell<bool>) -> Option<Self> {\n                if busy.replace(true) { None } else { Some(Call(busy)) }\n            }\n            pub fn enter(busy: &'n Cell<bool>) -> Self {\n                Self::try_enter(busy).expect(\"a function that Nish called may not call Nish\")\n            }\n        }\n\n        impl Drop for Call<'_> {\n            fn drop(&mut self) {\n                self.0.set(false);\n            }\n        }\n\n        /// A numeric enum of the library.\n        pub trait Member {\n            fn from_c(value: i32) -> Self;\n        }\n\n        /// A number whose every bit pattern is a value.\n        pub trait Number: Copy {}\n        impl Number for i8 {}\n        impl Number for i16 {}\n        impl Number for i32 {}\n        impl Number for i64 {}\n        impl Number for u8 {}\n        impl Number for u16 {}\n        impl Number for u32 {}\n        impl Number for u64 {}\n        impl Number for f32 {}\n        impl Number for f64 {}\n\n        pub unsafe fn text(from: &str) -> *mut ffi::nish_str {\n            // A length in Nish is an i32, and nish_str_new checks nothing.\n            assert!(from.len() <= i32::MAX as usize, \"a string is longer than Nish can hold\");\n            ffi::nish_str_new(from.as_ptr().cast(), from.len() as u64)\n        }\n\n        pub unsafe fn maybe_text(from: Option<&str>) -> *mut ffi::nish_str {\n            from.map_or(::core::ptr::null_mut(), |x| text(x))\n        }\n\n        pub unsafe fn numbers<T: Number>(from: &[T]) -> *mut ffi::nish_array {\n            let array = ffi::nish_alloc_array(size_of::<T>() as u64, from.len() as u64);\n            if !from.is_empty() {\n                ::core::ptr::copy_nonoverlapping(from.as_ptr().cast::<u8>(), (*array).data.cast(), size_of_val(from));\n            }\n            array\n        }\n\n        pub unsafe fn maybe_numbers<T: Number>(from: Option<&[T]>) -> *mut ffi::nish_array {\n            from.map_or(::core::ptr::null_mut(), |x| numbers(x))\n        }\n\n        /// The elements as the function left them; one it added has no place in `to`.\n        pub unsafe fn copy_back<T: Number>(array: *const ffi::nish_array, to: &mut [T]) {\n            let count = to.len().min((*array).len as usize);\n            if count > 0 {\n                ::core::ptr::copy_nonoverlapping((*array).data.cast::<u8>(), to.as_mut_ptr().cast(), count * size_of::<T>());\n            }\n        }\n\n        pub unsafe fn given_text(from: *const ffi::nish_str) -> Text {\n            let data = ::core::ptr::addr_of!((*from).data).cast::<u8>();\n            Text(::core::slice::from_raw_parts(data, (*from).len as usize).to_vec())\n        }\n\n        pub unsafe fn given_numbers<T: Number>(from: *const ffi::nish_array) -> Vec<T> {\n            let count = (*from).len as usize;\n            let mut out = Vec::<T>::with_capacity(count);\n            if count > 0 {\n                ::core::ptr::copy_nonoverlapping((*from).data.cast::<u8>(), out.as_mut_ptr().cast(), count * size_of::<T>());\n                out.set_len(count);\n            }\n            out\n        }\n\n        pub fn present<T>(from: *const T) -> Option<*mut T> {\n            if from.is_null() { None } else { Some(from.cast_mut()) }\n        }\n\n        pub fn held<T>(from: *mut T) -> NonNull<T> {\n            NonNull::new(from).expect(\"Nish gave NULL for a value that is never null\")\n        }\n    }"
 const RUST_RUNTIME: string = "        #[repr(C)]\n        pub struct nish_str {\n            pub len: u64,\n            pub data: [::core::ffi::c_char; 0],\n        }\n\n        #[repr(C)]\n        pub struct nish_array {\n            pub len: u64,\n            pub cap: u64,\n            pub data: *mut ::core::ffi::c_char,\n        }"
 const RUNTIME_FUNCTIONS: string = "            pub fn nish_init(threads: i32, abi: i32);\n            pub fn nish_set_panic_hook(\n                hook: Option<unsafe extern \"C\" fn(msg: *const ::core::ffi::c_char, len: usize)>,\n            );\n            pub fn nish_builders_release(depth: u32);\n            pub fn nish_reset_arena();\n            pub fn nish_str_new(bytes: *const ::core::ffi::c_char, len: u64) -> *mut nish_str;\n            pub fn nish_alloc_array(elem_size: u64, len: u64) -> *mut nish_array;\n            pub fn nish_alloc_struct(size: u64) -> *mut ::core::ffi::c_void;"
 struct Names (class) size=24 align=8
@@ -4483,11 +4480,11 @@ function Names.pick(this: Names, name: string): string -> @Names.pick [method]
   callee +5:5 StringSet.add -> @StringSet.add
 function isRustIdentifier(name: string): boolean -> @isRustIdentifier
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+  calls: isIdentByteOf nish_str_eq
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 c: i32 (const)
-  local +3:11 letter: boolean (const)
+  callee +3:10 isIdentByteOf -> @isIdentByteOf
 function rustIdent(name: string, other: string): string -> @rustIdent
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name other
@@ -4801,25 +4798,13 @@ function resultOut(file: RustFile, t: i32, c: string, nish: string, life: string
   callee +26:26 RustCrossing.over -> @RustCrossing.over
 function rustReceiver(file: RustFile, fn: ExternalFunction): RustType | null -> @rustReceiver
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: RustFile.typeOf nish_str_eq
+  calls: RustFile.typeOf methodClass
   pointer file: size=104 writesThrough=false captured=false passedTo=RustFile.typeOf#0
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
-  local +0:18 paramNames: string[] (const)
-  local +0:30 decl: Node (const)
-  callee +4:62 RustFile.typeOf -> @RustFile.typeOf
-function writesElements(table: TypeTable, t: i32, c: string): boolean -> @writesElements
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: t
-  calls: TypeTable.isNullable TypeTable.isReadonlyArray TypeTable.kindOf TypeTable.stripNull nish_str_at
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.kindOf#0 TypeTable.isReadonlyArray#0 TypeTable.isNullable#0
-  stackSites=0 stackLocals=0
-  local +0:9 bare: i32 (const)
-  callee +0:16 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +1:7 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +1:41 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
-  callee +4:10 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +0:17 methodClass -> @methodClass
+  callee +1:34 RustFile.typeOf -> @RustFile.typeOf
 function rangeNotes(table: TypeTable, fn: ExternalFunction, names: string[], indent: string, out: string[]): void -> @rangeNotes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4960,7 +4945,7 @@ function fieldNames(info: StructInfo): string[] -> @fieldNames
 function typeDefinition(file: RustFile, type: RustType): string[] -> @typeDefinition
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RustFile.struct
-  calls: RustFile.struct cStructName closeName getters nish_array_grow nish_str_concat pushAll
+  calls: RustFile.struct cStructName closeName getters nish_array_grow nish_str_concat pushAll withoutBreaks
   pointer file: size=104 writesThrough=false captured=false passedTo=RustFile.struct#0 getters#0
   pointer type: size=32 writesThrough=false captured=false passedTo=getters#1
   stackSites=0 stackLocals=0
@@ -4969,6 +4954,8 @@ function typeDefinition(file: RustFile, type: RustType): string[] -> @typeDefini
   callee +1:16 RustFile.struct -> @RustFile.struct
   callee +1:28 cStructName -> @cStructName
   local +2:9 lines: string[] (const)
+  callee +5:16 withoutBreaks -> @withoutBreaks
+  callee +7:16 withoutBreaks -> @withoutBreaks
   callee +16:3 pushAll -> @pushAll
   callee +18:5 pushAll -> @pushAll
   callee +18:20 getters -> @getters
@@ -4982,9 +4969,9 @@ function closeName(info: StructInfo): string -> @closeName
   callee +0:63 handleFreeSymbol -> @handleFreeSymbol
 function rustEnum(e: HeaderEnum, name: string): string[] -> @rustEnum
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Names.constructor Names.declare Names.pick StringMap.constructor StringMap.get StringMap.set nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushAll rustIdent
+  calls: Names.constructor Names.declare Names.pick StringMap.constructor StringMap.get StringMap.set nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushAll rustIdent withoutBreaks
   pointer e: size=16 writesThrough=false captured=false
-  stackSites=5 stackLocals=5
+  stackSites=6 stackLocals=6
   local +0:9 info: EnumInfo (const)
   local +1:9 scope: Names (const)
   callee +1:17 new Names -> @Names.constructor
@@ -4994,18 +4981,22 @@ function rustEnum(e: HeaderEnum, name: string): string[] -> @rustEnum
   local +5:9 seen: StringMap (const)
   callee +5:16 new StringMap -> @StringMap.constructor
   local +6:9 variants: string[] (const)
-  local +7:9 aliases: string[] (const)
-  local +8:9 arms: string[] (const)
-  local +9:7 i: i32 (let)
-  local +11:11 member: string (const)
-  callee +11:20 Names.pick -> @Names.pick
-  callee +11:31 rustIdent -> @rustIdent
-  local +12:11 value: string (const)
-  local +13:11 first: i32 (const)
-  callee +13:19 StringMap.get -> @StringMap.get
-  callee +17:7 StringMap.set -> @StringMap.set
-  local +23:9 lines: string[] (const)
-  callee +38:5 pushAll -> @pushAll
+  local +7:9 members: string[] (const)
+  local +8:9 aliases: string[] (const)
+  local +9:9 arms: string[] (const)
+  local +10:7 i: i32 (let)
+  local +12:11 member: string (const)
+  callee +12:20 Names.pick -> @Names.pick
+  callee +12:31 rustIdent -> @rustIdent
+  local +13:11 value: string (const)
+  local +14:11 first: i32 (const)
+  callee +14:19 StringMap.get -> @StringMap.get
+  callee +18:7 StringMap.set -> @StringMap.set
+  local +25:9 lines: string[] (const)
+  callee +27:14 withoutBreaks -> @withoutBreaks
+  callee +31:3 pushAll -> @pushAll
+  callee +36:5 pushAll -> @pushAll
+  callee +43:3 pushAll -> @pushAll
 function structLines(name: string, fields: string[]): string[] -> @structLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$str$str$fn.18.structLines$arrow0 nish_array_grow nish_str_concat pushAll
@@ -5043,21 +5034,23 @@ function layoutLines(file: RustFile, info: StructInfo, name: string): string[] -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: name
-  calls: RustFile.ffiField cLayoutFieldType fieldNames nish_array_grow nish_str_concat nish_str_from_i32 structLines
+  calls: RustFile.ffiField cLayoutFieldType fieldNames nish_array_grow nish_str_concat nish_str_from_i32 pushAll structLines
   pointer file: size=104 writesThrough=false captured=false passedTo=RustFile.ffiField#0
   pointer info: size=224 writesThrough=false captured=false passedTo=fieldNames#0
-  stackSites=1 stackLocals=1
-  local -11:9 fields: string[] (const)
-  local -10:9 names: string[] (const)
-  callee -10:17 fieldNames -> @fieldNames
-  local -9:7 i: i32 (let)
-  local -7:11 field: FieldInfo (const)
-  local -6:11 cName: string (const)
-  local -5:11 element: string (const)
-  callee -5:21 RustFile.ffiField -> @RustFile.ffiField
-  callee -5:47 cLayoutFieldType -> @cLayoutFieldType
+  stackSites=2 stackLocals=2
+  local -15:9 fields: string[] (const)
+  local -14:9 offsets: string[] (const)
+  local -13:9 names: string[] (const)
+  callee -13:17 fieldNames -> @fieldNames
+  local -12:7 i: i32 (let)
+  local -10:11 field: FieldInfo (const)
+  local -9:11 cName: string (const)
+  local -8:11 element: string (const)
+  callee -8:21 RustFile.ffiField -> @RustFile.ffiField
+  callee -8:47 cLayoutFieldType -> @cLayoutFieldType
   local -1:9 lines: string[] (const)
   callee -1:17 structLines -> @structLines
+  callee +1:3 pushAll -> @pushAll
 function defineStructs(file: RustFile, fns: ExternalFunction[]): string[] -> @defineStructs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerLayouts
@@ -5126,14 +5119,21 @@ function defineStructs(file: RustFile, fns: ExternalFunction[]): string[] -> @de
   callee +45:22 resultLines -> @resultLines
   callee +47:7 pushAll -> @pushAll
   callee +47:22 structLines -> @structLines
+function unwrappedLine(table: TypeTable, fn: ExternalFunction, why: string): string -> @unwrappedLine
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat tsSignatureLine
+  pointer table: size=248 writesThrough=true captured=true passedTo=tsSignatureLine#0
+  pointer fn: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 tsSignatureLine -> @tsSignatureLine
 function generateRust(compilation: Compilation, fns: ExternalFunction[], directives: string[]): string -> @generateRust [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RustFile.constructor
-  calls: Names.constructor Names.declare Names.pick Names.reserve RustFile.constructor StringSet.has banner cEnumName cPrototype cStructName closeLines closeName defineStructs externLine functionName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines tsSignatureLine typeDefinition
+  calls: Names.constructor Names.declare Names.pick Names.reserve RustFile.constructor StringSet.has banner cEnumName cPrototype cStructName closeLines closeName defineStructs externLine functionName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines typeDefinition unwrappedLine
   pointer compilation: size=344 writesThrough=true captured=true passedTo=RustFile.constructor#1 banner#0 tokenLines#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=RustFile.constructor#2 defineStructs#1
   pointer directives: size=0 writesThrough=false captured=false passedTo=pushAll#1
-  stackSites=5 stackLocals=5
+  stackSites=6 stackLocals=6
   local +0:9 table: TypeTable (const)
   local +1:9 file: RustFile (const)
   callee +1:16 new RustFile -> @RustFile.constructor
@@ -5152,46 +5152,48 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
   callee +14:7 Names.declare -> @Names.declare
   callee +14:30 rustMethodName -> @rustMethodName
   local +17:14 fn: ExternalFunction (const)
-  callee +19:17 tsSignatureLine -> @tsSignatureLine
+  callee +19:17 unwrappedLine -> @unwrappedLine
   callee +22:9 cPrototype -> @cPrototype
-  callee +24:9 tsSignatureLine -> @tsSignatureLine
-  local +28:11 ffiName: string (const)
-  callee +28:21 Names.pick -> @Names.pick
-  callee +28:36 functionName -> @functionName
-  callee +29:5 pushAll -> @pushAll
-  callee +29:22 externLine -> @externLine
-  callee +32:9 tsSignatureLine -> @tsSignatureLine
-  local +41:11 receiver: RustType | null (const)
-  callee +41:22 rustReceiver -> @rustReceiver
-  local +42:11 name: string (const)
-  callee +42:48 Names.pick -> @Names.pick
-  callee +42:68 rustMethodName -> @rustMethodName
-  local +43:11 lines: string[] (const)
-  callee +43:19 rustWrapper -> @rustWrapper
-  callee +46:9 tsSignatureLine -> @tsSignatureLine
-  callee +54:7 pushAll -> @pushAll
-  local +57:14 type: RustType (const)
-  callee +59:7 pushAll -> @pushAll
-  callee +59:24 closeLines -> @closeLines
-  local +62:9 structs: string[] (const)
-  callee +62:19 defineStructs -> @defineStructs
-  local +64:9 lines: string[] (const)
-  callee +64:28 banner -> @banner
-  callee +69:3 pushAll -> @pushAll
-  callee +73:3 pushAll -> @pushAll
-  callee +78:3 pushAll -> @pushAll
-  callee +78:18 tokenLines -> @tokenLines
-  local +79:7 i: i32 (let)
-  callee +81:9 StringSet.has -> @StringSet.has
-  callee +81:28 cEnumName -> @cEnumName
-  callee +82:7 pushAll -> @pushAll
-  callee +82:22 rustEnum -> @rustEnum
-  local +86:14 type: RustType (const)
-  callee +87:9 StringSet.has -> @StringSet.has
-  callee +87:28 cStructName -> @cStructName
-  callee +88:7 pushAll -> @pushAll
-  callee +88:22 typeDefinition -> @typeDefinition
-  callee +94:3 pushAll -> @pushAll
+  callee +23:17 unwrappedLine -> @unwrappedLine
+  local +26:11 ffiName: string (const)
+  callee +26:21 Names.pick -> @Names.pick
+  callee +26:36 functionName -> @functionName
+  callee +27:5 pushAll -> @pushAll
+  callee +27:22 externLine -> @externLine
+  callee +29:17 unwrappedLine -> @unwrappedLine
+  local +32:11 receiver: RustType | null (const)
+  callee +32:22 rustReceiver -> @rustReceiver
+  local +33:11 name: string (const)
+  callee +33:48 Names.pick -> @Names.pick
+  callee +33:68 rustMethodName -> @rustMethodName
+  local +34:11 lines: string[] (const)
+  callee +34:19 rustWrapper -> @rustWrapper
+  callee +36:17 unwrappedLine -> @unwrappedLine
+  callee +38:7 pushAll -> @pushAll
+  local +41:14 type: RustType (const)
+  callee +43:7 pushAll -> @pushAll
+  callee +43:24 closeLines -> @closeLines
+  local +46:9 structs: string[] (const)
+  callee +46:19 defineStructs -> @defineStructs
+  local +48:9 lines: string[] (const)
+  callee +48:28 banner -> @banner
+  callee +53:3 pushAll -> @pushAll
+  callee +57:3 pushAll -> @pushAll
+  callee +62:3 pushAll -> @pushAll
+  callee +62:18 tokenLines -> @tokenLines
+  local +64:9 types: string[] (const)
+  local +65:14 type: RustType (const)
+  callee +66:9 StringSet.has -> @StringSet.has
+  callee +66:28 cStructName -> @cStructName
+  callee +67:7 pushAll -> @pushAll
+  callee +67:22 typeDefinition -> @typeDefinition
+  local +70:7 i: i32 (let)
+  callee +72:9 StringSet.has -> @StringSet.has
+  callee +72:28 cEnumName -> @cEnumName
+  callee +73:7 pushAll -> @pushAll
+  callee +73:22 rustEnum -> @rustEnum
+  callee +77:3 pushAll -> @pushAll
+  callee +81:3 pushAll -> @pushAll
 function tokenLines(compilation: Compilation, functions: string[]): string[] -> @tokenLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow nish_str_concat nish_str_from_i32 pushAll
