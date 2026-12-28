@@ -2587,9 +2587,14 @@ const writesOverModule = (compilation: Compilation, flag: string, path: string):
   if (path.length === 0) {
     return false
   }
-  const place = outputPlace(path)
+  // Every module was read from a file that exists, so a new file is none of them.
+  const place = realPath(path)
+  if (place === null) {
+    return false
+  }
   for (const unit of compilation.modules) {
-    if (outputPlace(unit.path) === place) {
+    const source = realPath(unit.path)
+    if (source !== null && source === place) {
       console.error(
         `compile: ${flag} would write over ${unit.path}, a module of the program; write it to another file`
       )

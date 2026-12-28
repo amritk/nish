@@ -7167,7 +7167,8 @@ member:
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
 
 **`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
-which has the exported methods. It borrows the library's one `Nish` value, so
+which has the exported methods, less those that could leave its pointer in an
+object that outlives it. It borrows the library's one `Nish` value, so
 it cannot outlive it, and it can be neither cloned nor sent to another thread
 (`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
 one the host passed borrows that one too. A name that is a Rust keyword or
