@@ -1,0 +1,10 @@
+sides of 16384
+budget 1073: 37 by 29
+budget 1072: png: more pixels than maxPixels
+budget 0: png: more pixels than maxPixels
+budget -1: png: more pixels than maxPixels
+budget 2147483647: 37 by 29
+over budget with no data: png: more pixels than maxPixels
+the largest, over budget: png: more pixels than maxPixels
+the largest, in budget: png: more image data than 2147483647 bytes
+the largest is 16384 by 16384

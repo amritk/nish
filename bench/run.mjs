@@ -1039,6 +1039,14 @@ const fontFile = (dir) => {
   return {}
 }
 
+/** The pictures bench/std-png.ts reads, placed in `dir`, where the program runs. */
+const pngFiles = (dir) => {
+  for (const name of ["rgb.png", "indexed.png", "deep.png"]) {
+    fs.copyFileSync(path.join(root, "bench", `std-png.${name}`), path.join(dir, name))
+  }
+  return {}
+}
+
 /**
  * The store bench/std-credential.ts reads, planted in `dir` as
  * std/credential.ts lays one out, and the environment that names it. The
@@ -1296,6 +1304,11 @@ const STD_COUNTED = [
     name: "std-font",
     what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
     fixture: fontFile,
+  },
+  {
+    name: "std-png",
+    what: "nish/png over three small pictures, one a round: 8-bit RGB, an interlaced 4-bit palette and 16-bit RGBA, each with all five filters",
+    fixture: pngFiles,
   },
   {
     name: "std-ui-text",
