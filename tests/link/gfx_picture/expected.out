@@ -1,0 +1,6 @@
+image -1
+load -1 failed: no picture has this id
+load into image 0 -1 failed: no picture has this id
+load into image 64 -1 failed: no picture has this id
+id 0 no picture has this id
+id 64 no picture has this id

@@ -436,6 +436,15 @@ stripped binary size. Goose is not vendored; its
 [README](goose/README.md) says how to clone and build it, and lists the
 results and the cause of each gap.
 
+## Blood
+
+`bench/blood/` holds Nish ports of the five Benchmarks Game programs in the
+suite of [Blood](https://blood-lang.org): nbody, spectral-norm, fannkuch-redux,
+mandelbrot and binary-trees. `bench/blood/run.mjs` builds each one in Nish,
+Blood and C, checks that all three print the same bytes, and compares wall
+time, peak RSS and stripped binary size. Blood is not vendored; its
+[README](blood/README.md) says how to get it, and has the results.
+
 ## Instruction counts
 
 Wall time on a virtual machine moves by more than a codegen regression of a few

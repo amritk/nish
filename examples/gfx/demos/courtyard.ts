@@ -52,7 +52,7 @@ import {
   courtyardRunSetup,
   courtyardRunUpdate,
 } from "./courtyard-run.ts"
-import { courtyardCulling } from "./courtyard-scene.ts"
+import { courtyardCulling, courtyardSign } from "./courtyard-scene.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
@@ -104,6 +104,15 @@ const rgbaOf = (pixels: u8[]): string => {
     parts.push(`${HEX.substring(byte >> 4, (byte >> 4) + 1)}${HEX.substring(byte & 15, (byte & 15) + 1)}`)
   }
   return parts.join("")
+}
+
+/** The sign's picture, from the root of the repository. */
+const SIGN: string = "examples/gfx/demos/web/courtyard-sign.png"
+
+/** Makes the courtyard and hangs its sign. */
+const hung = (): void => {
+  courtyardRunSetup()
+  courtyardSign(SIGN)
 }
 
 /** A frame of the courtyard with `--held-each`: its line follows it. */
@@ -164,7 +173,7 @@ export const main = (): i32 => {
   hudSetup(demoHud())
   const app = new App(each ? heldFrame : courtyardRunFrame)
   app.update = courtyardRunUpdate
-  app.setup = courtyardRunSetup
+  app.setup = hung
   app.scene = courtyardRunScene
   app.title = "courtyard"
   // The scale stays where --scale put it, so a frame draws the same at every speed.
