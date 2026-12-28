@@ -63,15 +63,17 @@ import { isInteger, T_CPTR, T_ERROR, T_VOID, TypeTable } from "../../checker/typ
 const SECRET_CLASS: string = "Secret"
 
 /** What an instance of one of `nish:secret`'s templates is. */
-const SECRET_NONE: i32 = 0
-/** `secret(v)`. */
-export const SECRET_MAKE: i32 = 1
-/** `expose(s, f)`. */
-export const SECRET_EXPOSE: i32 = 2
-/** `exposeWith(s, arg, f)`. */
-export const SECRET_EXPOSE_WITH: i32 = 3
-/** `wipe(x)`, whose body the emitter writes (`src/features/secret/emit.ts`). */
-export const SECRET_WIPE: i32 = 4
+export enum SecretCall {
+  None = 0,
+  /** `secret(v)`. */
+  Make = 1,
+  /** `expose(s, f)`. */
+  Expose = 2,
+  /** `exposeWith(s, arg, f)`. */
+  ExposeWith = 3,
+  /** `wipe(x)`, whose body the emitter writes (`src/features/secret/emit.ts`). */
+  Wipe = 4,
+}
 
 // ---- Which module, which template ----------------------------------------------------------
 
@@ -93,41 +95,41 @@ export const isSecretStruct = (info: StructInfo): boolean => {
   return instance !== null && isSecretTemplate(instance.template)
 }
 
-/** The `SECRET_*` role of an instantiation of `template`. */
-const secretRole = (template: TemplateInfo): i32 => {
+/** The `SecretCall` role of an instantiation of `template`. */
+const secretRole = (template: TemplateInfo): SecretCall => {
   if (template.owner !== null || !isSecretSource(template.home.program)) {
-    return SECRET_NONE
+    return SecretCall.None
   }
   const name = template.sourceName
   if (name === "secret") {
-    return SECRET_MAKE
+    return SecretCall.Make
   }
   if (name === "expose") {
-    return SECRET_EXPOSE
+    return SecretCall.Expose
   }
   if (name === "exposeWith") {
-    return SECRET_EXPOSE_WITH
+    return SecretCall.ExposeWith
   }
-  return name === "wipe" ? SECRET_WIPE : SECRET_NONE
+  return name === "wipe" ? SecretCall.Wipe : SecretCall.None
 }
 
 /** Whether `template` is `expose` or `exposeWith`, whose arrow captures nothing (`captureMode` in `src/checker/generics.ts`). */
 export const isExposeTemplate = (template: TemplateInfo): boolean => {
   const role = secretRole(template)
-  return role === SECRET_EXPOSE || role === SECRET_EXPOSE_WITH
+  return role === SecretCall.Expose || role === SecretCall.ExposeWith
 }
 
-/** The role of the function `sig` is, or `SECRET_NONE` when it is no instance of `nish:secret`'s. */
-export const secretRoleOf = (sig: FunctionSig | null): i32 => {
+/** The role of the function `sig` is, or `SecretCall.None` when it is no instance of `nish:secret`'s. */
+export const secretRoleOf = (sig: FunctionSig | null): SecretCall => {
   if (sig === null) {
-    return SECRET_NONE
+    return SecretCall.None
   }
   const instance = sig.instance
   if (instance === null) {
-    return SECRET_NONE
+    return SecretCall.None
   }
   const template = instance.template
-  return template === null ? SECRET_NONE : secretRole(template)
+  return template === null ? SecretCall.None : secretRole(template)
 }
 
 // ---- Shape ---------------------------------------------------------------------------------
@@ -341,10 +343,10 @@ export const secretArgumentShapeMessage = (
     return ""
   }
   const target = tuple[0]
-  if (role === SECRET_MAKE && !isSecretPayload(ctx, target)) {
+  if (role === SecretCall.Make && !isSecretPayload(ctx, target)) {
     return secretShapeMessage(ctx.table, target)
   }
-  if (role !== SECRET_WIPE) {
+  if (role !== SecretCall.Wipe) {
     return ""
   }
   const zeroable = ctx.table.isSecret(target) ? !ctx.table.isNullable(target) : isSecretPayload(ctx, target)
@@ -1258,7 +1260,10 @@ class SecretFlow {
       return
     }
     const made = unwrapSecretNode(value)
-    if (made.kind === NodeKind.Call && secretRoleOf(this.ctx.program.nodeCallees[made.id]) === SECRET_MAKE) {
+    if (
+      made.kind === NodeKind.Call &&
+      secretRoleOf(this.ctx.program.nodeCallees[made.id]) === SecretCall.Make
+    ) {
       this.call(made, ROLE_FIELD_INIT, state)
       if (state.live[at]) {
         this.error(target, refillMessage(this.vars[at].name))
@@ -1433,9 +1438,9 @@ class SecretFlow {
     let i = 0
     while (i < args.length) {
       const arg = args[i]
-      if (calleeRole === SECRET_WIPE && i === 0) {
+      if (calleeRole === SecretCall.Wipe && i === 0) {
         this.expression(arg, ROLE_WIPE, state)
-      } else if (calleeRole === SECRET_MAKE && i === 0) {
+      } else if (calleeRole === SecretCall.Make && i === 0) {
         this.move(arg, state)
       } else if (isBorrowable(arg)) {
         this.expression(arg, ROLE_BORROW, state)
@@ -1601,7 +1606,7 @@ const collectFlow = (flow: SecretFlow, node: Node): void => {
       flow.movable.push(local)
     }
   }
-  if (node.kind === NodeKind.Call && secretRoleOf(program.nodeCallees[node.id]) === SECRET_MAKE) {
+  if (node.kind === NodeKind.Call && secretRoleOf(program.nodeCallees[node.id]) === SecretCall.Make) {
     flow.sites.push(node)
     const args = node.children[1].children
     if (args.length > 0) {
@@ -1717,10 +1722,13 @@ const producesSecret = (ctx: CheckContext, node: Node): boolean => {
 
 // ---- Sole reference ------------------------------------------------------------------------
 
-/** Judging the argument of `secret(...)`, which it moves in. */
-const FRESH_SITE: i32 = 0
-/** Judging what a function returns, for a caller that hands its answer to `secret`. */
-const FRESH_RETURN: i32 = 1
+/** Who asks whether a value is fresh. */
+enum FreshUse {
+  /** Judging the argument of `secret(...)`, which it moves in. */
+  Site = 0,
+  /** Judging what a function returns, for a caller that hands its answer to `secret`. */
+  Return = 1,
+}
 
 /** `secret(v)` for a `v` that something else still holds. */
 const aliasMessage = (what: string, ref: string, copy: string): string =>
@@ -2015,7 +2023,7 @@ class ReferenceScan {
    * the move rule then governs), or, for a function's own result, a `return`.
    */
   consumed(value: Node, at: i32): boolean {
-    if (this.judge.mode === FRESH_RETURN) {
+    if (this.judge.mode === FreshUse.Return) {
       return at < 0 || this.ancestors[at].kind === NodeKind.Return
     }
     if (at < 1 || this.ancestors[at].kind !== NodeKind.List) {
@@ -2026,7 +2034,7 @@ class ReferenceScan {
       call.kind === NodeKind.Call &&
       call.children[1] === this.ancestors[at] &&
       call.children[1].children[0] === value &&
-      secretRoleOf(this.judge.program.nodeCallees[call.id]) === SECRET_MAKE
+      secretRoleOf(this.judge.program.nodeCallees[call.id]) === SecretCall.Make
     )
   }
 
@@ -2074,12 +2082,12 @@ class ReferenceScan {
     }
     const sig = program.nodeCallees[owner.id]
     const role = secretRoleOf(sig)
-    if (role === SECRET_WIPE) {
+    if (role === SecretCall.Wipe) {
       return true
     }
     const instance: Instantiation | null = sig?.instance ?? null
     if (
-      role === SECRET_EXPOSE_WITH &&
+      role === SecretCall.ExposeWith &&
       index === 1 &&
       instance !== null &&
       instance.functionArgs.length === 1
@@ -2087,7 +2095,7 @@ class ReferenceScan {
       const fn = instance.functionArgs[0]
       return fn.paramNames.length > 1 && this.keep(fn, fn.paramNames[1], owner)
     }
-    if (role !== SECRET_NONE) {
+    if (role !== SecretCall.None) {
       return false
     }
     if (sig !== null) {
@@ -2153,7 +2161,7 @@ class FreshJudge {
   needs: SecretNeed[]
   judged: Local[]
   verdicts: boolean[]
-  mode: i32
+  mode: FreshUse
   /**
    * Whether a use of a field of the local that holds a reference, `h.seen`
    * in `h.seen.push(r)`, is judged by the rules for a use of the local,
@@ -2162,7 +2170,14 @@ class FreshJudge {
    */
   fieldUses: boolean
 
-  constructor(program: CheckedProgram, table: TypeTable, body: Node, mode: i32, owner: string, site: Node) {
+  constructor(
+    program: CheckedProgram,
+    table: TypeTable,
+    body: Node,
+    mode: FreshUse,
+    owner: string,
+    site: Node
+  ) {
     this.program = program
     this.table = table
     this.body = body
@@ -2255,7 +2270,7 @@ class FreshJudge {
       return this.fail(`${this.quote(e)} may answer what its receiver holds`)
     }
     const saved = this.subject
-    if (this.mode === FRESH_SITE && this.site === e) {
+    if (this.mode === FreshUse.Site && this.site === e) {
       this.subject = `the value \`${this.program.source.text.substring(e.start, e.end)}\` answers`
     }
     this.need(sig, "", "")
@@ -2306,7 +2321,7 @@ class FreshJudge {
    * the move does not reach, as `judgeSource` says.
    */
   judgeCarried(value: Node): boolean {
-    return this.mode === FRESH_RETURN ? this.judge(value) : this.judgeSource(value, value)
+    return this.mode === FreshUse.Return ? this.judge(value) : this.judgeSource(value, value)
   }
 
   /**
@@ -2347,7 +2362,7 @@ const checkSoleReferences = (ctx: CheckContext, body: Node, sites: Node[]): void
 const checkSoleReference = (ctx: CheckContext, body: Node, arg: Node): void => {
   const program = ctx.program
   const named = unwrapSecretNode(arg)
-  const judge = new FreshJudge(program, ctx.table, body, FRESH_SITE, "", arg)
+  const judge = new FreshJudge(program, ctx.table, body, FreshUse.Site, "", arg)
   judge.copy = copyHint(ctx.table, program.nodeTypes[arg.id], named.kind === NodeKind.Ident ? named.text : "")
   judge.subject = `\`${ctx.textOf(arg)}\``
   if (!judge.judge(arg)) {
@@ -2493,7 +2508,7 @@ export class FreshResults {
     const out = new FreshSummary(sig.name)
     const role = secretRoleOf(sig)
     const instance = sig.instance
-    if ((role === SECRET_EXPOSE || role === SECRET_EXPOSE_WITH) && instance !== null) {
+    if ((role === SecretCall.Expose || role === SecretCall.ExposeWith) && instance !== null) {
       // What `expose` answers is what the function it runs answers.
       if (instance.functionArgs.length === 1) {
         out.calls.push(instance.functionArgs[0])
@@ -2503,7 +2518,7 @@ export class FreshResults {
       return out
     }
     const body = sig.body()
-    if (role !== SECRET_NONE || sig.foreign() || body === null) {
+    if (role !== SecretCall.None || sig.foreign() || body === null) {
       out.ref = `${calleeName(sig)} is not a function whose answer can be judged`
       return out
     }
@@ -2520,7 +2535,7 @@ export class FreshResults {
     if (instance !== null) {
       program.enterInstance(instance)
     }
-    const judge = new FreshJudge(program, this.table, body, FRESH_RETURN, sig.sourceName, body)
+    const judge = new FreshJudge(program, this.table, body, FreshUse.Return, sig.sourceName, body)
     judge.fieldUses = fieldUses
     let fresh = true
     if (body.kind === NodeKind.Block) {
@@ -2744,7 +2759,7 @@ export const exposeMessages = (
   if (instance === null || instance.functionArgs.length !== 1) {
     return out
   }
-  const intrinsic = secretRoleOf(sig) === SECRET_EXPOSE_WITH ? "exposeWith" : "expose"
+  const intrinsic = secretRoleOf(sig) === SecretCall.ExposeWith ? "exposeWith" : "expose"
   const fn = instance.functionArgs[0]
   const name = fn.sourceName
   if (table.holdsSecret(fn.returnType) || fn.returnType === T_ERROR) {

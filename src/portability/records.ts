@@ -642,23 +642,30 @@ const runsAfter = (earlier: Node, later: Node, loop: Node | null): boolean =>
   later.start >= earlier.end || (loop !== null && isInside(later, loop))
 
 /** Which copy a write goes unseen by: none, the array, the source binding, or the array's other copy. */
-const SEEN_BY_NONE: i32 = 0
-const SEEN_BY_ARRAY: i32 = 1
-const SEEN_BY_SOURCE: i32 = 2
-const SEEN_BY_OTHER_COPY: i32 = 3
+enum SeenBy {
+  None = 0,
+  Array = 1,
+  Source = 2,
+  OtherCopy = 3,
+}
 
 /**
  * The NL8003 message for one copy. Built here rather than in the loop that
  * finds it, so the strings it spells are the finding the loop keeps and not
  * scratch the loop leaves behind on every pass (NL9011).
  */
-const copyFinding = (walk: PortabilityWalk, copy: CopySite, write: Node, seenBy: i32): PortabilityFinding => {
+const copyFinding = (
+  walk: PortabilityWalk,
+  copy: CopySite,
+  write: Node,
+  seenBy: SeenBy
+): PortabilityFinding => {
   const name = copy.source.text
   const into = walk.textOf(copy.into.spelled)
   let other = `the other copy in \`${into}\``
-  if (seenBy === SEEN_BY_SOURCE) {
+  if (seenBy === SeenBy.Source) {
     other = `\`${name}\``
-  } else if (seenBy === SEEN_BY_ARRAY) {
+  } else if (seenBy === SeenBy.Array) {
     other = `\`${into}\``
   }
   return new PortabilityFinding(
@@ -670,7 +677,7 @@ const copyFinding = (walk: PortabilityWalk, copy: CopySite, write: Node, seenBy:
 /**
  * Who does not see `write` after `copy`: a write to `p` unseen by the array,
  * a write through `ps[i]` unseen by `p`, or, when `p` went into the array
- * twice, unseen by its other copy there; `SEEN_BY_NONE` when the other side is
+ * twice, unseen by its other copy there; `SeenBy.None` when the other side is
  * not read after the write, or the write is not to either side.
  */
 const unseenBy = (
@@ -680,18 +687,18 @@ const unseenBy = (
   write: Node,
   decl: Node | null,
   twice: boolean
-): i32 => {
+): SeenBy => {
   const loop = repeatingLoop(index.walk, write, decl)
   if (writesRecordLocal(index, write, copy.local)) {
-    return index.readAfter(copy.into, write, loop) ? SEEN_BY_ARRAY : SEEN_BY_NONE
+    return index.readAfter(copy.into, write, loop) ? SeenBy.Array : SeenBy.None
   }
   if (!writesThrough(index, write, copy.into)) {
-    return SEEN_BY_NONE
+    return SeenBy.None
   }
   if (index.readAfter(source, write, loop)) {
-    return SEEN_BY_SOURCE
+    return SeenBy.Source
   }
-  return twice && index.readAfter(copy.into, write, loop) ? SEEN_BY_OTHER_COPY : SEEN_BY_NONE
+  return twice && index.readAfter(copy.into, write, loop) ? SeenBy.OtherCopy : SeenBy.None
 }
 
 /** Whether `write`, a field write or a call `RecordIndex` filed as one, writes the record `local` names. */
@@ -754,7 +761,7 @@ const firstUnseen = (
     }
     if (
       runsAfter(copy.source, write, copyLoop) &&
-      unseenBy(index, copy, source, write, decl, twice) !== SEEN_BY_NONE
+      unseenBy(index, copy, source, write, decl, twice) !== SeenBy.None
     ) {
       return write
     }

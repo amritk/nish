@@ -146,14 +146,17 @@ const UPSTREAM_MAX_BODY: i64 = 1073741824
 /** Room for every address one lookup gives. */
 const UPSTREAM_ADDRESS_ROOM: i32 = DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES
 
-/** A connection with no socket. */
-const UPSTREAM_C_CLOSED: i32 = 0
-/** Connecting, with a call waiting on it. */
-const UPSTREAM_C_CONNECTING: i32 = 1
-/** Carrying a call: its head being written, or its response being read. */
-const UPSTREAM_C_BUSY: i32 = 2
-/** Open and kept alive, with no call on it. */
-const UPSTREAM_C_IDLE: i32 = 3
+/** The state of a connection to an upstream. */
+enum UpstreamState {
+  /** A connection with no socket. */
+  Closed = 0,
+  /** Connecting, with a call waiting on it. */
+  Connecting = 1,
+  /** Carrying a call: its head being written, or its response being read. */
+  Busy = 2,
+  /** Open and kept alive, with no call on it. */
+  Idle = 3,
+}
 
 /** The caps of one `Upstream`, all read once by its constructor. */
 export class UpstreamLimits {
@@ -238,7 +241,7 @@ class UpstreamConnection {
   /** Its handler watch id. @internal */
   id: i32 = 0
   /** @internal Connection state that `Upstream` reads and writes. */
-  state: i32 = 0
+  state: UpstreamState = UpstreamState.Closed
   /** The slot of the call it carries, or -1. @internal */
   call: i32 = -1
   /** How much of the call's head has been written. @internal */
@@ -574,9 +577,9 @@ export class Upstream {
       c.call = this.waiting.shift()
       c.sent = 0
       c.answered = false
-      c.reused = c.state === UPSTREAM_C_IDLE
+      c.reused = c.state === UpstreamState.Idle
       if (c.reused) {
-        c.state = UPSTREAM_C_BUSY
+        c.state = UpstreamState.Busy
         c.parser.expect(false, false)
         this.send(c)
       } else {
@@ -593,10 +596,10 @@ export class Upstream {
   private idle(): UpstreamConnection | null {
     let closed: UpstreamConnection | null = null
     for (const c of this.connections) {
-      if (c.state === UPSTREAM_C_IDLE && this.usable(c)) {
+      if (c.state === UpstreamState.Idle && this.usable(c)) {
         return c
       }
-      if (c.state === UPSTREAM_C_CLOSED && closed === null) {
+      if (c.state === UpstreamState.Closed && closed === null) {
         closed = c
       }
     }
@@ -631,7 +634,7 @@ export class Upstream {
     }
     c.fd = fd
     c.events = UPSTREAM_WRITE
-    c.state = UPSTREAM_C_CONNECTING
+    c.state = UpstreamState.Connecting
     // The slot's parser is kept and starts over with the new connection.
     c.parser.reset()
     c.parser.expect(false, false)
@@ -639,15 +642,15 @@ export class Upstream {
 
   /** What a connection's turn found ready. */
   private service(c: UpstreamConnection): void {
-    if (c.state === UPSTREAM_C_CONNECTING) {
+    if (c.state === UpstreamState.Connecting) {
       if (connectResult(c.fd) !== 0) {
         this.finish(c, UPSTREAM_E_CONNECT)
         return
       }
-      c.state = UPSTREAM_C_BUSY
+      c.state = UpstreamState.Busy
     }
     const r: UpstreamResponse | null = this.slot(c.call)
-    if (c.state === UPSTREAM_C_BUSY && r !== null && c.sent < r.headLength) {
+    if (c.state === UpstreamState.Busy && r !== null && c.sent < r.headLength) {
       this.send(c)
       return
     }
@@ -761,7 +764,7 @@ export class Upstream {
         const again: boolean = p.keepAlive() && p.buffered() === 0
         this.finish(c, UPSTREAM_E_NONE)
         if (again) {
-          c.state = UPSTREAM_C_IDLE
+          c.state = UpstreamState.Idle
         } else {
           this.close(c)
         }
@@ -838,7 +841,7 @@ export class Upstream {
     }
     c.fd = -1
     c.events = 0
-    c.state = UPSTREAM_C_CLOSED
+    c.state = UpstreamState.Closed
     if (c.call >= 0) {
       this.finish(c, UPSTREAM_E_CLOSED)
     }

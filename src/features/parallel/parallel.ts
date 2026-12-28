@@ -78,7 +78,7 @@ import {
   PAR_TASK,
   ParallelCall,
   JSON_NONE,
-  MAP_NONE,
+  MapCall,
   ROLE_CONSTRUCTOR,
   ROLE_FUNCTION,
   STRUCT_CLASS,
@@ -1310,7 +1310,7 @@ const forwardsOnly = (sig: FunctionSig, arrow: FunctionSig, k: i32, seen: Functi
     sig.foreign() ||
     sig.isAsync() ||
     instance.parallel !== PAR_NONE ||
-    instance.mapIntrinsic !== MAP_NONE ||
+    instance.mapIntrinsic !== MapCall.None ||
     instance.jsonRoute !== JSON_NONE
   ) {
     return false

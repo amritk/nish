@@ -4424,8 +4424,6 @@ import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
 import grantPlace from "./manifest" -> function @grantPlace
-import ENGINE_TOO_OLD from "./manifest" -> const ENGINE_TOO_OLD
-import ENGINE_UNREADABLE from "./manifest" -> const ENGINE_UNREADABLE
 import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
 import MANIFEST_NOT_NISH from "./manifest" -> const MANIFEST_NOT_NISH
 import MANIFEST_OTHER_MODE from "./manifest" -> const MANIFEST_OTHER_MODE
@@ -5566,7 +5564,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   local +2:13 first: PackageCopy (const)
   callee +3:84 describeVersion -> @describeVersion
   callee +3:136 describeVersion -> @describeVersion
-  local +10:11 engine: i32 (const)
+  local +10:11 engine: EngineFloor (const)
   callee +10:20 manifestEngineCheck -> @manifestEngineCheck
   callee +12:124 manifestEngineRange -> @manifestEngineRange
   callee +16:99 manifestEngineRange -> @manifestEngineRange
