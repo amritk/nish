@@ -4459,6 +4459,7 @@ import headerLayouts from "./abi" -> function @headerLayouts
 import HeaderRecord from "./abi" -> struct HeaderRecord
 import isCKeyword from "./abi" -> function @isCKeyword
 import isIncludedName from "./abi" -> function @isIncludedName
+import ownName from "./abi" -> function @ownName
 import paramCTypes from "./abi" -> function @paramCTypes
 import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
@@ -4647,12 +4648,6 @@ function methodOwner(fn: ExternalFunction): StructInfo | null -> @methodOwner
   local +0:9 owner: StructInfo | null (const)
   local +0:18 paramNames: string[] (const)
   local +0:30 decl: Node (const)
-function ownName(sourceName: string): string -> @ownName
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: sourceName
-  calls: nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
-  stackSites=0 stackLocals=0
-  local +0:9 dot: i32 (const)
 function memberName(fn: ExternalFunction, className: string): string -> @memberName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: className

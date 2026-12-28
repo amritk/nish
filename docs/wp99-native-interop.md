@@ -38,8 +38,8 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header left out enums, handle classes and `declare class` structs until S15.
-- **Rust has no route of its own.** It reaches Nish only through the C header,
-  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+- **Rust had no route of its own** until `--emit-rust` and `--emit-cargo` came
+  with S16. It reached Nish only through the C header, by hand. C++ had none
   until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
   `.cc` sources of `nish.link` came with S19; its include paths, defines,
   search paths, static archives, frameworks and `pkg-config` with S11.
@@ -597,8 +597,10 @@ of the root package (S11):
   - for each handle class, an owned newtype whose `Drop` calls `<name>_free`;
   - safe wrappers taking `&str` and `&[u8]`.
 
-  A generated `build.rs` fragment runs `nish build --lib static` and prints
-  `cargo:rustc-link-lib=static=…` (D7: no helper crate is published). In the other direction, a Rust crate built as a `staticlib`
+  A generated `build.rs` module, which `--emit-cargo <file.rs>` writes, runs
+  the compile with `--lib static` and prints `cargo:rustc-link-lib=static=…`
+  (D7: no helper crate is published). As built:
+  [wp8-interop.md](wp8-interop.md#--emit-rust-filers). In the other direction, a Rust crate built as a `staticlib`
   links into a Nish program through `nish.link.staticLibraries`, and c-import
   reads the header that cbindgen writes for it.
 - **S17**, cross-language LTO: Nish's IR and rustc's bitcode inline into each
@@ -796,7 +798,7 @@ beside it, then S18, then S16. S26 is what S15 leaves for after S6 and S10.
   even for the root, and no `pkg-config` at all.
 - **D7, Rust in CI and how cargo gets the helper. Decided:** stable rustc
   is installed in one CI job that runs only the S16 and S17 checks, and
-  `--emit-rust` generates the `build.rs` fragment; no crate is published.
+  `--emit-cargo` generates the `build.rs` fragment; no crate is published.
   The rejected alternatives were a published `nish-build` crate, and rustc
   on every job.
 - **D8, the C++ subset and its exception rule. Decided:** free functions,

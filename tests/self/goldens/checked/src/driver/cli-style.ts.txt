@@ -62,17 +62,17 @@ function helpText(style: Style, guide: string): string -> @helpText [exported]
   callee +47:3 HelpMenu.row -> @HelpMenu.row
   callee +48:3 HelpMenu.row -> @HelpMenu.row
   callee +49:3 HelpMenu.row -> @HelpMenu.row
-  callee +51:3 HelpMenu.section -> @HelpMenu.section
-  callee +52:3 HelpMenu.row -> @HelpMenu.row
-  callee +53:3 HelpMenu.row -> @HelpMenu.row
+  callee +50:3 HelpMenu.row -> @HelpMenu.row
+  callee +51:3 HelpMenu.row -> @HelpMenu.row
+  callee +53:3 HelpMenu.section -> @HelpMenu.section
   callee +54:3 HelpMenu.row -> @HelpMenu.row
   callee +55:3 HelpMenu.row -> @HelpMenu.row
   callee +56:3 HelpMenu.row -> @HelpMenu.row
   callee +57:3 HelpMenu.row -> @HelpMenu.row
   callee +58:3 HelpMenu.row -> @HelpMenu.row
-  callee +60:3 HelpMenu.section -> @HelpMenu.section
-  callee +61:3 HelpMenu.row -> @HelpMenu.row
-  callee +62:3 HelpMenu.row -> @HelpMenu.row
+  callee +59:3 HelpMenu.row -> @HelpMenu.row
+  callee +60:3 HelpMenu.row -> @HelpMenu.row
+  callee +62:3 HelpMenu.section -> @HelpMenu.section
   callee +63:3 HelpMenu.row -> @HelpMenu.row
   callee +64:3 HelpMenu.row -> @HelpMenu.row
   callee +65:3 HelpMenu.row -> @HelpMenu.row
@@ -81,22 +81,24 @@ function helpText(style: Style, guide: string): string -> @helpText [exported]
   callee +68:3 HelpMenu.row -> @HelpMenu.row
   callee +69:3 HelpMenu.row -> @HelpMenu.row
   callee +70:3 HelpMenu.row -> @HelpMenu.row
-  callee +73:5 HelpMenu.section -> @HelpMenu.section
-  callee +74:5 HelpMenu.note -> @HelpMenu.note
-  callee +75:5 HelpMenu.value -> @HelpMenu.value
-  callee +76:5 HelpMenu.row -> @HelpMenu.row
-  callee +77:5 HelpMenu.row -> @HelpMenu.row
+  callee +71:3 HelpMenu.row -> @HelpMenu.row
+  callee +72:3 HelpMenu.row -> @HelpMenu.row
+  callee +75:5 HelpMenu.section -> @HelpMenu.section
+  callee +76:5 HelpMenu.note -> @HelpMenu.note
+  callee +77:5 HelpMenu.value -> @HelpMenu.value
   callee +78:5 HelpMenu.row -> @HelpMenu.row
-  callee +79:5 HelpMenu.note -> @HelpMenu.note
-  callee +80:5 HelpMenu.note -> @HelpMenu.note
-  callee +83:3 HelpMenu.section -> @HelpMenu.section
-  callee +84:3 HelpMenu.note -> @HelpMenu.note
-  callee +86:3 HelpMenu.section -> @HelpMenu.section
-  callee +87:3 HelpMenu.row -> @HelpMenu.row
-  callee +88:3 HelpMenu.row -> @HelpMenu.row
+  callee +79:5 HelpMenu.row -> @HelpMenu.row
+  callee +80:5 HelpMenu.row -> @HelpMenu.row
+  callee +81:5 HelpMenu.note -> @HelpMenu.note
+  callee +82:5 HelpMenu.note -> @HelpMenu.note
+  callee +85:3 HelpMenu.section -> @HelpMenu.section
+  callee +86:3 HelpMenu.note -> @HelpMenu.note
+  callee +88:3 HelpMenu.section -> @HelpMenu.section
   callee +89:3 HelpMenu.row -> @HelpMenu.row
   callee +90:3 HelpMenu.row -> @HelpMenu.row
-  callee +91:10 HelpMenu.text -> @HelpMenu.text
+  callee +91:3 HelpMenu.row -> @HelpMenu.row
+  callee +92:3 HelpMenu.row -> @HelpMenu.row
+  callee +93:10 HelpMenu.text -> @HelpMenu.text
 function wall(style: Style, width: i32): string -> @wall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Style.dim nish_alloc_struct nish_array_grow nish_panic_overflow

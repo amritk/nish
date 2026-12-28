@@ -217,6 +217,13 @@ export const anyCallsSqlite = (modules: EmittedModule[]): boolean => {
   return false
 }
 
+/**
+ * Whether any of `modules` asks the system which roots it trusts, by the rule
+ * `scripts/build.sh` links the macOS frameworks under.
+ */
+export const anyReadsTrustStore = (modules: EmittedModule[]): boolean =>
+  modules.some((module) => declaresPrefixed(module.ir, ["@nishpki_trust_read"]))
+
 /** Whether any of `modules` calls the graphics shim (`callsGfx`). */
 const anyCallsGfx = (modules: EmittedModule[]): boolean => {
   for (const module of modules) {

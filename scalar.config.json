@@ -377,6 +377,16 @@
                   ]
                 }
               },
+              "/rust": {
+                "type": "page",
+                "title": "Nish and Rust",
+                "filepath": "docs/guide/using-nish/rust.md",
+                "head": {
+                  "title": "Nish and Rust · Nish",
+                  "meta": [{ "property": "og:title", "content": "Nish and Rust" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/rust" }]
+                }
+              },
               "/store": {
                 "type": "page",
                 "title": "The Nish store: sharing state with a page",

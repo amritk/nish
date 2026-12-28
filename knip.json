@@ -40,6 +40,8 @@
     "tests/fix/**",
     "tests/host-import/**",
     "tests/hpp/**",
+    "tests/rust/cargo/**",
+    "tests/rust/edges/**",
     "tests/parser/**",
     "tests/lexer/**",
     "tests/layout/**",

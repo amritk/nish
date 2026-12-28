@@ -7166,6 +7166,13 @@ member:
 `--emit-hpp` writes would not compile: rename it `` (NL4023,
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
 
+**`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+which has the exported methods. It borrows the library's one `Nish` value, so
+it cannot outlive it, and it can be neither cloned nor sent to another thread
+(`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+one the host passed borrows that one too. A name that is a Rust keyword or
+one the file uses itself takes a `_` at its end (`tests/rust/names`).
+
 **A JavaScript host is given none,** because it runs no close. In a build
 that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
 module, the entry exports no handle class and no function whose parameters or

@@ -4357,6 +4357,7 @@ import cAliasReason from "./abi" -> function @cAliasReason
 import cEnumMember from "./abi" -> function @cEnumMember
 import cEnumName from "./abi" -> function @cEnumName
 import cFieldType from "./abi" -> function @cFieldType
+import cLayoutFieldType from "./abi" -> function @cLayoutFieldType
 import cFunctionName from "./abi" -> function @cFunctionName
 import cNamesBeside from "./abi" -> function @cNamesBeside
 import cPrototype from "./abi" -> function @cPrototype
@@ -4380,7 +4381,6 @@ import structsHoldingVectors from "./abi" -> function @structsHoldingVectors
 import tsKeyword from "./abi" -> function @tsKeyword
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
-import FieldInfo from "../checker/program" -> struct FieldInfo
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
 import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
@@ -4524,15 +4524,6 @@ function layoutOffsetAssert(name: string, field: string, offset: i32): string ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
-function cLayoutFieldType(table: TypeTable, field: FieldInfo): string -> @cLayoutFieldType
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cFieldType cStructName nish_str_concat
-  pointer table: size=248 writesThrough=false captured=false passedTo=cFieldType#0
-  pointer field: size=120 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 nested: StructInfo | null (const)
-  callee +1:38 cStructName -> @cStructName
-  callee +1:69 cFieldType -> @cFieldType
 function structDefinitions(compilation: Compilation): string[] -> @structDefinitions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: compilation

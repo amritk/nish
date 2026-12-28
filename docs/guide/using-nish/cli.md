@@ -281,6 +281,15 @@ exported functions and the runtime's `nish_` entry points. It needs
 flag, or when both name one file
 ([From C++](building-a-library.md#from-c)).
 
+**`--emit-rust <file.rs>`** — writes Rust bindings over what
+`--emit-header <file.h>` declares, and exits 2 without that flag
+([Nish and Rust](rust.md)).
+
+**`--emit-cargo <file.rs>`** — writes a module for a cargo build script, which
+builds the library and its Rust bindings with the rest of the project. It
+exits 2 beside a flag the build script chooses, such as `--lib`, `--link` or
+`--target` ([Nish and Rust](rust.md#calling-nish-from-rust)).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
@@ -339,7 +348,7 @@ The rules are in the language reference, [Profile-guided
 builds](../../LANGUAGE.md#profile-guided-builds).
 
 The sidecars that let C, Node and WebAssembly call your code —
-`--emit-header`, `--emit-hpp`, `--emit-napi`, `--emit-dts` — and host modules have a page of
+`--emit-header`, `--emit-hpp`, `--emit-rust`, `--emit-napi`, `--emit-dts` — and host modules have a page of
 their own: [Calling Nish from other languages](interop.md).
 
 ### SQLite is linked when your program calls it
@@ -590,7 +599,7 @@ when a program is [run under Node](terminal.md#where-it-runs).
 
 `--emit-ts` writes a directory instead of IR, so it exits 2 if you also
 pass `-o`, `--link`, `--emit-ast`, `--emit-checked`, `--emit-header`,
-`--emit-hpp`, `--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
+`--emit-hpp`, `--emit-rust`, `--emit-cargo`, `--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
 directory. It also exits 2 when a
 module lies above the directory of the others (`../shared/s.ts`), or when two
 modules would land on one file — a module of your own at `nish/pair.ts` and

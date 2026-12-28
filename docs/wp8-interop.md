@@ -15,12 +15,12 @@ living reference is [LANGUAGE.md "Interop"](LANGUAGE.md#interop). This note
 keeps the ABI, the boundary rules and the measurements behind them.
 
 Nish never embeds a JavaScript engine. A compiled module is *called from* C,
-from Node through a native addon, or from JavaScript as WebAssembly. All three
+from Rust, from Node through a native addon, or from JavaScript as WebAssembly. All four
 sets of host declarations are generated from the same checked program the IR
 came from:
 
 ```
-nish x.ts -o x.ll --emit-header x.h --emit-hpp x.hpp --emit-dts x.d.ts --emit-napi x_napi.c
+nish x.ts -o x.ll --emit-header x.h --emit-hpp x.hpp --emit-rust x.rs --emit-dts x.d.ts --emit-napi x_napi.c
 ```
 
 ## The C ABI
@@ -111,6 +111,45 @@ the C prototype, so the library's binary is the same with or without it.
 `tests/hpp/` holds the libraries and their hosts. `node tests/run.js hpp`
 builds each host with clang++ under both standards and with g++, without
 exceptions for one and with `std::expected` for the other.
+
+### `--emit-rust <file.rs>`
+
+`src/interop/rust.ts` (WP99 S16) writes the C header's functions as an
+`extern "C"` block and wraps each that a host can call without `unsafe`. The
+contract is that **safe Rust cannot cause undefined behaviour through it**.
+What the C header names as not declared, this file names too.
+
+- **One `Nish` value holds the arena.** `Nish::init()` panics while another
+  lives, and the value is neither `Send` nor `Sync`, so nothing calls the
+  library from two threads. The token that says so is an unmangled symbol, so
+  a program with two copies of the file does not link. `reset` takes
+  `&mut self`, so it cannot run while anything borrowed from the arena lives.
+- **What a call returns is copied or borrows.** Text is a `Text` that owns its
+  bytes, because a Nish string may not be UTF-8. A numeric array is a `Vec`.
+  An object is a view that borrows the `Nish`.
+- **A handle** is a type whose `Drop` calls `<name>_free`. It borrows the
+  `Nish` and each handle it was opened from, and has no `Clone`.
+- **A numeric enum** comes back as an `i32` and is matched against the
+  members. A value with none is a Rust panic, never an invalid Rust enum.
+- **A panic in Nish** ends the process, after the hook. A call made from
+  inside another one, as a host function that Nish called might do, is a Rust
+  panic: it could free what the outer call holds. A handle dropped there is
+  left open, for the same reason.
+- **Only in `ffi`,** with a comment that says why: constructors, `declare
+  class` structs, a `Result` parameter, an array of anything but numbers, and
+  an address.
+- **Names.** A Rust keyword, or a name the file uses itself, takes a `_`.
+
+`--emit-cargo <file.rs>` (`src/interop/cargo.ts`) writes the build script's
+half, with no crate to depend on. It holds the flags of the command that wrote
+it, and runs that compile under cargo with `--lib static`, cargo's target and
+`OUT_DIR`. The link lines and each `rerun-if-changed` are the `// cargo:`
+comments that `--emit-rust` ends its file with, so the compiler alone knows
+what a library was built from.
+
+`tests/rust/` holds the hosts. `tests/rust/refused/` holds the ones the borrow
+checker must refuse, each with the line and the error. `node tests/run.js rust`
+builds them where Rust is installed, and one CI job requires it to be.
 
 ## `--emit-dts <file.d.ts>`: typings and a loader for the wasm build
 

@@ -41,6 +41,7 @@ import {
   HeaderRecord,
   isCKeyword,
   isIncludedName,
+  ownName,
   paramCTypes,
   POS_RETURN,
   pushAll,
@@ -723,12 +724,6 @@ const methodOwner = (fn: ExternalFunction): StructInfo | null => {
     return null
   }
   return paramNames.length > 0 && paramNames[0] === "this" ? owner : null
-}
-
-/** `open`, of `Pair.open`: a method's own name. */
-const ownName = (sourceName: string): string => {
-  const dot = sourceName.indexOf(".")
-  return dot < 0 ? sourceName : sourceName.substring(dot + 1)
 }
 
 /** What a method is called in its class: its own name, unless C++ or the class has that. */

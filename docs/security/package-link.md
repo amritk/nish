@@ -28,7 +28,7 @@ name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
 changed source, or anything it `#include`s, links again. Each property, PL-1
-to PL-6, PL-11, PL-12, PL-14 (C in a page) and PL-15 (C++), names the tests that pin it; a claim with no test beside it is stated
+to PL-6, PL-11, PL-12, PL-14 (C in a page), PL-15 (C++) and PL-16 (Rust), names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
 Low), and one after it (PL-F3, Medium). Five limits are accepted: PL-7 (the C runs with every power the
 program has), PL-8 (`-l` takes whatever the linker finds), PL-9 (a
@@ -434,6 +434,23 @@ own `defines`), `link/pkg_link_source_cxx`;
 the same of `size`;
 `` package-link: a granted `.c` source that is a symbolic link to a `.cpp` file is refused, and nothing runs ``;
 the `page-c` rows for `count.cpp` and `count.cxx`.
+
+### PL-16: Nish never runs cargo
+
+A Rust library is a `.a` file like any other (PL-2, PL-3 and PL-6 hold it).
+`cargo build` is the author's own step before the compile, so no compile runs
+a crate's `build.rs` or a macro, and no key of `nish.link` names a crate.
+
+The other direction starts at cargo. The module `--emit-cargo` writes runs one
+program, `$NISH` or else the `nish` on `PATH`, with an argument list and no
+shell. It adds no grant: that compile reads the same `package.json`, and an
+ungranted dependency stops it as it stops any other (PL-3). What it prints for
+cargo is read from the generated file's own `// cargo:` lines. A path or name
+that holds a line break, which could start a directive of its own, is refused
+with exit 2.
+
+Tests: `link/rust_static_library` (a Rust `.a` in a Nish program);
+`rust: --emit-rust of a file whose path holds a line break is refused`.
 
 ## Findings fixed
 

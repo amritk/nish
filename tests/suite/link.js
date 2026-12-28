@@ -15,6 +15,7 @@ import { urlFuzzVerdict } from "../link/std_url/verdict.js"
 import { runFfiAbiChecks } from "../ffi-abi.js"
 import { runFfiBufferChecks } from "../ffi-buffer.js"
 import { checkGlob } from "../glob/check.js"
+import { runRustChecks } from "../rust/check.js"
 import { runFfiHandleChecks } from "../ffi-handle.js"
 import { runFfiStringChecks } from "../ffi-string.js"
 import { runFfiStructChecks } from "../ffi-struct.js"
@@ -9407,6 +9408,17 @@ export const seek = (s: SEEK): SEEK => s;
       shown(r)
     )
   }
+}
+
+export const rustSections = async () => {
+  if (!picks("rust")) {
+    return
+  }
+  // --- WP99 S16: a Nish library from Rust, and a Rust one from Nish ---
+  if (!selects("rust")) {
+    return
+  }
+  await runRustChecks({ has, hasClang: HAS_CLANG, check, skip, shown, nishFile: NISH, root, buildDir })
 }
 
 export const stdJsonValueRangesSections = async () => {

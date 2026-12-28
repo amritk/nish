@@ -154,6 +154,18 @@ a C++ header over that one
 
 </scalar-field>
 
+<scalar-field name="--emit-rust" type="&lt;file.rs&gt;">
+
+safe Rust bindings over that one
+
+</scalar-field>
+
+<scalar-field name="--emit-cargo" type="&lt;file.rs&gt;">
+
+a build.rs module that builds and links them
+
+</scalar-field>
+
 <scalar-field name="--emit-dts" type="&lt;file.d.ts&gt;">
 
 their typings, and a &lt;file>.mjs loader

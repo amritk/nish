@@ -79,6 +79,7 @@ import {
   cImport2Sections,
   interopLibSections,
   hppSections,
+  rustSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -329,6 +330,7 @@ netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
 await hppSections()
+await rustSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()

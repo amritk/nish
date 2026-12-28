@@ -49,6 +49,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
+| `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -1091,7 +1092,8 @@ add(2, 3) = 5
 
 For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
 that close themselves and text and buffers in the C++ library's types:
-[From C++](building-a-library.md#from-c).
+[From C++](building-a-library.md#from-c). For a Rust one, `--emit-rust` does the
+same, and cargo can build the library: [Nish and Rust](rust.md).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
