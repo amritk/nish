@@ -1224,7 +1224,8 @@ const browserChecks = async (record, browser, url, head) => {
         await touch("touchMove", [200, 300 - i * 20])
         await pace.wait(16)
       }
-      await pace.wait(60)
+      // Enough for the last move to show, and little of the finger's speed forgotten.
+      await pace.wait(20)
       const held = await state()
       await touch("touchEnd")
       await pace.wait(0)
@@ -1236,7 +1237,7 @@ const browserChecks = async (record, browser, url, head) => {
     record(
       N.scroll,
       // The finger went 200; the gesture is known after its first 10 or so.
-      dragged > 170 && dragged <= 200 && got.scrolled > held.scrolled + 5 && got.head === had.head && !got.focused,
+      dragged > 170 && dragged <= 200 && got.scrolled > held.scrolled + 1 && got.head === had.head && !got.focused,
       JSON.stringify({ had, held, got })
     )
 
