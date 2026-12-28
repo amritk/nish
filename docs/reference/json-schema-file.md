@@ -45,10 +45,10 @@ before or after it is given to the loader.
 A schema's file is its base URI, `file:///srv/schemas/order.yaml`,
 so a relative reference is read beside the file that has it, or where that
 file's `$id` says. An absolute `file:` URI is read as it stands: its host is
-empty or `localhost`, and it has no query. A reference to any other scheme is
-an error, unless you gave the compiler that document with `addResource`, or
-the schema has already led to a file that has the URI as its `$id`. So is a
-file that cannot be read: a schema that reaches it is not compiled.
+empty or `localhost`, and it has no query. Nothing is read for a reference to
+any other scheme: give the compiler that document with `addResource`, or the
+schema is not compiled. Do so for a file that has such a URI as its `$id`
+too. A schema that reaches a file that cannot be read is not compiled either.
 
 </scalar-detail>
 
@@ -87,10 +87,10 @@ matters.
 **Limits.** One `compile` or `compileFile` reads at most `maxFiles` files and
 `maxBytes` bytes over all of them, a file read under two names counting twice.
 The compiler's own limits, on patterns and on the work of one compile, hold
-over all of them together. A `.json` file is also held to what `JsonLimits`
-allows in any JSON text: a string of 1,048,576 bytes, a number of 256 and 128
-levels. Only a regular file is opened: a directory, a pipe or a device is an
-error, and none is waited for.
+over all of them together. A `.json` file is also held to what `JsonDocument`
+takes with the default `JsonLimits`: 262,144 values, 64 levels, 1,048,576
+bytes in a string and 256 in the text of a number. Only a regular file is
+opened: a directory, a pipe or a device is an error, and none is waited for.
 
 </scalar-callout>
 
@@ -100,7 +100,7 @@ compiler to read those files again. The file given to `compileFile` is read
 at each call.
 
 Paths are POSIX paths, with `/` between their names, and their bytes are
-UTF-8. A path that resolves to one on a drive, as every path on Windows does,
+UTF-8. A path that resolves to one on a Windows drive, such as `C:/schemas`,
 is refused: `setRoot` answers `false` and `compileFile` an error.
 
 @packageDocumentation
