@@ -471,7 +471,7 @@ export class Input {
     event.wheelX = dx / ui.scale
     event.wheelY = dy / ui.scale
     const { over } = ui.routing
-    if (over !== null && isDrawn(over)) {
+    if (over !== null && isDrawn(over) && !isThrough(over)) {
       fire(over, On.Wheel)
     }
   }

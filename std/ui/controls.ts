@@ -367,22 +367,17 @@ export class Controls {
    * @returns the node, which is in no tree yet.
    */
   image(rgba: u8[], w: i32, h: i32): UiNode {
+    const n = this.ui.image(w, h)
     const pixels: u32[] = []
     // In f64, where the size of no image overflows.
-    const most = toF64(w) * toF64(h)
-    if (w > 0 && h > 0) {
-      const last = toI32(rgba.length) - 4
-      for (let i: i32 = 0; i <= last; i += 4) {
-        if (toF64(pixels.length) >= most) {
-          break
-        }
-        if (i >= 0 && i + 3 < toI32(rgba.length)) {
-          const rgb = (toU32(rgba[i]) << 16) | (toU32(rgba[i + 1]) << 8) | toU32(rgba[i + 2])
-          pixels.push((toU32(rgba[i + 3]) << 24) | rgb)
-        }
+    const most = toF64(n.naturalW) * toF64(n.naturalH)
+    const last = toI32(rgba.length) - 4
+    for (let i: i32 = 0; i <= last && toF64(pixels.length) < most; i += 4) {
+      if (i >= 0 && i + 3 < toI32(rgba.length)) {
+        const rgb = (toU32(rgba[i]) << 16) | (toU32(rgba[i + 1]) << 8) | toU32(rgba[i + 2])
+        pixels.push((toU32(rgba[i + 3]) << 24) | rgb)
       }
     }
-    const n = this.ui.image(w, h)
     n.picture = new Picture(pixels, n.naturalW, n.naturalH)
     return n
   }

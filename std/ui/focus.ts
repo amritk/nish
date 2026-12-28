@@ -156,10 +156,7 @@ export class Focus {
     const { ui, order } = this
     const from = ui.routing.focused
     drawnOrder(ui, order, this.stack, from)
-    let to = this.nearest(from, isForward)
-    if (to === null) {
-      to = this.nearest(null, isForward)
-    }
+    const to = this.nearest(from, isForward) ?? this.nearest(null, isForward)
     // The one that has the focus is listed even when it is not drawn.
     if (to === null || !isDrawn(to)) {
       return false

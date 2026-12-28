@@ -624,14 +624,26 @@ const imports = { "nish/page/gfx": { nishPageGfxPresent: (...frame) => lent(...f
 const game = loadSync(fs.readFileSync(${JSON.stringify(path.join(dir, "main.wasm"))}), imports)
 `
 
+// `pageStart` and `input`, page-gfx.mjs's own input over a canvas of `width` by `height`
+// that calls `onEvent`, the source of a function.
+const pageInput = (root, dir, width, height, onEvent) => `${pageStart(dir)}
+import { createGfxInput, createGfxLoop, writeWindowSize } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
+import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
+
+const input = createGfxInput({
+  ring: ringOver(game.memory, game.layout.GFX_INPUT),
+  canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: ${width}, height: ${height} }) },
+  size: () => [${width}, ${height}],
+  onEvent: ${onEvent},
+})
+`
+
 // Drives the todo list's module as a page does, through page-gfx.mjs's own
 // loop and input, but calls the frame callback itself, so that "nothing is
 // scheduled" is a fact to read and not a time to wait. It prints one line a
 // moment: the frames drawn, whether a callback is owed, and the tint of the
 // picked row (GFX_INSTANCES holds 16 floats a sprite, the tint its last four).
-const pageDriver = (root, dir) => `${pageStart(dir)}
-import { createGfxInput, createGfxLoop } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
-import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
+const pageDriver = (root, dir) => `${pageInput(root, dir, 96, 72, "() => loop?.request()")}
 
 // The painter draws sprites, so a frame lent here would be the runner's mistake.
 const lent = () => {
@@ -642,12 +654,6 @@ let owed = null
 let clock = 0
 let tint = "none"
 let loop = null
-const input = createGfxInput({
-  ring: ringOver(game.memory, game.layout.GFX_INPUT),
-  canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 96, height: 72 }) },
-  size: () => [96, 72],
-  onEvent: () => loop?.request(),
-})
 game.start()
 loop = createGfxLoop({
   game,
@@ -788,9 +794,7 @@ for (const [width, height, scale] of ${JSON.stringify(LENT.map(({ canvas }) => c
 // slider has the ring at its left, whether the checkbox and the toggle are blue, the
 // last column of the slider's track that is, and how many other texts the button's
 // label, which counts its clicks, has shown.
-const panelDriver = (root, dir) => `${pageStart(dir)}
-import { createGfxInput, writeWindowSize } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
-import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
+const panelDriver = (root, dir) => `${pageInput(root, dir, 320, 320, "() => {}")}
 
 const BLUE = 0x2563eb
 const LABELS = []
@@ -811,12 +815,6 @@ const lent = (ptr, at, n, width, height) => {
   said = ["ring", rings, "check", blue(163, 108), "toggle", blue(166, 150), "track", track, "saved", saved].join(" ")
   return 1
 }
-const input = createGfxInput({
-  ring: ringOver(game.memory, game.layout.GFX_INPUT),
-  canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 320 }) },
-  size: () => [320, 320],
-  onEvent: () => {},
-})
 writeWindowSize(game.memory, game.layout.GFX_FRAMEBUFFER_WINDOW, 320, 320)
 game.start()
 const show = (what) => {

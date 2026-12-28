@@ -88,9 +88,6 @@ import {
 } from "./layout"
 import { Face, TextLines } from "./text"
 
-// `AUTO` is not a number.
-const orNone = (v: f64): f64 => (v > 0 ? v : 0)
-
 /** Why a node refused a setter. */
 export enum UiError {
   /** Nothing was refused. */
@@ -175,7 +172,7 @@ const atLeast = (low: i32, v: i32): i32 => (v > low ? v : low)
 
 const orAuto = (v: i32): f64 => (v < 0 ? AUTO : toF64(v))
 
-// NaN is not above 0 either.
+// NaN, which `AUTO` is too, is not above 0 either.
 const amount = (v: f64): f64 => (v > 0 ? Math.min(v, HUGE) : 0)
 
 // The highest number of each choice.
@@ -1266,8 +1263,8 @@ export class UiNode {
     const top = this.inset(1)
     const right = this.inset(2)
     const bottom = this.inset(3)
-    const w = orNone(this.w() - left - right)
-    const h = orNone(this.h() - top - bottom)
+    const w = amount(this.w() - left - right)
+    const h = amount(this.h() - top - bottom)
     const x = this.x() + left
     const y = this.y() + top
     const wide = toF64(picture.width)
@@ -1292,7 +1289,7 @@ export class UiNode {
   inset(side: i32): f64 {
     const { id } = this
     const { layout } = this.ui
-    return orNone(layout.length(id, slot(BORDER, side))) + orNone(layout.length(id, slot(PAD, side)))
+    return amount(layout.length(id, slot(BORDER, side))) + amount(layout.length(id, slot(PAD, side)))
   }
 
   /**

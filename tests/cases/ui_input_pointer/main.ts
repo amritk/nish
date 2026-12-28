@@ -345,6 +345,10 @@ const checkAround = (): void => {
   input.wheel(0, 3)
   same('but not one that is no longer drawn', flush(log), '')
   outer.opacity(1)
+  outer.pointerEvents(false)
+  input.wheel(0, 3)
+  same('nor one that gave up the pointer since', flush(log), '')
+  outer.pointerEvents(true)
 
   input.press(5, 5)
   same('states made during a press say so', `${inner.states().pressed.peek()} ${outer.states().pressed.peek()}`, 'false true')
