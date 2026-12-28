@@ -4695,9 +4695,7 @@ import StringMap from "../../support/map" -> struct StringMap
 import StringSet from "../../support/map" -> struct StringSet
 import StringBuilder from "../../support/strings" -> struct StringBuilder
 import splitByte from "../../support/strings" -> function @splitByte
-import AST_ITEM from "./ast-stream" -> const AST_ITEM
 import AstStream from "./ast-stream" -> struct AstStream
-import AS_IDENT from "./c-import" -> const AS_IDENT
 import CImportArgs from "./c-import" -> struct CImportArgs
 import Importer from "./c-import" -> struct Importer
 import clangText from "./c-import" -> function @clangText
@@ -4707,15 +4705,7 @@ import nishName from "./c-import" -> function @nishName
 import reportLine from "./c-import" -> function @reportLine
 import trimSpaces from "./c-import" -> function @trimSpaces
 import closingParen from "./companion" -> function @closingParen
-import CPP_CHAR from "./cpp" -> const CPP_CHAR
-import CPP_CLASS from "./cpp" -> const CPP_CLASS
-import CPP_REFUSED from "./cpp" -> const CPP_REFUSED
-import CPP_SCALAR from "./cpp" -> const CPP_SCALAR
-import CPP_VOID from "./cpp" -> const CPP_VOID
 import CppType from "./cpp" -> struct CppType
-import REF_LVALUE from "./cpp" -> const REF_LVALUE
-import REF_NONE from "./cpp" -> const REF_NONE
-import REF_RVALUE from "./cpp" -> const REF_RVALUE
 import cppPrefix from "./cpp" -> function @cppPrefix
 import crossing from "./cpp" -> function @crossing
 import errorSymbol from "./cpp" -> function @errorSymbol
@@ -4738,10 +4728,6 @@ import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.filter from "nish/array" -> generic function filter
 const MAX_ALIASES: i32 = 64
-const NAME_ALIAS: i32 = 0
-const NAME_CLASS: i32 = 1
-const NAME_ENUM: i32 = 2
-const NAME_UNKNOWN: i32 = 3
 const NOT_HERE: i32 = -1
 const UNTOLD: i32 = -2
 const LENT_CLASS: string = "Lent"
@@ -4750,7 +4736,7 @@ struct CppName (class) size=32 align=8
   field qualified: string index=0 offset=0
   field spelling: string index=1 offset=8 initialized
   field scope: string index=2 offset=16 initialized
-  field kind: i32 index=3 offset=24
+  field kind: CppNameKind index=3 offset=24
   field index: i32 index=4 offset=28 initialized
   constructor -> @CppName.constructor
 struct CppFunc (class) size=80 align=8
@@ -4893,7 +4879,7 @@ struct CppImporter (class) size=248 align=8 exported
   method search -> @CppImporter.search
   method bind -> @CppImporter.bind
   method emit -> @CppImporter.emit
-function CppName.constructor(this: CppName, kind: i32, qualified: string): void -> @CppName.constructor [constructor]
+function CppName.constructor(this: CppName, kind: CppNameKind, qualified: string): void -> @CppName.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: kind qualified
   pointer this: size=32 writesThrough=true captured=false
@@ -5042,7 +5028,7 @@ function signatureKey(f: CppFunc, signature: CppSignature, scope: string): strin
   local +3:11 type: CppType (const)
   callee +4:5 StringBuilder.add -> @StringBuilder.add
   callee +5:5 StringBuilder.add -> @StringBuilder.add
-  callee +5:59 spellCpp -> @spellCpp
+  callee +5:63 spellCpp -> @spellCpp
   callee +8:5 StringBuilder.add -> @StringBuilder.add
   callee +10:10 StringBuilder.toText -> @StringBuilder.toText
 function unboundMember(c: Importer, node: i32): string -> @unboundMember
@@ -5102,7 +5088,7 @@ function CppImporter.readHeader(this: CppImporter): void -> @CppImporter.readHea
   callee +11:10 Importer.openDump -> @Importer.openDump
   callee +14:5 Importer.bindFile -> @Importer.bindFile
   local +15:9 bound: i64 (let)
-  local +16:9 answer: i32 (let)
+  local +16:9 answer: AstNext (let)
   callee +16:18 AstStream.next -> @AstStream.next
   local +18:13 node: i32 (const)
   callee +18:20 Importer.parseItem -> @Importer.parseItem
@@ -5330,10 +5316,10 @@ function CppImporter.readShadow(this: CppImporter, node: i32, scope: string): vo
   local +4:13 known: boolean (const)
   local +5:13 name: CppName (const)
   callee +5:20 new CppName -> @CppName.constructor
-  callee +5:67 scoped -> @scoped
-  callee +5:81 Importer.text -> @Importer.text
-  callee +9:7 CppImporter.addName -> @CppImporter.addName
-  callee +11:5 Importer.trackRest -> @Importer.trackRest
+  callee +7:9 scoped -> @scoped
+  callee +7:23 Importer.text -> @Importer.text
+  callee +12:7 CppImporter.addName -> @CppImporter.addName
+  callee +14:5 Importer.trackRest -> @Importer.trackRest
 function CppImporter.readEnum(this: CppImporter, node: i32, scope: string, isPublic: boolean): void -> @CppImporter.readEnum [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -5386,7 +5372,7 @@ function CppImporter.readClass(this: CppImporter, node: i32, scope: string, isPu
   callee -4:40 scoped -> @scoped
   local -2:13 entry: CppName (const)
   callee -2:21 new CppName -> @CppName.constructor
-  callee -2:45 scoped -> @scoped
+  callee -2:52 scoped -> @scoped
   callee +0:25 new CppClass -> @CppClass.constructor
   callee +1:12 CppImporter.addName -> @CppImporter.addName
   callee +3:5 StringMap.set -> @StringMap.set
@@ -5426,7 +5412,7 @@ function CppImporter.readBases(this: CppImporter, node: i32, owner: CppClass): v
   callee -3:20 CppImporter.parse -> @CppImporter.parse
   callee -3:41 scopeOf -> @scopeOf
   local -2:13 at: i32 (const)
-  callee -2:44 CppImporter.classAt -> @CppImporter.classAt
+  callee -2:48 CppImporter.classAt -> @CppImporter.classAt
   callee -1:11 Importer.flag -> @Importer.flag
   local +2:13 isPublic: boolean (const)
   callee +2:24 Importer.textIs -> @Importer.textIs
@@ -5747,15 +5733,15 @@ function CppImporter.parseWords(this: CppImporter, words: string[], scope: strin
   callee +12:27 isIdent -> @isIdent
   local +18:11 at: i32 (const)
   callee +18:16 CppImporter.lookup -> @CppImporter.lookup
-  callee +20:14 refusedCpp -> @refusedCpp
-  callee +20:25 isIdent -> @isIdent
-  callee +20:33 lastName -> @lastName
-  local +22:11 entry: CppName (const)
-  callee +24:14 CppImporter.parse -> @CppImporter.parse
-  local +37:11 scalar: string (const)
-  callee +39:11 Importer.valueType -> @Importer.valueType
-  callee +39:28 Importer.enumScalar -> @Importer.enumScalar
-  callee +42:14 refusedCpp -> @refusedCpp
+  callee +25:14 refusedCpp -> @refusedCpp
+  callee +25:25 isIdent -> @isIdent
+  callee +25:33 lastName -> @lastName
+  local +27:11 entry: CppName (const)
+  callee +29:14 CppImporter.parse -> @CppImporter.parse
+  local +42:11 scalar: string (const)
+  callee +44:11 Importer.valueType -> @Importer.valueType
+  callee +44:28 Importer.enumScalar -> @Importer.enumScalar
+  callee +47:14 refusedCpp -> @refusedCpp
 function CppImporter.parseTail(this: CppImporter, type: CppType, tail: string): CppType -> @CppImporter.parseTail [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:9
@@ -5767,11 +5753,11 @@ function CppImporter.parseTail(this: CppImporter, type: CppType, tail: string): 
   local -6:9 at: i32 (let)
   local -4:13 c: i32 (const)
   local +3:15 isRvalue: boolean (const)
-  local +8:13 end: i32 (let)
-  callee +9:37 isCppWordByte -> @isCppWordByte
-  local +12:15 word: string (const)
-  callee +16:18 refusedCpp -> @refusedCpp
-  callee +16:29 unreadableAt -> @unreadableAt
+  local +9:13 end: i32 (let)
+  callee +10:37 isCppWordByte -> @isCppWordByte
+  local +13:15 word: string (const)
+  callee +17:18 refusedCpp -> @refusedCpp
+  callee +17:29 unreadableAt -> @unreadableAt
 function CppImporter.signatureOf(this: CppImporter, f: CppFunc): CppSignature -> @CppImporter.signatureOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
@@ -5823,8 +5809,8 @@ function CppImporter.paramWhy(this: CppImporter, type: CppType): string -> @CppI
   local +0:11 depth: i32 (const)
   callee +2:12 CppImporter.hasHandle -> @CppImporter.hasHandle
   local +17:11 isWritten: boolean (const)
-  callee +17:70 isTopConst -> @isTopConst
-  callee +24:38 crossing -> @crossing
+  callee +17:79 isTopConst -> @isTopConst
+  callee +24:42 crossing -> @crossing
 function CppImporter.resultWhy(this: CppImporter, f: CppFunc, type: CppType, self: i32): string -> @CppImporter.resultWhy [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.givesItself
@@ -5837,7 +5823,7 @@ function CppImporter.resultWhy(this: CppImporter, f: CppFunc, type: CppType, sel
   callee +0:9 CppImporter.givesItself -> @CppImporter.givesItself
   local +3:11 depth: i32 (const)
   local +10:13 isText: boolean (const)
-  callee +16:38 crossing -> @crossing
+  callee +17:42 crossing -> @crossing
 function CppImporter.givesItself(this: CppImporter, f: CppFunc, type: CppType, self: i32): boolean -> @CppImporter.givesItself [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.signatureOf
@@ -5994,7 +5980,7 @@ function CppImporter.planUnheld(this: CppImporter): void -> @CppImporter.planUnh
   callee +1:25 CppImporter.signatureOf -> @CppImporter.signatureOf
   local +2:13 params: CppType[] (const)
   local +3:13 isHeld: boolean (const)
-  callee +3:75 CppImporter.hasHandle -> @CppImporter.hasHandle
+  callee +3:79 CppImporter.hasHandle -> @CppImporter.hasHandle
   callee +4:21 CppImporter.compares -> @CppImporter.compares
   callee +4:38 CppImporter.classAt -> @CppImporter.classAt
   local +9:13 why: string (const)
@@ -6179,109 +6165,109 @@ function CppImporter.write(this: CppImporter, f: CppFunc, signature: CppSignatur
   pointer call: size=56 writesThrough=false captured=false
   pointer classNames: size=0 writesThrough=false captured=false
   stackSites=9 stackLocals=9
-  local -73:11 from: i32 (const)
-  local -72:11 symbol: string (const)
-  callee -72:20 CppImporter.symbol -> @CppImporter.symbol
-  local -71:11 result: CppType (const)
-  local -70:11 isMethod: boolean (const)
-  local -69:11 isMaker: boolean (const)
-  local -68:11 isChained: boolean (const)
-  callee -68:35 CppImporter.givesItself -> @CppImporter.givesItself
-  local -67:11 isEmpty: boolean (const)
-  local -66:11 isText: boolean (const)
-  local -65:11 taken: StringSet (const)
-  callee -65:19 new StringSet -> @StringSet.constructor
+  local -75:11 from: i32 (const)
+  local -74:11 symbol: string (const)
+  callee -74:20 CppImporter.symbol -> @CppImporter.symbol
+  local -73:11 result: CppType (const)
+  local -72:11 isMethod: boolean (const)
+  local -71:11 isMaker: boolean (const)
+  local -70:11 isChained: boolean (const)
+  callee -70:35 CppImporter.givesItself -> @CppImporter.givesItself
+  local -69:11 isEmpty: boolean (const)
+  local -68:11 isText: boolean (const)
+  local -67:11 taken: StringSet (const)
+  callee -67:19 new StringSet -> @StringSet.constructor
+  callee -66:5 StringSet.add -> @StringSet.add
+  callee -65:5 StringSet.add -> @StringSet.add
   callee -64:5 StringSet.add -> @StringSet.add
   callee -63:5 StringSet.add -> @StringSet.add
+  callee -63:15 errorSymbol -> @errorSymbol
   callee -62:5 StringSet.add -> @StringSet.add
-  callee -61:5 StringSet.add -> @StringSet.add
-  callee -61:15 errorSymbol -> @errorSymbol
-  callee -60:5 StringSet.add -> @StringSet.add
-  callee -58:7 StringSet.add -> @StringSet.add
-  local -56:11 names: string[] (const)
-  local -55:14 i: i32 (let)
-  local -54:13 given: string (const)
-  callee -53:18 unusedLocal -> @unusedLocal
-  callee -53:30 isIdent -> @isIdent
-  callee -53:47 nishName -> @nishName
-  local -50:11 nishParams: string[] (const)
-  local -49:11 rawParams: string[] (const)
-  local -48:11 passed: string[] (const)
-  local -47:9 isLent: boolean (let)
-  local -46:11 shimParams: string[] (const)
-  local -45:11 shimArgs: string[] (const)
-  local -44:11 guards: StringBuilder (const)
-  callee -44:20 new StringBuilder -> @StringBuilder.constructor
-  local -42:13 self: string (const)
-  callee -42:20 unusedLocal -> @unusedLocal
-  callee -41:7 StringBuilder.add -> @StringBuilder.add
-  local -34:14 i: i32 (let)
-  local -33:13 type: CppType (const)
-  local -32:13 name: string (const)
-  local -31:13 argument: string (const)
-  local -30:11 nishType: string (let)
-  local -29:11 rawType: string (let)
-  local -28:11 given: string (let)
-  local -26:15 at: i32 (const)
-  callee -26:20 CppImporter.classAt -> @CppImporter.classAt
-  callee -22:17 unusedLocal -> @unusedLocal
-  callee -21:9 StringBuilder.add -> @StringBuilder.add
-  local -18:15 constness: string (const)
-  callee -10:9 StringBuilder.add -> @StringBuilder.add
-  callee -3:67 spellCpp -> @spellCpp
+  callee -60:7 StringSet.add -> @StringSet.add
+  local -58:11 names: string[] (const)
+  local -57:14 i: i32 (let)
+  local -56:13 given: string (const)
+  callee -55:18 unusedLocal -> @unusedLocal
+  callee -55:30 isIdent -> @isIdent
+  callee -55:47 nishName -> @nishName
+  local -52:11 nishParams: string[] (const)
+  local -51:11 rawParams: string[] (const)
+  local -50:11 passed: string[] (const)
+  local -49:9 isLent: boolean (let)
+  local -48:11 shimParams: string[] (const)
+  local -47:11 shimArgs: string[] (const)
+  local -46:11 guards: StringBuilder (const)
+  callee -46:20 new StringBuilder -> @StringBuilder.constructor
+  local -44:13 self: string (const)
+  callee -44:20 unusedLocal -> @unusedLocal
+  callee -43:7 StringBuilder.add -> @StringBuilder.add
+  local -36:14 i: i32 (let)
+  local -35:13 type: CppType (const)
+  local -34:13 name: string (const)
+  local -33:13 argument: string (const)
+  local -32:11 nishType: string (let)
+  local -31:11 rawType: string (let)
+  local -30:11 given: string (let)
+  local -28:15 at: i32 (const)
+  callee -28:20 CppImporter.classAt -> @CppImporter.classAt
+  callee -24:17 unusedLocal -> @unusedLocal
+  callee -23:9 StringBuilder.add -> @StringBuilder.add
+  local -20:15 constness: string (const)
+  callee -12:9 StringBuilder.add -> @StringBuilder.add
+  callee -3:30 spellCpp -> @spellCpp
   callee +1:28 crossing -> @crossing
   local +2:15 cast: string (const)
-  callee +5:70 spellCpp -> @spellCpp
-  local +13:11 expression: string (const)
-  local +15:9 abi: string (let)
-  local +16:9 opens: string (let)
-  local +17:9 closes: string (let)
-  local +18:9 missing: string (let)
-  local +19:9 rawResult: string (let)
-  local +22:13 self: string (const)
-  local +30:13 crossed: string (const)
-  callee +30:23 crossing -> @crossing
-  local +37:11 returned: string (const)
-  callee +38:25 shimWrapper -> @shimWrapper
-  callee +41:5 StringBuilder.add -> @StringBuilder.add
-  local +43:11 gives: string (const)
-  local +44:11 error: string (const)
-  callee +44:19 unusedLocal -> @unusedLocal
-  local +45:11 value: string (const)
-  callee +45:19 unusedLocal -> @unusedLocal
-  local +46:11 body: StringBuilder (const)
-  callee +46:18 new StringBuilder -> @StringBuilder.constructor
-  callee +47:5 StringBuilder.add -> @StringBuilder.add
-  callee +47:14 StringBuilder.toText -> @StringBuilder.toText
-  callee +48:5 StringBuilder.add -> @StringBuilder.add
+  callee +6:67 spellCpp -> @spellCpp
+  local +15:11 expression: string (const)
+  local +17:9 abi: string (let)
+  local +18:9 opens: string (let)
+  local +19:9 closes: string (let)
+  local +20:9 missing: string (let)
+  local +21:9 rawResult: string (let)
+  local +24:13 self: string (const)
+  local +32:13 crossed: string (const)
+  callee +32:23 crossing -> @crossing
+  local +39:11 returned: string (const)
+  callee +40:25 shimWrapper -> @shimWrapper
+  callee +43:5 StringBuilder.add -> @StringBuilder.add
+  local +45:11 gives: string (const)
+  local +46:11 error: string (const)
+  callee +46:19 unusedLocal -> @unusedLocal
+  local +47:11 value: string (const)
+  callee +47:19 unusedLocal -> @unusedLocal
+  local +48:11 body: StringBuilder (const)
+  callee +48:18 new StringBuilder -> @StringBuilder.constructor
   callee +49:5 StringBuilder.add -> @StringBuilder.add
-  callee +50:27 errorSymbol -> @errorSymbol
-  local +52:11 doc: string (const)
-  callee +52:17 Importer.docComment -> @Importer.docComment
-  local +57:11 parameters: string (const)
-  local +58:11 answer: string (const)
-  callee +60:7 StringBuilder.add -> @StringBuilder.add
-  callee +61:7 StringBuilder.add -> @StringBuilder.add
-  callee +62:9 indented -> @indented
-  callee +63:79 indented -> @indented
-  callee +63:88 StringBuilder.toText -> @StringBuilder.toText
-  local +68:11 heading: string (const)
-  callee +70:7 StringBuilder.add -> @StringBuilder.add
-  callee +71:7 StringBuilder.add -> @StringBuilder.add
-  callee +71:46 indented -> @indented
-  callee +71:55 StringBuilder.toText -> @StringBuilder.toText
-  local +76:11 method: string (const)
-  callee +76:20 unusedLocal -> @unusedLocal
-  callee +77:5 StringBuilder.add -> @StringBuilder.add
-  callee +78:5 StringBuilder.add -> @StringBuilder.add
-  callee +79:7 indented -> @indented
-  callee +80:87 indented -> @indented
-  callee +80:96 StringBuilder.toText -> @StringBuilder.toText
-  local +83:11 lent: string (const)
-  local +85:13 made: string (const)
-  callee +85:20 unusedLocal -> @unusedLocal
-  callee +86:7 StringBuilder.add -> @StringBuilder.add
-  callee +90:7 StringBuilder.add -> @StringBuilder.add
+  callee +49:14 StringBuilder.toText -> @StringBuilder.toText
+  callee +50:5 StringBuilder.add -> @StringBuilder.add
+  callee +51:5 StringBuilder.add -> @StringBuilder.add
+  callee +52:27 errorSymbol -> @errorSymbol
+  local +54:11 doc: string (const)
+  callee +54:17 Importer.docComment -> @Importer.docComment
+  local +59:11 parameters: string (const)
+  local +60:11 answer: string (const)
+  callee +62:7 StringBuilder.add -> @StringBuilder.add
+  callee +63:7 StringBuilder.add -> @StringBuilder.add
+  callee +64:9 indented -> @indented
+  callee +65:79 indented -> @indented
+  callee +65:88 StringBuilder.toText -> @StringBuilder.toText
+  local +70:11 heading: string (const)
+  callee +72:7 StringBuilder.add -> @StringBuilder.add
+  callee +73:7 StringBuilder.add -> @StringBuilder.add
+  callee +73:46 indented -> @indented
+  callee +73:55 StringBuilder.toText -> @StringBuilder.toText
+  local +78:11 method: string (const)
+  callee +78:20 unusedLocal -> @unusedLocal
+  callee +79:5 StringBuilder.add -> @StringBuilder.add
+  callee +80:5 StringBuilder.add -> @StringBuilder.add
+  callee +81:7 indented -> @indented
+  callee +82:87 indented -> @indented
+  callee +82:96 StringBuilder.toText -> @StringBuilder.toText
+  local +85:11 lent: string (const)
+  local +87:13 made: string (const)
+  callee +87:20 unusedLocal -> @unusedLocal
+  callee +88:7 StringBuilder.add -> @StringBuilder.add
+  callee +92:7 StringBuilder.add -> @StringBuilder.add
 function CppImporter.compile(this: CppImporter, from: i32, to: i32): string -> @CppImporter.compile [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
