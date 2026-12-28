@@ -136,6 +136,7 @@ import {
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
+  pageJoltSections,
   pageSizesSections,
 } from "./suite/wasm.js"
 import {
@@ -351,5 +352,6 @@ await stdJsonRecoverSections()
 netHttp2TlsClockSections()
 tiersSections()
 pageCSections()
+await pageJoltSections()
 
 summarise()

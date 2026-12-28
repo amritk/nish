@@ -1,0 +1,90 @@
+PASS  letters of one to four bytes, on
+PASS  letters of one to four bytes, back
+PASS  an accent on its own code point, on
+PASS  an accent on its own code point, back
+PASS  a skin tone, on
+PASS  a skin tone, back
+PASS  a family of joiners, on
+PASS  a family of joiners, back
+PASS  a joiner after a skin tone, on
+PASS  a joiner after a skin tone, back
+PASS  a variation selector, on
+PASS  a variation selector, back
+PASS  a joiner after a variation selector, on
+PASS  a joiner after a variation selector, back
+PASS  a flag, on
+PASS  a flag, back
+PASS  a row of flags, on
+PASS  a row of flags, back
+PASS  a flag after half of one and a letter, on
+PASS  a flag after half of one and a letter, back
+PASS  a flag of tags, on
+PASS  a flag of tags, back
+PASS  a joiner between letters, on
+PASS  a joiner between letters, back
+PASS  a joiner between a picture and a letter, on
+PASS  a joiner between a picture and a letter, back
+PASS  marks of other scripts, on
+PASS  marks of other scripts, back
+PASS  marks past the first block of a script, on
+PASS  marks past the first block of a script, back
+PASS  CRLF, on
+PASS  CRLF, back
+PASS  a carriage return or a line feed alone, on
+PASS  a carriage return or a line feed alone, back
+PASS  a mark after a line break, on
+PASS  a mark after a line break, back
+PASS  nothing is before the start
+PASS  nor after the end
+PASS  a place inside a character counts as its start
+PASS  on by word
+PASS  back by word
+PASS  a line break is one move on
+PASS  and one back
+PASS  what is not ASCII is part of a word
+PASS  back too
+PASS  a mark stays with its character
+PASS  back from the word after it
+PASS  a mark does not end a run of punctuation
+PASS  back too
+PASS  nor is one over a blank a word
+PASS  back too
+PASS  nothing to go over
+PASS  to the start of a line
+PASS  to its end
+PASS  which is before CRLF
+PASS  to the start of the text
+PASS  to its end
+PASS  up from the first line
+PASS  down from the last
+PASS  left at the start
+PASS  right at the end
+PASS  right over CRLF
+PASS  left over CRLF
+PASS  a cursor past the end counts as at it
+PASS  a column counts visible characters
+PASS  and is found by them
+PASS  in a short line it is the end
+PASS  down by the page
+PASS  up by the page
+PASS  a page past the end keeps the column
+PASS  and one past the start
+PASS  a page of no lines is one
+PASS  one longer than the text goes to its last line
+PASS  or its first
+PASS  down to a short line is its end
+PASS  and to an empty one
+PASS  the column comes back, by characters
+PASS  and after a page
+PASS  a move along the line sets another
+PASS  extending keeps the anchor
+PASS  down too
+PASS  left goes to the start of it
+PASS  right goes to the end of it
+PASS  extending goes on from the head
+PASS  any other move leaves nothing selected
+PASS  there are places inside the visible characters
+PASS  every move from every visible character ends at one
+PASS  every move from every code point ends at one
+PASS  and allocates nothing
+ui editor text moves: 89 passed, 0 failed, 0 skipped

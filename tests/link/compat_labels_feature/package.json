@@ -1,0 +1,7 @@
+{
+  "name": "compat-labels-feature",
+  "private": true,
+  "nish": {
+    "compat": ["date"]
+  }
+}

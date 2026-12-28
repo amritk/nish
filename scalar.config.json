@@ -2671,8 +2671,8 @@
                             "title": "buffer",
                             "filepath": "docs/reference/gpu/buffer.md",
                             "head": {
-                              "title": "buffer · Nish",
-                              "meta": [{ "property": "og:title", "content": "buffer" }],
+                              "title": "buffer · gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer · gpu" }],
                               "links": [
                                 {
                                   "rel": "canonical",
@@ -3027,6 +3027,57 @@
                                   "href": "https://nishlang.com/reference/library/ui/display-list"
                                 }
                               ]
+                            }
+                          },
+                          "/editor": {
+                            "type": "group",
+                            "title": "editor",
+                            "children": {
+                              "/buffer": {
+                                "type": "page",
+                                "title": "buffer",
+                                "filepath": "docs/reference/ui/editor/buffer.md",
+                                "head": {
+                                  "title": "buffer · editor · Nish",
+                                  "meta": [{ "property": "og:title", "content": "buffer · editor" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/buffer"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/commands": {
+                                "type": "page",
+                                "title": "commands",
+                                "filepath": "docs/reference/ui/editor/commands.md",
+                                "head": {
+                                  "title": "commands · Nish",
+                                  "meta": [{ "property": "og:title", "content": "commands" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/commands"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/moves": {
+                                "type": "page",
+                                "title": "moves",
+                                "filepath": "docs/reference/ui/editor/moves.md",
+                                "head": {
+                                  "title": "moves · Nish",
+                                  "meta": [{ "property": "og:title", "content": "moves" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/moves"
+                                    }
+                                  ]
+                                }
+                              }
                             }
                           },
                           "/layout": {
