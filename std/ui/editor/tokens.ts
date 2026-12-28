@@ -40,12 +40,13 @@
  * **An edit costs the lines it changed.** `Highlighter.update` compares the text with the
  * one it read last, and lexes from the first line that differs until a line starts in
  * the state it had before. `linesRead` counts the lines it lexed. One call lexes no more
- * than `UPDATE_LINES`, those in view first, and says whether it finished.
+ * than `UPDATE_LINES`, those in view first, and says whether it finished. The comparison
+ * reads the whole text each time, so a call takes longer in a longer one.
  *
  * Nothing here allocates after the two constructors, which take about 3.5 MiB:
  * `ui_editor_tokens_update` compares `Arena.mark()` before and after a run of edits.
  */
-import { tryCopyBytes } from "../../bytes"
+import { equalBytes, tryCopyBytes } from "../../bytes"
 import { bufferClamp, bufferMinus, bufferPlus, MAX_BYTES, TextBuffer } from "./buffer"
 
 /** The most tokens that a `LineTokens` keeps of one line. */
@@ -1153,10 +1154,8 @@ export class Highlighter {
     if (bufferPlus(at, whole) > oldLength || (isLast && bufferPlus(at, whole) !== oldLength)) {
       return false
     }
-    for (let i: i32 = 0; i < length; i++) {
-      if (byteIn(bytes, i, length) !== byteIn(old, bufferPlus(at, i), oldLength)) {
-        return false
-      }
+    if (!equalBytes(bytes, 0, old, at, length)) {
+      return false
     }
     for (let i: i32 = length; i < whole; i++) {
       if (buffer.byteAt(bufferPlus(from, i)) !== byteIn(old, bufferPlus(at, i), oldLength)) {

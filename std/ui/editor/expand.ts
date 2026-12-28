@@ -156,6 +156,8 @@ export class Expander {
   private isFound: boolean = false
 
   /**
+   * Selects in a text by the tokens a highlighter read of it.
+   *
    * @param buffer The text to select in.
    * @param highlighter The one whose `update` reads that text.
    */

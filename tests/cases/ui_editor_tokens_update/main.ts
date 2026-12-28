@@ -4,9 +4,11 @@ import { makeBuffer, Selection, TextBuffer } from 'nish/ui/editor/buffer'
 import {
   FIRST_STATE,
   Highlighter,
+  LINE_TOKENS,
   LineTokens,
   lexLine,
   TokenKind,
+  TokenWalk,
   UPDATE_LINES,
 } from 'nish/ui/editor/tokens'
 
@@ -253,11 +255,14 @@ const checkCut = (t: Suite): void => {
   t.eqI32('which reads its share', highlighter.linesRead, UPDATE_LINES)
   highlighter.tokens(buffer, 5020, tokens)
   t.ok('with those in view', tokens.count === 7 && tokens.kindOf(4) === TokenKind.Number)
-  t.eqI32('a bracket that is not read has no partner', highlighter.partnerOf(buffer, buffer.length() - 2), -1)
+  const end = buffer.length()
+  t.eqI32('a bracket that is not read has no partner', highlighter.partnerOf(buffer, end - 6), -1)
+  t.eqI32('nor has the one that closes it', highlighter.partnerOf(buffer, end - 3), -1)
   t.ok('a second', !highlighter.update(buffer, 5000, 5040))
   t.ok('a third', !highlighter.update(buffer, 5000, 5040))
   t.ok('and the fourth is the last', highlighter.update(buffer, 5000, 5040))
-  t.eqI32('a bracket then has one', highlighter.partnerOf(buffer, 7), 9)
+  t.eqI32('a bracket then has one', highlighter.partnerOf(buffer, end - 6), end - 3)
+  t.eqI32('and so has the other', highlighter.partnerOf(buffer, end - 3), end - 6)
 
   // A view of the whole text does not stop the rest from getting on.
   const wide = new Highlighter()
@@ -271,6 +276,39 @@ const checkCut = (t: Suite): void => {
   t.ok('a comment at the top is taken', isOpen && !highlighter.update(buffer, 3000, 3040))
   highlighter.tokens(buffer, 1, tokens)
   t.ok('and read from there', tokens.count === 1 && tokens.kindOf(0) === TokenKind.Comment)
+}
+
+// Lines in view before the ones above them are read.
+const checkView = (t: Suite): void => {
+  const buffer = opened(t, linesOf('a = `\nb`', 3500))
+  const highlighter = new Highlighter()
+  const tokens = new LineTokens()
+  t.ok('a template in view does not wait', !highlighter.update(buffer, 5000, 5040))
+  highlighter.tokens(buffer, 5001, tokens)
+  t.ok('for the lines above it', tokens.count > 0 && tokens.kindOf(0) === TokenKind.Template)
+  while (!highlighter.update(buffer, 5000, 5040)) {
+    // The rest is read.
+  }
+  const isOpen = buffer.replace(0, 0, '/*').isOk()
+  t.ok('an edit above it', isOpen && !highlighter.update(buffer, 5001, 5040))
+  highlighter.tokens(buffer, 5001, tokens)
+  t.ok('leaves it as it was until then', tokens.count > 0 && tokens.kindOf(0) === TokenKind.Template)
+}
+
+// A walk ends at the tokens that a line has no room for, and does not step over them.
+const checkWalk = (t: Suite): void => {
+  const commas: string[] = []
+  for (let i: i32 = 0; i <= LINE_TOKENS; i++) {
+    commas.push(',')
+  }
+  const buffer = opened(t, `a\n${commas.join('')}\nb`)
+  const highlighter = new Highlighter()
+  t.ok('a long line is read', highlighter.update(buffer, 0, 3))
+  const walk = new TokenWalk(buffer, highlighter)
+  t.ok('a walk goes into it', walk.after(0) && walk.next() && walk.start === 2)
+  t.ok('up to the last that is kept', walk.after(LINE_TOKENS + 1) && walk.start === LINE_TOKENS + 1)
+  t.ok('and no further', !walk.next())
+  t.ok('nor back into it', walk.before(buffer.length()) && !walk.previous())
 }
 
 // Edits that come before the last one is read to its end, in a text that a call does not read.
@@ -335,6 +373,8 @@ export const main = (): i32 => {
   checkRandom(t)
   checkCosts(t)
   checkCut(t)
+  checkView(t)
+  checkWalk(t)
   checkInterrupted(t)
   checkPartners(t)
   return t.done()

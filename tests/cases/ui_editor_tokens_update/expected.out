@@ -23,13 +23,24 @@ PASS  seven thousand lines take more than one call
 PASS  which reads its share
 PASS  with those in view
 PASS  a bracket that is not read has no partner
+PASS  nor has the one that closes it
 PASS  a second
 PASS  a third
 PASS  and the fourth is the last
 PASS  a bracket then has one
+PASS  and so has the other
 PASS  a view of every line ends too
 PASS  a comment at the top is taken
 PASS  and read from there
+PASS  a template in view does not wait
+PASS  for the lines above it
+PASS  an edit above it
+PASS  leaves it as it was until then
+PASS  a long line is read
+PASS  a walk goes into it
+PASS  up to the last that is kept
+PASS  and no further
+PASS  nor back into it
 PASS  many calls do not finish
 PASS  and the last leaves the states of a full read
 PASS  with its partners
@@ -50,4 +61,4 @@ PASS  a name
 PASS  a place before the text
 PASS  a place past it
 PASS  a line the text does not have is empty
-ui editor tokens update: 52 passed, 0 failed, 0 skipped
+ui editor tokens update: 63 passed, 0 failed, 0 skipped

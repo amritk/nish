@@ -1328,6 +1328,10 @@ const STD_COUNTED = [
     what: "50,000 lines over nish/ui/editor: characters typed, one erased, a line commented and all of it undone, at the first line, the middle one and the last in turn",
   },
   {
+    name: "std-ui-editor-tokens",
+    what: "2,000 lines over nish/ui/editor/tokens, expand and complete: a word begun and its line lexed, 40 lines coloured, a brace's partner and the names that go on found, the selection grown and the word erased a round",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },

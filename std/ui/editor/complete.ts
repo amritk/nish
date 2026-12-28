@@ -31,8 +31,9 @@
  * **Where it is silent.** It offers nothing where no word is typed, and nothing in a
  * comment, a string, a regular expression or a number.
  *
- * It reads the file outwards from the cursor until it has `MAX_NAMES`. Nothing here
- * allocates after the constructor but `text`: `ui_editor_tokens_names` compares
+ * It reads the file outwards from the cursor until it has `MAX_NAMES`, so it reads all of
+ * a file where fewer names match. Call it when the word changes, not in each frame. Nothing
+ * here allocates after the constructor but `text`: `ui_editor_tokens_names` compares
  * `Arena.mark()` before and after.
  */
 import { bufferMinus, bufferPlus, TextBuffer } from "./buffer"
@@ -78,6 +79,8 @@ export class Completer {
   private cursor: i32 = 0
 
   /**
+   * Completes in a text by the tokens a highlighter read of it.
+   *
    * @param buffer The text to complete in.
    * @param highlighter The one whose `update` reads that text.
    */
@@ -104,8 +107,7 @@ export class Completer {
     if (!up.before(cursor) || up.end < cursor || !isWord(up.kind)) {
       return 0
     }
-    const from = up.start
-    const to = up.end
+    const { start: from, end: to } = up
     let hasUp: boolean = up.previous()
     if (hasUp && up.kind === TokenKind.Number && up.end === from) {
       return 0
