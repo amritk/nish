@@ -1732,17 +1732,11 @@ export const createGfxPasses = async ({
     // several waits one round trip.
     const [imageFile, meshFile, pictureFile] = await Promise.all([
       game.layout?.GFX_IMAGE_TABLE !== undefined &&
-        import("./page-gfx-image.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
-        }),
+        import("./page-gfx-image.mjs").catch(notLoaded("image", "makes images")),
       game.layout?.GFX_MESH_INSTANCES !== undefined &&
-        import("./page-gfx-mesh.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
-        }),
+        import("./page-gfx-mesh.mjs").catch(notLoaded("mesh", "draws meshes")),
       game.layout?.GFX_PICTURES !== undefined &&
-        import("./page-gfx-picture.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-picture.mjs did not load, which a game that loads pictures needs", cause);
-        }),
+        import("./page-gfx-picture.mjs").catch(notLoaded("picture", "loads pictures")),
     ]);
     if (imageFile) {
       images = imageFile.createGfxImages({ device, memory: game.memory, pictures: Boolean(pictureFile) });
@@ -2545,9 +2539,7 @@ export const createGfxRenderer = ({
   let unloaded = null;
   let destroyed = false;
   const makeSprites = async () => {
-    const file = await import("./page-gfx-sprite.mjs").catch((cause) => {
-      throw loadError("nish/page/gfx: page-gfx-sprite.mjs did not load, which a game that draws sprites needs", cause);
-    });
+    const file = await import("./page-gfx-sprite.mjs").catch(notLoaded("sprite", "draws sprites"));
     if (!destroyed) {
       sprites = file.createGfxSprites({
         device,
@@ -3584,12 +3576,9 @@ const audioFor = async (game, Context) => {
   if (game.layout?.GFX_AUDIO === undefined && !streams) {
     return NO_AUDIO;
   }
-  const refused = (name) => (cause) => {
-    throw loadError(`nish/page/gfx: ${name} did not load, which a game that plays sounds needs`, cause);
-  };
   const [file, live] = await Promise.all([
-    import("./page-gfx-audio.mjs").catch(refused("page-gfx-audio.mjs")),
-    streams ? import("./page-gfx-stream.mjs").catch(refused("page-gfx-stream.mjs")) : undefined,
+    import("./page-gfx-audio.mjs").catch(notLoaded("audio", "plays sounds")),
+    streams ? import("./page-gfx-stream.mjs").catch(notLoaded("stream", "plays sounds")) : undefined,
   ]);
   const storage = () => game.views().storage;
   const output = file.createGfxAudioOutput({ Context, rate: live?.STREAM_RATE });
@@ -3609,6 +3598,11 @@ const audioFor = async (game, Context) => {
   };
 };
 
+/** The error of page-gfx-`name`.mjs's failed import, naming the game that needs it: one that `does`. */
+const notLoaded = (name, does) => (cause) => {
+  throw loadError(`nish/page/gfx: page-gfx-${name}.mjs did not load, which a game that ${does} needs`, cause);
+};
+
 /** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
 const NO_LOOK = { listen: () => {}, gesture: () => {}, move: () => false, poll: () => {}, after: () => {}, close: () => {} };
 
@@ -3617,26 +3611,16 @@ const lookFor = async (game) => {
   if (game.layout?.GFX_POINTER_LOCK === undefined) {
     return () => NO_LOOK;
   }
-  const file = await import("./page-gfx-input.mjs").catch((cause) => {
-    throw loadError("nish/page/gfx: page-gfx-input.mjs did not load, which a game that reads input needs", cause);
-  });
+  const file = await import("./page-gfx-input.mjs").catch(notLoaded("input", "reads input"));
   return file.createGfxLook;
 };
 
-/** What looks after the screen, for a game that asks nothing of it: nothing. */
-const NO_SCREEN = { listen: () => {}, measure: () => {}, close: () => {} };
-
-/** Makes page-gfx-screen.mjs's half for `game`, or gives NO_SCREEN for one that sets neither lock and reads no input. */
+/** page-gfx-screen.mjs's half for `game`, or undefined for one that sets neither lock and reads no input. */
 const screenFor = async (game, { keepAwake, landscape }) => {
   if (!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined) {
-    return () => NO_SCREEN;
+    return;
   }
-  const file = await import("./page-gfx-screen.mjs").catch((cause) => {
-    throw loadError(
-      "nish/page/gfx: page-gfx-screen.mjs did not load, which a game that reads input or sets keepAwake or landscape needs",
-      cause,
-    );
-  });
+  const file = await import("./page-gfx-screen.mjs").catch(notLoaded("screen", "reads input or sets keepAwake or landscape"));
   return file.createGfxScreen;
 };
 
@@ -3889,11 +3873,10 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     modifiers,
     onEvent: () => loop?.request(),
   });
-  const screen = createScreen({
+  const screen = createScreen?.({
     canvas,
+    ...settings,
     edges: fieldWords(game.memory, game.layout?.GFX_SAFE_EDGES, 4) ?? (() => null),
-    keepAwake: settings.keepAwake,
-    landscape: settings.landscape,
     onEvent: () => loop?.request(),
   });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
@@ -3918,7 +3901,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     }
     listeners.length = 0;
     look.close();
-    screen.close();
+    screen?.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3992,8 +3975,10 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "keyup", input.keyUp);
   // A mouse's press activates the page, and a touch or a pen only where it ends.
   const fill = (e, ended) => {
-    const mouse = (e.pointerType ?? "mouse") === "mouse";
-    if (settings.fullscreen && mouse !== ended && globalThis.document?.fullscreenElement !== canvas) {
+    if (((e.pointerType ?? "mouse") === "mouse") === ended) {
+      return;
+    }
+    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
       Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
     }
   };
@@ -4019,7 +4004,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
   look.listen(on);
-  screen.listen(on);
+  screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;
@@ -4038,7 +4023,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
               request: () => loop?.request(),
               maxPixelRatio,
             });
-            screen.measure();
+            screen?.measure();
           } catch (e) {
             fail(e);
           }
