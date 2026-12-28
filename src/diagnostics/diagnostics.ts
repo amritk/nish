@@ -567,10 +567,11 @@ export class DiagnosticSink {
    * insertion: a form the language still compiles, and is going to take away
    * or keeps for ported code only.
    * The driver prints them by default, apart from the other two reports. They
-   * share `warningFileOrder` too, and are found in pass 2 beside the
-   * performance warnings, so a file first warned about for a deprecation takes
-   * its place in both reports from that warning: a program's files are listed
-   * in one order whichever classes it earns.
+   * share `warningFileOrder` too, so a file first warned about for a
+   * deprecation takes its place in both reports from that warning: a program's
+   * files are listed in one order whichever classes it earns. A bare `number`
+   * is reported before pass 2, so it can place a file ahead of one that earns
+   * only performance warnings.
    */
   deprecations: Diagnostic[]
 

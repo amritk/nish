@@ -92,10 +92,12 @@ package.json:5:16: error: `asnyc` is no feature of the compatibility dialect: `n
 
 The dialect implies [`--number-mode f64`](cli.md): a bare `number` is a 64-bit
 float, as it is in Node. Everything `--number-mode f64` means holds, its
-errors included. A compat build also never warns about a bare `number`
-(`NL7003`), as a strict one does: here it is the type you asked for. The one you are most likely to meet is `main`'s return type:
+errors included. The one you are most likely to meet is `main`'s return type:
 the exit code is a 32-bit integer, so a `main` that returns a bare `number` is
 refused.
+
+A strict build warns about a bare `number` (`NL7003`). A compat build never
+does, because here it is the type you asked for.
 
 <!-- nish:ok -->
 ```json package.json

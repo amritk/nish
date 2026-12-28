@@ -84,7 +84,7 @@ import {
 import { portabilityFindings } from "../portability/portability"
 import { liftScript } from "../checker/script"
 import { liftDefaults } from "../features/compat/defaults"
-import { Checker } from "../checker/checker"
+import { boundTypeParameters, Checker } from "../checker/checker"
 import { Diagnostic, DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
 import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
@@ -317,11 +317,24 @@ import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
 
 const SLASH: i32 = 47
 
-/** Every `number` written as a type under `node`, into `sites` in source order. */
+/**
+ * Every `number` written as a type under `node`, into `sites` in tree order,
+ * which is not source order in a script: its statements become `main`, at the
+ * place of the first of them. A declaration with a type parameter named
+ * `number` is left out, since the word is that parameter there.
+ */
 const collectBareNumbers = (node: Node, sites: Node[]): void => {
   if (node.kind === NodeKind.TypeRef && node.text === "number") {
     sites.push(node)
     return
+  }
+  const bound = boundTypeParameters(node)
+  if (bound !== null) {
+    for (const param of bound.children) {
+      if (param.kind === NodeKind.Ident && param.text === "number") {
+        return
+      }
+    }
   }
   for (const child of node.children) {
     collectBareNumbers(child, sites)
@@ -4183,12 +4196,16 @@ export class Compilation {
       const sites: Node[] = []
       collectBareNumbers(unit.file, sites)
       const edits: Edit[] = []
+      let first: Node | null = null
       for (const site of sites) {
         edits.push(new Edit(site.start, site.end, "i32"))
+        if (first === null || site.start < first.start) {
+          first = site
+        }
       }
-      if (sites.length > 0) {
+      if (first !== null) {
         unit.checker.ctx.deprecation(
-          sites[0],
+          first,
           `\`number\` is \`i32\` here, not JavaScript's double (${edits.length} in this file); write \`i32\`, or \`f64\` for a fraction`,
           edits
         )

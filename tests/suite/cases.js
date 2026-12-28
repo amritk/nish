@@ -2477,17 +2477,30 @@ export const unsafeGetSetSections = () => {
     const page = compileTo("main.ll", "main.ts", ["--target", "wasm32", "--host", "page.ts"], host)
     check("number_warning: a host module's `number` says nothing", says(page, []), shown(page))
 
-    // A script's statements are checked after its functions; the warning still sits at
-    // the first site in the file.
+    // A script's statements become `main` at the place of the first one, so the tree
+    // reaches the `let` before the function above it; the warning still sits at the
+    // first site in the file.
     const script = planted("script", {
       "script.ts":
-        "const z: number = 4\nconsole.log(z)\nfunction same(a: number): number { return a }\nconsole.log(same(z))\n",
+        "console.log(1)\nfunction same(a: number): number { return a }\nlet w: number = 3\nconsole.log(same(w))\n",
     })
     const top = compileTo("script.ll", "script.ts", [], script)
     check(
       "number_warning: a script's warning is at the first `number` of the file and counts every one",
-      says(top, ["script.ts:1:10 3"]),
+      says(top, ["script.ts:2:18 3"]),
       shown(top)
+    )
+
+    // A type parameter may be named `number`, and there the word is not `i32`.
+    const shadow = planted("shadow", {
+      "shadow.ts":
+        "const same = <number>(x: number): number => x\nexport const f = (n: number): i32 => same(n)\n",
+    })
+    const own = compileTo("shadow.ll", "shadow.ts", [], shadow)
+    check(
+      "number_warning: a type parameter named `number` is not a bare `number`",
+      says(own, ["shadow.ts:2:22 1"]),
+      shown(own)
     )
   }
 

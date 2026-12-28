@@ -262,7 +262,8 @@ showing `wasm-function[N]`. A module built without `-g` has neither:
 the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
 thing in both modes. [`--compat`](compat.md) implies it. Without either, a bare
 `number` in your own files gets a [deprecation warning](#reading-diagnostics)
-(`NL7003`), and `--fix` rewrites it to `i32`.
+(`NL7003`), and `--fix` rewrites it to `i32` in the files you name on the
+command line.
 
 **`--target <triple>` or `--target host`** — stamps the IR with a target's
 data layout, for cross-compiling or for reading optimised IR by hand.
