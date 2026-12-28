@@ -8781,6 +8781,7 @@ export const main = (): void => {
       const admittedRejects = [
         "reject_arr_forof_non_array",
         "reject_ffi_handle_walk_optional_param",
+        "reject_label_strict",
         "reject_nullish",
         "reject_nullish_nullable",
         "reject_optional_chain_element_inner",
@@ -8793,6 +8794,11 @@ export const main = (): void => {
         "reject_switch_string",
       ].filter((name) => cases.includes(name))
       const admittedDialect = [
+        "cf_label_block",
+        "cf_label_dispose",
+        "cf_label_loops",
+        "cf_label_switch",
+        "cf_label_walks",
         "compat_for_of_string",
         "compat_for_of_string_fresh",
         "compat_for_of_string_invalid",
@@ -8807,6 +8813,8 @@ export const main = (): void => {
         "compat_overloads",
         "compat_string_switch",
         "compat_string_switch_flow",
+        "perf_arena_unbounded_pass",
+        "perf_arena_unbounded_quiet",
       ].filter((name) => cases.includes(name))
       check(
         "compat-erasure: every positive case is byte-identical under `--compat`, and every reject case is rejected with the same exit, code and words",
