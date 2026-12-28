@@ -97,6 +97,12 @@ export class Line {
       port_fill(slot.port, wire)
     }
   }
+  /** An object that holds this line's pointer, as `slotOf`, `trySlotOf` and `rackOf` answer. */
+  slot(): Slot {
+    const slot = new Slot(this.id)
+    this.fill(slot)
+    return slot
+  }
   /** Reads `mark`, which has no place for a pointer. */
   matches(mark: Mark): boolean {
     return mark.id === this.id
@@ -164,8 +170,103 @@ export const moveSlot = (to: Slot, from: Slot): void => to.take(from)
 export const openSlot = (slot: Slot): Line => new Line(slot.id())
 export const tryOpenSlot = (slot: Slot): Result<Line, string> => Ok(new Line(slot.id()))
 
-/** Takes one member, and a Rust enum has them all. */
+export const slotOf = (line: Line): Slot => line.slot()
+export const trySlotOf = (line: Line): Result<Slot, string> => Ok(line.slot())
+export const maybeSlotOf = (line: Line): Slot | null => line.slot()
+export const rackOf = (line: Line): Rack => new Rack(line.slot())
+/** The object it is given, which is good for no longer than before. */
+export const sameSlot = (slot: Slot): Slot => slot
+
+/** Objects with a place in an array, in a `Result` and after one that names its own class. */
+export class Tray {
+  readonly slots: Slot[]
+  constructor(slots: Slot[]) {
+    this.slots = slots
+  }
+}
+export class Offer {
+  readonly slot: Result<Slot, string>
+  constructor(slot: Result<Slot, string>) {
+    this.slot = slot
+  }
+}
+export class Chain {
+  readonly next: Chain | null
+  readonly slot: Slot
+  constructor(next: Chain | null, slot: Slot) {
+    this.next = next
+    this.slot = slot
+  }
+}
+/** One that names its own class and has no place. */
+export class Tag {
+  readonly next: Tag | null
+  readonly id: i32
+  constructor(next: Tag | null, id: i32) {
+    this.next = next
+    this.id = id
+  }
+}
+export const newTray = (id: i32): Tray => new Tray([new Slot(id)])
+export const newOffer = (id: i32): Offer => new Offer(Ok(new Slot(id)))
+export const newChain = (id: i32): Chain => new Chain(null, new Slot(id))
+export const newTag = (id: i32): Tag => new Tag(new Tag(null, id), id)
+export const fillTray = (line: Line, tray: Tray): void => line.fill(tray.slots[0])
+export const fillOffer = (line: Line, offer: Offer): void => {
+  const slot = offer.slot
+  if (slot.ok) {
+    line.fill(slot.value)
+  }
+}
+export const fillChain = (line: Line, chain: Chain): void => line.fill(chain.slot)
+export const hasTag = (line: Line, tag: Tag): boolean => tag.id === line.id
+
+/** A place in the error of a `Result`, in a struct of C's, and in the values of a `Map`. */
+export class Fault {
+  readonly slot: Result<i32, Slot>
+  constructor(slot: Result<i32, Slot>) {
+    this.slot = slot
+  }
+}
+declare class Extent {
+  /** As many as `depth` is aligned to would leave the struct one size with one side. */
+  sides: Record<integer<0, 7>, u8>
+  depth: i32
+}
+export class Crate {
+  readonly extent: Extent
+  constructor() {
+    this.extent = new Extent()
+  }
+}
+export class Shelf {
+  readonly slots: Map<string, Slot>
+  constructor() {
+    this.slots = new Map<string, Slot>()
+  }
+}
+/** A `Map` of numbers has none. */
+export class Index {
+  readonly ids: Map<string, i32>
+  constructor() {
+    this.ids = new Map<string, i32>()
+  }
+}
+export const fillFault = (line: Line, fault: Fault): boolean => fault.slot.ok && line.id > 0
+export const fillCrate = (line: Line, crate: Crate): i32 => line.id ^ crate.extent.depth
+export const fillShelf = (line: Line, shelf: Shelf): i32 => line.id ^ shelf.slots.size
+export const fillIndex = (line: Line, index: Index): i32 => line.id ^ index.ids.size
+
+/** C has no type for the elements, so not even `ffi` has this one. */
+export const digits = (list: integer<0, 9>[]): i32 => list.length
+
+/** It takes one of the members, and a Rust enum has them all. */
 export const onlyHigh = (level: Level.High): i32 => level === Level.High ? 1 : 0
+/** One with such a field, which safe code can only read. */
+export interface Peak {
+  level: Level.High
+}
+export const peak = (): Peak => ({ level: Level.High })
 
 export const length = (text: string): i32 => text.length
 

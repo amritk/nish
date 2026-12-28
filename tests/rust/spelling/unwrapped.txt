@@ -1,0 +1,1 @@
+_.constructor(this: _): void: only `ffi::__constructor`; it fills memory the caller has.

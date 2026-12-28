@@ -1639,21 +1639,55 @@ const commandMain = (): number => {
   }
   // WP99 S16. The header is asked for because it alone says what `ffi` holds in C.
   if (opts.emitRust.length > 0) {
-    const place = outputPlace(opts.emitRust)
-    let problem = ""
     if (opts.emitHeader.length === 0) {
-      problem = "--emit-rust needs --emit-header <file.h>, the C header it declares in Rust"
-    } else if (place === outputPlace(opts.emitHeader)) {
-      problem = "--emit-rust and --emit-header name one file; give the Rust file its own"
-    } else if (opts.emitHpp.length > 0 && place === outputPlace(opts.emitHpp)) {
-      problem = "--emit-rust and --emit-hpp name one file; give the Rust file its own"
-    } else if (opts.emitDts.length > 0 && place === outputPlace(opts.emitDts)) {
-      problem = "--emit-rust and --emit-dts name one file; give the Rust file its own"
-    } else if (link.length > 0 && place === outputPlace(link)) {
-      problem = "--emit-rust and --link name one file; give the Rust file its own"
+      console.error(
+        "compile: --emit-rust needs --emit-header <file.h>, the C header it declares in Rust"
+      )
+      return 2
     }
-    if (problem.length > 0) {
-      console.error(`compile: ${problem}`)
+    const flags: string[] = [
+      "--emit-header",
+      "--emit-hpp",
+      "--emit-dts",
+      "--emit-napi",
+      "--emit-napi-async",
+      "--emit-panics",
+      "--emit-arena",
+      "--emit-capabilities",
+      "--emit-link",
+      "--link",
+    ]
+    const files: string[] = [
+      opts.emitHeader,
+      opts.emitHpp,
+      opts.emitDts,
+      opts.emitNapi,
+      opts.emitNapiAsync,
+      opts.emitPanics,
+      opts.emitArena,
+      capabilitiesFile,
+      opts.emitLink,
+      link,
+    ]
+    const place = outputPlace(opts.emitRust)
+    let at = 0
+    while (at < flags.length && at < files.length) {
+      if (files[at].length > 0 && outputPlace(files[at]) === place) {
+        console.error(
+          `compile: --emit-rust and ${flags[at]} name one file; give the Rust file its own`
+        )
+        return 2
+      }
+      at = at + 1
+    }
+    const unnamed: string[] = []
+    if (opts.emitDts.length > 0) {
+      unnamed.push(wasmLoaderPath(opts.emitDts))
+    }
+    if (opts.lib.length > 0 && link.length > 0) {
+      unnamed.push(libExportsPath(link))
+    }
+    if (rustOverOutput(opts.emitRust, unnamed)) {
       return 2
     }
   }
@@ -2002,6 +2036,9 @@ const commandMain = (): number => {
   // WP40: computed by the check, which has passed every policy by here, so
   // a refused build writes no lockfile.
   if (opts.updateCapabilityLock && compilation.capabilityLockText.length > 0) {
+    if (rustOverOutput(opts.emitRust, [compilation.capabilityLockPath])) {
+      return 2
+    }
     writeTextFile(compilation.capabilityLockPath, compilation.capabilityLockText)
     console.error(`wrote ${compilation.capabilityLockPath}`)
   }
@@ -2270,6 +2307,9 @@ const commandMain = (): number => {
   if (outputs.length === 0) {
     return 1
   }
+  if (rustOverOutput(opts.emitRust, outputs)) {
+    return 2
+  }
 
   // `planOutputs` answers one path per stem, so the two lengths agree; the
   // loop names both so `src/analysis/bounds.ts` proves each index.
@@ -2319,7 +2359,7 @@ const commandMain = (): number => {
     if (!makeDirectoryFor(link)) {
       return 1
     }
-    libExports = `${link}.exports`
+    libExports = libExportsPath(link)
     writeTextFile(libExports, `${symbols.join("\n")}\n`)
   }
   const status = linkProgram(
@@ -2349,6 +2389,9 @@ const commandMain = (): number => {
   }
   return status
 }
+
+/** The list of exports a library is linked from, which is removed once it is. */
+const libExportsPath = (link: string): string => `${link}.exports`
 
 /** What a library with nothing a C host can call is told. */
 const NO_EXPORTS: string = "compile: --lib: the program exports no function a C host can call"
@@ -2577,6 +2620,26 @@ const outputPlace = (path: string): string => {
   }
   const dir = dirname(path)
   return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
+}
+
+/**
+ * Whether `rust`, the file `--emit-rust` names or "", is one of `files`, which
+ * this command writes without a flag that names them. It says so when it is.
+ */
+const rustOverOutput = (rust: string, files: string[]): boolean => {
+  if (rust.length === 0) {
+    return false
+  }
+  const place = outputPlace(rust)
+  for (const file of files) {
+    if (outputPlace(file) === place) {
+      console.error(
+        `compile: --emit-rust would write over ${file}, which this command writes too; give the Rust file its own`
+      )
+      return true
+    }
+  }
+  return false
 }
 
 /**

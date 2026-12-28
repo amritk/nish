@@ -50081,11 +50081,13 @@
         "tests/hpp/values/lib.ts",
         "tests/link/rust_static_library/**",
         "tests/rust/cargo/**",
+        "tests/rust/directives.ts",
         "tests/rust/edges/**",
         "tests/rust/guide.md",
         "tests/rust/handles/**",
         "tests/rust/names/**",
         "tests/rust/refused/**",
+        "tests/rust/spelling/**",
         "tests/rust/values/**"
       ],
       "lists": [

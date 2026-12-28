@@ -50,7 +50,7 @@ export const cargoName = (stem: string): string => {
     i = i + 1
   }
   const name = out.toText()
-  return name === "_" || isRustKeyword(name) ? `${name}_` : name
+  return isRustKeyword(name) ? `${name}_` : name
 }
 
 /**

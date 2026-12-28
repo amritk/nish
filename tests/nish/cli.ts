@@ -112,6 +112,8 @@ const advertisedFlags = (): string[] => [
   "--emit-ts",
   "--emit-napi",
   "--emit-napi-async",
+  "--emit-rust",
+  "--emit-cargo",
   "--emit-panics",
   "--deny-panics",
   "--deny-retention",

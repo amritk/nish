@@ -146,7 +146,8 @@ header it goes with: `--emit-header spool.h --emit-rust spool.rs`. With
 
 A name that is a Rust keyword, or that the file uses itself, gets a `_` at its
 end: `type` becomes `type_`. So does the module of an entry file named
-`type.ts`.
+`type.ts`, a name that is only `_`, and a parameter named like a member of its
+own enum.
 
 **`Text` is bytes, because a Nish string may hold bytes that are not UTF-8.**
 `to_str()` gives a `&str` or an error, `to_string_lossy()` replaces what is not
@@ -160,8 +161,10 @@ can hold a number none of its members has, and a Rust enum cannot.
 in the file names each one, and says why:
 
 - a constructor;
-- a function that takes a `declare class` with fields, a `Result`, an array of
-  anything but numbers, or one member of an enum (`Level.High`) as a type;
+- a function that takes or returns a `declare class`, or an array of anything
+  but numbers;
+- a function that takes a `Result`, or one member of an enum (`Level.High`) as
+  a type;
 - a function that could leave a handle's pointer in an object that outlives
   the handle. Such an object has a `declare class` with fields somewhere in
   it, and the function also takes a handle or a second such object, or
@@ -209,9 +212,10 @@ handle.
 A number type with a range is checked in Nish. The bindings take the plain
 integer and say so in the method's documentation, so check the value first.
 
-The Nish code is part of what you trust. If it calls C functions, or imports
-[`nish:unsafe`](../../reference/nish-unsafe.md), which the compiler warns
-about, a mistake there is as serious as one in an `unsafe` block. A C function that
+The Nish code is part of what you trust. If it calls C functions, or
+functions of [`nish:unsafe`](../../reference/nish-unsafe.md) that can break
+memory, a mistake there is as serious as one in an `unsafe` block. The compiler
+warns where your own package imports one of those. A C function that
 keeps one handle's pointer inside another is such a mistake: the bindings
 cannot see it, and Rust may close the two in either order.
 

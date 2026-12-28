@@ -7,7 +7,7 @@ level High -2
 top true
 unknown Level has no member 0
 level Low
-tone Dark
+tone Dark peak High
 long a string is longer than Nish can hold
 top true [1, 2] High
 next false [] Low true
@@ -20,6 +20,9 @@ named 3
 line false
 marks true false
 slots 7 7 8
+tags true false
+held 1 1 1
+held 1 1
 close 3
 close 2
 close 1

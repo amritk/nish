@@ -43,6 +43,7 @@
     "tests/hpp/**",
     "tests/rust/cargo/**",
     "tests/rust/edges/**",
+    "tests/rust/spelling/**",
     "tests/parser/**",
     "tests/lexer/**",
     "tests/layout/**",

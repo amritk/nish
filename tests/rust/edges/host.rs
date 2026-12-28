@@ -77,7 +77,7 @@ fn main() {
     println!("unknown {}", unknown.unwrap_err().downcast_ref::<String>().unwrap());
     println!("level {:?}", nish.sameLevel(Level::Low));
 
-    println!("tone {:?}", nish.shade().tone());
+    println!("tone {:?} peak {:?}", nish.shade().tone(), nish.peak().level());
     // Zeros that nothing writes to, so they take no memory of their own.
     let long = String::from_utf8(vec![0; i32::MAX as usize + 1]).unwrap();
     let refused = catch_unwind(AssertUnwindSafe(|| nish.length(&long)));
@@ -111,6 +111,12 @@ fn main() {
         println!("marks {} {}", second.matches(nish.newMark(2)), second.matches(nish.newMark(3)));
         let slot = nish.newSlot(7);
         println!("slots {} {} {}", slot.id(), nish.slotId(slot), nish.slotId(nish.newRack(8).slot()));
+        println!("tags {} {}", nish.hasTag(&first, nish.newTag(1)), nish.hasTag(&first, nish.newTag(2)));
+        // Objects that hold `first`'s pointer, each while `first` is open.
+        let rack = nish.rackOf(&first);
+        let tried = nish.trySlotOf(&first).unwrap();
+        println!("held {} {} {}", first.slot().id(), nish.slotOf(&first).id(), tried.id());
+        println!("held {} {}", nish.sameSlot(rack.slot()).id(), nish.maybeSlotOf(&first).unwrap().id());
     }
     nish.reset();
     drop(nish);

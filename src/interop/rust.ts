@@ -75,9 +75,9 @@ import { splitByte } from "../support/strings"
 
 const CHAR_SPACE: i32 = 32
 
-/** Every word Rust keeps for itself, in any edition, but the ones that are names elsewhere. */
+/** Every word Rust keeps for itself, in any edition, but the ones that are names elsewhere; `_` is no name either. */
 const RUST_KEYWORDS: string =
-  "as async await break const continue crate dyn else enum extern false fn for gen if impl in let loop " +
+  "_ as async await break const continue crate dyn else enum extern false fn for gen if impl in let loop " +
   "match mod move mut pub ref return self Self static struct super trait true type unsafe use where while " +
   "abstract become box do final macro override priv try typeof unsized virtual yield"
 
@@ -95,10 +95,6 @@ const TYPE_NAMES: string =
 
 /** What a wrapper's own body names, and the values a parameter cannot shadow: `Text` is a tuple struct. */
 const LOCAL_NAMES: string = "_call result Text Some None Ok Err"
-
-/** nish.h, as far as a host of any library needs it; `ffi` declares these itself. */
-const RUNTIME_NAMES: string =
-  "nish_init nish_set_panic_hook nish_builders_release nish_reset_arena nish_str_new nish_alloc_array nish_alloc_struct"
 
 /** Gives each name of one Rust scope a spelling of its own. */
 class Names {
@@ -139,14 +135,12 @@ class Names {
   }
 }
 
+/** Whether every byte of `name` may stand in a Rust identifier: a `$` may not, and a letter past ASCII may. */
 const isRustIdentifier = (name: string): boolean => {
-  if (name.length === 0 || name === "_") {
-    return false
-  }
   let i = 0
   while (i < name.length) {
     const c = name.charCodeAt(i)
-    if (!isIdentByteOf(c) || (i === 0 && c >= 48 && c <= 57)) {
+    if (!isIdentByteOf(c) && c < 128) {
       return false
     }
     i = i + 1
@@ -183,12 +177,15 @@ class RustType {
   unit: ModuleUnit
   names: Names
   methods: string[]
+  /** What `ffi` calls the function that closes a handle. */
+  close: string
 
   constructor(info: StructInfo, unit: ModuleUnit) {
     this.info = info
     this.unit = unit
     this.names = new Names("as_ptr")
     this.methods = []
+    this.close = ""
   }
 }
 
@@ -301,6 +298,13 @@ class RustFile {
     return at >= 0 && at < this.enumNames.length ? this.enumNames[at] : c
   }
 
+  /** What Rust calls each member of the enum with the C name `c`, or nothing for a type that is no enum. */
+  enumMembers(c: string): string[] {
+    const at = this.enumAt.get(c, -1)
+    const none: string[] = []
+    return at >= 0 && at < this.enums.length ? memberNames(this.enums[at].info.memberNames) : none
+  }
+
   /** The `ffi` spelling of a C type that a prototype or a struct in the header has. */
   ffiType(c: string): string {
     if (c.endsWith(" *")) {
@@ -317,15 +321,6 @@ class RustFile {
     }
     const number = rustNumber(c)
     return number.length > 0 ? number : this.struct(bareTag(c))
-  }
-
-  /** The `ffi` type of a field, whose C spelling may be an anonymous struct (a closure's). */
-  ffiField(t: i32, c: string): string {
-    const bare = this.table.stripNull(t)
-    if (this.table.isFnRef(bare) && this.table.fnRefWidth(t) > 0) {
-      return `[u64; ${this.table.fnRefWidth(t) + 1}]`
-    }
-    return this.ffiType(c)
   }
 }
 
@@ -352,7 +347,7 @@ const bareTag = (c: string): string => (c.startsWith("struct ") ? c.substring(7)
 /** The Rust element type of an array of numbers, or `""` for any other type. */
 const numberIn = (file: RustFile, t: i32): string => {
   const view = typedView(file.table, t)
-  return view === null || file.table.isRanged(file.table.refOf(t)) ? "" : file.ffiType(view.cElem)
+  return view === null ? "" : file.ffiType(view.cElem)
 }
 
 /** Whether `t` is a number or a `boolean`, by value. An address is neither: `ffi` alone may take one. */
@@ -365,12 +360,21 @@ const enumIn = (table: TypeTable, t: i32): string => {
   return base >= 0 && table.enumStrings(base) === null ? cEnumName(table.symbolOf(base)) : ""
 }
 
+/** The members of an enum as Rust can spell them, each once. */
+const memberNames = (members: string[]): string[] => {
+  const scope = new Names("")
+  for (const member of members) {
+    scope.declare(rustIdent(member, "Member"))
+  }
+  return members.map((member): string => scope.pick(rustIdent(member, "Member")))
+}
+
 /** How a parameter goes in, or `null` when safe code cannot be given it. */
 const rustGoingIn = (file: RustFile, t: i32, mutable: boolean, life: string): RustCrossing | null => {
   const table = file.table
   const bare = table.stripNull(t)
   const optional = table.isNullable(t)
-  if (!optional && isScalar(table, bare)) {
+  if (isScalar(table, bare)) {
     return new RustCrossing(file.ffiType(cType(table, bare, POS_RETURN, false)), "", "", false)
   }
   // `Kind.Circle` takes one number, and its Rust enum is every one of them.
@@ -378,7 +382,7 @@ const rustGoingIn = (file: RustFile, t: i32, mutable: boolean, life: string): Ru
     return null
   }
   const member = enumIn(table, bare)
-  if (!optional && member.length > 0) {
+  if (member.length > 0) {
     return new RustCrossing(file.enumName(member), "", " as i32", false)
   }
   if (table.kindOf(bare) === T_STRING) {
@@ -424,10 +428,7 @@ const rustComingOut = (
   const table = file.table
   if (table.isNullable(t)) {
     const bare = table.stripNull(t)
-    const inner: RustCrossing | null =
-      isScalar(table, bare) || enumIn(table, bare).length > 0
-        ? null
-        : rustComingOut(file, bare, c, nish, life)
+    const inner: RustCrossing | null = rustComingOut(file, bare, c, nish, life)
     if (inner === null) {
       return null
     }
@@ -552,7 +553,7 @@ const isHandleOut = (file: RustFile, t: i32): boolean => {
   const table = file.table
   const bare = table.stripNull(t)
   if (table.kindOf(bare) === K_RESULT) {
-    return isHandleOut(file, table.okOf(bare)) || isHandleOut(file, table.errOf(bare))
+    return isHandleOut(file, table.okOf(bare))
   }
   const info = structOf(file, bare)
   return info !== null && info.handle
@@ -636,6 +637,12 @@ const rustWrapper = (file: RustFile, fn: ExternalFunction, name: string, ffiName
 
   const cTypes = paramCTypes(table, fn)
   const scope = new Names(LOCAL_NAMES)
+  // rustc refuses a parameter with the name of a variant of its own type.
+  for (const t of sig.paramTypes) {
+    for (const member of file.enumMembers(enumIn(table, t))) {
+      scope.reserve(member)
+    }
+  }
   for (const param of sig.paramNames) {
     scope.declare(rustIdent(param, "arg"))
   }
@@ -719,15 +726,14 @@ const externLine = (file: RustFile, fn: ExternalFunction, name: string): string[
   return lines
 }
 
-/** The declaration, inside `ffi`'s `extern` block, of what closes the handle `info`. */
-const closeLines = (file: RustFile, info: StructInfo): string[] => {
-  const symbol = handleFreeSymbol(info)
-  const close = cFunctionName(symbol)
+/** The declaration, inside `ffi`'s `extern` block, of what closes the handle `type`. */
+const closeLines = (file: RustFile, type: RustType): string[] => {
+  const symbol = handleFreeSymbol(type.info)
   const lines: string[] = []
-  if (close.label.length > 0) {
+  if (type.close !== symbol) {
     lines.push(`            #[link_name = "${symbol}"]`)
   }
-  lines.push(`            pub fn ${close.ident}(_: *mut ${file.struct(cStructName(info.symbol))});`)
+  lines.push(`            pub fn ${type.close}(_: *mut ${file.struct(cStructName(type.info.symbol))});`)
   return lines
 }
 
@@ -801,7 +807,7 @@ const typeDefinition = (file: RustFile, type: RustType): string[] => {
     lines.push(`    impl Drop for ${name}<'_> {`)
     lines.push("        fn drop(&mut self) {")
     lines.push("            if let Some(_call) = glue::Call::try_enter(&self.nish.busy) {")
-    lines.push(`                unsafe { ffi::${closeName(info)}(self.raw.as_ptr()) }`)
+    lines.push(`                unsafe { ffi::${type.close}(self.raw.as_ptr()) }`)
     lines.push("            }")
     lines.push("        }")
     lines.push("    }")
@@ -809,22 +815,17 @@ const typeDefinition = (file: RustFile, type: RustType): string[] => {
   return lines
 }
 
-const closeName = (info: StructInfo): string => cFunctionName(handleFreeSymbol(info)).ident
-
 const rustEnum = (e: HeaderEnum, name: string): string[] => {
   const info = e.info
-  const scope = new Names("")
-  for (const member of info.memberNames) {
-    scope.declare(rustIdent(member, "Member"))
-  }
+  const names = memberNames(info.memberNames)
   const seen = new StringMap()
   const variants: string[] = []
   const members: string[] = []
   const aliases: string[] = []
   const arms: string[] = []
   let i = 0
-  while (i < info.memberNames.length && i < info.memberValues.length) {
-    const member = scope.pick(rustIdent(info.memberNames[i], "Member"))
+  while (i < names.length && i < info.memberValues.length) {
+    const member = names[i]
     const value = `${info.memberValues[i]}`
     const first = seen.get(value, -1)
     if (first >= 0 && first < variants.length) {
@@ -886,9 +887,9 @@ const resultLines = (file: RustFile, use: ResultUse, name: string, word: boolean
   const err = table.errOf(use.type)
   const arms: string[] = word ? [] : ["ok: bool"]
   if (ok !== T_VOID) {
-    arms.push(`value: ${file.ffiField(ok, cFieldType(table, ok))}`)
+    arms.push(`value: ${file.ffiType(cFieldType(table, ok))}`)
   }
-  arms.push(`error: ${file.ffiField(err, cFieldType(table, err))}`)
+  arms.push(`error: ${file.ffiType(cFieldType(table, err))}`)
   if (!word) {
     return structLines(name, arms)
   }
@@ -915,7 +916,7 @@ const layoutLines = (file: RustFile, info: StructInfo, name: string): string[] =
   while (i < info.fields.length && i < names.length) {
     const field = info.fields[i]
     const cName = names[i]
-    const element = file.ffiField(field.type, cLayoutFieldType(file.table, field))
+    const element = file.ffiType(cLayoutFieldType(file.table, field))
     offsets.push(
       `        const _: () = assert!(::core::mem::offset_of!(${name}, ${cName}) == ${field.offset});`
     )
@@ -928,26 +929,27 @@ const layoutLines = (file: RustFile, info: StructInfo, name: string): string[] =
   return lines
 }
 
+/** Where each name is in `names`. A class two modules use is in `describedStructs` twice. */
+const positions = (names: string[]): StringMap => {
+  const at = new StringMap()
+  let i = 0
+  while (i < names.length) {
+    at.set(names[i], i)
+    i = i + 1
+  }
+  return at
+}
+
 /** Defines every struct the `extern` block names, and every one those name in turn. */
 const defineStructs = (file: RustFile, fns: ExternalFunction[]): string[] => {
   const table = file.table
   const described = describedStructs(file.compilation)
-  const describedAt = new StringMap()
-  for (const info of described) {
-    describedAt.set(cStructName(info.symbol), describedAt.size())
-  }
+  const describedAt = positions(described.map((info): string => cStructName(info.symbol)))
   const layouts = headerLayouts(file.compilation)
-  const layoutAt = new StringMap()
-  for (const layout of layouts) {
-    layoutAt.set(cStructName(layout.info.symbol), layoutAt.size())
-  }
+  const layoutAt = positions(layouts.map((layout): string => cStructName(layout.info.symbol)))
   const uses = resultTypesUsed(table, fns, described)
-  const objectAt = new StringMap()
-  const wordAt = new StringMap()
-  for (const use of uses) {
-    objectAt.set(cResultName(table, use.type), objectAt.size())
-    wordAt.set(cResultWord(table, use.type), wordAt.size())
-  }
+  const objectAt = positions(uses.map((use): string => cResultName(table, use.type)))
+  const wordAt = positions(uses.map((use): string => cResultWord(table, use.type)))
 
   const lines: string[] = []
   let i = 0
@@ -966,7 +968,7 @@ const defineStructs = (file: RustFile, fns: ExternalFunction[]): string[] => {
       let f = 0
       while (f < names.length && f < info.fields.length) {
         const t = info.fields[f].type
-        fields.push(`${names[f]}: ${file.ffiField(t, cFieldType(table, t))}`)
+        fields.push(`${names[f]}: ${file.ffiType(cFieldType(table, t))}`)
         f = f + 1
       }
       pushAll(lines, structLines(name, fields))
@@ -1207,31 +1209,31 @@ export const generateRust = (
 ): string => {
   const table = compilation.table
   const file = new RustFile(compilation, fns)
-  const functions = new Names(`${RUNTIME_NAMES} init reset`)
-  for (const type of file.wrapped) {
-    if (type.info.handle) {
-      functions.reserve(closeName(type.info))
-    }
-  }
+  // What `Nish` calls a function, and what the `extern` block does.
+  const functions = new Names("init reset")
+  const symbols = new Names("")
   const externs: string[] = []
   const free: string[] = []
   for (const fn of fns) {
-    functions.declare(functionName(fn))
+    symbols.declare(cFunctionName(fn.sig.name).ident)
     const receiver = rustReceiver(file, fn)
-    if (receiver !== null) {
+    if (receiver === null) {
+      functions.declare(functionName(fn))
+    } else {
       receiver.names.declare(rustMethodName(fn))
     }
   }
-  for (const fn of fns) {
-    if (fn.sig.name === "main") {
-      free.push(unwrappedLine(table, fn, "not declared; a Rust host owns `main`."))
-      continue
+  for (const type of file.wrapped) {
+    if (type.info.handle) {
+      type.close = symbols.pick(cFunctionName(handleFreeSymbol(type.info)).ident)
     }
+  }
+  for (const fn of fns) {
     if (cPrototype(table, fn).length === 0) {
       free.push(unwrappedLine(table, fn, "not declared; C cannot spell one of its types."))
       continue
     }
-    const ffiName = functions.pick(functionName(fn))
+    const ffiName = symbols.pick(cFunctionName(fn.sig.name).ident)
     pushAll(externs, externLine(file, fn, ffiName))
     if (fn.sig.decl.kind === NodeKind.Constructor) {
       free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; it fills memory the caller has.`))
@@ -1248,7 +1250,8 @@ export const generateRust = (
       continue
     }
     const receiver = rustReceiver(file, fn)
-    const name = receiver === null ? ffiName : receiver.names.pick(rustMethodName(fn))
+    const name =
+      receiver === null ? functions.pick(functionName(fn)) : receiver.names.pick(rustMethodName(fn))
     const lines = rustWrapper(file, fn, name, ffiName)
     if (lines.length === 0) {
       free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; no safe form for one of its types.`))
@@ -1258,7 +1261,7 @@ export const generateRust = (
   }
   for (const type of file.wrapped) {
     if (type.info.handle) {
-      pushAll(externs, closeLines(file, type.info))
+      pushAll(externs, closeLines(file, type))
     }
   }
   const structs = defineStructs(file, fns)
@@ -1333,7 +1336,7 @@ const tokenLines = (compilation: Compilation, functions: string[]): string[] => 
   return lines
 }
 
-/** What a function is called on the `Nish` and in `ffi`, before either makes room for it. */
+/** What a function is called on the `Nish`, before that makes room for it. */
 const functionName = (fn: ExternalFunction): string =>
   rustIdent(fn.sig.name, cFunctionName(fn.sig.name).ident)
 

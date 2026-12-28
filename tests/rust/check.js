@@ -78,7 +78,54 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     ],
     ["--emit-cargo with no file", ["--emit-cargo"], "--emit-cargo needs a file"],
   ]
+  // Each other file a command writes: those a flag names, then those it names itself.
+  for (const flag of [
+    "--emit-napi",
+    "--emit-napi-async",
+    "--emit-panics",
+    "--emit-arena",
+    "--emit-capabilities",
+    "--emit-link",
+  ]) {
+    // `--emit-link` is for a page's module, which `--emit-dts` makes this.
+    const page = flag === "--emit-link" ? ["--emit-dts", path.join(work, "x.d.ts")] : []
+    refusals.push([
+      `--emit-rust over the file of ${flag}`,
+      [...page, "--emit-header", h, flag, rs, "--emit-rust", rs],
+      `--emit-rust and ${flag} name one file`,
+    ])
+  }
+  const over = path.join(work, "over")
+  for (const [claim, file, ...args] of [
+    ["the IR that -o names", rs, "-o", rs],
+    ["the IR in the folder that -o names", path.join(over, "one.ll"), "-o", `${over}/`],
+    ["the IR beside the program", path.join(work, "one.ll")],
+    [
+      "the IR beside what --link names",
+      path.join(over, "x.a.ll"),
+      "--lib",
+      "static",
+      "--link",
+      path.join(over, "x.a"),
+    ],
+    [
+      "the list of a library's exports",
+      path.join(over, "x.a.exports"),
+      "--lib",
+      "static",
+      "--link",
+      path.join(over, "x.a"),
+    ],
+    ["the page's loader", path.join(over, "x.mjs"), "--emit-dts", path.join(over, "x.d.ts")],
+  ]) {
+    refusals.push([
+      `--emit-rust over ${claim}`,
+      [...args, "--emit-header", h, "--emit-rust", file],
+      `--emit-rust would write over ${file}`,
+    ])
+  }
   for (const [flag, ...value] of [
+    ["-o", rs],
     ["--target", "x86_64-unknown-linux-gnu"],
     ["--lib", "static"],
     ["--link", path.join(work, "x.a")],
@@ -99,7 +146,9 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     const r = await nish([one, ...args])
     check(
       `rust: ${claim} is refused`,
-      r.status === 2 && r.stderr.includes(message) && ![h, rs, hpp].some((file) => fs.existsSync(file)),
+      r.status === 2 &&
+        r.stderr.includes(message) &&
+        ![h, rs, hpp, over, path.join(work, "one.ll")].some((file) => fs.existsSync(file)),
       shown(r)
     )
   })
@@ -120,16 +169,46 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     )
   }
 
-  // The stem names a Rust module, and `type` is a keyword.
-  const keyword = path.join(work, "type.ts")
-  fs.writeFileSync(keyword, text)
-  const stem = await nish([keyword, "--emit-cargo", rs])
-  const names = stem.status === 0 ? fs.readFileSync(rs, "utf8") : ""
+  // The lock is written beside the program's package.json, so this one has its own.
+  const locked = path.join(work, "locked")
+  const lock = path.join(locked, "nish-capabilities.lock.json")
+  fs.mkdirSync(locked)
+  fs.writeFileSync(path.join(locked, "package.json"), '{ "name": "locked" }\n')
+  fs.writeFileSync(path.join(locked, "one.ts"), text)
+  const lockArgs = [
+    "--update-capability-lock",
+    "--emit-header",
+    path.join(locked, "x.h"),
+    "--emit-rust",
+    lock,
+  ]
+  const overLock = await nish([path.join(locked, "one.ts"), ...lockArgs])
   check(
-    "rust: --emit-cargo gives a file named after a Rust keyword a module that Rust can name",
-    names.includes("mod type_ {") && names.includes("libnish_type_.a"),
-    `${shown(stem)}\n${names}`
+    "rust: --emit-rust over the capability lock is refused, and nothing is written",
+    overLock.status === 2 &&
+      overLock.stderr.includes(`--emit-rust would write over ${lock}`) &&
+      fs.readdirSync(locked).length === 2,
+    shown(overLock)
   )
+
+  // The stem names a Rust module, which a keyword, a digit first, `-` or `_` alone cannot.
+  let names = ""
+  for (const [stem, module] of [
+    ["2-up", "_2_up"],
+    ["_", "__"],
+    ["-", "__"],
+    ["type", "type_"],
+  ]) {
+    const file = path.join(work, `${stem}.ts`)
+    fs.writeFileSync(file, text)
+    const r = await nish([file, "--emit-cargo", rs])
+    names = r.status === 0 ? fs.readFileSync(rs, "utf8") : ""
+    check(
+      `rust: --emit-cargo gives ${stem}.ts the module ${module}, which Rust can name`,
+      names.includes(`mod ${module} {`) && names.includes(`libnish_${module}.a`),
+      `${shown(r)}\n${names}`
+    )
+  }
   const watched =
     /for name in \[([^\]]*)\] \{\n +println!\("cargo:rerun-if-env-changed=/.exec(names)?.[1] ?? ""
   check(
@@ -147,6 +226,29 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     empty.status === 1 && empty.stderr.includes("exports no function") && !fs.existsSync(rs),
     shown(empty)
   )
+
+  // What `nish_init` is told is held against the archive, so the two builds must differ.
+  const ranged = path.join(work, "ranged.ts")
+  fs.writeFileSync(ranged, "export const digit = (n: integer<0, 9>): i32 => n;\n")
+  for (const [args, threads] of [
+    [[], 0],
+    [["--threads"], 1],
+  ]) {
+    const ll = path.join(work, "ranged.ll")
+    const r = await nish([ranged, "-o", ll, ...args, "--emit-header", h, "--emit-rust", rs])
+    const bindings = r.status === 0 ? fs.readFileSync(rs, "utf8") : ""
+    check(
+      `rust: Nish::init of a build with${threads ? "" : "out"} --threads says so to nish_init`,
+      bindings.includes(`ffi::nish_init(${threads}, 1)`),
+      `${shown(r)}\n${bindings}`
+    )
+    check(
+      `rust: a range the compiler checks is in the function's comment, with${threads ? "" : "out"} --threads`,
+      bindings.includes("        /// Ends the process when `n` is outside 0 to 9.\n        pub fn digit("),
+      `${shown(r)}\n${bindings}`
+    )
+    fs.rmSync(rs, { force: true })
+  }
 
   // cargo reads a line at a time, so half of such a path would be a line of its own.
   const broken = path.join(work, "a\nb")
@@ -257,6 +359,42 @@ exec clang "\${kept[@]}"
   fs.writeFileSync(source, before)
 }
 
+/** What each platform's host links, by the function that writes it: `directives.ts` says why. */
+const checkPlatformDirectives = async ({ work, nish, root, check, shown }) => {
+  const dir = path.join(work, "platforms")
+  const exe = path.join(dir, "directives")
+  const source = path.join(root, "tests", "rust", "directives.ts")
+  const built = await nish([source, "-o", `${dir}/`, "--link", exe, "--profile", "debug"])
+  const r = built.status === 0 ? await run(exe, [], limit) : built
+  const [mac = "", linux = ""] = r.status === 0 ? r.stdout.split("Linux\n") : []
+  const linked = (text) => directivesOf(text).map((line) => line.replace("cargo:rustc-link-", ""))
+  const same = (text, lines) => linked(text).join("\n") === lines.join("\n")
+  const frameworks = ["Metal", "Security", "CoreFoundation"].map((name) => `lib=framework=${name}`)
+  check(
+    "rust: a macOS host links the frameworks, the C++ library and the path its loader spells @loader_path",
+    same(mac, [
+      ...frameworks,
+      "lib=c++",
+      "lib=pthread",
+      "lib=m",
+      "arg=-Wl,-rpath,@loader_path/lib",
+      "arg=-Wl,-rpath,/opt/lib",
+    ]),
+    shown(r)
+  )
+  check(
+    "rust: a Linux host links the C++ library and the path its loader spells $ORIGIN",
+    same(linux, [
+      "lib=stdc++",
+      "lib=pthread",
+      "lib=m",
+      "arg=-Wl,-rpath,$ORIGIN/lib",
+      "arg=-Wl,-rpath,/opt/lib",
+    ]),
+    shown(r)
+  )
+}
+
 /** What the build script reads, for a library of two files and a C one. */
 const checkDirectives = async ({ work, nish, root, check, shown }) => {
   const copy = path.join(work, "directives")
@@ -310,7 +448,7 @@ const withBindings = (out) => ({
 })
 
 const checkHosts = async ({ work, nish, root, check, shown }) => {
-  const names = ["edges", "handles", "names", "values"]
+  const names = ["edges", "handles", "names", "spelling", "values"]
   const built = {}
   await pool(names, defaultJobs(), async (name) => {
     const dir = path.join(root, "tests", "rust", name)
@@ -323,6 +461,14 @@ const checkHosts = async ({ work, nish, root, check, shown }) => {
       return
     }
     built[name] = out
+    const bindings = fs.readFileSync(path.join(out, "lib.rs"), "utf8")
+    const reasons = bindings.match(/(?<=^ {8}\/\/ ).*: (only `ffi::|not declared; ).*\n/gm) ?? []
+    const unwrapped = reasons.join("")
+    check(
+      `rust ${name}: the functions with no wrapper are the ones in unwrapped.txt, each with its reason`,
+      unwrapped === fs.readFileSync(path.join(dir, "unwrapped.txt"), "utf8"),
+      unwrapped
+    )
     const exe = path.join(out, "host")
     const line = ["--edition", "2021", "-D", "warnings", "-o", exe, path.join(dir, "host.rs")]
     line.push("-L", out, "-l", "static=lib", "-l", "m", "-l", "pthread")
@@ -384,13 +530,31 @@ const checkRefusedHosts = async ({ work, out, root, check, shown }) => {
   })
 }
 
-/** The oldest edition the bindings say they build under, where `panic!` takes no name from its scope. */
-const checkOldEdition = async ({ work, out, check, shown }) => {
+/**
+ * The oldest edition both files say they build under, where `panic!` takes no
+ * name from its scope. The build script's module is of a file whose name Rust
+ * must quote, so a string that is quoted wrong fails here too.
+ */
+const checkOldEdition = async ({ work, nish, out, check, shown }) => {
+  const line = ["--crate-type", "lib", "--edition", "2018", "-D", "warnings", "--emit=metadata"]
   const file = path.join(work, "old.rs")
   fs.writeFileSync(file, 'pub mod nish {\n    include!(env!("NISH_BINDINGS"));\n}\n')
-  const line = ["--crate-type", "lib", "--edition", "2018", "-D", "warnings", "--emit=metadata"]
   const r = await run("rustc", [...line, "--out-dir", work, file], withBindings(out))
   check("rust edges: the bindings build under edition 2018 with no warning", r.status === 0, shown(r))
+
+  const source = path.join(work, 'a"b\\c\u0001{}.ts')
+  fs.writeFileSync(source, "export const one = (): i32 => 1;\n")
+  const script = path.join(work, "old_build.rs")
+  const written = await nish([source, "--emit-cargo", script])
+  const built = await run("rustc", [...line, "--out-dir", work, script], limit)
+  check(
+    "rust: the module --emit-cargo writes builds under edition 2018 with no warning",
+    written.status === 0 && built.status === 0,
+    `${shown(written)}\n${shown(built)}`
+  )
+  const quoted = String.raw`a\"b\\c\u{01}{}.ts`
+  const text = written.status === 0 ? fs.readFileSync(script, "utf8") : ""
+  check("rust: --emit-cargo quotes a file name as Rust reads it", text.includes(quoted), text)
 }
 
 /** Two copies of one file would each believe theirs the only `Nish`. */
@@ -590,5 +754,12 @@ export const runRustChecks = async ({ has, hasClang, check, skip, shown, nishFil
       ])
     }
   })
-  await Promise.all([hosts, checkDirectives(kit), checkCargo(kit), checkIntoNish(kit), checkGuide(kit)])
+  await Promise.all([
+    hosts,
+    checkDirectives(kit),
+    checkPlatformDirectives(kit),
+    checkCargo(kit),
+    checkIntoNish(kit),
+    checkGuide(kit),
+  ])
 }
