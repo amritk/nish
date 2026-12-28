@@ -6,7 +6,9 @@
 // tests/gfx/picture-page.mjs drives runtime/page-gfx-picture.mjs over files
 // it serves, and FILE_MUTANTS are edited copies of that file with one rule
 // gone. imageRun drives the half in runtime/page-gfx-image.mjs over a fake
-// device, IMAGE_MUTANTS likewise.
+// device, IMAGE_MUTANTS likewise. tests/gfx/picture-browser.mjs asks headless
+// Chromium what only a browser decides, with BROWSER_MUTANTS, and runs
+// tests/gfx/picture-busy.ts to count the frames drawn while a picture loads.
 // docs/security/gfx-picture.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
@@ -22,10 +24,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const GFX = path.join(HERE, "..")
 const RUNTIME = path.join(GFX, "..", "..", "runtime")
 const PAGE_RUN = path.join(GFX, "picture-page.mjs")
+const BROWSER_RUN = path.join(GFX, "picture-browser.mjs")
 
 // The answers tests/gfx/picture-page.mjs gives, and the ones imageRun does.
 const PAGE_CHECKS = 46
 const IMAGE_CHECKS = 15
+const FILES_CHECKS = 16
+const GAME_CHECKS = 2
 
 // `[was, to, fails]`: one rule of page-gfx-picture.mjs gone, and the check of
 // the page run that fails for it.
@@ -457,12 +462,88 @@ const DRAWN_MUTANTS = [
   },
 ]
 
+// `[was, to, fails]`, as FILE_MUTANTS: the choices page-gfx-picture.mjs
+// leaves to the browser, and the check of picture-browser.mjs that fails.
+const BROWSER_MUTANTS = [
+  [
+    'url.protocol === "http:" || url.protocol === "https:"',
+    "true",
+    "a data: address of a picture is refused",
+  ],
+  [
+    'url.protocol === "http:" || url.protocol === "https:"',
+    'url.protocol !== "data:"',
+    "a blob: address of a picture is refused",
+  ],
+  ['credentials: "same-origin"', 'credentials: "include"', "another server is sent no cookie"],
+  ['credentials: "same-origin"', 'credentials: "omit"', "the page's own server is sent the page's cookie"],
+  [
+    'redirect: "follow"',
+    'redirect: "error"',
+    "a redirect to a server that lets the page read it is followed",
+  ],
+]
+
+/** One check for each answer of a picture-browser.mjs run, `count` of them. */
+const browserAnswers = ({ check }, name, answer, count) => {
+  const checks = Object.entries(answer?.checks ?? {})
+  const detail = JSON.stringify(answer)
+  check(`gfx picture: ${name} answers all ${count} checks`, checks.length === count, detail)
+  for (const [what, held] of checks) {
+    check(`gfx picture: ${name}: ${what}`, held, detail)
+  }
+}
+
+/** The addresses and files a browser decides about, in one browser. */
+const browserFileChecks = (helpers) => {
+  const { check, skip, buildDir } = helpers
+  const source = fs.readFileSync(path.join(RUNTIME, "page-gfx-picture.mjs"), "utf8")
+  const dir = path.join(buildDir, "gfx-picture-browser")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const versions = [["", ""], ...BROWSER_MUTANTS].map(([was, to], i) => {
+    const file = path.join(dir, `${i}.mjs`)
+    fs.writeFileSync(file, source.replace(was, to))
+    return file
+  })
+  const { got, why } = runScript(BROWSER_RUN, ["files", ...versions])
+  if (got?.skip !== undefined) {
+    skip(`gfx picture: ${got.skip}, so no browser is asked which addresses and files it loads`)
+    return
+  }
+  const [real, ...mutants] = Array.isArray(got) ? got : []
+  browserAnswers(helpers, "in the browser", real ?? got ?? why, FILES_CHECKS)
+  for (const [i, [was, to, fails]] of BROWSER_MUTANTS.entries()) {
+    check(
+      `gfx picture: with ${was} as ${to}, "${fails}" fails in the browser`,
+      source.split(was).length === 2 && mutants[i]?.checks[fails] === false,
+      JSON.stringify(mutants[i] ?? why)
+    )
+  }
+}
+
+/** A game's frames while its picture is on the way. */
+const busyChecks = (helpers) => {
+  const dir = pageBuild(helpers, "picture-busy.ts", "gfx-picture-busy")
+  if (dir === null) {
+    return
+  }
+  const { got, why } = runScript(BROWSER_RUN, ["game", dir])
+  if (got?.skip !== undefined) {
+    helpers.skip(`gfx picture: ${got.skip}, so no game is drawn while its picture loads`)
+    return
+  }
+  browserAnswers(helpers, "in the browser", got ?? why, GAME_CHECKS)
+}
+
 const browserChecks = (helpers) => {
   const { has, skip } = helpers
+  browserFileChecks(helpers)
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
     skip("gfx picture: clang or wasm-ld not on PATH, so tests/gfx/picture.ts is not built for the browser")
     return
   }
+  busyChecks(helpers)
   const dir = pageBuild(helpers, "picture.ts", "gfx-picture-page")
   if (dir === null) {
     return
