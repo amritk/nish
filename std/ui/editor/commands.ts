@@ -34,7 +34,16 @@
  * Nothing here allocates: `ui_editor_text_commands` compares `Arena.mark()` before and
  * after a run of every command.
  */
-import { BufferError, bufferMinus, bufferPlus, EditKind, MAX_LINES, Selection, TextBuffer } from "./buffer"
+import {
+  BufferError,
+  bufferMinus,
+  bufferPlus,
+  EditKind,
+  MAX_BYTES,
+  MAX_LINES,
+  Selection,
+  TextBuffer,
+} from "./buffer"
 import { columnOf, isWordByte, nextChar, offsetAt, prevChar } from "./moves"
 
 // The longest step of indent.
@@ -81,6 +90,9 @@ const closerOf = (b: i32): i32 => {
   }
   return isQuoteByte(b) ? b : -1
 }
+
+// Whether what is typed before this byte, or before the end of the text, brings its closer.
+const isGapByte = (b: i32): boolean => b < 0 || isBlankByte(b) || isBreakByte(b) || isCloserByte(b)
 
 // Whether a quote after this byte is typed alone: escaped, or the end of a string or a
 // word.
@@ -167,8 +179,8 @@ const breakOf = (buffer: TextBuffer, line: i32): string => {
  * - with something selected, it goes around that, which stays selected;
  * - before the same closing bracket or quote, it only moves the cursor past it, unless a
  *   backslash is before a quote;
- * - before a blank, a closing bracket or the end of a line, it brings the one that closes
- *   it. A quote after a word, a backslash or the same quote does not.
+ * - before a blank, a closing bracket, a quote or the end of a line, it brings the one
+ *   that closes it. A quote after a word, a backslash or the same quote does not.
  *
  * A text with a line feed is an undo step of its own.
  *
@@ -199,8 +211,7 @@ export const typeText = (
     selection.place(bufferPlus(to, 1))
     return Ok(false)
   }
-  const isBeforeGap = next < 0 || isBlankByte(next) || isBreakByte(next) || isCloserByte(next)
-  const isPair = pair !== "" && isBeforeGap && !isLoneQuote(typed, before)
+  const isPair = pair !== "" && isGapByte(next) && !isLoneQuote(typed, before)
   buffer.begin(selection, hasLineFeed(text) ? EditKind.Command : EditKind.Typing, now)
   const end = buffer.replace(from, to, isPair ? pair : text)
   if (end.isErr()) {
@@ -259,8 +270,9 @@ const erase = (
 
 /**
  * Erases what is selected, or the visible character before the cursor. Between a bracket
- * and the one that closes it, it erases both, and between two quotes when `typeText`
- * could have put them there as a pair.
+ * and the one that closes it, it erases both. Between two quotes it does so only where
+ * `typeText` would bring the second: not after a word, a backslash or the same quote, nor
+ * before anything but a blank, a closing bracket, a quote or the end of a line.
  *
  * @param buffer The text.
  * @param selection The cursor.
@@ -280,7 +292,9 @@ export const eraseBack = (
   const opener = to > 0 ? buffer.byteAt(bufferMinus(to, 1)) : toI32(-1)
   const before = to > 1 ? buffer.byteAt(bufferMinus(to, 2)) : toI32(-1)
   const closer = closerOf(opener)
-  const isPair = closer >= 0 && closer === buffer.byteAt(to) && !isLoneQuote(opener, before)
+  const after = to < buffer.length() ? buffer.byteAt(bufferPlus(to, 1)) : toI32(-1)
+  const isTyped = !isQuoteByte(opener) || (isGapByte(after) && !isLoneQuote(opener, before))
+  const isPair = closer >= 0 && closer === buffer.byteAt(to) && isTyped
   return erase(buffer, selection, from, isPair ? bufferPlus(to, 1) : to, EditKind.Erasing, now)
 }
 
@@ -337,6 +351,10 @@ export const newLine = (
   const lineBreak = breakOf(buffer, line)
   const step = isInside ? indentUnit(unit) : ""
   const each = bufferPlus(toI32(lineBreak.length), bufferMinus(marginEnd, margin))
+  // Two copies of an indent this long are over the cap before they are added.
+  if (isBetween && each > MAX_BYTES >> 1) {
+    return Err(BufferError.Bytes)
+  }
   const added = bufferPlus(bufferPlus(each, isBetween ? each : 0), toI32(step.length))
   const lines: i32 = isBetween ? 2 : 1
   const room = buffer.room(

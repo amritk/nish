@@ -152,6 +152,8 @@ const checkErasing = (t: Suite): void => {
   check(t, 'back over the end of a string', '"a"|"b"', Key.Back, '', '"a|"b"')
   check(t, 'back over an escaped quote', '"\\"|"', Key.Back, '', '"\\|"')
   check(t, 'back over the end of an empty string', '""|"', Key.Back, '', '"|"')
+  check(t, 'back between two strings', '"a."|"b"', Key.Back, '', '"a.|"b"')
+  check(t, 'back over quotes before a bracket', '("|")', Key.Back, '', '(|)')
   check(t, 'back over half a pair', '(|]', Key.Back, '', '|]')
   check(t, 'back over a closing bracket', '()|)', Key.Back, '', '(|)')
   check(t, 'back over CRLF', 'a\r\n|b', Key.Back, '', 'a|b')
@@ -248,9 +250,9 @@ const filled = (first: string, length: i32): string => {
   return `${first}${String.fromBytes(bytes, 0, toI32(bytes.length))}`
 }
 
-const lineFeeds = (count: i32): string => {
+const repeated = (byte: u8, count: i32): string => {
   const bytes = new Array<u8>(count > 0 ? count : toI32(0))
-  bytes.fill(10)
+  bytes.fill(byte)
   return String.fromBytes(bytes, 0, toI32(bytes.length))
 }
 
@@ -270,11 +272,13 @@ const checkRefusals = (t: Suite): void => {
   refuse(t, 'no room to type', full, 1, 1, Key.Type, 'a', 'Bytes')
   refuse(t, 'no room for a pair', full, 0, 1, Key.Type, '(', 'Bytes')
   refuse(t, 'no room for a new line', full, 1, 1, Key.NewLine, '  ', 'Bytes')
+  const deep = opened(t, `${repeated(32, 600000)}{}`)
+  refuse(t, 'no room for two deep indents', deep, 600001, 600001, Key.NewLine, '  ', 'Bytes')
   refuse(t, 'no room for an indent', full, 0, 4, Key.Indent, '  ', 'Bytes')
   refuse(t, 'no room for a comment', full, 0, 4, Key.Comment, '', 'Bytes')
   refuse(t, 'no room to move a line', full, 4, 4, Key.Up, '', 'Bytes')
   refuse(t, 'no room for a copy', full, 0, 0, Key.Duplicate, '', 'Bytes')
-  const tall = opened(t, lineFeeds(MAX_LINES - 1))
+  const tall = opened(t, repeated(10, MAX_LINES - 1))
   refuse(t, 'no more lines to type', tall, 0, 0, Key.Type, '\n', 'Lines')
   refuse(t, 'no more lines to break', tall, 0, 0, Key.NewLine, '', 'Lines')
   refuse(t, 'no more lines to copy', tall, 0, 0, Key.Duplicate, '', 'Lines')
