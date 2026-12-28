@@ -16,7 +16,7 @@
  *
  * The page has to turn its half on, with the name of the save:
  *
- *     await startGame("game.wasm", { save: "my-game" });
+ *     await startGame(canvas, "game.wasm", { save: "my-game" });
  *
  * | Storage | Size | Written by | Holds |
  * | --- | --- | --- | --- |

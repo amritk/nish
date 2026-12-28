@@ -258,12 +258,14 @@ $ node build.mjs
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
 `dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
-`page-parts.mjs` and `page.mjs`, and four a page downloads only when its game
+`page-parts.mjs` and `page.mjs`, and five a page downloads only when its game
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
-`nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch` and
-`page-device.mjs` for `nish/host/device`. It finds the
-toolchain in the installed package (`node_modules/nish`) and the `nish` command
-in `node_modules/.bin`; `--nish <path>` names another compiler,
+`nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch`,
+`page-device.mjs` for `nish/host/device` and `page-save.mjs` for
+`nish/host/save`.
+
+It finds the toolchain in the installed package (`node_modules/nish`) and the
+`nish` command in `node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
@@ -332,8 +334,9 @@ muted), `prefer` and `onFallback` (below), `onError` (below), `signal` (an
 `AbortSignal`: aborting it rejects a start still loading, or stops the game),
 `loader` (the loader, imported yourself, for a bundler), `loaderUrl` (the
 loader's URL, when it is not the `.mjs` beside a `.wasm` URL), `imports`
-(passed to the loader, such as `onPanic`) and `socket` (for a game that
-[talks to a server](#talking-to-a-server)). Without a bundler, an import map lets the browser find
+(passed to the loader, such as `onPanic`), `socket` (for a game that
+[talks to a server](#talking-to-a-server)) and `save` (the name of a game's
+[saved progress](#saving-progress)). Without a bundler, an import map lets the browser find
 `nish/page/game`, or the page imports the file by its path, as
 `examples/game-starter` does.
 
@@ -779,6 +782,126 @@ In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, call
 request just before the next frame. Call it on every frame while the state is
 `DEVICE_WAITING` too, because nothing wakes the loop when the sheet closes. The
 [library page](standard-library.md#nishhostdevice) has the calls and states.
+
+## Saving progress
+
+`nish/host/save` keeps up to 16 KiB of text for the next visit. The page names
+the save:
+
+```js
+await startGame(canvas, "game.wasm", { save: "ten-seconds" });
+```
+
+In this game a round lasts ten seconds, each tap or Enter is a hit, and the best
+round is there again after a reload:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { GAME_FRAME, gameHeight, gameReadInput, gameSetSize, gameWidth } from "nish/host/game"
+import { SAVE_OFF, SAVE_REFUSED, saveOpen, saveRead, saveState, saveWrite } from "nish/host/save"
+import { StepInput } from "nish/input"
+import { JsonWriter } from "nish/json"
+import { JsonLimits } from "nish/json-tokenizer"
+import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed"
+import { rasterGradient, rasterText } from "nish/raster"
+import { ACTION_PRESS, EVENT_KEY, KEY_ENTER, KeyState } from "nish/term"
+
+class Progress {
+  best: f64 = 0.0
+  rounds: f64 = 0.0
+}
+
+// [0] hits this round, [1] the best round, [2] rounds played.
+const COUNTS = new Float64Array(3)
+// [0] when this round began, or 0 before the first step.
+const BEGAN = new Float64Array(1)
+const ROUND_MS: f64 = 10000.0
+
+/** What the save holds, or a fresh start when it holds nothing usable. */
+const load = (): Progress => {
+  const text = saveRead()
+  const bytes: u8[] = []
+  for (let i: i32 = 0; i < toI32(text.length); i += 1) {
+    bytes.push(toU8(text.charCodeAt(i)))
+  }
+  const found = new Progress()
+  const decoder = new JsonDecoder(bytes, 0, toI32(bytes.length), new JsonLimits())
+  return jsonDecode(decoder, found) === 0 && found.best >= 0.0 && found.rounds >= 0.0
+    ? found
+    : new Progress()
+}
+
+const keep = (): void => {
+  const progress = new Progress()
+  progress.best = COUNTS[1]
+  progress.rounds = COUNTS[2]
+  const writer = new JsonWriter(new Array<u8>(64), 0)
+  jsonEncode(writer, progress)
+  saveWrite(writer.text())
+}
+
+export const init = (seed: i32): void => {
+  gameSetSize(320, 180)
+  saveOpen("ten-seconds")
+  const progress = load()
+  COUNTS[1] = progress.best
+  COUNTS[2] = progress.rounds
+}
+
+export const step = (nowMs: f64): void => {
+  if (BEGAN[0] === 0.0) {
+    BEGAN[0] = nowMs
+  }
+  const input = new StepInput(new KeyState())
+  gameReadInput(input, nowMs)
+  for (const e of input.events) {
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ENTER) {
+      COUNTS[0] = COUNTS[0] + 1.0
+    }
+  }
+  if (nowMs - BEGAN[0] >= ROUND_MS) {
+    // The round is over: the one moment there is something new to keep.
+    COUNTS[1] = Math.max(COUNTS[1], COUNTS[0])
+    COUNTS[2] = COUNTS[2] + 1.0
+    keep()
+    COUNTS[0] = 0.0
+    BEGAN[0] = nowMs
+  }
+}
+
+export const draw = (alpha: f64, frameMs: f64): void => {
+  const w: i32 = gameWidth()
+  const h: i32 = gameHeight()
+  rasterGradient(GAME_FRAME, w, h, 0x101830, 0x302040)
+  rasterText(GAME_FRAME, w, h, 6, 6, 1, `${COUNTS[0]} hits, best ${COUNTS[1]}`, 0xf0f0f0)
+  const state = saveState()
+  if (state === SAVE_OFF || state === SAVE_REFUSED) {
+    rasterText(GAME_FRAME, w, h, 6, 160, 1, "Your best is not being saved", 0xf0f0f0)
+  }
+}
+```
+
+- **Read in `init`** (`setup` in a `nish/gfx` program), and write when something
+  changed, not in every frame. The page stores the last write of a step after
+  the step, one that `init` made included, and one still waiting when the
+  player leaves.
+- **Expect any text.** A player can edit a save, and an older version of the
+  game may have written it. Decode it, check the values, and start fresh when
+  either fails. Keep no secret in it.
+- **Go on without one.** A browser can block storage, and one that is full
+  refuses the write. `saveWrite` then answers `true`, because the page has not
+  tried yet: ask `saveState()` on a later step. A write the browser refused is
+  gone after a reload, and the next write tries again.
+- **The page's name for the save is the one that counts.** It is 1 to 64
+  lowercase letters, digits and `-`, starting with a letter or a digit, and the
+  browser keeps the save under `nish:` and that name. Every page of one site
+  shares its storage, so give each game its own name.
+- **Two tabs share one save**, and the last write wins. Nothing tells the other.
+
+The same calls keep a file when the program is built for Linux, macOS or
+Windows: there the name given to `saveOpen` counts, and `saveState()` knows as
+soon as `saveWrite` returns. The [library page](standard-library.md#nishhostsave)
+says where the file goes.
 
 ## Fallback tiers
 

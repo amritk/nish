@@ -174,6 +174,8 @@ named here, because the plan describes the storage without naming it.
 | `DEVICE_CTRL` | `nish/host/device`, WP115 S5 | Vibration and share requests, the share's state and two lengths | here |
 | `DEVICE_TITLE` | `nish/host/device`, WP115 S5 | The title to share, in UTF-8 | here |
 | `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
+| `SAVE_CTRL` | `nish/host/save`, WP114 S5 | Request, state, length and whether the program opened it | here |
+| `SAVE_TEXT` | `nish/host/save`, WP114 S5 | The last text saved, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
 
 A stage that finds it needs another key adds a row here in the same PR, after
@@ -276,6 +278,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
 | `page-datagram.mjs` | The layout has `DATAGRAM_CTRL` | S11 |
 | `page-fetch.mjs` | The layout has `FETCH_CTRL` | S12 |
+| `page-save.mjs` | The layout has `SAVE_CTRL` | WP114 S5 |
 
 ## 7. Out of scope
 
