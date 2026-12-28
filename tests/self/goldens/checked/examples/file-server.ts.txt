@@ -6352,17 +6352,6 @@ const HTTP1_ERROR: i32 = 6 [exported]
 const HTTP1_MAX_METHOD: i32 = 32 [exported]
 const HTTP1_CHUNKED: i32 = -1 [exported]
 const HTTP1_NO_BODY: i32 = -2 [exported]
-const HTTP1_S_REQUEST_LINE: i32 = 0
-const HTTP1_S_FIELDS: i32 = 1
-const HTTP1_S_LENGTH_BODY: i32 = 2
-const HTTP1_S_CHUNK_SIZE: i32 = 3
-const HTTP1_S_CHUNK_DATA: i32 = 4
-const HTTP1_S_CHUNK_CRLF: i32 = 5
-const HTTP1_S_TRAILERS: i32 = 6
-const HTTP1_S_MESSAGE_END: i32 = 7
-const HTTP1_S_UPGRADED: i32 = 8
-const HTTP1_S_CLOSED: i32 = 9
-const HTTP1_S_ERROR: i32 = 10
 const HTTP1_FIRST_INPUT: i32 = 1024 [exported]
 const HTTP1_FIRST_HEAD: i32 = 256 [exported]
 const HTTP1_FIRST_SPANS: i32 = 64
@@ -6371,11 +6360,6 @@ const HTTP1_LINE: i32 = -1
 const HTTP1_TCHAR_32: i32 = 67071226
 const HTTP1_TCHAR_64: i32 = -939524098
 const HTTP1_TCHAR_96: i32 = 1476395007
-const HTTP1_FIELD_HOST: i32 = 1
-const HTTP1_FIELD_LENGTH: i32 = 2
-const HTTP1_FIELD_CODING: i32 = 3
-const HTTP1_FIELD_CONNECTION: i32 = 4
-const HTTP1_FIELD_UPGRADE: i32 = 5
 const HTTP1_CONNECTION_CLOSE: i32 = 1
 const HTTP1_CONNECTION_KEEP_ALIVE: i32 = 2
 const HTTP1_CONNECTION_UPGRADE: i32 = 4
@@ -6394,7 +6378,7 @@ struct Http1Parser (class) size=232 align=8 exported
   field start: i32 index=4 offset=32 initialized
   field end: i32 index=5 offset=36 initialized
   field scan: i32 index=6 offset=40 initialized
-  field state: i32 index=7 offset=44 initialized
+  field state: Http1State index=7 offset=44 initialized
   field lineStart: i32 index=8 offset=48 initialized
   field lineEnd: i32 index=9 offset=52 initialized
   field headerCount: i32 index=10 offset=56 initialized
@@ -6885,7 +6869,7 @@ function http1HeadIsVector(head: u8[], at: i32, n: i32, word: u8x16, text: strin
   callee +1:24 http1HeadIs -> @nish.http1HeadIs
   local +3:7 v: u8x16 (let)
   local +8:7 want: i32 (let)
-function http1FramingField(head: u8[], at: i32, n: i32): i32 -> @nish.http1FramingField
+function http1FramingField(head: u8[], at: i32, n: i32): Http1Field -> @nish.http1FramingField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at n
   calls: nish.http1HeadIsVector
@@ -6897,11 +6881,11 @@ function http1FramingField(head: u8[], at: i32, n: i32): i32 -> @nish.http1Frami
   callee +5:12 http1HeadIsVector -> @nish.http1HeadIsVector
   local +8:11 connection: u8x16 (const)
   callee +9:12 http1HeadIsVector -> @nish.http1HeadIsVector
-  local +12:11 length: u8x16 (const)
-  callee +13:12 http1HeadIsVector -> @nish.http1HeadIsVector
-  local +17:11 coding: u8x16 (const)
-  local +18:11 g: boolean (const)
-  callee +19:17 http1HeadIsVector -> @nish.http1HeadIsVector
+  local +14:11 length: u8x16 (const)
+  callee +15:12 http1HeadIsVector -> @nish.http1HeadIsVector
+  local +21:11 coding: u8x16 (const)
+  local +22:11 g: boolean (const)
+  callee +23:17 http1HeadIsVector -> @nish.http1HeadIsVector
 function http1ConnectionList(head: u8[], from: i32, to: i32): i32 -> @nish.http1ConnectionList
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from to
@@ -7009,8 +6993,8 @@ function http1FieldLine(p: Http1Parser, keep: boolean, shift: integer<0, 2147483
   callee -29:24 http1FieldCounted -> @nish.http1FieldCounted
   local -24:7 valueStart: i32 (let)
   local -23:7 valueEnd: i32 (let)
-  local -2:9 kind: i32 (const)
-  callee -2:21 http1FramingField -> @nish.http1FramingField
+  local -2:9 kind: Http1Field (const)
+  callee -2:28 http1FramingField -> @nish.http1FramingField
   callee +0:20 http1Past -> @nish.http1Past
   callee +3:22 http1Past -> @nish.http1Past
   callee +6:22 http1Past -> @nish.http1Past
@@ -7166,7 +7150,7 @@ function http1ChunkSize(p: Http1Parser): i32 -> @nish.http1ChunkSize
   callee -7:10 http1ChunkExtValid -> @nish.http1ChunkExtValid
   callee -6:14 http1Fail -> @nish.http1Fail
   callee -2:12 http1Fail -> @nish.http1Fail
-function http1BodyWindow(p: Http1Parser, after: i32): i32 -> @nish.http1BodyWindow
+function http1BodyWindow(p: Http1Parser, after: Http1State): i32 -> @nish.http1BodyWindow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: after
@@ -8340,9 +8324,6 @@ const WS_PING: i32 = 2 [exported]
 const WS_PONG: i32 = 3 [exported]
 const WS_CLOSE: i32 = 4 [exported]
 const WS_ERROR: i32 = 5 [exported]
-const WS_S_FRAMES: i32 = 0
-const WS_S_CLOSED: i32 = 1
-const WS_S_ERROR: i32 = 2
 const WS_CONTINUE: i32 = -1
 const WS_MAX_FRAME_PAYLOAD: i32 = 2147483633
 const WS_NO_ROOM: i32 = -1 [exported]
@@ -8376,7 +8357,7 @@ struct WsDecoder (class) size=96 align=8 exported
   field closeCode: i32 index=9 offset=60 initialized
   field start: i32 index=10 offset=64 initialized
   field end: i32 index=11 offset=68 initialized
-  field state: i32 index=12 offset=72 initialized
+  field state: WsState index=12 offset=72 initialized
   field messageOpcode: i32 index=13 offset=76 initialized
   field messageLen: i32 index=14 offset=80 initialized
   field frameChecked: i32 index=15 offset=84 initialized
@@ -9381,18 +9362,6 @@ const HTTP1_E_CHUNK_LINE_LIMIT: i32 = 16 [exported]
 const HTTP1_E_INFORMATIONAL_LIMIT: i32 = 17 [exported]
 const HTTP1_E_MEMORY_LIMIT: i32 = 18 [exported]
 const HTTP1_E_WINDOW: i32 = 19 [exported]
-const HTTP1_CLIENT_S_STATUS_LINE: i32 = 0
-const HTTP1_CLIENT_S_FIELDS: i32 = 1
-const HTTP1_CLIENT_S_LENGTH_BODY: i32 = 2
-const HTTP1_CLIENT_S_CLOSE_BODY: i32 = 3
-const HTTP1_CLIENT_S_CHUNK_SIZE: i32 = 4
-const HTTP1_CLIENT_S_CHUNK_DATA: i32 = 5
-const HTTP1_CLIENT_S_CHUNK_CRLF: i32 = 6
-const HTTP1_CLIENT_S_TRAILERS: i32 = 7
-const HTTP1_CLIENT_S_MESSAGE_END: i32 = 8
-const HTTP1_CLIENT_S_TUNNEL: i32 = 9
-const HTTP1_CLIENT_S_CLOSED: i32 = 10
-const HTTP1_CLIENT_S_ERROR: i32 = 11
 const HTTP1_CLIENT_LINE: i32 = -1
 const HTTP1_CLIENT_MAX_BODY: i64 = 9007199254740992
 const HTTP1_CLIENT_TOTAL_MASK: i64 = 4611686018427387903
@@ -9421,7 +9390,7 @@ struct Http1ResponseParser (class) size=192 align=8 exported
   field start: i32 index=21 offset=132 initialized
   field end: i32 index=22 offset=136 initialized
   field scan: i32 index=23 offset=140 initialized
-  field state: i32 index=24 offset=144 initialized
+  field state: Http1ClientState index=24 offset=144 initialized
   field sectionBytes: i32 index=25 offset=148 initialized
   field fieldCount: i32 index=26 offset=152 initialized
   field informational: i32 index=27 offset=156 initialized
@@ -10088,7 +10057,7 @@ function http1ClientChunkSize(p: Http1ResponseParser): i32 -> @nish.http1ClientC
   callee -7:10 http1ChunkExtValid -> @nish.http1ChunkExtValid
   callee -6:14 http1ClientFail -> @nish.http1ClientFail
   callee -2:12 http1ClientFail -> @nish.http1ClientFail
-function http1ClientBodyWindow(p: Http1ResponseParser, after: i32): i32 -> @nish.http1ClientBodyWindow
+function http1ClientBodyWindow(p: Http1ResponseParser, after: Http1ClientState): i32 -> @nish.http1ClientBodyWindow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: after
@@ -10272,9 +10241,6 @@ const TLS_SECRET_PSK: i32 = 9 [exported]
 const TLS_SECRET_EARLY: i32 = 10 [exported]
 const TLS_SECRET_BINDER_KEY: i32 = 11 [exported]
 const TLS_CERTIFICATE_VERIFY_PREFIX: i32 = 98
-const TLS_SERVER_STRIKE_FREE: i32 = 0
-const TLS_SERVER_STRIKE_HELD: i32 = 1
-const TLS_SERVER_STRIKE_FULL: i32 = 2
 const TLS_NO_IDENTITY: i32 = -1
 const TLS_SERVER_MAX_IDENTITIES: i32 = 4
 const TLS_SERVER_TICKET_OVERHEAD: i32 = 18
@@ -10884,7 +10850,7 @@ function tlsFlightCapacity(config: TlsServerConfig): i32 -> @nish.tlsFlightCapac
   callee +16:28 tlsWriteCertificate -> @nish.tlsWriteCertificate
   callee +18:10 tlsSum -> @nish.tlsSum
   callee +18:17 tlsSum -> @nish.tlsSum
-function tlsServerStrikeProbe(strikes: TlsTicketStrikes, id: u8[], now: i64): i32 -> @nish.tlsServerStrikeProbe
+function tlsServerStrikeProbe(strikes: TlsTicketStrikes, id: u8[], now: i64): StrikeSlot -> @nish.tlsServerStrikeProbe
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsTicketStrikes.holds nish.TlsTicketStrikes.home
   pointer strikes: size=48 writesThrough=false captured=false passedTo=nish.TlsTicketStrikes.home#0 nish.TlsTicketStrikes.holds#0
@@ -11233,8 +11199,8 @@ function TlsServer.selectTicket(this: TlsServer, current: Secret<u8[]>, currentI
   callee +4:9 tlsTicketOpen -> @nish.tlsTicketOpen
   callee +5:9 tlsTicketOpen -> @nish.tlsTicketOpen
   callee +6:20 TlsServer.ticketFits -> @nish.TlsServer.ticketFits
-  local +7:15 probe: i32 (const)
-  callee +7:28 tlsServerStrikeProbe -> @nish.tlsServerStrikeProbe
+  local +7:15 probe: StrikeSlot (const)
+  callee +7:35 tlsServerStrikeProbe -> @nish.tlsServerStrikeProbe
   callee +13:11 TlsTicketStrikes.take -> @nish.TlsTicketStrikes.take
   callee +13:35 TlsTicketState.expiresAt -> @nish.TlsTicketState.expiresAt
   callee +21:7 tlsSelectPskIdentity -> @nish.tlsSelectPskIdentity
@@ -29801,9 +29767,6 @@ const X509_CE_NAME_CONSTRAINTS: i32 = 30
 const X509_CE_AUTHORITY_KEY_ID: i32 = 35
 const X509_CE_EXT_KEY_USAGE: i32 = 37
 const X509_CE_POLICY_CONSTRAINTS: i32 = 36
-const X509_EXT_UNKNOWN: i32 = 0
-const X509_EXT_SOUND: i32 = 1
-const X509_EXT_MALFORMED: i32 = 2
 struct X509GeneralSubtree (class) size=40 align=8 exported
   field kind: i32 index=0 offset=0 initialized
   field dns: string index=1 offset=8 initialized
@@ -30932,7 +30895,7 @@ function x509NoteCritical(ce: i32, out: X509Certificate): void -> @nish.x509Note
   sharedWrite: +0:5
   pointer out: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function x509ReadExtension(der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): i32 -> @nish.x509ReadExtension
+function x509ReadExtension(der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): X509Ext -> @nish.x509ReadExtension
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.x509ReadSubjectAltName
   escaping: end start
@@ -30996,8 +30959,8 @@ function x509ReadExtensions(der: u8[], e: X509DerElement, out: X509Certificate):
   callee -12:10 x509DerExpectInto -> @nish.x509DerExpectInto
   local -9:11 ce: i32 (const)
   callee -9:21 x509ExtensionArc -> @nish.x509ExtensionArc
-  local -8:11 read: i32 (const)
-  callee -8:23 x509ReadExtension -> @nish.x509ReadExtension
+  local -8:11 read: X509Ext (const)
+  callee -8:27 x509ReadExtension -> @nish.x509ReadExtension
   callee -4:9 x509DerContentsAre -> @nish.x509DerContentsAre
   callee -4:46 x509AuthorityInfoAccessSound -> @nish.x509AuthorityInfoAccessSound
   callee +3:7 x509NoteCritical -> @nish.x509NoteCritical

@@ -97,9 +97,11 @@ const hasInlineRecords = (program: CheckedProgram): boolean => {
 // is made at run time for a slot that holds a record inline or none at all.
 // An instance whose slot holds a reference to a record writes no copy, and
 // the composer reports a generic whose instances disagree on that.
-const COPY_NONE: i32 = 0
-const COPY_SPREAD: i32 = 1
-const COPY_AT_RUN: i32 = 2
+enum CopyKind {
+  None = 0,
+  Spread = 1,
+  AtRun = 2,
+}
 
 /** Whether a slot of `type` holds a reference to a record an array would otherwise hold inline. */
 const recordReference = (walk: Walk, type: i32): boolean =>
@@ -116,16 +118,16 @@ const slotTypeRaw = (walk: Walk, node: Node): i32 => {
 }
 
 /** How a value put into a slot of type `slot` is copied in. */
-const slotCopy = (walk: Walk, slot: i32): i32 => {
+const slotCopy = (walk: Walk, slot: i32): CopyKind => {
   if (walk.inInstance) {
-    return hasInlineRecords(walk.program) && !recordReference(walk, slot) ? COPY_AT_RUN : COPY_NONE
+    return hasInlineRecords(walk.program) && !recordReference(walk, slot) ? CopyKind.AtRun : CopyKind.None
   }
   // No instance says what the slot holds; one that held a record inline would copy it.
   if (walk.untyped && hasInlineRecords(walk.program)) {
     walk.instanceChoice = true
-    return COPY_NONE
+    return CopyKind.None
   }
-  return inlineRecord(walk.program, slot) ? COPY_SPREAD : COPY_NONE
+  return inlineRecord(walk.program, slot) ? CopyKind.Spread : CopyKind.None
 }
 
 /**
@@ -146,9 +148,9 @@ const plainLiteral = (value: Node): boolean =>
  * How `value`, put into an array slot of type `slot`, is copied in. A fresh
  * object or spread is copied by being built, and a `plainLiteral` is no copy.
  */
-const copyKind = (walk: Walk, slot: i32, value: Node): i32 => {
+const copyKind = (walk: Walk, slot: i32, value: Node): CopyKind => {
   if (value.kind === NodeKind.Object || value.kind === NodeKind.Spread || plainLiteral(value)) {
-    return COPY_NONE
+    return CopyKind.None
   }
   return slotCopy(walk, slot)
 }
@@ -160,10 +162,10 @@ const elementOf = (walk: Walk, type: i32): i32 =>
 /** `written`, the text of `value`, as the copy a slot of type `slot` takes in, or `written` itself. */
 const copied = (walk: Walk, slot: i32, value: Node, written: string): string => {
   const kind = copyKind(walk, slot, value)
-  if (kind === COPY_SPREAD) {
+  if (kind === CopyKind.Spread) {
     return `{ ...${written} }`
   }
-  if (kind === COPY_AT_RUN) {
+  if (kind === CopyKind.AtRun) {
     return `${walk.helperName("copyIn")}(${written})`
   }
   return written
@@ -288,7 +290,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
   let args = idxArguments(left)
   if (node.text === "=") {
     // A literal that is no record is stored by `setIdx` whatever the slot holds.
-    const record = !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
+    const record =
+      !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== CopyKind.None
     // An instance under unchecked indexing writes a plain `a[i]`, but its
     // slot can hold a record inline, which `storeIdx` writes field by field.
     if (record && args === "" && walk.inInstance) {
@@ -337,7 +340,7 @@ const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null =
   if (method !== "slice" && method !== "map" && method !== "filter") {
     return null
   }
-  const plain = slotCopy(walk, elementOf(walk, slotTypeRaw(walk, node))) === COPY_NONE
+  const plain = slotCopy(walk, elementOf(walk, slotTypeRaw(walk, node))) === CopyKind.None
   if (method !== "slice" && plain) {
     return null
   }
