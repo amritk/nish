@@ -4424,8 +4424,6 @@ import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
 import grantPlace from "./manifest" -> function @grantPlace
-import ENGINE_TOO_OLD from "./manifest" -> const ENGINE_TOO_OLD
-import ENGINE_UNREADABLE from "./manifest" -> const ENGINE_UNREADABLE
 import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
 import MANIFEST_NOT_NISH from "./manifest" -> const MANIFEST_NOT_NISH
 import MANIFEST_OTHER_MODE from "./manifest" -> const MANIFEST_OTHER_MODE
@@ -4824,7 +4822,7 @@ function EmittedModule.constructor(this: EmittedModule, stem: string, ir: string
 function isDarwinBuild(opts: Options): boolean -> @isDarwinBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild nish_str_at resolveTarget
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:7 isWasmBuild -> @isWasmBuild
   local +3:9 resolved: Target | null (const)
@@ -4853,7 +4851,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=344 writesThrough=true captured=false
-  pointer opts: size=288 writesThrough=true captured=true passedTo=hostDescribesExports#0
+  pointer opts: size=296 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
   callee +3:35 hostDescribesExports -> @hostDescribesExports
@@ -5566,7 +5564,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   local +2:13 first: PackageCopy (const)
   callee +3:84 describeVersion -> @describeVersion
   callee +3:136 describeVersion -> @describeVersion
-  local +10:11 engine: i32 (const)
+  local +10:11 engine: EngineFloor (const)
   callee +10:20 manifestEngineCheck -> @manifestEngineCheck
   callee +12:124 manifestEngineRange -> @manifestEngineRange
   callee +16:99 manifestEngineRange -> @manifestEngineRange

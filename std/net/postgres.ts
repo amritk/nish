@@ -4287,20 +4287,23 @@ const PG_POOL_MAX_IN_FLIGHT: i32 = 1024
 /** The most statements a pool may register. */
 const PG_POOL_MAX_STATEMENTS: i32 = 256
 
-/** No connection: one is built the next time a request needs it. */
-const PG_SLOT_IDLE: i32 = 0
-/** A request needs a connection here: the carrier is to make a socket. */
-const PG_SLOT_WANTED: i32 = 1
-/** The connection is made and authenticating. */
-const PG_SLOT_STARTING: i32 = 2
-const PG_SLOT_READY: i32 = 3
-/** The connection failed: `next` is reporting the requests it took with it. */
-const PG_SLOT_DRAINING: i32 = 4
+/** The state of a connection slot. */
+enum PgSlot {
+  /** No connection: one is built the next time a request needs it. */
+  Idle = 0,
+  /** A request needs a connection here: the carrier is to make a socket. */
+  Wanted = 1,
+  /** The connection is made and authenticating. */
+  Starting = 2,
+  Ready = 3,
+  /** The connection failed: `next` is reporting the requests it took with it. */
+  Draining = 4,
+}
 
 /** One of a pool's connections, and the groups it has in flight. */
 class PgPoolSlot {
   /** @internal Used by `PgPool.dispatch`, `PgPool.wanted`, `PgPool.connect`, `PgPool.next` and `PgPool.anyReady` in this module. */
-  state: i32 = 0
+  state: PgSlot = PgSlot.Idle
   /** @internal Used by `PgPool.dispatch`, `PgPool.connect`, `PgPool.connection` and `PgPool.dispose` in this module. */
   conn: PgConnection | null = null
   /**
@@ -4643,7 +4646,7 @@ export class PgPool {
     for (let s: i32 = 0; s < toI32(slots.length); s++) {
       const slot: PgPoolSlot = slots[s]
       const conn: PgConnection | null = slot.conn
-      if (slot.state === PG_SLOT_READY && conn !== null) {
+      if (slot.state === PgSlot.Ready && conn !== null) {
         // The slot's ring must have room too: a group dropped on a failed connection stays on
         // it until the failure drains it.
         if (
@@ -4654,19 +4657,19 @@ export class PgPool {
           best = s
           load = conn.inFlight
         }
-      } else if (slot.state === PG_SLOT_WANTED || slot.state === PG_SLOT_STARTING) {
+      } else if (slot.state === PgSlot.Wanted || slot.state === PgSlot.Starting) {
         // At most one for each slot, so below the slot count; the test states that for the prover.
         if (starting < toI32(slots.length)) {
           starting += 1
         }
-      } else if (slot.state === PG_SLOT_IDLE && idle < 0) {
+      } else if (slot.state === PgSlot.Idle && idle < 0) {
         idle = s
       }
     }
     if (best < 0) {
       const spare: PgPoolSlot | null = this.slotAt(idle)
       if (spare !== null && toI64(this.queueCount) > toI64(starting) * toI64(cap)) {
-        spare.state = PG_SLOT_WANTED
+        spare.state = PgSlot.Wanted
       }
       return PG_POOL_NONE
     }
@@ -4751,7 +4754,7 @@ export class PgPool {
   wanted(): i32 {
     const slots: PgPoolSlot[] = this.slots
     for (let s: i32 = 0; s < toI32(slots.length); s++) {
-      if (slots[s].state === PG_SLOT_WANTED) {
+      if (slots[s].state === PgSlot.Wanted) {
         return s
       }
     }
@@ -4771,7 +4774,7 @@ export class PgPool {
    */
   connect(slot: i32, nonce: u8[]): void {
     const s: PgPoolSlot | null = this.slotAt(slot)
-    if (s === null || s.state !== PG_SLOT_WANTED) {
+    if (s === null || s.state !== PgSlot.Wanted) {
       panic("nish/net/postgres: PgPool.connect on a slot that wants no connection")
     }
     if (this.password.gone) {
@@ -4782,7 +4785,7 @@ export class PgPool {
       panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
     }
     s.conn = new PgConnection(carried ?? this.config, this.password.bytes, nonce)
-    s.state = PG_SLOT_STARTING
+    s.state = PgSlot.Starting
     s.queued = 0
     s.described = 0
     s.head = 0
@@ -4825,15 +4828,15 @@ export class PgPool {
     const conn: PgConnection = this.connection(slot)
     const s: PgPoolSlot | null = this.slotAt(slot)
     // `connection(slot)` refused a slot out of range; the test states that for the prover.
-    if (s === null || s.state === PG_SLOT_IDLE || s.state === PG_SLOT_WANTED) {
+    if (s === null || s.state === PgSlot.Idle || s.state === PgSlot.Wanted) {
       this.ticket = -1
       return PG_NEED_MORE
     }
-    while (s.state === PG_SLOT_STARTING || s.state === PG_SLOT_READY) {
+    while (s.state === PgSlot.Starting || s.state === PgSlot.Ready) {
       this.ticket = s.oldest()
       const event: i32 = conn.next()
       if (event === PG_READY) {
-        s.state = PG_SLOT_READY
+        s.state = PgSlot.Ready
       } else if (event === PG_DESCRIBED || event === PG_ERROR) {
         // Only an event about a prepare leading the oldest group is the pool's own.
         const lead: i32 = s.leading()
@@ -4855,7 +4858,7 @@ export class PgPool {
       } else if (event === PG_GROUP_DONE) {
         s.pop()
       } else if (event === PG_FAILED) {
-        if (s.state === PG_SLOT_STARTING && this.queueCount > 0 && !this.anyReady()) {
+        if (s.state === PgSlot.Starting && this.queueCount > 0 && !this.anyReady()) {
           // A starting slot was given no request, so its ring is empty and takes this one.
           const ticket: i32 = this.dequeue()
           if (ticket >= 0) {
@@ -4865,17 +4868,17 @@ export class PgPool {
         if (this.building === slot) {
           this.building = -1
         }
-        s.state = PG_SLOT_DRAINING
+        s.state = PgSlot.Draining
         break
       }
       return event
     }
-    if (s.state === PG_SLOT_DRAINING && s.count > 0) {
+    if (s.state === PgSlot.Draining && s.count > 0) {
       this.ticket = s.oldest()
       s.pop()
       return PG_LOST
     }
-    s.state = PG_SLOT_IDLE
+    s.state = PgSlot.Idle
     this.ticket = -1
     return PG_FAILED
   }
@@ -4907,7 +4910,7 @@ export class PgPool {
 
   private anyReady(): boolean {
     for (const slot of this.slots) {
-      if (slot.state === PG_SLOT_READY) {
+      if (slot.state === PgSlot.Ready) {
         return true
       }
     }

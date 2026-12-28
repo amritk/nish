@@ -7,25 +7,33 @@
 // measurement a part, each with a bound the demo's frame keeps. Every copy in
 // COPIES has only that part taken out, and it must break that part's bound
 // and keep every other one, so a copy fails for its own part and not for
-// being different. Culling is held three ways: fewer objects drawn than there
-// are, the same picture with culling off, and a copy that culls too much
-// drawing another picture. Easing is held by the camera's pose against the
-// pose it is going to, and by two frame rates agreeing.
+// being different. The sign is the one part no copy takes out: the demo is run
+// where courtyard-sign.png is not, natively and in a page, and must lose its
+// sign, keep the rest and go on. Culling is held four ways: fewer objects
+// drawn than there are, a picture within CULLED_MOST of the one with culling
+// off, the same picture to the last bit with the culled objects moved out of
+// sight, and a copy that culls too much drawing another picture. Easing is
+// held by the camera's pose against the pose it is going to, and by two frame
+// rates agreeing.
 //
 // Last, the input: --play pushes mouse and finger events, and the --held line
 // says where the camera is going and which spheres were chosen.
 //
 // The kit's budget: one link, one for QUICK, one for FAR_AWAY and one for each
-// of COPIES, one browser compare, and every run within its frame limit.
+// of COPIES, two browser pages, and every run within its frame limit.
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { spawnSync } from "node:child_process"
+import { inflateSync } from "node:zlib"
 import { demoKit } from "../demo-kit.js"
+import { SIGN_HEIGHT, SIGN_WIDTH, signPixels } from "../../gfx-demos/sign.mjs"
+import { pngOf } from "../picture-make.mjs"
 import { gfxPrefix } from "./game.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const DEMO = path.join(DEMOS, "courtyard.ts")
 const PAGE = path.join(DEMOS, "courtyard-page.ts")
+const SIGN = path.join(DEMOS, "web", "courtyard-sign.png")
 
 // Each refused before a window opens, with the flag named: out of range, not
 // a number, no value; and for --play not whole events, a gap, a kind past the
@@ -80,6 +88,9 @@ const brightness = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 /** Red's share of a pixel, in hundredths: the picture's colour with its shading divided out. */
 const redness = ([r, g, b]) => (100 * r) / Math.max(1, r + g + b)
 
+/** How much more red than blue a pixel has. */
+const warmth = ([r, , b]) => r - b
+
 /** A 320x180 RGBA frame's pixels in a box, a row an array; x1 and y1 are one past the last. */
 const boxOf = (frame, [x0, y0, x1, y1]) =>
   Array.from({ length: y1 - y0 }, (_, row) =>
@@ -133,6 +144,13 @@ const PROBES = {
     of: (f) => meanIn(f, [287, 60, 291, 65]) - meanIn(f, [299, 60, 304, 65]),
     keeps: (v) => v > 13,
   },
+  // The orange sun low on the sign over the board above it: 76.9, 76.9, 1.9.
+  sign: {
+    of: (f) =>
+      meanOf(boxOf(f, [78, 45, 86, 48]).flat().map(warmth)) -
+      meanOf(boxOf(f, [78, 41, 86, 43]).flat().map(warmth)),
+    keeps: (v) => v > 40,
+  },
 }
 
 /**
@@ -160,7 +178,7 @@ const POSES = [
  * itself there to the last bit, no part of the picture taken out stops it, and
  * with the culled objects submitted out of sight (FAR_AWAY) it is the whole
  * picture to the last bit. So it follows how many instances a draw has; why
- * that device does so is not known. On lavapipe, each of the 183 objects that
+ * that device does so is not known. On lavapipe, each of the 184 objects that
  * show at the first pose moves a pixel by 13 or more when it alone is dropped,
  * so none of them can go missing within CULLED_MOST. The turned pose was not
  * measured so; there the exact comparison with FAR_AWAY is what tells.
@@ -775,8 +793,8 @@ const gridOf = (ran) =>
     .filter((l) => /^\d+,\d+,\d+( |$)/.test(l))
     .join("\n")
 
-/** courtyard-page.ts built for wasm32 and drawn by nish/page/gfx in Chromium: its pixels, or why there are none. */
-const browserFrame = ({ has, check, skip, shown, nish, root, buildDir }) => {
+/** courtyard-page.ts built for wasm32 in a directory of its own, with the sign's picture beside it: the directory, or null. */
+const pageDir = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
     skip(
       "gfx: clang or wasm-ld not on PATH, so examples/gfx/demos/courtyard-page.ts is not built for the browser"
@@ -816,6 +834,12 @@ const browserFrame = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (linked.status !== 0) {
     return null
   }
+  fs.copyFileSync(path.join(root, SIGN), path.join(dir, path.basename(SIGN)))
+  return dir
+}
+
+/** The page in `dir` drawn by nish/page/gfx in Chromium: its pixels, or null. `sign` is the state its sign ends in. */
+const browserFrame = ({ check, skip, shown, root }, dir, sign) => {
   const read = spawnSync(
     process.execPath,
     [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx", "--frames", "3", "--after", "drawn"],
@@ -838,25 +862,88 @@ const browserFrame = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return null
   }
   const pixels = answer.pixels ?? []
-  const scenes = /^ready 1 scenes (\d+) objects (\d+)$/.exec(String(answer.answered ?? ""))
+  const scenes = /^ready 1 scenes (\d+) objects (\d+) sign (\d)$/.exec(String(answer.answered ?? ""))
   check(
-    "gfx: nish/page/gfx builds examples/gfx/demos/courtyard-page.ts's scene and draws the courtyard with no device error",
+    `gfx: nish/page/gfx builds examples/gfx/demos/courtyard-page.ts's scene and draws the courtyard ${sign === HUNG ? "with its sign" : "without its sign's file"} and with no device error`,
     answer.error === undefined &&
       answer.running === true &&
       answer.errors?.length === 0 &&
       answer.failures?.length === 0 &&
       scenes !== null &&
-      Number(scenes[1]) >= 3,
+      Number(scenes[1]) >= 3 &&
+      Number(scenes[3]) === sign,
     JSON.stringify({ ...answer, pixels: pixels.length })
   )
   return pixels
 }
+
+// The states of a picture the page's answer can name: GFX_PICTURE_READY and GFX_PICTURE_FAILED.
+const HUNG = 2
+const NO_FILE = 3
 
 /** The probes `frame` breaks, each with what it measured. */
 const broken = (frame) =>
   Object.entries(PROBES)
     .map(([name, probe]) => [name, probe.of(frame)])
     .filter(([name, value]) => !PROBES[name].keeps(value))
+
+/**
+ * How red the board is where the sign hangs. Bare, it is the wall's stone, 189;
+ * a board that reads a picture not there yet is black, 49.
+ */
+const boardOf = (frame) =>
+  meanOf(
+    boxOf(frame, [78, 45, 86, 48])
+      .flat()
+      .map(([r]) => r)
+  )
+const BARE_BOARD = 120
+
+/** The names of the probes `frame` breaks. */
+const lostIn = (frame) =>
+  broken(frame)
+    .map(([name]) => name)
+    .join()
+
+/**
+ * A PNG pngOf packed: its header, then its rows inflated. The packed bytes
+ * are zlib's to choose, and another version of it may choose others.
+ */
+const unpacked = (png) =>
+  Buffer.concat([png.subarray(0, 33), inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)))])
+
+/**
+ * The sign's file: it is the picture sign.mjs paints, and the demo run from a
+ * directory without it draws the same objects and loses only the sign.
+ */
+const signChecks = ({ check, shown, root, buildDir }, { exe, h }) => {
+  const [kept, painted] = [
+    fs.readFileSync(path.join(root, SIGN)),
+    pngOf(SIGN_WIDTH, SIGN_HEIGHT, signPixels()),
+  ].map(unpacked)
+  check(
+    "gfx: courtyard-sign.png is the picture tests/gfx-demos/sign.mjs paints",
+    kept.equals(painted),
+    `${kept.length} bytes, not the ${painted.length} painted: run node tests/gfx-demos/sign.mjs`
+  )
+  const empty = path.join(buildDir, "gfx-courtyard-no-sign")
+  fs.rmSync(empty, { recursive: true, force: true })
+  fs.mkdirSync(empty, { recursive: true })
+  const ran = spawnSync(exe, FRAME, { cwd: empty, encoding: "utf8", timeout: 120000 })
+  const [frame, bare] = [rgbaOf(ran), held(ran)]
+  check(
+    "gfx: the courtyard run where its sign's file is not draws every object, and loses its sign to bare stone and nothing else",
+    ran.status === 0 &&
+      bare?.ready === 1 &&
+      bare.scenes === 1 &&
+      bare.drawn === h.drawn &&
+      bare.total === h.total &&
+      frame.length > 0 &&
+      lostIn(frame) === "sign" &&
+      boardOf(frame) > BARE_BOARD,
+    frame.length > 0 ? `${lostIn(frame)} ${PROBES.sign.of(frame)} ${boardOf(frame)}` : shown(ran)
+  )
+}
 
 /** Whether the camera is put behind its goal and gets there, what it measured, and the pose after six frames of 50 ms. */
 const easesIn = (exe, kit) => {
@@ -1007,9 +1094,7 @@ const copyChecks = (helpers, kit, env, own) => {
       part === ""
         ? `${said} keeps every part of the picture`
         : `${said} fails for its ${name} and nothing else`,
-      broken(frame)
-        .map(([lost]) => lost)
-        .join() === part,
+      lostIn(frame) === part,
       JSON.stringify(
         Object.fromEntries(Object.entries(PROBES).map(([each, probe]) => [each, probe.of(frame)]))
       )
@@ -1298,10 +1383,11 @@ const demoChecks = (helpers, kit, env) => {
   check("gfx: the courtyard's first frame matches tests/gfx/grids/courtyard.txt", grid === null, grid)
   const lost = broken(frame)
   check(
-    "gfx: the courtyard's frame shows its images, bumps, light, shadow and bloom",
+    "gfx: the courtyard's frame shows its images, bumps, light, shadow, bloom and sign",
     lost.length === 0,
     JSON.stringify(lost)
   )
+  signChecks(helpers, { exe, h })
 
   const half = halfApart(exe, kit)
   check(
@@ -1400,7 +1486,8 @@ const demoChecks = (helpers, kit, env) => {
     JSON.stringify([square?.spheres, tall?.spheres])
   )
 
-  const pixels = browserFrame(helpers)
+  const dir = pageDir(helpers)
+  const pixels = dir === null ? null : browserFrame(helpers, dir, HUNG)
   if (pixels === null) {
     return
   }
@@ -1410,6 +1497,18 @@ const demoChecks = (helpers, kit, env) => {
     "gfx: the browser's courtyard is the native one within its device's rounding",
     wrong === null && mean <= MEAN_MOST && share <= FAR_SHARE,
     `${wrong ?? "no pixel past the bound"}; mean ${mean}, share ${share}`
+  )
+  check(
+    "gfx: the browser's courtyard shows each part of the picture, its sign with them",
+    broken(pixels).length === 0,
+    JSON.stringify(broken(pixels))
+  )
+  fs.rmSync(path.join(dir, path.basename(SIGN)))
+  const bare = browserFrame(helpers, dir, NO_FILE)
+  check(
+    "gfx: the browser's courtyard whose sign's file is missing loses its sign to bare stone and nothing else",
+    bare !== null && bare.length > 0 && lostIn(bare) === "sign" && boardOf(bare) > BARE_BOARD,
+    bare === null ? "no frame" : `${lostIn(bare)} ${boardOf(bare)}`
   )
 }
 

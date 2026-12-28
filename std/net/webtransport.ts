@@ -225,10 +225,12 @@ const WT_SECOND: i64 = 1000000000
 const WT_STATUS_UNANSWERED: i32 = 503
 
 /** Session states. */
-const WT_FREE: i32 = 0
-const WT_ASKED: i32 = 1
-const WT_OPEN: i32 = 2
-const WT_GONE: i32 = 3
+enum WtState {
+  Free = 0,
+  Asked = 1,
+  Open = 2,
+  Gone = 3,
+}
 
 /** A stream's bits: its side here done, and the client's side done. */
 const WT_SENT: i32 = 1
@@ -641,8 +643,8 @@ class WebTransportSession {
   reason: u8[]
   /** Its index in the table, the `session` of its events. */
   index: i32 = 0
-  /** WT_FREE, WT_ASKED, WT_OPEN or WT_GONE. */
-  state: i32 = 0
+  /** WtState.Free, WtState.Asked, WtState.Open or WtState.Gone. */
+  state: WtState = WtState.Free
   /** The CONNECT stream's QUIC slot. */
   slot: i32 = -1
   /** The first of its streams, a QUIC slot threaded through each stream's `next`, or -1. */
@@ -855,7 +857,7 @@ export class WebTransport {
     this.generation = this.h3.generation
     const table: WebTransportSession[] = this.table
     for (const w of table) {
-      w.state = WT_FREE
+      w.state = WtState.Free
       w.id = -1
       this.publish(w)
     }
@@ -970,7 +972,7 @@ export class WebTransport {
   private openSession(id: i64): WebTransportSession | null {
     this.current()
     const w: WebTransportSession | null = this.sessionOf(id)
-    if (w === null || w.state !== WT_OPEN) {
+    if (w === null || w.state !== WtState.Open) {
       return null
     }
     return w
@@ -1062,7 +1064,7 @@ export class WebTransport {
     }
     // Under 2^60, so the stream ID it names is under 2^62.
     const w: WebTransportSession | null = this.sessionOf(quarter << toI64(2))
-    if (w === null || w.state !== WT_OPEN) {
+    if (w === null || w.state !== WtState.Open) {
       // §2.1.1: no session to take it; dropped.
       this.datagramsDropped = h3Count(this.datagramsDropped)
       return WT_ONE
@@ -1172,7 +1174,7 @@ export class WebTransport {
     this.sessionId = w.id
     this.stream = w.id
     if (event === H3_DATA) {
-      if (w.state === WT_GONE && !w.closeRead) {
+      if (w.state === WtState.Gone && !w.closeRead) {
         // This side closed it: what the client still sends is not read.
         return H3_NEED_MORE
       }
@@ -1184,7 +1186,7 @@ export class WebTransport {
     if (event === H3_END || event === H3_RESET) {
       // The client's half is over, and the session with it (draft-02 §5).
       const id: i64 = w.id
-      const wasGone: boolean = w.state === WT_GONE
+      const wasGone: boolean = w.state === WtState.Gone
       const inside: boolean = w.capLeft >= 0 || w.capHeadLen > 0
       this.release(w)
       if (wasGone) {
@@ -1284,7 +1286,7 @@ export class WebTransport {
     }
     this.freeCount = i
     w.id = id
-    w.state = WT_ASKED
+    w.state = WtState.Asked
     w.slot = k
     w.firstStream = -1
     w.streams = 0
@@ -1329,14 +1331,14 @@ export class WebTransport {
   accept(id: i64): i32 {
     this.current()
     const w: WebTransportSession | null = this.sessionOf(id)
-    if (w === null || w.state !== WT_ASKED) {
+    if (w === null || w.state !== WtState.Asked) {
       return H3_CLOSED
     }
     const result: i32 = this.h3.respond(id, WT_STATUS_OK, this.acceptNames, this.acceptValues, false)
     if (result !== 0) {
       return result
     }
-    w.state = WT_OPEN
+    w.state = WtState.Open
     w.lastActive = this.now
     // The streams that waited for it are taken by the next calls of `next`, each with its WT_STREAM.
     const list: i32[] = this.adoptions
@@ -1360,7 +1362,7 @@ export class WebTransport {
   refuse(id: i64, status: i32): i32 {
     this.current()
     const w: WebTransportSession | null = this.sessionOf(id)
-    if (w === null || w.state !== WT_ASKED) {
+    if (w === null || w.state !== WtState.Asked) {
       return H3_CLOSED
     }
     if (status < 400 || status > 599) {
@@ -1383,7 +1385,7 @@ export class WebTransport {
       at[k] = -1
     }
     w.id = -1
-    w.state = WT_FREE
+    w.state = WtState.Free
     this.publish(w)
     if (this.capSession === w.index) {
       this.capSession = -1
@@ -1398,7 +1400,7 @@ export class WebTransport {
 
   /** Resets every stream of session `w` and refuses those waiting for it; the session is gone. */
   private end(w: WebTransportSession): void {
-    if (w.state === WT_FREE) {
+    if (w.state === WtState.Free) {
       return
     }
     let k: i32 = w.firstStream
@@ -1417,7 +1419,7 @@ export class WebTransport {
     w.streams = 0
     this.publish(w)
     this.dropPending(w.id)
-    w.state = WT_GONE
+    w.state = WtState.Gone
     // A closed session's clock restarts: the client has `idleTimeout` to finish its half.
     w.lastActive = this.now
   }
@@ -1546,8 +1548,8 @@ export class WebTransport {
     let n: i32 = 0
     const table: WebTransportSession[] = this.table
     for (const w of table) {
-      const state: i32 = w.state
-      if (state !== WT_FREE) {
+      const state: WtState = w.state
+      if (state !== WtState.Free) {
         const last: i64 = w.lastActive
         // Activity stamped after `now` (by a later `next`) is no quiet at all.
         const quiet: i64 = last >= 0 && last <= now ? now - last : WT_ZERO64
@@ -1579,7 +1581,7 @@ export class WebTransport {
     let wait: i64 = idle
     const table: WebTransportSession[] = this.table
     for (const w of table) {
-      if (w.state !== WT_FREE) {
+      if (w.state !== WtState.Free) {
         const last: i64 = w.lastActive
         const quiet: i64 = last >= 0 && last <= now ? now - last : WT_ZERO64
         if (quiet >= idle) {
@@ -1595,12 +1597,12 @@ export class WebTransport {
   }
 
   /** Ends session `w`, in `state`, for its idleness, and queues its WT_CLOSED unless the program let go of it already. */
-  private timeOut(w: WebTransportSession, state: i32): void {
+  private timeOut(w: WebTransportSession, state: WtState): void {
     const id: i64 = w.id
-    if (state === WT_ASKED) {
+    if (state === WtState.Asked) {
       this.answer(id, WT_STATUS_UNANSWERED)
       this.release(w)
-    } else if (state === WT_OPEN) {
+    } else if (state === WtState.Open) {
       if (this.close(id, WT_ZERO64, this.capsuleOut, WT_ZERO, WT_ZERO) !== 0) {
         // No room for the capsule: reset the CONNECT stream both ways, after which no event ends the session.
         this.h3.reset(id, H3_NO_ERROR)
@@ -1707,14 +1709,14 @@ export class WebTransport {
     this.sessionId = w.id
     this.stream = w.id
     if (type === WT_CAPSULE_DRAIN) {
-      return w.state === WT_GONE ? H3_NEED_MORE : WT_DRAIN
+      return w.state === WtState.Gone ? H3_NEED_MORE : WT_DRAIN
     }
     if (type !== WT_CAPSULE_CLOSE) {
       // RFC 9297 §3.2: a capsule type this side does not know is skipped.
       return H3_NEED_MORE
     }
     w.closeRead = true
-    if (w.state === WT_GONE) {
+    if (w.state === WtState.Gone) {
       // This side closed it first, and finished its half then.
       return H3_NEED_MORE
     }
@@ -1737,7 +1739,7 @@ export class WebTransport {
   /** A capsule that breaks a rule on session `w`: its CONNECT stream reset both ways with `code`, and the session over. */
   private malformed(w: WebTransportSession, code: i64): i32 {
     const id: i64 = w.id
-    const wasGone: boolean = w.state === WT_GONE
+    const wasGone: boolean = w.state === WtState.Gone
     this.capSession = -1
     this.release(w)
     this.h3.reset(id, code)
@@ -1752,10 +1754,10 @@ export class WebTransport {
   /** A stream named session `session` in its first bytes (H3_STREAM): taken, kept waiting or refused. */
   private arrived(id: i64, session: i64): i32 {
     const w: WebTransportSession | null = this.sessionOf(session)
-    if (w !== null && w.state === WT_OPEN) {
+    if (w !== null && w.state === WtState.Open) {
       return this.adopt(w, id)
     }
-    if ((w !== null && w.state === WT_ASKED) || (w === null && this.h3.awaitsRequest(session))) {
+    if ((w !== null && w.state === WtState.Asked) || (w === null && this.h3.awaitsRequest(session))) {
       // draft-02 §4.5: it waits, unread, for its session.
       if (this.waiting.count < this.config.maxPending && this.waiting.add(id, session)) {
         return H3_NEED_MORE
@@ -1780,7 +1782,7 @@ export class WebTransport {
       return H3_NEED_MORE
     }
     const w: WebTransportSession | null = this.at(list[i])
-    if (w !== null && w.state === WT_OPEN) {
+    if (w !== null && w.state === WtState.Open) {
       const e: i32 = this.waiting.first(w.id)
       const stream: i64 = e >= 0 ? this.waiting.take(e) : WT_NONE64
       if (stream >= 0) {

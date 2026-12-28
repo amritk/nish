@@ -44,6 +44,8 @@ export const COURTYARD_SPHERES: i32 = 9
 export const COURTYARD_LAMPS: i32 = 10
 /** How far a lamp's light goes, in metres: the root of the 100.0 the shader in courtyard-scene.ts tests. */
 const COURTYARD_LAMP_FAR: f64 = 10.0
+/** What the sign's picture adds to its board's layer: the bit after the last lamp's. */
+const COURTYARD_SIGNED: f64 = 4096.0
 
 /** The spheres round the objects: their middles, and how far each reaches. */
 export const COURTYARD_X = new Float32Array(1024)
@@ -56,8 +58,9 @@ export const COURTYARD_REACH = new Float32Array(1024)
 /**
  * Each object's sixteen numbers: its middle and its turn about the upright;
  * its size and its picture's layer, with 4 more for the first lamp that reaches
- * it, 8 for the second and so on; how the picture lies on it, how metallic
- * it is and what its roughness is multiplied by; its colour and its glow.
+ * it, 8 for the second and so on, and 4096 once the sign's picture is on it;
+ * how the picture lies on it, how metallic it is and what its roughness is
+ * multiplied by; its colour and its glow.
  */
 export const COURTYARD_RECORDS = new Float32Array(16384)
 /** The first object of each shape, and past the last shape how many there are. */
@@ -249,8 +252,8 @@ const walls = (): void => {
     box(-20.4, 6.0, along, 1.2, 0.3, 4.0, 0.0)
     box(20.4, 6.0, along, 1.2, 0.3, 4.0, 0.0)
   }
-  // Brick piers against the walls. The middle of the back wall has none: it
-  // is the plain stretch a sign can hang on.
+  // Brick piers against the walls. The middle of the back wall has none, so it
+  // is plain behind the sign.
   stuff(COURTYARD_BRICK, 0.0, 1.0, 0.92, 0.92, 0.95, 0.0)
   for (let i: i32 = 0; i < 9; i = i + 1) {
     const along: f64 = toF64(i) * 4.0 - 16.0
@@ -338,6 +341,17 @@ const balls = (): void => {
   }
 }
 
+/**
+ * The board the sign's picture goes on, last among the boxes. It hangs from the
+ * beam between the two middle columns, narrower than the gap between their
+ * tops, and faces the open front. Its top is a little inside the beam, so no
+ * two faces lie in one plane.
+ */
+const sign = (): void => {
+  stuff(COURTYARD_STONE, 0.0, 1.0, 1.0, 0.97, 0.9, 0.0)
+  box(0.0, 3.71, -14.0, 2.7, 1.35, 0.12, 0.0)
+}
+
 /** Notes that the objects of `shape` start here. */
 const starts = (shape: i32): void => {
   if (shape >= 0 && shape < COURTYARD_FIRST.length) {
@@ -361,6 +375,7 @@ export const courtyardPlace = (): void => {
   columns(COURTYARD_BOXES)
   blocks()
   lampParts(COURTYARD_BOXES)
+  sign()
   starts(COURTYARD_SHAFTS)
   stuff(COURTYARD_STONE, 0.0, 0.95, 1.1, 1.06, 0.98, 0.0)
   columns(COURTYARD_SHAFTS)
@@ -401,6 +416,31 @@ const lamplit = (): void => {
         }
         bit = bit * 2.0
       }
+    }
+  }
+}
+
+/**
+ * Which object the sign is.
+ *
+ * @returns its number among the objects
+ */
+export const courtyardSignObject = (): i32 => {
+  const past: i32 = COURTYARD_FIRST[COURTYARD_SHAFTS]
+  return past > 0 && past <= COURTYARD_ROOM ? past - 1 : 0
+}
+
+/**
+ * Puts the sign's picture on its board, until `courtyardPlace` is called
+ * again. The shader reads it as a bit above the lamps'.
+ */
+export const courtyardSignShow = (): void => {
+  const board: i32 = courtyardSignObject()
+  if (board >= 0 && board < COURTYARD_ROOM) {
+    const layer: i32 = board * COURTYARD_STRIDE + 7
+    if (layer >= 0 && layer < COURTYARD_RECORDS.length) {
+      const held: f64 = toF64(COURTYARD_RECORDS[layer])
+      COURTYARD_RECORDS[layer] = toF32(held < COURTYARD_SIGNED ? held + COURTYARD_SIGNED : held)
     }
   }
 }

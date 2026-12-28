@@ -4323,7 +4323,6 @@ import IRBlock from "./ir" -> struct IRBlock
 import paramValue from "./ir" -> function @paramValue
 import fillIsOverwritten from "../analysis/fill-dead" -> function @fillIsOverwritten
 import isArrayModule from "../checker/std-modules" -> function @isArrayModule
-import BYTES_WALK_COPY from "../features/simd/kernels" -> const BYTES_WALK_COPY
 import bytesKernelOf from "../features/simd/kernels" -> function @bytesKernelOf
 import JSON_PUT_F64_KERNEL from "../features/simd/kernels" -> const JSON_PUT_F64_KERNEL
 import JSON_PUT_STRING_KERNEL from "../features/simd/kernels" -> const JSON_PUT_STRING_KERNEL
@@ -6994,7 +6993,7 @@ function emitForOf(emitter: Emitter, stmt: Node): void -> @emitForOf [exported]
   callee +10:48 Emitter.align8 -> @Emitter.align8
   callee +11:3 IRFunction.emit -> @IRFunction.emit
   callee +13:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-function emitBytesKernel(emitter: Emitter, walk: i32, values: string[]): string -> @emitBytesKernel [exported]
+function emitBytesKernel(emitter: Emitter, walk: BytesWalk, values: string[]): string -> @emitBytesKernel [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via bytePointer
   escaping: walk

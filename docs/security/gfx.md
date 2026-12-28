@@ -32,6 +32,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
 | `runtime/page-gfx-image.mjs` | The page's image half (WP113 S1), imported for a module that links `nish/gfx/image`: the textures it makes, and the writes of their pixels straight out of the module's memory |
+| `runtime/page-gfx-picture.mjs` | The page's picture half (WP113 S8), imported for a module that links `nish/gfx/picture`: the picture files it fetches, decodes and copies into those textures. What reaches it from outside is in [gfx-picture.md](gfx-picture.md) |
 | `runtime/page-gfx-input.mjs` | The page's mouse look (WP111 S9), imported for a module that links `nish/gfx/input`: the pointer lock and the orientation permission, asked for inside a gesture, and the locked mouse's motion, keys by position and the device's angles as ring records |
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
@@ -671,7 +672,7 @@ builds nothing.
 | A page that is not cross-origin isolated gets an unshared memory and no worker, runs correctly on one thread, and says why | `threadsOf` | "gfx-demos: raytrace.wasm on a page that is not cross-origin isolated runs on one thread, says why, and draws" |
 | An isolated page runs a frame's pieces on more than one worker, and the pool's size is the one asked for | `threadsOf`, `startWorkers`, `nish_jobs_run` | "gfx-demos: raytrace.wasm on a cross-origin isolated page runs its pieces on more than one worker of a 3-worker pool"; the test's own twin, "gfx-demos: raytrace.wasm with its pool forced to no worker fails the more-than-one-worker test (its twin)"; and "gfx-demos: the page's ray tracer card runs it on the ?workers=2 pool and says it ran on 3 threads" |
 | The service worker answers only same-origin requests, each with COOP `same-origin`, COEP `require-corp` and CORP `same-origin`, and leaves a cross-origin request to the browser | `coi-sw.js` (`fetch`, `ISOLATING`) | "gfx-demos: coi-sw.js answers a same-origin request with the headers that isolate the page, and leaves a cross-origin one alone" |
-| Every path the gallery serves is sent COOP `same-origin` and COEP `require-corp` once, and at most one `Cache-Control` | `_headers` | "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and the page no-cache" and its twin, "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both" |
+| Every path the gallery serves is sent COOP `same-origin` and COEP `require-corp` once, and at most one `Cache-Control` | `_headers` | "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every .wasm, .mjs, .jpg and .png a max-age" and its twin, "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both" |
 | Served with those headers, the page is isolated on its first load and registers no service worker | `_headers`, `isolate()` | "gfx-demos: served with demos/_headers' headers, the page is cross-origin isolated on its first load, with no service worker and coi-sw.js never fetched" and its twin, "gfx-demos: served with no headers, the page is not cross-origin isolated and asks for coi-sw.js" |
 | The gallery reloads an unisolated page once a session, not on every load | `isolate()` (`gallery.mjs`) | "gfx-demos: gallery.mjs registers coi-sw.js on every load of a page that stays unisolated and reloads it only once" |
 | A piece that overwrites its worker's stack canary stops the game with a panic on the main thread | `nish_worker_run` (`runtime-parallel.c`), `nish_wasm_replay` | "gfx-demos: raytrace.wasm stops with \"a worker's piece overflowed its stack\" once a worker's stack canary is overwritten" |
@@ -1357,7 +1358,7 @@ the readback rows hold only where the Windows job ran.
 
 ## The page's optional files (WP111 S15)
 
-`runtime/page-gfx.mjs` imports seven of its siblings by a fixed relative name,
+`runtime/page-gfx.mjs` imports eight of its siblings by a fixed relative name,
 from its own directory and never from anything a module says: a game's storage
 only decides whether, not what. Every check below is `gfx page files: …` in
 `tests/gfx/checks/page-files.js`.
@@ -1368,6 +1369,7 @@ only decides whether, not what. Every check below is `gfx page files: …` in
 | A game that links no `nish/gfx/stream` never asks for the stream file, and one that does has it, and the audio file whose output it plays into, before its first frame, or is told by name that it did not load, and the device goes | `audioFor` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/stream alone has the stream file, and the audio file whose output it plays into, before its first frame", "a game that links nish/gfx/audio and nish/gfx/stream has each file once" and "a stream file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/mesh` never asks for the mesh file, and one that does has it before its first frame, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other", "a mesh file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/image` never asks for the image file, and one that does has it before `App.setup`, which makes its images, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/image has the image file before `setup` makes its first image, and no other", "an image file that did not load is named, and the device goes" |
+| A game that links no `nish/gfx/picture` never asks for the picture file, and one that does has it before `App.setup`, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/image and no picture has no picture file", "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame right after it", "a picture file that did not load is named, and the device goes" |
 | A frame with sprites in it is held until the sprite file has loaded; no other frame waits, and the wait is not run off as steps | `ready` in `createGfxRenderer`, `hold` in `createGfxLoop` (`runtime/page-gfx.mjs`) | "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time" and the mutants that draw without waiting, hold every frame, count the wait as steps and ask for no frame after |
 | A game stopped while a frame is held submits nothing more, and makes no pipeline on the destroyed device | `hold`, `loadSprites` (`runtime/page-gfx.mjs`) | "a game stopped while a frame waits for the sprite file draws nothing and makes no sprite pipeline" and the mutants that drop either guard |
 | A file that did not load is reported by name: the sprite file to `onError` by the first frame that needs it, the audio file by `startGfx`, which destroys the device, and the advice file on the console, with the refusal's own reason still reaching the page | `loadSprites`, `render`, `audioFor`, `adviceFor` (`runtime/page-gfx.mjs`) | "a sprite file that did not load is named to onError by the frame that needs it", "an audio file that did not load is named, and the device goes", "an advice file that did not load is named on the console, and the reason still reaches the page" |
@@ -1622,18 +1624,23 @@ These have no mutant that fails a check:
 ## The courtyard demo (WP113 S7)
 
 `examples/gfx/demos/courtyard.ts` is a program on `nish/gfx`. It adds no new
-attack surface: it brings no shim and no `std/` code, and its pages load no
-file but the program. Its WGSL is the demo's own (`courtyard-scene.ts`), joined
-to the strings of `nish/gfx/wgsl`, and the
-[bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
-metal from noise at the start, so it decodes no picture.
+attack surface of its own: it brings no shim and no `std/` code. Its WGSL is the
+demo's own (`courtyard-scene.ts`), joined to the strings of `nish/gfx/wgsl`, and
+the [bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
+metal from noise at the start.
 
-The input it
-reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
-`--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the window's
-size, pointer, wheel, touches, focus, close request and two keys (F1 and
-Escape). Its own bounds are
-below. Each row's check failed against the mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
+Beside the program its pages load one file, the picture on its sign, from a path
+written in the source; [gfx-picture.md](gfx-picture.md) holds what such a load
+may do. Without the sign's file it draws the board of the sign plain and
+everything else as before: "gfx: the courtyard run where its sign's file is not
+draws every object, and loses its sign to bare stone and nothing else", and its
+twin in the browser.
+
+The input it reads is the harness's flags, its own `--cull-off`, `--play`,
+`--frame-ms`, `--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the
+window's size, pointer, wheel, touches, focus, close request and two keys (F1
+and Escape). Its own bounds are below. Each row's check failed against the
+mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
@@ -1668,9 +1675,18 @@ only that part taken out ("gfx: a courtyard with X fails for its Y and nothing
 else"): the copy fails the probe of its own part and passes the others.
 
 Culling has no picture of its own to lose, so its checks compare the drawn
-count with the total, and the culled picture with the picture of every object,
-on the r, g and b bytes. "gfx: the browser's courtyard is the native one within its
-device's rounding" holds the browser's frame to the native one: no pixel more
+count with the total, and the r, g and b bytes of two pairs of pictures. The
+culled picture is held to the picture of every object within a bound, no byte
+more than 8 apart and no more than 110 pixels different, because CI's Metal
+device draws up to 54 of them differently when a draw has fewer instances.
+
+The picture of every object is held to the last bit to one that submits as many
+instances with the culled ones moved out of sight. "gfx: a courtyard with one
+small object in view never drawn is neither picture of the whole" shows that
+both comparisons see an object the culling should have kept.
+
+"gfx: the browser's courtyard is the native one within its device's rounding"
+holds the browser's frame to the native one: no pixel more
 than 160 apart, a mean of at most 1.3 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 0.98
 and the share 0.31% with Mesa 25.2.8, and 0.74 and 0.45% with Mesa 26.2.4.
