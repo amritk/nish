@@ -3,6 +3,10 @@
 entry: src/tools/c-import/ast-stream.ts src/tools/c-import/cjson.ts src/syntax/lexer.ts src/support/strings.ts src/syntax/tokens.ts
 import isJsonBlank from "./cjson" -> function @isJsonBlank
 const AST_CHUNK: i32 = 65536
+const AST_ITEM: i32 = 0 [exported]
+const AST_END: i32 = 1
+const AST_BAD: i32 = 2 [exported]
+const AST_BIG: i32 = 3 [exported]
 struct AstStream (class) size=56 align=8 exported
   field element: u8[] index=0 offset=0
   field size: i32 index=1 offset=8 initialized
@@ -72,7 +76,7 @@ function AstStream.enter(this: AstStream): boolean -> @AstStream.enter [exported
   callee +5:13 AstStream.byte -> @AstStream.byte
   callee +9:11 AstStream.byte -> @AstStream.byte
   callee +22:11 AstStream.byte -> @AstStream.byte
-function AstStream.next(this: AstStream): AstNext -> @AstStream.next [exported method]
+function AstStream.next(this: AstStream): i32 -> @AstStream.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: AstStream.enter AstStream.fill AstStream.solid
@@ -86,7 +90,7 @@ function AstStream.next(this: AstStream): AstNext -> @AstStream.next [exported m
   callee +8:38 AstStream.solid -> @AstStream.solid
   callee +14:11 AstStream.solid -> @AstStream.solid
   callee +16:24 AstStream.fill -> @AstStream.fill
-function AstStream.fill(this: AstStream): AstNext -> @AstStream.fill [exported method]
+function AstStream.fill(this: AstStream): i32 -> @AstStream.fill [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: AstStream.byte AstStream.put nish_panic_overflow

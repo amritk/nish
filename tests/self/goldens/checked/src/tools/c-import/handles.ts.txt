@@ -31,9 +31,15 @@ import StringSet from "../../support/map" -> struct StringSet
 import StringBuilder from "../../support/strings" -> struct StringBuilder
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.map from "nish/array" -> generic function map
+const HANDLE_STRING: i32 = 1 [exported]
+const HANDLE_NULL_STRING: i32 = 2 [exported]
+const HANDLE_BUFFER: i32 = 3 [exported]
+const HANDLE_COUNT: i32 = 4 [exported]
+const HANDLE_SELF: i32 = 5 [exported]
+const HANDLE_LENT: i32 = 6 [exported]
 struct HandleParam (class) size=32 align=8 exported
   field name: string index=0 offset=0 initialized
-  field kind: ParamRole index=1 offset=8 initialized
+  field kind: i32 index=1 offset=8 initialized
   field type: string index=2 offset=16 initialized
   field buffer: i32 index=3 offset=24 initialized
   field nullable: boolean index=4 offset=28 initialized
@@ -129,7 +135,7 @@ function localNames(call: HandleCall, taken: StringSet): string[] -> @localNames
   pointer taken: size=8 writesThrough=false captured=false passedTo=localNames$arrow0#1
   stackSites=0 stackLocals=0
   callee +0:3 map<HandleParam, string, (param) => ...> -> @nish.map$$HandleParam$str$fn.17.localNames$arrow0
-  callee +3:9 unusedLocal -> @unusedLocal
+  callee +1:78 unusedLocal -> @unusedLocal
 function methodParams(call: HandleCall, names: string[]): string -> @methodParams
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText nish_str_concat
@@ -268,4 +274,4 @@ function (param) => ...(param: HandleParam, taken: StringSet): string -> @localN
   pointer param: size=32 writesThrough=false captured=false
   pointer taken: size=8 writesThrough=false captured=false passedTo=unusedLocal#1
   stackSites=0 stackLocals=0
-  callee +0:9 unusedLocal -> @unusedLocal
+  callee +0:78 unusedLocal -> @unusedLocal

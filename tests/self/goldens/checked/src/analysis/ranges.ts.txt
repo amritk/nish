@@ -4308,6 +4308,9 @@ import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import Instantiation from "../checker/program" -> struct Instantiation
+import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
+import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
+import ROLE_METHOD from "../checker/program" -> const ROLE_METHOD
 import isShmWindowIntrinsic from "../features/shm-window/window" -> function @isShmWindowIntrinsic
 import Local from "../checker/symbols" -> struct Local
 import T_I32 from "../checker/types" -> const T_I32
@@ -4461,11 +4464,11 @@ function takesExitFacts(body: RangeBody): boolean -> @takesExitFacts
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig (const)
   local +1:9 role: boolean (const)
-  callee +3:42 isPrivateMethod -> @isPrivateMethod
-  callee +10:6 FunctionSig.isAsync -> @FunctionSig.isAsync
-  callee +12:6 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +13:5 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +14:5 plainBody -> @plainBody
+  callee +2:83 isPrivateMethod -> @isPrivateMethod
+  callee +9:6 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee +11:6 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +12:5 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +13:5 plainBody -> @plainBody
 function markExits(bodies: RangeBody[]): void -> @markExits
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

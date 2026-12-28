@@ -4289,6 +4289,8 @@ import cResultWord from "./abi" -> function @cResultWord
 import cType from "./abi" -> function @cType
 import ExternalFunction from "./abi" -> struct ExternalFunction
 import jsExportName from "./abi" -> function @jsExportName
+import POS_PARAM from "./abi" -> const POS_PARAM
+import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import resultDefinitions from "./abi" -> function @resultDefinitions
 import spaceAfter from "./abi" -> function @spaceAfter
@@ -4313,7 +4315,18 @@ import T_U64 from "../checker/types" -> const T_U64
 import T_U8 from "../checker/types" -> const T_U8
 import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
+const READ_SCALAR: i32 = 0
+const READ_STRING: i32 = 1
+const READ_RESULT: i32 = 2
+const READ_VIEW: i32 = 3
 const F32_HELPER: string = "nish_napi_f32"
+const FAIL_THROW: i32 = 0
+const FAIL_RELEASE: i32 = 1
+const FAIL_REJECT: i32 = 2
+const BOX_SCALAR: i32 = 0
+const BOX_STRING: i32 = 1
+const BOX_VIEW: i32 = 2
+const BOX_RESULT: i32 = 3
 struct ScalarReader (class) size=64 align=8 exported
   field jsType: string index=0 offset=0
   field tag: string index=1 offset=8
@@ -4325,7 +4338,7 @@ struct ScalarReader (class) size=64 align=8 exported
   field lossless: boolean index=7 offset=56
   constructor -> @ScalarReader.constructor
 struct Reader (class) size=88 align=8 exported
-  field kind: NapiRead index=0 offset=0
+  field kind: i32 index=0 offset=0
   field jsType: string index=1 offset=8
   field usesTypeof: boolean index=2 offset=16
   field arena: boolean index=3 offset=17
@@ -4341,7 +4354,7 @@ struct Reader (class) size=88 align=8 exported
   field hi: i32 index=13 offset=84
   constructor -> @Reader.constructor
 struct Boxer (class) size=40 align=8 exported
-  field kind: NapiBox index=0 offset=0
+  field kind: i32 index=0 offset=0
   field arena: boolean index=1 offset=4
   field scalar: string index=2 offset=8
   field view: TypedView | null index=3 offset=16
@@ -4413,7 +4426,7 @@ function napiScalarGet(s: ScalarReader, value: string, dest: string): string -> 
   calls: nish_str_concat
   pointer s: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function Reader.constructor(this: Reader, kind: NapiRead, jsType: string, usesTypeof: boolean, arena: boolean): void -> @Reader.constructor [exported constructor]
+function Reader.constructor(this: Reader, kind: i32, jsType: string, usesTypeof: boolean, arena: boolean): void -> @Reader.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: arena jsType kind usesTypeof
   pointer this: size=88 writesThrough=true captured=false
@@ -4476,15 +4489,15 @@ function napiResultReader(table: TypeTable, t: i32): Reader | null -> @napiResul
   callee +23:14 cResultWord -> @cResultWord
   callee +27:17 TypeTable.kindOf -> @TypeTable.kindOf
   callee +27:47 TypeTable.kindOf -> @TypeTable.kindOf
-function napiFailCall(mode: NapiFail, message: string): string -> @napiFailCall
+function napiFailCall(mode: i32, message: string): string -> @napiFailCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function napiRangeFailCall(mode: NapiFail, message: string): string -> @napiRangeFailCall
+function napiRangeFailCall(mode: i32, message: string): string -> @napiRangeFailCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function pushReaderLines(lines: string[], r: Reader, c: string, i: i32, what: string, mode: NapiFail, json: boolean): void -> @pushReaderLines
+function pushReaderLines(lines: string[], r: Reader, c: string, i: i32, what: string, mode: i32, json: boolean): void -> @pushReaderLines
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: c i json mode what
@@ -4494,7 +4507,7 @@ function pushReaderLines(lines: string[], r: Reader, c: string, i: i32, what: st
   stackSites=0 stackLocals=0
   local -1:14 line: string (const)
   callee -1:22 napiReaderLines -> @napiReaderLines
-function napiReaderLines(r: Reader, c: string, i: i32, what: string, mode: NapiFail, json: boolean): string[] -> @napiReaderLines
+function napiReaderLines(r: Reader, c: string, i: i32, what: string, mode: i32, json: boolean): string[] -> @napiReaderLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   escaping: c json mode
@@ -4534,7 +4547,7 @@ function napiReaderLines(r: Reader, c: string, i: i32, what: string, mode: NapiF
   callee +101:30 napiFailCall -> @napiFailCall
   callee +101:68 withArticle -> @withArticle
   callee +103:30 napiFailCall -> @napiFailCall
-function Boxer.constructor(this: Boxer, kind: NapiBox, arena: boolean): void -> @Boxer.constructor [exported constructor]
+function Boxer.constructor(this: Boxer, kind: i32, arena: boolean): void -> @Boxer.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: arena kind
   pointer this: size=40 writesThrough=true captured=false
@@ -4725,7 +4738,7 @@ function napiWrapper(table: TypeTable, p: Plan): string[] -> @napiWrapper
   local +3:9 params: string[] (const)
   callee +3:18 cNamesBeside -> @cNamesBeside
   local +4:9 scoped: boolean (const)
-  local +5:9 mode: NapiFail (const)
+  local +5:9 mode: i32 (const)
   local +6:9 lines: string[] (const)
   local +17:9 usesTypeof: boolean (let)
   local +18:16 r: Reader (const)

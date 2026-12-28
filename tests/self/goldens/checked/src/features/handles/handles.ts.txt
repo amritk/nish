@@ -4287,6 +4287,8 @@ import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import FieldInfo from "../../checker/program" -> struct FieldInfo
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import OwnedField from "../../checker/program" -> struct OwnedField
+import ROLE_CONSTRUCTOR from "../../checker/program" -> const ROLE_CONSTRUCTOR
+import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../../checker/program" -> struct StructInfo
 import DISPOSE_METHOD from "../parallel/parallel" -> const DISPOSE_METHOD
 import Local from "../../checker/symbols" -> struct Local

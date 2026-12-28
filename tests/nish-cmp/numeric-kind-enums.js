@@ -10,18 +10,7 @@ const headers = (programs, why) =>
 
 const modules = (file, programs, why) => programs.map((program) => ({ program, file, changelog, why }))
 
-const enumFields = [
-  "src/break/levels.ts",
-  "src/checker/types.ts",
-  "src/codegen/runtime.ts",
-  "src/driver/link-inputs.ts",
-  "src/driver/manifest.ts",
-  "src/tools/c-import/ast-stream.ts",
-  "src/tools/c-import/cjson.ts",
-  "src/tools/c-import/cpp-import.ts",
-  "src/tools/c-import/cpp.ts",
-  "src/tools/c-import/handles.ts",
-]
+const enumFields = ["src/driver/link-inputs.ts", "src/driver/manifest.ts"]
 
 const temporalPrograms = [
   "tests/link/std_temporal_deny_panics/main.ts",

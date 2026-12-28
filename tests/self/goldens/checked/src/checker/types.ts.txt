@@ -54,6 +54,9 @@ const R_ERR: i32 = 2 [exported]
 const RESULT_PAYLOAD_SHIFT: i32 = 32 [exported]
 const RESULT_ARMS: string = "{ i1, i32, i32 }" [exported]
 const RESULT_WIDE_ARMS: string = "{ i1, i64, i64 }" [exported]
+const ABI_PRIVATE: i32 = 0 [exported]
+const ABI_MODULE: i32 = 1
+const ABI_HOST: i32 = 2 [exported]
 const UNION_TYPE: string = "%union.tagged*" [exported]
 const ARRAY_STRUCT: string = "%struct.nish_array" [exported]
 struct DeclaredRange (class) size=16 align=8 exported
@@ -1271,7 +1274,7 @@ function TypeTable.scalarPayload(this: TypeTable, type: i32): boolean -> @TypeTa
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   callee +1:66 TypeTable.packablePayload -> @TypeTable.packablePayload
-function TypeTable.llvmAbiType(this: TypeTable, type: i32, abi: CallAbi): string -> @TypeTable.llvmAbiType [exported method]
+function TypeTable.llvmAbiType(this: TypeTable, type: i32, abi: i32): string -> @TypeTable.llvmAbiType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType
   escaping: type
@@ -1279,27 +1282,27 @@ function TypeTable.llvmAbiType(this: TypeTable, type: i32, abi: CallAbi): string
   pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 TypeTable.resultAllScalar#0 TypeTable.llvmType#0
   stackSites=0 stackLocals=0
   callee +0:9 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +3:33 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
+  callee +3:29 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
   callee +6:12 TypeTable.llvmType -> @TypeTable.llvmType
-function TypeTable.resultAbi(this: TypeTable, visibleOutside: boolean, described: boolean): CallAbi -> @TypeTable.resultAbi [exported method]
+function TypeTable.resultAbi(this: TypeTable, visibleOutside: boolean, described: boolean): i32 -> @TypeTable.resultAbi [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function TypeTable.passesResultByValue(this: TypeTable, type: i32, abi: CallAbi): boolean -> @TypeTable.passesResultByValue [exported method]
+function TypeTable.passesResultByValue(this: TypeTable, type: i32, abi: i32): boolean -> @TypeTable.passesResultByValue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.resultAllScalar TypeTable.resultByValue
   pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 TypeTable.resultAllScalar#0
   stackSites=0 stackLocals=0
   callee +0:12 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +0:65 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
-function TypeTable.travelsAsArms(this: TypeTable, type: i32, abi: CallAbi): boolean -> @TypeTable.travelsAsArms [exported method]
+  callee +0:61 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
+function TypeTable.travelsAsArms(this: TypeTable, type: i32, abi: i32): boolean -> @TypeTable.travelsAsArms [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: abi type
   calls: TypeTable.passesResultByValue
   pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.passesResultByValue#0
   stackSites=0 stackLocals=0
-  callee +0:36 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +0:32 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
 function TypeTable.dynLlvmType(this: TypeTable, iface: i32): string -> @TypeTable.dynLlvmType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType

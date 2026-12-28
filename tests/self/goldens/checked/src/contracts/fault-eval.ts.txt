@@ -4283,23 +4283,33 @@ import FLAG_POSTFIX from "../syntax/nodes" -> const FLAG_POSTFIX
 import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
+import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../checker/program" -> struct StructInfo
 import jsonQuote from "../support/strings" -> function @jsonQuote
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_I32 from "../checker/types" -> const T_I32
 import T_I64 from "../checker/types" -> const T_I64
 import T_STRING from "../checker/types" -> const T_STRING
+const FV_INT: i32 = 0
+const FV_BOOL: i32 = 1
+const FV_STRING: i32 = 2
+const FV_OBJECT: i32 = 3
 const W_LITERAL: i32 = 0
 const FAULT_STEPS: i32 = 100000
 const FAULT_DEPTH: i32 = 32
 const FAULT_BYTES: i32 = 1048576
+const S_NORMAL: i32 = 0
+const S_BREAK: i32 = 1
+const S_CONTINUE: i32 = 2
+const S_RETURN: i32 = 3
+const S_UNKNOWN: i32 = 4
 const FAULT_EVALS_FILE: i32[] = new Array<i32>(4097)
 struct FaultValue (class) size=48 align=8 exported
   field int: i64 index=0 offset=0
   field text: string index=1 offset=8
   field names: string[] index=2 offset=16
   field fields: FaultValue | null[] index=3 offset=24
-  field kind: FaultValueKind index=4 offset=32
+  field kind: i32 index=4 offset=32
   field width: i32 index=5 offset=36
   field literal: Node | null index=6 offset=40
   constructor -> @FaultValue.constructor
@@ -4333,7 +4343,7 @@ struct FaultRun (class) size=32 align=8
   method assign -> @FaultRun.assign
   method binary -> @FaultRun.binary
   method callNode -> @FaultRun.callNode
-function FaultValue.constructor(this: FaultValue, kind: FaultValueKind): void -> @FaultValue.constructor [exported constructor]
+function FaultValue.constructor(this: FaultValue, kind: i32): void -> @FaultValue.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: kind
   pointer this: size=48 writesThrough=true captured=false
@@ -4457,10 +4467,10 @@ function FaultRun.call(this: FaultRun, sig: FunctionSig, args: FaultValue[]): Fa
   callee -8:21 asType -> @asType
   local +3:13 value: FaultValue | null (const)
   callee +3:21 FaultRun.value -> @FaultRun.value
-  local +8:11 status: FaultFlow (const)
+  local +8:11 status: i32 (const)
   callee +8:20 FaultRun.run -> @FaultRun.run
   local +10:11 out: FaultValue | null (const)
-function FaultRun.block(this: FaultRun, frame: FaultFrame, block: Node): FaultFlow -> @FaultRun.block [method]
+function FaultRun.block(this: FaultRun, frame: FaultFrame, block: Node): i32 -> @FaultRun.block [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.run
   calls: FaultRun.run leave
@@ -4469,11 +4479,11 @@ function FaultRun.block(this: FaultRun, frame: FaultFrame, block: Node): FaultFl
   pointer block: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 mark: i32 (const)
-  local +1:9 status: FaultFlow (let)
+  local +1:9 status: i32 (let)
   local +2:16 stmt: Node (const)
   callee +3:16 FaultRun.run -> @FaultRun.run
   callee +8:5 leave -> @leave
-function FaultRun.run(this: FaultRun, frame: FaultFrame, stmt: Node): FaultFlow -> @FaultRun.run [method]
+function FaultRun.run(this: FaultRun, frame: FaultFrame, stmt: Node): i32 -> @FaultRun.run [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: FaultRun.block FaultRun.effect FaultRun.loop FaultRun.run FaultRun.scoped FaultRun.step FaultRun.test FaultRun.value declared leave nish_array_grow nish_panic_index
@@ -4496,14 +4506,14 @@ function FaultRun.run(this: FaultRun, frame: FaultFrame, stmt: Node): FaultFlow 
   callee +12:16 FaultRun.loop -> @FaultRun.loop
   callee +14:16 FaultRun.loop -> @FaultRun.loop
   local +16:15 mark: i32 (const)
-  local +17:13 status: FaultFlow (let)
+  local +17:13 status: i32 (let)
   callee +21:17 FaultRun.run -> @FaultRun.run
   callee +22:17 FaultRun.effect -> @FaultRun.effect
   callee +25:20 FaultRun.loop -> @FaultRun.loop
   callee +27:9 leave -> @leave
   local +38:15 value: FaultValue | null (const)
   callee +38:23 FaultRun.value -> @FaultRun.value
-function FaultRun.scoped(this: FaultRun, frame: FaultFrame, stmt: Node): FaultFlow -> @FaultRun.scoped [method]
+function FaultRun.scoped(this: FaultRun, frame: FaultFrame, stmt: Node): i32 -> @FaultRun.scoped [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.run
   calls: FaultRun.run leave
@@ -4512,10 +4522,10 @@ function FaultRun.scoped(this: FaultRun, frame: FaultFrame, stmt: Node): FaultFl
   pointer stmt: size=40 writesThrough=false captured=false passedTo=FaultRun.run#2
   stackSites=0 stackLocals=0
   local +0:11 mark: i32 (const)
-  local +1:11 status: FaultFlow (const)
+  local +1:11 status: i32 (const)
   callee +1:20 FaultRun.run -> @FaultRun.run
   callee +2:5 leave -> @leave
-function FaultRun.effect(this: FaultRun, frame: FaultFrame, node: Node): FaultFlow -> @FaultRun.effect [method]
+function FaultRun.effect(this: FaultRun, frame: FaultFrame, node: Node): i32 -> @FaultRun.effect [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.value
@@ -4524,7 +4534,7 @@ function FaultRun.effect(this: FaultRun, frame: FaultFrame, node: Node): FaultFl
   pointer node: size=40 writesThrough=false captured=false passedTo=FaultRun.value#2
   stackSites=0 stackLocals=0
   callee +0:12 FaultRun.value -> @FaultRun.value
-function FaultRun.loop(this: FaultRun, frame: FaultFrame, test: Node, body: Node, next: Node | null, after: boolean): FaultFlow -> @FaultRun.loop [method]
+function FaultRun.loop(this: FaultRun, frame: FaultFrame, test: Node, body: Node, next: Node | null, after: boolean): i32 -> @FaultRun.loop [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.test
   escaping: after
@@ -4538,7 +4548,7 @@ function FaultRun.loop(this: FaultRun, frame: FaultFrame, test: Node, body: Node
   local +0:9 first: boolean (let)
   local +3:15 go: i32 (const)
   callee +3:20 FaultRun.test -> @FaultRun.test
-  local +12:13 status: FaultFlow (const)
+  local +12:13 status: i32 (const)
   callee +12:22 FaultRun.scoped -> @FaultRun.scoped
   callee +19:60 FaultRun.effect -> @FaultRun.effect
   callee +22:12 FaultRun.step -> @FaultRun.step
@@ -4647,7 +4657,7 @@ function FaultRun.unary(this: FaultRun, frame: FaultFrame, node: Node): FaultVal
   callee +6:29 FaultRun.assign -> @FaultRun.assign
   local +11:11 operand: FaultValue | null (const)
   callee +11:21 FaultRun.value -> @FaultRun.value
-  callee +16:53 evalBoolValue -> @evalBoolValue
+  callee +16:41 evalBoolValue -> @evalBoolValue
   callee +22:14 evalArithmetic -> @evalArithmetic
   callee +22:34 evalIntValue -> @evalIntValue
   callee +25:14 evalIntValue -> @evalIntValue
@@ -4660,10 +4670,10 @@ function FaultRun.assign(this: FaultRun, frame: FaultFrame, name: string, value:
   pointer frame: size=16 writesThrough=false captured=false
   pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -15:9 at: i32 (let)
-  local -12:15 old: FaultValue (const)
-  local -7:15 stored: FaultValue | null (const)
-  callee -5:15 ranged -> @ranged
+  local -13:9 at: i32 (let)
+  local -10:15 old: FaultValue (const)
+  local -5:15 stored: FaultValue | null (const)
+  callee -4:64 ranged -> @ranged
 function FaultRun.binary(this: FaultRun, frame: FaultFrame, node: Node): FaultValue | null -> @FaultRun.binary [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.read
@@ -4710,13 +4720,13 @@ function FaultRun.callNode(this: FaultRun, frame: FaultFrame, node: Node): Fault
   local +10:13 receiver: FaultValue | null (const)
   callee +10:24 FaultRun.value -> @FaultRun.value
   local +19:13 index: FaultValue (const)
-  callee +27:14 evalIntValue -> @evalIntValue
-  local +34:13 value: FaultValue (const)
-  callee +35:50 ranged -> @ranged
-  local +37:11 program: CheckedProgram | null (const)
-  local +41:9 found: FunctionSig | null (let)
-  local +42:16 sig: FunctionSig (const)
-  callee +50:72 FaultRun.call -> @FaultRun.call
+  callee +23:14 evalIntValue -> @evalIntValue
+  local +30:13 value: FaultValue (const)
+  callee +31:38 ranged -> @ranged
+  local +33:11 program: CheckedProgram | null (const)
+  local +37:9 found: FunctionSig | null (let)
+  local +38:16 sig: FunctionSig (const)
+  callee +46:68 FaultRun.call -> @FaultRun.call
 function leave(frame: FaultFrame, mark: i32): void -> @leave
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4752,7 +4762,7 @@ function combine(op: string, left: FaultValue, right: FaultValue): FaultValue | 
   pointer left: size=48 writesThrough=false captured=false passedTo=sharedWidth#0 sharedWidth#0 evalArithmetic#1
   pointer right: size=48 writesThrough=false captured=false passedTo=sharedWidth#1 sharedWidth#1 evalArithmetic#2
   stackSites=0 stackLocals=0
-  callee +0:44 sharedWidth -> @sharedWidth
+  callee +0:32 sharedWidth -> @sharedWidth
   local +4:11 same: boolean (const)
   callee +5:12 evalBoolValue -> @evalBoolValue
   callee +12:9 faultString -> @faultString

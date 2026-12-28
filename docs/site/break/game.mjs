@@ -323,6 +323,8 @@ function exportsOf(instance, state) {
     levelName: (level) => guarded(() => {
       return stringOut(raw.levelName(typedIn(level, "number", "levelName: argument 1 (level)")));
     }),
+    /** ../../src/break/levels.ts: brickKind(c: number): number */
+    brickKind: (c) => guarded(() => raw.brickKind(typedIn(c, "number", "brickKind: argument 1 (c)"))),
     /** ../../src/break/levels.ts: brickHits(c: number): integer<0, 3> */
     brickHits: (c) => guarded(() => raw.brickHits(typedIn(c, "number", "brickHits: argument 1 (c)"))),
     /** ../../src/break/menu.ts: fpsChoice(index: number): number */

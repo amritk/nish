@@ -4322,6 +4322,10 @@ import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
+import ROLE_CONSTRUCTOR from "./program" -> const ROLE_CONSTRUCTOR
+import ROLE_METHOD from "./program" -> const ROLE_METHOD
+import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
+import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import OwnedField from "./program" -> struct OwnedField
 import StructInfo from "./program" -> struct StructInfo
 import TemplateInfo from "./program" -> struct TemplateInfo
@@ -4588,7 +4592,7 @@ function isOpaqueLayout(info: StructInfo): boolean -> @isOpaqueLayout [exported]
   calls: nish_panic_index
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function declareStruct(ctx: CheckContext, decl: Node, kind: StructKind): StructInfo | null -> @declareStruct [exported]
+function declareStruct(ctx: CheckContext, decl: Node, kind: i32): StructInfo | null -> @declareStruct [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: kind
@@ -4612,7 +4616,7 @@ function declareStruct(ctx: CheckContext, decl: Node, kind: StructKind): StructI
   callee +27:16 new StructInfo -> @StructInfo.constructor
   callee +27:43 TypeTable.declaredStructOf -> @TypeTable.declaredStructOf
   callee +28:19 isExported -> @isExported
-  callee +34:36 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
+  callee +34:32 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
   callee +39:5 declareHandle -> @declareHandle
   local +44:9 opaque: boolean (const)
   callee +44:18 isOpaqueLayout -> @isOpaqueLayout
@@ -4815,7 +4819,7 @@ function collectField(ctx: CheckContext, owner: StructInfo, decl: Node): void ->
   local +2:9 initializer: Node (const)
   local +4:11 notLiteral: string (const)
   local +5:11 evaluated: boolean (const)
-  callee +5:71 evaluatedInitializer -> @evaluatedInitializer
+  callee +5:67 evaluatedInitializer -> @evaluatedInitializer
   callee +10:31 TypeTable.holdsSecret -> @TypeTable.holdsSecret
   callee +11:9 CheckContext.error -> @CheckContext.error
   callee +17:29 optionalDefault -> @optionalDefault
@@ -5683,7 +5687,7 @@ function coercesTo(ctx: CheckContext, from: i32, want: i32): boolean -> @coerces
   callee +28:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +29:9 wanted: StructInfo | null (const)
   callee +29:18 CheckedProgram.structByType -> @CheckedProgram.structByType
-  callee +33:50 implementsDeclaration -> @implementsDeclaration
+  callee +33:46 implementsDeclaration -> @implementsDeclaration
 function (arg) => ...(arg: Node, ctx: CheckContext): boolean -> @evaluatedInitializer$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: constantArgument

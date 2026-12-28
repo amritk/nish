@@ -4276,6 +4276,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+import NUMBER_MODE_F64 from "../../checker/context" -> const NUMBER_MODE_F64
 import Options from "../../driver/options" -> struct Options
 function compatFeatureNames(): string[] -> @compatFeatureNames [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false

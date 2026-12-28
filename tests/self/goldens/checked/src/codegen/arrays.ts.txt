@@ -4317,6 +4317,7 @@ import isGuardedAccess from "../features/parallel/parallel" -> function @isGuard
 import emitSliceCheck from "./strings" -> function @emitSliceCheck
 import emitStringWalk from "./strings" -> function @emitStringWalk
 import guardKeep from "./strings" -> function @guardKeep
+import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 import internalErrorFor from "../support/ice" -> function @internalErrorFor
 import IRBlock from "./ir" -> struct IRBlock
 import paramValue from "./ir" -> function @paramValue
@@ -4336,6 +4337,7 @@ import FieldInfo from "../checker/program" -> struct FieldInfo
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
 import Local from "../checker/symbols" -> struct Local
+import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import ARRAY_TYPE from "./runtime" -> const ARRAY_TYPE
 import EFFECT_WRITE from "./runtime" -> const EFFECT_WRITE
 import irEscapeByte from "../support/strings" -> function @irEscapeByte
@@ -5514,7 +5516,7 @@ function emitArrayLiteral(emitter: Emitter, expr: Node): string -> @emitArrayLit
   local +18:13 slot: string (const)
   callee +18:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +19:7 storeElement -> @storeElement
-function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | null, numberMode: NumberMode, table: TypeTable): boolean -> @newArrayLengthChecked [exported]
+function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | null, numberMode: i32, table: TypeTable): boolean -> @newArrayLengthChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger isNarrowSigned numericLiteralValue unwrapParens

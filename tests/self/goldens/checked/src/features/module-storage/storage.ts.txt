@@ -4290,6 +4290,8 @@ import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import ConstInfo from "../../checker/program" -> struct ConstInfo
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import Instantiation from "../../checker/program" -> struct Instantiation
+import STRUCT_CLASS from "../../checker/program" -> const STRUCT_CLASS
+import STRUCT_INTERFACE from "../../checker/program" -> const STRUCT_INTERFACE
 import StructInfo from "../../checker/program" -> struct StructInfo
 import elementStride from "../../checker/program" -> function @elementStride
 import inlineElementStruct from "../../checker/program" -> function @inlineElementStruct

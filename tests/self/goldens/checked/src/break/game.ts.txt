@@ -2137,6 +2137,10 @@ import rasterPushTrail from "../../std/raster" -> function @rasterPushTrail
 import rasterRgb from "../../std/raster" -> function @rasterRgb
 import rasterSpawnParticle from "../../std/raster" -> function @rasterSpawnParticle
 import rasterTextWidth from "../../std/raster" -> function @rasterTextWidth
+import BRICK_EXPLOSIVE from "./levels" -> const BRICK_EXPLOSIVE
+import BRICK_MYSTERY from "./levels" -> const BRICK_MYSTERY
+import BRICK_NONE from "./levels" -> const BRICK_NONE
+import BRICK_STEEL from "./levels" -> const BRICK_STEEL
 import BREAK_LEVELS from "./levels" -> const BREAK_LEVELS
 import LEVEL_COLS from "./levels" -> const LEVEL_COLS
 import LEVEL_MAX_ROWS from "./levels" -> const LEVEL_MAX_ROWS
@@ -2148,6 +2152,16 @@ import levelMap from "./levels" -> function @levelMap
 import levelName from "./levels" -> function @levelName
 import levelRows from "./levels" -> function @levelRows
 import levelTuning from "./levels" -> function @levelTuning
+const GAME_PLAYING: i32 = 0 [exported]
+const GAME_OVER: i32 = 1 [exported]
+const GAME_WON: i32 = 2 [exported]
+const GAME_QUIT: i32 = 3 [exported]
+const PHASE_INTRO: i32 = 0 [exported]
+const PHASE_PLAY: i32 = 1 [exported]
+const PHASE_PAUSE: i32 = 2 [exported]
+const PHASE_CLEAR: i32 = 3 [exported]
+const PHASE_OVER: i32 = 4 [exported]
+const PHASE_WON: i32 = 5 [exported]
 const INTRO_STEPS: i32 = 180 [exported]
 const TALLY_STEPS: i32 = 180 [exported]
 const CLEAR_HOLD_STEPS: i32 = 90 [exported]
@@ -2168,6 +2182,12 @@ const SOUND_BREAK: i32 = 12 [exported]
 const BREAK_PITCHES: i32 = 6 [exported]
 const SOUND_COUNT: i32 = 18 [exported]
 const MAX_STEP_SOUNDS: i32 = 6
+const CAPSULE_WIDE: i32 = 0 [exported]
+const CAPSULE_MULTI: i32 = 1 [exported]
+const CAPSULE_SLOW: i32 = 2 [exported]
+const CAPSULE_CATCH: i32 = 3 [exported]
+const CAPSULE_FIRE: i32 = 4 [exported]
+const CAPSULE_LIFE: i32 = 5 [exported]
 const WIDE_STEPS: i32 = 1800 [exported]
 const SLOW_STEPS: i32 = 1200 [exported]
 const CATCH_STEPS: i32 = 1800 [exported]
@@ -2226,7 +2246,7 @@ struct Capsule (class) size=32 align=8 exported
   field x: f64 index=0 offset=0
   field y: f64 index=1 offset=8
   field prevY: f64 index=2 offset=16
-  field kind: CapsuleKind index=3 offset=24
+  field kind: i32 index=3 offset=24
   field live: boolean index=4 offset=28
   constructor -> @Capsule.constructor
 struct Floater (class) size=40 align=8 exported
@@ -2247,7 +2267,7 @@ struct BreakGame (class) size=328 align=8 exported
   field particles: RasterParticles index=6 offset=48
   field view: View index=7 offset=56
   field sounds: i32[] index=8 offset=64
-  field kinds: Brick[] index=9 offset=72
+  field kinds: i32[] index=9 offset=72
   field hits: i32[] index=10 offset=80
   field fullHits: integer<0, 3>[] index=11 offset=88
   field flashes: f64[] index=12 offset=96
@@ -2274,9 +2294,9 @@ struct BreakGame (class) size=328 align=8 exported
   field score: i32 index=33 offset=248
   field lives: i32 index=34 offset=252
   field combo: integer<0, 1000> index=35 offset=256
-  field phase: GamePhase index=36 offset=260
+  field phase: i32 index=36 offset=260
   field phaseTime: i32 index=37 offset=264
-  field pausedFrom: GamePhase index=38 offset=268
+  field pausedFrom: i32 index=38 offset=268
   field playSteps: i32 index=39 offset=272
   field wideSteps: i32 index=40 offset=276
   field slowSteps: i32 index=41 offset=280
@@ -2286,7 +2306,7 @@ struct BreakGame (class) size=328 align=8 exported
   field timeBonus: i32 index=45 offset=296
   field livesBonus: i32 index=46 offset=300
   field scoreBefore: i32 index=47 offset=304
-  field result: GameStatus index=48 offset=308
+  field result: i32 index=48 offset=308
   field ticks: i32 index=49 offset=312
   field hitNx: i32 index=50 offset=316
   field hitNy: i32 index=51 offset=320
@@ -2362,21 +2382,20 @@ function loadLevel(game: BreakGame, level: i32): void -> @loadLevel [exported]
   callee +2:24 levelRows -> @levelRows
   local +3:9 map: string (const)
   callee +3:23 levelMap -> @levelMap
-  local +4:12 i: i32 (let)
-  local +13:12 i: i32 (let)
-  local +14:11 c: i32 (const)
-  callee +15:21 brickKind -> @brickKind
-  callee +17:22 brickHits -> @brickHits
-  callee +18:26 brickHits -> @brickHits
-  callee +20:9 breakable -> @breakable
-  callee +21:25 countUp -> @countUp
-  callee +32:3 clearPowers -> @clearPowers
-  local +33:14 b: Ball (const)
-  callee +35:5 RasterTrail.clear -> @RasterTrail.clear
-  local +37:14 c: Capsule (const)
-  callee +43:3 serve -> @serve
-  callee +44:3 enterPhase -> @enterPhase
-function breakable(kind: Brick): boolean -> @breakable
+  local +11:12 i: i32 (let)
+  local +12:11 c: i32 (const)
+  callee +13:21 brickKind -> @brickKind
+  callee +15:22 brickHits -> @brickHits
+  callee +16:26 brickHits -> @brickHits
+  callee +18:9 breakable -> @breakable
+  callee +19:25 countUp -> @countUp
+  callee +30:3 clearPowers -> @clearPowers
+  local +31:14 b: Ball (const)
+  callee +33:5 RasterTrail.clear -> @RasterTrail.clear
+  local +35:14 c: Capsule (const)
+  callee +41:3 serve -> @serve
+  callee +42:3 enterPhase -> @enterPhase
+function breakable(kind: i32): boolean -> @breakable
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function clearPowers(game: BreakGame): void -> @clearPowers
@@ -2400,7 +2419,7 @@ function queueSound(game: BreakGame, id: i32): void -> @queueSound
   calls: nish_array_grow
   pointer game: size=328 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function enterPhase(game: BreakGame, phase: GamePhase): void -> @enterPhase
+function enterPhase(game: BreakGame, phase: i32): void -> @enterPhase
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: phase
@@ -2422,7 +2441,7 @@ function liveBalls(game: BreakGame): i32 -> @liveBalls [exported]
   local +0:7 n: i32 (let)
   local +1:14 b: Ball (const)
   callee +3:11 countUp -> @countUp
-function brickAt(game: BreakGame, col: i32, row: i32): Brick -> @brickAt [exported]
+function brickAt(game: BreakGame, col: i32, row: i32): i32 -> @brickAt [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer game: size=328 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2469,7 +2488,7 @@ function heldDirection(input: StepInput): i32 -> @heldDirection
   callee +2:5 StepInput.isDown -> @StepInput.isDown
   callee +2:35 StepInput.isDown -> @StepInput.isDown
   callee +2:66 StepInput.isDown -> @StepInput.isDown
-function stepBreakGame(game: BreakGame, input: StepInput): GameStatus -> @stepBreakGame [exported]
+function stepBreakGame(game: BreakGame, input: StepInput): i32 -> @stepBreakGame [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: anyPress countUp enterPhase remember stepClear stepEffects stepLastScreen stepPause stepPlay
@@ -2720,7 +2739,7 @@ function brickPoints(game: BreakGame, i: i32): i32 -> @brickPoints
   escaping: i
   pointer game: size=328 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 kind: Brick (const)
+  local +0:9 kind: i32 (const)
   local +7:9 full: integer<0, 3> (const)
 function comboMultiplier(combo: integer<0, 1000>): i32 -> @comboMultiplier
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -2752,7 +2771,7 @@ function breakBrick(game: BreakGame, i: i32): void -> @breakBrick
   calls: breakBrick breakSound breakable brickAt brickColour brickPoints brickX brickY burst capped comboMultiplier countDown dropCapsule floatScore llvm.minimum.f64 nish.Rng.nextF64 queueSound rasterRgb
   pointer game: size=328 writesThrough=true captured=false passedTo=brickY#0 brickColour#0 brickPoints#0 queueSound#0 floatScore#0 dropCapsule#0 queueSound#0 burst#0 burst#0 brickAt#0 breakBrick#0 burst#0
   stackSites=0 stackLocals=0
-  local -17:9 kind: Brick (const)
+  local -17:9 kind: i32 (const)
   callee -16:8 breakable -> @breakable
   local -13:9 col: i32 (const)
   local -12:9 row: i32 (const)
@@ -2798,7 +2817,7 @@ function dropCapsule(game: BreakGame, x: f64, y: f64): void -> @dropCapsule
   stackSites=0 stackLocals=0
   local +0:9 roll: i32 (const)
   callee +0:21 capsuleRoll -> @capsuleRoll
-  local +1:7 kind: CapsuleKind (let)
+  local +1:7 kind: i32 (let)
   callee +13:3 spawnCapsule -> @spawnCapsule
 function unsignedDraw(x: i32): f64 -> @unsignedDraw
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -2814,7 +2833,7 @@ function capsuleRoll(rng: Rng): i32 -> @capsuleRoll [exported]
   callee +0:32 Rng.nextI32 -> @nish.Rng.nextI32
   callee +2:12 unsignedDraw -> @unsignedDraw
   callee +2:25 Rng.nextI32 -> @nish.Rng.nextI32
-function spawnCapsule(game: BreakGame, x: f64, y: f64, kind: CapsuleKind): void -> @spawnCapsule [exported]
+function spawnCapsule(game: BreakGame, x: f64, y: f64, kind: i32): void -> @spawnCapsule [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: kind x y
@@ -2839,7 +2858,7 @@ function stepCapsules(game: BreakGame): void -> @stepCapsules
   callee +11:49 capsuleColour -> @capsuleColour
   callee +12:7 burst -> @burst
   callee +12:38 capsuleColour -> @capsuleColour
-function applyPower(game: BreakGame, kind: CapsuleKind): void -> @applyPower [exported]
+function applyPower(game: BreakGame, kind: i32): void -> @applyPower [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: multiball
@@ -3041,7 +3060,7 @@ function drawnBallY(game: BreakGame, i: i32, alpha: f64): f64 -> @drawnBallY [ex
 function levelHue(level: i32): f64 -> @levelHue
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function capsuleColour(kind: CapsuleKind): i32 -> @capsuleColour
+function capsuleColour(kind: i32): i32 -> @capsuleColour
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: rasterRgb
   stackSites=0 stackLocals=0
@@ -3051,7 +3070,7 @@ function capsuleColour(kind: CapsuleKind): i32 -> @capsuleColour
   callee +9:12 rasterRgb -> @rasterRgb
   callee +12:12 rasterRgb -> @rasterRgb
   callee +14:10 rasterRgb -> @rasterRgb
-function capsuleLetter(kind: CapsuleKind): string -> @capsuleLetter
+function capsuleLetter(kind: i32): string -> @capsuleLetter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function brickColour(game: BreakGame, i: i32): i32 -> @brickColour
@@ -3060,7 +3079,7 @@ function brickColour(game: BreakGame, i: i32): i32 -> @brickColour
   calls: levelHue llvm.sin.f64 rasterDim rasterHue rasterMix rasterRgb
   pointer game: size=328 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 kind: Brick (const)
+  local +0:9 kind: i32 (const)
   local +1:9 t: f64 (const)
   callee +3:12 rasterRgb -> @rasterRgb
   callee +6:12 rasterMix -> @rasterMix
@@ -3225,8 +3244,8 @@ function drawWall(game: BreakGame, view: View, alpha: f64): void -> @drawWall
   callee +10:22 outBounce -> @outBounce
   local +12:14 col: i32 (let)
   local +13:13 i: i32 (const)
-  local +14:13 kind: Brick (const)
-  callee +14:27 brickAt -> @brickAt
+  local +14:13 kind: i32 (const)
+  callee +14:25 brickAt -> @brickAt
   local +18:13 x: f64 (const)
   callee +18:22 brickX -> @brickX
   local +19:11 face: i32 (let)
@@ -3375,7 +3394,7 @@ function drawHud(game: BreakGame, view: View): void -> @drawHud
   callee +33:44 levelLabel -> @levelLabel
   callee +33:68 rasterDim -> @rasterDim
   callee +33:91 rasterRgb -> @rasterRgb
-function drawPower(view: View, x: f64, left: i32, full: i32, kind: CapsuleKind, compact: boolean, scale: i32): f64 -> @drawPower
+function drawPower(view: View, x: f64, left: i32, full: i32, kind: i32, compact: boolean, scale: i32): f64 -> @drawPower
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fillRect
   escaping: kind scale x

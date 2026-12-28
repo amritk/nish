@@ -4313,6 +4313,9 @@ import awaitPatternMessage from "../features/async/check" -> function @awaitPatt
 import checkAwaitAllDeclaration from "../features/async/check" -> function @checkAwaitAllDeclaration
 import isAwaitAllShape from "../features/async/check" -> function @isAwaitAllShape
 import CheckContext from "./context" -> struct CheckContext
+import LOOP_BLOCK from "./context" -> const LOOP_BLOCK
+import LOOP_ITERATION from "./context" -> const LOOP_ITERATION
+import LOOP_SWITCH from "./context" -> const LOOP_SWITCH
 import SwitchFrame from "./context" -> struct SwitchFrame
 import ASYNC_RETURN_MESSAGE from "./annotations" -> const ASYNC_RETURN_MESSAGE
 import refuseTypeForm from "./annotations" -> function @refuseTypeForm
@@ -4329,6 +4332,8 @@ import staticNamedFirst from "./structs" -> function @staticNamedFirst
 import isChannelClass from "../features/parallel/parallel" -> function @isChannelClass
 import isIteratorMethod from "../features/parallel/parallel" -> function @isIteratorMethod
 import FunctionSig from "./program" -> struct FunctionSig
+import SWITCH_COVERED from "./program" -> const SWITCH_COVERED
+import SWITCH_OPEN from "./program" -> const SWITCH_OPEN
 import StructInfo from "./program" -> struct StructInfo
 import recordGuardFusion from "../features/collections/fusion" -> function @recordGuardFusion
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
@@ -4373,6 +4378,7 @@ import elementSpelling from "./arrays" -> function @elementSpelling
 import isFreshArrayExpression from "./arrays" -> function @isFreshArrayExpression
 import typedArraySpelling from "./arrays" -> function @typedArraySpelling
 import Local from "./symbols" -> struct Local
+import STORAGE_LOCAL from "./symbols" -> const STORAGE_LOCAL
 import Scope from "./symbols" -> struct Scope
 import TypeOrigin from "./symbols" -> struct TypeOrigin
 import isInteger from "./types" -> function @isInteger
@@ -5361,10 +5367,10 @@ function checkSwitch(ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   callee +135:55 labelledMembers -> @labelledMembers
   callee +138:7 snapshotExit -> @snapshotExit
   callee +139:7 holdUnnamedMembers -> @holdUnnamedMembers
-  local +142:9 coverage: SwitchCover (const)
-  callee +147:5 narrowAfterSwitch -> @narrowAfterSwitch
-  local +149:9 steered: Local[] (const)
-  callee +156:3 joinExits -> @joinExits
+  local +142:9 coverage: i32 (const)
+  callee +146:5 narrowAfterSwitch -> @narrowAfterSwitch
+  local +148:9 steered: Local[] (const)
+  callee +155:3 joinExits -> @joinExits
 function refuseFallthrough(ctx: CheckContext, clause: Node, next: Node): void -> @refuseFallthrough
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

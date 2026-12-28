@@ -4292,8 +4292,14 @@ import isMapEntry from "../features/parallel/parallel" -> function @isMapEntry
 import parallelBodyOf from "../features/parallel/parallel" -> function @parallelBodyOf
 import parallelRoleOf from "../features/parallel/parallel" -> function @parallelRoleOf
 import FunctionSig from "../checker/program" -> struct FunctionSig
+import PAR_FROM from "../checker/program" -> const PAR_FROM
+import PAR_MAP from "../checker/program" -> const PAR_MAP
+import PAR_MAP_NEW from "../checker/program" -> const PAR_MAP_NEW
+import PAR_NONE from "../checker/program" -> const PAR_NONE
+import PAR_REDUCE from "../checker/program" -> const PAR_REDUCE
 import Local from "../checker/symbols" -> struct Local
 import sourceLocal from "../checker/symbols" -> function @sourceLocal
+import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import isFloat from "../checker/types" -> function @isFloat
 import isNumeric from "../checker/types" -> function @isNumeric
 import T_BOOL from "../checker/types" -> const T_BOOL
@@ -4579,7 +4585,7 @@ function followIntoCall(trail: Trail, call: Node, arg: Node, value: Node, holder
   callee +5:5 Trail.report -> @Trail.report
   callee +8:42 isPushCall -> @isPushCall
   callee +9:5 Trail.report -> @Trail.report
-  local +15:9 role: ParallelKind (const)
+  local +15:9 role: i32 (const)
   callee +15:16 parallelRoleOf -> @parallelRoleOf
   local +16:9 index: i32 (const)
   callee +16:17 argumentIndex -> @argumentIndex
@@ -4705,8 +4711,8 @@ function followIntoCaller(trail: Trail, value: Node, holder: Local | null, there
   stackSites=1 stackLocals=0
   local +0:9 args: Node[] (const)
   local +1:9 callee: FunctionSig | null (const)
-  local +2:9 role: ParallelKind (const)
-  callee +2:54 parallelRoleOf -> @parallelRoleOf
+  local +2:9 role: i32 (const)
+  callee +2:45 parallelRoleOf -> @parallelRoleOf
   local +4:11 arg: Node | null (const)
   callee +5:25 isProvablyAscii -> @isProvablyAscii
   local +8:11 param: i32 (const)

@@ -58,6 +58,12 @@ const HOST_PATH: string = ": a `nish.host` entry is a host module's path relativ
 const LINK_SHAPE: string = ": `nish.link` is an object whose `pkgConfig`, `libraries`, `libraryDirs`, `frameworks`, `rpath`, `sources`, `includeDirs`, `defines`, `staticLibraries` and `objects` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`" [exported]
 const LINK_ENTRY: string = ": each `nish.link` entry is checked before a compiler or a linker sees it, and one this build cannot take is refused, not skipped" [exported]
 const LINK_UNGRANTED: string = ", which the root package does not grant it: a dependency's `nish.link` takes effect only once the root's `nish.link.dependencies` names it" [exported]
+const MANIFEST_FOUND: i32 = 0 [exported]
+const MANIFEST_NO_FILE: i32 = 1
+const MANIFEST_OTHER_MODE: i32 = 2 [exported]
+const MANIFEST_NOT_NISH: i32 = 3 [exported]
+const SCAN_SUBPATH_KEY: i32 = 0
+const SCAN_NESTED_VALUE: i32 = 1
 const MANIFEST_DEPTH_LIMIT: i32 = 256
 struct ManifestList (class) size=24 align=8 exported
   field entries: string[] index=0 offset=0
@@ -128,7 +134,7 @@ struct CapabilityManifest (class) size=72 align=8 exported
   field grants: ManifestList[] index=10 offset=64
   constructor -> @CapabilityManifest.constructor
 struct ManifestEntry (class) size=16 align=8 exported
-  field status: ManifestAnswer index=0 offset=0 initialized
+  field status: i32 index=0 offset=0 initialized
   field target: string index=1 offset=8 initialized
   constructor -> @ManifestEntry.constructor
 function manifestSkipBlank(text: string, at: i32): i32 -> @manifestSkipBlank
@@ -707,12 +713,12 @@ function manifestTarget(raw: string): string | null -> @manifestTarget
   local +0:9 text: string (const)
   local +4:14 segment: string (const)
   callee +4:25 splitByte -> @splitByte
-function ManifestEntry.constructor(this: ManifestEntry, status: ManifestAnswer, target: string): void -> @ManifestEntry.constructor [exported constructor]
+function ManifestEntry.constructor(this: ManifestEntry, status: i32, target: string): void -> @ManifestEntry.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: status target
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function manifestHasKeyOrValue(object: string, scan: ManifestScan): boolean -> @manifestHasKeyOrValue
+function manifestHasKeyOrValue(object: string, scan: i32): boolean -> @manifestHasKeyOrValue
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: object
   calls: manifestEndOfString manifestEndOfValue manifestSkipBlank nish_arena_mark nish_arena_release nish_str_at nish_str_new

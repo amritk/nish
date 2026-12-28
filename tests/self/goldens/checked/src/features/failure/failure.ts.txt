@@ -4283,6 +4283,7 @@ import checkGenericCall from "../../checker/generics" -> function @checkGenericC
 import checkGenericCallBound from "../../checker/generics" -> function @checkGenericCallBound
 import Node from "../../syntax/nodes" -> struct Node
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
+import STRUCT_CLASS from "../../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../../checker/program" -> struct StructInfo
 import coercesTo from "../../checker/structs" -> function @coercesTo
 import ERROR_NEW_LOCAL from "../../checker/std-modules" -> const ERROR_NEW_LOCAL
@@ -4811,7 +4812,7 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   local -18:9 info: StructInfo | null (const)
   callee -18:35 TypeTable.isStruct -> @TypeTable.isStruct
   callee -18:61 CheckedProgram.structByType -> @CheckedProgram.structByType
-  callee -17:58 errorKind -> @errorKind
+  callee -17:54 errorKind -> @errorKind
   callee -16:12 CheckContext.errorType -> @CheckContext.errorType
   callee -14:12 TypeTable.typeName -> @TypeTable.typeName
   local -11:9 head: Node (const)

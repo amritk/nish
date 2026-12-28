@@ -4285,6 +4285,8 @@ import FLAG_GENERATOR from "../syntax/nodes" -> const FLAG_GENERATOR
 import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
+import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
+import ROLE_METHOD from "../checker/program" -> const ROLE_METHOD
 import T_I32 from "../checker/types" -> const T_I32
 import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
@@ -4410,7 +4412,7 @@ function windowGuardNamed(program: CheckedProgram, name: string): FunctionSig | 
   stackSites=0 stackLocals=0
   local +0:7 found: FunctionSig | null (let)
   local +1:14 sig: FunctionSig (const)
-  callee +9:64 isWindowGuard -> @isWindowGuard
+  callee +9:60 isWindowGuard -> @isWindowGuard
 function canForward(program: CheckedProgram, sig: FunctionSig): boolean -> @canForward
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_panic_index nish_str_eq src_contracts_window$.takesArgumentsAsWritten

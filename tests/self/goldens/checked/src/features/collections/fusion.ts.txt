@@ -4284,6 +4284,11 @@ import isCollectionStruct from "../../checker/generics" -> function @isCollectio
 import isMapOwner from "../../checker/generics" -> function @isMapOwner
 import Node from "../../syntax/nodes" -> struct Node
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
+import FUSE_PROBE from "../../checker/program" -> const FUSE_PROBE
+import FUSE_UPDATE from "../../checker/program" -> const FUSE_UPDATE
+import FUSE_USE from "../../checker/program" -> const FUSE_USE
+import FUSE_WRITE_ABSENT from "../../checker/program" -> const FUSE_WRITE_ABSENT
+import FUSE_WRITE_FOUND from "../../checker/program" -> const FUSE_WRITE_FOUND
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import StructInfo from "../../checker/program" -> struct StructInfo
 import T_STRING from "../../checker/types" -> const T_STRING

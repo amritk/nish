@@ -4296,6 +4296,7 @@ import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import capturedReads from "../checker/program" -> function @capturedReads
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
+import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import Local from "../checker/symbols" -> struct Local
 import sourceLocal from "../checker/symbols" -> function @sourceLocal
 import TypeTable from "../checker/types" -> struct TypeTable

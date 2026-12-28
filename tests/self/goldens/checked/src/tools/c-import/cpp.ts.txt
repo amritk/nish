@@ -4,6 +4,14 @@ entry: src/tools/c-import/cpp.ts src/support/paths.ts src/support/strings.ts src
 import basename from "../../support/paths" -> function @basename
 import StringBuilder from "../../support/strings" -> struct StringBuilder
 import defineLines from "./companion" -> function @defineLines
+const CPP_REFUSED: i32 = 0 [exported]
+const CPP_VOID: i32 = 1 [exported]
+const CPP_SCALAR: i32 = 2 [exported]
+const CPP_CHAR: i32 = 3 [exported]
+const CPP_CLASS: i32 = 4 [exported]
+const REF_NONE: i32 = 0 [exported]
+const REF_LVALUE: i32 = 1 [exported]
+const REF_RVALUE: i32 = 2 [exported]
 const SHIM_STATE: string = "\n#include <exception>\n#include <type_traits>\n\nnamespace {\n\nthread_local void *nish_made = nullptr;\nthread_local bool nish_failed = false;\nthread_local char nish_text[1024];\n\nvoid nish_keep(const char *text) noexcept {\n  unsigned long n = 0;\n  while (n + 1 < sizeof nish_text && text[n] != 0) {\n    nish_text[n] = text[n];\n    n += 1;\n  }\n  if (text[n] != 0) {\n    while (n > 0 && (static_cast<unsigned char>(text[n]) & 0xC0) == 0x80) {\n      n -= 1;\n    }\n  }\n  nish_text[n] = 0;\n  nish_failed = true;\n}\n\n// Called from a catch (...) alone, so there is an exception to throw again.\nvoid nish_caught() noexcept {\n  try {\n    throw;\n  } catch (const ::std::exception &error) {\n    const char *text = error.what();\n    nish_keep(text != nullptr ? text : \"a std::exception without a message\");\n  } catch (...) {\n    nish_keep(\"a C++ exception that is not a std::exception\");\n  }\n}\n\n} // namespace\n"
 struct CppType (class) size=56 align=8 exported
   field why: string index=0 offset=0 initialized
@@ -11,8 +19,8 @@ struct CppType (class) size=56 align=8 exported
   field scalar: string index=2 offset=16 initialized
   field name: string index=3 offset=24 initialized
   field pointers: boolean[] index=4 offset=32
-  field kind: CppKind index=5 offset=40 initialized
-  field reference: CppReference index=6 offset=44 initialized
+  field kind: i32 index=5 offset=40
+  field reference: i32 index=6 offset=44
   field isConst: boolean index=7 offset=48 initialized
   constructor -> @CppType.constructor
 function CppType.constructor(this: CppType): void -> @CppType.constructor [exported constructor]

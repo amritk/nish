@@ -4382,6 +4382,12 @@ import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import isArraySliceInstance from "../checker/program" -> function @isArraySliceInstance
+import JSON_DECODE from "../checker/program" -> const JSON_DECODE
+import JSON_DECODE_UNION from "../checker/program" -> const JSON_DECODE_UNION
+import JSON_NONE from "../checker/program" -> const JSON_NONE
+import PAR_MAP from "../checker/program" -> const PAR_MAP
+import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
+import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../checker/program" -> struct StructInfo
 import EFFECT_NONE from "../codegen/runtime" -> const EFFECT_NONE
 import EFFECT_READ from "../codegen/runtime" -> const EFFECT_READ
@@ -4391,6 +4397,8 @@ import maxEffect from "../codegen/runtime" -> function @maxEffect
 import RuntimeFunction from "../codegen/runtime" -> struct RuntimeFunction
 import RuntimeTable from "../codegen/runtime" -> struct RuntimeTable
 import Local from "../checker/symbols" -> struct Local
+import STORAGE_LOCAL from "../checker/symbols" -> const STORAGE_LOCAL
+import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import sourceLocal from "../checker/symbols" -> function @sourceLocal
 import checksOverflow from "./bounds" -> function @checksOverflow
 import isAwait from "./bounds" -> function @isAwait
@@ -4459,9 +4467,28 @@ import contractViolation from "../contracts/violation" -> function @contractViol
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.map from "nish/array" -> generic function map
 const ARRAY_HEADER_BYTES: i32 = 24 [exported]
+const ROOT_NONE: i32 = 0
+const ROOT_PARAM: i32 = 1
+const ROOT_OWN: i32 = 2
+const ROOT_UNKNOWN: i32 = 3
+const DIRT_STORE: i32 = 0
+const DIRT_INIT: i32 = 1
+const DIRT_ESCAPE: i32 = 2
+const DIRT_CALL: i32 = 3
+const COMPOSE_NONE: i32 = 0
+const COMPOSE_CTOR: i32 = 1
+const COMPOSE_METHOD: i32 = 2
 const COMPOSE_DEPTH: i32 = 8
+const WALK_NONE: i32 = 0
+const WALK_HIT: i32 = 1
+const WALK_WHOLE: i32 = 2
 const IMPLICIT_INIT_DEPTH: i32 = 8
 const FRESH_ANSWER_DEPTH: i32 = 16
+const USE_NONE: i32 = 0 [exported]
+const USE_ESCAPE: i32 = 1
+const USE_ARGUMENT: i32 = 2 [exported]
+const USE_READ: i32 = 3 [exported]
+const USE_WRITE: i32 = 4 [exported]
 const ANSWER_DROPPED: i32 = 0
 const ANSWER_RETURNED: i32 = 1
 const ANSWER_KEPT: i32 = 2
@@ -4552,7 +4579,7 @@ struct PrivateArray (class) size=24 align=8 exported
 struct MemPath (class) size=24 align=8 exported
   field name: string index=0 offset=0
   field steps: string index=1 offset=8
-  field kind: PathRoot index=2 offset=16
+  field kind: i32 index=2 offset=16
   constructor -> @MemPath.constructor
 struct ValueDesc (class) size=56 align=8 exported
   field params: string[] index=0 offset=0
@@ -4571,8 +4598,8 @@ struct DirtMark (class) size=72 align=8 exported
   field args: ValueDesc[] index=4 offset=32
   field ctor: string index=5 offset=40
   field ctorFacts: FunctionFacts | null index=6 offset=48
-  field compose: Compose index=7 offset=56
-  field kind: DirtKind index=8 offset=60
+  field compose: i32 index=7 offset=56
+  field kind: i32 index=8 offset=60
   field below: boolean index=9 offset=64
   field active: boolean index=10 offset=65
   field unknown: boolean index=11 offset=66
@@ -4716,7 +4743,7 @@ struct FactsTable (class) size=24 align=8 exported
   method get -> @FactsTable.get
   method indexOf -> @FactsTable.indexOf
 struct ParamUse (class) size=24 align=8 exported
-  field kind: RefUse index=0 offset=0
+  field kind: i32 index=0 offset=0
   field callee: FunctionSig | null index=1 offset=8
   field index: i32 index=2 offset=16
   constructor -> @ParamUse.constructor
@@ -4961,7 +4988,7 @@ function PrivateArray.constructor(this: PrivateArray, local: Local): void -> @Pr
   pointer this: size=24 writesThrough=true captured=false
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function MemPath.constructor(this: MemPath, kind: PathRoot, name: string, steps: string): void -> @MemPath.constructor [exported constructor]
+function MemPath.constructor(this: MemPath, kind: i32, name: string, steps: string): void -> @MemPath.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: kind name steps
   pointer this: size=24 writesThrough=true captured=false
@@ -4981,7 +5008,7 @@ function implicitCtors(info: StructInfo, out: string[], depth: i32): boolean -> 
   local -10:11 made: StructInfo | null (const)
   local -6:11 ctor: FunctionSig | null (const)
   callee -4:12 implicitCtors -> @implicitCtors
-function DirtMark.constructor(this: DirtMark, kind: DirtKind, root: string, steps: string, below: boolean): void -> @DirtMark.constructor [exported constructor]
+function DirtMark.constructor(this: DirtMark, kind: i32, root: string, steps: string, below: boolean): void -> @DirtMark.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: below kind root steps
   pointer this: size=72 writesThrough=true captured=false
@@ -5128,17 +5155,17 @@ function FactsTable.indexOf(this: FactsTable, name: string): i32 -> @FactsTable.
   pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 StringMap.get -> @StringMap.get
-function ParamUse.constructor(this: ParamUse, kind: RefUse): void -> @ParamUse.constructor [exported constructor]
+function ParamUse.constructor(this: ParamUse, kind: i32): void -> @ParamUse.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: kind
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function use(kind: RefUse): ParamUse -> @use
+function use(kind: i32): ParamUse -> @use
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: kind
   calls: ParamUse.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
-  callee +0:41 new ParamUse -> @ParamUse.constructor
+  callee +0:38 new ParamUse -> @ParamUse.constructor
 function argumentUse(callee: FunctionSig, index: i32): ParamUse -> @argumentUse
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: callee index
@@ -5220,7 +5247,7 @@ function classifyUse(unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse 
   local +94:15 open: FunctionSig | null (const)
   callee +94:42 StructInfo.method -> @StructInfo.method
   callee +95:32 use -> @use
-  callee +95:53 argumentUse -> @argumentUse
+  callee +95:50 argumentUse -> @argumentUse
   callee +100:16 use -> @use
   callee +102:12 storesInlineElements -> @storesInlineElements
   callee +103:16 use -> @use
@@ -5284,7 +5311,7 @@ function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): P
   local +0:9 list: Node | null (const)
   callee +0:16 ParentTable.parentOf -> @ParentTable.parentOf
   callee +2:12 use -> @use
-  local +4:7 kind: RefUse (let)
+  local +4:7 kind: i32 (let)
   local +5:9 at: i32 (const)
   local +6:9 end: i32 (const)
   callee +6:15 patternNamesEnd -> @patternNamesEnd
@@ -5448,7 +5475,7 @@ function classifyElementHolder(unit: AnalysisUnit, table: TypeTable, holder: Loc
   callee +0:12 use -> @use
   local +2:9 refs: Node[] (const)
   callee +3:3 collectRefs -> @collectRefs
-  local +4:7 kind: RefUse (let)
+  local +4:7 kind: i32 (let)
   local +5:14 ref: Node (const)
   local +6:9 node: Node (let)
   local +7:9 parent: Node | null (let)
@@ -5949,7 +5976,7 @@ function FactCollector.answerUse(this: FactCollector, call: Node): i32 -> @FactC
   local +0:11 parent: Node | null (const)
   callee +0:20 ParentTable.parentOf -> @ParentTable.parentOf
   callee +4:9 FactCollector.isReturned -> @FactCollector.isReturned
-  local +7:11 kind: RefUse (const)
+  local +7:11 kind: i32 (const)
   callee +7:18 classifyUse -> @classifyUse
 function FactCollector.flowAnswer(this: FactCollector, node: Node, answer: AnswerNode): void -> @FactCollector.flowAnswer [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -6668,7 +6695,7 @@ function FactCollector.notePrivateArray(this: FactCollector, local: Local, decl:
   local -14:16 ref: Node (const)
   local -13:13 found: ParamUse (const)
   callee -13:21 classifyUse -> @classifyUse
-  callee -12:43 FactCollector.isReturned -> @FactCollector.isReturned
+  callee -12:40 FactCollector.isReturned -> @FactCollector.isReturned
   local -1:11 owned: PrivateArray (const)
   callee -1:19 new PrivateArray -> @PrivateArray.constructor
   local +1:11 key: string (const)
@@ -6676,16 +6703,16 @@ function FactCollector.notePrivateArray(this: FactCollector, local: Local, decl:
   local +2:16 found: ParamUse (const)
   local +3:13 callee: FunctionSig | null (const)
   local +5:15 path: MemPath (const)
-  callee +6:28 new MemPath -> @MemPath.constructor
-  callee +6:65 new MemPath -> @MemPath.constructor
-  local +7:15 edge: ArgEdge (const)
-  callee +7:22 FactCollector.ownEdge -> @FactCollector.ownEdge
-  callee +7:35 new ArgEdge -> @ArgEdge.constructor
-  local +13:16 ref: Node (const)
-  local +14:13 call: Node | null (const)
-  callee +14:20 FactCollector.callAround -> @FactCollector.callAround
-  callee +16:9 FactCollector.holdArray -> @FactCollector.holdArray
-  callee +16:29 FactCollector.heldByOf -> @FactCollector.heldByOf
+  callee +5:39 new MemPath -> @MemPath.constructor
+  callee +5:72 new MemPath -> @MemPath.constructor
+  local +6:15 edge: ArgEdge (const)
+  callee +6:22 FactCollector.ownEdge -> @FactCollector.ownEdge
+  callee +6:35 new ArgEdge -> @ArgEdge.constructor
+  local +12:16 ref: Node (const)
+  local +13:13 call: Node | null (const)
+  callee +13:20 FactCollector.callAround -> @FactCollector.callAround
+  callee +15:9 FactCollector.holdArray -> @FactCollector.holdArray
+  callee +15:29 FactCollector.heldByOf -> @FactCollector.heldByOf
 function FactCollector.callAround(this: FactCollector, ref: Node): Node | null -> @FactCollector.callAround [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf
@@ -6925,7 +6952,7 @@ function FactCollector.pointerArgument(this: FactCollector, e: Node): boolean ->
   stackSites=0 stackLocals=0
   callee +0:8 FactCollector.isPlainValue -> @FactCollector.isPlainValue
   callee +0:54 unwrapParens -> @unwrapParens
-  callee +1:7 FactCollector.pathOf -> @FactCollector.pathOf
+  callee +0:78 FactCollector.pathOf -> @FactCollector.pathOf
 function FactCollector.visit(this: FactCollector, node: Node): void -> @FactCollector.visit [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -7015,7 +7042,7 @@ function FactCollector.noteWholeReach(this: FactCollector, callee: string, recei
   stackSites=0 stackLocals=0
   local -1:11 path: MemPath (const)
   callee -1:38 new MemPath -> @MemPath.constructor
-  callee -1:78 FactCollector.pathOf -> @FactCollector.pathOf
+  callee -1:74 FactCollector.pathOf -> @FactCollector.pathOf
   callee +0:34 new ArgEdge -> @ArgEdge.constructor
 function FactCollector.noteTableStores(this: FactCollector, call: Node, receiver: Node | null): void -> @FactCollector.noteTableStores [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -7028,7 +7055,7 @@ function FactCollector.noteTableStores(this: FactCollector, call: Node, receiver
   callee +0:10 keepsArguments -> @keepsArguments
   local +3:11 table: MemPath (const)
   callee +3:39 new MemPath -> @MemPath.constructor
-  callee +3:79 FactCollector.pathOf -> @FactCollector.pathOf
+  callee +3:75 FactCollector.pathOf -> @FactCollector.pathOf
   local +4:11 slot: MemPath (const)
   callee +4:18 new MemPath -> @MemPath.constructor
   local +5:16 arg: Node (const)
@@ -7884,13 +7911,13 @@ function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionS
   local +6:14 callee: FunctionSig (const)
   callee +6:24 jsonRouteCallees -> @jsonRouteCallees
   callee +7:5 StringSet.add -> @StringSet.add
-  local +13:9 route: JsonCall (const)
+  local +13:9 route: i32 (const)
   callee +13:17 jsonRouteOf -> @jsonRouteOf
   callee +15:12 new BodilessStance -> @BodilessStance.constructor
   callee +15:31 statesNothing -> @statesNothing
   callee +15:48 statesNothing -> @statesNothing
   local +17:9 numbers: boolean (const)
-  callee +17:69 decodesNumbers -> @decodesNumbers
+  callee +17:65 decodesNumbers -> @decodesNumbers
   callee +25:3 StringSet.add -> @StringSet.add
   callee +26:3 handsParamsTo -> @handsParamsTo
   local +36:16 callee: FunctionSig (const)
@@ -8630,7 +8657,7 @@ function markCovers(g: FunctionFacts, d: DirtMark, mask: i32, a: string, b: stri
   pointer g: size=520 writesThrough=false captured=false passedTo=composedCovers#0 composedCovers#0 namesIn#0
   pointer d: size=72 writesThrough=false captured=false passedTo=composedCovers#1 composedCovers#1
   stackSites=0 stackLocals=0
-  local +0:9 found: WalkAnswer (let)
+  local +0:9 found: i32 (let)
   callee +1:9 tailUnder -> @tailUnder
   callee +2:15 composedCovers -> @composedCovers
   callee +3:25 underTail -> @underTail
@@ -8639,7 +8666,7 @@ function markCovers(g: FunctionFacts, d: DirtMark, mask: i32, a: string, b: stri
   callee +10:55 namesIn -> @namesIn
   callee +11:21 tailUnder -> @tailUnder
   callee +11:74 underTail -> @underTail
-function composedCovers(g: FunctionFacts, d: DirtMark, mask: i32, a: string, b: string, from: i32, below: boolean, depth: i32): WalkAnswer -> @composedCovers
+function composedCovers(g: FunctionFacts, d: DirtMark, mask: i32, a: string, b: string, from: i32, below: boolean, depth: i32): i32 -> @composedCovers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b below from mask
   calls: argMask markCovers methodKeeps nish_str_eq
@@ -8653,7 +8680,7 @@ function composedCovers(g: FunctionFacts, d: DirtMark, mask: i32, a: string, b: 
   callee +7:17 argMask -> @argMask
   local +8:14 e: DirtMark (const)
   callee +9:30 markCovers -> @markCovers
-function methodKeeps(h: FunctionFacts | null, k: i32, mask: i32, a: string, b: string, from: i32, below: boolean, depth: i32): WalkAnswer -> @methodKeeps
+function methodKeeps(h: FunctionFacts | null, k: i32, mask: i32, a: string, b: string, from: i32, below: boolean, depth: i32): i32 -> @methodKeeps
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b below from k mask
   calls: FunctionFacts.pointerParamAt aliasedOwn methodKeeps namesIn nish_panic_overflow nish_str_eq tailUnder underTail valueClean valueUnknown
@@ -8672,7 +8699,7 @@ function methodKeeps(h: FunctionFacts | null, k: i32, mask: i32, a: string, b: s
   local +16:11 t: FunctionFacts | null (const)
   local +17:11 tp: PointerParamFacts | null (const)
   callee +17:42 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +34:9 found: WalkAnswer (let)
+  local +34:9 found: i32 (let)
   callee +35:9 tailUnder -> @tailUnder
   callee +36:15 methodKeeps -> @methodKeeps
   callee +37:25 underTail -> @underTail
@@ -8686,7 +8713,7 @@ function OwnWalk.enter(this: OwnWalk, h: FunctionFacts, k: i32, a: string): bool
   pointer h: size=520 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -5:14 i: i32 (let)
-function ownWrites(f: FunctionFacts, root: string, a: string, h: FunctionFacts | null, k: i32, depth: i32, walk: OwnWalk): WalkAnswer -> @ownWrites
+function ownWrites(f: FunctionFacts, root: string, a: string, h: FunctionFacts | null, k: i32, depth: i32, walk: OwnWalk): i32 -> @ownWrites
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via OwnWalk.enter
   escaping: a k root
@@ -8700,15 +8727,15 @@ function ownWrites(f: FunctionFacts, root: string, a: string, h: FunctionFacts |
   callee +1:37 aliasedOwn -> @aliasedOwn
   callee +4:8 OwnWalk.enter -> @OwnWalk.enter
   local +7:14 path: MemPath (const)
-  callee +11:66 reachesForeignAt -> @reachesForeignAt
+  callee +11:62 reachesForeignAt -> @reachesForeignAt
   local +15:14 edge: ArgEdge (const)
-  local +23:14 edge: ArgEdge (const)
-  local +27:11 t: FunctionFacts | null (const)
-  local +28:11 tp: PointerParamFacts | null (const)
-  callee +28:42 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +35:11 found: WalkAnswer (const)
-  callee +35:19 ownWrites -> @ownWrites
-  callee +35:38 joinSteps -> @joinSteps
+  local +20:14 edge: ArgEdge (const)
+  local +24:11 t: FunctionFacts | null (const)
+  local +25:11 tp: PointerParamFacts | null (const)
+  callee +25:42 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  local +32:11 found: i32 (const)
+  callee +32:19 ownWrites -> @ownWrites
+  callee +32:38 joinSteps -> @joinSteps
 function ownEdgeWrites(f: FunctionFacts, edge: ArgEdge, deep: boolean): boolean -> @ownEdgeWrites
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ownWrites
@@ -8731,18 +8758,18 @@ function writesRooted(h: FunctionFacts | null, k: i32, depth: i32): boolean -> @
   callee +1:22 aliasedOwn -> @aliasedOwn
   local +4:14 path: MemPath (const)
   local +9:14 edge: ArgEdge (const)
-  local +17:14 edge: ArgEdge (const)
-  local +21:11 t: FunctionFacts | null (const)
-  local +22:11 tp: PointerParamFacts | null (const)
-  callee +22:42 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  callee +26:49 writesRooted -> @writesRooted
+  local +14:14 edge: ArgEdge (const)
+  local +18:11 t: FunctionFacts | null (const)
+  local +19:11 tp: PointerParamFacts | null (const)
+  callee +19:42 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  callee +23:49 writesRooted -> @writesRooted
 function keptOnly(edge: ArgEdge): boolean -> @keptOnly
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesRooted
   pointer edge: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 recv: ArgEdge | null (const)
-  callee +1:63 writesRooted -> @writesRooted
+  callee +1:59 writesRooted -> @writesRooted
 function markForeign(f: FunctionFacts, root: string, steps: string, below: boolean): boolean -> @markForeign
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markAll
@@ -9245,7 +9272,7 @@ function functionAttributes(f: FunctionFacts): string[] -> @functionAttributes [
   pointer f: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
-function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionFacts, abi: CallAbi): string[] -> @paramAttributes [exported]
+function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionFacts, abi: i32): string[] -> @paramAttributes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi name type
   calls: FunctionFacts.pointerParam StringSet.has TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 pointerTarget
@@ -9266,7 +9293,7 @@ function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionF
   callee +86:9 TypeTable.refOf -> @TypeTable.refOf
   local +93:11 uncaptured: boolean (const)
   callee +93:64 StringSet.has -> @StringSet.has
-function returnAttributes(table: TypeTable, type: i32, deref: i32, abi: CallAbi, align: i32): string[] -> @returnAttributes [exported]
+function returnAttributes(table: TypeTable, type: i32, deref: i32, abi: i32, align: i32): string[] -> @returnAttributes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi type
   calls: TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms isNarrowSigned nish_array_grow nish_str_concat nish_str_from_i32

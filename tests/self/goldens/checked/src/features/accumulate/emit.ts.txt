@@ -4287,7 +4287,11 @@ import IRBlock from "../../codegen/ir" -> struct IRBlock
 import IRFunction from "../../codegen/ir" -> struct IRFunction
 import paramValue from "../../codegen/ir" -> function @paramValue
 import Node from "../../syntax/nodes" -> struct Node
+import ACC_FUNCTION from "../../checker/program" -> const ACC_FUNCTION
+import ACC_SPLIT from "../../checker/program" -> const ACC_SPLIT
+import ACC_STEP from "../../checker/program" -> const ACC_STEP
 import FunctionSig from "../../checker/program" -> struct FunctionSig
+import ROLE_METHOD from "../../checker/program" -> const ROLE_METHOD
 const LABEL_MARK: string = "label %"
 struct RecursionLoop (class) size=80 align=8 exported
   field sig: FunctionSig index=0 offset=0
@@ -4697,7 +4701,7 @@ function emitAccumulateTail(emitter: Emitter, acc: RecursionLoop, value: Node): 
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
   callee +0:17 unwrapParens -> @unwrapParens
-  local +1:9 role: FuseRole (const)
+  local +1:9 role: i32 (const)
   callee +1:16 FusionTable.roleOf -> @FusionTable.roleOf
   local +3:11 fn: IRFunction (const)
   local +4:11 whenTrue: IRBlock (const)

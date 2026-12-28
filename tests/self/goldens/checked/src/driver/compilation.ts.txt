@@ -4401,6 +4401,7 @@ import FunctionSig from "../checker/program" -> struct FunctionSig
 import ImportBinding from "../checker/program" -> struct ImportBinding
 import ParallelCall from "../checker/program" -> struct ParallelCall
 import SpreadCopy from "../checker/program" -> struct SpreadCopy
+import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../checker/program" -> struct StructInfo
 import StructRegistry from "../checker/program" -> struct StructRegistry
 import StructTemplateInfo from "../checker/program" -> struct StructTemplateInfo
@@ -4422,6 +4423,9 @@ import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
 import grantPlace from "./manifest" -> function @grantPlace
+import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
+import MANIFEST_NOT_NISH from "./manifest" -> const MANIFEST_NOT_NISH
+import MANIFEST_OTHER_MODE from "./manifest" -> const MANIFEST_OTHER_MODE
 import manifestEngineCheck from "./manifest" -> function @manifestEngineCheck
 import manifestEngineRange from "./manifest" -> function @manifestEngineRange
 import manifestMalformedAt from "./manifest" -> function @manifestMalformedAt
@@ -4530,6 +4534,7 @@ import isFreestandingWasmBuild from "../checker/visibility" -> function @isFrees
 import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
 import dataModelRefusal from "../tools/c-import/model" -> function @dataModelRefusal
 import CheckContext from "../checker/context" -> struct CheckContext
+import NUMBER_MODE_F64 from "../checker/context" -> const NUMBER_MODE_F64
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.map from "nish/array" -> generic function map
 const SLASH: i32 = 47

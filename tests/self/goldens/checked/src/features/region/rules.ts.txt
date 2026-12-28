@@ -4305,12 +4305,23 @@ import isChildMaker from "./check" -> function @isChildMaker
 import isRegionMaker from "./check" -> function @isRegionMaker
 import regionRoleOf from "./check" -> function @regionRoleOf
 import Local from "../../checker/symbols" -> struct Local
+import STORAGE_PARAM from "../../checker/symbols" -> const STORAGE_PARAM
 import sourceLocal from "../../checker/symbols" -> function @sourceLocal
 import T_BOOL from "../../checker/types" -> const T_BOOL
 import T_CPTR from "../../checker/types" -> const T_CPTR
 import T_STRING from "../../checker/types" -> const T_STRING
 import TypeTable from "../../checker/types" -> struct TypeTable
 import isNumeric from "../../checker/types" -> function @isNumeric
+const ORIGIN_NONE: i32 = -1
+const ORIGIN_SCALAR: i32 = 0
+const ORIGIN_REGION: i32 = 1
+const ORIGIN_OUTER: i32 = 2
+const ORIGIN_UNKNOWN: i32 = 3
+const ORIGIN_ROOT: i32 = 4
+const ORIGIN_PARENT: i32 = 5
+const ORIGIN_MIXED: i32 = 6
+const ORIGIN_CHILD_ROOT: i32 = 7
+const ORIGIN_LENT: i32 = 8
 const SPAWN_PIPED_FIRST_GROWN: i32 = 2
 struct RegionFinding (class) size=24 align=8 exported
   field program: CheckedProgram index=0 offset=0
@@ -4324,17 +4335,17 @@ struct RegionWalk (class) size=160 align=8
   field fn: FunctionSig index=3 offset=24
   field fresh: StringSet index=4 offset=32
   field paramNames: string[] index=5 offset=40
-  field paramOrigins: Origin[] index=6 offset=48
+  field paramOrigins: i32[] index=6 offset=48
   field arrowNames: string[] index=7 offset=56
-  field arrowOrigins: Origin[] index=8 offset=64
+  field arrowOrigins: i32[] index=8 offset=64
   field locals: Local[] index=9 offset=72
-  field localOrigins: Origin[] index=10 offset=80
+  field localOrigins: i32[] index=10 offset=80
   field findings: RegionFinding[] index=11 offset=88
   field who: string index=12 offset=96
   field freed: string index=13 offset=104
   field sites: ChildSites | null index=14 offset=112
   field spawnArrows: FunctionSig[] index=15 offset=120
-  field arrowArgs: Origin[][] index=16 offset=128
+  field arrowArgs: i32[][] index=16 offset=128
   field indirect: boolean[] index=17 offset=136
   field programs: CheckedProgram[] index=18 offset=144
   field changed: boolean index=19 offset=152
@@ -4393,32 +4404,32 @@ struct ChildSites (class) size=64 align=8 exported
   method enter -> @ChildSites.enter
   method misplaced -> @ChildSites.misplaced
   method runs -> @ChildSites.runs
-function childOrParent(o: Origin): boolean -> @childOrParent
+function childOrParent(o: i32): boolean -> @childOrParent
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function joinOrigin(a: Origin, b: Origin): Origin -> @joinOrigin
+function joinOrigin(a: i32, b: i32): i32 -> @joinOrigin
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
   calls: childOrParent
   stackSites=0 stackLocals=0
   callee +0:10 childOrParent -> @childOrParent
   callee +0:30 childOrParent -> @childOrParent
-function mayBeOuter(o: Origin): boolean -> @mayBeOuter
+function mayBeOuter(o: i32): boolean -> @mayBeOuter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function mayBeReleased(o: Origin): boolean -> @mayBeReleased
+function mayBeReleased(o: i32): boolean -> @mayBeReleased
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function mayBeRegion(o: Origin): boolean -> @mayBeRegion
+function mayBeRegion(o: i32): boolean -> @mayBeRegion
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function mayReachRoot(o: Origin): boolean -> @mayReachRoot
+function mayReachRoot(o: i32): boolean -> @mayReachRoot
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: o
   calls: mayBeRegion
   stackSites=0 stackLocals=0
-  callee +0:69 mayBeRegion -> @mayBeRegion
-function outlivesChild(o: Origin): boolean -> @outlivesChild
+  callee +0:66 mayBeRegion -> @mayBeRegion
+function outlivesChild(o: i32): boolean -> @outlivesChild
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function RegionFinding.constructor(this: RegionFinding, program: CheckedProgram, node: Node, message: string): void -> @RegionFinding.constructor [exported constructor]
@@ -4733,7 +4744,7 @@ function collectArrowReturns(node: Node, out: Node[]): void -> @collectArrowRetu
   stackSites=0 stackLocals=0
   local +7:14 child: Node (const)
   callee +8:5 collectArrowReturns -> @collectArrowReturns
-function RegionWalk.constructor(this: RegionWalk, program: CheckedProgram, table: TypeTable, facts: FactsTable, fn: FunctionSig, fresh: StringSet, paramNames: string[], paramOrigins: Origin[], task: boolean, sites: ChildSites | null): void -> @RegionWalk.constructor [constructor]
+function RegionWalk.constructor(this: RegionWalk, program: CheckedProgram, table: TypeTable, facts: FactsTable, fn: FunctionSig, fresh: StringSet, paramNames: string[], paramOrigins: i32[], task: boolean, sites: ChildSites | null): void -> @RegionWalk.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts fn fresh paramNames paramOrigins program sites table task
   calls: insideRegion insideTask
@@ -4770,7 +4781,7 @@ function RegionWalk.report(this: RegionWalk, node: Node, message: string): void 
   stackSites=0 stackLocals=0
   local -5:16 finding: RegionFinding (const)
   callee +0:24 new RegionFinding -> @RegionFinding.constructor
-function RegionWalk.bind(this: RegionWalk, local: Local | null, origin: Origin): void -> @RegionWalk.bind [method]
+function RegionWalk.bind(this: RegionWalk, local: Local | null, origin: i32): void -> @RegionWalk.bind [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: local origin
@@ -4779,9 +4790,9 @@ function RegionWalk.bind(this: RegionWalk, local: Local | null, origin: Origin):
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -2:11 at: i32 (const)
-  local +5:11 joined: Origin (const)
+  local +5:11 joined: i32 (const)
   callee +5:20 RegionWalk.join -> @RegionWalk.join
-function RegionWalk.bindArrowParam(this: RegionWalk, name: string, origin: Origin): void -> @RegionWalk.bindArrowParam [method]
+function RegionWalk.bindArrowParam(this: RegionWalk, name: string, origin: i32): void -> @RegionWalk.bindArrowParam [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: name origin
@@ -4789,7 +4800,7 @@ function RegionWalk.bindArrowParam(this: RegionWalk, name: string, origin: Origi
   pointer this: size=160 writesThrough=true captured=false passedTo=RegionWalk.join#0
   stackSites=0 stackLocals=0
   local -2:11 at: i32 (const)
-  local +5:11 joined: Origin (const)
+  local +5:11 joined: i32 (const)
   callee +5:20 RegionWalk.join -> @RegionWalk.join
 function RegionWalk.typeOf(this: RegionWalk, node: Node): i32 -> @RegionWalk.typeOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4797,7 +4808,7 @@ function RegionWalk.typeOf(this: RegionWalk, node: Node): i32 -> @RegionWalk.typ
   pointer this: size=160 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function RegionWalk.origin(this: RegionWalk, expr: Node): Origin -> @RegionWalk.origin [method]
+function RegionWalk.origin(this: RegionWalk, expr: Node): i32 -> @RegionWalk.origin [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.identOrigin
   calls: RegionWalk.callOrigin RegionWalk.handedTo RegionWalk.identOrigin RegionWalk.join RegionWalk.lentIn RegionWalk.origin RegionWalk.typeOf isAssignmentOperator isCopied joinOrigin literalValues nish_panic_index nish_str_eq unwrapParens
@@ -4815,7 +4826,7 @@ function RegionWalk.origin(this: RegionWalk, expr: Node): Origin -> @RegionWalk.
   callee +23:26 RegionWalk.handedTo -> @RegionWalk.handedTo
   callee +28:14 RegionWalk.lentIn -> @RegionWalk.lentIn
   callee +28:26 literalValues -> @literalValues
-  local +32:11 out: Origin (let)
+  local +32:11 out: i32 (let)
   local +33:18 part: Node (const)
   callee +34:15 joinOrigin -> @joinOrigin
   callee +34:31 RegionWalk.origin -> @RegionWalk.origin
@@ -4824,16 +4835,16 @@ function RegionWalk.origin(this: RegionWalk, expr: Node): Origin -> @RegionWalk.
   callee +39:52 RegionWalk.origin -> @RegionWalk.origin
   callee +42:11 isAssignmentOperator -> @isAssignmentOperator
   callee +43:16 RegionWalk.origin -> @RegionWalk.origin
-  local +46:13 left: Origin (const)
+  local +46:13 left: i32 (const)
   callee +46:20 RegionWalk.origin -> @RegionWalk.origin
-  local +47:13 right: Origin (const)
+  local +47:13 right: i32 (const)
   callee +47:21 RegionWalk.origin -> @RegionWalk.origin
-  local +48:13 either: Origin (const)
+  local +48:13 either: i32 (const)
   callee +48:39 joinOrigin -> @joinOrigin
   callee +48:65 RegionWalk.join -> @RegionWalk.join
   callee +49:31 joinOrigin -> @joinOrigin
   callee +52:14 RegionWalk.callOrigin -> @RegionWalk.callOrigin
-function RegionWalk.identOrigin(this: RegionWalk, e: Node): Origin -> @RegionWalk.identOrigin [method]
+function RegionWalk.identOrigin(this: RegionWalk, e: Node): i32 -> @RegionWalk.identOrigin [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.join
   calls: RegionWalk.join nish_panic_index nish_str_eq sourceLocal
@@ -4843,7 +4854,7 @@ function RegionWalk.identOrigin(this: RegionWalk, e: Node): Origin -> @RegionWal
   local +0:11 local: Local | null (const)
   callee +0:19 sourceLocal -> @sourceLocal
   local +5:11 at: i32 (const)
-  local +6:9 out: Origin (let)
+  local +6:9 out: i32 (let)
   local +12:9 named: boolean (let)
   local +13:11 own: i32 (const)
   callee +15:13 RegionWalk.join -> @RegionWalk.join
@@ -4872,7 +4883,7 @@ function RegionWalk.lentIn(this: RegionWalk, handed: Node[]): boolean -> @Region
   local +1:13 a: Node (const)
   callee +1:17 unwrapParens -> @unwrapParens
   callee +2:40 RegionWalk.origin -> @RegionWalk.origin
-function RegionWalk.callOrigin(this: RegionWalk, call: Node): Origin -> @RegionWalk.callOrigin [method]
+function RegionWalk.callOrigin(this: RegionWalk, call: Node): i32 -> @RegionWalk.callOrigin [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.origin
   calls: RegionWalk.handedTo RegionWalk.joinHanded RegionWalk.origin RegionWalk.reaches RegionWalk.runsSpawnArrow RegionWalk.typeOf StringSet.has capturesOf nish_panic_index nish_str_eq regionRoleOf unwrapParens
@@ -4881,12 +4892,12 @@ function RegionWalk.callOrigin(this: RegionWalk, call: Node): Origin -> @RegionW
   stackSites=0 stackLocals=0
   local +0:11 callee: FunctionSig | null (const)
   local +4:13 args: Node[] (const)
-  local +5:13 lent: Origin (const)
+  local +5:13 lent: i32 (const)
   callee +5:38 RegionWalk.origin -> @RegionWalk.origin
   callee +10:28 regionRoleOf -> @regionRoleOf
   callee +14:28 StringSet.has -> @StringSet.has
   callee +14:74 RegionWalk.typeOf -> @RegionWalk.typeOf
-  local +20:9 out: Origin (let)
+  local +20:9 out: i32 (let)
   callee +20:34 RegionWalk.runsSpawnArrow -> @RegionWalk.runsSpawnArrow
   local +23:11 answer: i32 (const)
   callee +23:52 capturesOf -> @capturesOf
@@ -4905,7 +4916,7 @@ function RegionWalk.reaches(this: RegionWalk, arg: Node, answer: i32): boolean -
   stackSites=0 stackLocals=0
   callee +0:12 mayShareMemory -> @mayShareMemory
   callee +0:54 RegionWalk.typeOf -> @RegionWalk.typeOf
-function RegionWalk.arrowResult(this: RegionWalk, arrow: Node): Origin -> @RegionWalk.arrowResult [method]
+function RegionWalk.arrowResult(this: RegionWalk, arrow: Node): i32 -> @RegionWalk.arrowResult [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.origin
   calls: RegionWalk.join RegionWalk.origin collectArrowReturns nish_panic_index
@@ -4916,7 +4927,7 @@ function RegionWalk.arrowResult(this: RegionWalk, arrow: Node): Origin -> @Regio
   callee +2:14 RegionWalk.origin -> @RegionWalk.origin
   local +4:11 values: Node[] (const)
   callee +5:5 collectArrowReturns -> @collectArrowReturns
-  local +6:9 out: Origin (let)
+  local +6:9 out: i32 (let)
   local +7:16 value: Node (const)
   callee +8:13 RegionWalk.join -> @RegionWalk.join
   callee +8:28 RegionWalk.origin -> @RegionWalk.origin
@@ -4939,14 +4950,14 @@ function RegionWalk.noteSpawnArrows(this: RegionWalk, callee: FunctionSig, hande
   stackSites=0 stackLocals=0
   local -9:14 a: i32 (let)
   local -8:13 arrow: FunctionSig (const)
-  local -6:15 seen: Origin[] (const)
+  local -6:15 seen: i32[] (const)
   local -5:18 i: i32 (let)
-  local -2:17 handedOrigin: Origin (const)
+  local -2:17 handedOrigin: i32 (const)
   callee -2:32 RegionWalk.origin -> @RegionWalk.origin
   callee +0:23 RegionWalk.join -> @RegionWalk.join
   local +4:20 slot: CaptureSlot (const)
   callee +4:28 capturesOf -> @capturesOf
-function RegionWalk.noteWrite(this: RegionWalk, holder: Origin): void -> @RegionWalk.noteWrite [method]
+function RegionWalk.noteWrite(this: RegionWalk, holder: i32): void -> @RegionWalk.noteWrite [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: holder
@@ -4954,7 +4965,7 @@ function RegionWalk.noteWrite(this: RegionWalk, holder: Origin): void -> @Region
   pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:9 mayReachRoot -> @mayReachRoot
-function RegionWalk.noteAlias(this: RegionWalk, value: Node, o: Origin): void -> @RegionWalk.noteAlias [method]
+function RegionWalk.noteAlias(this: RegionWalk, value: Node, o: i32): void -> @RegionWalk.noteAlias [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: o
@@ -4964,18 +4975,18 @@ function RegionWalk.noteAlias(this: RegionWalk, value: Node, o: Origin): void ->
   stackSites=0 stackLocals=0
   callee -1:9 mayReachRoot -> @mayReachRoot
   callee -1:28 RegionWalk.typeOf -> @RegionWalk.typeOf
-function RegionWalk.join(this: RegionWalk, a: Origin, b: Origin): Origin -> @RegionWalk.join [method]
+function RegionWalk.join(this: RegionWalk, a: i32, b: i32): i32 -> @RegionWalk.join [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: a b
   calls: joinOrigin mayReachRoot
   pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -2:11 out: Origin (const)
+  local -2:11 out: i32 (const)
   callee -2:17 joinOrigin -> @joinOrigin
   callee -1:35 mayReachRoot -> @mayReachRoot
   callee -1:54 mayReachRoot -> @mayReachRoot
-function RegionWalk.joinHanded(this: RegionWalk, out: Origin, a: Node): Origin -> @RegionWalk.joinHanded [method]
+function RegionWalk.joinHanded(this: RegionWalk, out: i32, a: Node): i32 -> @RegionWalk.joinHanded [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.join
   escaping: out
@@ -4985,7 +4996,7 @@ function RegionWalk.joinHanded(this: RegionWalk, out: Origin, a: Node): Origin -
   stackSites=0 stackLocals=0
   callee +0:14 RegionWalk.join -> @RegionWalk.join
   callee +0:29 RegionWalk.arrowResult -> @RegionWalk.arrowResult
-  local +2:11 o: Origin (const)
+  local +2:11 o: i32 (const)
   callee +2:15 RegionWalk.origin -> @RegionWalk.origin
   callee +3:12 RegionWalk.typeOf -> @RegionWalk.typeOf
   callee +3:42 joinOrigin -> @joinOrigin
@@ -4994,7 +5005,7 @@ function RegionWalk.rootMayBeNew(this: RegionWalk): boolean -> @RegionWalk.rootM
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function RegionWalk.store(this: RegionWalk, holder: Origin, value: Origin, at: Node, what: string): void -> @RegionWalk.store [method]
+function RegionWalk.store(this: RegionWalk, holder: i32, value: i32, at: Node, what: string): void -> @RegionWalk.store [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.noteWrite
   escaping: holder value what
@@ -5025,7 +5036,7 @@ function RegionWalk.visit(this: RegionWalk, node: Node): void -> @RegionWalk.vis
   local +0:11 kind: NodeKind (const)
   local +6:13 init: Node (const)
   callee +8:9 RegionWalk.visit -> @RegionWalk.visit
-  local +9:15 origin: Origin (const)
+  local +9:15 origin: i32 (const)
   callee +9:24 RegionWalk.origin -> @RegionWalk.origin
   local +10:15 local: Local | null (const)
   callee +12:11 RegionWalk.bind -> @RegionWalk.bind
@@ -5057,7 +5068,7 @@ function RegionWalk.visitAssignment(this: RegionWalk, node: Node): void -> @Regi
   callee +4:7 RegionWalk.visit -> @RegionWalk.visit
   callee +6:9 isCopied -> @isCopied
   callee +6:30 RegionWalk.typeOf -> @RegionWalk.typeOf
-  local +10:11 stored: Origin (const)
+  local +10:11 stored: i32 (const)
   callee +10:40 RegionWalk.origin -> @RegionWalk.origin
   callee +10:61 joinOrigin -> @joinOrigin
   callee +10:87 RegionWalk.origin -> @RegionWalk.origin
@@ -5075,7 +5086,7 @@ function RegionWalk.visitLiteral(this: RegionWalk, node: Node): void -> @RegionW
   stackSites=0 stackLocals=0
   local +0:16 child: Node (const)
   local +1:13 value: Node (const)
-  local +2:13 o: Origin (const)
+  local +2:13 o: i32 (const)
   callee +2:17 RegionWalk.origin -> @RegionWalk.origin
   callee +3:7 RegionWalk.noteAlias -> @RegionWalk.noteAlias
   callee +4:32 mayBeReleased -> @mayBeReleased
@@ -5118,7 +5129,7 @@ function RegionWalk.visitCall(this: RegionWalk, node: Node): void -> @RegionWalk
   callee +28:5 RegionWalk.visitArguments -> @RegionWalk.visitArguments
   callee +29:5 RegionWalk.judgeCallee -> @RegionWalk.judgeCallee
   callee +30:5 RegionWalk.noteSpawnArrows -> @RegionWalk.noteSpawnArrows
-function RegionWalk.visitArguments(this: RegionWalk, node: Node, handed: Node[], seed: Origin): void -> @RegionWalk.visitArguments [method]
+function RegionWalk.visitArguments(this: RegionWalk, node: Node, handed: Node[], seed: i32): void -> @RegionWalk.visitArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.joinHanded
   escaping: seed
@@ -5127,7 +5138,7 @@ function RegionWalk.visitArguments(this: RegionWalk, node: Node, handed: Node[],
   pointer node: size=40 writesThrough=false captured=false
   pointer handed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 around: Origin (let)
+  local +0:9 around: i32 (let)
   local +1:16 arg: Node (const)
   local +2:13 a: Node (const)
   callee +2:17 unwrapParens -> @unwrapParens
@@ -5169,7 +5180,7 @@ function RegionWalk.visitBuiltin(this: RegionWalk, node: Node, handed: Node[]): 
   callee +23:64 growthMessage -> @growthMessage
   local +27:11 method: string (const)
   callee +27:20 arrayMethodName -> @arrayMethodName
-  local +31:11 holder: Origin (const)
+  local +31:11 holder: i32 (const)
   callee +31:20 RegionWalk.origin -> @RegionWalk.origin
   callee +34:9 RegionWalk.report -> @RegionWalk.report
   callee +36:11 lentMessage -> @lentMessage
@@ -5215,12 +5226,12 @@ function RegionWalk.judgeCallee(this: RegionWalk, node: Node, callee: FunctionSi
   local +5:11 handed: Node[] (const)
   callee +5:20 RegionWalk.handedTo -> @RegionWalk.handedTo
   local +6:11 offset: i32 (const)
-  local +7:11 origins: Origin[] (const)
+  local +7:11 origins: i32[] (const)
   local +8:9 anyOuter: boolean (let)
   local +9:16 arg: Node (const)
   local +10:13 a: Node (const)
   callee +10:17 unwrapParens -> @unwrapParens
-  local +12:13 o: Origin (const)
+  local +12:13 o: i32 (const)
   callee +12:45 RegionWalk.arrowResult -> @RegionWalk.arrowResult
   callee +12:67 RegionWalk.origin -> @RegionWalk.origin
   callee +14:30 mayBeReleased -> @mayBeReleased
@@ -5229,7 +5240,7 @@ function RegionWalk.judgeCallee(this: RegionWalk, node: Node, callee: FunctionSi
   local +17:14 i: i32 (let)
   local +18:13 pp: PointerParamFacts | null (const)
   callee +18:44 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +19:13 o: Origin (const)
+  local +19:13 o: i32 (const)
   local +23:13 arg: Node (const)
   callee +25:61 RegionWalk.typeOf -> @RegionWalk.typeOf
   callee +26:9 RegionWalk.noteWrite -> @RegionWalk.noteWrite
@@ -5252,7 +5263,7 @@ function RegionWalk.judgeCallee(this: RegionWalk, node: Node, callee: FunctionSi
   callee +71:9 RegionWalk.reportOuter -> @RegionWalk.reportOuter
   callee +73:11 handsText -> @handsText
   callee +78:7 RegionWalk.judgeTaskCallee -> @RegionWalk.judgeTaskCallee
-function RegionWalk.receiverMayBeRegion(this: RegionWalk, call: Node, callee: FunctionSig, origins: Origin[]): boolean -> @RegionWalk.receiverMayBeRegion [method]
+function RegionWalk.receiverMayBeRegion(this: RegionWalk, call: Node, callee: FunctionSig, origins: i32[]): boolean -> @RegionWalk.receiverMayBeRegion [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mayBeRegion methodReceiver
   pointer this: size=160 writesThrough=false captured=false
@@ -5262,7 +5273,7 @@ function RegionWalk.receiverMayBeRegion(this: RegionWalk, call: Node, callee: Fu
   stackSites=0 stackLocals=0
   callee +0:7 methodReceiver -> @methodReceiver
   callee +2:7 mayBeRegion -> @mayBeRegion
-function RegionWalk.judgeTaskCallee(this: RegionWalk, node: Node, f: FunctionFacts, handed: Node[], origins: Origin[], offset: i32, name: string): void -> @RegionWalk.judgeTaskCallee [method]
+function RegionWalk.judgeTaskCallee(this: RegionWalk, node: Node, f: FunctionFacts, handed: Node[], origins: i32[], offset: i32, name: string): void -> @RegionWalk.judgeTaskCallee [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RegionWalk.report
   escaping: name
@@ -5281,7 +5292,7 @@ function RegionWalk.judgeTaskCallee(this: RegionWalk, node: Node, f: FunctionFac
   callee +5:21 mayBeOuter -> @mayBeOuter
   local +9:9 kept: i32 (let)
   local +10:14 j: i32 (let)
-  local +11:13 o: Origin (const)
+  local +11:13 o: i32 (const)
   callee +12:72 mayBeRegion -> @mayBeRegion
   local +17:13 into: string (const)
   callee +17:43 textOf -> @textOf
@@ -5376,14 +5387,14 @@ function regionCallFindings(programs: CheckedProgram[], table: TypeTable, facts:
   callee -8:49 notFreshMessage -> @notFreshMessage
   local -5:9 names: string[] (const)
   local -4:9 seedNames: string[] (const)
-  local -3:9 seedOrigins: Origin[] (const)
+  local -3:9 seedOrigins: i32[] (const)
   local -2:9 entered: boolean (const)
   local +9:11 handle: i32 (const)
   local +11:11 mayBeChild: boolean (const)
   callee +11:66 ChildSites.plainHandle -> @ChildSites.plainHandle
   callee +19:5 ChildSites.enter -> @ChildSites.enter
   callee +21:3 walkFindings -> @walkFindings
-function walkFindings(out: RegionFinding[], programs: CheckedProgram[], table: TypeTable, facts: FactsTable, fn: FunctionSig, freshResults: FreshResults, seedNames: string[], seedOrigins: Origin[], task: boolean, outer: Local[], spawnArrows: FunctionSig[], sites: ChildSites | null): RegionWalk | null -> @walkFindings
+function walkFindings(out: RegionFinding[], programs: CheckedProgram[], table: TypeTable, facts: FactsTable, fn: FunctionSig, freshResults: FreshResults, seedNames: string[], seedOrigins: i32[], task: boolean, outer: Local[], spawnArrows: FunctionSig[], sites: ChildSites | null): RegionWalk | null -> @walkFindings
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: programs task
@@ -5421,7 +5432,7 @@ function walkFindings(out: RegionFinding[], programs: CheckedProgram[], table: T
   local -26:14 local: Local (const)
   callee -25:5 RegionWalk.bind -> @RegionWalk.bind
   local -23:14 arrow: FunctionSig (const)
-  local -21:11 none: Origin[] (const)
+  local -21:11 none: i32[] (const)
   local -20:14 i: i32 (let)
   callee -20:25 FunctionSig.writtenArity -> @FunctionSig.writtenArity
   callee -8:5 RegionWalk.visit -> @RegionWalk.visit
@@ -5442,7 +5453,7 @@ function taskFindings(programs: CheckedProgram[], table: TypeTable, facts: Facts
   stackSites=7 stackLocals=2
   local -17:9 out: RegionFinding[] (const)
   local -16:9 seedNames: string[] (const)
-  local -15:9 seedOrigins: Origin[] (const)
+  local -15:9 seedOrigins: i32[] (const)
   local -13:7 refused: i32 (let)
   local -12:12 i: i32 (let)
   local -11:11 type: i32 (const)
@@ -5499,10 +5510,10 @@ function taskFindings(programs: CheckedProgram[], table: TypeTable, facts: Facts
   local +98:12 a: i32 (let)
   local +99:11 arrow: FunctionSig (const)
   local +100:11 names: string[] (const)
-  local +101:11 origins: Origin[] (const)
+  local +101:11 origins: i32[] (const)
   local +102:14 i: i32 (let)
   callee +102:25 FunctionSig.writtenArity -> @FunctionSig.writtenArity
-  local +104:13 seen: Origin (const)
+  local +104:13 seen: i32 (const)
   callee +107:5 walkFindings -> @walkFindings
 function isFrameValue(table: TypeTable, type: i32): boolean -> @isFrameValue
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false

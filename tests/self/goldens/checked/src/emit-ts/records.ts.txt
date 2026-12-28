@@ -4332,6 +4332,7 @@ import patternNamesStart from "../syntax/nodes" -> function @patternNamesStart
 import patternOf from "../syntax/nodes" -> function @patternOf
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FieldInfo from "../checker/program" -> struct FieldInfo
+import STRUCT_INTERFACE from "../checker/program" -> const STRUCT_INTERFACE
 import K_ARRAY from "../checker/types" -> const K_ARRAY
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_CPTR from "../checker/types" -> const T_CPTR

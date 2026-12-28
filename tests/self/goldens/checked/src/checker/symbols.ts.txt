@@ -3,6 +3,8 @@
 entry: src/checker/symbols.ts src/support/map.ts src/syntax/nodes.ts
 import StringMap from "../support/map" -> struct StringMap
 import Node from "../syntax/nodes" -> struct Node
+const STORAGE_PARAM: i32 = 0 [exported]
+const STORAGE_LOCAL: i32 = 1 [exported]
 const NARROWED_NONE: i32 = -3 [exported]
 struct Local (class) size=64 align=8 exported
   field name: string index=0 offset=0
@@ -11,7 +13,7 @@ struct Local (class) size=64 align=8 exported
   field pathIndex: string index=3 offset=24
   field literalKey: string index=4 offset=32
   field type: i32 index=5 offset=40
-  field storage: Storage index=6 offset=44
+  field storage: i32 index=6 offset=44
   field place: i32 index=7 offset=48
   field mutable: boolean index=8 offset=52
   field fresh: boolean index=9 offset=53
@@ -44,7 +46,7 @@ struct Scope (class) size=56 align=8 exported
   method heldBy -> @Scope.heldBy
   method adopt -> @Scope.adopt
   method clearNarrowing -> @Scope.clearNarrowing
-function Local.constructor(this: Local, name: string, type: i32, mutable: boolean, storage: Storage): void -> @Local.constructor [exported constructor]
+function Local.constructor(this: Local, name: string, type: i32, mutable: boolean, storage: i32): void -> @Local.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: mutable name storage type
   pointer this: size=64 writesThrough=true captured=false

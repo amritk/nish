@@ -4355,7 +4355,10 @@ import EnumInfo from "./program" -> struct EnumInfo
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
 import CheckedProgram from "./program" -> struct CheckedProgram
+import ROLE_CONSTRUCTOR from "./program" -> const ROLE_CONSTRUCTOR
 import SpreadCopy from "./program" -> struct SpreadCopy
+import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
+import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import simdCompareMessage from "../features/simd/simd" -> function @simdCompareMessage
 import builderNewMessage from "../features/builder/check" -> function @builderNewMessage
@@ -5161,8 +5164,8 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +32:52 TypeTable.typeName -> @TypeTable.typeName
   callee +36:12 CheckContext.errorType -> @CheckContext.errorType
   callee +36:32 builderNewMessage -> @builderNewMessage
-  callee +41:41 hasMethods -> @hasMethods
-  callee +41:62 isThreadsStruct -> @isThreadsStruct
+  callee +41:37 hasMethods -> @hasMethods
+  callee +41:58 isThreadsStruct -> @isThreadsStruct
   local +42:11 name: string (const)
   callee +42:18 TypeTable.plainTypeName -> @TypeTable.plainTypeName
   callee +43:12 CheckContext.errorType -> @CheckContext.errorType

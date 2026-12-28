@@ -2077,6 +2077,10 @@ const MENU_QUIT: i32 = -1 [exported]
 const MENU_APPLY: i32 = -2 [exported]
 const FPS_CHOICE_COUNT: i32 = 5 [exported]
 const RESOLUTION_CHOICE_COUNT: i32 = 6 [exported]
+const SCREEN_TITLE: i32 = 0 [exported]
+const SCREEN_HOWTO: i32 = 1 [exported]
+const SCREEN_SETTINGS: i32 = 2 [exported]
+const SCREEN_OUTRO: i32 = 3 [exported]
 const MENU_LEVELS: i32 = 6
 const ITEM_COUNT: i32 = 5
 const ITEM_PLAY: i32 = 0
@@ -2138,6 +2142,14 @@ const TEXT: i32 = 14210288
 const MUTED: i32 = 9077936
 const SHADOW: i32 = 131594
 const BALL: i32 = 16774360
+const ACT_NONE: i32 = 0
+const ACT_UP: i32 = 1
+const ACT_DOWN: i32 = 2
+const ACT_LEFT: i32 = 3
+const ACT_RIGHT: i32 = 4
+const ACT_PICK: i32 = 5
+const ACT_BACK: i32 = 6
+const ACT_QUIT: i32 = 7
 struct BreakSettings (class) size=20 align=4 exported
   field fps: i32 index=0 offset=0
   field resolution: i32 index=1 offset=4
@@ -2174,7 +2186,7 @@ struct BreakMenu (class) size=248 align=8 exported
   field trail: RasterTrail index=23 offset=184
   field sparks: RasterParticles index=24 offset=192
   field view: View index=25 offset=200
-  field screen: MenuScreen index=26 offset=208
+  field screen: i32 index=26 offset=208
   field tick: i32 index=27 offset=212
   field selected: i32 index=28 offset=216
   field level: i32 index=29 offset=220
@@ -2353,17 +2365,17 @@ function stepBreakMenu(menu: BreakMenu, input: StepInput): i32 -> @stepBreakMenu
   callee +6:3 stepParticles -> @stepParticles
   local +8:9 tapped: boolean (const)
   callee +11:12 stepOutro -> @stepOutro
-  local +13:9 entered: MenuScreen (const)
+  local +13:9 entered: i32 (const)
   local +15:7 answer: i32 (let)
   callee +15:30 actOnTap -> @actOnTap
   local +16:14 e: TermEvent (const)
-  local +24:11 act: MenuAct (const)
-  callee +24:26 actionOf -> @actionOf
+  local +24:11 act: i32 (const)
+  callee +24:22 actionOf -> @actionOf
   local +27:11 moves: boolean (const)
-  callee +33:16 actOnTitle -> @actOnTitle
-  callee +35:16 actOnHowTo -> @actOnHowTo
-  callee +37:16 actOnSettings -> @actOnSettings
-  callee +40:3 slideHighlight -> @slideHighlight
+  callee +32:16 actOnTitle -> @actOnTitle
+  callee +34:16 actOnHowTo -> @actOnHowTo
+  callee +36:16 actOnSettings -> @actOnSettings
+  callee +39:3 slideHighlight -> @slideHighlight
 function tapBreakMenu(menu: BreakMenu, x: f64, y: f64): void -> @tapBreakMenu [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -2419,7 +2431,7 @@ function levelArrowAt(menu: BreakMenu, x: f64): i32 -> @levelArrowAt
   callee +2:72 lineScale -> @lineScale
   local +3:9 cell: f64 (const)
   local +4:9 left: f64 (const)
-function actionOf(e: TermEvent): MenuAct -> @actionOf
+function actionOf(e: TermEvent): i32 -> @actionOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer e: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2429,7 +2441,7 @@ function wrap(value: i32, by: i32, count: i32): integer<0, 15> -> @wrap
   stackSites=0 stackLocals=0
   local +0:9 last: i32 (const)
   local +9:9 next: i32 (const)
-function actOnTitle(menu: BreakMenu, act: MenuAct): i32 -> @actOnTitle
+function actOnTitle(menu: BreakMenu, act: i32): i32 -> @actOnTitle
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: pickTitle wrap
@@ -2447,12 +2459,12 @@ function pickTitle(menu: BreakMenu): i32 -> @pickTitle
   stackSites=0 stackLocals=0
   callee -2:5 startOutro -> @startOutro
   callee +6:5 snapHighlight -> @snapHighlight
-function actOnHowTo(menu: BreakMenu, act: MenuAct): i32 -> @actOnHowTo
+function actOnHowTo(menu: BreakMenu, act: i32): i32 -> @actOnHowTo
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer menu: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function actOnSettings(menu: BreakMenu, act: MenuAct): i32 -> @actOnSettings
+function actOnSettings(menu: BreakMenu, act: i32): i32 -> @actOnSettings
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: cycleSetting leaveSettings nextRow

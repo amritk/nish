@@ -4282,6 +4282,7 @@ import Node from "../syntax/nodes" -> struct Node
 import Options from "../driver/options" -> struct Options
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
+import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../checker/program" -> struct StructInfo
 import StringBuilder from "../support/strings" -> struct StringBuilder
 import isLinkTo from "../checker/structs" -> function @isLinkTo

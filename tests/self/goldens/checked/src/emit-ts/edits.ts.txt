@@ -4336,6 +4336,7 @@ import isPatternName from "../syntax/nodes" -> function @isPatternName
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import ImportBinding from "../checker/program" -> struct ImportBinding
 import Instantiation from "../checker/program" -> struct Instantiation
+import STRUCT_INTERFACE from "../checker/program" -> const STRUCT_INTERFACE
 import sourceOrder from "../checker/script" -> function @sourceOrder
 import FAILURE_SPECIFIER from "../checker/std-modules" -> const FAILURE_SPECIFIER
 import StringBuilder from "../support/strings" -> struct StringBuilder

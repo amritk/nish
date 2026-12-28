@@ -4280,6 +4280,8 @@ import Compilation from "../driver/compilation" -> struct Compilation
 import banner from "./abi" -> function @banner
 import ExternalFunction from "./abi" -> struct ExternalFunction
 import jsExportName from "./abi" -> function @jsExportName
+import POS_PARAM from "./abi" -> const POS_PARAM
+import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import structsHoldingVectors from "./abi" -> function @structsHoldingVectors
 import tsSignatureLine from "./abi" -> function @tsSignatureLine

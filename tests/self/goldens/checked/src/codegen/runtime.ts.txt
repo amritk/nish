@@ -17,6 +17,10 @@ const BUILDER_REF: string = "i8* noundef nonnull align 8 nocapture"
 const EFFECT_NONE: i32 = 0 [exported]
 const EFFECT_READ: i32 = 1 [exported]
 const EFFECT_WRITE: i32 = 2 [exported]
+const WRITES_NOTHING: i32 = 0
+const WRITES_SHARED: i32 = 1
+const WRITES_PANIC: i32 = 2
+const WRITES_ALLOC: i32 = 3
 const STR_NOCAP: string = "i8* noundef nonnull readonly align 8 nocapture"
 const NET_BUFFER: string = "%struct.nish_array* noundef nonnull align 8 nocapture"
 const AES_ARRAY: string = "%struct.nish_array* noundef nonnull align 8 nocapture"
@@ -27,7 +31,7 @@ struct RuntimeFunction (class) size=40 align=8 exported
   field effect: i32 index=3 offset=24
   field intrinsic: boolean index=4 offset=28
   field noreturn: boolean index=5 offset=29
-  field writes: Writes index=6 offset=32
+  field writes: i32 index=6 offset=32
   constructor -> @RuntimeFunction.constructor
   method sharedWrite -> @RuntimeFunction.sharedWrite
 struct RuntimeTable (class) size=16 align=8 exported
@@ -121,7 +125,7 @@ function RuntimeTable.add(this: RuntimeTable, fn: RuntimeFunction): void -> @Run
   pointer fn: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
-function RuntimeTable.addWrites(this: RuntimeTable, writes: Writes, fn: RuntimeFunction): void -> @RuntimeTable.addWrites [exported method]
+function RuntimeTable.addWrites(this: RuntimeTable, writes: i32, fn: RuntimeFunction): void -> @RuntimeTable.addWrites [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: writes

@@ -2586,12 +2586,15 @@ import drawTextShadow from "./gfx" -> function @drawTextShadow
 import fontScaleFor from "./gfx" -> function @fontScaleFor
 import viewFor from "./gfx" -> function @viewFor
 import rasterRgb from "../../std/raster" -> function @rasterRgb
+import GAME_PLAYING from "./game" -> const GAME_PLAYING
 import BreakGame from "./game" -> struct BreakGame
 import aimBreakPaddle from "./game" -> function @aimBreakPaddle
 import drawBreakGame from "./game" -> function @drawBreakGame
 import newBreakGame from "./game" -> function @newBreakGame
 import stepBreakGame from "./game" -> function @stepBreakGame
 import BreakIntro from "./intro" -> struct BreakIntro
+import INTRO_DONE from "./intro" -> const INTRO_DONE
+import INTRO_QUIT from "./intro" -> const INTRO_QUIT
 import drawBreakIntro from "./intro" -> function @drawBreakIntro
 import newBreakIntro from "./intro" -> function @newBreakIntro
 import stepBreakIntro from "./intro" -> function @stepBreakIntro
@@ -2600,6 +2603,7 @@ import BreakSettings from "./menu" -> struct BreakSettings
 import MENU_APPLY from "./menu" -> const MENU_APPLY
 import MENU_QUIT from "./menu" -> const MENU_QUIT
 import MENU_STAY from "./menu" -> const MENU_STAY
+import SCREEN_SETTINGS from "./menu" -> const SCREEN_SETTINGS
 import cycleSetting from "./menu" -> function @cycleSetting
 import drawBreakMenu from "./menu" -> function @drawBreakMenu
 import fpsChoice from "./menu" -> function @fpsChoice
@@ -2608,9 +2612,9 @@ import resolutionChoice from "./menu" -> function @resolutionChoice
 import stepBreakMenu from "./menu" -> function @stepBreakMenu
 import tapBreakMenu from "./menu" -> function @tapBreakMenu
 unsafe import 58:10 wrappingAdd from "nish:unsafe"
-unsafe call 434:13 wrappingAdd (node 1401)
-unsafe call 436:32 wrappingAdd (node 1422)
-unsafe call 443:43 wrappingAdd (node 1469)
+unsafe call 432:13 wrappingAdd (node 1411)
+unsafe call 434:32 wrappingAdd (node 1432)
+unsafe call 441:43 wrappingAdd (node 1478)
 const DIRECTOR_TOAST_STEPS: i32 = 240
 const DIRECTOR_ROW_STATS: i32 = 5
 const DIRECTOR_ROW_SOUND: i32 = 6
@@ -2619,6 +2623,9 @@ const DIRECTOR_SLOW_NS: i64 = 1500000000
 const DIRECTOR_SETTLE_NS: i64 = 2000000000
 const DIRECTOR_NEVER_SETTLED: i64 = -2000000000
 const DIRECTOR_FAST_RTT_MS: f64 = 20
+const SCENE_MENU: i32 = 0 [exported]
+const SCENE_GAME: i32 = 1 [exported]
+const SCENE_INTRO: i32 = 2 [exported]
 struct BreakDirector (class) size=136 align=8 exported
   field intro: BreakIntro index=0 offset=0
   field menu: BreakMenu index=1 offset=8
@@ -2632,7 +2639,7 @@ struct BreakDirector (class) size=136 align=8 exported
   field kept: BreakSettings index=9 offset=72
   field slowSince: i64 index=10 offset=80
   field settledAt: i64 index=11 offset=88
-  field scene: Scene index=12 offset=96
+  field scene: i32 index=12 offset=96
   field startLevel: i32 index=13 offset=100
   field games: i32 index=14 offset=104
   field openFps: i32 index=15 offset=108
@@ -2840,11 +2847,11 @@ function stepBreakDirector(d: BreakDirector, input: StepInput): boolean -> @step
   local +8:9 sound: boolean (const)
   local +9:9 toastSteps: i32 (const)
   callee +17:13 breakQuitPressed -> @breakQuitPressed
-  local +21:11 answer: IntroStep (const)
-  callee +21:31 stepBreakIntro -> @stepBreakIntro
+  local +21:11 answer: i32 (const)
+  callee +21:25 stepBreakIntro -> @stepBreakIntro
   callee +32:12 directorStepMenu -> @directorStepMenu
-  local +35:9 answer: GameStatus (const)
-  callee +35:30 stepBreakGame -> @stepBreakGame
+  local +35:9 answer: i32 (const)
+  callee +35:23 stepBreakGame -> @stepBreakGame
   callee +38:5 directorBackToMenu -> @directorBackToMenu
 function directorStepDown(lines: i32): i32 -> @directorStepDown
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

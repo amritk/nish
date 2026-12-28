@@ -4277,6 +4277,8 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import Compilation from "../driver/compilation" -> struct Compilation
+import NUMBER_MODE_F64 from "../checker/context" -> const NUMBER_MODE_F64
+import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 import checkedText from "./dump" -> function @checkedText
 import Options from "../driver/options" -> struct Options
 const USAGE: string = "usage: dump_checked [--number-mode f64] <file>"

@@ -4287,12 +4287,15 @@ import FieldInfo from "../checker/program" -> struct FieldInfo
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import Instantiation from "../checker/program" -> struct Instantiation
+import JSON_NONE from "../checker/program" -> const JSON_NONE
 import SpreadCopy from "../checker/program" -> struct SpreadCopy
+import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../checker/program" -> struct StructInfo
 import jsonClasses from "../features/json/typed" -> function @jsonClasses
 import jsonRootsOf from "../features/json/typed" -> function @jsonRootsOf
 import computeLayout from "../checker/structs" -> function @computeLayout
 import Local from "../checker/symbols" -> struct Local
+import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import isFloat from "../checker/types" -> function @isFloat
 import TypeTable from "../checker/types" -> struct TypeTable
 import BuildMode from "../checker/visibility" -> struct BuildMode
