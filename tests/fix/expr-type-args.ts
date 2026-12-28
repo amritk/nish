@@ -11,6 +11,6 @@ export const test = (): i32 => {
   const s = identity<string>("s")
   const n: i32 = q.x
   const a = identity<i32>(7)
-  const b = identity<number>(n)
+  const b = identity<i32>(n)
   return a + b + s.length
 }
