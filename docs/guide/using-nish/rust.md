@@ -114,11 +114,15 @@ used for each build. To change a flag, run the command again. A few flags are
 refused beside `--emit-cargo` because the build script chooses them, such as
 `--target`, which comes from cargo.
 
-**cargo runs the compiler again when a file the library is built from
-changes**: the Nish modules, the C files and headers, each `package.json` and
-`nish-capabilities.lock.json` it read, and the `libraries` that are in one of
-your `libraryDirs`. An error in the Nish code fails the build and is in cargo's output. The
-script runs the `nish` on the `PATH`; set `NISH` to use another one.
+**cargo runs the compiler again when a file it was told about changes**: the
+Nish modules, the C files, their headers and the prebuilt files you list, each
+`package.json` and `nish-capabilities.lock.json` it read, and the `libraries`
+it found in your `libraryDirs`. It does not see a system library, a
+`pkg-config` package or a file you add later: for those, run `cargo clean`
+first.
+
+An error in the Nish code fails the build and is in cargo's output. The script
+runs the `nish` on the `PATH`; set `NISH` to use another one.
 
 If you do not use cargo, ask for the Rust file yourself, together with the C
 header it goes with: `--emit-header spool.h --emit-rust spool.rs`. With

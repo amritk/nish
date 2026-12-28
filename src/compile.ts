@@ -92,7 +92,6 @@ import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateRust } from "./interop/rust"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
-import { isStdModule } from "./checker/std-modules"
 import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
 import {
   LINK_ENTRY,
@@ -133,7 +132,7 @@ import {
   updateNotice,
 } from "./driver/upgrade"
 import { isObjectFile, isStaticLibrary, pkgConfigFlags } from "./driver/link-inputs"
-import { WATCH_SUPERVISOR_SOURCE, watchState } from "./driver/watch"
+import { WATCH_SUPERVISOR_SOURCE, watchedModules, watchState } from "./driver/watch"
 import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
   anyCallsSqlite,
@@ -1436,16 +1435,18 @@ const commandMain = (): number => {
   // stood in for, so the checks below and the program are read as its build
   // reads them. Nothing is written under a name set here.
   if (emitCargo.length > 0 && !runMode) {
-    let refused = productFlag
-    if (refused.length === 0 && opts.target.length > 0) {
+    let refused = ""
+    if (productFlag.length > 0) {
+      refused = productFlag
+    } else if (opts.target.length > 0) {
       refused = "--target"
-    } else if (refused.length === 0 && json) {
+    } else if (json) {
       refused = "--json"
-    } else if (refused.length === 0 && fix) {
+    } else if (fix) {
       refused = "--fix"
-    } else if (refused.length === 0 && capabilitiesLine) {
+    } else if (capabilitiesLine) {
       refused = "--capabilities"
-    } else if (refused.length === 0 && opts.updateCapabilityLock) {
+    } else if (opts.updateCapabilityLock) {
       refused = "--update-capability-lock"
     }
     if (refused.length > 0) {
@@ -2195,11 +2196,12 @@ const commandMain = (): number => {
         arenaRange
       )
     }
+    const darwin = linkPlace(opts.target, profile, true, false).darwin
     directives = cargoDirectives(
       linkedFiles(compilation, links, isCheckout(pkg)),
       links,
-      linkPlace(opts.target, profile, true, false).darwin,
-      anyReadsTrustStore(emitted)
+      darwin,
+      darwin && anyReadsTrustStore(emitted)
     )
     for (const directive of directives) {
       if (directive.indexOf("\n") >= 0 || directive.indexOf("\r") >= 0) {
@@ -2385,8 +2387,7 @@ const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32
  */
 const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean): string[] => {
   const root = compilation.libraryRoot()
-  const units = compilation.modules.filter((unit) => checkout || !isStdModule(root, unit.name, unit.path))
-  const out = units.map((unit): string => unit.path)
+  const out = watchedModules(compilation, checkout)
   const compiler = `${root}/package.json`
   if (readFileSync(compiler).isOk()) {
     out.push(compiler)
@@ -4579,7 +4580,8 @@ const cDeclared = (compilation: Compilation, fns: ExternalFunction[]): ExternalF
  * reads the same signatures the IR was emitted from, and the one whole-program
  * fixpoint they share is run once, by the caller, rather than once per
  * generator: the caller needs the list first, to ask whether it can be
- * described at all. `directives` are the lines the Rust bindings end in. Only called when at least one sidecar was asked for.
+ * described at all. `directives` are the lines the Rust bindings end in. Only
+ * called when at least one sidecar was asked for.
  *
  * The `wrote` lines go to stderr, as stage0's do, because a single-module
  * compile that named no output has the IR itself on stdout. Each sidecar's

@@ -7,7 +7,7 @@
 import { Compilation } from "../driver/compilation"
 import { LinkSet } from "../driver/run-cache"
 import { hexDigitLower, StringBuilder } from "../support/strings"
-import { banner, pushAll } from "./abi"
+import { banner, isIdentByteOf, pushAll } from "./abi"
 
 /** What starts a directive's line in the bindings, before cargo's own `cargo:`. */
 const DIRECTIVE: string = "// cargo:"
@@ -42,16 +42,10 @@ export const cargoName = (stem: string): string => {
   let i = 0
   while (i < stem.length) {
     const c = stem.charCodeAt(i)
-    const digit = c >= 48 && c <= 57
-    const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-    if (digit && i === 0) {
+    if (i === 0 && c >= 48 && c <= 57) {
       out.add("_")
     }
-    if (digit || letter) {
-      out.addChar(c)
-    } else {
-      out.add("_")
-    }
+    out.addChar(isIdentByteOf(c) ? c : 95)
     i = i + 1
   }
   return out.toText()
@@ -157,14 +151,11 @@ export const cargoDirectives = (
     out,
     links.frameworks.map((framework): string => `${DIRECTIVE}rustc-link-lib=framework=${framework}`)
   )
-  if (darwin && trustStore) {
+  if (trustStore) {
     out.push(`${DIRECTIVE}rustc-link-lib=framework=Security`)
     out.push(`${DIRECTIVE}rustc-link-lib=framework=CoreFoundation`)
   }
-  let cxx = false
-  for (const source of links.sources) {
-    cxx = cxx || source.path.endsWith(".cpp") || source.path.endsWith(".cc")
-  }
+  const cxx = links.sources.some((source) => source.path.endsWith(".cpp") || source.path.endsWith(".cc"))
   if (cxx) {
     out.push(`${DIRECTIVE}rustc-link-lib=${darwin ? "c++" : "stdc++"}`)
   }

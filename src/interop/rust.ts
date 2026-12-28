@@ -50,6 +50,8 @@ import {
   headerEnums,
   headerHandles,
   headerLayouts,
+  isIdentByteOf,
+  methodClass,
   ownName,
   paramCTypes,
   POS_RETURN,
@@ -60,6 +62,7 @@ import {
   typedView,
   cEnumName,
   withoutBreaks,
+  writesElements,
 } from "./abi"
 import { handleFreeSymbol } from "../features/handles/handles"
 import { K_ARRAY, K_RESULT, K_STRUCT, T_STRING, T_VOID, TypeTable } from "../checker/types"
@@ -68,13 +71,6 @@ import { StringMap, StringSet } from "../support/map"
 import { splitByte } from "../support/strings"
 
 const CHAR_SPACE: i32 = 32
-const CHAR_ZERO: i32 = 48
-const CHAR_NINE: i32 = 57
-const CHAR_UPPER_A: i32 = 65
-const CHAR_UPPER_Z: i32 = 90
-const CHAR_UNDERSCORE: i32 = 95
-const CHAR_LOWER_A: i32 = 97
-const CHAR_LOWER_Z: i32 = 122
 
 /** Every word Rust keeps for itself, in any edition, but the ones that are names elsewhere. */
 const RUST_KEYWORDS: string =
@@ -143,11 +139,7 @@ const isRustIdentifier = (name: string): boolean => {
   let i = 0
   while (i < name.length) {
     const c = name.charCodeAt(i)
-    const letter =
-      (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) ||
-      (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z) ||
-      c === CHAR_UNDERSCORE
-    if (!letter && (i === 0 || c < CHAR_ZERO || c > CHAR_NINE)) {
+    if (!isIdentByteOf(c) || (i === 0 && c >= 48 && c <= 57)) {
       return false
     }
     i = i + 1
@@ -502,23 +494,8 @@ const resultOut = (file: RustFile, t: i32, c: string, nish: string, life: string
 
 /** The wrapper type a method belongs to; a static function, a constructor and the rest have none. */
 const rustReceiver = (file: RustFile, fn: ExternalFunction): RustType | null => {
-  const { owner, paramNames, decl } = fn.sig
-  if (owner === null || decl.kind === NodeKind.Constructor) {
-    return null
-  }
-  return paramNames.length > 0 && paramNames[0] === "this" ? file.typeOf(owner.symbol) : null
-}
-
-/**
- * Whether the function may change the elements a slice was copied from. The C
- * header's `const` does not follow a write made once `| null` is ruled out.
- */
-const writesElements = (table: TypeTable, t: i32, c: string): boolean => {
-  const bare = table.stripNull(t)
-  if (table.kindOf(bare) !== K_ARRAY || table.isReadonlyArray(bare)) {
-    return false
-  }
-  return table.isNullable(t) || !c.startsWith("const ")
+  const owner = methodClass(fn.sig)
+  return owner === null ? null : file.typeOf(owner.symbol)
 }
 
 /** Adds a line for each parameter whose range the function checks when it is called. */
@@ -747,6 +724,7 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
   }
   const seen = new StringMap()
   const variants: string[] = []
+  const members: string[] = []
   const aliases: string[] = []
   const arms: string[] = []
   let i = 0
@@ -759,7 +737,8 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
     } else {
       seen.set(value, variants.length)
       variants.push(member)
-      arms.push(value)
+      members.push(`        ${member} = ${value},`)
+      arms.push(`                ${value} => ${name}::${member},`)
     }
     i = i + 1
   }
@@ -769,11 +748,7 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
   lines.push("    #[repr(i32)]")
   lines.push("    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]")
   lines.push(`    pub enum ${name} {`)
-  i = 0
-  while (i < variants.length && i < arms.length) {
-    lines.push(`        ${variants[i]} = ${arms[i]},`)
-    i = i + 1
-  }
+  pushAll(lines, members)
   lines.push("    }")
   if (aliases.length > 0) {
     lines.push("")
@@ -785,11 +760,7 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
   lines.push(`    impl glue::Member for ${name} {`)
   lines.push("        fn from_c(value: i32) -> Self {")
   lines.push("            match value {")
-  i = 0
-  while (i < variants.length && i < arms.length) {
-    lines.push(`                ${arms[i]} => ${name}::${variants[i]},`)
-    i = i + 1
-  }
+  pushAll(lines, arms)
   lines.push(`                _ => panic!("${name} has no member {value}"),`)
   lines.push("            }")
   lines.push("        }")
@@ -843,24 +814,22 @@ const resultLines = (file: RustFile, use: ResultUse, name: string, word: boolean
 /** A `declare class`: C's own struct, held to the size and offsets the build laid out. */
 const layoutLines = (file: RustFile, info: StructInfo, name: string): string[] => {
   const fields: string[] = []
+  const offsets: string[] = []
   const names = fieldNames(info)
   let i = 0
   while (i < info.fields.length && i < names.length) {
     const field = info.fields[i]
     const cName = names[i]
     const element = file.ffiField(field.type, cLayoutFieldType(file.table, field))
+    offsets.push(
+      `        const _: () = assert!(::core::mem::offset_of!(${name}, ${cName}) == ${field.offset});`
+    )
     fields.push(`${cName}: ${field.cLength >= 0 ? `[${element}; ${field.cLength}]` : element}`)
     i = i + 1
   }
   const lines = structLines(name, fields)
   lines.push(`        const _: () = assert!(::core::mem::size_of::<${name}>() == ${info.size});`)
-  i = 0
-  while (i < info.fields.length && i < names.length) {
-    lines.push(
-      `        const _: () = assert!(::core::mem::offset_of!(${name}, ${names[i]}) == ${info.fields[i].offset});`
-    )
-    i = i + 1
-  }
+  pushAll(lines, offsets)
   return lines
 }
 
@@ -1128,6 +1097,10 @@ const RUNTIME_FUNCTIONS: string = `            pub fn nish_init(threads: i32, ab
             pub fn nish_alloc_array(elem_size: u64, len: u64) -> *mut nish_array;
             pub fn nish_alloc_struct(size: u64) -> *mut ::core::ffi::c_void;`
 
+/** The comment in the place of a function the safe part has no wrapper for. */
+const unwrappedLine = (table: TypeTable, fn: ExternalFunction, why: string): string =>
+  tsSignatureLine(table, fn.sig, "        // ", `: ${why}`)
+
 /**
  * The whole file `--emit-rust` writes, over the header `--emit-header` writes.
  * `directives` ends it: the lines a cargo build script prints (`cargoDirectives`).
@@ -1156,40 +1129,24 @@ export const generateRust = (
   }
   for (const fn of fns) {
     if (fn.sig.name === "main") {
-      free.push(tsSignatureLine(table, fn.sig, "        // ", ": not declared; a Rust host owns `main`."))
+      free.push(unwrappedLine(table, fn, "not declared; a Rust host owns `main`."))
       continue
     }
     if (cPrototype(table, fn).length === 0) {
-      free.push(
-        tsSignatureLine(table, fn.sig, "        // ", ": not declared; C cannot spell one of its types.")
-      )
+      free.push(unwrappedLine(table, fn, "not declared; C cannot spell one of its types."))
       continue
     }
     const ffiName = functions.pick(functionName(fn))
     pushAll(externs, externLine(file, fn, ffiName))
     if (fn.sig.decl.kind === NodeKind.Constructor) {
-      free.push(
-        tsSignatureLine(
-          table,
-          fn.sig,
-          "        // ",
-          `: only \`ffi::${ffiName}\`; it fills memory the caller has.`
-        )
-      )
+      free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; it fills memory the caller has.`))
       continue
     }
     const receiver = rustReceiver(file, fn)
     const name = receiver === null ? ffiName : receiver.names.pick(rustMethodName(fn))
     const lines = rustWrapper(file, fn, name, ffiName)
     if (lines.length === 0) {
-      free.push(
-        tsSignatureLine(
-          table,
-          fn.sig,
-          "        // ",
-          `: only \`ffi::${ffiName}\`; no safe form for one of its types.`
-        )
-      )
+      free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; no safe form for one of its types.`))
     } else {
       pushAll(receiver === null ? free : receiver.methods, lines)
     }

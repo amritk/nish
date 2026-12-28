@@ -309,6 +309,19 @@ const hidesVector = (table: TypeTable, t: i32, vectored: StringSet): boolean => 
   return table.kindOf(at) !== K_STRUCT && holdsVector(table, at, vectored)
 }
 
+/**
+ * Whether the function may change the elements of its array parameter of type
+ * `t`, `c` in the C header. That `const` does not follow a write made once
+ * `| null` is ruled out.
+ */
+export const writesElements = (table: TypeTable, t: i32, c: string): boolean => {
+  const bare = table.stripNull(t)
+  if (table.kindOf(bare) !== K_ARRAY || table.isReadonlyArray(bare)) {
+    return false
+  }
+  return table.isNullable(t) || !c.startsWith("const ")
+}
+
 const writtenArrayParams = (table: TypeTable, sig: FunctionSig, facts: FunctionFacts | null): StringSet => {
   const written = new StringSet()
   if (facts === null) {
@@ -1051,6 +1064,22 @@ export const ownName = (sourceName: string): string => {
   const dot = sourceName.indexOf(".")
   return dot < 0 ? sourceName : sourceName.substring(dot + 1)
 }
+
+/** The class `sig` is a method of, or `null`: a static method and a constructor are not. */
+export const methodClass = (sig: FunctionSig): StructInfo | null => {
+  const { owner, paramNames, decl } = sig
+  if (owner === null || decl.kind === NodeKind.Constructor) {
+    return null
+  }
+  return paramNames.length > 0 && paramNames[0] === "this" ? owner : null
+}
+
+export const isAsciiLetter = (c: i32): boolean =>
+  (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) || (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z)
+
+/** A byte any identifier of C, C++ and Rust may hold after its first. */
+export const isIdentByteOf = (c: i32): boolean =>
+  isAsciiLetter(c) || (c >= CHAR_ZERO && c <= CHAR_NINE) || c === CHAR_UNDERSCORE
 
 /**
  * Every `Result` type mentioned inside `t`, itself included, innermost first.
