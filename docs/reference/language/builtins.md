@@ -819,7 +819,7 @@ truthiness test, a template hole and `console.log` of a whole vector or a
 mask are refused with the usual operand-type diagnostics
 (`reject_simd_operators`); the lane-wise forms are the functions of the next
 section. `===`, `!==`, `<` and the rest, and the `===` inside an array's
-`indexOf`, are
+`indexOf` or `includes`, are
 `` `===` does not compare `nish:simd` vectors or masks (got i32x4): compare lane by lane with `eq`, `lt` and the rest, which answer a mask, and ask it `all` or `any` ``
 (NL2581, `reject_simd_compare`): a lane-wise compare answers a mask, not a
 boolean, and under Node a vector is a typed array whose `===` is identity. A
@@ -4094,11 +4094,11 @@ What each member takes and answers is on the globals page ([`Array`](../builtins
 These are all of them; any other name is refused
 ([Readonly arrays](#readonly-arrays)):
 
-- on an array: `length`, `push`, `pop`, `indexOf`, `join`, `set`, `fill`,
-  `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`,
-  `reduce`, `slice`;
+- on an array: `length`, `push`, `pop`, `indexOf`, `includes`, `join`, `set`,
+  `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
+  `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -4122,10 +4122,44 @@ element, such as `if (a.length > 0)`, the check is proven away
 
 **`a.indexOf(v)`** compares as `===` does: strings by content, classes,
 interfaces and arrays by identity, floats with `fcmp oeq`, so a `NaN` element
-is never found.
+is never found. In a `(string | null)[]` two `null`s are equal, and a `null`
+equals no string.
 
 - *Lowering:* a scan in the emitted code.
 - *Tests:* `arr_pop_index`; `reject_arr_index_of_type`.
+
+**`a.includes(v)`** answers whether an element is `v`, comparing as `indexOf`
+does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
+`0` are one value). It takes one argument: JavaScript's second, the index to
+start from, is refused
+(`` `includes` takes what to look for and no index to start from: … ``,
+NL2955).
+
+An array of an interface no class implements holds its records inline,
+so after `ps.push(p)` the element is a copy, and `ps.includes(p)` is `false`
+where Node answers `true`, as `ps.indexOf(p)` is `-1`. An array of a class, or
+of an interface a class implements, holds the object itself. Each instantiation
+of a generic interface counts on its own: where a class implements `Box<i32>`
+only, a `Box<string>[]` holds copies.
+
+*Lowering:* the scan `indexOf` emits, answering an `i1`. A float element
+matches on `fcmp oeq`, or on `fcmp uno` of both it and `v`. No allocation.
+
+*Warning:* a search in a loop is NL9033 when the array is a local or a
+parameter, searched under its own name and declared outside the innermost
+loop, and a `Set` could key on the element (`perf_includes_loop`). A loop
+that reads elements by index, searches the array or pushes to it is
+reported. Not every other search is: not one of a module's `const`, of a
+field (`this.items`), or of an array the innermost loop also walks with
+`for...of`, passes to a function or copies (`slice`). Only what the loop does
+under the array's own name counts: where it changes the array another way,
+the `Set` would miss that, so keep the search.
+
+*Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_nullable`,
+`arr_includes_callback`, `arr_includes_fnref`, `arr_includes_lend`,
+`arr_includes_scope`;
+`reject_arr_includes_from`, `reject_arr_includes_type`,
+`reject_arr_includes_arity`, `reject_arr_includes_simd`.
 
 **`a.join(sep)`** is for **`string[]` only**
 (`` `join` requires string[], got i32[] ``, `reject_arr_join_elem`). Element
@@ -4209,6 +4243,13 @@ is required. See [`reduce`](#reduce).
 `reject_arr_reduce_right`, `reject_arr_find_last`,
 `reject_arr_find_last_index`): write the loop that counts down.
 
+**`concat`, `flat` and `flatMap`** are refused, because each would build a new
+array: `` `concat` would build a new array out of two on every call … `` is
+NL2956 (`reject_arr_concat`), and `` `flat` would build a new array out of
+nested ones … `` is NL2954 (`reject_arr_flat`, `reject_arr_flat_map`). Push each
+element in a loop: onto `a.slice()` to keep `a` as it is, or onto `a` itself to
+grow it.
+
 **`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
 `slice out of range: [start, end) of length len` and exits 1. It
@@ -4284,6 +4325,21 @@ not ASCII (NL8001, under "Portability warnings").
   `reject_str_index_of_type`, `reject_str_index_of_arity`,
   `reject_str_index_of_from_type`.
 
+**`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
+includes `""`. The answer is no offset, so whole non-ASCII literals (`"café".includes("é")`)
+answer as in Node. It compares bytes where Node compares UTF-16 units, so where
+a string holds other bytes here than Node's text has, or part of a character,
+the answer may differ from Node's.
+
+It takes one argument: JavaScript's second, the offset to start from, is
+refused under NL2955, whose message gives the test to write,
+`s.indexOf(sub, from) >= 0`, where `from` counts bytes.
+
+- *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
+  `icmp sge i64 …, 0`. No allocation.
+- *Tests:* `str_includes`; `reject_str_includes_from`,
+  `reject_str_includes_type`, `reject_str_includes_arity`.
+
 **`s.startsWith(sub)`, `s.endsWith(sub)`** compare bytes.
 
 - *Lowering:* `nish_str_at`.
@@ -4327,8 +4383,8 @@ until the release that ships it (the rolling freeze).
   `reject_str_from_bytes_arity`, `reject_str_from_bytes_arena`,
   `reject_deny_panics_from_bytes`.
 
-A numeric literal argument to `push`, `indexOf` or `fill` takes the element
-type ([Numeric literals](types.md#numeric-literals)).
+A numeric literal argument to `push`, `indexOf`, `includes` or `fill` takes the
+element type ([Numeric literals](types.md#numeric-literals)).
 
 ### Sorting with a comparator
 
@@ -4520,8 +4576,9 @@ read:
   name, or one the enclosing function was handed (`reject_arr_find_inline_named`,
   `_inline_forwarded`, `reject_arr_find_forwarded_import`). Write
   `(p) => isFirst(p)` for `isFirst`;
-- a store to an element of a `P[]`, and any method of one but `indexOf` and
-  those whose callback rule already keeps it `readonly`, such as `some`
+- a store to an element of a `P[]`, and any method of one but `indexOf`,
+  `includes` and those whose callback rule already keeps it `readonly`, such as
+  `some`
   (`_inline_store`, `_inline_alias`, `_inline_nested`, `_inline_push`,
   `_inline_pop`, `_inline_sort`);
 - a call of a function value or of a closure, which may have captured the array
@@ -4743,7 +4800,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `process.argv` is read-only under a rule of its own rather than this type:
 `` `process.argv` is read-only ``.
 
-There are no other array or string methods (`shift`, `concat`,
+There are no other array or string methods (`shift`, `unshift`,
 `toUpperCase`, `charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare

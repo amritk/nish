@@ -3185,7 +3185,14 @@ export const realtimeBenchSections = async () => {
       const panic = () => {
         throw new Error("the scene panicked")
       }
-      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic } })
+      // The scene declares its meshes in `setup`; the culls never read what a page would hold of them.
+      let meshes = 0
+      const page = {
+        nishPageGfxMeshNew: () => ++meshes,
+        nishPageGfxMeshVertices: () => 1,
+        nishPageGfxMeshIndices: () => 1,
+      }
+      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic }, "nish/page/gfx": page })
       exports.setup()
       return exports
     }

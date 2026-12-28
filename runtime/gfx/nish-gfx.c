@@ -2864,6 +2864,224 @@ int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
   return 0;
 }
 
+/* ---- the meshes -------------------------------------------------------- */
+
+/* nish/gfx/mesh hands its meshes to nishPageGfxMeshNew and the two that fill
+ * one, on a lend like the images': outside it they answer 0. A mesh is filled
+ * front to back and draws once every element it declared has come, after
+ * which no write reaches it. */
+void *nishgfx_meshes_bind(NishGfxDevice *dev);
+void nishgfx_meshes_unbind(void *lend);
+int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);
+void nishgfx_meshes_write_instances(const float *data, size_t count, size_t floats);
+void nishgfx_pass_draw_mesh(NishGfxPass *p, int32_t mesh, int32_t last, uint32_t first, uint32_t instances);
+int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags);
+int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n);
+int32_t nishPageGfxMeshIndices(int32_t mesh, uint32_t to, const int32_t *data, uint32_t at, uint32_t n);
+
+/* std/gfx/mesh.ts's GFX_MAX_MESHES, MESH_FLOATS, MESH_INDEX_WORDS,
+ * MESH_LARGEST_INDEX and MESH_WINDOW. */
+#define MESHES_MAX 1024
+#define MESH_FLOATS_MAX 33554432u
+#define MESH_WORDS_MAX 16777216u
+#define MESH_INDEX_MAX 65535u
+#define MESH_WINDOW_MAX 65536u
+/* The bytes of a buffer meshes share. A mesh larger than one has a buffer of
+ * its own. */
+#define MESH_VERTEX_BUFFER 4194304u
+#define MESH_INDEX_BUFFER 1048576u
+/* std/gfx/mesh.ts's GFX_MAX_INSTANCE_FLOATS: what one frame's draws read. */
+#define MESH_INSTANCE_FLOATS_MAX 65536u
+
+/* Where one half of a mesh lies: its reference to the buffer, and the byte it
+ * starts at there. */
+typedef struct NishGfxMeshPart {
+  WGPUBuffer buffer;
+  uint32_t offset;
+} NishGfxMeshPart;
+
+typedef struct NishGfxMesh {
+  NishGfxMeshPart vertex, index;
+  uint32_t floats, indices;           /* what it declared */
+  uint32_t sent_floats, sent_indices; /* what has come */
+  uint32_t largest;                   /* the largest index that has come */
+} NishGfxMesh;
+
+/* The buffer the next small mesh goes into, and how much of it is taken. */
+typedef struct NishGfxMeshShelf {
+  WGPUBuffer buffer;
+  uint32_t used;
+  const uint32_t size;
+  const WGPUBufferUsage usage;
+} NishGfxMeshShelf;
+
+static NishGfxDevice *mesh_device = NULL;
+static NishGfxMesh meshes[MESHES_MAX];
+static int32_t mesh_count = 0;
+static uint32_t mesh_floats = 0, mesh_words = 0;
+static NishGfxMeshShelf mesh_vertices = {NULL, 0, MESH_VERTEX_BUFFER, WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst};
+static NishGfxMeshShelf mesh_indices = {NULL, 0, MESH_INDEX_BUFFER, WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst};
+/* The frame's instances. The first write makes the buffer: the runner's own,
+ * before the first frame, when the program's setup declared a mesh, and else
+ * the first frame's that writes any. A program with no mesh has none. */
+static WGPUBuffer mesh_instances = NULL;
+/* A window's indices at the GPU's 16 bits. */
+static uint16_t mesh_packed[MESH_WINDOW_MAX];
+
+static WGPUBuffer mesh_buffer(WGPUBufferUsage usage, uint32_t size) {
+  WGPUBufferDescriptor desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+  desc.size = size;
+  desc.usage = usage;
+  WGPUBuffer buffer = wgpuDeviceCreateBuffer(mesh_device->device, &desc);
+  created(mesh_device, NISHGFX_CREATED_BUFFERS, buffer);
+  return buffer;
+}
+
+/* Finds `size` bytes, a multiple of 4, for one half of a mesh. */
+static int mesh_place(NishGfxMeshShelf *shelf, uint32_t size, NishGfxMeshPart *part) {
+  if (size > shelf->size) {
+    part->buffer = mesh_buffer(shelf->usage, size);
+    part->offset = 0;
+    return part->buffer != NULL;
+  }
+  if (shelf->buffer == NULL || size > shelf->size - shelf->used) {
+    WGPUBuffer next = mesh_buffer(shelf->usage, shelf->size);
+    if (next == NULL) return 0;
+    if (shelf->buffer != NULL) wgpuBufferRelease(shelf->buffer);
+    shelf->buffer = next;
+    shelf->used = 0;
+  }
+  wgpuBufferAddRef(shelf->buffer);
+  part->buffer = shelf->buffer;
+  part->offset = shelf->used;
+  shelf->used += size;
+  return 1;
+}
+
+static void mesh_shelf_clear(NishGfxMeshShelf *shelf) {
+  if (shelf->buffer != NULL) wgpuBufferRelease(shelf->buffer);
+  shelf->buffer = NULL;
+  shelf->used = 0;
+}
+
+/* The lend is the token its handle class closes, as nishgfx_images_bind's is. */
+void *nishgfx_meshes_bind(NishGfxDevice *dev) {
+  if (dev == NULL || mesh_device != NULL) return NULL;
+  mesh_device = dev;
+  return (void *)&mesh_device;
+}
+
+void nishgfx_meshes_unbind(void *lend) {
+  if (lend != (void *)&mesh_device) return;
+  for (int32_t i = 0; i < mesh_count; i++) {
+    wgpuBufferRelease(meshes[i].vertex.buffer);
+    wgpuBufferRelease(meshes[i].index.buffer);
+  }
+  memset(meshes, 0, (size_t)mesh_count * sizeof *meshes);
+  mesh_shelf_clear(&mesh_vertices);
+  mesh_shelf_clear(&mesh_indices);
+  if (mesh_instances != NULL) wgpuBufferRelease(mesh_instances);
+  mesh_instances = NULL;
+  mesh_count = 0;
+  mesh_floats = 0;
+  mesh_words = 0;
+  mesh_device = NULL;
+}
+
+int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
+  if (mesh_device == NULL || flags != 0 || mesh_count >= MESHES_MAX || floats == 0 || indices == 0) return 0;
+  if (floats > MESH_FLOATS_MAX - mesh_floats) return 0;
+  /* Two indices a word; a last odd one takes a whole word. */
+  uint32_t words = indices / 2 + indices % 2;
+  if (words > MESH_WORDS_MAX - mesh_words) return 0;
+  NishGfxMesh *m = &meshes[mesh_count];
+  if (!mesh_place(&mesh_vertices, floats * 4, &m->vertex)) return 0;
+  if (!mesh_place(&mesh_indices, words * 4, &m->index)) {
+    wgpuBufferRelease(m->vertex.buffer);
+    memset(m, 0, sizeof *m);
+    return 0;
+  }
+  m->floats = floats;
+  m->indices = indices;
+  mesh_floats += floats;
+  mesh_words += words;
+  return ++mesh_count;
+}
+
+/* The mesh `mesh` names, or NULL. With no device lent there are none. */
+static NishGfxMesh *mesh_named(int32_t mesh) {
+  return mesh >= 0 && mesh < mesh_count ? &meshes[mesh] : NULL;
+}
+
+/* The mesh a window of `n` elements at `data` goes to, or NULL. */
+static NishGfxMesh *mesh_written(int32_t mesh, const void *data, uint32_t n) {
+  return data == NULL || n == 0 || n > MESH_WINDOW_MAX ? NULL : mesh_named(mesh);
+}
+
+int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n) {
+  NishGfxMesh *m = mesh_written(mesh, data, n);
+  if (m == NULL) return 0;
+  if (to != m->sent_floats || n > m->floats - to) return 0;
+  wgpuQueueWriteBuffer(mesh_device->queue, m->vertex.buffer, (uint64_t)m->vertex.offset + (uint64_t)to * 4, data + at,
+                       (size_t)n * 4);
+  m->sent_floats += n;
+  return 1;
+}
+
+/* A write to a buffer is a multiple of 4 bytes, so only a mesh's last window
+ * may be odd: a 0 follows it. */
+int32_t nishPageGfxMeshIndices(int32_t mesh, uint32_t to, const int32_t *data, uint32_t at, uint32_t n) {
+  NishGfxMesh *m = mesh_written(mesh, data, n);
+  if (m == NULL) return 0;
+  if (to != m->sent_indices || n > m->indices - to) return 0;
+  if (n % 2 != 0 && n != m->indices - to) return 0;
+  uint32_t largest = m->largest;
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t index = (uint32_t)data[at + i];
+    if (index > MESH_INDEX_MAX) return 0;
+    if (index > largest) largest = index;
+    mesh_packed[i] = (uint16_t)index;
+  }
+  if (n % 2 != 0) mesh_packed[n] = 0; /* n is at most MESH_WINDOW_MAX - 1 */
+  wgpuQueueWriteBuffer(mesh_device->queue, m->index.buffer, (uint64_t)m->index.offset + (uint64_t)to * 2, mesh_packed,
+                       (size_t)(n + n % 2) * 2);
+  m->largest = largest;
+  m->sent_indices += n;
+  return 1;
+}
+
+/* 1 when all of `mesh` has come and its largest index lies inside its
+ * vertices at `stride` bytes each. */
+int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride) {
+  const NishGfxMesh *m = mesh_named(mesh);
+  if (m == NULL || stride == 0 || m->sent_floats != m->floats || m->sent_indices != m->indices) return 0;
+  return ((uint64_t)m->largest + 1) * stride <= (uint64_t)m->floats * 4;
+}
+
+void nishgfx_meshes_write_instances(const float *data, size_t count, size_t floats) {
+  if (mesh_device == NULL || data == NULL || floats == 0 || floats > count || floats > MESH_INSTANCE_FLOATS_MAX) return;
+  if (mesh_instances == NULL)
+    mesh_instances = mesh_buffer(WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst, MESH_INSTANCE_FLOATS_MAX * 4);
+  if (mesh_instances != NULL) wgpuQueueWriteBuffer(mesh_device->queue, mesh_instances, 0, data, floats * 4);
+}
+
+/* Draws a mesh nishgfx_meshes_drawable answered 1 for, with the instances
+ * written last. `last` is the mesh the pass drew before it, or -1, and
+ * whatever that one set stays set. */
+void nishgfx_pass_draw_mesh(NishGfxPass *p, int32_t mesh, int32_t last, uint32_t first, uint32_t instances) {
+  const NishGfxMesh *m = mesh_named(mesh);
+  if (p == NULL || m == NULL) return;
+  const NishGfxMesh *was = mesh_named(last);
+  /* A shader that reads no instance floats writes none, and has no slot 1. */
+  if (was == NULL && mesh_instances != NULL)
+    wgpuRenderPassEncoderSetVertexBuffer(p->pass, 1, mesh_instances, 0, WGPU_WHOLE_SIZE);
+  if (m != was)
+    wgpuRenderPassEncoderSetVertexBuffer(p->pass, 0, m->vertex.buffer, m->vertex.offset, (uint64_t)m->floats * 4);
+  if (was == NULL || was->index.buffer != m->index.buffer)
+    wgpuRenderPassEncoderSetIndexBuffer(p->pass, m->index.buffer, WGPUIndexFormat_Uint16, 0, WGPU_WHOLE_SIZE);
+  wgpuRenderPassEncoderDrawIndexed(p->pass, m->indices, instances, m->index.offset / 2, 0, first);
+}
+
 /* Rumbles the gamepad in `slot` of the window polled last for `ms`
  * milliseconds, its low and high frequency motors at 0 to 65535; 0 for both,
  * or 0 ms, stops it. Answers -1 for a slot outside 0 to NISHGFX_PADS - 1 or a

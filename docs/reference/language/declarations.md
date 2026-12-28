@@ -591,7 +591,7 @@ and to a host function's buffer window
 storage is never lent. A lending to a function of the same module holds
 only while that function keeps the parameter in place: it may index it,
 read `.length` (never assign it or `++` it), loop over it with `for of`,
-call a method that reads it (`at`, `indexOf`, `slice`, `map`, …), call
+call a method that reads it (`at`, `indexOf`, `includes`, `slice`, `map`, …), call
 `fill`, `sort`, `reverse` or `copyWithin` as a statement, copy it with
 `String.fromBytes`, and lend it on to another such parameter or a buffer
 window. Anything else (binding it under another name, returning it,
@@ -3615,10 +3615,10 @@ const serveOne = async (fd: i32): Promise<void> => {
   so using it as a condition, under `!` or as an operand of `&&` or `||` is
   `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
   answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
-  (NL2954, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  (NL2957, `reject_async_outcome_condition`, `reject_async_outcome_not`,
   `reject_async_outcome_and`).
 - **`WaitOutcome` comes from `nish:async`.** The library module that declares
-  it, `nish/async`, is not written in an import (NL2955, `reject_async_std_spelling`).
+  it, `nish/async`, is not written in an import (NL2958, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -4364,7 +4364,7 @@ rules keep the program's meaning the same either way:
 A `spawn`'s destination is a `const` local bound to a literal array or
 `new Array(...)` in the same function, used only by index, `.length`, a
 `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
-`join`, `set` or `fill` — never an argument, a task's argument, a stored
+`includes`, `join`, `set` or `fill` — never an argument, a task's argument, a stored
 value or a returned one, and never through `slice` or a method that takes
 a callback — so nothing else can reach it. Anything else is
 `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
@@ -5906,7 +5906,8 @@ export const main = (): i32 => {
   few one at a time, in Nish: the loop tests prove every lane in range, so
   there is no runtime kernel and no `memcmp` call to reach.
 - **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
-  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  one argument (`tests/cases/reject_bytes_index_of_from`), and so does its
+  `includes`; a search from an
   offset is `indexOfByte(b, byte, from, to)`.
 - **They are variable-time.** A mismatch returns at its block, so how long a
   call takes says where the first difference is. Compare a secret with
@@ -6536,7 +6537,9 @@ at compile time, so `puts("hello")` has no check and no site. So is a local
 the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
 < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
 the branch it fails, so `if (s.indexOf("\u0000") >= 0) { return … }` before
-the call leaves no check (`tests/link/ffi_nul_guarded`). Every other string
+the call leaves no check (`tests/link/ffi_nul_guarded`).
+`s.includes("\u0000")` proves it where it is false
+(`tests/link/ffi_nul_includes`). Every other string
 is checked with one scan of the bytes C is about to read anyway.
 
 **`string | null` passes `NULL` for `null`**, and checks only a string.
@@ -8301,22 +8304,28 @@ the TypeScript reading calls the same functions.
 `std/` module imports `nish/gfx/page`, a host module with no file whose
 text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
 supplies it: its functions are wasm imports from module `nish/page/gfx`,
-beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has six:
 `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
-shows a frame's pixels,
+shows a frame's pixels;
 `nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
-makes an image, and
+makes an image and
 `nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
-writes a rectangle of one of its layers (WP113 S1). A module imports only the
-ones it calls. The first and the last are
-buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
+writes a rectangle of one of its layers (WP113 S1);
+`nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32`
+declares a mesh and answers its number plus 1, and
+`nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32` and
+`nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32`
+send the next of its floats and of its indices (WP114 S1). A module imports only the
+ones it calls. Those that take an array are
+buffer windows as below, so `gfxPresentPixels`, `gfxImageWrite` and `gfxMesh` lend the caller's array
 to the page as any window is lent: a copy with two memories, the array itself
 with `--memories 1`. In a build no page instantiates, a native one or
 `--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
 linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+defines all six. A call to one is no `ffi` call: it only takes the caller's pixels for
 the GPU, so `--deny ffi` and `--deterministic` let a program that presents
-a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
+a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`).
+A program outside `std/`
 that imports it is refused (NL3064,
 `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
 `tests/link/reject_page_module_user`).

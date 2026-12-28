@@ -2518,6 +2518,10 @@ const conditionFacts = (walk: BoundsWalk, state: State, cond: Node): ConditionFa
     return factsFrom(inner.whenFalse, inner.whenTrue)
   }
   if (expr.kind === NodeKind.Call) {
+    const searched = nulSearchOf(walk.ctx, expr, "includes")
+    if (searched !== null) {
+      return factsFrom([], [new Fact(FACT_EXCLUDES, searched, null, 0)])
+    }
     // A callee's exit facts by the value it returned (#2223): the `true`
     // returns' meet where the call is true, the `false` ones' where not.
     const exit = exitOfCall(walk, expr)
@@ -2579,7 +2583,7 @@ const conditionFacts = (walk: BoundsWalk, state: State, cond: Node): ConditionFa
  * operand and `bound` the right one; anything else proves nothing.
  */
 const nulFreeFacts = (walk: BoundsWalk, search: Node, bound: Node): Fact[] => {
-  const s = nulSearchOf(walk.ctx, search)
+  const s = nulSearchOf(walk.ctx, search, "indexOf")
   if (s === null || literalValue(bound) !== 0) {
     return []
   }
@@ -3673,13 +3677,14 @@ const isCharCodeAt = (ctx: CheckContext, call: Node): boolean => {
 }
 
 /**
- * The local `s` of `s.indexOf("\u0000")`, the search for a NUL code unit, or
- * null: its answer is below 0 exactly when a string `s` holds no NUL, so C
- * reads all of it (`nulFreeFacts`). The receiver must type as `string` at
+ * The local `s` of `s.indexOf("\u0000")` or `s.includes("\u0000")`, whichever
+ * `method` names, the search for a NUL code unit, or null: the one is below 0
+ * and the other false exactly when a string `s` holds no NUL, so C reads all
+ * of it (`nulFreeFacts`). The receiver must type as `string` at
  * the search itself, so a class's own `indexOf` on a `string | C` local that
  * is later narrowed to `string` proves nothing.
  */
-const nulSearchOf = (ctx: CheckContext, expr: Node): Local | null => {
+const nulSearchOf = (ctx: CheckContext, expr: Node, method: string): Local | null => {
   const call = unwrapBoundsParens(expr)
   if (call.kind !== NodeKind.Call || call.children[1].children.length !== 1) {
     return null
@@ -3688,7 +3693,7 @@ const nulSearchOf = (ctx: CheckContext, expr: Node): Local | null => {
   const needle = unwrapBoundsParens(call.children[1].children[0])
   if (
     callee.kind !== NodeKind.Member ||
-    callee.text !== "indexOf" ||
+    callee.text !== method ||
     needle.kind !== NodeKind.String ||
     needle.text !== String.fromCharCode(0)
   ) {

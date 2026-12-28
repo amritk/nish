@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1156
+export const RULE_COUNT: i32 = 1160
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -295,6 +295,8 @@ const diagnosticRules = (): string[] => [
   "NL2619",
   "` is a `Secret` parameter, which its caller owns and wipes: wiped here, the caller would go on reading zeros and wipe it again. Leave the wipe to the caller, which knows when it is done",
   "NL2548",
+  "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`",
+  "NL2956",
   " and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`",
   "NL2368",
   "`, and a call to a declared C function that takes a `u8[]` is not lowered yet: the declaration is checked, and the call waits for the release that passes the bytes and checks the count",
@@ -508,7 +510,7 @@ const diagnosticRules = (): string[] => [
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
   "NL2540",
   "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`",
-  "NL2954",
+  "NL2957",
   "` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name",
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
@@ -891,6 +893,8 @@ const diagnosticRules = (): string[] => [
   "NL2787",
   "` takes a callback C calls with its own arguments, which have no receiver: name a top-level function",
   "NL2879",
+  "` would build a new array out of nested ones, and no array method of Nish does: push each element, `",
+  "NL2954",
   "`case` label must be an integer literal or a module constant (LLVM's `switch` table holds constants)",
   "NL2123",
   "A nested destructuring pattern is not supported; bind the inner value to a name and destructure that",
@@ -1363,6 +1367,8 @@ const diagnosticRules = (): string[] => [
   "NL2341",
   "` takes its signature from the arrow; drop the annotation on `",
   "NL2273",
+  "`includes` takes what to look for and no index to start from: ",
+  "NL2955",
   "A bound of `integer<Lo, Hi>` must be an integer literal, got `",
   "NL2379",
   "may answer only a number, a `boolean`, an `enum` or a `Region`",
@@ -1997,7 +2003,7 @@ const diagnosticRules = (): string[] => [
   "` must return a value of type ",
   "NL2093",
   "`: import `WaitOutcome` from `",
-  "NL2955",
+  "NL2958",
   "`bigint` type is forbidden in ",
   "NL1017",
   "`in` operator is forbidden in ",
@@ -2333,6 +2339,8 @@ const performanceRules = (): string[] => [
   "NL9025",
   "` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it",
   "NL9027",
+  "` from its first element on every pass of this loop: build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`",
+  "NL9033",
   "`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing",
   "NL9023",
   "` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? ",

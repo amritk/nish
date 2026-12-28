@@ -1,5 +1,5 @@
 // `nish/async` is where the compiler keeps `WaitOutcome`, not a module a
-// program imports: the message names the spelling to write (NL2955).
+// program imports: the message names the spelling to write (NL2958).
 import { WaitOutcome } from "nish/async"
 
 const isReady = (outcome: WaitOutcome): boolean => outcome === WaitOutcome.Ready

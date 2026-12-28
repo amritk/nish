@@ -4376,7 +4376,7 @@ const ITERATOR_STORED: string = " cannot be stored: an iterator is not a value i
 const ITERATOR_ARGUMENT: string = " cannot be passed as an argument: an iterator is not a value in this version, so pass the `Map` or `Set` itself and walk it in the callee with a `for...of`"
 const ITERATOR_RETURNED: string = " cannot be returned: an iterator is not a value in this version, so return the `Map` or `Set` itself and walk it with a `for...of` where it is used"
 const ITERATOR_ELSEWHERE: string = " can only be the iterable of a `for...of`, which walks the entries in insertion order: an iterator is not a value in this version"
-const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, startsWith, endsWith"
+const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith"
 const CHAR_CODE_TOP: i32 = 255
 function isValueReceiver(ctx: CheckContext, receiver: Node, scope: Scope): boolean -> @isValueReceiver [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4613,35 +4613,35 @@ function checkMethodCall(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @c
   pointer expr: size=40 writesThrough=true captured=true passedTo=isWrapCall#1 checkWrapCall#1 isFailureQuery#1 checkFailureQuery#1 checkStringMethod#1 checkResultMethod#1 checkArrayMethod#1 CheckContext.errorType#1 checkDynArm#1 checkDynCall#1 toStringFix#1 isWalkIterable#2 checkWalkIterable#1 checkCollectionForEach#1 checkMapGet#1 checkGenericCall#1 checkReferenceCall#1 checkMethodArguments#1 recordRegionCall#1 recordUpdateFusion#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 refuseParameterMember#6 checkWrapCall#2 checkFailureQuery#3 checkStringMethod#4 checkResultMethod#5 checkArrayMethod#5 checkDynArm#5 checkDynCall#5 checkWalkIterable#5 checkCollectionForEach#5 checkMapGet#4 checkGenericCall#3 checkExpression#2 checkReferenceCall#4 checkMethodArguments#5
   stackSites=1 stackLocals=1
-  local -146:9 access: Node (const)
-  local -145:9 receiverExpr: Node (const)
-  local -144:9 receiver: i32 (const)
-  callee -144:20 linkReceiver -> @linkReceiver
-  callee -144:60 checkExpression -> @checkExpression
-  local -140:9 args: Node (const)
-  callee -139:7 refuseSecretMember -> @refuseSecretMember
-  callee -136:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee -134:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -132:46 TypeTable.typeName -> @TypeTable.typeName
-  callee -132:81 nullableHint -> @nullableHint
-  callee -128:7 refuseParameterMember -> @refuseParameterMember
-  callee -125:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee -124:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -124:33 unionMemberMessage -> @unionMemberMessage
-  callee -121:7 isWrapCall -> @isWrapCall
-  callee -120:12 checkWrapCall -> @checkWrapCall
-  callee -118:7 isFailureQuery -> @isFailureQuery
-  callee -117:12 checkFailureQuery -> @checkFailureQuery
-  callee -114:12 checkStringMethod -> @checkStringMethod
-  callee -112:7 TypeTable.isResult -> @TypeTable.isResult
-  callee -111:12 checkResultMethod -> @checkResultMethod
-  callee -109:7 TypeTable.isArray -> @TypeTable.isArray
-  callee -107:38 TypeTable.isVector -> @TypeTable.isVector
-  callee -107:57 TypeTable.refOf -> @TypeTable.refOf
+  local -149:9 access: Node (const)
+  local -148:9 receiverExpr: Node (const)
+  local -147:9 receiver: i32 (const)
+  callee -147:20 linkReceiver -> @linkReceiver
+  callee -147:60 checkExpression -> @checkExpression
+  local -143:9 args: Node (const)
+  callee -142:7 refuseSecretMember -> @refuseSecretMember
+  callee -139:7 TypeTable.isNullable -> @TypeTable.isNullable
+  callee -137:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -135:46 TypeTable.typeName -> @TypeTable.typeName
+  callee -135:81 nullableHint -> @nullableHint
+  callee -131:7 refuseParameterMember -> @refuseParameterMember
+  callee -128:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee -127:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -127:33 unionMemberMessage -> @unionMemberMessage
+  callee -124:7 isWrapCall -> @isWrapCall
+  callee -123:12 checkWrapCall -> @checkWrapCall
+  callee -121:7 isFailureQuery -> @isFailureQuery
+  callee -120:12 checkFailureQuery -> @checkFailureQuery
+  callee -117:12 checkStringMethod -> @checkStringMethod
+  callee -115:7 TypeTable.isResult -> @TypeTable.isResult
+  callee -114:12 checkResultMethod -> @checkResultMethod
+  callee -112:7 TypeTable.isArray -> @TypeTable.isArray
+  callee -108:7 TypeTable.isVector -> @TypeTable.isVector
+  callee -108:26 TypeTable.refOf -> @TypeTable.refOf
   callee -106:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
   callee -104:9 simdCompareMessage -> @simdCompareMessage
-  callee -104:39 TypeTable.typeName -> @TypeTable.typeName
-  callee -104:58 TypeTable.refOf -> @TypeTable.refOf
+  callee -104:41 TypeTable.typeName -> @TypeTable.typeName
+  callee -104:60 TypeTable.refOf -> @TypeTable.refOf
   callee -100:12 checkArrayMethod -> @checkArrayMethod
   callee -98:7 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee -97:12 CheckContext.errorType -> @CheckContext.errorType
@@ -5380,11 +5380,19 @@ function builtinAnswerTop(program: CheckedProgram, table: TypeTable, call: Node)
   callee +6:52 TypeTable.baseOf -> @TypeTable.baseOf
   local +9:9 isMath: boolean (const)
   callee +10:19 bitCountTop -> @bitCountTop
+function refuseIncludesFrom(ctx: CheckContext, from: Node, instead: string): i32 -> @refuseIncludesFrom [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.errorType
+  calls: CheckContext.errorType nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer from: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
+  stackSites=0 stackLocals=0
+  callee +0:3 CheckContext.errorType -> @CheckContext.errorType
 function checkStringMethod(ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 -> @checkStringMethod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
-  calls: CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType checkBuiltinArity checkIndexArgument checkStringArgument nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkIndexArgument#0 CheckContext.numberType#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkStringArgument#0 checkIndexArgument#0 CheckContext.numberType#0 checkBuiltinArity#0 checkStringArgument#0 CheckContext.errorAtProperty#0
+  calls: CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType checkBuiltinArity checkIndexArgument checkStringArgument nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 refuseIncludesFrom
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkIndexArgument#0 CheckContext.numberType#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkStringArgument#0 checkIndexArgument#0 CheckContext.numberType#0 refuseIncludesFrom#0 checkBuiltinArity#0 checkStringArgument#0 CheckContext.errorAtProperty#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkBuiltinArity#1
   pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3 checkBuiltinArity#3
@@ -5405,6 +5413,7 @@ function checkStringMethod(ctx: CheckContext, call: Node, access: Node, args: No
   callee +32:5 checkStringArgument -> @checkStringArgument
   callee +34:7 checkIndexArgument -> @checkIndexArgument
   callee +36:12 CheckContext.numberType -> @CheckContext.numberType
-  callee +39:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +40:7 checkStringArgument -> @checkStringArgument
-  callee +44:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +39:12 refuseIncludesFrom -> @refuseIncludesFrom
+  callee +46:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +47:7 checkStringArgument -> @checkStringArgument
+  callee +51:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty

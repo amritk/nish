@@ -63,7 +63,7 @@ stdout, nothing on stderr, every field 1-based with `endLine`/`endColumn`
 exclusive:
 
 ```json
-{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":23,"severity":"error","code":"NL2249","message":"Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice)"}
+{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":22,"severity":"error","code":"NL2249","message":"Unknown method `shift` on i32[] (supported: push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice)"}
 ```
 
 - **Key on `code`, never on `message`.** A code is a promise: `NL2249` means
@@ -208,7 +208,10 @@ rejects. This table is the highest-value part of the page.
 | `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2953) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
-| `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
+| `xs.shift()`, `.splice` | `` Unknown method `shift` on i32[] (supported: push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
+| `xs.concat(ys)` | `` `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }` `` | that loop; to grow `xs` itself, push onto `xs` |
+| `rows.flat()`, `xs.flatMap(f)` | `` `flat` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }` `` | the push loop into an array you declare |
+| `xs.includes(x, from)`, `s.includes(sub, from)` | `` `includes` takes what to look for and no index to start from: … `` | on a string `s.indexOf(sub, from) >= 0`; on an array a loop that starts at `from` |
 | `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2950) | `xs.reduce(f, 0)` |
 | `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2945) | a `for` loop that pushes, or `join` |
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2946) | `for (let i = xs.length - 1; i >= 0; i--)` |
@@ -259,6 +262,7 @@ rejects. This table is the highest-value part of the page.
 | `const seen = new Set<i32>()` (or a `Map`) inside a loop, dropped at the end of the pass | it compiles, with `NL9025`: `` `seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass `` | create it once above the loop and call `seen.clear()` at the start of each pass |
 | `const c = xs.slice()` inside a loop that changes neither `c` nor `xs` | it compiles, with `NL9026`: `` `c` copies all of `xs` on every pass of this loop `` | read `xs` where it stands, or copy it once above the loop |
 | `xs.sort(cmp)` inside a loop | it compiles, with `NL9027`: `` `xs.sort` sorts all of `xs` again on every pass of this loop `` | sort once after the loop, or insert each element where a binary search puts it |
+| `xs.includes(x)` in a loop that only reads `xs` by index or pushes to it, where `xs` is a local or parameter declared outside the loop and a `Set` can key on its elements | it compiles, with `NL9033`: `` `xs.includes` searches `xs` from its first element on every pass of this loop `` | build a `Set` once before the loop and ask `has`, with an `add` beside each `push`; keep the search if the loop also changes the array through another name or a function |
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
 | `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
 | `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
@@ -491,7 +495,7 @@ wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
 that itself has a `T[]` context, a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
-context, and `push` / `indexOf` through a receiver that is a **plain name**.
+context, and `push` / `indexOf` / `includes` through a receiver that is a **plain name**.
 
 Everything else leaves the literal at the default, however obvious the intent.
 The three that catch you out: an **object-literal property**, a `Result`
@@ -1219,7 +1223,7 @@ export const main = (): i32 => pick("a");
   arrow inside a function that reads nothing of it is lifted to a top-level
   function and is a reference; one that reads `const` locals or parameters is a
   closure that carries them, except where the table above refuses it (NL2731).
-  `===` or `indexOf` where both sides may hold one arrow is refused (NL2875),
+  `===`, `indexOf` or `includes` where both sides may hold one arrow is refused (NL2875),
   since JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
@@ -1440,7 +1444,7 @@ export const main = (): i32 => {
   open a scope or call a parallel function. An answer's destination is a fresh
   `const` array that is only indexed, walked with `for...of`, measured with
   `.length`, given as a destination or used through `push`, `pop`, `indexOf`,
-  `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
+  `includes`, `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
   method that takes a callback (NL2394).
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
   (NL2852).
@@ -1536,7 +1540,7 @@ export const main = (): i32 => {
   `toU64(buf.length)` of the buffer itself.
 - **A `string` argument is lent** for the call: C may not keep or write it. One
   holding a NUL byte panics (`ffi-nul`): pass a literal with no NUL, or rule it
-  out with `indexOf("\u0000")`. **A `string` result is copied** and never
+  out with `includes("\u0000")` or `indexOf("\u0000")`. **A `string` result is copied** and never
   freed. Declare it `string | null` with `??`, since a `NULL` would panic; one
   the caller must `free` is `CPtr | null`.
 - **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
@@ -2420,7 +2424,7 @@ reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `NaN`: no digits give `0`).
 
 **Arrays.** `a.length` (read-only), `a.push(v)`, `a.pop()` (panics when empty),
-`a.indexOf(v)`, `a.join(sep)` (**`string[]` only**), `a.slice(start, end)`;
+`a.indexOf(v)`, `a.includes(v)` (finds a `NaN`), `a.join(sep)` (**`string[]` only**), `a.slice(start, end)`;
 with a callback of the element, and the index if it names two parameters:
 `a.map(f)` `a.filter(f)` `a.some(f)` `a.every(f)` `a.findIndex(f)`
 `a.forEach(f)`, and `a.find(f)`, whose `T | undefined` is read as `m.get(k)`'s
@@ -2435,7 +2439,7 @@ are refused. There is no view type: a window is `(buf, offset, length)`.
 **Strings.** `s.length` (**bytes**), `s.charCodeAt(i)` (the byte,
 bounds-checked), `s.substring(start[, end])` (**clamps**),
 `s.slice(start[, end])` (**panics** unless `0 <= start <= end <= s.length`;
-faster), `s.indexOf(sub[, from])`, `s.startsWith(sub)`, `s.endsWith(sub)`,
+faster), `s.indexOf(sub[, from])`, `s.includes(sub)`, `s.startsWith(sub)`, `s.endsWith(sub)`,
 `String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
 allocation, panics out of range; never build text with a `fromCharCode` per
 byte). Every offset is a **byte** offset, so a cut can split a character. The
@@ -2962,6 +2966,70 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
+- [`nish/fsm`](../std/fsm.ts): `fsmBuild(rules, initial, allowUnreachable)` checks a state machine's rules; `machine.step(state, event)` is a `Result`; `FsmTrace`, `toMermaid`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/state-machines.md)
+
+**A state machine**: copy this, then change the enums and every line that names
+a member of them. The rules and the machine cannot be module constants, so a function builds them.
+The state is your own variable or field: the machine does not hold it. A rule
+has no condition: test it first and send a different event (`Retry` or
+`GiveUp`). Leave `default` out of the effect `switch`, so that a new effect does
+not compile until it has a `case`.
+
+<!-- nish:ok -->
+```ts
+import { FsmBuildError, FsmRule, Machine, fsmBuild } from "nish/fsm";
+
+enum State { Idle, Sending, Done, Failed }
+enum Event { Start, Sent, Retry, GiveUp }
+enum Effect { None, Send, Report }
+
+const uploadMachine = (): Result<Machine<State, Event, Effect>, FsmBuildError> => {
+  const rules: FsmRule<State, Event, Effect>[] = [
+    { from: State.Idle, event: Event.Start, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.Sent, to: State.Done, effect: Effect.None },
+    { from: State.Sending, event: Event.Retry, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.GiveUp, to: State.Failed, effect: Effect.Report },
+  ];
+  return fsmBuild(rules, State.Idle, false); // false: refuse an unreachable state
+};
+
+const run = (effect: Effect): void => {
+  switch (effect) {
+    case Effect.None: break;
+    case Effect.Send: console.log("sending"); break;
+    case Effect.Report: console.error("the upload failed"); break;
+  }
+};
+
+class Upload {
+  private readonly machine: Machine<State, Event, Effect>;
+  private state: State;
+
+  constructor(machine: Machine<State, Event, Effect>) {
+    this.machine = machine;
+    this.state = machine.initial;
+  }
+
+  handle(event: Event): boolean {
+    const move = this.machine.step(this.state, event);
+    if (!move.ok) {
+      return false; // no rule for this event in this state
+    }
+    this.state = this.machine.next(move.value);
+    run(this.machine.effect(move.value));
+    return true;
+  }
+}
+
+export const main = (): i32 => {
+  const built = uploadMachine();
+  if (!built.ok) {
+    return 1;
+  }
+  const upload = new Upload(built.value);
+  return upload.handle(Event.Start) && upload.handle(Event.Sent) ? 0 : 2;
+};
+```
 
 ### Proving it cannot panic
 
