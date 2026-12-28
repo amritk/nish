@@ -2113,6 +2113,11 @@ export const WASM_TWO_MEMORY_PAGE_OVERHEAD = 1024
  * and `--export-all` keeps it in every module that links runtime-wasm.c. Built
  * from the same IR, main's runtime-wasm.c gives the old digests and this one the
  * new.
+ *
+ * WP97 S10 moved the `.d.ts` digest of label.ts: the comment at the top of a `.d.ts`
+ * that names a string says a string argument is encoded into the module, where it
+ * said an export that takes one is left out. Its loader and both `.wasm` files are
+ * unchanged.
  */
 export const WASM_PLAIN_DIGESTS = [
   {
@@ -2140,7 +2145,7 @@ export const WASM_PLAIN_DIGESTS = [
     // WP50 stage 4: new with the string bridge, so its bytes have no earlier build to match;
     // its .d.ts carries the string header, which a program with no string in a signature does not.
     src: "examples/label.ts",
-    dts: "2908a99c7f6fbfdb2f974459751e1ef424fc31651f3d90905199af43572f7458",
+    dts: "0d7d61d7c50b9d8b3a7cbe5f154bd12795465b7d5cf23ba8968c4df103936cb2",
     loader: "8c8c983e487e7fce8d39053ce902bf0ad83851e4263f5f177de7438bb25c755b",
     wasm: "710e1b0fed61c43f871b560c16e177a5f151273c35190f49ed20df0d07f12d64",
     host: "ef8d59319dfcc282e9db6017e616dc07c6c65c913f388d00bdc9e0fe83a0b65f",

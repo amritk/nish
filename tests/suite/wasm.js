@@ -2481,8 +2481,8 @@ export const wasiLinksSections = async () => {
             { arena: true, crosses: true },
           ],
           // It carries neither a standard module's exports nor an export whose signature it
-          // skips (a string argument, an array with no typed array, a class, a callback, a nullable
-          // type), so neither links a helper
+          // skips (an array with no typed array, one of strings included, a class, a callback, a
+          // nullable type), so neither links a helper
           // (`library` has the arena because `base64Encode` allocates in it).
           [
             "library",
@@ -2494,7 +2494,7 @@ export const wasiLinksSections = async () => {
           ],
           [
             "skipped",
-            "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n",
+            'export const same = (n: i32): i32 => n\nexport const len = (s: string[]): i32 => s.length\nexport const up = (s: string | null): string => (s === null ? "" : s)\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string[]): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n',
             ["same", "5"],
             "[5,5]",
             { arena: false, crosses: false },
@@ -2530,7 +2530,7 @@ export const wasiLinksSections = async () => {
           // The loader counts the range of an export it does not carry (`len`).
           [
             "unlisted",
-            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string, n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
+            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string[], n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
             ["put", "3"],
             "[3,3]",
             { arena: true, crosses: true },

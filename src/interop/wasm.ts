@@ -733,14 +733,15 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   while (i < sig.paramTypes.length) {
     const view = views[i]
     const param = sig.paramNames[i]
+    const given = params[i]
     if (sig.paramTypes[i] === T_STRING) {
-      body.push(`const ${param}$ = stringIn(${params[i]}, "${name}: argument ${i + 1} (${param})");`)
+      body.push(`const ${param}$ = stringIn(${given}, "${name}: argument ${i + 1} (${param})");`)
       args.push(`${param}$`)
     } else if (view === null) {
       args.push(wasmOperand(table, sig, params, i, guard))
     } else {
       body.push(
-        `const ${param}$ = arrayIn(${params[i]}, ${view.ctor}, ${view.elemSize}, "${name}: argument ${i + 1} (${param})");`
+        `const ${param}$ = arrayIn(${given}, ${view.ctor}, ${view.elemSize}, "${name}: argument ${i + 1} (${param})");`
       )
       args.push(`${param}$`)
     }
