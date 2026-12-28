@@ -4363,8 +4363,10 @@ and follows that Node's version.
   methods. A program that neither calls one nor imports the module links none of
   it.
 - *Tests:* `tests/link/str_case`; `reject_str_case_arity`,
-  `reject_str_case_locale`; the `case mapping` checks of `tests/run.js`, which
-  compare every scalar value and every context of the sigma with Node.
+  `reject_str_case_locale`, `reject_str_case_locale_upper`; the `case mapping`
+  checks of `tests/run.js`, which compare with Node every scalar value, a
+  capital sigma with each of them beside it, and a capital sigma between up to
+  two characters on either side from a list of each kind.
 
 **`String.fromCharCode(c)`** keeps the low byte, `c & 0xFF`, and nothing
 validates it as UTF-8.

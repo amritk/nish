@@ -20,7 +20,7 @@ const generate = (word: string): string => {
 const lengths = (text: string): i64 => toI64(text.toUpperCase().length) + toI64(text.toLowerCase().length)
 
 export const main = (): i32 => {
-  const n: i32 = 20 // bench:n
+  const n: i32 = 6 // bench:n
   const ascii = generate("The Quick Brown Fox")
   const mapped = generate("Γειά Сборка Ελλάδα Привет")
   const special = generate("Straße ŉ ﬃ İ")

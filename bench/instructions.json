@@ -86,6 +86,7 @@
     "std-json-value-read": { "n": 20, "instructions": 292670968, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-yaml-json-load": { "n": 1, "instructions": 262849036, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-collate": { "n": 1, "instructions": 509305667, "commit": "f7b294698", "valgrind": "valgrind-3.22.0" },
+    "std-case": { "n": 6, "instructions": 297516007, "commit": "bd052f58b", "valgrind": "valgrind-3.22.0" },
     "std-regex": { "n": 30, "instructions": 326875516, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-glob": { "n": 6, "instructions": 265474336, "commit": "a548b6367", "valgrind": "valgrind-3.22.0" },
     "std-property": { "n": 20000, "instructions": 207019573, "commit": "8d6fdb663", "valgrind": "valgrind-3.22.0" },
