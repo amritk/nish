@@ -20,6 +20,7 @@ import {
   spawnNish,
   picks,
 } from "./harness.js"
+import { phoneChecks } from "../playground/phone-test.mjs"
 
 export const breakWebSections = () => {
   // ---- break-web: the game behind the docs hero terminal ---------------------------
@@ -1154,6 +1155,35 @@ export const playgroundSections = async () => {
           got?.ok === true,
           got === undefined
             ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}`
+            : got.detail
+        )
+      }
+
+      // The phone test page: what it draws, and what its touches and its hidden
+      // text box do to the text (tests/playground/phone-test.mjs).
+      const phone = spawnSync("node", [path.join(root, "tests/playground/phone-test.mjs"), builder, dist], {
+        cwd: root,
+        encoding: "utf8",
+        env,
+        maxBuffer: 64 << 20,
+        timeout: 300000,
+      })
+      let phoneResults = []
+      try {
+        phoneResults = JSON.parse(phone.stdout)
+      } catch {
+        phoneResults = []
+      }
+      for (const failed of phoneResults.filter((result) => !phoneChecks.includes(result.name))) {
+        check(`${name}: the phone test: ${failed.name}`, false, failed.detail)
+      }
+      for (const wanted of phoneChecks) {
+        const got = phoneResults.find((result) => result.name === wanted)
+        check(
+          `${name}: the phone test: ${wanted}`,
+          got?.ok === true,
+          got === undefined
+            ? `the driver gave no answer: signal ${phone.signal}\n${shown(phone)}`
             : got.detail
         )
       }
