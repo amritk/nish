@@ -404,6 +404,54 @@ const checkLeftOpen = (t: Suite): void => {
   t.ok('is the only one', large.length() === UNDO_BYTES + 1 && !large.canUndo())
 }
 
+// A step of typing that is left open, or whose run is ended while it is open: the next
+// typing is a step of its own, though it starts where that one ended.
+const checkRunInOpen = (t: Suite): void => {
+  const cursor = new Selection()
+  const left = opened(t, '0123456789')
+  cursor.place(1)
+  left.begin(cursor, EditKind.Typing, 0)
+  const isLeft = left.replace(1, 1, 'a').isOk()
+  moveSelection(left, cursor, Move.FileEnd, false, 10)
+  t.ok('typing after a step left open is taken', isLeft && stepAt(left, cursor, 11, 11, 'z', EditKind.Typing))
+  t.eqStr('and does not join it past a cursor move', undone(left, cursor), '0a123456789')
+  t.eqStr('which is a step too', undone(left, cursor), '0123456789')
+
+  const near = opened(t, '')
+  cursor.place(0)
+  near.begin(cursor, EditKind.Typing, 0)
+  const isNear = near.replace(0, 0, 'a').isOk()
+  cursor.place(1)
+  t.ok('typing right after one left open is taken', isNear && stepAt(near, cursor, 1, 1, 'b', EditKind.Typing))
+  t.eqStr('and does not join it either', undone(near, cursor), 'a')
+
+  const moved = opened(t, '0123456789')
+  cursor.place(1)
+  moved.begin(cursor, EditKind.Typing, 0)
+  const isMoved = moved.replace(1, 1, 'a').isOk()
+  moveSelection(moved, cursor, Move.FileEnd, false, 10)
+  moved.commit(cursor)
+  t.ok('typing after a move in a step is taken', isMoved && stepAt(moved, cursor, 11, 11, 'z', EditKind.Typing))
+  t.eqStr('and is a step of its own', undone(moved, cursor), '0a123456789')
+
+  const ended = opened(t, '')
+  cursor.place(0)
+  const isFirst = stepAt(ended, cursor, 0, 0, 'a', EditKind.Typing)
+  ended.begin(cursor, EditKind.Typing, 0)
+  const isSecond = ended.replace(1, 1, 'b').isOk()
+  ended.endRun()
+  cursor.place(2)
+  ended.commit(cursor)
+  const isThird = stepAt(ended, cursor, 2, 2, 'c', EditKind.Typing)
+  t.ok('typing around endRun in a step is taken', isFirst && isSecond && isThird)
+  t.eqStr('endRun in a step ends its run', undone(ended, cursor), 'ab')
+  t.eqStr('and leaves the step in the run it joined', undone(ended, cursor), '')
+  const isAgain =
+    stepAt(ended, cursor, 0, 0, 'd', EditKind.Typing) && stepAt(ended, cursor, 1, 1, 'e', EditKind.Typing)
+  t.ok('typing after that is taken', isAgain)
+  t.eqStr('and runs as before', undone(ended, cursor), '')
+}
+
 const checkHistory = (t: Suite): void => {
   const quarter = toI32(UNDO_BYTES / 4)
   const buffer = opened(t, '')
@@ -449,6 +497,7 @@ export const main = (): i32 => {
   checkNothing(t)
   checkMany(t)
   checkLeftOpen(t)
+  checkRunInOpen(t)
   checkHistory(t)
   return t.done()
 }

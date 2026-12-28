@@ -3893,8 +3893,8 @@ export function main(): number {
 
 A buffer holds at most 1 MiB and 50,000 lines of valid UTF-8. An edit that breaks
 one of these answers a `BufferError` and changes nothing. Undo keeps the last
-256 KiB of what edits removed and added, in at most 16,384 steps, and an edit too
-large for that empties the history. The last argument of `typeText` is the time in milliseconds. A run of
+256 KiB of what edits removed and added, in at most 16,384 steps and 65,536
+edits, and a step too large for that empties the history. The last argument of `typeText` is the time in milliseconds. A run of
 typing is one undo step until a pause of more than half a second, a cursor move, a line
 break or an edit of another kind.
 

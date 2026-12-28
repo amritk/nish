@@ -48,6 +48,7 @@ const checkCharacters = (t: Suite): void => {
   checkPieces(t, 'marks of other scripts', ['नि', 'ก\u{e34}', 'ب\u{64e}', 'か\u{3099}'])
   checkPieces(t, 'marks past the first block of a script', [
     'ب\u{8f0}', 'ب\u{8ca}', 'क\u{1cd0}', 'क\u{a8e0}', 'а\u{2de0}', 'а\u{a674}', 'а\u{a69e}', 'а\u{1e08f}', 'ו\u{fb1e}',
+    'ক\u{1cf7}',
   ])
   checkPieces(t, 'CRLF', ['a', '\r\n', '\r\n', 'b'])
   checkPieces(t, 'a carriage return or a line feed alone', ['\r', '\r', 'a', '\n', '\n', '\r'])
@@ -176,7 +177,8 @@ const checkSelecting = (t: Suite): void => {
   t.ok('any other move leaves nothing selected', cursor.isEmpty() && cursor.head === 13)
 }
 
-// Every move from every one of these places, and whether each ends at one of them.
+// Every move from every one of these places, and whether each ends where it can: `starts`
+// has every place that one can end at.
 const moveAll = (buffer: TextBuffer, cursor: Selection, stops: readonly i32[], starts: Set<i32>): boolean => {
   const moves: readonly Move[] = [
     Move.Left, Move.Right, Move.WordLeft, Move.WordRight, Move.LineStart, Move.LineEnd, Move.Up, Move.Down,
@@ -208,12 +210,26 @@ const checkArena = (t: Suite): void => {
     stops.push(end)
     starts.add(end)
   }
+  // A host can also place a cursor inside a visible character: between a letter and its
+  // mark, in a CRLF, in a joined picture or between the halves of a flag.
+  const points: i32[] = []
+  const pointStarts = new Set<i32>()
+  for (let at: i32 = 0; at <= buffer.length(); at++) {
+    if (buffer.boundary(at) === at) {
+      points.push(at)
+      pointStarts.add(at)
+    }
+  }
+  t.ok('there are places inside the visible characters', points.length > stops.length)
   const cursor = new Selection()
   moveAll(buffer, cursor, stops, starts)
+  moveAll(buffer, cursor, points, pointStarts)
   const before = Arena.mark()
   const isAtStart = moveAll(buffer, cursor, stops, starts)
+  const isAtPoint = moveAll(buffer, cursor, points, pointStarts)
   const isFree = Arena.mark() === before
   t.ok('every move from every visible character ends at one', isAtStart)
+  t.ok('every move from every code point ends at one', isAtPoint)
   t.ok('and allocates nothing', isFree)
 }
 

@@ -260,7 +260,8 @@ export class TextBuffer {
   private isStarted: boolean = false
   // Whether the open step was too large to keep, and is not recorded.
   private isLost: boolean = false
-  // Whether the open step added or removed a line break.
+  // Whether nothing can join the open step: it added or removed a line break, or `endRun`
+  // was called in it.
   private isBroken: boolean = false
   // When the open step began, its kind, and the selection then.
   private openTime: f64 = 0
@@ -541,7 +542,7 @@ export class TextBuffer {
    * of typing or erasing joins the one before where that is a run of the same kind which
    * nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is
    * elsewhere, `endRun`, an undo or an edit of another kind. A step that is still open
-   * ends first, with this selection as the one after it.
+   * ends first, with this selection as the one after it, and nothing joins it.
    *
    * @param selection The selection before the edit, which an undo gives back.
    * @param kind What the edit is.
@@ -551,6 +552,7 @@ export class TextBuffer {
   begin(selection: Selection, kind: EditKind, now: f64): void {
     if (this.isOpen) {
       this.commit(selection)
+      this.endRun()
     }
     const pause = now - this.runTime
     const isJoined =
@@ -593,9 +595,13 @@ export class TextBuffer {
     this.isOpen = false
   }
 
-  /** Ends a run of typing or erasing, so that the next edit is a new undo step. */
+  /**
+   * Ends a run of typing or erasing, so that the next edit is a new undo step. Between
+   * `begin` and `commit` the open step is the last of its run.
+   */
   endRun(): void {
     this.isRunning = false
+    this.isBroken = true
   }
 
   /**
