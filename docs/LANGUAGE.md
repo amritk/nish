@@ -20021,11 +20021,11 @@ app.ts:1:22: deprecation: `number` is `i32` here, not JavaScript's double (3 in 
 ```
 
 In the files named on the command line, `--fix` rewrites every site to `i32`,
-which is what each already means, so the IR does not move. The warning is for the program's own modules: a
-dependency and the standard library never get it. It is silent wherever `number`
-was chosen on purpose, which is under `--number-mode f64` and in every
-`--compat` build, whatever its feature list or number mode. `number` itself is
-not going away.
+which is what each already means, so the IR does not move. The warning is for
+the program's own modules: a dependency and the standard library never get it.
+It is silent wherever `number` was chosen on purpose, which is under
+`--number-mode f64` and in every `--compat` build, whatever its feature list or
+number mode. `number` itself is not going away.
 
 The rest of band NL7xxx is retired: NL7001 (`Arena.release` and `Arena.reset`)
 and NL7002 (`--unchecked-indexing`'s sites) named constructs that were removed
