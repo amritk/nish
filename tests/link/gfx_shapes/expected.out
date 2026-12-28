@@ -185,9 +185,7 @@ PASS cylinder of 32 has 132 vertices and 384 indices
 PASS cone of 32 has 98 vertices and 192 indices
 PASS torus 32 by 16 has 561 vertices and 3072 indices
 PASS gfxMesh refuses an empty shape
-PASS sphere 106 by 53 has 5776 vertices and 33072 indices
-PASS gfxMesh refuses it, with nothing else in the pool
-PASS sphere 104 by 52 has 5563 vertices and 31824 indices
-PASS gfxMesh takes it
+PASS sphere 256 by 254 has 65533 vertices and 388608 indices
+PASS sphere 256 by 255 has 65790 vertices and 390144 indices
 PASS shapeAttributes: 32 bytes a vertex, at 0, 12 and 24
 all checks passed

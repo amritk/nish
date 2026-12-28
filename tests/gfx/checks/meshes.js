@@ -51,9 +51,10 @@ const REFUSALS = [
   ["an index not below a mesh's floats or negative answers -1", "index 0 -1 -1"],
   ["a mesh with no vertices or no indices answers -1", "empty -1 -1"],
   ["an index past 65,535 answers -1", "16 bits 2 -1"],
-  ["a mesh whose arrays are refused is never asked for", "asked 3"],
-  ["a mesh of the last floats of 128 MiB is declared and the next answers -1", "floats 3 -1"],
-  ["a mesh of the last index words of 64 MiB is declared and the next answers -1", "indices 4 -1"],
+  ["a sphere of 65,533 vertices is declared and one of 65,790 answers -1", "sphere 3 -1"],
+  ["a mesh whose arrays are refused is never asked for", "asked 4"],
+  ["a mesh of the last floats of 128 MiB is declared and the next answers -1", "floats 4 -1"],
+  ["a mesh of the last index words of 64 MiB is declared and the next answers -1", "indices 5 -1"],
   [
     "a mesh of 150,000 floats and indices crosses in windows of 65,536 at most, each element in its place",
     "windows 1 3 65536 150000 3 65536 150000",
@@ -193,7 +194,7 @@ const NATIVE_MUTANTS = [
     was: "|| floats < 1 || count < 1",
     to: "|| floats < 1 || (!PICKED && count < 1)",
     // The mesh is still refused, once it has been asked for.
-    line: "asked 3",
+    line: "asked 4",
   },
   {
     guard: "an index past 16 bits",
@@ -207,21 +208,21 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "!(usedFloats + toF64(floats) <= toF64(MESH_FLOATS)) ||",
     to: "(!PICKED && !(usedFloats + toF64(floats) <= toF64(MESH_FLOATS))) ||",
-    line: "floats 3 -1",
+    line: "floats 4 -1",
   },
   {
     guard: "the index words of every mesh",
     file: "mesh.ts",
     was: "!(usedWords + words <= toF64(MESH_INDEX_WORDS))",
     to: "(!PICKED && !(usedWords + words <= toF64(MESH_INDEX_WORDS)))",
-    line: "indices 4 -1",
+    line: "indices 5 -1",
   },
   {
     guard: "the word a last odd index takes",
     file: "mesh.ts",
     was: "(toF64(count) + 1.0) / 2.0",
     to: "(toF64(count) + (PICKED ? 0.0 : 1.0)) / 2.0",
-    line: "indices 4 -1",
+    line: "indices 5 -1",
   },
   {
     guard: "the windows of the vertices",
@@ -1354,6 +1355,7 @@ export default (helpers) => {
     dir: "gfx-mesh-mutants",
     refusals: REFUSALS,
     mutants: NATIVE_MUTANTS,
+    modules: ["mesh", "pass", "shapes"],
   })
   shimChecks(helpers)
   nativeChecks(helpers)

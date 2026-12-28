@@ -164,15 +164,22 @@ device.createCommandEncoder = () => ({
 
 const { loadSync } = await import(pathToFileURL(path.join(dir, "main.mjs")).href)
 const { startGfx } = await import(pathToFileURL(file).href)
-const game = loadSync(fs.readFileSync(path.join(dir, "main.wasm")))
-const start = game[wanted.start ?? "start"]
-const app = { ...game }
-app.start = () => {
-  const answered = start()
-  for (const [slot, value] of Object.entries(wanted.app ?? {})) {
-    game.views().storage.GFX_APP[slot] = value
+let game
+/** The program's exports, over the page's own imports: meshes cross through them. */
+const app = {}
+const load = async (_module, imports) => {
+  game = loadSync(fs.readFileSync(path.join(dir, "main.wasm")), imports)
+  const start = game[wanted.start ?? "start"]
+  const { post } = app
+  Object.assign(app, game, { post })
+  app.start = () => {
+    const answered = start()
+    for (const [slot, value] of Object.entries(wanted.app ?? {})) {
+      game.views().storage.GFX_APP[slot] = value
+    }
+    return answered
   }
-  return answered
+  return app
 }
 
 /** The slot of App.scale. */
@@ -207,7 +214,7 @@ const frames = []
 let threw = null
 try {
   await startGfx(canvas, "http://page.test/main.wasm", {
-    loader: { load: async () => app },
+    loader: { load },
     gpu,
     ...(wanted.frameMs !== undefined && { frameMs: wanted.frameMs }),
     onError: (e) => errors.push(String(e?.message ?? e)),
@@ -235,4 +242,4 @@ try {
   threw = String(e?.stack ?? e)
 }
 const reused = Object.fromEntries(Object.entries(handed).map(([name, made]) => [name, made.size]))
-console.log(JSON.stringify({ reused, configured, pipelines, frames, errors, threw, counts: game.counts?.(), unknown: game.unknown?.() }))
+console.log(JSON.stringify({ reused, configured, pipelines, frames, errors, threw, counts: game?.counts?.(), unknown: game?.unknown?.() }))

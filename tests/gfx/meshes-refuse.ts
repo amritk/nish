@@ -41,6 +41,7 @@ import {
   gfxPassShaderBuilt,
   gfxShader,
 } from "nish/gfx/pass"
+import { sphereShape } from "nish/gfx/shapes"
 import {
   meshStubAsked,
   meshStubPlace,
@@ -175,7 +176,11 @@ const meshes = (): void => {
   console.log(`empty ${gfxMesh(none, [0])} ${gfxMesh(corners, [])}`)
   const wide = new Float32Array(65537)
   console.log(`16 bits ${gfxMesh(wide, [65535])} ${gfxMesh(wide, [65536])}`)
-  // Mesh 0 to 2 are all the host was asked for: a refused array never crosses.
+  // A sphere's last index is its last vertex: 65,532 here, then 65,789.
+  const fits = sphereShape(1.0, 256, 254)
+  const over = sphereShape(1.0, 256, 255)
+  console.log(`sphere ${gfxMesh(fits.vertices, fits.indices)} ${gfxMesh(over.vertices, over.indices)}`)
+  // Mesh 0 to 3 are all the host was asked for: a refused array never crosses.
   console.log(`asked ${meshStubAsked()}`)
   // The counters are set to what is left, where declaring it takes 192 MiB.
   GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = FLOATS - 6.0

@@ -521,21 +521,18 @@ const checkBadSizes = (): void => {
   verdict("torus: a ring and a tube within f32 give one", !isEmpty(torusShape(HUGE, 2.0e37, 4, 4)))
 }
 
-// What the module's comments and the guide say a mesh takes of the pools.
-const checkPools = (): void => {
+// What the module's comments and the guide say a mesh takes. gfxMesh answers -1
+// to every mesh here, where there is no device: tests/gfx/checks/meshes.js holds
+// the two spheres to the largest index it takes.
+const checkMeshSizes = (): void => {
   verdict("sphere 32 by 16 has 559 vertices and 2880 indices", countsAre(sphereShape(1.0, 32, 16), 559, 2880))
   verdict("cylinder of 32 has 132 vertices and 384 indices", countsAre(cylinderShape(1.0, 1.0, 1.0, 32), 132, 384))
   verdict("cone of 32 has 98 vertices and 192 indices", countsAre(cylinderShape(0.0, 1.0, 1.0, 32), 98, 192))
   verdict("torus 32 by 16 has 561 vertices and 3072 indices", countsAre(torusShape(2.0, 1.0, 32, 16), 561, 3072))
   const nothing = boxShape(0.0, 1.0, 1.0)
   verdict("gfxMesh refuses an empty shape", gfxMesh(nothing.vertices, nothing.indices) === -1)
-  // Its 5776 vertices fit the 6144, and its 33072 indices do not fit the 32768.
-  const over = sphereShape(1.0, 106, 53)
-  verdict("sphere 106 by 53 has 5776 vertices and 33072 indices", countsAre(over, 5776, 33072))
-  verdict("gfxMesh refuses it, with nothing else in the pool", gfxMesh(over.vertices, over.indices) === -1)
-  const most = sphereShape(1.0, 104, 52)
-  verdict("sphere 104 by 52 has 5563 vertices and 31824 indices", countsAre(most, 5563, 31824))
-  verdict("gfxMesh takes it", gfxMesh(most.vertices, most.indices) === 0)
+  verdict("sphere 256 by 254 has 65533 vertices and 388608 indices", countsAre(sphereShape(1.0, 256, 254), 65533, 388608))
+  verdict("sphere 256 by 255 has 65790 vertices and 390144 indices", countsAre(sphereShape(1.0, 256, 255), 65790, 390144))
 }
 
 const checkAttributes = (): void => {
@@ -612,7 +609,7 @@ export const main = (): void => {
   checkBadSizes()
   checkScale("a size of 1e38 changes only the places", 1.0e38)
   checkScale("a size of 1e-30 changes only the places", 1.0e-30)
-  checkPools()
+  checkMeshSizes()
   checkAttributes()
   console.log(failures[0] === 0.0 ? "all checks passed" : `${failures[0]} checks failed`)
 }
