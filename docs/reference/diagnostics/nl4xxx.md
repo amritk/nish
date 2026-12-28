@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 22 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 23 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -382,4 +382,64 @@ The message of an error contains:
 
 ```log
 `), which no host can make or free: export a function that answers its `toString()`
+```
+
+## NL4023
+
+The message of an error contains:
+
+```log
+…, so the C++ header `--emit-hpp` writes would not compile: …
+```
+
+[`nl4023_handle_member.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4023_handle_member.ts) (compiled with `--emit-header build/test/wordings/nl4023_handle_member.h --emit-hpp build/test/wordings/nl4023_handle_member.hpp`):
+
+```ts
+// NL4023: a class inside itself is its constructor's name, so a handle class
+// can have no name that the members every wrapper has take.
+declare class Raw {}
+declare function raw_open(): Raw | null;
+declare function raw_close(r: Raw): void;
+
+export class release {
+  readonly raw: Raw | null;
+  constructor() {
+    this.raw = raw_open();
+  }
+  [Symbol.dispose](): void {
+    const raw = this.raw;
+    if (raw !== null) {
+      raw_close(raw);
+    }
+  }
+}
+
+export const openRelease = (): release => new release();
+```
+
+```log
+every handle's class has a member `release`, so the C++ header `--emit-hpp` writes would not compile: rename it
+```
+
+[`nl4023_library_name.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4023_library_name.ts) (compiled with `--emit-header build/test/wordings/nl4023_library_name.h --emit-hpp build/test/wordings/nl4023_library_name.hpp`):
+
+```ts
+// NL4023: a function whose C name is one the C++ library's own headers declare,
+// though none the C header includes does.
+export const btowc = (n: i32): i32 => n;
+```
+
+```log
+`btowc` is `btowc` in C, and the C++ library has that name, so the C++ header `--emit-hpp` writes would not compile: rename it
+```
+
+[`nl4023_namespace.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4023_namespace.ts) (compiled with `--emit-header build/test/wordings/nl4023_namespace.h --emit-hpp build/test/wordings/nl4023_namespace.hpp`):
+
+```ts
+// NL4023: the namespace is named after the file, which this function is too.
+export const nl4023_namespace = (n: i32): i32 => n;
+```
+
+```log
+`nl4023_namespace` is `nl4023_namespace` in C, and so is the namespace nl4023_namespace.hpp is named after, so the C++ header `--emit-hpp` writes would not compile: give the file another name
 ```

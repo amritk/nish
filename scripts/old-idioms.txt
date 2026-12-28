@@ -69,7 +69,7 @@ consecutive-loads src/features/secret/emit.ts 1
 consecutive-loads src/features/secret/secret.ts 2
 consecutive-loads src/features/simd/hints.ts 2
 consecutive-loads src/features/simd/simd.ts 1
-consecutive-loads src/interop/abi.ts 2
+consecutive-loads src/interop/abi.ts 1
 consecutive-loads src/portability/numbers.ts 1
 consecutive-loads src/syntax/parser.ts 1
 consecutive-loads src/tools/c-import/c-import.ts 1
