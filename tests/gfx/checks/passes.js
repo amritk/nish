@@ -391,7 +391,10 @@ export const nativeRun = (
 const CAPS_LINES = [
   ["8 targets are declared and a 9th answers -1", "targets 8 then -1"],
   ["32 shaders are declared and a 33rd answers -1", "shaders 32 then -1"],
-  ["a frame that records 2049 commands keeps 2048, refuses the 2049th and is not drawn", "commands 2048 ready 0"],
+  [
+    "a frame that records 2049 commands keeps 2048, refuses the 2049th and is not drawn",
+    "commands 2048 ready 0",
+  ],
   ["a frame that records 513 draws keeps 512, refuses the 513th and is not drawn", "draws 512 ready 0"],
   ["the frame after the two refused ones, within every cap, is drawn", "after ready 1"],
   ["nish/gfx/pass's GFX_FORMAT_RGBA8_SRGB is std/gpu's GPU_FORMAT_RGBA8_SRGB", "srgb same 1"],
