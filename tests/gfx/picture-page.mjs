@@ -33,6 +33,9 @@ const MOST = 32 * MIB
 /** A file the stand-in decoder takes: `PIC`, its width and its height. */
 const picture = (width, height) => Buffer.from([80, 73, 67, width, height])
 const GOOD = picture(4, 3)
+// The largest file taken: seven bytes over and over, so that a piece left out,
+// moved or repeated shows, whatever sizes the pieces come in.
+const WHOLE = Buffer.concat([GOOD, Buffer.alloc(MOST - GOOD.length, "0123456")])
 
 // The answers a check holds back, by pathname, until it lets them go.
 const held = new Map()
@@ -41,7 +44,7 @@ const FILES = {
   "/narrow": (res) => res.end(picture(2, 3)),
   "/page.html": (res) => res.end("<!doctype html><title>no such picture</title>"),
   "/broken-server": (res) => res.writeHead(503).end(GOOD),
-  "/most": (res) => res.end(Buffer.concat([GOOD, Buffer.alloc(MOST - GOOD.length)])),
+  "/most": (res) => res.end(WHOLE),
   "/more": (res) => res.end(Buffer.concat([GOOD, Buffer.alloc(MOST - GOOD.length + 1)])),
   // An honest Content-Length of a few KiB in front of 33 MiB.
   "/packed": (res) => {
@@ -68,6 +71,8 @@ const FILES = {
     res.writeHead(200, { "Content-Length": 100 })
     res.write(GOOD, () => res.destroy())
   },
+  // A 204 has no body at all.
+  "/nothing": (res) => res.writeHead(204).end(),
   "/hung-up": (res) => res.destroy(),
 }
 const server = http.createServer((req, res) => {
@@ -92,11 +97,13 @@ globalThis.fetch = (url, options) => {
 }
 
 let decodes = []
+let decoded = null
 // Set by a check that lets a decode go itself.
 let holdDecode = null
 globalThis.createImageBitmap = async (blob, options) => {
   const bytes = new Uint8Array(await blob.arrayBuffer())
   decodes.push(options)
+  decoded = bytes
   if (holdDecode !== null) {
     await holdDecode()
   }
@@ -109,7 +116,10 @@ globalThis.createImageBitmap = async (blob, options) => {
 }
 let made = []
 
-/** A module with nothing asked for yet, its images 4 by 3, and its page half. */
+/**
+ * A module with nothing asked for yet, its images 4 by 3, and its page half. A
+ * `base` of null is a page that has no address.
+ */
 const world = ({ base = `${origin}/`, takes = 1, shared = false } = {}) => {
   asked = []
   decodes = []
@@ -133,7 +143,7 @@ const world = ({ base = `${origin}/`, takes = 1, shared = false } = {}) => {
       },
     },
     storage: () => ({ GFX_PICTURES: rows, GFX_PICTURE_PATHS: paths }),
-    base,
+    base: base ?? undefined,
     wake: () => {
       wakes++
       waiting?.()
@@ -216,6 +226,7 @@ const answers = async () => {
   check("the body of a refusal is given up", asked[0].options.signal.aborted === true)
   check("a 503 fails with its status", failedWith(await one("broken-server"), 503))
   check("a server that hangs up fails the load", failedWith(await one("hung-up"), 3))
+  check("an answer with no body is no picture", failedWith(await one("nothing"), 5))
   check("a body shorter than its Content-Length fails the load", failedWith(await one("cut"), 3))
   check("a file the decoder refuses fails the load", failedWith(await one("page.html"), 5))
 }
@@ -223,6 +234,7 @@ const answers = async () => {
 const sizes = async () => {
   const most = await one("most")
   check("a file of exactly 32 MiB is decoded", most.state(0) === READY)
+  check("the decoder is given the whole file, in order", WHOLE.equals(decoded))
   check("a byte more fails as too large", failedWith(await one("more"), 4) && decodes.length === 0)
   const endless = await one("endless")
   check("a body that goes on fails as too large", failedWith(endless, 4))
@@ -256,13 +268,43 @@ const addresses = async () => {
   const nowhere = world({ base: "about:blank" })
   nowhere.ask("good")
   nowhere.pictures.take()
+  nowhere.pictures.step()
   check("a path with no address to be against is refused", failedWith(nowhere, 2))
+  const alone = await one(`${origin}/good`, { base: null })
+  check("a page with no address loads a whole http: address", alone.state(0) === READY)
   const other = await one(`${origin}/good`, { base: "http://localhost:1/" })
   check("a whole http: address is asked for as it is", other.state(0) === READY)
   const bad = await one(new Uint8Array([103, 0xff, 111]))
   check("a path that is not UTF-8 is refused", failedWith(bad, 1) && asked.length === 0)
   await one("\ufeffgood")
   check("a mark at the start of a path is part of it", asked[0].url === `${origin}/%EF%BB%BFgood`)
+}
+
+/** A refused address ends like a load that failed: at `step()`, in a frame that draws it. */
+const refusals = async () => {
+  const w = world()
+  w.ask("data:,")
+  w.pictures.take()
+  check("a refused address changes nothing until step", w.state(0) === LOADING)
+  check("a refused address asks for the frame that shows it", w.wakes() === 1)
+  w.pictures.step()
+  check("step says that the address was refused", failedWith(w, 2))
+  // Names of their own: a request given up here may reach the server late.
+  const next = world()
+  for (let i = 0; i < 4; i++) {
+    next.ask(`held-next-${i}`)
+  }
+  next.ask("data:,")
+  next.pictures.take()
+  while (!held.has("/held-next-0")) {
+    await new Promise((resolve) => server.once("request", resolve))
+  }
+  held.get("/held-next-0")()
+  await next.ended(1)
+  next.pictures.step()
+  // The frame this step belongs to is the last that is sure to be drawn.
+  check("an address refused when a place comes free fails in the same step", next.state(4) === FAILED)
+  next.pictures.destroy()
 }
 
 const places = async () => {
@@ -343,6 +385,7 @@ try {
   await answers()
   await sizes()
   await addresses()
+  await refusals()
   await places()
   await stops()
 } catch (e) {

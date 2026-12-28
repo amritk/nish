@@ -226,6 +226,8 @@ export interface GfxLoopOptions {
   readonly sound?: () => void;
   /** Called once a frame is presented. */
   readonly after?: () => void;
+  /** Called after `after`: starts the files the frame asked for. */
+  readonly load?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
   readonly keepPolling?: () => boolean;
   /**

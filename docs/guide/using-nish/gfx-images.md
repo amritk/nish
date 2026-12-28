@@ -311,7 +311,9 @@ The path and the kinds of file depend on where the program runs:
 
 Use PNG for a program that runs in both. The bytes reach the image as the file
 has them: a color profile in the file is ignored, and colors are not multiplied
-by their alpha.
+by their alpha. Save the file with 8 bits a channel and no orientation tag. A
+file with 16 bits can come out one step apart in the two, and a page may turn a
+picture that has a tag, which the desktop never does.
 
 `gfxPictureState(picture)` says how a load stands: `GFX_PICTURE_LOADING`,
 `GFX_PICTURE_READY` or `GFX_PICTURE_FAILED`. Until a picture is ready the layer

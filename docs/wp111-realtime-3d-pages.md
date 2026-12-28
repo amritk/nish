@@ -175,7 +175,7 @@ named here, because the plan describes the storage without naming it.
 | `DEVICE_TITLE` | `nish/host/device`, WP115 S5 | The title to share, in UTF-8 | here |
 | `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
-| `GFX_PICTURES`, `GFX_PICTURE_PATHS` | `nish/gfx/picture`, WP113 S8 | The picture files a program loads, 8 ints a load, and the bytes of their paths |
+| `GFX_PICTURES`, `GFX_PICTURE_PATHS` | `nish/gfx/picture`, WP113 S8 | The picture files a program loads, 8 ints a load, and the bytes of their paths | here |
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.

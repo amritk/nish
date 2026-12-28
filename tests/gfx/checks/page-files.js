@@ -178,10 +178,22 @@ const CHECKS = [
     want: { started: [IMAGE, PICTURE], files: [IMAGE, PICTURE], errors: [], destroyed: false },
   },
   {
-    what: "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame after it",
+    what: "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame right after it",
     script: PICTURES,
     scenario: "pictures",
-    want: { atStart: [`${BASE}a`], fetched: [`${BASE}a`, `${BASE}b`], reasons: [404, 404], errors: [] },
+    want: {
+      atStart: [`${BASE}a`],
+      afterTwo: [`${BASE}a`, `${BASE}b`],
+      fetched: [`${BASE}a`, `${BASE}b`],
+      reasons: [404, 404],
+      errors: [],
+    },
+  },
+  {
+    what: "a game that stops lets go of the pictures still on their way",
+    script: PICTURES,
+    scenario: "stopped",
+    want: { before: [false, false], aborted: [true, true], errors: [] },
   },
   {
     what: "a game that links nish/gfx/image and no picture has no picture file",
@@ -260,6 +272,22 @@ const MUTANTS = [
     script: PICTURES,
     scenario: "pictures",
     moves: "atStart",
+  },
+  {
+    guard: "asks for a frame's pictures a frame late",
+    was: "load: () => passes?.pictures?.take(),",
+    to: "",
+    script: PICTURES,
+    scenario: "pictures",
+    moves: "afterTwo",
+  },
+  {
+    guard: "leaves a game's pictures on their way when it stops",
+    was: "      made.push(pictures);\n",
+    to: "",
+    script: PICTURES,
+    scenario: "stopped",
+    moves: "aborted",
   },
   {
     guard: "blames the image file for the picture file's failure",

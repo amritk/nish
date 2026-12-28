@@ -146,8 +146,10 @@ Two things a program should know, decided and not defects:
 - Chromium is the one browser the checks run. Safari and Firefox have their own
   decoders and their own limits on a picture's size.
 - Nothing measures the memory of a decode that a small file asks for (PIC-2).
-- A picture with an orientation tag. The browser may turn it before the page sees
-  its size, and the desktop reads PNG alone, where no such file was tried.
+- A picture with an orientation tag. Chromium turns a PNG by its `eXIf` tag before
+  the page sees its size, whatever `createImageBitmap` is asked for, and
+  `nish/png` ignores the tag. So one file can fit on one target and be refused on
+  the other. No check holds that.
 
 ## Tests
 

@@ -1369,7 +1369,7 @@ only decides whether, not what. Every check below is `gfx page files: …` in
 | A game that links no `nish/gfx/stream` never asks for the stream file, and one that does has it, and the audio file whose output it plays into, before its first frame, or is told by name that it did not load, and the device goes | `audioFor` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/stream alone has the stream file, and the audio file whose output it plays into, before its first frame", "a game that links nish/gfx/audio and nish/gfx/stream has each file once" and "a stream file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/mesh` never asks for the mesh file, and one that does has it before its first frame, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other", "a mesh file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/image` never asks for the image file, and one that does has it before `App.setup`, which makes its images, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/image has the image file before `setup` makes its first image, and no other", "an image file that did not load is named, and the device goes" |
-| A game that links no `nish/gfx/picture` never asks for the picture file, and one that does has it before `App.setup`, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/image and no picture has no picture file", "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame after it", "a picture file that did not load is named, and the device goes" |
+| A game that links no `nish/gfx/picture` never asks for the picture file, and one that does has it before `App.setup`, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/image and no picture has no picture file", "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame right after it", "a picture file that did not load is named, and the device goes" |
 | A frame with sprites in it is held until the sprite file has loaded; no other frame waits, and the wait is not run off as steps | `ready` in `createGfxRenderer`, `hold` in `createGfxLoop` (`runtime/page-gfx.mjs`) | "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time" and the mutants that draw without waiting, hold every frame, count the wait as steps and ask for no frame after |
 | A game stopped while a frame is held submits nothing more, and makes no pipeline on the destroyed device | `hold`, `loadSprites` (`runtime/page-gfx.mjs`) | "a game stopped while a frame waits for the sprite file draws nothing and makes no sprite pipeline" and the mutants that drop either guard |
 | A file that did not load is reported by name: the sprite file to `onError` by the first frame that needs it, the audio file by `startGfx`, which destroys the device, and the advice file on the console, with the refusal's own reason still reaching the page | `loadSprites`, `render`, `audioFor`, `adviceFor` (`runtime/page-gfx.mjs`) | "a sprite file that did not load is named to onError by the frame that needs it", "an audio file that did not load is named, and the device goes", "an advice file that did not load is named on the console, and the reason still reaches the page" |
@@ -1631,10 +1631,10 @@ metal from noise at the start.
 
 Beside the program its pages load one file, the picture on its sign, from a path
 written in the source; [gfx-picture.md](gfx-picture.md) holds what such a load
-may do. Without the sign's file it draws the board of the
-sign plain and everything else as before: "gfx: the courtyard run where its
-sign's file is not draws every object, and loses its sign and nothing else", and
-its twin in the browser.
+may do. Without the sign's file it draws the board of the sign plain and
+everything else as before: "gfx: the courtyard run where its sign's file is not
+draws every object, and loses its sign to bare stone and nothing else", and its
+twin in the browser.
 
 The input it reads is the harness's flags, its own `--cull-off`, `--play`,
 `--frame-ms`, `--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the

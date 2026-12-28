@@ -2,8 +2,9 @@
 // the page's files it asks for and when. Run by tests/gfx/checks/page-files.js
 // as start-files.mjs is, over the same copies of the page; it prints one JSON
 // line. argv[2] is the page module, and argv[3] what the game does: `pictures`
-// asks for one picture in `setup` and one in its second frame, and `images`
-// links nish/gfx/image alone.
+// asks for one picture in `setup` and one in its second frame, `stopped` asks
+// for the same and is stopped before an answer comes, and `images` links
+// nish/gfx/image alone.
 import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
 const PASSES =
@@ -33,7 +34,7 @@ PASSES.split(" ").forEach((name, i) => {
 put("GFX_IMAGE_TABLE", 16384, new Int32Array(256))
 const rows = new Int32Array(512)
 const paths = new Uint8Array(16384)
-if (does === "pictures") {
+if (does !== "images") {
   put("GFX_PICTURES", 20480, rows)
   put("GFX_PICTURE_PATHS", 24576, paths)
 }
@@ -45,12 +46,17 @@ const load = (id) => {
 }
 
 const fetched = []
+const signals = []
 const moduleFetch = globalThis.fetch
 globalThis.fetch = async (url, options) => {
   if (String(url).endsWith("main.wasm")) {
     return moduleFetch(url, options)
   }
   fetched.push(String(url))
+  if (does === "stopped") {
+    signals.push(options.signal)
+    return new Promise(() => {})
+  }
   return new Response("", { status: 404 })
 }
 globalThis.document = { ...globalThis.document, baseURI: "http://page.test/game/" }
@@ -72,7 +78,7 @@ const game = {
 const errors = []
 const answer = {}
 try {
-  await startGfx(canvas, "http://page.test/main.wasm", {
+  const running = await startGfx(canvas, "http://page.test/main.wasm", {
     loader: { load: async () => game },
     gpu,
     onError: (e) => errors.push(String(e?.message ?? e)),
@@ -82,6 +88,14 @@ try {
   for (let i = 0; i < 4; i++) {
     runFrame()
     await settle()
+    if (i === 1) {
+      answer.afterTwo = [...fetched]
+    }
+  }
+  if (does === "stopped") {
+    answer.before = signals.map((s) => s.aborted)
+    running.stop()
+    answer.aborted = signals.map((s) => s.aborted)
   }
   answer.states = [rows[2], rows[10]]
   answer.reasons = [rows[3], rows[11]]

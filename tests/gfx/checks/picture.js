@@ -15,6 +15,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
+import { demoKit } from "../demo-kit.js"
 import { matchGrid } from "../grid.js"
 import { runScript } from "./audio.js"
 import { gfxPrefix } from "./game.js"
@@ -29,8 +30,8 @@ const PAGE_RUN = path.join(GFX, "picture-page.mjs")
 const BROWSER_RUN = path.join(GFX, "picture-browser.mjs")
 
 // The answers tests/gfx/picture-page.mjs gives, and the ones imageRun does.
-const PAGE_CHECKS = 46
-const IMAGE_CHECKS = 15
+const PAGE_CHECKS = 53
+const IMAGE_CHECKS = 16
 const FILES_CHECKS = 16
 const GAME_CHECKS = 2
 
@@ -40,6 +41,9 @@ const TWINS = [
   "GFX_PICTURES",
   "GFX_PICTURE_PATHS",
   "FIELD_LAYER",
+  "FIELD_STATE",
+  "FIELD_PATH",
+  "FIELD_PATH_END",
   "loadField",
   "setField",
   "layerTakesPicture",
@@ -116,16 +120,34 @@ const FILE_MUTANTS = [
   ],
   ["        bitmap?.close();", "", "a picture that waits for step at the stop is closed"],
   ["live.clear();\n      ended.clear();", "live.clear();", "a stopped page uploads nothing"],
-  ["ended.clear();\n      take();", "take();", "a picture is uploaded once"],
-  [
-    "ended.clear();\n      take();",
-    "ended.clear();",
-    "step gives the place to the next in line, one for one",
-  ],
+  ["ended.delete(id);", "", "a picture is uploaded once"],
+  ["comes to it.\n        take();", "comes to it.", "step gives the place to the next in line, one for one"],
   [
     'credentials: "same-origin"',
     'credentials: "include"',
     "a picture's own origin is the only one sent cookies",
+  ],
+  [
+    "end(id, { reason: path",
+    "ended.set(id, { reason: path",
+    "a refused address asks for the frame that shows it",
+  ],
+  [
+    "end(id, { reason: path === null ? NOT_UTF8 : NOT_HTTP });",
+    "fail(rows, id * ROW, path === null ? NOT_UTF8 : NOT_HTTP);",
+    "a refused address changes nothing until step",
+  ],
+  [
+    "        take();\n      }\n",
+    "      }\n      take();\n",
+    "an address refused when a place comes free fails in the same step",
+  ],
+  ["chunks.push(value)", "chunks[0] ??= value", "the decoder is given the whole file, in order"],
+  ["response.body?.getReader()", "response.body.getReader()", "an answer with no body is no picture"],
+  [
+    "base === undefined ? undefined : new URL(base)",
+    "new URL(base)",
+    "a page with no address loads a whole http: address",
   ],
   ["rows[at + WIDTH] = bitmap.width;", "", "a ready picture's row has its size"],
   ["rows[at + HEIGHT] = bitmap.height;", "", "the row of another size has the picture's"],
@@ -143,11 +165,11 @@ const imageRun = (create, check) => {
   const world = (pictures) => {
     const uses = []
     const copies = []
-    let passes = 0
+    const drawn = []
     const texture = { createView: (view) => view }
     const encoder = {
-      beginRenderPass: () => {
-        passes++
+      beginRenderPass: ({ colorAttachments: [{ view }] }) => {
+        drawn.push(view.baseArrayLayer)
         return { setPipeline: nothing, setBindGroup: nothing, draw: nothing, end: nothing }
       },
       finish: () => null,
@@ -169,10 +191,10 @@ const imageRun = (create, check) => {
       },
     }
     const memory = { buffer: new ArrayBuffer(1024) }
-    return { images: create({ device, memory, pictures }), uses, copies, texture, passes: () => passes }
+    return { images: create({ device, memory, pictures }), uses, copies, texture, drawn }
   }
   const bitmap = { width: 4, height: 2 }
-  const { images, uses, copies, texture, passes } = world(true)
+  const { images, uses, copies, texture, drawn } = world(true)
   images.make(0, 4, 2, 3, RGBA8, 0)
   images.make(1, 4, 2, 3, RGBA8, 1)
   images.make(2, 4, 2, 1, R8, 0)
@@ -191,10 +213,11 @@ const imageRun = (create, check) => {
   check("a picture lands in the layer asked for", String(to.origin) === "0,0,2" && String(size) === "4,2")
   check("a picture's alpha is not multiplied in", to.premultipliedAlpha === false)
   images.levels()
-  check("an image with no smaller copies has none made", passes() === 0)
+  check("an image with no smaller copies has none made", drawn.length === 0)
   images.picture(1, 1, bitmap)
   images.levels()
-  check("a picture's layer has its smaller copies made again", passes() === 2)
+  check("a picture's layer has its smaller copies made again", drawn.length === 2)
+  check("no other layer has its smaller copies made again", String(drawn) === "1,1")
   copies.length = 0
   check(
     "an image of one byte a pixel takes no picture",
@@ -220,24 +243,25 @@ const imageRun = (create, check) => {
 }
 
 const IMAGE_MUTANTS = [
-  ["(pictures || levels > 1 ?", "(levels > 1 ?", "an image a picture can go into may be drawn to"],
-  ["(pictures || levels > 1 ?", "(true ?", "a module that loads no picture gets no such image"],
+  ["(pictures ? tex.RENDER_ATTACHMENT : 0)", "0", "an image a picture can go into may be drawn to"],
+  [
+    "(pictures ? tex.RENDER_ATTACHMENT : 0)",
+    "tex.RENDER_ATTACHMENT",
+    "a module that loads no picture gets no such image",
+  ],
   ["!pictures ||", "", "a module that loads no picture has none uploaded"],
   ["made?.bytes !== 4 ||", "made === undefined ||", "an image of one byte a pixel takes no picture"],
   [
-    "made?.bytes !== 4 ||\n        !within(layer, 0, made.layers - 1) ||",
-    "made?.bytes !== 4 ||",
+    "bitmap.height !== made.height ||\n        !within(layer, 0, made.layers - 1)",
+    "bitmap.height !== made.height",
     "a layer the image does not have takes no picture",
   ],
   ["bitmap.width !== made.width ||", "", "a picture of another width is not uploaded"],
-  [" ||\n        bitmap.height !== made.height", "", "a picture of another height is not uploaded"],
+  ["bitmap.height !== made.height ||", "", "a picture of another height is not uploaded"],
   ["origin: [0, 0, layer]", "origin: [0, 0, 0]", "a picture lands in the layer asked for"],
   [", premultipliedAlpha: false", "", "a picture's alpha is not multiplied in"],
-  [
-    "[made.width, made.height],\n      );\n      if (made.levels > 1) {",
-    "[made.width, made.height],\n      );\n      if (false) {",
-    "a picture's layer has its smaller copies made again",
-  ],
+  ["if (made.levels !== 1) {", "if (false) {", "a picture's layer has its smaller copies made again"],
+  ["layer + image * MAX_LAYERS", "image * MAX_LAYERS", "no other layer has its smaller copies made again"],
   ["images[image]?.width === width && ", "", "a picture fits an image of its own width and height"],
   [" && images[image].height === height", "", "a picture fits an image of its own width and height"],
 ]
@@ -305,6 +329,7 @@ const REFUSALS = [
     "refused upload: state 3 uploads 1 the image did not take the picture",
   ],
   ["an R8 image takes no picture", "grey: -1"],
+  ["a load that failed first keeps its reason", "kept: the file could not be read: error 2"],
   ["a layer the image has not takes no picture", "layer: -1 -1"],
   ["an image that is not there takes no picture", "image: -1 -1 -1"],
   ["the id -1 is a failed load", "id -1: state 3 no picture has this id"],
@@ -316,6 +341,13 @@ const REFUSALS = [
 
 /** std/gfx/picture.ts with one rule gone. */
 const NATIVE_MUTANTS = [
+  {
+    guard: "the room each load has for its own reason",
+    file: "picture.ts",
+    was: "const REASON_BYTES: i32 = 96",
+    to: "const REASON_BYTES: i32 = PICKED ? 0 : 96",
+    line: "kept: the file could not be read: error 2",
+  },
   {
     guard: "the test of the width",
     file: "picture.ts",
@@ -436,6 +468,89 @@ const refusalChecks = (helpers) => {
   delete process.env.NISH_GFX_PICTURES
 }
 
+/** What picture-words.ts prints over picture.wasm32.ts: each number of a page's, and its words. */
+const WORDS = [
+  "loading 0: .",
+  "ready: .",
+  "1: the path is not UTF-8",
+  "2: the path is not an http: or https: address without a user name or password",
+  "3: the file did not arrive",
+  "4: the file is over 32 MiB",
+  "5: the browser cannot decode the file",
+  "6: the picture is 3 by 5, and the image is 4 by 2",
+  "7: the page refused the load",
+  "100: the server answered 100",
+  "404: the server answered 404",
+  "503: the server answered 503",
+]
+
+/** What a page's program says of a load that failed, for each number the page can leave. */
+const wordChecks = (helpers) => {
+  const { has, check, skip, shown, root, buildDir } = helpers
+  const what = "gfx picture: picture.wasm32.ts has words for each number a page leaves"
+  if (!has("clang")) {
+    skip(`${what}: clang is not on PATH`)
+    return
+  }
+  const dir = path.join(buildDir, "gfx-picture-words")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  for (const [from, to] of [
+    ["tests/gfx/picture-words.ts", "main.ts"],
+    ["tests/gfx/image-stub.ts", "page.ts"],
+    ["std/gfx/picture.wasm32.ts", "picture.ts"],
+    ["std/gfx/image.ts", "image.ts"],
+    ["std/gfx/pass.ts", "pass.ts"],
+  ]) {
+    const text = fs.readFileSync(path.join(root, from), "utf8")
+    fs.writeFileSync(
+      path.join(dir, to),
+      text.replace(/"nish\/gfx\/(picture|image|pass|page)"/g, '"./$1"').replace('"./image-stub"', '"./page"')
+    )
+  }
+  const kit = demoKit(helpers, "picture.js")
+  const { exe, result } = kit.link(path.join(dir, "main.ts"))
+  const ran = exe === null ? result : kit.run(exe)
+  check(what, ran.status === 0 && ran.stdout.trimEnd() === WORDS.join("\n"), shown(ran))
+  kit.done()
+}
+
+const PLACE = "examples/gfx/demos/courtyard-place.ts"
+/** courtyardSignShow's rule for a sign shown already, and what a copy without it has. */
+const SHOWN_ALREADY = ["held < COURTYARD_SIGNED ? held + COURTYARD_SIGNED : held", "held + COURTYARD_SIGNED"]
+const SIGN_LINES = ["one frame: 1 moved by 4096", "three frames: 1 moved by 4096", "placed again: 0 moved"]
+
+/** The courtyard hangs its sign in every frame, and the first is all that counts. */
+const signShowChecks = (helpers) => {
+  const { has, check, skip, shown, root, buildDir } = helpers
+  const what = "gfx picture: the courtyard's sign shown in three frames is what one frame made it"
+  if (!has("clang")) {
+    skip(`${what}: clang is not on PATH`)
+    return
+  }
+  const source = fs.readFileSync(path.join(root, PLACE), "utf8")
+  const kit = demoKit(helpers, "picture.js")
+  const run = (name, text) => {
+    const dir = path.join(buildDir, name)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.copyFileSync(path.join(GFX, "picture-sign.ts"), path.join(dir, "main.ts"))
+    fs.writeFileSync(path.join(dir, "courtyard-place.ts"), text)
+    const { exe, result } = kit.link(path.join(dir, "main.ts"))
+    return exe === null ? result : kit.run(exe)
+  }
+  const own = run("gfx-picture-sign", source)
+  check(what, own.status === 0 && own.stdout.trimEnd() === SIGN_LINES.join("\n"), shown(own))
+  const [was, to] = SHOWN_ALREADY
+  const twice = run("gfx-picture-sign-twice", source.replace(was, to))
+  check(
+    "gfx picture: a courtyard that adds its sign's bit in every frame is caught",
+    source.split(was).length === 2 && twice.stdout.split("\n")[1] === "three frames: 1 moved by 12288",
+    shown(twice)
+  )
+  kit.done()
+}
+
 /** What a top-level `const` of `source` declares, up to the blank line after it. */
 const declared = (source, name) => {
   const from = source.search(new RegExp(`^(?:export )?const ${name}\\b`, "m"))
@@ -444,8 +559,8 @@ const declared = (source, name) => {
 
 /**
  * The limits a page keeps before it asks for a file. No run here reaches them
- * in picture.wasm32.ts, so its text is held to picture.ts's, whose every guard
- * has a mutant in NATIVE_MUTANTS.
+ * in picture.wasm32.ts, so its text is held to picture.ts's. NATIVE_MUTANTS
+ * drops the rules there; the guards it leaves keep an index in its array.
  */
 const twinChecks = ({ check }) => {
   const [native, page] = ["picture.ts", "picture.wasm32.ts"].map((name) =>
@@ -788,6 +903,8 @@ const guideChecks = (helpers) => {
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
+  wordChecks(helpers)
+  signShowChecks(helpers)
   twinChecks(helpers)
   pageChecks(helpers)
   refusalChecks(helpers)

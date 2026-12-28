@@ -887,6 +887,18 @@ const broken = (frame) =>
     .map(([name, probe]) => [name, probe.of(frame)])
     .filter(([name, value]) => !PROBES[name].keeps(value))
 
+/**
+ * How red the board is where the sign hangs. Bare, it is the wall's stone, 189;
+ * a board that reads a picture not there yet is black, 49.
+ */
+const boardOf = (frame) =>
+  meanOf(
+    boxOf(frame, [78, 45, 86, 48])
+      .flat()
+      .map(([r]) => r)
+  )
+const BARE_BOARD = 120
+
 /** The names of the probes `frame` breaks. */
 const lostIn = (frame) =>
   broken(frame)
@@ -920,15 +932,16 @@ const signChecks = ({ check, shown, root, buildDir }, { exe, h }) => {
   const ran = spawnSync(exe, FRAME, { cwd: empty, encoding: "utf8", timeout: 120000 })
   const [frame, bare] = [rgbaOf(ran), held(ran)]
   check(
-    "gfx: the courtyard run where its sign's file is not draws every object, and loses its sign and nothing else",
+    "gfx: the courtyard run where its sign's file is not draws every object, and loses its sign to bare stone and nothing else",
     ran.status === 0 &&
       bare?.ready === 1 &&
       bare.scenes === 1 &&
       bare.drawn === h.drawn &&
       bare.total === h.total &&
       frame.length > 0 &&
-      lostIn(frame) === "sign",
-    frame.length > 0 ? `${lostIn(frame)} ${PROBES.sign.of(frame)}` : shown(ran)
+      lostIn(frame) === "sign" &&
+      boardOf(frame) > BARE_BOARD,
+    frame.length > 0 ? `${lostIn(frame)} ${PROBES.sign.of(frame)} ${boardOf(frame)}` : shown(ran)
   )
 }
 
@@ -1493,9 +1506,9 @@ const demoChecks = (helpers, kit, env) => {
   fs.rmSync(path.join(dir, path.basename(SIGN)))
   const bare = browserFrame(helpers, dir, NO_FILE)
   check(
-    "gfx: the browser's courtyard whose sign's file is missing loses its sign and nothing else",
-    bare !== null && bare.length > 0 && lostIn(bare) === "sign",
-    bare === null ? "no frame" : lostIn(bare)
+    "gfx: the browser's courtyard whose sign's file is missing loses its sign to bare stone and nothing else",
+    bare !== null && bare.length > 0 && lostIn(bare) === "sign" && boardOf(bare) > BARE_BOARD,
+    bare === null ? "no frame" : `${lostIn(bare)} ${boardOf(bare)}`
   )
 }
 

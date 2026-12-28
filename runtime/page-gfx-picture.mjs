@@ -81,7 +81,8 @@ const loaded = async (url, control) => {
   if (file.blob === undefined) {
     return file;
   }
-  // The file's own bytes, as the desktop's decoder gives them.
+  // The file's own bytes, as the desktop's decoder gives them. An orientation
+  // tag still turns the picture: Chromium obeys it whatever is asked.
   return createImageBitmap(file.blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }).then(
     (bitmap) => ({ bitmap }),
     () => ({ reason: NOT_A_PICTURE }),
@@ -124,6 +125,12 @@ export const createGfxPictures = ({ images, storage, base, wake = () => {} }) =>
     }
   };
 
+  /** Leaves what `id` came to for `step()`, and asks for the frame that runs it. */
+  const end = (id, result) => {
+    ended.set(id, result);
+    wake();
+  };
+
   const start = (id, url) => {
     const control = new AbortController();
     live.set(id, control);
@@ -132,8 +139,7 @@ export const createGfxPictures = ({ images, storage, base, wake = () => {} }) =>
         result.bitmap?.close();
         return;
       }
-      ended.set(id, result);
-      wake();
+      end(id, result);
     });
   };
 
@@ -145,7 +151,7 @@ export const createGfxPictures = ({ images, storage, base, wake = () => {} }) =>
       const path = pathOf(rows, id * ROW);
       const url = path === null ? null : resolve(path, base);
       if (url === null) {
-        fail(rows, id * ROW, path === null ? NOT_UTF8 : NOT_HTTP);
+        end(id, { reason: path === null ? NOT_UTF8 : NOT_HTTP });
       } else {
         start(id, url);
       }
@@ -178,9 +184,10 @@ export const createGfxPictures = ({ images, storage, base, wake = () => {} }) =>
           upload(rows, id * ROW, bitmap);
         }
         live.delete(id);
+        ended.delete(id);
+        // What this refuses joins `ended`, where the loop comes to it.
+        take();
       }
-      ended.clear();
-      take();
     },
     destroy() {
       stopped = true;

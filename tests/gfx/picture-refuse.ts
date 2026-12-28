@@ -83,6 +83,8 @@ export const main = (): i32 => {
   imageStubAnswer(0)
   console.log(`refused upload: ${outcome(color, good)}`)
   imageStubAnswer(1)
+  // The second load, after every other that failed.
+  console.log(`kept: ${gfxPictureError(1)}`)
 
   console.log(`grey: ${load(grey, 0, good)}`)
   console.log(`layer: ${load(color, -1, good)} ${load(color, 2, good)}`)

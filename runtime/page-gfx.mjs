@@ -560,7 +560,8 @@ const pageNow = () => globalThis.performance?.now?.() ?? Date.now();
  * own: `render(storage, part)` draws a frame, and `poll()` runs at the top of
  * every frame callback, before the frame is due or not; `after()` runs once a
  * frame is presented, when the module has said all it will before the next.
- * `sound()` runs just before it, for the sound the frame pushed.
+ * `sound()` runs just before it, for the sound the frame pushed, and `load()`
+ * just after it, for the files the frame asked for.
  * Under `GFX_RUN_CONTINUOUS` a frame runs every callback; under
  * `GFX_RUN_WAIT_EVENTS` no callback is scheduled until `request()` (an event,
  * a resize) or a `requestRedraw()` the module made asks, any number of asks
@@ -605,6 +606,7 @@ export const createGfxLoop = ({
   poll = () => {},
   sound = () => {},
   after = () => {},
+  load = () => {},
   keepPolling = () => false,
   requestFrame = (f) => globalThis.requestAnimationFrame(f),
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
@@ -695,6 +697,7 @@ export const createGfxLoop = ({
     }
     sound();
     after();
+    load();
     if (takeRedraw()) {
       sched.request();
     }
@@ -3921,12 +3924,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     },
     // What the frame pushed is scheduled now, not a frame later.
     sound: audio.after,
-    // What the frame asked for starts now: under GFX_RUN_WAIT_EVENTS no
-    // later frame may come to start it.
-    after: () => {
-      look.after();
-      passes?.pictures?.take();
-    },
+    after: look.after,
+    // Now, since under GFX_RUN_WAIT_EVENTS no later frame may come.
+    load: () => passes?.pictures?.take(),
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the

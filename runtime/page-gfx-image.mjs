@@ -97,7 +97,11 @@ export const createGfxImages = ({ device, memory, pictures = false }) => {
         size: [width, height, layers],
         format: kind.name,
         mipLevelCount: levels,
-        usage: tex.TEXTURE_BINDING | tex.COPY_DST | (pictures || levels > 1 ? tex.RENDER_ATTACHMENT : 0),
+        usage:
+          tex.TEXTURE_BINDING |
+          tex.COPY_DST |
+          (levels > 1 ? tex.RENDER_ATTACHMENT : 0) |
+          (pictures ? tex.RENDER_ATTACHMENT : 0),
       });
       held += bytes;
       images.push({
@@ -153,9 +157,9 @@ export const createGfxImages = ({ device, memory, pictures = false }) => {
       if (
         !pictures ||
         made?.bytes !== 4 ||
-        !within(layer, 0, made.layers - 1) ||
         bitmap.width !== made.width ||
-        bitmap.height !== made.height
+        bitmap.height !== made.height ||
+        !within(layer, 0, made.layers - 1)
       ) {
         return 0;
       }
@@ -164,8 +168,8 @@ export const createGfxImages = ({ device, memory, pictures = false }) => {
         { texture: made.texture, origin: [0, 0, layer], premultipliedAlpha: false },
         [made.width, made.height],
       );
-      if (made.levels > 1) {
-        stale.add(image * MAX_LAYERS + layer);
+      if (made.levels !== 1) {
+        stale.add(layer + image * MAX_LAYERS);
       }
       return 1;
     },
