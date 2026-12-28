@@ -28,6 +28,7 @@ const reorders = [
   "src/features/dyn/refuse.ts",
   "src/features/module-storage/c-global-rules.ts",
   "src/tools/c-import/c-import.ts",
+  "src/tools/c-import/cpp-import.ts",
 ]
 
 export const declared = [
