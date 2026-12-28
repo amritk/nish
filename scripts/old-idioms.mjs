@@ -45,9 +45,10 @@
 // A site whose rewrite raised a figure stays as it is, in a row of
 // docs/wp95-adoption.md between its kept-sites markers:
 // `rule | file | function | sites | figure that rose`. Those sites are not
-// counted. A row without a figure, a row naming no site, and a function that
-// holds more or fewer sites than its row says each fail, so a rewritten site
-// takes its row with it and a new site cannot shelter under an old row.
+// counted. A row whose figure holds no digit, a row naming no site, and a
+// function that holds more or fewer sites than its row says each fail, so a
+// rewritten site takes its row with it and a new site cannot shelter under an
+// old row.
 //
 // A rule finds its shape only: a site split another way is not counted, so a
 // zero is not a proof that a file spells the idiom nowhere.
@@ -480,19 +481,39 @@ const stemPrefixSites = (src, file) => {
   return found
 }
 
-/** The kind-consts families docs/wp95-adoption.md lists: `file prefix` or `file NAME` lines between its markers. */
+/**
+ * The kind-consts families docs/wp95-adoption.md lists: `file prefix` or `file NAME`
+ * lines between its markers. Any other line there but a fence is a problem, never
+ * skipped, or a typo would stop counting its family.
+ */
 const readFamilies = (text) => {
+  const families = []
+  const problems = []
   const begin = text.indexOf("<!-- kind-consts:begin -->")
   const end = text.indexOf("<!-- kind-consts:end -->")
-  if (begin < 0 || end < begin) {
-    return []
+  if (begin < 0 && end < 0) {
+    return { families, problems }
   }
-  return text
+  if (begin < 0 || end < begin) {
+    return { families, problems: ["the kind-consts markers are not a begin and then an end"] }
+  }
+  const first = lineOf(text, begin)
+  text
     .slice(begin, end)
     .split("\n")
-    .map((l) => l.match(/^\s*`?([\w./-]+\.ts)`?\s+`?([A-Za-z_$][\w$]*)`?\s*$/))
-    .filter((m) => m !== null)
-    .map((m) => ({ file: m[1], prefix: m[2] }))
+    .slice(1)
+    .forEach((line, k) => {
+      if (line.trim() === "" || line.startsWith("```")) {
+        return
+      }
+      const m = line.match(/^([\w./-]+\.ts) ([A-Za-z_$][\w$]*)$/)
+      if (m === null) {
+        problems.push(`:${first + 1 + k}: not \`file prefix\`: ${line}`)
+        return
+      }
+      families.push({ file: m[1], prefix: m[2] })
+    })
+  return { families, problems }
 }
 
 /**
@@ -532,7 +553,9 @@ const readKept = (text) => {
       }
       const key = `${rule} ${file} ${fn}`
       if (!/\d/.test(figure)) {
-        problems.push(`:${at}: ${key}: no figure: a kept site states what rose, or the rule that refuses it`)
+        problems.push(
+          `:${at}: ${key}: no figure: a kept site states what rose, or the number of what settles it`
+        )
       }
       if (rows.has(key)) {
         problems.push(`:${at}: a second row for ${key}`)
@@ -733,6 +756,21 @@ const selfTestProblems = RULES.flatMap((rule) => {
   const want = plantedWant[rule].join(",")
   return got === want ? [] : [`${rule} found lines ${got || "none"}, not ${want}`]
 })
+// The kind-consts list, on every run: a line that names no family is reported.
+const plantedFamilies = readFamilies(
+  [
+    "<!-- kind-consts:begin -->",
+    "```text",
+    "src/a.ts KIND_",
+    "src/a KIND_",
+    "```",
+    "<!-- kind-consts:end -->",
+  ].join("\n")
+)
+const familiesGot = `${plantedFamilies.families.map((f) => f.prefix)}; ${plantedFamilies.problems}`
+if (familiesGot !== "KIND_; :4: not `file prefix`: src/a KIND_") {
+  selfTestProblems.push(`the kind-consts list read as ${familiesGot}`)
+}
 // The kept-sites list, on every run: a good row takes its function's sites out
 // of the count, and each way a row can be wrong is reported.
 const plantedKept = [
@@ -828,7 +866,7 @@ const files = (
   .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
   .sort()
 const familiesText = fs.existsSync(familiesFile) ? fs.readFileSync(familiesFile, "utf8") : ""
-const listedFamilies = readFamilies(familiesText)
+const { families: listedFamilies, problems: familyProblems } = readFamilies(familiesText)
 const keptList = readKept(familiesText)
 
 /** `rule file` → count, for every rule and file with a site that is not kept. */
@@ -880,6 +918,12 @@ if (opts.print) {
   process.exit(0)
 }
 
+if (familyProblems.length > 0) {
+  console.error(
+    `old-idioms: the kind-consts list is wrong:\n${familyProblems.map((p) => `  ${path.relative(root, familiesFile)}${p}`).join("\n")}`
+  )
+  process.exit(1)
+}
 if (keptProblems.length > 0) {
   console.error(
     `old-idioms: the kept-sites list is wrong:\n${keptProblems.map((p) => `  ${path.relative(root, familiesFile)}${p}`).join("\n")}`

@@ -1233,7 +1233,7 @@ const tlsFlightCapacity = (config: TlsServerConfig): i32 => {
 
 /** What `tlsServerStrikeProbe` finds for an id. */
 enum StrikeSlot {
-  /** What `tlsServerStrikeProbe` finds for an id: a free entry it could be recorded in. */
+  /** An entry is free, so the id could be recorded. */
   Free = 0,
   /** The id is held: recorded and live (row 6 of the record's table). */
   Held = 1,

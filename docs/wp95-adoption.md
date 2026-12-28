@@ -223,9 +223,6 @@ std/net/http-server.ts HTTP_SERVER_H3
 std/net/http1-client-codec.ts HTTP1_CLIENT_S_
 std/net/http1-codec.ts HTTP1_FIELD_
 std/net/http1-codec.ts HTTP1_S_
-std/net/http1-server.ts H1_CONN_
-std/net/http1-server.ts H1_R_
-std/net/http1-server.ts H1_S_
 std/net/http3.ts H3_CLOCK_
 std/net/postgres-carrier.ts PG_CARRIER_DISPATCH
 std/net/postgres-carrier.ts PG_CARRIER_FLUSH
@@ -778,10 +775,9 @@ the same file has the same prefix.
 | `src/break/menu.ts` | `ACT_` | 8 | enum `MenuAct` |
 | `src/capabilities/capabilities.ts` | `CAP_` | 14 | kept, flag: each is a bit position in a mask, and an index into the names |
 | `src/capabilities/lock.ts` | `DIGIT_` | 2 | kept, character codes |
-| `src/capabilities/lock.ts` | `UPPER_` | 2 | kept, character codes |
 | `src/capabilities/lock.ts` | `OPEN_` | 2 | kept, character codes |
 | `src/capabilities/lock.ts` | `CLOSE_` | 2 | kept, character codes |
-| `src/capabilities/lock.ts` | `LOWER_` | 7 | kept, character codes |
+| `src/capabilities/lock.ts` | `LOWER_` | 6 | kept, character codes |
 | `src/checker/context.ts` | `NUMBER_` | 2 | enum `NumberMode` |
 | `src/checker/context.ts` | `LOOP_` | 3 | enum `LoopKind` |
 | `src/checker/expressions.ts` | `WANT_` | 3 | kept, sentinel: negative codes that share an `i32` with type ids, tested `< 0` |
@@ -812,7 +808,7 @@ the same file has the same prefix.
 | `src/contracts/fault-eval.ts` | `S_` | 5 | enum `FaultFlow` |
 | `src/contracts/violation.ts` | `ATOM_` | 2 | kept, packed: the opcodes of `src/contracts/caller.ts` |
 | `src/diagnostics/diagnostics.ts` | `CH_` | 4 | kept, character codes |
-| `src/driver/manifest.ts` | `UPPER_` | 3 | kept, character codes |
+| `src/driver/manifest.ts` | `UPPER_` | 2 | kept, character codes |
 | `src/driver/manifest.ts` | `LOWER_` | 8 | kept, character codes |
 | `src/driver/manifest.ts` | `MANIFEST_` | 6 | enum `ManifestAnswer`; the `_LIMIT` members are limits |
 | `src/driver/manifest.ts` | `OPEN_` | 2 | kept, character codes |
@@ -968,7 +964,7 @@ convert.
 | `std/net/http-server.ts` | `HTTP_` | 44 | enum `HttpVersion`; kept: the slot states are printed in a message; the rest are statuses, offsets, tokens and limits |
 | `std/net/http1-client-codec.ts` | `HTTP1_` | 36 | enum `Http1ClientState`; kept: sizes and limits; exported members stay |
 | `std/net/http1-codec.ts` | `HTTP1_` | 40 | enum `Http1State`, `Http1Field`; kept: `HTTP1_CONNECTION_` are flags; the rest are byte masks and sizes; exported members stay |
-| `std/net/http1-server.ts` | `H1_` | 37 | enum `H1State`, `H1Response`, `H1ConnField`; kept: an argument of `shutdown`, sentinels and sizes; exported members stay |
+| `std/net/http1-server.ts` | `H1_` | 37 | kept: `H1_S_`, `H1_R_` and `H1_CONN_` as enums, +32 bytes of `std-http1` and `pg-carrier` `.text`; the rest are an argument of `shutdown`, sentinels, sizes and exported members |
 | `std/net/http2-cleartext.ts` | `H2C_` | 9 | kept, errno values and sizes; exported members stay |
 | `std/net/http2-client.ts` | `H2_` | 23 | kept, runs under Node: `H2_CLIENT_STATE_`; sizes and limits; exported members stay |
 | `std/net/http2-frame.ts` | `H2_` | 45 | kept, arithmetic, a wire flag and a sentinel; exported members stay |
@@ -1009,6 +1005,7 @@ convert.
 | `std/net/url.ts` | `URL_` | 30 | kept, character codes and a sentinel; exported members stay |
 | `std/net/websocket.ts` | `WS_` | 40 | enum `WsState`; kept: a sentinel and sizes; exported members stay |
 | `std/net/webtransport.ts` | `WT_` | 27 | enum `WtState`; kept: `WT_SENT` and `WT_RECEIVED` are flags; the rest are limits; exported members stay |
+| `std/png.ts` | `HAS_` | 2 | kept, flag: bits of a colour type |
 | `std/random.ts` | `MIX_` | 2 | kept, multipliers |
 | `std/regex.ts` | `REGEX_` | 23 | kept, `REGEX_WANT_` is ordered: range-tested; the rest are sizes and sentinels; exported members stay |
 | `std/regex.ts` | `OP_` | 12 | kept, ordered: tested `>= OP_SPLIT` |
@@ -1100,19 +1097,23 @@ Every constant of these families is exported, so all of them stay:
 `scripts/old-idioms.mjs` reads this table and takes each row's sites out of
 its count, so a rule whose rewrite is done has no line in
 `scripts/old-idioms.txt`. It names a function, not a line, so an edit above
-the site does not stale it. A row with no figure, a row naming no site and a
-function whose sites are not the number its row says each fail the lint. The
-S2 and S3 sections above say how each figure was measured.
+the site does not stale it. A row whose last cell holds no digit, a row naming
+no site and a function whose sites are not the number its row says each fail
+the lint. The digit is a measured figure, or the diagnostic, stage or issue
+that settles the site: the lint cannot tell them apart, so review reads that
+cell. The S2 and S3 sections above say how each figure was measured. The
+`nullish` rows give the growth of one function, built without LTO. With LTO,
+all seven sites together added 16 bytes to the self-compile `.text`.
 
 <!-- kept-sites:begin -->
 
 | Rule | File | Function | Sites | Figure that rose, or what refuses the rewrite |
 | --- | --- | --- | ---: | --- |
-| `nullish` | `src/analysis/attributes.ts` | `constructorOf` | 1 | +5 bytes of self-compile `.text` |
-| `nullish` | `src/checker/expressions.ts` | `callSiteTemplate` | 1 | +6 bytes of self-compile `.text` |
-| `nullish` | `src/checker/generics.ts` | `originOf` | 3 | +31 bytes of self-compile `.text` (+15 and +16) |
-| `nullish` | `src/checker/generics.ts` | `receiverOf` | 1 | +16 bytes of self-compile `.text`, with two of `originOf`'s |
-| `nullish` | `src/checker/program.ts` | `CheckedProgram.structArguments` | 1 | +5 bytes of self-compile `.text` |
+| `nullish` | `src/analysis/attributes.ts` | `constructorOf` | 1 | +5 bytes in `constructorOf` |
+| `nullish` | `src/checker/expressions.ts` | `callSiteTemplate` | 1 | +6 bytes in `callSiteTemplate` |
+| `nullish` | `src/checker/generics.ts` | `originOf` | 3 | +15 bytes in `originOf` for one site; the other two share `receiverOf`'s +16 in `instantiate` |
+| `nullish` | `src/checker/generics.ts` | `receiverOf` | 1 | +16 bytes in `instantiate`, with two of `originOf`'s |
+| `nullish` | `src/checker/program.ts` | `CheckedProgram.structArguments` | 1 | +5 bytes in `CheckedProgram.structArguments` |
 | `index-loop` | `bench/const-table.ts` | `chain` | 1 | kept as timed in #1628 |
 | `index-loop` | `bench/const-table.ts` | `tableA` | 1 | kept as timed in #1628 |
 | `index-loop` | `bench/const-table.ts` | `tableB` | 1 | kept as timed in #1628 |

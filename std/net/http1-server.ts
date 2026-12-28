@@ -243,24 +243,20 @@ const H1_LINE_OVERHEAD: i32 = 44
 const H1_FRAME_HEADER: i32 = 14
 
 // The connection's states.
-enum H1State {
-  Http = 0,
-  Websocket = 1,
-  /** Sending what is left, then done. */
-  Closing = 2,
-  /** `H1_ERROR` was answered; sending what is left, then done. */
-  Failed = 3,
-}
+const H1_S_HTTP: i32 = 0
+const H1_S_WEBSOCKET: i32 = 1
+/** Sending what is left, then done. */
+const H1_S_CLOSING: i32 = 2
+/** `H1_ERROR` was answered; sending what is left, then done. */
+const H1_S_FAILED: i32 = 3
 
 /** `netShutdown`'s write side, for the lingering close. */
 const H1_SHUT_WRITE: i32 = 1
 
 // Where the current exchange's response stands.
-enum H1Response {
-  None = 0,
-  Body = 1,
-  Done = 2,
-}
+const H1_R_NONE: i32 = 0
+const H1_R_BODY: i32 = 1
+const H1_R_DONE: i32 = 2
 
 /**
  * The longest final head `respond` keeps to write again (`Http1Connection`'s
@@ -287,11 +283,9 @@ const H1_HEAD_FIELDS: i32 = 16
 const H1_HEAD_MISSES: i32 = 4
 
 // `respond`'s `Connection` field, as the kept head records it.
-enum H1ConnField {
-  None = 0,
-  Close = 1,
-  KeepAlive = 2,
-}
+const H1_CONN_NONE: i32 = 0
+const H1_CONN_CLOSE: i32 = 1
+const H1_CONN_KEEP_ALIVE: i32 = 2
 
 /** Whether `kept[at ..)` begins with all of `bytes`, a byte at a time: the path for a range a word load cannot prove inside its array. */
 const http1ServerSameByByte = (kept: readonly u8[], at: i32, bytes: readonly u8[]): boolean => {
@@ -1083,8 +1077,8 @@ export class Http1Connection {
   headSince: i64 = 0
   /** When the lingering close began, in `monotonicNanos`; meaningful while `lingering`. */
   lingerSince: i64 = 0
-  private state: H1State
-  private response: H1Response
+  private state: i32 = 0
+  private response: i32 = 0
   /**
    * How the response's body is framed: a length (0 or more), `HTTP1_CHUNKED`,
    * or `HTTP1_NO_BODY` for one that ends with the connection.
@@ -1196,8 +1190,8 @@ export class Http1Connection {
   private headStatus: i32 = 0
   /** The kept head's framing: a length, `HTTP1_CHUNKED` or `HTTP1_NO_BODY`. */
   private headFraming: i32 = 0
-  /** The kept head's `Connection` field: `H1ConnField.None`, `H1ConnField.Close` or `H1ConnField.KeepAlive`. */
-  private headConnection: H1ConnField
+  /** The kept head's `Connection` field: `H1_CONN_NONE`, `H1_CONN_CLOSE` or `H1_CONN_KEEP_ALIVE`. */
+  private headConnection: i32 = 0
   /** How many of the program's fields the kept head carries. */
   private headFields: i32 = 0
   /**
@@ -1244,12 +1238,6 @@ export class Http1Connection {
    */
   constructor(config: Http1Config, date: HttpDate | null = null) {
     http1ServerCheckCap(config)
-    // Set here, not where they are declared: a caller is spared the panic of
-    // a config it has checked only while every field starts at a literal, and
-    // an enum member does not count as one.
-    this.state = H1State.Http
-    this.response = H1Response.None
-    this.headConnection = H1ConnField.None
     this.config = config
     // The parser is made first: the arena places each block after the last,
     // so its front fields sit on the lines just behind the connection's own.
@@ -1311,8 +1299,8 @@ export class Http1Connection {
     this.opcode = 0
     this.status = 0
     this.pongLength = 0
-    this.state = H1State.Http
-    this.response = H1Response.None
+    this.state = H1_S_HTTP
+    this.response = H1_R_NONE
     this.responseFraming = 0
     this.responseLeft = 0
     this.responseEmpty = false
@@ -1382,13 +1370,7 @@ export class Http1Connection {
     const inputs: Http1OutputPool | null = this.inputs
     const heads: Http1OutputPool | null = this.heads
     const p: Http1Parser = this.parser
-    if (
-      inputs === null ||
-      heads === null ||
-      this.state !== H1State.Http ||
-      this.requestOpen ||
-      !p.resting()
-    ) {
+    if (inputs === null || heads === null || this.state !== H1_S_HTTP || this.requestOpen || !p.resting()) {
       return
     }
     if (toI32(p.buf.length) > 0) {
@@ -1437,7 +1419,7 @@ export class Http1Connection {
    * @returns the cap in bytes on unread input: the buffer limit for HTTP, the message cap plus a frame header for WebSocket
    */
   inputLimit(): i32 {
-    return this.state === H1State.Websocket ? http1ServerAdd(this.config.maxMessage, 14) : this.bufferLimit
+    return this.state === H1_S_WEBSOCKET ? http1ServerAdd(this.config.maxMessage, 14) : this.bufferLimit
   }
 
   /**
@@ -1446,16 +1428,11 @@ export class Http1Connection {
    * @returns how many more input bytes the connection takes now; 0 asks the carrier to stop reading
    */
   inputRoom(): i32 {
-    if (
-      this.writeHeld ||
-      this.inputEnded ||
-      this.state === H1State.Closing ||
-      this.state === H1State.Failed
-    ) {
+    if (this.writeHeld || this.inputEnded || this.state === H1_S_CLOSING || this.state === H1_S_FAILED) {
       return 0
     }
     let room: i32 = 0
-    if (this.state === H1State.Websocket) {
+    if (this.state === H1_S_WEBSOCKET) {
       // Only a WebSocket reads the decoder and the configured message cap,
       // so a request's check stays on the connection's front fields.
       const ws: WsDecoder | null = this.ws
@@ -1490,7 +1467,7 @@ export class Http1Connection {
     if (n <= 0) {
       return 0
     }
-    if (this.state === H1State.Websocket) {
+    if (this.state === H1_S_WEBSOCKET) {
       // `[off, off + n)` lies inside the window checked above, as `n <= len`;
       // spelled as `end - off` behind its test so the decoder's check is proven.
       const ws: WsDecoder = this.decoder()
@@ -1530,7 +1507,7 @@ export class Http1Connection {
   fillFrom(fd: i32, want: i32): i32 {
     const room: i32 = this.inputRoom()
     const most: i32 = want < room ? want : room
-    if (most <= 0 || this.state === H1State.Websocket) {
+    if (most <= 0 || this.state === H1_S_WEBSOCKET) {
       return H1_INVALID
     }
     this.unpark()
@@ -1573,7 +1550,7 @@ export class Http1Connection {
 
   /** The socket failed: nothing more is sent or read, and the connection is done. */
   abort(): void {
-    this.state = H1State.Failed
+    this.state = H1_S_FAILED
     this.lingered = -1
     this.outputStart = 0
     this.outputEnd = 0
@@ -1648,9 +1625,7 @@ export class Http1Connection {
    */
   isDone(): boolean {
     return (
-      (this.state === H1State.Closing || this.state === H1State.Failed) &&
-      !this.wantsWrite() &&
-      !this.pongPending
+      (this.state === H1_S_CLOSING || this.state === H1_S_FAILED) && !this.wantsWrite() && !this.pongPending
     )
   }
 
@@ -1664,7 +1639,7 @@ export class Http1Connection {
    * @returns true while closing the connection loses nothing its client sent or is owed
    */
   betweenRequests(): boolean {
-    return this.state === H1State.Http && !this.requestOpen && !this.headTimed && !this.wantsWrite()
+    return this.state === H1_S_HTTP && !this.requestOpen && !this.headTimed && !this.wantsWrite()
   }
 
   /**
@@ -1710,7 +1685,7 @@ export class Http1Connection {
    */
   rests(): boolean {
     return (
-      this.state === H1State.Http &&
+      this.state === H1_S_HTTP &&
       !this.requestOpen &&
       !this.headTimed &&
       this.outputCap === 0 &&
@@ -1756,7 +1731,7 @@ export class Http1Connection {
    * @returns one of the `H1_` events: `H1_NEED_MORE` when there is nothing to hand over yet, `H1_ERROR` once the connection has failed
    */
   next(): i32 {
-    if (this.state === H1State.Failed) {
+    if (this.state === H1_S_FAILED) {
       return H1_ERROR
     }
     if (this.writeHeld) {
@@ -1768,10 +1743,10 @@ export class Http1Connection {
       this.writeHeld = false
       return H1_WRITE
     }
-    if (this.state === H1State.Closing) {
+    if (this.state === H1_S_CLOSING) {
       return H1_NEED_MORE
     }
-    if (this.state === H1State.Websocket) {
+    if (this.state === H1_S_WEBSOCKET) {
       return this.nextFrame()
     }
     return this.nextRequest()
@@ -1785,16 +1760,16 @@ export class Http1Connection {
         // at all, or a length met in full. Chunked and unframed bodies have
         // no length to count, so only `end()` finishes them.
         const counted: boolean = this.responseFraming >= 0 && this.responseLeft === 0
-        if (this.response === H1Response.Body && (this.responseEmpty || counted)) {
-          this.response = H1Response.Done
+        if (this.response === H1_R_BODY && (this.responseEmpty || counted)) {
+          this.response = H1_R_DONE
         }
-        if (this.response !== H1Response.Done) {
+        if (this.response !== H1_R_DONE) {
           return H1_NEED_MORE
         }
         // The exchange is over: the next request, a WebSocket, or the close.
         this.requestOpen = false
         this.requestEnded = false
-        this.response = H1Response.None
+        this.response = H1_R_NONE
         if (this.upgraded) {
           const p: Http1Parser = this.parser
           const ws: WsDecoder = this.decoder()
@@ -1810,11 +1785,11 @@ export class Http1Connection {
             return H1_ERROR
           }
           ws.feed(held, from, end - from)
-          this.state = H1State.Websocket
+          this.state = H1_S_WEBSOCKET
           return this.nextFrame()
         }
         if (this.closeAfter) {
-          this.state = H1State.Closing
+          this.state = H1_S_CLOSING
           return H1_NEED_MORE
         }
         // A pipelined head that waited behind the exchange starts its clock
@@ -1828,7 +1803,7 @@ export class Http1Connection {
         // when its first byte is fed (`headArrived`).
         this.headTimed = false
         this.requestOpen = true
-        this.response = H1Response.None
+        this.response = H1_R_NONE
         this.closeAfter = !this.parser.keepAlive
         this.upgraded = false
         return H1_REQUEST
@@ -1849,13 +1824,13 @@ export class Http1Connection {
       } else if (event === HTTP1_ERROR) {
         return this.fail(this.parser.status)
       } else if (event === HTTP1_CLOSED) {
-        this.state = H1State.Closing
+        this.state = H1_S_CLOSING
         return H1_NEED_MORE
       } else {
         // HTTP1_NEED_MORE. A request cut off by the end of the stream is
         // over: there is no one left to answer.
         if (this.inputEnded) {
-          this.state = H1State.Closing
+          this.state = H1_S_CLOSING
         }
         return H1_NEED_MORE
       }
@@ -1868,7 +1843,7 @@ export class Http1Connection {
    */
   private fail(status: i32): i32 {
     this.status = status
-    if (this.response === H1Response.None) {
+    if (this.response === H1_R_NONE) {
       // The control reserve keeps room for this whatever the output holds.
       this.room()
       const end: i32 = http1WriteResponseHead(
@@ -1886,7 +1861,7 @@ export class Http1Connection {
         this.outputEnd = end
       }
     }
-    this.state = H1State.Failed
+    this.state = H1_S_FAILED
     this.writeHeld = false
     return H1_ERROR
   }
@@ -1930,16 +1905,16 @@ export class Http1Connection {
       } else if (event === WS_CLOSE) {
         this.status = ws.closeCode
         this.sendClose(ws.closeCode)
-        this.state = H1State.Closing
+        this.state = H1_S_CLOSING
         return H1_WS_CLOSE
       } else if (event === WS_ERROR) {
         this.status = ws.closeCode
         this.sendClose(ws.closeCode)
-        this.state = H1State.Failed
+        this.state = H1_S_FAILED
         return H1_ERROR
       } else if (event === WS_NEED_MORE) {
         if (this.inputEnded) {
-          this.state = H1State.Closing
+          this.state = H1_S_CLOSING
         }
         return H1_NEED_MORE
       }
@@ -1999,7 +1974,7 @@ export class Http1Connection {
    * @returns true while a request's head has been read and no response to it has been started
    */
   answerable(): boolean {
-    return this.state === H1State.Http && this.requestOpen && this.response === H1Response.None
+    return this.state === H1_S_HTTP && this.requestOpen && this.response === H1_R_NONE
   }
 
   /**
@@ -2044,13 +2019,13 @@ export class Http1Connection {
       close = true
     }
     let connection: string = ""
-    let code: H1ConnField = H1ConnField.None
+    let code: i32 = H1_CONN_NONE
     if (!interim && close) {
       connection = "close"
-      code = H1ConnField.Close
+      code = H1_CONN_CLOSE
     } else if (!interim && this.parser.minor === 0) {
       connection = "keep-alive"
-      code = H1ConnField.KeepAlive
+      code = H1_CONN_KEEP_ALIVE
     }
     // Asked first, so that a second that has turned is a new head.
     const date: u8[] = this.date.current()
@@ -2132,7 +2107,7 @@ export class Http1Connection {
   /** The final response's head is queued: the exchange now owes its body. Answers 0. */
   private begin(close: boolean, framing: i32, empty: boolean): i32 {
     this.closeAfter = close
-    this.response = H1Response.Body
+    this.response = H1_R_BODY
     this.responseFraming = framing
     this.responseLeft = framing >= 0 ? framing : 0
     this.responseEmpty = empty
@@ -2146,13 +2121,7 @@ export class Http1Connection {
    * byte. Its cost is a compare of the fields' bytes, which stops at the
    * first that differs.
    */
-  private sameHead(
-    status: i32,
-    names: u8[][],
-    values: u8[][],
-    framing: i32,
-    connection: H1ConnField
-  ): boolean {
+  private sameHead(status: i32, names: u8[][], values: u8[][], framing: i32, connection: i32): boolean {
     const count: i32 = toI32(names.length)
     if (
       this.headLength === 0 ||
@@ -2200,7 +2169,7 @@ export class Http1Connection {
    * the next head counts as a repeat depends on the head written before it,
    * not on where a second turned. Answers whether the shape repeats the last.
    */
-  private headShape(status: i32, framing: i32, connection: H1ConnField, fields: i32): boolean {
+  private headShape(status: i32, framing: i32, connection: i32, fields: i32): boolean {
     const again: boolean =
       status === this.headStatus && connection === this.headConnection && fields === this.headFields
     this.headStatus = status
@@ -2234,7 +2203,7 @@ export class Http1Connection {
     names: u8[][],
     values: u8[][],
     framing: i32,
-    connection: H1ConnField
+    connection: i32
   ): void {
     const n: i32 = http1ServerSub(end, start)
     const fields: i32 = toI32(names.length)
@@ -2300,7 +2269,7 @@ export class Http1Connection {
     if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
       return H1_INVALID
     }
-    if (this.response !== H1Response.Body || this.state !== H1State.Http) {
+    if (this.response !== H1_R_BODY || this.state !== H1_S_HTTP) {
       return H1_CLOSED
     }
     if (this.responseEmpty || len === 0) {
@@ -2377,8 +2346,8 @@ export class Http1Connection {
     if (
       this.fd < 0 ||
       this.writeHeld ||
-      this.response !== H1Response.Body ||
-      this.state !== H1State.Http ||
+      this.response !== H1_R_BODY ||
+      this.state !== H1_S_HTTP ||
       this.responseEmpty ||
       this.responseFraming < 0 ||
       len === 0 ||
@@ -2438,11 +2407,11 @@ export class Http1Connection {
    * @returns 0 once the response is complete, else `H1_INVALID`, `H1_AGAIN` or `H1_CLOSED` as above
    */
   end(): i32 {
-    if (this.response !== H1Response.Body || this.state !== H1State.Http) {
+    if (this.response !== H1_R_BODY || this.state !== H1_S_HTTP) {
       return H1_CLOSED
     }
     if (this.responseEmpty) {
-      this.response = H1Response.Done
+      this.response = H1_R_DONE
       return 0
     }
     if (this.responseFraming >= 0 && this.responseLeft > 0) {
@@ -2456,7 +2425,7 @@ export class Http1Connection {
       }
       this.outputEnd = http1WriteLastChunk(this.output, this.outputEnd)
     }
-    this.response = H1Response.Done
+    this.response = H1_R_DONE
     // A response with neither a length nor chunks ends with the connection.
     if (this.responseFraming === HTTP1_NO_BODY) {
       this.closeAfter = true
@@ -2659,7 +2628,7 @@ export class Http1Connection {
   private unrespond(outputEnd: i32, closeAfter: boolean): void {
     this.outputEnd = outputEnd
     this.closeAfter = closeAfter
-    this.response = H1Response.None
+    this.response = H1_R_NONE
     this.responseFraming = 0
     this.responseLeft = 0
     this.responseEmpty = false
@@ -2706,7 +2675,7 @@ export class Http1Connection {
       return H1_AGAIN
     }
     this.outputEnd = end
-    this.response = H1Response.Done
+    this.response = H1_R_DONE
     this.upgraded = true
     this.closeAfter = false
     return 0
@@ -2745,7 +2714,7 @@ export class Http1Connection {
     if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
       return H1_INVALID
     }
-    if (this.state !== H1State.Websocket) {
+    if (this.state !== H1_S_WEBSOCKET) {
       return H1_CLOSED
     }
     if (
@@ -2776,14 +2745,14 @@ export class Http1Connection {
    * @returns 0 once the close frame is queued, else `H1_INVALID` or `H1_CLOSED` as above
    */
   closeWebSocket(code: i32): i32 {
-    if (this.state !== H1State.Websocket) {
+    if (this.state !== H1_S_WEBSOCKET) {
       return H1_CLOSED
     }
     if (websocketClosePayload(code, "") === null) {
       return H1_INVALID
     }
     this.sendClose(code)
-    this.state = H1State.Closing
+    this.state = H1_S_CLOSING
     return 0
   }
 
@@ -2793,7 +2762,7 @@ export class Http1Connection {
    * @returns true while `next` reads frames rather than requests and `sendFrame` may be called
    */
   isWebSocket(): boolean {
-    return this.state === H1State.Websocket
+    return this.state === H1_S_WEBSOCKET
   }
 
   /** Whether nothing has moved for longer than the idle timeout, at `now` (`monotonicNanos`). */
@@ -2827,7 +2796,7 @@ export class Http1Connection {
    * @internal Called by `headArrived` and by `Http1TlsServer` in this module to start the slowloris clock on ciphertext.
    */
   headAwaited(now: i64): void {
-    if (!this.headTimed && this.state === H1State.Http && !this.requestOpen) {
+    if (!this.headTimed && this.state === H1_S_HTTP && !this.requestOpen) {
       this.headTimed = true
       this.headSince = now
     }
@@ -2851,7 +2820,7 @@ export class Http1Connection {
   lingerStart(now: i64): boolean {
     if (
       this.lingered >= 0 ||
-      this.state !== H1State.Failed ||
+      this.state !== H1_S_FAILED ||
       this.fd < 0 ||
       this.inputEnded ||
       this.config.lingerBytes <= 0 ||
