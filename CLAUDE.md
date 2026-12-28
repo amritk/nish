@@ -145,6 +145,8 @@ conflict-resolved by hand.** Read the diff.
 | codegen that `docs/IR_COOKBOOK.md` shows | `NISH=build/nish bash docs/cookbook/regen.sh`; its `--check` before pushing a `src/` change | CI's `examples` job is red with every example passing |
 | `runtime/nish.h`, `runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`, `runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`, `scripts/build.sh` or a demo's sources | `node examples/gfx/demos/build.mjs`, for `demos/manifest.json` (`--check` exits 0) | the `gfx-demos` section of a `test` shard is red (`node tests/run.js gfx-demos`) |
 
+A plan stage's `Owns` names the files that pin what it changes: `tests/cases/ui_app_events/**` for a `std/gfx` layout, `tests/wordings/unreachable.txt` and `tests/section-reads.json` for a retired diagnostic.
+
 **Merge `main` on a conflict, and otherwise only when both of these hold**, just
 before merging the PR:
 
