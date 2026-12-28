@@ -2,8 +2,10 @@
 // version `nish/net/http-server` serves. Only HTTP/2 carries the trailers. On
 // HTTP/1.1 and HTTP/3 the client gets the whole response without them and the
 // call answers `HANDLER_REFUSED`: the client chose the version, so the call may
-// not end the program, and the same connection serves the next request.
-// docs/security/http-server.md, HTTPSRV-42.
+// not end the program, and the same connection serves the next request. An
+// HTTP/2 head that declared a body length of 0 answers the same way: that head
+// ended the stream, and an echo declares 0 when a client's body is empty.
+// docs/security/http-server.md, HTTPSRV-42 and HTTPSRV-44.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { netClose } from "nish:net"
@@ -16,7 +18,7 @@ import { getOf } from "../net_http2/peer"
 import { H3Limits, h3ClientParams } from "../net_http3/peer"
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
 import { QuicClient, TURNS, h3Answer } from "../net_http_server_carriers/client"
-import { H1Client, H3_NO_ERROR, h2cOpen, h2cUntil, h3Hold, h3Open, h3Request } from "../net_http_server_matrix/rows"
+import { H1Client, H3_NO_ERROR, h2cHold, h2cOpen, h2cUntil, h3Hold, h3Open, h3Request } from "../net_http_server_matrix/rows"
 import { REFLECT_BOTH, Rig, rigLimits } from "../net_http_server_carriers/rig"
 
 /** The pool: fewer requests than each version is answered, so one that was not handed back would run it dry. */
@@ -24,6 +26,9 @@ const POOL: i32 = 4
 
 const UNSENT: string =
   "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
+
+const ENDED: string =
+  "HttpServer.trailers: the trailers were not sent, since the head declared a body length of 0, which ended the HTTP/2 stream; HTTP1_CHUNKED leaves it open for them"
 
 /** The code of the rig's last `trailers` call, or -1, which is no `HANDLER_` code, when it has made none since the last look. */
 const lastCode = (rig: Rig): i32 => {
@@ -108,6 +113,21 @@ const droppedCode = (rig: Rig, key: Secret<u8[]>, client: QuicClient | null): i3
   return written === HANDLER_DROPPED ? rig.h.trailers(r, [ascii("grpc-status")], [ascii("0")]) : 0
 }
 
+/** The same for a response that declared 0, whose head ended the HTTP/2 stream. */
+const droppedEndedCode = (rig: Rig, key: Secret<u8[]>): i32 => {
+  const none: u8[][] = []
+  const body: u8[] = ascii("x")
+  const r = rig.held[0]
+  rig.held = []
+  rig.h.start(r, 200, none, none, ZERO)
+  let written: i32 = HANDLER_SENT
+  for (let k: i32 = 0; k < TURNS && written === HANDLER_SENT; k++) {
+    rig.step(n32(1), key, null, null)
+    written = rig.h.write(r, body, ZERO, ZERO)
+  }
+  return written === HANDLER_DROPPED ? rig.h.trailers(r, [ascii("grpc-status")], [ascii("0")]) : 0
+}
+
 /** `c` still serves a request after the one `label` names. */
 const h1Next = (t: Suite, c: H1Client, rig: Rig, key: Secret<u8[]>, label: string): void => {
   t.ok(`${label}: the connection serves the next request`, c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
@@ -183,7 +203,7 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   rig.trailerStatus = 200
   for (const d of declaredCases()) {
     if (d.length === 0) {
-      continue // a head that declares 0 has ended an HTTP/2 stream, and `trailers` panics
+      continue // that head has ended the stream: `h2cEndedChecks`
     }
     declare(rig, d)
     const label: string = `h2c, ${d.name}`
@@ -206,6 +226,39 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   // It also replaces what the HTTP/1.1 calls left, which the HTTP/3 calls answer with too.
   t.ok("h2c, a refused head, then trailers: whyRefused is the head's", rig.h.whyRefused().indexOf("HttpServer.start: ") === 0)
   t.ok("h2c: a trailers call after the first leaves nothing in the arena", rig.trailersKept === n64(0))
+}
+
+/** Heads that declare 0 on one kept connection, more than the pool holds: each is the whole response, and never a reset. */
+const h2cEndedChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const none: i32[] = []
+  const noValues: i64[] = []
+  const c = h2cOpen(rig, none, noValues)
+  const values: u8[][] = rig.trailerValues
+  rig.trailerLength = 0
+  rig.trailerBody = []
+  rig.trailersKept = 0
+  let id: i32 = 1
+  for (let k: i32 = 0; k <= POOL + 1; k++) {
+    const split: boolean = k > POOL
+    if (split) {
+      rig.trailerValues = [ascii("0\r\nset-cookie: taken=1"), ascii("ok")]
+    }
+    const label: string = split ? "h2c, 0 declared, fields HTTP/2 refuses" : `h2c, 0 declared, ${k}`
+    c.wire.headers(id, getOf("/trailers"), H2_FLAG_END_STREAM)
+    const head: string = h2cUntil(c, key, " content-length=0")
+    c.wire.headers(id + 2, getOf("/hello"), H2_FLAG_END_STREAM)
+    const got: string = `${head}${h2cUntil(c, key, `DATA ${id + 2} 6 "hello\n" end`)}`
+    t.ok(`${label}: the head is the whole response`, got.indexOf(`HEADERS ${id} end :status=200 `) >= 0 && got.indexOf(" content-length=0;") >= 0)
+    t.ok(`${label}: no trailers and no reset`, got.indexOf("grpc-status") < 0 && got.indexOf("RST_STREAM") < 0)
+    t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
+    t.eqStr(`${label}: whyRefused`, rig.h.whyRefused(), ENDED)
+    t.ok(`${label}: the connection serves the next request`, got.indexOf(`HEADERS ${id + 2} :status=200 `) >= 0 && got.indexOf(`DATA ${id + 2} 6 "hello\n" end`) >= 0)
+    id = id + 4
+  }
+  t.ok("h2c, 0 declared: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
+  rig.trailerValues = values
+  undeclare(rig)
+  netClose(c.fd)
 }
 
 /** One HTTP/3 request on stream `id`, and whether its answer has this status and body and ended the stream. */
@@ -283,6 +336,15 @@ const goneChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     h3.close(H3_NO_ERROR)
     t.eqI32(`HTTP/3, client gone, ${k}: HANDLER_DROPPED`, droppedCode(rig, key, h3), HANDLER_DROPPED)
   }
+  const none: i32[] = []
+  const noValues: i64[] = []
+  for (let k: i32 = 0; k <= POOL; k++) {
+    const h2 = h2cOpen(rig, none, noValues)
+    h2.wire.headers(n32(1), getOf("/slow"), H2_FLAG_END_STREAM)
+    t.ok(`h2c, 0 declared, client gone, ${k}: the request is held`, h2cHold(h2, key, rig, n32(1)))
+    netClose(h2.fd)
+    t.eqI32(`h2c, 0 declared, client gone, ${k}: HANDLER_DROPPED`, droppedEndedCode(rig, key), HANDLER_DROPPED)
+  }
   t.eqStr("client gone: whyRefused is left alone", rig.h.whyRefused(), "")
 }
 
@@ -293,6 +355,7 @@ export const main = (): i32 => {
   goneChecks(t, rig, key)
   h1Checks(t, rig, key)
   h2cChecks(t, rig, key)
+  h2cEndedChecks(t, rig, key)
   h3Checks(t, rig, key)
   wipe(key)
   return t.done()
