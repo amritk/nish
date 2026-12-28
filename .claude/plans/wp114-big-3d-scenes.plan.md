@@ -1,7 +1,7 @@
 ---
 name: WP114 — big 3D scenes and moving characters for nish/gfx
 priority: -10
-overview: Lets a nish/gfx game draw a scene the size of a real one. Meshes go straight to the GPU instead of through a fixed 256 KiB pool, a frame holds 256 draws instead of 64, characters move on skeletons, a mesh can change shape every frame, and a game can keep a save, in the browser and on the desktop. Ends with a scene of that size, measured.
+overview: Lets a nish/gfx game draw a scene the size of a real one. Meshes go straight to the GPU instead of through a fixed 256 KiB pool, a frame holds 512 draws instead of 64, characters move on skeletons, a mesh can change shape every frame, and a game can keep a save, in the browser and on the desktop. Ends with a scene of that size, measured.
 issue: 4146
 stages:
   - id: big3d-s1-meshes
@@ -26,19 +26,19 @@ stages:
         content: Update the mesh section of docs/security/gfx.md with a check that fails for each guard removed, the storage rows of docs/wp111-realtime-3d-pages.md and the limits in the guide; done when security-scope passes and no page still says 49,152 — see WP114 S1
         status: pending
   - id: big3d-s2-draws
-    title: WP114 S2 — 256 draws a frame
-    goal: A frame records up to 256 draws and 1,024 commands, and a frame that uses few costs what it does today.
+    title: WP114 S2 — 512 draws a frame
+    goal: A frame records up to 512 draws and 2,048 commands, and a frame that uses few costs what it does today.
     verification: node tests/run.js gfx && node tests/run.js realtime-bench && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js page-sizes && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check && node tests/nish-cmp.js --no-sidecars && node docs/check-links.mjs && npm run check && npm run lint && npm run lint:dead
     issue: 4148
     todos:
       - id: big3d-s2-limits
-        content: Raise GFX_MAX_DRAWS to 256 and GFX_MAX_COMMANDS to 1,024 with their storage in std/gfx/pass.ts, std/gfx.ts and runtime/page-gfx.mjs; done when tests/gfx/passes-full.ts draws a frame of exactly both and passes-caps.ts is refused one past each — see WP114 S2
+        content: Raise GFX_MAX_DRAWS to 512 and GFX_MAX_COMMANDS to 2,048 with their storage in std/gfx/pass.ts, std/gfx.ts and runtime/page-gfx.mjs; done when tests/gfx/passes-full.ts draws a frame of exactly both and passes-caps.ts is refused one past each — see WP114 S2
         status: pending
       - id: big3d-s2-upload
-        content: Make writePassUniforms in std/gfx.ts write only the slots a frame used; done when a check that counts the floats a two-draw frame writes reads 128 and fails with the whole-array write put back, and the native half of passes-full.ts still shows its 256th draw — see WP114 S2
+        content: Make writePassUniforms in std/gfx.ts write only the slots a frame used; done when a check that counts the floats a two-draw frame writes reads 128 and fails with the whole-array write put back, and the native half of passes-full.ts still shows its 512th draw — see WP114 S2
         status: pending
       - id: big3d-s2-prose
-        content: Correct every sentence that says 64 draws or 256 commands in docs/guide, docs/security/gfx.md and the comments of std/gfx; done when a grep for both finds only history — see WP114 S2
+        content: Correct every sentence that says 64 draws or 256 commands in docs/guide, docs/wp89-gfx.md, docs/security/gfx.md and the comments of std/gfx; done when a grep for both finds only history — see WP114 S2
         status: pending
   - id: big3d-s3-skins
     title: WP114 S3 — characters that move on a skeleton
@@ -136,7 +136,7 @@ Why each limit is there:
 
 ```mermaid
 flowchart LR
-  A[WP113 S1 and S2 images] --> S1[S1 meshes to the GPU] --> S2[S2 256 draws] --> S3[S3 skeletons] --> S4[S4 moving meshes] --> S6[S6 full-size scene]
+  A[WP113 S1 and S2 images] --> S1[S1 meshes to the GPU] --> S2[S2 512 draws] --> S3[S3 skeletons] --> S4[S4 moving meshes] --> S6[S6 full-size scene]
   B[WP113 S3 maths] --> S3
   S5[S5 saves]
 ```
@@ -214,19 +214,19 @@ A build with no page and no shim gets the weak 0 every `nish/gfx/page` function 
 - **The refusal programs need a stand-in.** `refusalRun` in `tests/gfx/checks/meshes.js` links `meshes-refuse.ts` and `depth-refuse.ts` with no window and no shim, where the weak 0 would now refuse every mesh. It also builds its mutants from a copy of `mesh.ts` outside `std/`, where importing `nish/gfx/page` is refused (NL3064). So `refusalRun` writes a `page.ts` beside its copies, holding the three calls in Nish: they count ids and accept every write. It points the copies' import there, and runs the unedited copy for the plain answers too. The line of `depth-refuse.ts` that marks its mesh drawable by hand goes away.
 - **Checks,** in `tests/gfx/checks/meshes.js`: a grid of 300 meshes of which one has 40,000 vertices, so that windows, more than one buffer and a mesh past the old limits are all drawn; the same page linked with `--memory` pinned and the default exchange area; a mutant for each guard in the page.
 
-## WP114 S2 — 256 draws a frame
+## WP114 S2 — 512 draws a frame
 
-**Owns:** `std/gfx/pass.ts`, `std/gfx/mesh.ts`, `std/gfx.ts`, `runtime/page-gfx.mjs`, `tests/gfx/checks/{passes,compute,write}.js`, `tests/gfx/passes*`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/pass.ts`, `std/gfx/mesh.ts`, `std/gfx.ts`, `runtime/page-gfx.mjs`, `tests/gfx/checks/{passes,compute,write}.js`, `tests/gfx/passes*`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/gfx-shaders.md`, `docs/wp89-gfx.md`
 
 **Starts after** S1.
 
-- **The limits.** `GFX_MAX_DRAWS` goes from 64 to 256 and `GFX_MAX_COMMANDS` from 256 to 1,024. The page keeps its own copies, `PASS_MAX_DRAWS` and `PASS_MAX_COMMANDS` in `runtime/page-gfx.mjs`, and they move together.
-- **What it costs.** `GFX_PASS_UNIFORMS` goes from 16 KiB to 64 KiB and `GFX_PASS_COMMANDS` from 22 KiB to 88 KiB, so every program that uses passes takes about 114 KiB more memory. It is zeroed storage, so the download does not grow. S1 gave back 256 KiB to a program with meshes.
-- **Why 256.** It is twice what the measured game uses. A shadow map draws much of a scene twice, which takes a scene of that size over 128.
-- **A small frame stays cheap.** The page writes only the slots a frame used. The native runner writes its whole staging array: 16 KiB a frame now, and 64 KiB after this change unless `writePassUniforms` in `std/gfx.ts` uses `nishgfx_queue_write_f32_first`, which exists and which the instances already use. It does. A check counts the floats a frame of two draws hands over, 128, and fails when the whole array is written.
-- **Three sizes are spelled as numbers in `std/gfx.ts`** and move with the limits: `GFX_PASS_LAST_COMMAND` (2805), `GFX_PASS_UNIFORM_BUFFER_BYTES` (16384) and `GFX_PASS_UNIFORM_FLOATS` (4096).
-- **Dispatches count too.** They share the 64 with draws and share the 256. `tests/gfx/passes-compute.ts` records 65 dispatches to go one past the limit, and records 257 after this. The rows of `docs/security/gfx.md` that count a demo's draws against 64 are corrected.
-- **Checks.** `passes-full.ts` records exactly 1,024 commands of which 256 are draws and its last draw alone is green. `passes-caps.ts` records one past each. Both files spell the limits out rather than import them, on purpose, so both are edited.
+- **The limits.** `GFX_MAX_DRAWS` goes from 64 to 512 and `GFX_MAX_COMMANDS` from 256 to 2,048. The page keeps its own copies, `PASS_MAX_DRAWS` and `PASS_MAX_COMMANDS` in `runtime/page-gfx.mjs`, and they move together.
+- **What it costs.** `GFX_PASS_UNIFORMS` goes from 16 KiB to 128 KiB and `GFX_PASS_COMMANDS` from 24 KiB to 192 KiB, so every program that uses passes takes 280 KiB more memory. It is zeroed storage, so the download does not grow. S1 gave back 256 KiB to a program with meshes.
+- **Why 512.** The platformer above draws 118 in its busiest frame. A second game, a baseball game of five levels measured on 2026-12-28, draws 302 to 371 in the busiest frame of a level, its shadow pass included, and 256 would refuse every one of them.
+- **A small frame stays cheap.** The page writes only the slots a frame used. The native runner writes its whole staging array: 16 KiB a frame now, and 128 KiB after this change unless `writePassUniforms` in `std/gfx.ts` uses `nishgfx_queue_write_f32_first`, which exists and which the instances already use. It does. A check counts the floats a frame of two draws hands over, 128, and fails when the whole array is written.
+- **Three sizes are spelled as numbers in `std/gfx.ts`** and move with the limits: `GFX_PASS_LAST_COMMAND` (3060, the last command times its 12 floats, to 24564), `GFX_PASS_UNIFORM_BUFFER_BYTES` (16384 to 131072) and `GFX_PASS_UNIFORM_FLOATS` (4096 to 32768).
+- **Dispatches count too.** They share the 512 with draws and the 2,048 with every other command. `tests/gfx/passes-compute.ts` records 65 dispatches to go one past the limit, and records 513 after this. The rows of `docs/security/gfx.md` that count a demo's draws against 64 are corrected.
+- **Checks.** `passes-full.ts` records exactly 2,048 commands of which 512 are draws and its last draw alone is green. `passes-caps.ts` records one past each. Both files spell the limits out rather than import them, on purpose, so both are edited.
 
 ## WP114 S3 — characters that move on a skeleton
 
@@ -411,6 +411,7 @@ The stage measures first and fixes second: the scene and its rows are committed 
 ## Decisions
 
 - **Approved:** by the owner, 2026-12-26, against main @ 5b49d877bac881cdeb4b56ced46d50e4d80edfd6
+- **Approved again:** by the owner, 2026-12-28, against main @ b21815a263c956b050d07dbfd8c60f83870299e1, for 512 draws and 2,048 commands a frame in S2, in place of 256 and 1,024
 - **Next in the queue.** Asked 2026-12-26: the end of the queue, next, or before the small 3D toolkit. S5 can start at once, and S1 to S4 and S6 still wait for WP113 S1 and S2.
 - **Big meshes, skeletons and saves are one package.** Asked 2026-12-26: all of it, without skeletons, or without saves. S5 still stands alone and can be lifted out without touching the rest.
 - **Saves work on the desktop too, with the same calls.** Asked 2026-12-26: on pages only, or also a file on the desktop. Menus in the page's HTML stay declined, as #3801 left them.
@@ -418,7 +419,8 @@ The stage measures first and fixes second: the scene and its rows are committed 
 - **The save files' lines in `scripts/ci-scope.mjs` and `scripts/security-scope.mjs` may merge without asking.** Asked 2026-12-26: those lines, or ask each time. S5's **Pre-approved** line says which. Any other change to either file is asked about.
 - **Assumed:** on a page the page's option names the save, and on the desktop the program's `saveOpen` does. A program calls `saveOpen` in both, so forgetting it fails in both.
 - **Assumed:** the folders in S5's table, which are where each system keeps a program's data, with a `nish` folder between, as `nish/break` has for its settings.
-- **Assumed:** 1,024 meshes, 1,024 joints and 256 draws. Each is at least twice what the measured game uses.
+- **Asked, 2026-12-28:** a frame holds 512 draws, not the 256 this plan first said. The other option was to keep 256 and have the game merge more of its meshes. Changes S2 only.
+- **Assumed:** 1,024 meshes and 1,024 joints. Each is at least twice what the measured game uses.
 - **Assumed:** the module names `nish/gfx/skin` and `nish/host/save`, and the number WP114.
 - **S1 waits for WP113 S1 and S2, however long they take.** Building the same path twice would cost more than the wait. S5 is the stage to start meanwhile. If both are still open when S5 has merged, the run closes with the other stages open, and `/pickup` takes them later.
 - **If binding 15 makes `encoding` worse outside its band on a page with skeletons:** it moves to a second bind group set once a pass.
