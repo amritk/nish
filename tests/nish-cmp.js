@@ -37010,6 +37010,7 @@ const DECLARED = [
     "src/features/handles/ties.ts",
     "src/features/module-storage/c-global-rules.ts",
     "src/features/module-storage/c-globals.ts",
+    "src/interop/hpp.ts",
     "src/tools/c-import/c-import.ts",
     "src/tools/c-import/cpp-import.ts",
   ].map((program) => ({
