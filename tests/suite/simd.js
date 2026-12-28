@@ -4247,9 +4247,9 @@ export const cpuLevelSections = () => {
           base.stderr + baseLines.join("\n")
         )
         check(
-          "cpu level: --cpu x86-64-v3 puts -march=x86-64-v3 -ffp-contract=off on all nineteen runtime units, the module and the link",
+          "cpu level: --cpu x86-64-v3 puts -march=x86-64-v3 -ffp-contract=off on all twenty runtime units, the module and the link",
           level.status === 0 &&
-            levelLines.filter((l) => / -c /.test(l) && /runtime[a-z0-9-]*\.c( |$)/.test(l)).length === 19 &&
+            levelLines.filter((l) => / -c /.test(l) && /runtime[a-z0-9-]*\.c( |$)/.test(l)).length === 20 &&
             levelLines.some((l) => !/ -c /.test(l)) &&
             levelLines.every(marched),
           level.stderr + levelLines.join("\n")
@@ -4261,7 +4261,7 @@ export const cpuLevelSections = () => {
         )
         // SQLite's units are compiled apart from the runtime's (build.sh's
         // `sqlite_units`, from inside runtime/sqlite/ by their bare names), so the
-        // level reaching the nineteen runtime units says nothing about them. Each
+        // level reaching the twenty runtime units says nothing about them. Each
         // unit, every `runtime/sqlite/*.c` but sqlite3.c, has its own clang line,
         // and that line carries the level. The amalgamation has no line of its
         // own: nish-sqlite.c includes it, so it is compiled at that unit's level.
