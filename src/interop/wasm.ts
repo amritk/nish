@@ -1,7 +1,7 @@
 // The companion of `--emit-dts` (stage0's `src/interop/wasm.ts`, WP8): a small ES
 // module, `<stem>.mjs` next to the `.d.ts`, whose `load(source, imports)` and
 // `loadSync(source, imports)` instantiate the wasm build and wrap every export
-// that takes or returns an array.
+// that takes or returns an array or a string.
 //
 // A raw wasm export sees an array as an `i32` pointer to the arena header
 // `{ i64 len, i64 cap, i8* data }` (24 bytes on wasm32 too: the 4-byte data
@@ -22,8 +22,8 @@
 //      (WP55 §4).
 // `memory.buffer` is re-read after every module call because `memory.grow`
 // detaches the previous ArrayBuffer. A string result is decoded out of the
-// arena (`stringOut`) before step 5; a string argument is refused, and the
-// page writes text into module storage instead (WP50 S4, `nish/host/text`).
+// arena (`stringOut`) before step 5, and a string argument is encoded into a
+// fresh string of the arena (`stringIn`) before step 3 (WP97 S10).
 //
 // A scalar-only export is passed through untouched unless one of its types is
 // narrower or wider than the wasm value type carrying it. The wasm ABI has
@@ -90,7 +90,7 @@ export class WasmBridge {
   /** Functions JS can call: every type is a scalar or a typed view. */
   bridged: ExternalFunction[]
   /**
-   * True when some bridged function passes an array, or some function checks a
+   * True when some bridged function passes an array or a string, or some function checks a
    * ranged parameter on entry (WP31 §9), so the module must link runtime-wasm.c:
    * the arena for the one, the panic's `nish_panic` for the other.
    */
@@ -156,11 +156,10 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
     // and spelling one `void` would be a declaration the loader cannot honour.
     case T_VOID:
       return position === POS_RETURN ? "void" : ""
-    // WP50 S4: a result is decoded from the arena before the call's mark is
-    // released (`stringOut`). An argument is not: the page writes text into
-    // module storage with `encodeInto` and passes the count (`wasmMissing`).
+    // WP50 S4, WP97 S10: an argument is encoded into the arena (`stringIn`)
+    // and a result decoded from it (`stringOut`), both under the call's mark.
     case T_STRING:
-      return position === POS_RETURN ? "string" : ""
+      return "string"
     case K_ARRAY: {
       const view = typedView(table, t)
       return view === null ? "" : view.ctor
@@ -233,9 +232,6 @@ const wasmMissing = (table: TypeTable, t: i32, vectored: StringSet): string => {
   }
   if (holdsVector(table, t, vectored)) {
     return `${shown}, which holds a \`nish:simd\` vector the wasm bridge does not carry yet`
-  }
-  if (t === T_STRING) {
-    return `${shown}, which the wasm bridge carries only as a result: have the page \`encodeInto\` module storage and pass the byte count (\`nish/host/text\`)`
   }
   return `${shown}, which needs the ${LANGUAGE} runtime the freestanding wasm profile does not include`
 }
@@ -483,6 +479,9 @@ const wasmTakesPacked = (table: TypeTable, sig: FunctionSig): boolean => {
   return false
 }
 
+/** Whether an export takes a string, so the loader carries `stringIn`. */
+const takesText = (sig: FunctionSig): boolean => sig.paramTypes.some((t) => t === T_STRING)
+
 /** Whether a bridged export returns a string, so the loader carries `stringOut`. */
 const returnsText = (bridged: ExternalFunction[]): boolean => {
   for (const fn of bridged) {
@@ -512,7 +511,7 @@ export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoot
     }
   }
   for (const fn of bridged) {
-    if (typedView(table, fn.sig.returnType) !== null || fn.sig.returnType === T_STRING) {
+    if (typedView(table, fn.sig.returnType) !== null || fn.sig.returnType === T_STRING || takesText(fn.sig)) {
       needsRuntime = true
     }
     let i = 0
@@ -549,6 +548,8 @@ const wasmIsLoaderLocal = (name: string, guard: boolean): boolean =>
   name === "arrayIn" ||
   name === "arrayOut" ||
   name === "copyBack" ||
+  name === "stringIn" ||
+  name === "stringOut" ||
   name === "rangeIn" ||
   name === "result" ||
   name === "instance" ||
@@ -689,8 +690,8 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
     i = i + 1
   }
 
-  // A string result is read out of the arena, so it runs where an array does.
-  let anyView = ret !== null || sig.returnType === T_STRING
+  // A string lives in the arena for the call, so it runs where an array does.
+  let anyView = ret !== null || sig.returnType === T_STRING || takesText(sig)
   for (const view of views) {
     if (view !== null) {
       anyView = true
@@ -723,10 +724,13 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   i = 0
   while (i < sig.paramTypes.length) {
     const view = views[i]
-    if (view === null) {
+    const param = sig.paramNames[i]
+    if (sig.paramTypes[i] === T_STRING) {
+      body.push(`const ${param}$ = stringIn(${params[i]}, "${name}: argument ${i + 1} (${param})");`)
+      args.push(`${param}$`)
+    } else if (view === null) {
       args.push(wasmOperand(table, sig, params, i, guard))
     } else {
-      const param = sig.paramNames[i]
       body.push(
         `const ${param}$ = arrayIn(${params[i]}, ${view.ctor}, ${view.elemSize}, "${name}: argument ${i + 1} (${param})");`
       )
@@ -1108,6 +1112,53 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean)
 }
 
 /**
+ * `stringIn`, inside `exportsOf` (WP97 S10): a JS string as a Nish string of
+ * the arena, `[u64 len][bytes][NUL]`, for the length of one call. A UTF-16
+ * unit is at most three bytes of UTF-8, so `encodeInto` given `3 * length`
+ * never stops early, and it writes U+FFFD for a lone surrogate, so the bytes
+ * are always valid UTF-8. Either memory may grow while the room is made, which
+ * detaches the buffer, so the view is taken after the allocation.
+ *
+ * With one memory the text is encoded where the string stands, in the data of
+ * a byte array; with two it is encoded into the exchange area, and
+ * `nish_string_from` copies it into a string of memory 0. A `--threads`
+ * memory is shared, and a browser's `encodeInto` refuses a view of a
+ * `SharedArrayBuffer`, so there the bytes are encoded apart and copied in.
+ */
+const stringInLoader = (guard: boolean, cross: boolean, shared: boolean): string[] => {
+  const lines: string[] = []
+  lines.push("  const encoder = new TextEncoder();")
+  lines.push("  /** Encode a JS string into a fresh arena string; returns its pointer. */")
+  lines.push("  const stringIn = (value, what) => {")
+  lines.push(
+    `    if (typeof value !== "string") throw ${refused(guard, 'new TypeError(what + " must be a string")')};`
+  )
+  if (shared) {
+    lines.push("    const bytes = encoder.encode(value);")
+    lines.push("    const n = bytes.length;")
+    lines.push("    const at = header(raw.nish_alloc_array(1n, BigInt(n + 9))).data;")
+    lines.push("    new Uint8Array(memory.buffer, at + 8, n).set(bytes);")
+  } else {
+    lines.push("    const room = value.length * 3;")
+    if (cross) {
+      lines.push("    if (crossing) {")
+      lines.push("      const from = raw.nish_exchange(BigInt(room)) >>> 0;")
+      lines.push("      const sent = encoder.encodeInto(value, new Uint8Array(memory.buffer, from, room));")
+      lines.push("      return raw.nish_string_from(from, sent.written);")
+      lines.push("    }")
+    }
+    lines.push("    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;")
+    lines.push("    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;")
+  }
+  lines.push("    const view = new DataView(memory.buffer);")
+  lines.push("    view.setBigUint64(at, BigInt(n), true);")
+  lines.push("    view.setUint8(at + 8 + n, 0);")
+  lines.push("    return at;")
+  lines.push("  };")
+  return lines
+}
+
+/**
  * Whether the loader carries WP50 S3's panic guard (`docs/wp50-wasm-host.md`
  * §6): a program that imports a host module or declares module storage, the
  * programs written for `--profile wasm-host`. Any other program keeps the
@@ -1286,6 +1337,9 @@ export const generateWasmLoader = (
     )
     lines.push("    return new Ctor(memory.buffer, data, len).slice();")
     lines.push("  };")
+    if (bridge.bridged.some((fn) => takesText(fn.sig))) {
+      pushAll(lines, stringInLoader(guard, cross, compilation.opts.threads))
+    }
     if (returnsText(bridge.bridged)) {
       // WP50 S4: `{ i64 len, data[] }`; read before `guarded` or `scoped`
       // releases the mark the bytes were allocated under. `ignoreBOM` keeps a
