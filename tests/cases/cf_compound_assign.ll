@@ -45,37 +45,38 @@ ovf.ok:
   %11 = srem i32 %10, 4
   store i32 %11, i32* %x.addr, align 4
   store i32 2, i32* %y.addr, align 4
-  %12 = load i32, i32* %y.addr, align 4
-  %13 = load i32, i32* %x.addr, align 4
-  %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %13, i32 1)
-  %15 = extractvalue { i32, i1 } %14, 0
-  %16 = extractvalue { i32, i1 } %14, 1
-  br i1 %16, label %ovf.fail, label %ovf.ok.1
+  %12 = load i32, i32* %x.addr, align 4
+  %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 1)
+  %14 = extractvalue { i32, i1 } %13, 0
+  %15 = extractvalue { i32, i1 } %13, 1
+  br i1 %15, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  store i32 %15, i32* %x.addr, align 4
-  %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 %15)
-  %18 = extractvalue { i32, i1 } %17, 0
-  %19 = extractvalue { i32, i1 } %17, 1
-  br i1 %19, label %ovf.fail, label %ovf.ok.2
+  store i32 %14, i32* %x.addr, align 4
+  %16 = load i32, i32* %y.addr, align 4
+  %17 = load i32, i32* %x.addr, align 4
+  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %16, i32 %17)
+  %19 = extractvalue { i32, i1 } %18, 0
+  %20 = extractvalue { i32, i1 } %18, 1
+  br i1 %20, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %18, i32* %y.addr, align 4
-  %20 = load i32, i32* %x.addr, align 4
-  %21 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %20, i32 100)
-  %22 = extractvalue { i32, i1 } %21, 0
-  %23 = extractvalue { i32, i1 } %21, 1
-  br i1 %23, label %ovf.fail, label %ovf.ok.3
+  store i32 %19, i32* %y.addr, align 4
+  %21 = load i32, i32* %x.addr, align 4
+  %22 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %21, i32 100)
+  %23 = extractvalue { i32, i1 } %22, 0
+  %24 = extractvalue { i32, i1 } %22, 1
+  br i1 %24, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  %24 = load i32, i32* %y.addr, align 4
-  %25 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %22, i32 %24)
-  %26 = extractvalue { i32, i1 } %25, 0
-  %27 = extractvalue { i32, i1 } %25, 1
-  br i1 %27, label %ovf.fail, label %ovf.ok.4
+  %25 = load i32, i32* %y.addr, align 4
+  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %23, i32 %25)
+  %27 = extractvalue { i32, i1 } %26, 0
+  %28 = extractvalue { i32, i1 } %26, 1
+  br i1 %28, label %ovf.fail, label %ovf.ok.4
 
 ovf.ok.4:
-  ret i32 %26
+  ret i32 %27
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %entry ], [ 0, %ovf.ok ], [ 0, %ovf.ok.1 ], [ 2, %ovf.ok.2 ], [ 0, %ovf.ok.3 ]
