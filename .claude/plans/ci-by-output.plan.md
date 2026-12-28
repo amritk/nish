@@ -1,12 +1,14 @@
 ---
 name: Pull requests test only what they changed
 overview: CI builds and runs a program only when its compiled output, its runtime or its test changed, instead of whenever a file it might read changed. Tests that do run share programs, and the SQLite test programs are built without optimisation. The same plan removes the shared files parallel runs keep colliding on, and measures whether that is enough for ten times as many agents.
-priority: 420
+priority: -90
+issue: 4362
 stages:
   - id: o1-unread-files
     title: A file no test reads runs no tests
     goal: A new reference file, an unread document or a new link program stops selecting all nine shards
     verification: node tests/run.js ci-scope
+    issue: 4136
     todos:
       - id: o1-reference-dirs
         content: Give .refcache, rfcs, specs and tests/json-schema-suite a rule in scripts/ci-scope.mjs that selects only the sections reading them — see A file no test reads runs no tests
@@ -27,6 +29,7 @@ stages:
     title: Compare compilers with the pull request's starting point
     goal: The nish-cmp job reports only the output this pull request moved, and the Release PR still compares with the last release
     verification: node tests/run.js ci-scope && node tests/run.js selfhost
+    issue: 4363
     todos:
       - id: o2-base-compiler
         content: Build the base commit's compiler in its own tree in the nish-cmp job and pass it as --reference — see Compare compilers with the pull request's starting point
@@ -47,6 +50,7 @@ stages:
     title: A key for what a link program tests
     goal: One function says whether a link program would build and behave the same as it did in another tree, and a replay shows it misses no known failure
     verification: node tests/run.js output-key
+    issue: 4364
     todos:
       - id: o3-key
         content: Write tests/output-key.js, which compiles a program and hashes everything its result depends on — see A key for what a link program tests
@@ -64,6 +68,7 @@ stages:
     title: Quick checks before the shards
     goal: A bookkeeping mistake fails in minutes, before any shard or nish-cmp job starts
     verification: node tests/run.js ci-scope
+    issue: 4365
     todos:
       - id: o4-job
         content: Add the quick job to ci.yml and make test and nish-cmp need it — see Quick checks before the shards
@@ -78,6 +83,7 @@ stages:
     title: A shared program for many tests
     goal: Many small link tests build as one program and each still runs in a process of its own
     verification: node tests/run.js link-groups
+    issue: 4366
     todos:
       - id: o5-groups
         content: Write tests/link-groups.js and the committed tests/link-groups.json, which say which tests share a program — see A shared program for many tests
@@ -98,6 +104,8 @@ stages:
     title: Run only the link programs that moved
     goal: A pull request builds and runs the link programs whose compiled output or runtime it changed, and no others
     verification: node tests/run.js link-results && node tests/run.js ci-scope
+    related: [3858]
+    issue: 4367
     todos:
       - id: o6-select
         content: List the moved programs in the quick job, deal the shards from that list and pass the names in a file — see Run only the link programs that moved
@@ -115,6 +123,7 @@ stages:
     title: Build the SQLite test programs without optimisation
     goal: The ten test programs that each compile all of SQLite build in a fraction of the time and still catch what they catch today
     verification: node tests/run.js --sections sqliteObjects
+    issue: 4368
     todos:
       - id: o7-level
         content: Build the ten programs in tests/suite/sqlite.js at -O0 through one named constant with its reason — see Build the SQLite test programs without optimisation
@@ -129,6 +138,7 @@ stages:
     title: A time budget for the suite
     goal: A pull request that makes the suite slower says so by raising a number
     verification: node tests/run.js suite-budget
+    issue: 4369
     todos:
       - id: o8-rows
         content: Fail a section or link program that runs far past its row in tests/shard-costs.json — see A time budget for the suite
@@ -143,6 +153,7 @@ stages:
     title: Two shards on one machine
     goal: Issue 3978 is settled with a measurement, built or closed
     verification: node tests/run.js ci-scope
+    issue: 3978
     todos:
       - id: o9-measure
         content: Measure two shards side by side against two machines on the current suite — see Two shards on one machine
@@ -154,6 +165,7 @@ stages:
     title: A report of what CI costs
     goal: One command prints machine time per merge, queue wait and failures by job for any period
     verification: node tests/run.js ci-cost
+    issue: 4370
     todos:
       - id: o10-script
         content: Write scripts/ci-cost.mjs with a --since flag and a --json mode — see A report of what CI costs
@@ -168,6 +180,7 @@ stages:
     title: A security index without running totals
     goal: Two pull requests that each add a security record no longer edit the same line
     verification: node tests/run.js security-counts && node scripts/security-scope.mjs
+    issue: 4371
     todos:
       - id: o11-counts
         content: Write scripts/security-counts.mjs, which counts findings from the records and has a --check mode — see A security index without running totals
@@ -182,6 +195,7 @@ stages:
     title: One command regenerates every generated file
     goal: Merging main never leaves a stale generated file for CI to find
     verification: node tests/run.js sync-main
+    issue: 4372
     todos:
       - id: o12-table
         content: Give scripts/sync-main.mjs one table of generated files, what makes each stale and the command that rewrites it — see One command regenerates every generated file
@@ -196,6 +210,7 @@ stages:
     title: Plans reserve their diagnostic codes
     goal: Two stages built at the same time are never given the same diagnostic code
     verification: node tests/run.js code-reservations
+    issue: 4373
     todos:
       - id: o13-read
         content: Make scripts/gen-diagnostic-codes.mjs skip codes any plan in .claude/plans reserves and fail when two plans reserve one — see Plans reserve their diagnostic codes
@@ -207,6 +222,7 @@ stages:
     title: Measure, then decide on capacity
     goal: The owner has the before and after numbers and can decide on a merge queue and more machines
     verification: node scripts/ci-cost.mjs --since 7d
+    issue: 4374
     todos:
       - id: o14-guidance
         content: Update CLAUDE.md and AGENTS.md for the new rules in one pull request that waits for the owner — see Measure, then decide on capacity
@@ -404,7 +420,7 @@ If the full set gives more than 1% wrong answers, or saves less than half the bu
 
 **Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`, `tests/suite/sections.js`
 
-This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull request, unless a `**Pre-approved:**` line here says otherwise.
+**Pre-approved:** yes, for `.github/workflows/ci.yml` and `scripts/ci-scope.mjs`, limited to listing the moved programs in the quick job and splitting the shards from that list.
 
 - `quick` builds the base compiler and the new one and runs `scripts/output-moved.mjs` over every link program. It now runs whenever `scope` selects a link program or the change touches `src/`, `std/`, `runtime/` or `tests/link/`.
 - **`quick` deals the shards.** `scope` still chooses the lanes, the sections and the golden cases, and hands that choice on. The last step of `quick` runs `scripts/ci-scope.mjs --moved <file>`, which calls `planTests` with the moved list in place of the selected link programs and writes `shards`, `plan` and `delegate`. `test` reads those three from `quick`, and from `scope` when `quick` was skipped. When `scope` chose the whole suite for a reason not listed below, the plan is dealt as exact lists of every section, every golden case and the moved programs, because a plain `--shard n/9` would run every link program. `runtime-net` keeps reading `delegate_ir` from `scope`: a program `test` then skips has the same output as on the base, so its IR checks have nothing new to answer.
