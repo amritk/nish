@@ -46,6 +46,7 @@ const STD_PREFIX = "nish/"
  */
 export const IMPLICIT = [
   "nish/array",
+  "nish/case",
   "nish/collections",
   "nish/date",
   "nish/failure",
