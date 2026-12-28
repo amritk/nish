@@ -13,10 +13,10 @@ stages:
     todos:
       - id: s1-note
         content: Write docs/wp92-signals.md — algorithm, API, memory, dirty rules, scenarios, rejected models — see WP92 S1
-        status: pending
+        status: completed
       - id: s1-sketches
         content: Re-run the probe sketches and the dispatch bench on the current seed and record each result in the note — see WP92 S1
-        status: pending
+        status: completed
   - id: s2-signals
     title: WP92 S2 — std/signals, the reactive runtime
     goal: std/signals.ts ships Rt, Signal, Store with computeds, effects and handlers, batch, effect scopes and dispose, ported from alien-signals with its notice, and the ported tests pass natively
@@ -25,19 +25,19 @@ stages:
     todos:
       - id: s2-graph
         content: Add std/signals.ts — Rt with the flat link arrays, flags, propagate, checkDirty, batch and the effect queue — see WP92 S2
-        status: pending
+        status: completed
       - id: s2-store
         content: Add Signal and Store in std/signals.ts — typed contexts, function columns, cut-off, handlers as nodes, scopes and dispose, each derivation and handler passed as an argument typed through Derive (no staging fields) — see WP92 S2
-        status: pending
+        status: completed
       - id: s2-notice
         content: Add std/LICENSE-alien-signals, its THIRD_PARTY_NOTICES.md entries and its name in the three release.yml presence gates — see WP92 S2
-        status: pending
+        status: completed
       - id: s2-tests
         content: Port alien-signals' tests to tests/cases signals programs with the upstream notice, and add the string-growth check — see WP92 S2
-        status: pending
+        status: completed
       - id: s2-docs
         content: Register signals in src/checker/std-modules.ts, std/README.md and standard-library.md, add docs/guide/using-nish/signals.md with its route, regenerate docs/reference and the goldens — see WP92 S2
-        status: pending
+        status: completed
   - id: s3-bindings
     title: WP92 S3 — headless UI bindings and dirty marking
     goal: A retained UiNode's chained setters set a plain value, its bind setters take a signal or computed read handle, bindings mark the node layout- or paint-dirty when the value changes, and the four scenarios run headless
@@ -46,16 +46,16 @@ stages:
     todos:
       - id: s3-uinode
         content: Add std/ui/node.ts — UiNode with a value setter and a bind setter per property, as the S3 decision settles — see WP92 S3
-        status: pending
+        status: completed
       - id: s3-dirty
         content: Add std/ui/dirty.ts — the layout and paint dirty queues, the flush order and the requestRedraw hook — see WP92 S3
-        status: pending
+        status: completed
       - id: s3-scenarios
         content: Add the virtualList, textInput, theme hot-swap and HUD scenario programs to tests/cases and register them as differential goldens — see WP92 S3
-        status: pending
+        status: completed
       - id: s3-docs
         content: Register ui/node and ui/dirty in src/checker/std-modules.ts, add docs/guide/using-nish/ui.md with its route, regenerate docs/reference and the goldens — see WP92 S3
-        status: pending
+        status: completed
   - id: s4-gfx-loop
     title: WP92 S4 — std/ui on the std/gfx idle loop
     goal: A std/ui app runs on runApp's wait-for-events mode, sleeping while nothing is dirty and drawing only dirty nodes, natively and in the browser
@@ -64,13 +64,13 @@ stages:
     todos:
       - id: s4-runner
         content: Connect the std/ui dirty queue to runApp's requestRedraw and idle mode in std/ui/app.ts — see WP92 S4
-        status: pending
+        status: completed
       - id: s4-examples
         content: Add examples/ui/todos.ts and examples/ui/hud.ts on both backends — see WP92 S4
-        status: pending
+        status: completed
       - id: s4-docs-security
         content: Register ui/app, extend the ui guide page and docs/reference, and name std/ui/app.ts in docs/security/gfx.md's scope — see WP92 S4
-        status: pending
+        status: completed
   - id: s5-direct-api
     title: WP92 S5 — passing derivations directly (folded into S2)
     goal: Folded into S2, because WP93 S1 (#2410) shipped in 0.73.0 before S2 started — Store's methods take the derivation or handler as an argument from the first release, so no staging fields and no breaking change exist
@@ -112,19 +112,19 @@ stages:
     todos:
       - id: s7-display-list
         content: Add std/ui/display-list.ts — rect, rounded rect, border, linear gradient, box shadow, clip push and pop, glyph run and image ops in flat arrays — see WP92 S7
-        status: pending
+        status: completed
       - id: s7-paint
         content: Add std/ui/paint.ts — the walk from dirty nodes to display-list ops and the damage-rect union — see WP92 S7
-        status: pending
+        status: completed
       - id: s7-cpu
         content: Add std/ui/paint-cpu.ts — SDF coverage for each op into a nish/term-pixels Framebuffer, clipped to the damage rect — see WP92 S7
-        status: pending
+        status: completed
       - id: s7-goldens
         content: Add tests/ui-pixels with one golden image per op and a section ui_paint in tests/suite/gfx.js that compares them — see WP92 S7
-        status: pending
+        status: completed
       - id: s7-docs
         content: Register the paint modules, add the painting section to docs/guide/using-nish/ui.md, regenerate docs/reference and the goldens — see WP92 S7
-        status: pending
+        status: completed
   - id: s8-text
     title: WP92 S8 — TrueType fonts, the glyph atlas and text layout
     goal: A pure-Nish TrueType parser and coverage rasterizer fill a per-size glyph atlas, and std/ui/text.ts lays out Latin text with kerning, line breaking and ellipsis as a layout measure function
@@ -133,25 +133,25 @@ stages:
     todos:
       - id: s8-ttf
         content: Add std/font/ttf.ts — head, hhea, maxp, cmap 4 and 12, loca, glyf (simple and composite), hmtx, kern and GPOS pair kerning, bounded against the file length — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-raster
         content: Add std/font/raster.ts — quadratic outlines to a signed-area coverage bitmap — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-atlas
         content: Add std/ui/atlas.ts — a per-size shelf-packed alpha atlas keyed by glyph id and size, with eviction — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-layout
         content: Add std/ui/text.ts — UTF-8 to glyph runs, kerning, greedy line breaking at spaces and hyphens, ellipsis, and the S6 measure hook — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-fuzz
         content: Add tests/fuzz/targets/ttf.ts with a corpus — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-font-licence
         content: Check in the fixture font under tests/fonts with its licence text and its THIRD_PARTY_NOTICES.md row — see WP92 S8
-        status: pending
+        status: completed
       - id: s8-docs
         content: Register the font and text modules, add docs/guide/using-nish/ui-text.md with its route, regenerate docs/reference and the goldens — see WP92 S8
-        status: pending
+        status: completed
   - id: s9-input-controls
     title: WP92 S9 — input routing, focus and the basic controls
     goal: Pointer and keyboard events from std/gfx reach the right node through hit testing, focus moves by Tab and pointer, and text, button, checkbox, toggle, slider and image controls ship as UiNode builders with their state in signals
@@ -706,7 +706,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S9 — input routing, focus and the basic controls
 
-**Owns:** `std/ui/events.ts` (new), `std/ui/focus.ts` (new), `std/ui/controls.ts` (new), `std/ui/node.ts`, `std/ui/app.ts`, `examples/ui/controls.ts` (new), `tests/gfx/checks/ui.js`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `bench/std-ui-controls.*` (new)
+**Owns:** `std/ui/events.ts` (new), `std/ui/focus.ts` (new), `std/ui/controls.ts` (new), `std/ui/node.ts`, `std/ui/app.ts`, `examples/ui/controls.ts` (new), `tests/gfx/checks/ui.js`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `bench/std-ui-controls.*` (new), `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`, `docs/security/gfx.md`
 
 **Done when:** Headless scenario programs drive synthetic events and assert handler calls, focus order and dirty sets, and examples/ui/controls.ts runs natively and in the browser.
 
@@ -767,7 +767,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S11 — Theme, DTCG design tokens and the token importer
 
-**Owns:** `std/ui/theme.ts` (new), `std/ui/tokens.ts` (new), `std/ui/import-tokens.ts` (new), `std/ui/controls.ts`, `std/ui/focus.ts`, `src/compile.ts`, `src/driver/**`, `examples/ui/controls.ts`, `tests/cases/ui_tokens_*`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-theming.md` (new), `docs/guide/using-nish/cli.md`, `bench/std-ui-tokens.*` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/text.ts`, `std/ui/paint.ts`
+**Owns:** `std/ui/theme.ts` (new), `std/ui/tokens.ts` (new), `std/ui/import-tokens.ts` (new), `std/ui/controls.ts`, `std/ui/focus.ts`, `src/compile.ts`, `src/driver/**`, `examples/ui/controls.ts`, `tests/cases/ui_tokens_*`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-theming.md` (new), `docs/guide/using-nish/cli.md`, `bench/std-ui-tokens.*` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/text.ts`, `std/ui/paint.ts`, `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`, `docs/security/gfx.md`
 
 **Done when:** The DTCG conformance programs pass (aliases, type inheritance, cycles, every token type std/ui reads), a hot swap marks layout only for font tokens and paint only for colours, and the generated preset compiles and equals the run-time Theme.
 
@@ -807,7 +807,7 @@ The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`,
 
 ## WP92 S12 — scroll containers and virtualList
 
-**Owns:** `std/ui/scroll.ts` (new), `std/ui/virtual-list.ts` (new), `std/ui/node.ts`, `std/ui/layout.ts`, `std/ui/paint.ts`, `std/ui/app.ts`, `std/ui/events.ts`, `tests/cases/ui_scroll_*`, `tests/ui-pixels/**`, `bench/ui-scroll/**` (new), `bench/std-ui-scroll.*` (new)
+**Owns:** `std/ui/scroll.ts` (new), `std/ui/virtual-list.ts` (new), `std/ui/node.ts`, `std/ui/layout.ts`, `std/ui/paint.ts`, `std/ui/app.ts`, `std/ui/events.ts`, `tests/cases/ui_scroll_*`, `tests/ui-pixels/**`, `bench/ui-scroll/**` (new), `bench/std-ui-scroll.*` (new), `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`, `docs/security/gfx.md`, `std/ui/controls.ts`
 
 **Done when:** A 1,000,000-row list keeps a fixed node count, a scroll step re-lays out only recycled rows, scenario programs assert the visible range, and bench/ui-scroll records the per-frame CPU cost in docs/BENCHMARKS.md.
 
@@ -832,7 +832,7 @@ The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`,
 
 ## WP92 S13 — textInput, the clipboard and IME
 
-**Owns:** `std/ui/text-input.ts` (new), `std/ui/text.ts`, `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/app.ts`, `std/gfx/input.ts`, `std/gfx/framebuffer.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `tests/gfx/checks/**`, `examples/ui/controls.ts`, `tests/cases/ui_text_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-text.md`, `docs/security/gfx.md`, `bench/std-ui-text-input.*` (new), `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/paint.ts`
+**Owns:** `std/ui/text-input.ts` (new), `std/ui/text.ts`, `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/app.ts`, `std/gfx/input.ts`, `std/gfx/framebuffer.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `tests/gfx/checks/**`, `examples/ui/controls.ts`, `tests/cases/ui_text_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-text.md`, `docs/security/gfx.md`, `bench/std-ui-text-input.*` (new), `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/paint.ts`, `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`, `std/ui/controls.ts`
 
 **Done when:** Scenario programs drive keystrokes, composition and paste and assert the value, cursor and dirty sets, a million-keystroke program keeps its memory flat, the shim's new reads are bounded and recorded in docs/security/gfx.md with a before-and-after check, and node tests/run.js c-symbols and budget pass.
 
@@ -861,7 +861,7 @@ The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`,
 
 ## WP92 S14 — the GPU renderer and the 240 Hz budget
 
-**Owns:** `std/ui/paint-gpu.ts` (new), `std/ui/ui-shader.ts` (new), `std/ui/app.ts`, `std/ui/display-list.ts`, `tests/gfx/checks/ui.js`, `tests/gfx/checks/ui-gpu.js` (new), `bench/ui-frame/**` (new), `bench/std-ui-paint-gpu.*` (new), `std/gpu/texture.ts`, `std/gpu/texture.wasm32.ts`, `std/gpu/sys.ts`, `std/gpu/web.ts`, `std/ui/atlas.ts`, `runtime/gfx/**`, `runtime/page-gpu.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `docs/security/gfx.md`, `examples/ui/controls.ts`, `examples/ui/hud.ts`
+**Owns:** `std/ui/paint-gpu.ts` (new), `std/ui/ui-shader.ts` (new), `std/ui/app.ts`, `std/ui/display-list.ts`, `tests/gfx/checks/ui.js`, `tests/gfx/checks/ui-gpu.js` (new), `bench/ui-frame/**` (new), `bench/std-ui-paint-gpu.*` (new), `std/gpu/texture.ts`, `std/gpu/texture.wasm32.ts`, `std/gpu/sys.ts`, `std/gpu/web.ts`, `std/ui/atlas.ts`, `runtime/gfx/**`, `runtime/page-gpu.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `docs/security/gfx.md`, `examples/ui/controls.ts`, `examples/ui/hud.ts`, `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`
 
 **Done when:** The offscreen comparison against the S7 goldens passes within its tolerance natively and in the browser, the draw-call count per frame is pinned, and bench/ui-frame records the reference scene's CPU time per frame in docs/BENCHMARKS.md against the 0.5 ms target.
 
@@ -922,7 +922,7 @@ The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`,
 
 ## WP92 S16 — the accessibility tree
 
-**Owns:** `std/ui/a11y.ts` (new), `std/ui/app.ts`, `std/ui/controls.ts`, `std/ui/text-input.ts`, `std/ui/virtual-list.ts`, `scripts/fetch-gfx.sh`, `src/capabilities/c-symbols.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `tests/runtime-budgets.js`, `tests/gfx/checks/ui-a11y.js` (new), `tests/cases/ui_a11y_*`, `docs/security/gfx.md`, `bench/std-ui-a11y.*` (new), `scripts/build.sh`, `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `std/ui/events.ts`, `std/ui/focus.ts`
+**Owns:** `std/ui/a11y.ts` (new), `std/ui/app.ts`, `std/ui/controls.ts`, `std/ui/text-input.ts`, `std/ui/virtual-list.ts`, `scripts/fetch-gfx.sh`, `src/capabilities/c-symbols.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `tests/runtime-budgets.js`, `tests/gfx/checks/ui-a11y.js` (new), `tests/cases/ui_a11y_*`, `docs/security/gfx.md`, `bench/std-ui-a11y.*` (new), `scripts/build.sh`, `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `std/ui/events.ts`, `std/ui/focus.ts`, `examples/ui/**`, `tests/cases/ui_*`, `tests/section-reads.json`, `docs/wp92-signals.md`, `docs/wp10-ci.md`
 
 **Done when:** A headless check in CI asserts the tree for examples/ui/controls.ts and its updates after each write, and the PR records a manual screen-reader pass on each supported platform.
 
@@ -969,13 +969,15 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 
 One stage is one PR. S5 is folded into S2 and has no PR of its own; its issue closes with S2's.
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `docs/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/ui.md`, `docs/guide/index.md`, `scalar.config.json`, `tests/run.js`, `tests/suite/*.js`, `tests/gfx.js`, `tests/nish-cmp/*.js` (one new file for each change), `docs/BENCHMARKS.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/README.md`, `bench/instructions.json`, `bench/instructions-exempt.txt`, `web/modules.mjs`, `scripts/ci-scope.mjs`, `scripts/old-idioms.txt`
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `docs/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/ui.md`, `docs/guide/index.md`, `scalar.config.json`, `tests/run.js`, `tests/suite/*.js`, `tests/gfx.js`, `tests/nish-cmp/*.js` (one new file for each change), `docs/BENCHMARKS.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/README.md`, `bench/instructions.json`, `bench/instructions-exempt.txt`, `web/modules.mjs`, `scripts/ci-scope.mjs`, `scripts/old-idioms.txt`, `scripts/gen-reference.mjs`
 
 S3 creates `docs/guide/using-nish/ui.md`; each later stage adds its own section.
 
 **Generated, never merged by hand:** `docs/reference/**`, `tests/self/goldens/checked/**`, the `tests/differential/` goldens, `demos/**`, `docs/site/break/**`, `examples/break-web/help.ts` and `docs/IR_COOKBOOK.md`. Sync with `npm run sync-main`, then regenerate.
 
-**Merge order:** S1, S2, S3, then S4 and S6 side by side, then S7 (after both: it edits S4's `app.ts` and S6's `node.ts`), S8, S9, S10, S11, S12, S13, S14, then S15 and S16 side by side, then S17.
+**Third run (2026-12-28):** S9, S11, S12, S13, S14, S16, one after another, each starting when the one before it has merged: each pair shares `std/ui/app.ts` or `std/ui/node.ts`. S10, S15 and S17 are left for a later run. S11 starts from S9, whose `image(rgba, w, h)` takes raw pixels, so it needs nothing from S10. Those three then land after this run and take its files as they find them. S13 reads the phone prototype's result on #2435 before it starts.
+
+**Merge order (all stages):** S1, S2, S3, then S4 and S6 side by side, then S7 (after both: it edits S4's `app.ts` and S6's `node.ts`), S8, S9, S10, S11, S12, S13, S14, then S15 and S16 side by side, then S17.
 - S10 lands before S11 because both edit `std/ui/controls.ts`.
 - S16 lands after S14 because both edit `std/ui/app.ts`.
 - S15 and S16 share no owned file: the arc and opacity ops S15 draws with are S7's (CPU) and S14's (GPU), and its place in the frame is S4's.
