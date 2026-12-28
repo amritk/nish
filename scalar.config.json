@@ -3275,6 +3275,51 @@
                               ]
                             }
                           },
+                          "/save": {
+                            "type": "page",
+                            "title": "save",
+                            "filepath": "docs/reference/host/save.md",
+                            "head": {
+                              "title": "save · Nish",
+                              "meta": [{ "property": "og:title", "content": "save" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save"
+                                }
+                              ]
+                            }
+                          },
+                          "/save-place": {
+                            "type": "page",
+                            "title": "save-place",
+                            "filepath": "docs/reference/host/save-place.md",
+                            "head": {
+                              "title": "save-place · Nish",
+                              "meta": [{ "property": "og:title", "content": "save-place" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save-place"
+                                }
+                              ]
+                            }
+                          },
+                          "/save.wasm32": {
+                            "type": "page",
+                            "title": "save.wasm32",
+                            "filepath": "docs/reference/host/save.wasm32.md",
+                            "head": {
+                              "title": "save.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "save.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/socket": {
                             "type": "page",
                             "title": "socket",
@@ -5417,6 +5462,16 @@
                       "title": "nish/host/device and its page half · Nish",
                       "meta": [{ "property": "og:title", "content": "nish/host/device and its page half" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-device" }]
+                    }
+                  },
+                  "/host-save": {
+                    "type": "page",
+                    "title": "nish/host/save and its page half",
+                    "filepath": "docs/security/host-save.md",
+                    "head": {
+                      "title": "nish/host/save and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/save and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-save" }]
                     }
                   },
                   "/secret": {
