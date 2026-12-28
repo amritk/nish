@@ -1191,24 +1191,21 @@ const brokenHeaders = headersText
 const brokenFaults = headerFaults(brokenHeaders)
 // And a _headers that forgets a demo's address leaves its page cached.
 const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
+// Nor does a picture beside the page fall under another rule.
+const unkept = headerFaults(headersText.replace(/^\/courtyard-sign\.png\n\s+Cache-Control:.*\n/m, ""))
 check(
-  "gfx-demos: a _headers with no rule for /nave is refused, naming the page it leaves cached",
-  unrouted.some((f) => f.startsWith("/nave: Cache-Control")) && unrouted.length === 1,
-  unrouted.join("; ")
+  "gfx-demos: a _headers with no rule for /nave, or none for /courtyard-sign.png, is refused, naming that one path",
+  unrouted.length === 1 &&
+    unrouted[0].startsWith("/nave: Cache-Control") &&
+    unkept.length === 1 &&
+    unkept[0].startsWith("/courtyard-sign.png: Cache-Control"),
+  [...unrouted, ...unkept].join("; ")
 )
 check(
   "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",
   brokenFaults.some((f) => f.startsWith("/: COEP")) &&
     brokenFaults.some((f) => f.startsWith("/nish/page-gfx.mjs: Cache-Control")),
   brokenFaults.join("; ")
-)
-
-// Nor does a picture beside the page fall under another rule.
-const unkept = headerFaults(headersText.replace(/^\/courtyard-sign\.png\n\s+Cache-Control:.*\n/m, ""))
-check(
-  "gfx-demos: a _headers with no rule for /courtyard-sign.png is refused, naming the picture it gives no max-age",
-  unkept.some((f) => f.startsWith("/courtyard-sign.png: Cache-Control")) && unkept.length === 1,
-  unkept.join("; ")
 )
 
 // The page as Pages serves it is isolated on its first load: the threaded
