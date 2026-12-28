@@ -690,8 +690,10 @@ holds a NUL byte, which C would read as the end of the string:
 
 - *What proves it away:* a literal with no NUL in it, which is not checked and
   not a site; a local searched with `indexOf("\u0000")` against `0` on the
-  branch where it found none, and not assigned since
-  (`tests/link/ffi_nul_guarded`; the search for another string, against
+  branch where it found none, or with `includes("\u0000")` on the branch where
+  that is false, and not assigned since (`tests/link/ffi_nul_guarded`,
+  `ffi_nul_includes`; `ffi_nul_includes_branch` for the other branch; the
+  search for another string, against
   another bound, on the other branch or before an assignment proves nothing:
   `ffi_nul_wrong_needle`, `_wrong_bound`, `_wrong_direction`, `_reassigned`);
   every other string is checked, and `string | null` checks only the string

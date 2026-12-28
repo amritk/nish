@@ -2,7 +2,7 @@
 // each check that is charged by its own size. The charge cases ask one schema
 // about a small value and a large one under one budget, so a charge that went
 // missing would answer the large one too.
-import { JSON_SCHEMA_MAX_NAME_BYTES, JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID } from "nish/json-schema";
+import { JSON_SCHEMA_MAX_NAME_BYTES, JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
@@ -36,6 +36,18 @@ const jsuRounds = (n: i32): string => {
   return parts.join("");
 };
 
+/** What `compile` says of a chain of references through `n` added documents. */
+const jsuResourceRounds = (n: i32): string => {
+  const compiler: SchemaCompiler = new SchemaCompiler();
+  for (let i: i32 = 1; i <= n; i++) {
+    const held: JsuText = new JsuText(i === n ? "true" : `{"$ref":"http://a/${i + 1}"}`);
+    compiler.addResource(`http://a/${i}`, held.doc, held.root);
+  }
+  const text: JsuText = new JsuText('{"$ref":"http://a/1"}');
+  const compiled = compiler.compile(text.doc, text.root);
+  return compiled.isErr() ? compiled.error : "compiles";
+};
+
 /**
  * Which pattern of an `allOf` `compile` says makes the patterns too large
  * together, -1 when the schema compiles and -2 for any other answer. A number,
@@ -65,6 +77,8 @@ const jsuCompileCaps = (t: Suite): void => {
   const rounds: string = "#: more than 1024 references each found only through the one before";
   jsuSame(t, "compile: 1024 references in a chain", jsuRefusal(jsuRounds(1024)), "compiles");
   jsuSame(t, "compile: 1025 references in a chain", jsuRefusal(jsuRounds(1025)), rounds);
+  jsuSame(t, "compile: a chain through 1023 added documents", jsuResourceRounds(1023), "compiles");
+  jsuSame(t, "compile: a chain through 1024 added documents", jsuResourceRounds(1024), rounds);
   // A pattern written twice is compiled once, and counts once.
   const few: string = jsuEach(128, '{"pattern":"^k', '"}');
   const distinct: string = "more than 128 distinct patterns";

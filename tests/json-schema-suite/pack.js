@@ -8,7 +8,12 @@
 // `1e308`), which JSON.parse would lose. A line is `<file> <group>`; the format
 // is specified in tests/json-schema-suite/README.md.
 //
-//   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), rewrite every pack
+// Two packs are the documents those groups refer to, one `<URI> <document>` per
+// line: `remotes.txt` is the suite's own `remotes/`, and `metaschemas.txt` the
+// drafts' meta-schemas as json-schema.org publishes them.
+//
+//   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), download the
+//                                                   meta-schemas, rewrite every pack
 //   node tests/json-schema-suite/pack.js --check    verify every pack; nothing is fetched or written
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
@@ -87,10 +92,34 @@ const FILES = [
   ["optional/format/ecmascript-regex", "7604353236f9873e84ae854cc0782be39878dff6f1e93c520ef37c86dbbe8841"],
 ]
 
+// The meta-schema of each draft, as its `$id` names it, and the vocabularies the last two are split into.
+const METASCHEMAS = [
+  "http://json-schema.org/draft-04/schema",
+  "http://json-schema.org/draft-06/schema",
+  "http://json-schema.org/draft-07/schema",
+  "https://json-schema.org/draft/2019-09/schema",
+  "https://json-schema.org/draft/2019-09/meta/core",
+  "https://json-schema.org/draft/2019-09/meta/applicator",
+  "https://json-schema.org/draft/2019-09/meta/validation",
+  "https://json-schema.org/draft/2019-09/meta/meta-data",
+  "https://json-schema.org/draft/2019-09/meta/format",
+  "https://json-schema.org/draft/2019-09/meta/content",
+  "https://json-schema.org/draft/2020-12/schema",
+  "https://json-schema.org/draft/2020-12/meta/core",
+  "https://json-schema.org/draft/2020-12/meta/applicator",
+  "https://json-schema.org/draft/2020-12/meta/unevaluated",
+  "https://json-schema.org/draft/2020-12/meta/validation",
+  "https://json-schema.org/draft/2020-12/meta/meta-data",
+  "https://json-schema.org/draft/2020-12/meta/format-annotation",
+  "https://json-schema.org/draft/2020-12/meta/format-assertion",
+  "https://json-schema.org/draft/2020-12/meta/content",
+]
+
 /**
  * Every pack: the file written, the draft's directory upstream, how many groups it holds, and the
  * sha256 of its record lines. `files` picks and orders the files; without it the pack is every file
- * of the draft in name order, which the sha256 pins.
+ * of the draft in name order, which the sha256 pins. A pack of `documents` holds whole documents
+ * by their URI instead, and one with `urls` is downloaded rather than read from the suite.
  */
 const PACKS = [
   {
@@ -124,6 +153,21 @@ const PACKS = [
     groups: 449,
     body: "c185061512a9efea4dcb0a15f82faf165aad147b9c3f5d737e99e4e9e4a8b3bf",
   },
+  {
+    out: "remotes.txt",
+    draft: "remotes",
+    documents: true,
+    groups: 61,
+    body: "506d57bc80dba863ce6bc5b8342cc4b5efa47fdf8b39c9ad2c94ff88b931ef7b",
+  },
+  {
+    out: "metaschemas.txt",
+    draft: "the meta-schemas",
+    documents: true,
+    urls: METASCHEMAS,
+    groups: 19,
+    body: "82464adcd741adaaf570b1a5c2603cbf9a76c0a419ed804dff62ddfbd9bc5d18",
+  },
 ]
 
 // The notice the packed file carries, split in two so that this script, which
@@ -132,6 +176,16 @@ const NOTICE = [
   "Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite).",
   "Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.",
 ].join(" ")
+const METASCHEMA_NOTICE = [
+  "The meta-schemas of JSON Schema (https://github.com/json-schema-org/json-schema-spec).",
+  "Copyright (c) 2022 JSON Schema Specification Authors.",
+  "Used under the BSD-3-Clause licence; see tests/json-schema-suite/LICENSE-json-schema-spec.",
+].join(" ")
+
+// Where the suite has a test server hand out `remotes/` (its README.md, "Additional Assumptions").
+const REMOTES_URI = "http://localhost:1234/"
+// The drafts under `remotes/` that no pack here is of.
+const REMOTES_SKIPPED = ["draft3/", "v1/"]
 
 const here = import.meta.dirname
 const cacheDir = path.join(here, "..", "..", "build", "json-schema-suite")
@@ -203,8 +257,32 @@ const packFiles = (checkout, pack) => {
   return files.sort().map((file) => [file, null])
 }
 
+/** The record lines of the pack that is `remotes/`: every document of a draft packed here, in name order. */
+const readRemotes = (checkout, pack) =>
+  packFiles(checkout, pack)
+    .filter(([file]) => !REMOTES_SKIPPED.some((draft) => file.startsWith(draft)))
+    .map(([file]) => {
+      const text = fs.readFileSync(path.join(checkout, pack.draft, `${file}.json`), "utf8")
+      return `${REMOTES_URI}${file}.json ${squeeze(text)}`
+    })
+
+/** The record lines of a pack of `urls`, each downloaded over https. */
+const downloadRecords = (pack) =>
+  Promise.all(
+    pack.urls.map(async (url) => {
+      const response = await fetch(url.replace("http:", "https:"))
+      if (!response.ok) {
+        throw new Error(`${url}: HTTP ${response.status}`)
+      }
+      return `${url} ${squeeze(await response.text())}`
+    })
+  )
+
 /** The record lines of `pack`, from `checkout`: every group of its files, in their order. */
 const readRecords = (checkout, pack) => {
+  if (pack.documents) {
+    return readRemotes(checkout, pack)
+  }
   const records = []
   for (const [file, pin] of packFiles(checkout, pack)) {
     const bytes = fs.readFileSync(path.join(checkout, pack.draft, `${file}.json`))
@@ -213,7 +291,7 @@ const readRecords = (checkout, pack) => {
     }
     for (const group of elements(squeeze(bytes.toString("utf8")))) {
       const record = `${file} ${group}`
-      if (!isRecord(record)) {
+      if (!isGroup(record)) {
         throw new Error(`${file}: a group is not { description, schema, tests }`)
       }
       records.push(record)
@@ -223,7 +301,7 @@ const readRecords = (checkout, pack) => {
 }
 
 /** Whether `line` is `<file> <group>` with the members every group has. */
-const isRecord = (line) => {
+const isGroup = (line) => {
   const space = line.indexOf(" ")
   try {
     const group = JSON.parse(line.slice(space + 1))
@@ -235,10 +313,35 @@ const isRecord = (line) => {
   }
 }
 
+/** Whether `line` is `<URI> <document>`, the document a schema: an object or a boolean. */
+const isDocument = (line) => {
+  const space = line.indexOf(" ")
+  try {
+    const document = JSON.parse(line.slice(space + 1))
+    return space > 0 && document !== null && ["object", "boolean"].includes(typeof document)
+  } catch {
+    return false
+  }
+}
+
+const isRecord = (pack, line) => (pack.documents ? isDocument(line) : isGroup(line))
+
 const bodySha = (records) => sha256(`${records.join("\n")}\n`)
 
 /** The five header lines of `pack`. */
-const header = (pack) => [
+const header = (pack) => (pack.documents ? documentsHeader(pack) : groupsHeader(pack))
+
+const documentsHeader = (pack) => [
+  `# ${pack.urls ? METASCHEMA_NOTICE : NOTICE}`,
+  pack.urls
+    ? "# Source https://json-schema.org, each document at the URI its line starts with."
+    : `# Source ${REPOSITORY} at ${COMMIT}, ${pack.draft}.`,
+  `# Documents ${pack.groups}. Body sha256 ${pack.body}.`,
+  "# Packed by tests/json-schema-suite/pack.js: one document per line, `<URI> <document>`, the document",
+  "# being upstream's JSON with the whitespace between tokens dropped, every number's spelling kept.",
+]
+
+const groupsHeader = (pack) => [
   `# ${NOTICE}`,
   `# Source ${REPOSITORY} at ${COMMIT}, ${pack.draft}.`,
   `# Groups ${pack.groups}. Body sha256 ${pack.body}.`,
@@ -277,7 +380,7 @@ const cachedAtCommit = () => {
 const problems = (pack, cached) => {
   const text = fs.readFileSync(path.join(here, pack.out), "utf8")
   const out = []
-  if (cached && text !== render(pack, readRecords(cacheDir, pack))) {
+  if (cached && !pack.urls && text !== render(pack, readRecords(cacheDir, pack))) {
     out.push("it is not what the cached checkout packs to")
   }
   const lines = text.split("\n")
@@ -292,20 +395,20 @@ const problems = (pack, cached) => {
     }
   }
   if (records.length !== pack.groups) {
-    out.push(`it holds ${records.length} groups, not ${pack.groups}`)
+    out.push(`it holds ${records.length} records, not ${pack.groups}`)
   }
   if (bodySha(records) !== pack.body) {
     out.push("the body does not match its sha256")
   }
   for (const [i, line] of records.entries()) {
-    if (!isRecord(line)) {
-      out.push(`group ${i + 1} is not a well-formed record`)
+    if (!isRecord(pack, line)) {
+      out.push(`record ${i + 1} is not a well-formed record`)
     }
   }
   return out
 }
 
-const main = (argv) => {
+const main = async (argv) => {
   if (argv.length === 1 && argv[0] === "--check") {
     const cached = cachedAtCommit()
     let failed = false
@@ -323,11 +426,11 @@ const main = (argv) => {
   }
   const checkout = fetchCheckout()
   for (const pack of PACKS) {
-    const records = readRecords(checkout, pack)
+    const records = pack.urls ? await downloadRecords(pack) : readRecords(checkout, pack)
     const sha = bodySha(records)
     if (records.length !== pack.groups || sha !== pack.body) {
       throw new Error(
-        `${pack.draft} packs to ${records.length} groups with sha256 ${sha}, which is not its row of PACKS`
+        `${pack.draft} packs to ${records.length} records with sha256 ${sha}, which is not its row of PACKS`
       )
     }
     fs.writeFileSync(path.join(here, pack.out), render(pack, records))
@@ -335,4 +438,4 @@ const main = (argv) => {
   return 0
 }
 
-process.exitCode = main(process.argv.slice(2))
+process.exitCode = await main(process.argv.slice(2))
