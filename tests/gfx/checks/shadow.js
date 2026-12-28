@@ -1166,6 +1166,7 @@ export default (helpers) => {
     dir: "gfx-shadow-mutants",
     refusals: REFUSALS,
     mutants: NATIVE_MUTANTS,
+    stub: "tests/gfx/meshes-stub.ts",
   })
   nativeChecks(helpers)
   browserChecks(helpers)

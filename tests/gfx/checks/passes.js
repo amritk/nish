@@ -1259,9 +1259,10 @@ const requiredChecks = ({ check, shown, root }) => {
 /**
  * `file` under tests/gfx compiled for wasm32 and linked with its loader into
  * `buildDir/<name>`: the directory, or null when the build is refused, which
- * a failed check reports.
+ * a failed check reports. `link` is what `scripts/build.sh` takes besides, as
+ * `--memory`.
  */
-export const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
+export const pageBuild = ({ check, shown, nish, root, buildDir }, file, name, link = []) => {
   const dir = path.join(buildDir, name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -1291,6 +1292,7 @@ export const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) =>
             path.join(dir, "main.wasm"),
             "--profile",
             "wasm-host",
+            ...link,
           ],
           { cwd: root, encoding: "utf8" }
         )
