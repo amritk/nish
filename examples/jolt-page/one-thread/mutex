@@ -1,0 +1,71 @@
+// <mutex> for a C++ library in a page, where there is one thread.
+//
+// The libc++ of wasm32-wasi is built without threads and leaves `std::mutex`
+// and the locks out, so a library that names them does not compile. A page has
+// nobody to wait for: a lock is a flag, and locking one that is held would wait
+// for ever, so it traps instead.
+#ifndef JOLT_PAGE_MUTEX
+#define JOLT_PAGE_MUTEX
+
+#include_next <mutex>
+
+namespace std {
+
+class mutex {
+public:
+    constexpr mutex() noexcept = default;
+    mutex(const mutex &) = delete;
+    mutex &operator=(const mutex &) = delete;
+
+    void lock() {
+        if (!try_lock()) {
+            __builtin_trap();
+        }
+    }
+
+    bool try_lock() noexcept {
+        if (held) {
+            return false;
+        }
+        held = true;
+        return true;
+    }
+
+    void unlock() noexcept { held = false; }
+
+private:
+    bool held = false;
+};
+
+template <class Mutex>
+class lock_guard {
+public:
+    using mutex_type = Mutex;
+
+    explicit lock_guard(Mutex &locked) : mutex_(locked) { mutex_.lock(); }
+    ~lock_guard() { mutex_.unlock(); }
+    lock_guard(const lock_guard &) = delete;
+    lock_guard &operator=(const lock_guard &) = delete;
+
+private:
+    Mutex &mutex_;
+};
+
+// Only the scoped form: no `defer_lock`, and no moving a lock out of its scope.
+template <class Mutex>
+class unique_lock {
+public:
+    using mutex_type = Mutex;
+
+    explicit unique_lock(Mutex &locked) : mutex_(locked) { mutex_.lock(); }
+    ~unique_lock() { mutex_.unlock(); }
+    unique_lock(const unique_lock &) = delete;
+    unique_lock &operator=(const unique_lock &) = delete;
+
+private:
+    Mutex &mutex_;
+};
+
+} // namespace std
+
+#endif

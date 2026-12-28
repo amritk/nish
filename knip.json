@@ -13,6 +13,7 @@
     "tests/fuzz/targets/*.ts",
     "tests/fuzz/selftest/targets/*.ts",
     "tests/postgres/**/*.ts",
+    "tests/page-jolt/*.ts",
     "tests/**/*.{js,mjs}",
     "scripts/**/*.{js,mjs}",
     "bin/*.js",

@@ -20,6 +20,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -29,6 +37,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -179,6 +213,14 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4322,6 +4364,7 @@ import collectStructTypeParamNames from "./generics" -> function @collectStructT
 import collectTypeParamNames from "./generics" -> function @collectTypeParamNames
 import declareMethodTypeParameters from "./generics" -> function @declareMethodTypeParameters
 import instantiateStruct from "./generics" -> function @instantiateStruct
+import isCollectionKey from "./generics" -> function @isCollectionKey
 import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isGenericStruct from "./generics" -> function @isGenericStruct
 import isMapOwner from "./generics" -> function @isMapOwner
@@ -4435,6 +4478,7 @@ import Offset from "../analysis/bounds" -> struct Offset
 import analyzeBounds from "../analysis/bounds" -> function @analyzeBounds
 import isBuiltinConversion from "../analysis/bounds" -> function @isBuiltinConversion
 import offsetIndex from "../analysis/bounds" -> function @offsetIndex
+import isArrayWriteMethod from "../codegen/util" -> function @isArrayWriteMethod
 import isAssignmentOperator from "../codegen/util" -> function @isAssignmentOperator
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
 import unwrapParens from "../codegen/util" -> function @unwrapParens
@@ -6013,9 +6057,9 @@ function walkPerformance(walk: PerfWalk, node: Node): void -> @walkPerformance
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: node
-  calls: checkArrayChain checkBuiltKey checkConstantOverflow checkCountByFilter checkHasThenGet checkLoopAllocation checkLoopCollection checkLoopCopy checkLoopSort checkNotInlinable checkPassDrop checkShiftCount checkSimdHints checkStringAccumulation checkSurvivingBoundsCheck checkSurvivingRangeCheck checkUnfoldedClamp checkWideningConversion isArenaReassignment isUnprovenIndex isUnprovenRange nish_array_grow nish_panic_index nish_str_eq perfAllocatesVisibly reportArenaReassignment unwrapPerfParens walkLoopBody walkPerformance
-  pointer walk: size=80 writesThrough=true captured=false passedTo=walkPerformance#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkLoopBody#0 walkLoopBody#0 walkPerformance#0 checkLoopAllocation#0 checkLoopCollection#0 checkLoopCopy#0 checkStringAccumulation#0 isArenaReassignment#0 reportArenaReassignment#0 checkPassDrop#0 checkConstantOverflow#0 checkShiftCount#0 checkWideningConversion#0 checkUnfoldedClamp#0 checkNotInlinable#0 checkArrayChain#0 checkLoopSort#0 checkBuiltKey#0 checkCountByFilter#0 checkHasThenGet#0 isUnprovenIndex#0 checkSurvivingBoundsCheck#0 isUnprovenRange#0 checkSurvivingRangeCheck#0 walkPerformance#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=checkSimdHints#1 checkLoopAllocation#1 checkLoopCollection#1 checkLoopCopy#1 checkStringAccumulation#1 isArenaReassignment#1 reportArenaReassignment#1 checkPassDrop#1 checkConstantOverflow#1 checkShiftCount#1 checkWideningConversion#1 checkUnfoldedClamp#1 checkNotInlinable#1 checkArrayChain#1 checkLoopSort#1 checkBuiltKey#1 checkCountByFilter#1 checkHasThenGet#1 isUnprovenIndex#1 checkSurvivingBoundsCheck#1 isUnprovenRange#1 checkSurvivingRangeCheck#1
+  calls: checkArrayChain checkBuiltKey checkConstantOverflow checkCountByFilter checkHasThenGet checkLoopAllocation checkLoopCollection checkLoopCopy checkLoopIncludes checkLoopSort checkNotInlinable checkPassDrop checkShiftCount checkSimdHints checkStringAccumulation checkSurvivingBoundsCheck checkSurvivingRangeCheck checkUnfoldedClamp checkWideningConversion isArenaReassignment isUnprovenIndex isUnprovenRange nish_array_grow nish_panic_index nish_str_eq perfAllocatesVisibly reportArenaReassignment unwrapPerfParens walkLoopBody walkPerformance
+  pointer walk: size=80 writesThrough=true captured=false passedTo=walkPerformance#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkLoopBody#0 walkLoopBody#0 walkPerformance#0 checkLoopAllocation#0 checkLoopCollection#0 checkLoopCopy#0 checkStringAccumulation#0 isArenaReassignment#0 reportArenaReassignment#0 checkPassDrop#0 checkConstantOverflow#0 checkShiftCount#0 checkWideningConversion#0 checkUnfoldedClamp#0 checkNotInlinable#0 checkArrayChain#0 checkLoopSort#0 checkLoopIncludes#0 checkBuiltKey#0 checkCountByFilter#0 checkHasThenGet#0 isUnprovenIndex#0 checkSurvivingBoundsCheck#0 isUnprovenRange#0 checkSurvivingRangeCheck#0 walkPerformance#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=checkSimdHints#1 checkLoopAllocation#1 checkLoopCollection#1 checkLoopCopy#1 checkStringAccumulation#1 isArenaReassignment#1 reportArenaReassignment#1 checkPassDrop#1 checkConstantOverflow#1 checkShiftCount#1 checkWideningConversion#1 checkUnfoldedClamp#1 checkNotInlinable#1 checkArrayChain#1 checkLoopSort#1 checkLoopIncludes#1 checkBuiltKey#1 checkCountByFilter#1 checkHasThenGet#1 isUnprovenIndex#1 checkSurvivingBoundsCheck#1 isUnprovenRange#1 checkSurvivingRangeCheck#1
   stackSites=0 stackLocals=0
   callee -3:3 checkSimdHints -> @checkSimdHints
   callee -1:5 walkPerformance -> @walkPerformance
@@ -6046,15 +6090,16 @@ function walkPerformance(walk: PerfWalk, node: Node): void -> @walkPerformance
   callee +58:5 checkNotInlinable -> @checkNotInlinable
   callee +59:5 checkArrayChain -> @checkArrayChain
   callee +60:5 checkLoopSort -> @checkLoopSort
-  callee +61:5 checkBuiltKey -> @checkBuiltKey
-  callee +63:5 checkCountByFilter -> @checkCountByFilter
-  callee +65:5 checkHasThenGet -> @checkHasThenGet
-  callee +67:7 isUnprovenIndex -> @isUnprovenIndex
-  callee +68:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
-  callee +70:7 isUnprovenRange -> @isUnprovenRange
-  callee +71:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
-  local +73:14 child: Node (const)
-  callee +74:5 walkPerformance -> @walkPerformance
+  callee +61:5 checkLoopIncludes -> @checkLoopIncludes
+  callee +62:5 checkBuiltKey -> @checkBuiltKey
+  callee +64:5 checkCountByFilter -> @checkCountByFilter
+  callee +66:5 checkHasThenGet -> @checkHasThenGet
+  callee +68:7 isUnprovenIndex -> @isUnprovenIndex
+  callee +69:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
+  callee +71:7 isUnprovenRange -> @isUnprovenRange
+  callee +72:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
+  local +74:14 child: Node (const)
+  callee +75:5 walkPerformance -> @walkPerformance
 function isUnprovenIndex(walk: PerfWalk, node: Node): boolean -> @isUnprovenIndex
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=80 writesThrough=false captured=false
@@ -6174,6 +6219,59 @@ function checkLoopSort(walk: PerfWalk, call: Node): void -> @checkLoopSort
   local +4:9 name: string (const)
   callee +4:16 CheckedProgram.localText -> @CheckedProgram.localText
   callee +5:3 CheckContext.performance -> @CheckContext.performance
+function checkLoopIncludes(walk: PerfWalk, call: Node): void -> @checkLoopIncludes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.performance
+  calls: CheckContext.performance CheckedProgram.localText TypeTable.refOf isCollectionKey nish_panic_index nish_str_concat onlyReadOrPushed outerArrayLocal perfReceiverOf
+  pointer walk: size=80 writesThrough=false captured=false passedTo=outerArrayLocal#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=outerArrayLocal#1 perfReceiverOf#0 CheckContext.performance#1
+  stackSites=0 stackLocals=0
+  local +0:9 ctx: CheckContext (const)
+  local +1:9 local: Local | null (const)
+  callee +1:17 outerArrayLocal -> @outerArrayLocal
+  callee +4:6 isCollectionKey -> @isCollectionKey
+  callee +4:27 TypeTable.refOf -> @TypeTable.refOf
+  callee +4:65 perfReceiverOf -> @perfReceiverOf
+  callee +8:8 onlyReadOrPushed -> @onlyReadOrPushed
+  local +11:9 name: string (const)
+  callee +11:16 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +12:3 CheckContext.performance -> @CheckContext.performance
+function namesLocal(ctx: CheckContext, expr: Node, local: Local): boolean -> @src_checker_checker$.namesLocal
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index sourceLocal unwrapPerfParens
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapPerfParens#0
+  pointer local: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 target: Node (const)
+  callee +0:18 unwrapPerfParens -> @unwrapPerfParens
+  local +4:9 bound: Local | null (const)
+  callee +4:31 sourceLocal -> @sourceLocal
+function writtenTarget(root: Node): Node | null -> @writtenTarget
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isAssignmentOperator nish_panic_index nish_str_eq unwrapPerfParens
+  pointer root: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 writes: boolean (const)
+  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
+  callee +3:19 unwrapPerfParens -> @unwrapPerfParens
+function onlyReadOrPushed(ctx: CheckContext, root: Node, local: Local): boolean -> @onlyReadOrPushed
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isArrayWriteMethod nish_panic_index nish_str_eq onlyReadOrPushed src_checker_checker$.namesLocal writtenTarget
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#0 src_checker_checker$.namesLocal#0 src_checker_checker$.namesLocal#0 onlyReadOrPushed#0 src_checker_checker$.namesLocal#0 onlyReadOrPushed#0
+  pointer root: size=40 writesThrough=true captured=true passedTo=writtenTarget#0 src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#2 src_checker_checker$.namesLocal#2 src_checker_checker$.namesLocal#2 onlyReadOrPushed#2 src_checker_checker$.namesLocal#2 onlyReadOrPushed#2
+  stackSites=0 stackLocals=0
+  local +0:9 target: Node | null (const)
+  callee +0:18 writtenTarget -> @writtenTarget
+  callee +1:60 namesLocal -> @src_checker_checker$.namesLocal
+  callee +4:40 namesLocal -> @src_checker_checker$.namesLocal
+  callee +5:37 isArrayWriteMethod -> @isArrayWriteMethod
+  callee +7:39 namesLocal -> @src_checker_checker$.namesLocal
+  callee +8:12 onlyReadOrPushed -> @onlyReadOrPushed
+  callee +10:7 namesLocal -> @src_checker_checker$.namesLocal
+  local +13:14 child: Node (const)
+  callee +14:10 onlyReadOrPushed -> @onlyReadOrPushed
 function checkArrayChain(walk: PerfWalk, call: Node): void -> @checkArrayChain
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -6232,19 +6330,16 @@ function loopInvariantKey(walk: PerfWalk, expr: Node): boolean -> @loopInvariant
   callee +14:12 loopInvariantKey -> @loopInvariantKey
 function assignedIn(ctx: CheckContext, root: Node, local: Local): boolean -> @assignedIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: assignedIn isAssignmentOperator nish_panic_index nish_str_eq sourceLocal unwrapPerfParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=assignedIn#0
-  pointer root: size=40 writesThrough=false captured=false
-  pointer local: size=64 writesThrough=false captured=false passedTo=assignedIn#2
+  calls: assignedIn src_checker_checker$.namesLocal writtenTarget
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#0 assignedIn#0
+  pointer root: size=40 writesThrough=false captured=false passedTo=writtenTarget#0 src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#2 assignedIn#2
   stackSites=0 stackLocals=0
-  local +0:9 written: boolean (const)
-  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
-  local +4:11 target: Node (const)
-  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
-  local +5:11 bound: Local | null (const)
-  callee +6:40 sourceLocal -> @sourceLocal
-  local +11:14 child: Node (const)
-  callee +12:9 assignedIn -> @assignedIn
+  local +0:9 target: Node | null (const)
+  callee +0:18 writtenTarget -> @writtenTarget
+  callee +1:26 namesLocal -> @src_checker_checker$.namesLocal
+  local +4:14 child: Node (const)
+  callee +5:9 assignedIn -> @assignedIn
 function isBuiltString(ctx: CheckContext, expr: Node): boolean -> @isBuiltString
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
@@ -6468,10 +6563,10 @@ function checkLoopCopy(walk: PerfWalk, decl: Node): void -> @checkLoopCopy
   callee +23:3 CheckContext.performance -> @CheckContext.performance
 function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): boolean -> @readOnlyIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isAssignmentOperator isLocalRef nish_panic_index nish_str_eq readOnlyIn sourceLocal unwrapPerfParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isLocalRef#0 isLocalRef#0 readOnlyIn#0 isLocalRef#0 isLocalRef#0 readOnlyIn#0 readOnlyIn#0 readOnlyIn#0
-  pointer root: size=40 writesThrough=false captured=false
-  pointer local: size=64 writesThrough=false captured=false passedTo=isLocalRef#2 isLocalRef#2 readOnlyIn#2 isLocalRef#2 isLocalRef#2 readOnlyIn#2 readOnlyIn#2 readOnlyIn#2
+  calls: isAssignmentOperator isLocalRef nish_panic_index nish_str_eq readOnlyIn src_checker_checker$.namesLocal unwrapPerfParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=isLocalRef#0 isLocalRef#0 readOnlyIn#0 isLocalRef#0 isLocalRef#0 readOnlyIn#0 readOnlyIn#0 src_checker_checker$.namesLocal#0 readOnlyIn#0
+  pointer root: size=40 writesThrough=true captured=true passedTo=src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=isLocalRef#2 isLocalRef#2 readOnlyIn#2 isLocalRef#2 isLocalRef#2 readOnlyIn#2 readOnlyIn#2 src_checker_checker$.namesLocal#2 readOnlyIn#2
   pointer skip: size=40 writesThrough=false captured=false passedTo=readOnlyIn#3 readOnlyIn#3 readOnlyIn#3 readOnlyIn#3
   stackSites=0 stackLocals=0
   local +0:9 written: boolean (const)
@@ -6485,10 +6580,9 @@ function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): bo
   callee +15:39 isLocalRef -> @isLocalRef
   callee +16:12 readOnlyIn -> @readOnlyIn
   callee +16:62 readOnlyIn -> @readOnlyIn
-  local +19:11 bound: Local | null (const)
-  callee +19:19 sourceLocal -> @sourceLocal
-  local +22:14 child: Node (const)
-  callee +23:10 readOnlyIn -> @readOnlyIn
+  callee +19:13 namesLocal -> @src_checker_checker$.namesLocal
+  local +21:14 child: Node (const)
+  callee +22:10 readOnlyIn -> @readOnlyIn
 function unwrapPerfParens(expr: Node): Node -> @unwrapPerfParens
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: expr

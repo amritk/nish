@@ -19,6 +19,10 @@ PASS  doubles it
 PASS  and is read whole after it
 PASS  a byte at a time
 PASS  a row before authentication
+PASS  ReadyForQuery before authentication
+PASS  whose transaction status is not taken
+PASS  a malformed one
+PASS  a malformed BackendKeyData before it
 PASS  authentication once started
 PASS  BackendKeyData once ready
 PASS  ReadyForQuery with no group in flight
@@ -81,6 +85,16 @@ PASS  a server final of one byte
 PASS  the password is held while SCRAM runs
 PASS  AuthenticationOk before the server proved the password
 PASS  a failed connection holds no password: its copy is zeros
+PASS  SASLFinal before SASL
+PASS  a second SASL
+PASS  SASLFinal before the proof
+PASS  MD5 once SASL started
+PASS  SASL after the proof
+PASS  a second SASLContinue
+PASS  AuthenticationOk while the server's signature is owed
+PASS  the signature the password makes
+PASS  and the same signature again
+PASS  AuthenticationOk after it
 PASS  a new connection holds its copy of the password
 PASS  still after SASL starts
 PASS  zeros once the proof is computed
@@ -91,6 +105,8 @@ PASS  trust computes no proof: zeros once AuthenticationOk arrives
 PASS  an error during startup fails the connection
 PASS  its code
 PASS  its message
+PASS  an ERROR before authentication
+PASS  an ERROR before the first ReadyForQuery
 PASS  FATAL once ready fails it too
 PASS  an ERROR ends the statement, then the group
 PASS  the non-localised severity, code, message, detail, hint, constraint, position
@@ -493,4 +509,4 @@ PASS  it is failed
 PASS  a window before it
 PASS  it is failed too
 PASS  int on a refused walk fails
-postgres: 495 passed, 0 failed, 0 skipped
+postgres: 511 passed, 0 failed, 0 skipped

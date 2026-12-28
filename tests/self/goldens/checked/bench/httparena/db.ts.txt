@@ -220,7 +220,7 @@ function ArenaDb.poll(this: ArenaDb, pool: PgPool): void -> @ArenaDb.poll [expor
   sharedWrite: +0:20
   calls: ArenaDb.fail nish.PgConnection.inputBuffer nish.PgConnection.inputEnd nish.PgConnection.inputRoom nish.PgConnection.received nish.PgPool.connection nish_connect_result nish_net_read nish_panic_index nish_panic_overflow nish_panic_slice nish_poll_wait
   pointer this: size=112 writesThrough=false captured=false passedTo=ArenaDb.fail#0 ArenaDb.fail#0
-  pointer pool: size=96 writesThrough=false captured=false passedTo=nish.PgPool.connection#0
+  pointer pool: size=104 writesThrough=false captured=false passedTo=nish.PgPool.connection#0
   stackSites=0 stackLocals=0
   local -1:11 ready: i32[] (const)
   local +0:11 n: i32 (const)
@@ -243,7 +243,7 @@ function ArenaDb.timeouts(this: ArenaDb, pool: PgPool): void -> @ArenaDb.timeout
   sharedWrite: via nish_monotonic_nanos
   calls: ArenaDb.fail nish.PgPool.connection nish_monotonic_nanos
   pointer this: size=112 writesThrough=false captured=false passedTo=ArenaDb.fail#0
-  pointer pool: size=96 writesThrough=false captured=false passedTo=nish.PgPool.connection#0
+  pointer pool: size=104 writesThrough=false captured=false passedTo=nish.PgPool.connection#0
   stackSites=0 stackLocals=0
   local +0:9 now: i64 (let)
   local +1:14 s: i32 (let)
@@ -257,7 +257,7 @@ function ArenaDb.fail(this: ArenaDb, sock: ArenaSocket, conn: PgConnection): voi
   calls: nish.PgConnection.closed
   pointer this: size=112 writesThrough=false captured=false
   pointer sock: size=24 writesThrough=true captured=false
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.closed#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.closed#0
   stackSites=0 stackLocals=0
   callee -1:5 PgConnection.closed -> @nish.PgConnection.closed
 function ArenaDb.events(this: ArenaDb, h: HttpServer, pool: PgPool): void -> @ArenaDb.events [exported method]
@@ -266,7 +266,7 @@ function ArenaDb.events(this: ArenaDb, h: HttpServer, pool: PgPool): void -> @Ar
   calls: ArenaDb.jobEvent nish.PgPool.connection nish.PgPool.next nish_net_close nish_poll_remove
   pointer this: size=112 writesThrough=true captured=false passedTo=ArenaDb.jobEvent#0
   pointer h: size=664 writesThrough=true captured=false passedTo=ArenaDb.jobEvent#1
-  pointer pool: size=96 writesThrough=true captured=false passedTo=nish.PgPool.next#0 ArenaDb.jobEvent#2 nish.PgPool.connection#0 nish.PgPool.next#0
+  pointer pool: size=104 writesThrough=true captured=false passedTo=nish.PgPool.next#0 ArenaDb.jobEvent#2 nish.PgPool.connection#0 nish.PgPool.next#0
   stackSites=0 stackLocals=0
   local -8:14 s: i32 (let)
   local -7:13 sock: ArenaSocket (const)
@@ -281,8 +281,8 @@ function ArenaDb.jobEvent(this: ArenaDb, h: HttpServer, pool: PgPool, conn: PgCo
   calls: ArenaDb.finish ArenaDb.row nish_panic_index
   pointer this: size=112 writesThrough=true captured=false passedTo=ArenaDb.row#0 ArenaDb.finish#0
   pointer h: size=664 writesThrough=true captured=false passedTo=ArenaDb.finish#1
-  pointer pool: size=96 writesThrough=false captured=false
-  pointer conn: size=216 writesThrough=false captured=false passedTo=ArenaDb.row#2
+  pointer pool: size=104 writesThrough=false captured=false
+  pointer conn: size=224 writesThrough=false captured=false passedTo=ArenaDb.row#2
   stackSites=0 stackLocals=0
   local -13:11 ticket: i32 (const)
   local -9:11 at: i32 (const)
@@ -296,7 +296,7 @@ function ArenaDb.row(this: ArenaDb, job: ArenaJob, conn: PgConnection): void -> 
   calls: nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endObject nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.PgConnection.bool nish.PgConnection.colLength nish.PgConnection.colStart nish.PgConnection.inputBuffer nish.PgConnection.int nish_panic_overflow
   pointer this: size=112 writesThrough=false captured=false
   pointer job: size=56 writesThrough=true captured=false
-  pointer conn: size=216 writesThrough=false captured=false passedTo=nish.PgConnection.inputBuffer#0 nish.PgConnection.int#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0 nish.PgConnection.bool#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0
+  pointer conn: size=224 writesThrough=false captured=false passedTo=nish.PgConnection.inputBuffer#0 nish.PgConnection.int#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0 nish.PgConnection.bool#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0
   stackSites=0 stackLocals=0
   local -26:11 w: JsonWriter (const)
   local -25:11 buf: u8[] (const)
@@ -361,7 +361,7 @@ function ArenaDb.dispatch(this: ArenaDb, h: HttpServer, pool: PgPool): void -> @
   calls: ArenaDb.finish nish.PgConnection.bindCancel nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.paramInt nish.PgPool.connection nish.PgPool.dispatch nish.PgPool.send nish_panic_index
   pointer this: size=112 writesThrough=true captured=false passedTo=ArenaDb.finish#0
   pointer h: size=664 writesThrough=true captured=false passedTo=ArenaDb.finish#1
-  pointer pool: size=96 writesThrough=true captured=false passedTo=nish.PgPool.dispatch#0 nish.PgPool.connection#0 nish.PgPool.send#0 nish.PgPool.send#0 nish.PgPool.dispatch#0
+  pointer pool: size=104 writesThrough=true captured=false passedTo=nish.PgPool.dispatch#0 nish.PgPool.connection#0 nish.PgPool.send#0 nish.PgPool.send#0 nish.PgPool.dispatch#0
   stackSites=0 stackLocals=0
   local -18:9 slot: i32 (let)
   callee -18:21 PgPool.dispatch -> @nish.PgPool.dispatch
@@ -386,7 +386,7 @@ function ArenaDb.connectAndFlush(this: ArenaDb, pool: PgPool, connect: boolean):
   sharedWrite: +0:32
   calls: ArenaDb.fail ArenaDb.flush nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish_monotonic_nanos nish_panic_overflow nish_poll_add nish_poll_modify nish_random_fill nish_tcp_connect nish_unix_connect
   pointer this: size=112 writesThrough=false captured=false passedTo=ArenaDb.fail#0 ArenaDb.flush#0 ArenaDb.fail#0
-  pointer pool: size=96 writesThrough=true captured=false passedTo=nish.PgPool.wanted#0 nish.PgPool.connect#0 nish.PgPool.connection#0 nish.PgPool.wanted#0 nish.PgPool.connection#0
+  pointer pool: size=104 writesThrough=true captured=false passedTo=nish.PgPool.wanted#0 nish.PgPool.connect#0 nish.PgPool.connection#0 nish.PgPool.wanted#0 nish.PgPool.connection#0
   stackSites=1 stackLocals=0
   local -7:9 failed: boolean (let)
   local -5:11 want: i32 (let)
@@ -413,7 +413,7 @@ function ArenaDb.flush(this: ArenaDb, conn: PgConnection, fd: i32): boolean -> @
   sharedWrite: via nish_net_write
   calls: nish.PgConnection.outputBuffer nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.sent nish_net_write nish_panic_slice
   pointer this: size=112 writesThrough=false captured=false
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
   stackSites=0 stackLocals=0
   local +0:13 start: i32 (const)
   callee +0:26 PgConnection.outputStart -> @nish.PgConnection.outputStart

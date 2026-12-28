@@ -1,0 +1,58 @@
+PASS  name: a is taken
+PASS  name: 7 is taken
+PASS  name: my-game is taken
+PASS  name: a- is taken
+PASS  name: con1 is taken
+PASS  name: com is taken
+PASS  name: com10 is taken
+PASS  name: lptx is taken
+PASS  name: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is taken
+PASS  name:  is refused
+PASS  name: -a is refused
+PASS  name: My-game is refused
+PASS  name: a_b is refused
+PASS  name: a b is refused
+PASS  name: a/b is refused
+PASS  name: a\b is refused
+PASS  name: .. is refused
+PASS  name: . is refused
+PASS  name: a.b is refused
+PASS  name: é is refused
+PASS  name: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is refused
+PASS  name: one that holds a zero byte is refused
+PASS  name: con is a Windows device
+PASS  name: prn is a Windows device
+PASS  name: aux is a Windows device
+PASS  name: nul is a Windows device
+PASS  name: com0 is a Windows device
+PASS  name: com9 is a Windows device
+PASS  name: lpt0 is a Windows device
+PASS  name: lpt9 is a Windows device
+PASS  linux: XDG_DATA_HOME
+PASS  linux: HOME
+PASS  linux: a relative XDG_DATA_HOME is passed over
+PASS  linux: an empty XDG_DATA_HOME is passed over
+PASS  linux: neither
+PASS  linux: a relative HOME
+PASS  macOS: HOME, whatever XDG_DATA_HOME says
+PASS  macOS: no HOME
+PASS  Windows: APPDATA
+PASS  Windows: APPDATA with a slash
+PASS  Windows: APPDATA on a share
+PASS  Windows: no APPDATA
+PASS  Windows: an APPDATA with no drive
+PASS  Windows: an APPDATA relative to a drive
+PASS  another system
+PASS  a refused name
+PASS  layout: eight control words
+PASS  layout: the text's storage
+PASS  layout: the states
+PASS  before saveOpen: closed
+PASS  before saveOpen: nothing to read
+PASS  before saveOpen: a write is refused
+PASS  a refused name
+PASS  a refused name: closed
+PASS  a refused name: so is a write
+PASS  a refused name: a second call changes nothing
+PASS  a refused name: still closed
+save: 57 passed, 0 failed, 0 skipped

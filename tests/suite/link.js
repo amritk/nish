@@ -1663,6 +1663,12 @@ exec "${path.join(shims, "recording-cc")}" "$@"
           exe: "nish_sqlite.exe",
           what: "openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)",
         },
+        // nish/host/save's folder and its rename over a save, docs/security/host-save.md.
+        {
+          src: "windows-save.ts",
+          exe: "nish_save.exe",
+          what: "nish/host/save keeps a save under %APPDATA%",
+        },
       ]
       /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
       const runWinHarness = async (h) => {

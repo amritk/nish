@@ -2,15 +2,19 @@
 // programming error: only `PgCarrier` speaks TLS, so the constructor panics
 // rather than queue a StartupMessage the program would send in the clear.
 // docs/security/postgres.md, "Panic sites".
-import { PG_TLS_DISABLE, PG_TLS_VERIFY_FULL, PgConfig, PgConnection } from "nish/net/postgres"
+import { PG_TLS_DISABLE, PG_TLS_VERIFY_FULL, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres"
 import { secret, wipe } from "nish:secret"
 
 const connect = (tls: i32): PgConnection => {
   const config = new PgConfig()
   config.user = "app"
   config.tls = tls
+  const lifecycle = pgLifecycle()
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build")
+  }
   const password = secret(new Array<u8>(2))
-  const conn = new PgConnection(config, password, new Array<u8>(18))
+  const conn = new PgConnection(config, password, new Array<u8>(18), lifecycle.value)
   wipe(password)
   return conn
 }

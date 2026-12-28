@@ -263,8 +263,9 @@ ones below it.
 
 `break` inside a `switch` leaves the switch, not an enclosing loop;
 `continue` looks past the switch to the loop
-(`tests/cases/cf_switch_break`). A labelled `break` or `continue` names
-the loop instead (see below, `cf_label_switch`).
+(`tests/cases/cf_switch_break`). In the compatibility dialect a labelled
+`break` or `continue` names the loop instead ([`labels`](semantics-decisions/the-compatibility-dialect.md#labels),
+`cf_label_switch`).
 
 A `switch` terminates (see Termination) when no `break` targets it, its
 last clause terminates, and it has a `default` or is a complete `switch` on a
@@ -277,33 +278,19 @@ terminates, whatever its labels (`reject_union_switch_enum`).
 
 ## `break` / `continue`
 
-A label goes on a loop, a block or a `switch` (`outer: for (...)`,
-`check: { ... }`, `sw: switch (...)`); on any other statement it is refused
-(`` Labeled statements are forbidden in Nish except on a loop, a block or a
-`switch` ``, `tests/cases/reject_label_if`). `break label` leaves the statement
-the label names, from any depth inside it; `continue label` starts the next turn
-of the loop it names. Each lowers to the branch a hand-kept `done` flag would
-take — to that statement's exit block or its loop's step block — with no flag
-(`tests/cases/cf_label_loops`, `cf_label_block`, `cf_label_switch`,
-`cf_label_walks`). Leaving a scoped pass or a `Map` walk this way releases it
-as an unlabelled exit would, and a `Secret` local a labelled exit skips past
-must be wiped first (`reject_label_secret_break`, `reject_label_secret_block`).
+`break` needs an enclosing loop or `switch`
+(`` `break` outside of a loop or `switch` ``, `tests/cases/reject_cf_break_outside`)
+and `continue` an enclosing loop (`` `continue` outside of a loop ``,
+`reject_cf_continue_outside`), which it finds past any `switch` in between.
+`tests/cases/cf_break_continue`, `cf_switch_break`.
 
-- A label is not reused inside the statement it names (``Duplicate label
-  'outer'``, `reject_label_duplicate`).
-- `continue label` names a loop (`` A `continue` can only jump to a label of
-  an enclosing loop ``, `reject_label_continue_block`), and `break label` a
-  statement around it (`` A `break` can only jump to a label of an enclosing
-  statement ``, `reject_label_unknown`).
-- A jump does not leave an arrow for a label outside it (``Jump target cannot
-  cross function boundary``, `reject_label_crosses_arrow`).
-
-Unlabelled, `break` needs an
-enclosing loop or `switch` (`` `break` outside of a loop or `switch` ``,
-`tests/cases/reject_cf_break_outside`) and `continue` an enclosing loop
-(`` `continue` outside of a loop ``, `reject_cf_continue_outside`), which it
-finds past any `switch` in between. `tests/cases/cf_break_continue`,
-`cf_switch_break`.
+**A label is refused in the strict dialect**: NL1069 on a loop, a block or a
+`switch` (`tests/cases/reject_label_strict`), NL1046 on any other statement
+(`reject_label_if`), so no `break` or `continue` names one. Put
+the labelled statement in a function and `return` where the jump leaves it, or,
+for `continue outer`, put the inner loop in a function that returns whether to
+go on. The compatibility dialect's [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) feature accepts a label
+on a loop, a block or a `switch`.
 
 ## `throw` (removed)
 
@@ -454,8 +441,9 @@ in.
 ## Rejected statements
 
 `with` (`tests/cases/reject_with_statement`), `try` (`reject_try_catch`),
-`debugger` (`reject_debugger`), a label on a statement other than a loop, a
-block or a `switch` (`reject_label_if`),
+`debugger` (`reject_debugger`), a label (`reject_label_strict`; under
+[`labels`](semantics-decisions/the-compatibility-dialect.md#labels), one on a statement other than a loop, a block or a
+`switch`, `reject_label_if`),
 `var` (`reject_var_keyword`), `for...in` (`` `for...in` is forbidden in Nish
 (it enumerates property names, and object layout is fixed at compile time); use
 `for...of` ``, NL1056, `reject_for_in`), nested `function`, `enum`, `type`,

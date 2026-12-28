@@ -1009,6 +1009,39 @@ export const diagnosticsSections = async () => {
       collOff.stderr
     )
 
+    // A search of the same array on every pass (NL9033). The quiet functions of
+    // the program are the shapes a `Set` could not stand in for.
+    const incl = compile("perf_includes_loop", "perf_includes.ll")
+    const inclLines = summaries(incl.stderr)
+    check(
+      "performance: an array `includes` on every pass of a loop warns, and only where a `Set` could answer",
+      incl.status === 0 && positions(inclLines) === "9:9,19:10,30:10,99:34,107:12",
+      incl.stderr
+    )
+    check(
+      "performance: the `includes` warning names the array and the `Set` to build",
+      inclLines.length === 5 &&
+        /`xs\.includes` searches `xs` from its first element on every pass of this loop: build a `Set`/.test(
+          inclLines[0]
+        ) &&
+        /`seen\.includes` searches `seen` .*with an `add` beside each `push`/.test(inclLines[1]) &&
+        /`xs\.includes` searches `xs`/.test(inclLines[2]),
+      incl.stderr
+    )
+    const inclJson = compile("perf_includes_loop", "perf_includes_json.ll", ["--json"])
+    const inclCodes = diagnosticsOf(inclJson.stdout).map((d) => d.code)
+    check(
+      "performance: --json gives NL9033 for every search",
+      inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033,NL9033,NL9033,NL9033",
+      inclJson.stdout + inclJson.stderr
+    )
+    const inclOff = compile("perf_includes_loop", "perf_includes_off.ll", ["--no-warn-performance"])
+    check(
+      "performance: --no-warn-performance silences the `includes` warning",
+      inclOff.status === 0 && summaries(inclOff.stderr).length === 0,
+      inclOff.stderr
+    )
+
     // Memory that is allocated and then dropped. The function loses its arena
     // scope as well, so both the dropped value and everything else the body
     // allocated live until the program exits.
@@ -1162,12 +1195,18 @@ export const diagnosticsSections = async () => {
     // unlabelled `break` from a loop inside a polled one ends only its own loop,
     // so the polled loop runs it again: two levels (`nested`) and three, with the
     // `break` in the middle loop (`deep`), both warn.
-    const unbounded = compile("perf_arena_unbounded_pass", "perf_arena_unbounded_pass_report.ll")
-    const unboundedLines = summaries(unbounded.stderr)
+    // Both cases name a label, so both need the dialect's `labels`, and
+    // `--number-mode i32` beside it puts NL9020 at the head of the report.
+    const labelFlags = ["--compat=labels", "--number-mode", "i32"]
+    const isPricedNote = (line) =>
+      line.includes(":1:1: performance: `--number-mode i32` beside the compatibility dialect")
+    const unbounded = compile("perf_arena_unbounded_pass", "perf_arena_unbounded_pass_report.ll", labelFlags)
+    const [unboundedNote, ...unboundedLines] = summaries(unbounded.stderr)
     check(
       "performance: a loop nothing bounds that keeps what each pass allocates warns once, naming the site and the arena block",
       unbounded.status === 0 &&
         unboundedLines.length === 19 &&
+        isPricedNote(unboundedNote) &&
         positions(unboundedLines) ===
           "33:3,49:5,61:3,74:3,84:3,97:3,105:3,117:3,134:3,149:3,165:3,181:3,196:10,209:3,228:3,242:3,254:3,271:5,285:5" &&
         unboundedLines[0].includes(
@@ -1210,12 +1249,13 @@ export const diagnosticsSections = async () => {
     // (`exitsReturn`), an inner loop whose own passes are scoped (`innerScoped`),
     // and a drop NL9016 already names, with its value on the target's line or the next:
     // two warnings, both NL9016's.
-    const unboundedQuiet = compile("perf_arena_unbounded_quiet", "perf_arena_unbounded_quiet.ll")
-    const unboundedQuietLines = summaries(unboundedQuiet.stderr)
+    const unboundedQuiet = compile("perf_arena_unbounded_quiet", "perf_arena_unbounded_quiet.ll", labelFlags)
+    const [unboundedQuietNote, ...unboundedQuietLines] = summaries(unboundedQuiet.stderr)
     check(
       "performance: NL9018 is silent for an arena block, a counted loop, a comparison that calls nothing, a walk whose body cannot extend what it walks, a scoped pass, a pass that leaves the loop or keeps what it builds, and a line NL9016 reports",
       unboundedQuiet.status === 0 &&
         unboundedQuietLines.length === 2 &&
+        isPricedNote(unboundedQuietNote) &&
         positions(unboundedQuietLines) === "57:5,69:5" &&
         unboundedQuietLines.every((l) => l.includes("`last` is given a new allocation on every pass")),
       unboundedQuiet.stderr
@@ -1557,7 +1597,8 @@ export const diagnosticsSections = async () => {
       "perf_padding_suffix_quiet",
       // #2857: a search over a Set, one `get` tested with `!== undefined`, a
       // counting loop, a Set cleared per pass or kept past it, a copy the pass
-      // mutates, a sort after the loop, a sort of an array the loop assigns, a
+      // mutates, a copy of a captured array the pass takes from, a sort after the
+      // loop, a sort of an array the loop assigns, a
       // `has` and `get` with a write of the key's receiver, a call to another
       // function or to a method that reaches the table through `this`, a `set`
       // or a `get` first between them, a filtered array kept in a local,

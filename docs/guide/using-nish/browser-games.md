@@ -258,22 +258,36 @@ $ node build.mjs
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
 `dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
-`page-parts.mjs` and `page.mjs`, and four a page downloads only when its game
+`page-parts.mjs` and `page.mjs`, and five a page downloads only when its game
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
-`nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch` and
-`page-device.mjs` for `nish/host/device`. It finds the
-toolchain in the installed package (`node_modules/nish`) and the `nish` command
-in `node_modules/.bin`; `--nish <path>` names another compiler,
-`--out <dir>` another directory and `--memory <MiB>` the memory size. The
+`nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch`,
+`page-device.mjs` for `nish/host/device` and `page-save.mjs` for
+`nish/host/save`.
+
+Beside them are the files that
+[put the game on a phone's home screen](#installing-on-a-phone):
+`manifest.webmanifest`, the icons, `sw.js` and `register.mjs`.
+
+The build finds the toolchain in the installed package (`node_modules/nish`)
+and the `nish` command in `node_modules/.bin`; `--nish <path>` names another
+compiler, `--out <dir>` another directory and `--memory <MiB>` the memory size, and
+`--no-install` leaves out `sw.js` and `register.mjs`. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
 your own can run instead (`$NISH` is `node_modules/nish`):
 
 ```console
-$ nish game.ts --target wasm32 --emit-dts out/game.d.ts -o ll/
+$ nish game.ts --target wasm32 --emit-dts out/game.d.ts --emit-link link.txt -o ll/
 $ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
-    --profile wasm-host --memory 16
+    --profile wasm-host --memory 16 --link-file link.txt
 ```
+
+`link.txt` carries the C files your `package.json` names in `nish.link` from
+the first command to the second, and is empty when there are none, so a game
+can [have C of its own](c-in-a-page.md) with no change to `build.mjs`. Such a
+game needs a WASI sysroot (`WASI_SYSROOT`) and more memory for C's stack and
+heap: the starter with one C file does not link at `--memory 16`, and does at
+`--memory 32`.
 
 `--emit-dts` writes `game.mjs`, the loader, next to `game.d.ts`; the page
 imports it from beside the `.wasm`. The link also writes
@@ -287,7 +301,8 @@ the page reads, which holds a copy of the framebuffer and the rest of the
 game's storage, brought up to date as each call returns, plus 1 MiB through
 which a call's values cross (`--exchange <MiB>` sizes it); that one is
 about 3.5 MB on top of `--memory`. For Safari, which runs only one memory,
-pass `--memories 1` to both commands. A game that keeps its
+pass `--memories 1` to both commands, or run
+`NISH_WASM_MEMORIES=1 node build.mjs`. A game that keeps its
 world in root storage needs room on top for the runtime to move it, several
 times the world's size when it is many small objects. The worst-case
 formula in [sizing](interop.md#keeping-objects-between-calls-root-storage) is
@@ -332,8 +347,9 @@ muted), `prefer` and `onFallback` (below), `onError` (below), `signal` (an
 `AbortSignal`: aborting it rejects a start still loading, or stops the game),
 `loader` (the loader, imported yourself, for a bundler), `loaderUrl` (the
 loader's URL, when it is not the `.mjs` beside a `.wasm` URL), `imports`
-(passed to the loader, such as `onPanic`) and `socket` (for a game that
-[talks to a server](#talking-to-a-server)). Without a bundler, an import map lets the browser find
+(passed to the loader, such as `onPanic`), `socket` (for a game that
+[talks to a server](#talking-to-a-server)) and `save` (the name of a game's
+[saved progress](#saving-progress)). Without a bundler, an import map lets the browser find
 `nish/page/game`, or the page imports the file by its path, as
 `examples/game-starter` does.
 
@@ -355,6 +371,78 @@ for a quick look:
 
 ```console
 $ python3 -m http.server --directory dist
+```
+
+## Installing on a phone
+
+A player can add the starter's page to a phone's home screen. It then has an
+icon, opens without the browser's bars, and plays with no network once the
+browser has stored it.
+
+| | Android | iPhone |
+| --- | --- | --- |
+| The address | HTTPS | HTTPS |
+| The build | `node build.mjs` | `NISH_WASM_MEMORIES=1 node build.mjs`, because Safari runs [one memory](#building) |
+| The player | in Chrome, opens the menu and picks Install app or Add to Home screen; Chrome may offer it by itself | in Safari, taps Share, then Add to Home Screen; an iPhone never offers it |
+| The icon | `icon-192.png`, `icon-512.png` and `icon-maskable-512.png`, named in the manifest | `apple-touch-icon.png`, named in `index.html` |
+| Before playing offline | opens the game once with a network | opens the game once from its new icon with a network |
+
+The one-memory build plays on Android too, so one build can serve both.
+
+To make it your game, change these in your copy:
+
+- `install/manifest.webmanifest`: `name`, `short_name` (the text under the
+  icon) and the two colours;
+- the four PNGs in `install/`, keeping their names and sizes. Android may cut
+  `icon-maskable-512.png` to a circle, so keep its drawing in the middle 80%;
+- `index.html`: the `<title>` and the `theme-color`.
+
+Every other file and directory you put in `install/` is copied to `dist/` too,
+and `sw.js` keeps it for offline play. It does not keep `.d.ts` files, or a file
+or directory whose name starts with a dot.
+
+### Playing with no network
+
+`sw.js` is a service worker: a script the browser keeps, which answers the
+page's requests. `build.mjs` writes into it the list of the files it built and
+one hash of them all. The first visit stores every file, and later visits read
+those files from the store. A request for anything else, such as a score sent
+to your server, goes to the network as before.
+
+Browsers run a service worker only on an HTTPS page or on `localhost`. Over
+plain HTTP, such as a phone opening your laptop's address, the game plays
+without one and needs its server each time.
+
+To publish a new version, build and replace the files on the server, `sw.js`
+last: a browser that reads the new `sw.js` stores whatever the server answers
+for the other files at that moment.
+
+The browser compares `sw.js` in the background when the game is opened, and
+stores a new build beside the one being played. An opening after that plays the new
+build and deletes the old one. When a file of the new build fails to arrive,
+the player keeps the old build whole. A tab that is playing from the store
+holds the new build back in the other tabs too; a tab on its first visit plays
+from the server and does not.
+
+### Taking the worker away
+
+`node build.mjs --no-install` builds a game that always loads from its server.
+Use it from the start. Publishing it over a build that had the worker changes
+nothing for a player who has already visited: their browser keeps the old
+worker, which keeps answering with the old build. To release those players,
+publish this as `sw.js` beside the new build:
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => {
+  const leave = async () => {
+    const mine = `game-starter ${self.registration.scope} `;
+    const names = (await caches.keys()).filter((name) => name.startsWith(mine));
+    await Promise.all(names.map((name) => caches.delete(name)));
+    await self.registration.unregister();
+  };
+  event.waitUntil(leave());
+});
 ```
 
 ## Talking to a server
@@ -779,6 +867,132 @@ In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, call
 request just before the next frame. Call it on every frame while the state is
 `DEVICE_WAITING` too, because nothing wakes the loop when the sheet closes. The
 [library page](standard-library.md#nishhostdevice) has the calls and states.
+
+## Saving progress
+
+`nish/host/save` keeps up to 16 KiB of text for the next visit. The page names
+the save:
+
+```js
+await startGame(canvas, "game.wasm", { save: "ten-seconds" });
+```
+
+In this game a round lasts ten seconds, each tap or Enter is a hit, and the best
+round is there again after a reload:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { GAME_FRAME, gameHeight, gameReadInput, gameSetSize, gameWidth } from "nish/host/game"
+import { SAVE_OFF, SAVE_REFUSED, saveOpen, saveRead, saveState, saveWrite } from "nish/host/save"
+import { StepInput } from "nish/input"
+import { JsonWriter } from "nish/json"
+import { JsonLimits } from "nish/json-tokenizer"
+import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed"
+import { rasterGradient, rasterText } from "nish/raster"
+import { ACTION_PRESS, EVENT_KEY, KEY_ENTER, KeyState } from "nish/term"
+
+class Progress {
+  best: f64 = 0.0
+  rounds: f64 = 0.0
+}
+
+// [0] hits this round, [1] the best round, [2] rounds played.
+const COUNTS = new Float64Array(3)
+// [0] when this round began, or 0 before the first step.
+const BEGAN = new Float64Array(1)
+const ROUND_MS: f64 = 10000.0
+
+/** What the save holds, or a fresh start when it holds nothing usable. */
+const load = (): Progress => {
+  const text = saveRead()
+  const bytes: u8[] = []
+  for (let i: i32 = 0; i < toI32(text.length); i += 1) {
+    bytes.push(toU8(text.charCodeAt(i)))
+  }
+  const found = new Progress()
+  const decoder = new JsonDecoder(bytes, 0, toI32(bytes.length), new JsonLimits())
+  return jsonDecode(decoder, found) === 0 && found.best >= 0.0 && found.rounds >= 0.0
+    ? found
+    : new Progress()
+}
+
+const keep = (): void => {
+  const progress = new Progress()
+  progress.best = COUNTS[1]
+  progress.rounds = COUNTS[2]
+  const writer = new JsonWriter(new Array<u8>(64), 0)
+  jsonEncode(writer, progress)
+  saveWrite(writer.text())
+}
+
+export const init = (seed: i32): void => {
+  gameSetSize(320, 180)
+  saveOpen("ten-seconds")
+  const progress = load()
+  COUNTS[1] = progress.best
+  COUNTS[2] = progress.rounds
+}
+
+export const step = (nowMs: f64): void => {
+  if (BEGAN[0] === 0.0) {
+    BEGAN[0] = nowMs
+  }
+  const input = new StepInput(new KeyState())
+  gameReadInput(input, nowMs)
+  for (const e of input.events) {
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ENTER) {
+      COUNTS[0] = COUNTS[0] + 1.0
+    }
+  }
+  if (nowMs - BEGAN[0] >= ROUND_MS) {
+    // The round is over: the one moment there is something new to keep.
+    COUNTS[1] = Math.max(COUNTS[1], COUNTS[0])
+    COUNTS[2] = COUNTS[2] + 1.0
+    keep()
+    COUNTS[0] = 0.0
+    BEGAN[0] = nowMs
+  }
+}
+
+export const draw = (alpha: f64, frameMs: f64): void => {
+  const w: i32 = gameWidth()
+  const h: i32 = gameHeight()
+  rasterGradient(GAME_FRAME, w, h, 0x101830, 0x302040)
+  rasterText(GAME_FRAME, w, h, 6, 6, 1, `${COUNTS[0]} hits, best ${COUNTS[1]}`, 0xf0f0f0)
+  const state = saveState()
+  if (state === SAVE_OFF || state === SAVE_REFUSED) {
+    rasterText(GAME_FRAME, w, h, 6, 160, 1, "Your best is not being saved", 0xf0f0f0)
+  }
+}
+```
+
+- **Read in `init`** (`setup` in a `nish/gfx` program), and write when something
+  changed, not in every frame. The page stores the last write of a step after
+  the step, one that `init` made included, and one still waiting when the
+  player leaves. A write made while drawing waits for the next step: a
+  `nish/gfx` page that waits for events calls `requestRedraw()` after it.
+- **Expect any text.** A player can edit a save, and an older version of the
+  game may have written it. Decode it, check the values, and start fresh when
+  either fails. Keep no secret in it.
+- **Go on without one.** Where the browser blocks storage the state is
+  `SAVE_OFF`, and `saveOpen` and `saveWrite` answer `false`. Where it is full,
+  `saveWrite` answers `true`, because the page has not tried yet, and the state
+  is `SAVE_REFUSED` on a later step. That write is gone after a reload, and the
+  next one tries again.
+- **The page's name for the save is the one that counts.** It is 1 to 64
+  lowercase letters, digits and `-`, starting with a letter or a digit, and not
+  a name Windows keeps for a device, such as `con`: another name rejects the
+  start. The browser keeps the save under `nish:` and that name. Every page of
+  one site shares its storage, so give each game its own name.
+- **Save text, not bytes.** The page does not keep a string that is not valid
+  UTF-8: the state is `SAVE_REFUSED` on a later step, and the old save stays. A
+  desktop build keeps one.
+- **Two tabs share one save**, and the last write wins. Nothing tells the other.
+
+The same calls keep a file when the program is built for Linux, macOS or
+Windows: there the name given to `saveOpen` counts, and `saveState()` knows as
+soon as `saveWrite` returns. The [library page](standard-library.md#nishhostsave)
+says where the file goes.
 
 ## Fallback tiers
 

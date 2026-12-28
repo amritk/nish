@@ -421,8 +421,8 @@ literal that does not fit the parameter is refused with the words a function's
 call gives, `` Non-integer literal `1.5` where i32 is expected ``
 (`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
 (`reject_method_arg_u8_range`).
-`xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
-is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
+`xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` are on the list only through
+a receiver that is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
 `toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
