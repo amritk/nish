@@ -239,10 +239,12 @@ const MALFORMED = [
   ["c3cea3", "c3cea3", "c3cf83"],
 ]
 
-const MALFORMED_PROGRAM = `const hex = (s: string): string => {
+const MALFORMED_PROGRAM = `const DIGITS: string = "0123456789abcdef"
+const hex = (s: string): string => {
   let out: string = ""
   for (let i: i32 = 0; i < s.length; i += 1) {
-    out += s.charCodeAt(i).toString(16)
+    const code = s.charCodeAt(i)
+    out += DIGITS.substring(code >> 4, (code >> 4) + 1) + DIGITS.substring(code & 15, (code & 15) + 1)
   }
   return out
 }
@@ -285,7 +287,8 @@ export const caseMappingSections = () => {
 
     // Node's own answer is the reference, so a Node with another Unicode
     // version would report its new letters as faults of the module.
-    const tables = /The runs of `toUpperCase` \(Unicode (\d+\.\d+)\.\d+\)/.exec(source)?.[1] ?? "no version"
+    const tables =
+      /^\/\*\* What `toUpperCase` changes .*\(Unicode (\d+\.\d+)\.\d+\)/m.exec(source)?.[1] ?? "no version"
     const sameUnicode = check(
       "case mapping: the tables and this Node have one Unicode version",
       tables === process.versions.unicode,
@@ -313,9 +316,12 @@ export const caseMappingSections = () => {
         want: "STRASSE\u03bf\u03c2SS\n",
       },
       {
-        // `--emit-ts` rewrites the division, inside the receiver of the call.
         name: "rewritten receiver",
-        program: emitted("const half = (n: i32): string => `${n / 2}x`.toUpperCase()", "half(7)"),
+        program: emitted(
+          `// \`--emit-ts\` rewrites the division, inside the receiver of the call.
+const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
+          "half(7)"
+        ),
         carries: false,
         want: "STRASSE\u03bf\u03c23X\n",
       },
