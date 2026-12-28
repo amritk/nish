@@ -89,8 +89,8 @@ const PRICED_NOTE = "`--number-mode i32` beside the compatibility dialect: "
 /** The words of NL7003, the strict dialect's warning about a bare `number`. */
 const BARE_NUMBER_NOTE = "`number` is `i32` here, not JavaScript's double ("
 
-/** The line a report of several warnings closes with. */
-const WARNING_COUNT = /^(\d+) (performance|deprecation) warnings$/
+/** The line a report of several warnings of one kind closes with. */
+const COUNT_OF = { deprecation: /^\d+ deprecation warnings$/, performance: /^\d+ performance warnings$/ }
 
 /** A line of the source excerpt under a diagnostic: the quoted line, or its caret. */
 const EXCERPT = /^ +\d* \| /
@@ -326,11 +326,11 @@ const withoutWarning = (lines, words) => {
   const kept = withoutLines(lines, at, end)
   // The deprecations are a report of their own, before the performance warnings and with its own count.
   const kind = lines[at].includes(": deprecation: ") ? "deprecation" : "performance"
-  const count = kept.findIndex((line, i) => i >= at && WARNING_COUNT.exec(line)?.[2] === kind)
+  const count = kept.findIndex((line, i) => i >= at && COUNT_OF[kind].test(line))
   if (count < 0) {
     return kept
   }
-  const left = Number(WARNING_COUNT.exec(kept[count])[1]) - 1
+  const left = Number.parseInt(kept[count], 10) - 1
   return left === 1 ? withoutLines(kept, count, count + 1) : kept.with(count, `${left} ${kind} warnings`)
 }
 
@@ -338,9 +338,11 @@ const withoutWarning = (lines, words) => {
 const withoutBareNumber = (answer) => {
   const strip = (bytes) => {
     let lines = bytes.toString("latin1").split("\n")
-    while (lines.some((line) => line.includes(BARE_NUMBER_NOTE))) {
-      lines = withoutWarning(lines, BARE_NUMBER_NOTE)
-    }
+    let before
+    do {
+      before = lines
+      lines = withoutWarning(before, BARE_NUMBER_NOTE)
+    } while (lines !== before)
     return Buffer.from(lines.join("\n"), "latin1")
   }
   return { ...answer, stdout: strip(answer.stdout), stderr: strip(answer.stderr) }

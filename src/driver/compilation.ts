@@ -321,7 +321,8 @@ const SLASH: i32 = 47
  * Every `number` written as a type under `node`, into `sites` in tree order,
  * which is not source order in a script: its statements become `main`, at the
  * place of the first of them. A declaration with a type parameter named
- * `number` is left out, since the word is that parameter there.
+ * `number`, which `tsc` refuses, is left out: writing `i32` for its uses would
+ * leave a generic function's parameter with nothing to infer it from.
  */
 const collectBareNumbers = (node: Node, sites: Node[]): void => {
   if (node.kind === NodeKind.TypeRef && node.text === "number") {
@@ -4136,11 +4137,7 @@ export class Compilation {
   warnUnsafeImports(): void {
     for (const unit of this.modules) {
       const imports = unit.checker.program.unsafeImports
-      if (
-        imports.length === 0 ||
-        unit.packageName !== ROOT_PACKAGE ||
-        this.isLibraryFile(this.identityOf(unit.path))
-      ) {
+      if (imports.length === 0 || !this.isAuthorsModule(unit)) {
         continue
       }
       let warned: Node | null = null
@@ -4180,17 +4177,16 @@ export class Compilation {
    * number mode, since its source is TypeScript other tools read. `std/` and a
    * dependency say nothing, as in `warnUnsafeImports`, and neither does a host
    * module, which is the page's own TypeScript.
+   *
+   * It has to run before pass 2, which moves and copies nodes of the tree this
+   * counts in.
    */
   warnBareNumbers(): void {
     if (this.opts.compat || this.opts.numberMode === NUMBER_MODE_F64) {
       return
     }
     for (const unit of this.modules) {
-      if (
-        unit.source.host ||
-        unit.packageName !== ROOT_PACKAGE ||
-        this.isLibraryFile(this.identityOf(unit.path))
-      ) {
+      if (unit.source.host || !this.isAuthorsModule(unit)) {
         continue
       }
       const sites: Node[] = []
@@ -4211,6 +4207,14 @@ export class Compilation {
         )
       }
     }
+  }
+
+  /**
+   * Whether `unit` is one the program's author can change: in the root package,
+   * and not a module of `std/` compiled as the entry.
+   */
+  isAuthorsModule(unit: ModuleUnit): boolean {
+    return unit.packageName === ROOT_PACKAGE && !this.isLibraryFile(this.identityOf(unit.path))
   }
 
   /** Whether `source` is a module of the root package, the program's own code. */

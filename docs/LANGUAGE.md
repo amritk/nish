@@ -20020,8 +20020,8 @@ count:
 app.ts:1:22: deprecation: `number` is `i32` here, not JavaScript's double (3 in this file); write `i32`, or `f64` for a fraction
 ```
 
-`--fix` rewrites every site in the file to `i32`, which is what each already
-means, so the IR does not move. The warning is for the program's own modules: a
+In the files named on the command line, `--fix` rewrites every site to `i32`,
+which is what each already means, so the IR does not move. The warning is for the program's own modules: a
 dependency and the standard library never get it. It is silent wherever `number`
 was chosen on purpose, which is under `--number-mode f64` and in every
 `--compat` build, whatever its feature list or number mode. `number` itself is

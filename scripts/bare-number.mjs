@@ -143,6 +143,10 @@ const scanned = ["std", "src"]
 
 /** The `number` types in `source`: `{ line, name }`, `name` the declarations around it joined by `.`. */
 const bareNumbers = (file, source) => {
+  // A third of the files never write the word, and parsing is what this script spends its time on.
+  if (!/\bnumber\b/.test(source)) {
+    return []
+  }
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false)
   const found = []
   const visit = (node, names) => {
@@ -174,14 +178,15 @@ const walk = (dir) => {
   })
 }
 // The live tree lists what git tracks; a --root copy need not be a repository, so it is walked.
-const files = (
+const files =
   rootArg === undefined
     ? execFileSync("git", ["ls-files", "--", ...scanned.map((d) => `${d}/*.ts`)], {
         cwd: root,
         encoding: "utf8",
-      }).split("\n")
+      })
+        .split("\n")
+        .filter(Boolean)
     : scanned.flatMap(walk)
-).filter((f) => f.endsWith(".ts"))
 
 /** Each kept site not yet met, as `file name`; two sites of one name are two entries. */
 const left = kept.flatMap(({ file, names }) => names.map((name) => `${file} ${name}`))

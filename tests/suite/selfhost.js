@@ -2298,6 +2298,27 @@ export const diagnosticsSections = async () => {
   /** The keys of `closed` not in `open`, sorted: sites a `--link` build leaves open that the open-world build of the same program proves or never reaches. */
   const weakerUnderLink = (open, closed) => [...closed].filter((key) => !open.has(key)).sort()
   if (dealtHere("stdPanics")) {
+    /** How many `.ts` files git tracks under each of `dirs`, as the tree-scanning scripts report it. */
+    const trackedCounts = (dirs) =>
+      dirs.map(
+        (d) =>
+          `${
+            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
+              .stdout.split("\n")
+              .filter((f) => f.endsWith(".ts")).length
+          } ${d}/`
+      )
+    /** A copy of `dirs` under `build/<name>`, to plant in, and `script --root` run on it. */
+    const scannedCopy = (script, name, dirs) => {
+      const dir = path.join(buildDir, name)
+      fs.rmSync(dir, { recursive: true, force: true })
+      for (const d of dirs) {
+        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
+      }
+      const scanCopy = () =>
+        spawnSync(process.execPath, [script, "--root", dir], { cwd: root, encoding: "utf8" })
+      return { dir, scanCopy }
+    }
     // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
     //
     // CLAUDE.md's "A wrap is spelled, never cast": scripts/wrap-casts.mjs (in
@@ -2313,14 +2334,7 @@ export const diagnosticsSections = async () => {
       const live = spawnSync(process.execPath, [wrapCasts], { cwd: root, encoding: "utf8" })
       // The live run lists the tree with git, which no planted copy exercises: the count it reports per
       // directory must match git's own, so a listing that found nothing cannot pass the tree.
-      const tracked = ["std", "src", "examples"].map(
-        (d) =>
-          `${
-            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
-              .stdout.split("\n")
-              .filter((f) => f.endsWith(".ts")).length
-          } ${d}/`
-      )
+      const tracked = trackedCounts(["std", "src", "examples"])
       check(
         "std-panics: scripts/wrap-casts.mjs passes the tree, with no cast wrap in std/, src/ or examples/",
         live.status === 0 &&
@@ -2335,13 +2349,7 @@ export const diagnosticsSections = async () => {
         shown(update)
       )
       // One copy of the scanned tree under build/; each cast is planted in it, scanned and taken out again.
-      const dir = path.join(buildDir, "wrap_casts")
-      fs.rmSync(dir, { recursive: true, force: true })
-      for (const d of ["std", "src", "examples"]) {
-        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
-      }
-      const scanCopy = () =>
-        spawnSync(process.execPath, [wrapCasts, "--root", dir], { cwd: root, encoding: "utf8" })
+      const { dir, scanCopy } = scannedCopy(wrapCasts, "wrap_casts", ["std", "src", "examples"])
       const same = scanCopy()
       const plantedIn = [
         "std/compress/deflate.ts",
@@ -2374,18 +2382,11 @@ export const diagnosticsSections = async () => {
     // scripts/bare-number.mjs (in `npm run lint`) refuses a `number` type in
     // src/, one in std/ its `kept` list does not name, and a listed one that
     // is gone. This runs it on the tree, then on a copy with one of each
-    // planted: each must fail and name what it found.
+    // planted: it must fail and name all three.
     {
       const bareNumber = path.join(root, "scripts", "bare-number.mjs")
       const live = spawnSync(process.execPath, [bareNumber], { cwd: root, encoding: "utf8" })
-      const tracked = ["std", "src"].map(
-        (d) =>
-          `${
-            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
-              .stdout.split("\n")
-              .filter((f) => f.endsWith(".ts")).length
-          } ${d}/`
-      )
+      const tracked = trackedCounts(["std", "src"])
       check(
         "std-panics: scripts/bare-number.mjs passes the tree, with no unlisted `number` in std/ or src/",
         live.status === 0 &&
@@ -2393,38 +2394,26 @@ export const diagnosticsSections = async () => {
           !tracked.some((t) => t.startsWith("0 ")),
         shown(live)
       )
-      const dir = path.join(buildDir, "bare_number")
-      fs.rmSync(dir, { recursive: true, force: true })
-      for (const d of ["std", "src"]) {
-        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
-      }
-      const scanCopy = () =>
-        spawnSync(process.execPath, [bareNumber, "--root", dir], { cwd: root, encoding: "utf8" })
-      const same = scanCopy()
-      // `[file, the edit, what the failure names]`; the first adds words that are no type, and passes.
-      const plants = [
-        ["src/syntax/lexer.ts", (s) => `${s}\n// a number: number\nexport const kind = ": number"\n`, null],
-        ["src/syntax/lexer.ts", (s) => `${s}\nexport const planted = (n: number): i32 => 0\n`, "planted.n"],
-        ["std/array.ts", (s) => `${s}\nexport const planted = (): number => 0\n`, "planted"],
-        ["std/map.ts", (s) => s.replace("_n: number", "_n: i32"), "std/map.ts reserve._n"],
-      ]
-      const planted = plants.map(([file, edit]) => {
+      const { dir, scanCopy } = scannedCopy(bareNumber, "bare_number", ["std", "src"])
+      const plant = (file, edit) => {
         const at = path.join(dir, file)
-        const before = fs.readFileSync(at, "utf8")
-        fs.writeFileSync(at, edit(before))
-        const run = scanCopy()
-        fs.writeFileSync(at, before)
-        return run
-      })
+        fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")))
+      }
+      // The word where it is no type, then one of each refusal: a run reports them all.
+      plant("src/syntax/lexer.ts", (s) => `${s}\n// a number: number\nexport const kind = ": number"\n`)
+      const same = scanCopy()
+      plant("src/syntax/lexer.ts", (s) => `${s}\nexport const planted = (n: number): i32 => 0\n`)
+      plant("std/array.ts", (s) => `${s}\nexport const planted = (): number => 0\n`)
+      plant("std/map.ts", (s) => s.replace("_n: number", "_n: i32"))
+      const refused = scanCopy()
       check(
         "std-panics: scripts/bare-number.mjs --root fails on a `number` planted in src/ or unlisted in std/ and on a listed one that is gone, and passes a comment or a string",
         same.status === 0 &&
-          planted.every((r, at) =>
-            plants[at][2] === null
-              ? r.status === 0
-              : r.status === 1 && r.stderr.includes(plants[at][0]) && r.stderr.includes(plants[at][2])
-          ),
-        [same, ...planted].map(shown).join("\n")
+          refused.status === 1 &&
+          /^ {2}src\/syntax\/lexer\.ts:\d+: planted\.n$/m.test(refused.stderr) &&
+          /^ {2}std\/array\.ts:\d+: planted$/m.test(refused.stderr) &&
+          /^ {2}std\/map\.ts reserve\._n$/m.test(refused.stderr),
+        [same, refused].map(shown).join("\n")
       )
     }
     const baselineName = "tests/std-panics.json"

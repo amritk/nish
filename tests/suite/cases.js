@@ -2491,14 +2491,15 @@ export const unsafeGetSetSections = () => {
       shown(top)
     )
 
-    // A type parameter may be named `number`, and there the word is not `i32`.
+    // `tsc` refuses a type parameter named `number`. Writing `i32` for its uses would
+    // leave the parameter nothing to be inferred from, so `--fix` stays out of it.
     const shadow = planted("shadow", {
       "shadow.ts":
         "const same = <number>(x: number): number => x\nexport const f = (n: number): i32 => same(n)\n",
     })
     const own = compileTo("shadow.ll", "shadow.ts", [], shadow)
     check(
-      "number_warning: a type parameter named `number` is not a bare `number`",
+      "number_warning: a declaration with a type parameter named `number` is left out of the count and the edits",
       says(own, ["shadow.ts:2:22 1"]),
       shown(own)
     )

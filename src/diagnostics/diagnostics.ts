@@ -60,9 +60,10 @@
 // `deprecation`, a fourth list on the same terms — the same report order,
 // dropped the same way when the compilation failed — and printed by default
 // with no flag to silence it, because what it reports is a form the language
-// is going to take away or keeps for ported code only. It is a list of its own rather than a ride on the
-// performance one because a deprecation is not a claim about the IR, and
-// `--no-warn-performance` is not a reader asking to hear nothing about it.
+// is going to take away or keeps for ported code only. It is a list of its own
+// rather than a ride on the performance one because a deprecation is not a
+// claim about the IR, and `--no-warn-performance` is not a reader asking to
+// hear nothing about it.
 
 import { SGR_CYAN, SGR_RED, SGR_YELLOW, Style } from "../../std/cli"
 import { codeFor } from "./codes"
@@ -564,9 +565,7 @@ export class DiagnosticSink {
   portability: Diagnostic[]
   /**
    * The deprecation warnings, in the same report order and kept by the same
-   * insertion: a form the language still compiles, and is going to take away
-   * or keeps for ported code only.
-   * The driver prints them by default, apart from the other two reports. They
+   * insertion. The driver prints them by default, apart from the other two reports. They
    * share `warningFileOrder` too, so a file first warned about for a
    * deprecation takes its place in both reports from that warning: a program's
    * files are listed in one order whichever classes it earns. A bare `number`
