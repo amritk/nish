@@ -59,6 +59,11 @@ issue, are the `pickup` skill's
 
 What nish adds to the skill:
 
+- **There is no limit on stages at once, and open pull requests pause
+  nothing.** `/feature`'s default of four sessions (`--max-slices`) does not
+  apply here: start every stage whose dependencies have merged and whose
+  `Owns` no live stage shares, however many pull requests are open. Only a
+  `--max-slices` the owner passes for a run caps that run.
 - **When a package's last stage closes**, the PR that lands that stage also
   sets the status line at the head of its design note to landed, with a
   summary of what shipped. Nothing else under `docs/` records a package's state.

@@ -284,7 +284,7 @@ Parallel runs also collide on files. 46% of pairs of pull requests open together
 - **Prove it before relying on it.** o3 replays real past failures and is not finished while one would have been missed.
 - **Capacity comes last.** The target is about 2 machine-hours per merge. Ten times the merges at that cost is still about 900 hours a day, so more machines may be needed as well. That is the owner's decision in o14.
 
-Order, with at most four stages at once:
+Order. A stage starts as soon as the ones before it have merged:
 
 ```mermaid
 flowchart LR
@@ -567,7 +567,7 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 - **Time budget:** fails unless the same pull request raises it. No approval needed.
 - **Assumed:** nothing is paid for machines before o14.
 - **Assumed:** the owner starts runs and raises their number by the rule in o10.
-- **Run:** at most 4 stages at once · deadline 24h
+- **Run:** no limit on stages at once · deadline 24h
 
 ## Acceptance
 
