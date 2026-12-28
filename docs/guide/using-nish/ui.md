@@ -355,8 +355,9 @@ drew 10,10 to 30,30, the dot is 65280
   byte of any other character, a tab or a line break included.
   [Text in your own font](ui-text.md) breaks into lines and has every character
   that the font has.
-- **An image is not drawn yet**, and `checked` and `pressed` change nothing you
-  can see.
+- **An image is drawn inside the border and the padding**, over the background.
+  What is outside them is cut off.
+- **`checked` and `pressed` change nothing you can see.**
 
 `update` also works out the **damage**: the rectangles whose pixels may have
 changed since the last `update`, at most 8 of them. `repaint` draws only those.
