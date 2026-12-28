@@ -77,6 +77,36 @@ export const main = (): i32 => {
 }
 `
 
+/**
+ * One that fails while 1,000 of its 3,000 draws are over 50, so no failing
+ * tape is short and reducing one runs out of cases before it runs out of
+ * draws to lower. It prints how many cases ran.
+ */
+const LONG = `import { Suite } from "nish/testing"
+import { Tape, checkProperty } from "nish/property"
+
+class Runs {
+  count: i32 = 0
+}
+
+export const main = (): i32 => {
+  const t = new Suite("long")
+  const runs = new Runs()
+  checkProperty(t, "long", 1, (tape: Tape): boolean => {
+    runs.count += 1
+    let over: i32 = 0
+    for (let i: i32 = 0; i < 3000; i += 1) {
+      if (tape.int(0, 100) > 50) {
+        over += 1
+      }
+    }
+    return over < 1000
+  })
+  console.log(\`\${runs.count} cases\`)
+  return t.done()
+}
+`
+
 const FAILED = "FAIL  few are over 50\n"
 const OTHER = "PASS  the other one answered true\n"
 const HELD = `PASS  a = b\n${OTHER}`
@@ -134,6 +164,13 @@ const ROWS = [
     env: replay(`${FEW}seed.0`),
     out: `${FAILED}      seed 0, 18 draws shrunk to 4\n${REDUCED}${LAST}${oneFailed(1, 1)}`,
     err: REPLAYED,
+  },
+  {
+    what: "a seed whose case holds passes",
+    env: replay("a = b=seed.7"),
+    out: `SKIP  few are over 50 (${SKIPPED})\n${HELD}pair: 2 passed, 0 failed, 1 skipped\n`,
+    err: "nish-property: replayed a = b\n",
+    status: 0,
   },
   {
     what: "an empty tape is every draw at 0",
@@ -205,6 +242,11 @@ const ROWS = [
   {
     what: "a trace other than 1 is off",
     env: { ...seeds("1"), NISH_PROPERTY_TRACE: "yes" },
+    out: `${FAILED}      seed 0, 18 draws shrunk to 4\n${REDUCED}${HELD}${oneFailed(2, 0)}`,
+  },
+  {
+    what: "NISH_PROPERTY_SEEDS=100000 is the most it takes",
+    env: seeds("100000"),
     out: `${FAILED}      seed 0, 18 draws shrunk to 4\n${REDUCED}${HELD}${oneFailed(2, 0)}`,
   },
   ...["0", "", "1e3", "100001", " 5"].map((value) => ({
@@ -279,6 +321,12 @@ export const stdPropertySections = () => {
       )
     }
 
+    // The case that failed, the 2,000 that reduce it, and the one that reports it.
+    const budget = "std_property: reducing a failure stops after 2,000 cases"
+    const long = write("long", LONG)
+    const slow = runUnderPrelude(long, [], "main", given({}))
+    check(`${budget} (Node)`, slow.status === 1 && slow.stdout.includes("\n2002 cases\n"), shown(slow))
+
     // There is no environment to read in a page or an instance, and the module
     // says so rather than answering as if no variable were set.
     const wasm = spawnNish([pair, "--target", "wasm32", "-o", path.join(dir, "pair.wasm.d") + path.sep], {
@@ -303,6 +351,12 @@ export const stdPropertySections = () => {
           const r = run(exe, row.env)
           check(`std_property: ${row.what} (${mode})`, answers(r, row), wanted(r, row))
         }
+      }
+
+      const longExe = build("long", long, ["--allow-panics"])
+      if (longExe !== null) {
+        const r = run(longExe, {})
+        check(`${budget} (native)`, r.status === 1 && r.stdout.includes("\n2002 cases\n"), shown(r))
       }
 
       // A panic ends the program, so the trace is all that names the case. Its

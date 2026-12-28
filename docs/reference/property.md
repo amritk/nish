@@ -96,8 +96,9 @@ program ends.
 
 </scalar-detail>
 
-A malformed value fails the property rather than being read as something
-else. Reading them gives a program the `env` capability, and there is no
+A malformed `NISH_PROPERTY_SEEDS` or `NISH_PROPERTY_REPLAY` fails the
+property rather than being read as something else, and any
+`NISH_PROPERTY_TRACE` but `1` is off. Reading them gives a program the `env` capability, and there is no
 environment to read on wasm32, where the module is refused.
 
 <scalar-detail title="A seed gives the same case everywhere">

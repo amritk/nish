@@ -125,13 +125,14 @@ a typo cannot pass as a clean run.
 
 A panic ends the program, so there is no report and nothing is reduced. Set
 `NISH_PROPERTY_TRACE=1` to print each seed on stderr before it runs. The last
-line names the one that died:
+of those lines names the one that died, and the panic's own message follows it:
 
 ```log
 nish-property: decodes any bytes
 nish-property: case 0
 nish-property: case 1
 nish-property: case 2
+index out of range: 5 >= 1
 ```
 
 Then `NISH_PROPERTY_REPLAY='decodes any bytes=seed.2'` runs that input alone.
@@ -144,9 +145,8 @@ Then `NISH_PROPERTY_REPLAY='decodes any bytes=seed.2'` runs that input alone.
 - **State from one input to the next.** Reducing runs the function many more
   times, in an order of its own. Build what the check needs inside it.
 - **Holding everything.** What each input allocates stays until the program
-  ends, as in any
-  [Nish program](../../reference/language/memory-model.md). Keep inputs small
-  when you ask for many.
+  ends ([how memory is released](../../reference/language/memory-model.md)).
+  Keep inputs small when you ask for many.
 
 A program that imports `nish/property` reads the environment, so it needs the
 `env` [capability](cli.md#asking-what-a-program-can-do). The module does not

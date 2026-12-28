@@ -117,7 +117,6 @@ p: 0 passed, 1 failed, 0 skipped
 - `Tape.int(lo, hi)` answers an `i32` from `lo` to `hi`, both included, and `lo` when `hi <= lo`. `Tape.bool()` answers false for draw 0. `Tape.bytes(max)` draws a length from 0 to `max`, then that many bytes.
 - Draws come from `Rng(seed)` in [`std/random.ts`](../../std/random.ts), through `Math.floor(rng.nextF64() * span)`, so a seed gives the same case on every target and under Node.
 - Node runs the module through a prelude, which sets two rules. `getenv` is used as the global, as [`std/cli.ts`](../../std/cli.ts) does, because the prelude does not resolve `nish:process`. Halving a `u32` is `>>> 1`, because `/ 2` leaves a fraction under Node: the prototype printed the token `3.125.51.009765625…` there until this was changed.
-- Helpers that are not exported keep a `property` prefix, because symbols share one flat namespace.
 
 ### Shrinking
 
