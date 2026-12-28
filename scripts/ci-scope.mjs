@@ -394,8 +394,6 @@ export const LANES = [
     // owner's decision on #4214: with no `pullRequestPaths`, no file a pull
     // request changes in the gfx runtime, std/gfx, the page modules or the
     // link recipe runs it, and it waits for the Release PR and the release.
-    // `ci:full` still runs it, and so do the cases every deferred lane fails
-    // closed on (the header lists them).
     pullRequests: false,
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
