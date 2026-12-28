@@ -35,12 +35,14 @@
  * **The root.** After `setRoot`, only files under that directory are read, the
  * first one included. What is compared is the path with every symbolic link
  * resolved, so neither `../` nor a link leads out. A file outside and one that
- * does not exist get the same error when a reference names them. Without a root
- * a reference may name any file the process can read: set one when the schemas
- * are not your own, and before the first of them is compiled. What the compiler
- * holds by then stays in reach of every schema, from under the root or not. A
- * path that leaves the root and comes back in through a link outside is read,
- * so whoever writes a schema can learn whether such a link exists.
+ * does not exist get the same error when a reference names them. A path that
+ * leaves the root and comes back in through a link outside is read, so whoever
+ * writes a schema can learn whether such a link exists.
+ *
+ * Without a root a reference may name any file the process can read: set one
+ * when the schemas are not your own, and before the first of them is compiled.
+ * What the compiler holds by then stays in reach of every schema, from under
+ * the root or not.
  *
  * The path is resolved and then opened by its name, so somebody who can change
  * the directories under the root while a schema is loaded can still swap one
