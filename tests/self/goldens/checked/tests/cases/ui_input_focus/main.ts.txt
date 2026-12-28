@@ -262,6 +262,58 @@ struct Ref<boolean> (class) size=24 align=8 exported
   method peek -> @nish.Ref$bool.peek
   method read -> @nish.Ref$bool.read
   method dispose -> @nish.Ref$bool.dispose
+struct Store<Guard> (class) size=96 align=8 exported
+  field rt: Rt index=0 offset=0 readonly
+  field id: i32 index=1 offset=8 readonly
+  field i32s: Cells<Guard, i32> index=2 offset=16
+  field f64s: Cells<Guard, f64> index=3 offset=24
+  field bools: Cells<Guard, boolean> index=4 offset=32
+  field textCtx: Guard[] index=5 offset=40 initialized
+  field textFns: ((Guard, TextBuf) => void)[] index=6 offset=48 initialized
+  field textRefs: Ref<TextBuf>[] index=7 offset=56 initialized
+  field drafts: TextBuf[] index=8 offset=64 initialized
+  field writing: i32 index=9 offset=72 initialized
+  field actCtx: Guard[] index=10 offset=80 initialized
+  field actFns: ((Guard) => void)[] index=11 offset=88 initialized
+  constructor -> @nish.Store$$Guard.constructor
+  method node -> @nish.Store$$Guard.node
+  method computedI32 -> @nish.Store$$Guard.computedI32
+  method computedF64 -> @nish.Store$$Guard.computedF64
+  method computedBool -> @nish.Store$$Guard.computedBool
+  method computedStr -> @nish.Store$$Guard.computedStr
+  method spareText -> @nish.Store$$Guard.spareText
+  method act -> @nish.Store$$Guard.act
+  method effect -> @nish.Store$$Guard.effect
+  method handler -> @nish.Store$$Guard.handler
+  method mine -> @nish.Store$$Guard.mine
+  method repoint -> @nish.Store$$Guard.repoint
+  method setCtxI32 -> @nish.Store$$Guard.setCtxI32
+  method setCtxF64 -> @nish.Store$$Guard.setCtxF64
+  method setCtxBool -> @nish.Store$$Guard.setCtxBool
+  method setCtxStr -> @nish.Store$$Guard.setCtxStr
+  method updateText -> @nish.Store$$Guard.updateText
+  method update -> @nish.Store$$Guard.update
+struct Cells<Guard, i32> (class) size=32 align=8
+  field ctx: Guard[] index=0 offset=0 initialized
+  field fns: ((Guard) => i32)[] index=1 offset=8 initialized
+  field refs: Ref<i32>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Guard$i32.make
+  method update -> @nish.Cells$$Guard$i32.update
+struct Cells<Guard, f64> (class) size=32 align=8
+  field ctx: Guard[] index=0 offset=0 initialized
+  field fns: ((Guard) => f64)[] index=1 offset=8 initialized
+  field refs: Ref<f64>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Guard$f64.make
+  method update -> @nish.Cells$$Guard$f64.update
+struct Cells<Guard, boolean> (class) size=32 align=8
+  field ctx: Guard[] index=0 offset=0 initialized
+  field fns: ((Guard) => boolean)[] index=1 offset=8 initialized
+  field refs: Ref<boolean>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Guard$bool.make
+  method update -> @nish.Cells$$Guard$bool.update
 struct Signal<boolean> (class) size=8 align=8 exported
   field ref: Ref<boolean> index=0 offset=0 readonly
   constructor -> @nish.Signal$bool.constructor
@@ -269,6 +321,58 @@ struct Signal<boolean> (class) size=8 align=8 exported
   method peek -> @nish.Signal$bool.peek
   method set -> @nish.Signal$bool.set
   method dispose -> @nish.Signal$bool.dispose
+struct Store<Flip> (class) size=96 align=8 exported
+  field rt: Rt index=0 offset=0 readonly
+  field id: i32 index=1 offset=8 readonly
+  field i32s: Cells<Flip, i32> index=2 offset=16
+  field f64s: Cells<Flip, f64> index=3 offset=24
+  field bools: Cells<Flip, boolean> index=4 offset=32
+  field textCtx: Flip[] index=5 offset=40 initialized
+  field textFns: ((Flip, TextBuf) => void)[] index=6 offset=48 initialized
+  field textRefs: Ref<TextBuf>[] index=7 offset=56 initialized
+  field drafts: TextBuf[] index=8 offset=64 initialized
+  field writing: i32 index=9 offset=72 initialized
+  field actCtx: Flip[] index=10 offset=80 initialized
+  field actFns: ((Flip) => void)[] index=11 offset=88 initialized
+  constructor -> @nish.Store$$Flip.constructor
+  method node -> @nish.Store$$Flip.node
+  method computedI32 -> @nish.Store$$Flip.computedI32
+  method computedF64 -> @nish.Store$$Flip.computedF64
+  method computedBool -> @nish.Store$$Flip.computedBool
+  method computedStr -> @nish.Store$$Flip.computedStr
+  method spareText -> @nish.Store$$Flip.spareText
+  method act -> @nish.Store$$Flip.act
+  method effect -> @nish.Store$$Flip.effect
+  method handler -> @nish.Store$$Flip.handler
+  method mine -> @nish.Store$$Flip.mine
+  method repoint -> @nish.Store$$Flip.repoint
+  method setCtxI32 -> @nish.Store$$Flip.setCtxI32
+  method setCtxF64 -> @nish.Store$$Flip.setCtxF64
+  method setCtxBool -> @nish.Store$$Flip.setCtxBool
+  method setCtxStr -> @nish.Store$$Flip.setCtxStr
+  method updateText -> @nish.Store$$Flip.updateText
+  method update -> @nish.Store$$Flip.update
+struct Cells<Flip, i32> (class) size=32 align=8
+  field ctx: Flip[] index=0 offset=0 initialized
+  field fns: ((Flip) => i32)[] index=1 offset=8 initialized
+  field refs: Ref<i32>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Flip$i32.make
+  method update -> @nish.Cells$$Flip$i32.update
+struct Cells<Flip, f64> (class) size=32 align=8
+  field ctx: Flip[] index=0 offset=0 initialized
+  field fns: ((Flip) => f64)[] index=1 offset=8 initialized
+  field refs: Ref<f64>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Flip$f64.make
+  method update -> @nish.Cells$$Flip$f64.update
+struct Cells<Flip, boolean> (class) size=32 align=8
+  field ctx: Flip[] index=0 offset=0 initialized
+  field fns: ((Flip) => boolean)[] index=1 offset=8 initialized
+  field refs: Ref<boolean>[] index=2 offset=16 initialized
+  field ran: boolean[] index=3 offset=24 initialized
+  method make -> @nish.Cells$$Flip$bool.make
+  method update -> @nish.Cells$$Flip$bool.update
 struct Store<Binding<i32>> (class) size=96 align=8 exported
   field rt: Rt index=0 offset=0 readonly
   field id: i32 index=1 offset=8 readonly
@@ -2018,6 +2122,300 @@ function Store<Seen>.update(this: Store<Seen>, n: i32): boolean -> @nish.Store$$
   callee +12:14 Cells<Seen, boolean>.update -> @nish.Cells$$Seen$bool.update
   callee +15:14 Store<Seen>.updateText -> @nish.Store$$Seen.updateText
   callee +18:7 $ref.1.fr1.$Seen.void.5 -> @$ref.1.fr1.$Seen.void.5
+function Cells<Guard, i32>.make(this: Cells<Guard, i32>, rt: Rt, store: i32, kind: i32, c: Guard, f: (Guard) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Guard$i32.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Guard nish.setAt$$Ref$i32 nish.setAt$bool nish.setAt$fr1.$Guard.i32 nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.setAt$$Guard#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<i32> (const)
+  callee +1:15 new Ref<i32> -> @nish.Ref$i32.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Guard> -> @nish.setAt$$Guard
+  callee +5:7 setAt<(Guard) => i32> -> @nish.setAt$fr1.$Guard.i32
+  callee +6:7 setAt<Ref<i32>> -> @nish.setAt$$Ref$i32
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Guard, i32>.update(this: Cells<Guard, i32>, i: i32): boolean -> @nish.Cells$$Guard$i32.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Guard.i32.6 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<i32> (const)
+  local -5:11 v: i32 (const)
+  callee -5:15 $ref.1.fr1.$Guard.i32.6 -> @$ref.1.fr1.$Guard.i32.6
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Cells<Guard, f64>.make(this: Cells<Guard, f64>, rt: Rt, store: i32, kind: i32, c: Guard, f: (Guard) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Guard$f64.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Guard nish.setAt$$Ref$f64 nish.setAt$bool nish.setAt$fr1.$Guard.f64 nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.setAt$$Guard#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<f64> (const)
+  callee +1:15 new Ref<f64> -> @nish.Ref$f64.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Guard> -> @nish.setAt$$Guard
+  callee +5:7 setAt<(Guard) => f64> -> @nish.setAt$fr1.$Guard.f64
+  callee +6:7 setAt<Ref<f64>> -> @nish.setAt$$Ref$f64
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Guard, f64>.update(this: Cells<Guard, f64>, i: i32): boolean -> @nish.Cells$$Guard$f64.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Guard.f64.7 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<f64> (const)
+  local -5:11 v: f64 (const)
+  callee -5:15 $ref.1.fr1.$Guard.f64.7 -> @$ref.1.fr1.$Guard.f64.7
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Cells<Guard, boolean>.make(this: Cells<Guard, boolean>, rt: Rt, store: i32, kind: i32, c: Guard, f: (Guard) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Guard$bool.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Guard nish.setAt$$Ref$bool nish.setAt$bool nish.setAt$fr1.$Guard.bool nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.setAt$$Guard#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<boolean> (const)
+  callee +1:15 new Ref<boolean> -> @nish.Ref$bool.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Guard> -> @nish.setAt$$Guard
+  callee +5:7 setAt<(Guard) => boolean> -> @nish.setAt$fr1.$Guard.bool
+  callee +6:7 setAt<Ref<boolean>> -> @nish.setAt$$Ref$bool
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Guard, boolean>.update(this: Cells<Guard, boolean>, i: i32): boolean -> @nish.Cells$$Guard$bool.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Guard.bool.8 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<boolean> (const)
+  local -5:11 v: boolean (const)
+  callee -5:15 $ref.1.fr1.$Guard.bool.8 -> @$ref.1.fr1.$Guard.bool.8
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Store<Guard>.constructor(this: Store<Guard>, rt: Rt, id: i32): void -> @nish.Store$$Guard.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.Rt.claim
+  escaping: id rt
+  calls: nish.Rt.claim nish_alloc_struct
+  pointer this: size=96 writesThrough=true captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.claim#0
+  stackSites=0 stackLocals=0
+  callee +0:15 Rt.claim -> @nish.Rt.claim
+function Store<Guard>.node(this: Store<Guard>, kind: i32, slot: i32): i32 -> @nish.Store$$Guard.node [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Rt.node
+  escaping: kind slot
+  calls: nish.Rt.node
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Rt.node -> @nish.Rt.node
+function Store<Guard>.computedI32(this: Store<Guard>, c: Guard, f: (Guard) => i32): Ref<i32> -> @nish.Store$$Guard.computedI32 [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Guard$i32.make
+  escaping: f
+  calls: nish.Cells$$Guard$i32.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Cells$$Guard$i32.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Guard, i32>.make -> @nish.Cells$$Guard$i32.make
+function Store<Guard>.computedF64(this: Store<Guard>, c: Guard, f: (Guard) => f64): Ref<f64> -> @nish.Store$$Guard.computedF64 [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Guard$f64.make
+  escaping: f
+  calls: nish.Cells$$Guard$f64.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Cells$$Guard$f64.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Guard, f64>.make -> @nish.Cells$$Guard$f64.make
+function Store<Guard>.computedBool(this: Store<Guard>, c: Guard, f: (Guard) => boolean): Ref<boolean> -> @nish.Store$$Guard.computedBool [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Guard$bool.make
+  escaping: f
+  calls: nish.Cells$$Guard$bool.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Cells$$Guard$bool.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Guard, boolean>.make -> @nish.Cells$$Guard$bool.make
+function Store<Guard>.computedStr(this: Store<Guard>, c: Guard, f: (Guard, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Guard.computedStr [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Store$$Guard.node
+  escaping: f
+  calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Guard.node nish.Store$$Guard.spareText nish.setAt$$Guard nish.setAt$$Ref$$TextBuf nish.setAt$fr2.$Guard.$TextBuf.void nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.node#0 nish.Store$$Guard.spareText#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.setAt$$Guard#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Guard>.node -> @nish.Store$$Guard.node
+  local +1:11 i: i32 (const)
+  callee +1:15 Rt.slotOf -> @nish.Rt.slotOf
+  local +2:11 r: Ref<TextBuf> (const)
+  callee +2:15 new Ref<TextBuf> -> @nish.Ref$$TextBuf.constructor
+  callee +2:44 Store<Guard>.spareText -> @nish.Store$$Guard.spareText
+  callee +4:7 setAt<Guard> -> @nish.setAt$$Guard
+  callee +5:7 setAt<(Guard, TextBuf) => void> -> @nish.setAt$fr2.$Guard.$TextBuf.void
+  callee +6:7 setAt<Ref<TextBuf>> -> @nish.setAt$$Ref$$TextBuf
+function Store<Guard>.spareText(this: Store<Guard>, n: i32, i: i32): TextBuf -> @nish.Store$$Guard.spareText [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.TextBuf.moveOut
+  escaping: i
+  calls: nish.TextBuf.constructor nish.TextBuf.moveOut nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:14 TextBuf.moveOut -> @nish.TextBuf.moveOut
+  callee +2:12 new TextBuf -> @nish.TextBuf.constructor
+function Store<Guard>.act(this: Store<Guard>, kind: i32, c: Guard, f: (Guard) => void): i32 -> @nish.Store$$Guard.act [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.node
+  escaping: f kind
+  calls: nish.Rt.slotOf nish.Store$$Guard.node nish.setAt$$Guard nish.setAt$fr1.$Guard.void
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.node#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.setAt$$Guard#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Guard>.node -> @nish.Store$$Guard.node
+  local +1:11 i: i32 (const)
+  callee +1:15 Rt.slotOf -> @nish.Rt.slotOf
+  callee +3:7 setAt<Guard> -> @nish.setAt$$Guard
+  callee +4:7 setAt<(Guard) => void> -> @nish.setAt$fr1.$Guard.void
+function Store<Guard>.effect(this: Store<Guard>, c: Guard, f: (Guard) => void): Effect -> @nish.Store$$Guard.effect [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Store$$Guard.act
+  escaping: f
+  calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Guard.act nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.act#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.act#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Guard>.act -> @nish.Store$$Guard.act
+  local +1:11 e: Effect (const)
+  callee +1:15 new Effect -> @nish.Effect.constructor
+  callee +3:7 Rt.runEffect -> @nish.Rt.runEffect
+function Store<Guard>.handler(this: Store<Guard>, c: Guard, f: (Guard) => void): Handler -> @nish.Store$$Guard.handler [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Store$$Guard.act
+  escaping: f
+  calls: nish.Handler.constructor nish.Store$$Guard.act nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.act#0
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.act#2
+  stackSites=0 stackLocals=0
+  callee +0:12 new Handler -> @nish.Handler.constructor
+  callee +0:33 Store<Guard>.act -> @nish.Store$$Guard.act
+function Store<Guard>.mine(this: Store<Guard>, rt: Rt, n: i32, gen: i32, kind: i32): boolean -> @nish.Store$$Guard.mine [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: gen n
+  calls: nish.Rt.kindOf nish.Rt.storeOf nish.Rt.writable
+  pointer this: size=96 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.Rt.writable#0 nish.Rt.storeOf#0 nish.Rt.kindOf#0
+  stackSites=0 stackLocals=0
+  callee +0:30 Rt.writable -> @nish.Rt.writable
+  callee +0:53 Rt.storeOf -> @nish.Rt.storeOf
+  callee +0:82 Rt.kindOf -> @nish.Rt.kindOf
+function Store<Guard>.repoint(this: Store<Guard>, ctx: Guard[], n: i32, c: Guard): boolean -> @nish.Store$$Guard.repoint [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: c n
+  calls: nish.Rt.invalidate nish.Rt.slotOf
+  pointer this: size=96 writesThrough=false captured=false
+  pointer ctx: size=0 writesThrough=true captured=false
+  pointer c: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -4:11 i: i32 (const)
+  callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
+  callee +1:5 Rt.invalidate -> @nish.Rt.invalidate
+function Store<Guard>.setCtxI32(this: Store<Guard>, r: Ref<i32>, c: Guard): boolean -> @nish.Store$$Guard.setCtxI32 [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.repoint
+  calls: nish.Store$$Guard.mine nish.Store$$Guard.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.mine#0 nish.Store$$Guard.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Guard>.mine -> @nish.Store$$Guard.mine
+  callee +0:60 Store<Guard>.repoint -> @nish.Store$$Guard.repoint
+function Store<Guard>.setCtxF64(this: Store<Guard>, r: Ref<f64>, c: Guard): boolean -> @nish.Store$$Guard.setCtxF64 [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.repoint
+  calls: nish.Store$$Guard.mine nish.Store$$Guard.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.mine#0 nish.Store$$Guard.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Guard>.mine -> @nish.Store$$Guard.mine
+  callee +0:60 Store<Guard>.repoint -> @nish.Store$$Guard.repoint
+function Store<Guard>.setCtxBool(this: Store<Guard>, r: Ref<boolean>, c: Guard): boolean -> @nish.Store$$Guard.setCtxBool [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.repoint
+  calls: nish.Store$$Guard.mine nish.Store$$Guard.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.mine#0 nish.Store$$Guard.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Guard>.mine -> @nish.Store$$Guard.mine
+  callee +0:61 Store<Guard>.repoint -> @nish.Store$$Guard.repoint
+function Store<Guard>.setCtxStr(this: Store<Guard>, r: Ref<TextBuf>, c: Guard): boolean -> @nish.Store$$Guard.setCtxStr [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.repoint
+  calls: nish.Store$$Guard.mine nish.Store$$Guard.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Guard.mine#0 nish.Store$$Guard.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=24 writesThrough=true captured=true passedTo=nish.Store$$Guard.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Guard>.mine -> @nish.Store$$Guard.mine
+  callee +0:61 Store<Guard>.repoint -> @nish.Store$$Guard.repoint
+function Store<Guard>.updateText(this: Store<Guard>, i: i32): boolean -> @nish.Store$$Guard.updateText [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: i
+  calls: $ref.1.fr2.$Guard.$TextBuf.void.9 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 r: Ref<TextBuf> (const)
+  local -4:11 c: Guard (const)
+  local -3:11 write: (Guard, TextBuf) => void (const)
+  local -2:11 depth: i32 (const)
+  callee +0:24 new TextBuf -> @nish.TextBuf.constructor
+  local +5:11 out: TextBuf (const)
+  callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
+  callee +7:20 up -> @nish.up
+  callee +8:5 $ref.1.fr2.$Guard.$TextBuf.void.9 -> @$ref.1.fr2.$Guard.$TextBuf.void.9
+  callee +10:12 TextBuf.take -> @nish.TextBuf.take
+function Store<Guard>.update(this: Store<Guard>, n: i32): boolean -> @nish.Store$$Guard.update [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Cells$$Guard$i32.update
+  escaping: n
+  calls: $ref.1.fr1.$Guard.void.10 nish.Cells$$Guard$bool.update nish.Cells$$Guard$f64.update nish.Cells$$Guard$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Guard.updateText
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Guard.updateText#0
+  stackSites=0 stackLocals=0
+  callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
+  local +3:11 i: i32 (const)
+  callee +3:15 Rt.slotOf -> @nish.Rt.slotOf
+  local +4:11 kind: i32 (const)
+  callee +4:18 Rt.kindOf -> @nish.Rt.kindOf
+  callee +6:14 Cells<Guard, i32>.update -> @nish.Cells$$Guard$i32.update
+  callee +9:14 Cells<Guard, f64>.update -> @nish.Cells$$Guard$f64.update
+  callee +12:14 Cells<Guard, boolean>.update -> @nish.Cells$$Guard$bool.update
+  callee +15:14 Store<Guard>.updateText -> @nish.Store$$Guard.updateText
+  callee +18:7 $ref.1.fr1.$Guard.void.10 -> @$ref.1.fr1.$Guard.void.10
 function Signal<boolean>.constructor(this: Signal<boolean>, ref: Ref<boolean>): void -> @nish.Signal$bool.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: ref
@@ -2052,6 +2450,300 @@ function Signal<boolean>.dispose(this: Signal<boolean>): boolean -> @nish.Signal
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Ref<boolean>.dispose -> @nish.Ref$bool.dispose
+function Cells<Flip, i32>.make(this: Cells<Flip, i32>, rt: Rt, store: i32, kind: i32, c: Flip, f: (Flip) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Flip$i32.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Flip nish.setAt$$Ref$i32 nish.setAt$bool nish.setAt$fr1.$Flip.i32 nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.setAt$$Flip#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<i32> (const)
+  callee +1:15 new Ref<i32> -> @nish.Ref$i32.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Flip> -> @nish.setAt$$Flip
+  callee +5:7 setAt<(Flip) => i32> -> @nish.setAt$fr1.$Flip.i32
+  callee +6:7 setAt<Ref<i32>> -> @nish.setAt$$Ref$i32
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Flip, i32>.update(this: Cells<Flip, i32>, i: i32): boolean -> @nish.Cells$$Flip$i32.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Flip.i32.11 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<i32> (const)
+  local -5:11 v: i32 (const)
+  callee -5:15 $ref.1.fr1.$Flip.i32.11 -> @$ref.1.fr1.$Flip.i32.11
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Cells<Flip, f64>.make(this: Cells<Flip, f64>, rt: Rt, store: i32, kind: i32, c: Flip, f: (Flip) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Flip$f64.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Flip nish.setAt$$Ref$f64 nish.setAt$bool nish.setAt$fr1.$Flip.f64 nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.setAt$$Flip#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<f64> (const)
+  callee +1:15 new Ref<f64> -> @nish.Ref$f64.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Flip> -> @nish.setAt$$Flip
+  callee +5:7 setAt<(Flip) => f64> -> @nish.setAt$fr1.$Flip.f64
+  callee +6:7 setAt<Ref<f64>> -> @nish.setAt$$Ref$f64
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Flip, f64>.update(this: Cells<Flip, f64>, i: i32): boolean -> @nish.Cells$$Flip$f64.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Flip.f64.12 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<f64> (const)
+  local -5:11 v: f64 (const)
+  callee -5:15 $ref.1.fr1.$Flip.f64.12 -> @$ref.1.fr1.$Flip.f64.12
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Cells<Flip, boolean>.make(this: Cells<Flip, boolean>, rt: Rt, store: i32, kind: i32, c: Flip, f: (Flip) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Flip$bool.make [method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Rt.node
+  escaping: f kind store zero
+  calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Flip nish.setAt$$Ref$bool nish.setAt$bool nish.setAt$fr1.$Flip.bool nish_alloc_struct
+  pointer this: size=32 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.setAt$$Flip#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Rt.node -> @nish.Rt.node
+  local +1:11 r: Ref<boolean> (const)
+  callee +1:15 new Ref<boolean> -> @nish.Ref$bool.constructor
+  local +3:13 i: i32 (const)
+  callee +3:17 Rt.slotOf -> @nish.Rt.slotOf
+  callee +4:7 setAt<Flip> -> @nish.setAt$$Flip
+  callee +5:7 setAt<(Flip) => boolean> -> @nish.setAt$fr1.$Flip.bool
+  callee +6:7 setAt<Ref<boolean>> -> @nish.setAt$$Ref$bool
+  callee +7:7 setAt<boolean> -> @nish.setAt$bool
+function Cells<Flip, boolean>.update(this: Cells<Flip, boolean>, i: i32): boolean -> @nish.Cells$$Flip$bool.update [method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i
+  calls: $ref.1.fr1.$Flip.bool.13 nish.setAt$bool
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 r: Ref<boolean> (const)
+  local -5:11 v: boolean (const)
+  callee -5:15 $ref.1.fr1.$Flip.bool.13 -> @$ref.1.fr1.$Flip.bool.13
+  callee -1:5 setAt<boolean> -> @nish.setAt$bool
+function Store<Flip>.constructor(this: Store<Flip>, rt: Rt, id: i32): void -> @nish.Store$$Flip.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.Rt.claim
+  escaping: id rt
+  calls: nish.Rt.claim nish_alloc_struct
+  pointer this: size=96 writesThrough=true captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.claim#0
+  stackSites=0 stackLocals=0
+  callee +0:15 Rt.claim -> @nish.Rt.claim
+function Store<Flip>.node(this: Store<Flip>, kind: i32, slot: i32): i32 -> @nish.Store$$Flip.node [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Rt.node
+  escaping: kind slot
+  calls: nish.Rt.node
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Rt.node -> @nish.Rt.node
+function Store<Flip>.computedI32(this: Store<Flip>, c: Flip, f: (Flip) => i32): Ref<i32> -> @nish.Store$$Flip.computedI32 [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Flip$i32.make
+  escaping: f
+  calls: nish.Cells$$Flip$i32.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Cells$$Flip$i32.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Flip, i32>.make -> @nish.Cells$$Flip$i32.make
+function Store<Flip>.computedF64(this: Store<Flip>, c: Flip, f: (Flip) => f64): Ref<f64> -> @nish.Store$$Flip.computedF64 [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Flip$f64.make
+  escaping: f
+  calls: nish.Cells$$Flip$f64.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Cells$$Flip$f64.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Flip, f64>.make -> @nish.Cells$$Flip$f64.make
+function Store<Flip>.computedBool(this: Store<Flip>, c: Flip, f: (Flip) => boolean): Ref<boolean> -> @nish.Store$$Flip.computedBool [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Cells$$Flip$bool.make
+  escaping: f
+  calls: nish.Cells$$Flip$bool.make
+  pointer this: size=96 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Cells$$Flip$bool.make#4
+  stackSites=0 stackLocals=0
+  callee +0:12 Cells<Flip, boolean>.make -> @nish.Cells$$Flip$bool.make
+function Store<Flip>.computedStr(this: Store<Flip>, c: Flip, f: (Flip, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Flip.computedStr [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.Store$$Flip.node
+  escaping: f
+  calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Flip.node nish.Store$$Flip.spareText nish.setAt$$Flip nish.setAt$$Ref$$TextBuf nish.setAt$fr2.$Flip.$TextBuf.void nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.node#0 nish.Store$$Flip.spareText#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.setAt$$Flip#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Flip>.node -> @nish.Store$$Flip.node
+  local +1:11 i: i32 (const)
+  callee +1:15 Rt.slotOf -> @nish.Rt.slotOf
+  local +2:11 r: Ref<TextBuf> (const)
+  callee +2:15 new Ref<TextBuf> -> @nish.Ref$$TextBuf.constructor
+  callee +2:44 Store<Flip>.spareText -> @nish.Store$$Flip.spareText
+  callee +4:7 setAt<Flip> -> @nish.setAt$$Flip
+  callee +5:7 setAt<(Flip, TextBuf) => void> -> @nish.setAt$fr2.$Flip.$TextBuf.void
+  callee +6:7 setAt<Ref<TextBuf>> -> @nish.setAt$$Ref$$TextBuf
+function Store<Flip>.spareText(this: Store<Flip>, n: i32, i: i32): TextBuf -> @nish.Store$$Flip.spareText [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.TextBuf.moveOut
+  escaping: i
+  calls: nish.TextBuf.constructor nish.TextBuf.moveOut nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:14 TextBuf.moveOut -> @nish.TextBuf.moveOut
+  callee +2:12 new TextBuf -> @nish.TextBuf.constructor
+function Store<Flip>.act(this: Store<Flip>, kind: i32, c: Flip, f: (Flip) => void): i32 -> @nish.Store$$Flip.act [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.node
+  escaping: f kind
+  calls: nish.Rt.slotOf nish.Store$$Flip.node nish.setAt$$Flip nish.setAt$fr1.$Flip.void
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.node#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.setAt$$Flip#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Flip>.node -> @nish.Store$$Flip.node
+  local +1:11 i: i32 (const)
+  callee +1:15 Rt.slotOf -> @nish.Rt.slotOf
+  callee +3:7 setAt<Flip> -> @nish.setAt$$Flip
+  callee +4:7 setAt<(Flip) => void> -> @nish.setAt$fr1.$Flip.void
+function Store<Flip>.effect(this: Store<Flip>, c: Flip, f: (Flip) => void): Effect -> @nish.Store$$Flip.effect [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Store$$Flip.act
+  escaping: f
+  calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Flip.act nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.act#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.act#2
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:15 Store<Flip>.act -> @nish.Store$$Flip.act
+  local +1:11 e: Effect (const)
+  callee +1:15 new Effect -> @nish.Effect.constructor
+  callee +3:7 Rt.runEffect -> @nish.Rt.runEffect
+function Store<Flip>.handler(this: Store<Flip>, c: Flip, f: (Flip) => void): Handler -> @nish.Store$$Flip.handler [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Store$$Flip.act
+  escaping: f
+  calls: nish.Handler.constructor nish.Store$$Flip.act nish_alloc_struct
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.act#0
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.act#2
+  stackSites=0 stackLocals=0
+  callee +0:12 new Handler -> @nish.Handler.constructor
+  callee +0:33 Store<Flip>.act -> @nish.Store$$Flip.act
+function Store<Flip>.mine(this: Store<Flip>, rt: Rt, n: i32, gen: i32, kind: i32): boolean -> @nish.Store$$Flip.mine [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: gen n
+  calls: nish.Rt.kindOf nish.Rt.storeOf nish.Rt.writable
+  pointer this: size=96 writesThrough=false captured=false
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.Rt.writable#0 nish.Rt.storeOf#0 nish.Rt.kindOf#0
+  stackSites=0 stackLocals=0
+  callee +0:30 Rt.writable -> @nish.Rt.writable
+  callee +0:53 Rt.storeOf -> @nish.Rt.storeOf
+  callee +0:82 Rt.kindOf -> @nish.Rt.kindOf
+function Store<Flip>.repoint(this: Store<Flip>, ctx: Flip[], n: i32, c: Flip): boolean -> @nish.Store$$Flip.repoint [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: c n
+  calls: nish.Rt.invalidate nish.Rt.slotOf
+  pointer this: size=96 writesThrough=false captured=false
+  pointer ctx: size=0 writesThrough=true captured=false
+  pointer c: size=8 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -4:11 i: i32 (const)
+  callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
+  callee +1:5 Rt.invalidate -> @nish.Rt.invalidate
+function Store<Flip>.setCtxI32(this: Store<Flip>, r: Ref<i32>, c: Flip): boolean -> @nish.Store$$Flip.setCtxI32 [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.repoint
+  calls: nish.Store$$Flip.mine nish.Store$$Flip.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.mine#0 nish.Store$$Flip.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Flip>.mine -> @nish.Store$$Flip.mine
+  callee +0:60 Store<Flip>.repoint -> @nish.Store$$Flip.repoint
+function Store<Flip>.setCtxF64(this: Store<Flip>, r: Ref<f64>, c: Flip): boolean -> @nish.Store$$Flip.setCtxF64 [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.repoint
+  calls: nish.Store$$Flip.mine nish.Store$$Flip.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.mine#0 nish.Store$$Flip.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Flip>.mine -> @nish.Store$$Flip.mine
+  callee +0:60 Store<Flip>.repoint -> @nish.Store$$Flip.repoint
+function Store<Flip>.setCtxBool(this: Store<Flip>, r: Ref<boolean>, c: Flip): boolean -> @nish.Store$$Flip.setCtxBool [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.repoint
+  calls: nish.Store$$Flip.mine nish.Store$$Flip.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.mine#0 nish.Store$$Flip.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Flip>.mine -> @nish.Store$$Flip.mine
+  callee +0:61 Store<Flip>.repoint -> @nish.Store$$Flip.repoint
+function Store<Flip>.setCtxStr(this: Store<Flip>, r: Ref<TextBuf>, c: Flip): boolean -> @nish.Store$$Flip.setCtxStr [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.repoint
+  calls: nish.Store$$Flip.mine nish.Store$$Flip.repoint
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Flip.mine#0 nish.Store$$Flip.repoint#0
+  pointer r: size=24 writesThrough=false captured=false
+  pointer c: size=8 writesThrough=true captured=true passedTo=nish.Store$$Flip.repoint#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Store<Flip>.mine -> @nish.Store$$Flip.mine
+  callee +0:61 Store<Flip>.repoint -> @nish.Store$$Flip.repoint
+function Store<Flip>.updateText(this: Store<Flip>, i: i32): boolean -> @nish.Store$$Flip.updateText [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: i
+  calls: $ref.1.fr2.$Flip.$TextBuf.void.14 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 r: Ref<TextBuf> (const)
+  local -4:11 c: Flip (const)
+  local -3:11 write: (Flip, TextBuf) => void (const)
+  local -2:11 depth: i32 (const)
+  callee +0:24 new TextBuf -> @nish.TextBuf.constructor
+  local +5:11 out: TextBuf (const)
+  callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
+  callee +7:20 up -> @nish.up
+  callee +8:5 $ref.1.fr2.$Flip.$TextBuf.void.14 -> @$ref.1.fr2.$Flip.$TextBuf.void.14
+  callee +10:12 TextBuf.take -> @nish.TextBuf.take
+function Store<Flip>.update(this: Store<Flip>, n: i32): boolean -> @nish.Store$$Flip.update [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Cells$$Flip$i32.update
+  escaping: n
+  calls: $ref.1.fr1.$Flip.void.15 nish.Cells$$Flip$bool.update nish.Cells$$Flip$f64.update nish.Cells$$Flip$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Flip.updateText
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Flip.updateText#0
+  stackSites=0 stackLocals=0
+  callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
+  local +3:11 i: i32 (const)
+  callee +3:15 Rt.slotOf -> @nish.Rt.slotOf
+  local +4:11 kind: i32 (const)
+  callee +4:18 Rt.kindOf -> @nish.Rt.kindOf
+  callee +6:14 Cells<Flip, i32>.update -> @nish.Cells$$Flip$i32.update
+  callee +9:14 Cells<Flip, f64>.update -> @nish.Cells$$Flip$f64.update
+  callee +12:14 Cells<Flip, boolean>.update -> @nish.Cells$$Flip$bool.update
+  callee +15:14 Store<Flip>.updateText -> @nish.Store$$Flip.updateText
+  callee +18:7 $ref.1.fr1.$Flip.void.15 -> @$ref.1.fr1.$Flip.void.15
 function Cells<Binding<i32>, i32>.make(this: Cells<Binding<i32>, i32>, rt: Rt, store: i32, kind: i32, c: Binding<i32>, f: (Binding<i32>) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Binding$i32$i32.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Rt.node
@@ -2075,12 +2767,12 @@ function Cells<Binding<i32>, i32>.update(this: Cells<Binding<i32>, i32>, i: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$i32.i32.6 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$i32.i32.16 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<i32> (const)
   local -5:11 v: i32 (const)
-  callee -5:15 $ref.1.fr1.$Binding$i32.i32.6 -> @$ref.1.fr1.$Binding$i32.i32.6
+  callee -5:15 $ref.1.fr1.$Binding$i32.i32.16 -> @$ref.1.fr1.$Binding$i32.i32.16
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<i32>, f64>.make(this: Cells<Binding<i32>, f64>, rt: Rt, store: i32, kind: i32, c: Binding<i32>, f: (Binding<i32>) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Binding$i32$f64.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2105,12 +2797,12 @@ function Cells<Binding<i32>, f64>.update(this: Cells<Binding<i32>, f64>, i: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$i32.f64.7 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$i32.f64.17 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<f64> (const)
   local -5:11 v: f64 (const)
-  callee -5:15 $ref.1.fr1.$Binding$i32.f64.7 -> @$ref.1.fr1.$Binding$i32.f64.7
+  callee -5:15 $ref.1.fr1.$Binding$i32.f64.17 -> @$ref.1.fr1.$Binding$i32.f64.17
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<i32>, boolean>.make(this: Cells<Binding<i32>, boolean>, rt: Rt, store: i32, kind: i32, c: Binding<i32>, f: (Binding<i32>) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Binding$i32$bool.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2135,12 +2827,12 @@ function Cells<Binding<i32>, boolean>.update(this: Cells<Binding<i32>, boolean>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$i32.bool.8 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$i32.bool.18 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<boolean> (const)
   local -5:11 v: boolean (const)
-  callee -5:15 $ref.1.fr1.$Binding$i32.bool.8 -> @$ref.1.fr1.$Binding$i32.bool.8
+  callee -5:15 $ref.1.fr1.$Binding$i32.bool.18 -> @$ref.1.fr1.$Binding$i32.bool.18
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Store<Binding<i32>>.constructor(this: Store<Binding<i32>>, rt: Rt, id: i32): void -> @nish.Store$$Binding$i32.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -2316,7 +3008,7 @@ function Store<Binding<i32>>.updateText(this: Store<Binding<i32>>, i: i32): bool
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: i
-  calls: $ref.1.fr2.$Binding$i32.$TextBuf.void.9 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  calls: $ref.1.fr2.$Binding$i32.$TextBuf.void.19 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 r: Ref<TextBuf> (const)
@@ -2327,13 +3019,13 @@ function Store<Binding<i32>>.updateText(this: Store<Binding<i32>>, i: i32): bool
   local +5:11 out: TextBuf (const)
   callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
   callee +7:20 up -> @nish.up
-  callee +8:5 $ref.1.fr2.$Binding$i32.$TextBuf.void.9 -> @$ref.1.fr2.$Binding$i32.$TextBuf.void.9
+  callee +8:5 $ref.1.fr2.$Binding$i32.$TextBuf.void.19 -> @$ref.1.fr2.$Binding$i32.$TextBuf.void.19
   callee +10:12 TextBuf.take -> @nish.TextBuf.take
 function Store<Binding<i32>>.update(this: Store<Binding<i32>>, n: i32): boolean -> @nish.Store$$Binding$i32.update [exported method instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cells$$Binding$i32$i32.update
   escaping: n
-  calls: $ref.1.fr1.$Binding$i32.void.10 nish.Cells$$Binding$i32$bool.update nish.Cells$$Binding$i32$f64.update nish.Cells$$Binding$i32$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$i32.updateText
+  calls: $ref.1.fr1.$Binding$i32.void.20 nish.Cells$$Binding$i32$bool.update nish.Cells$$Binding$i32$f64.update nish.Cells$$Binding$i32$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$i32.updateText
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Binding$i32.updateText#0
   stackSites=0 stackLocals=0
   callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
@@ -2345,7 +3037,7 @@ function Store<Binding<i32>>.update(this: Store<Binding<i32>>, n: i32): boolean 
   callee +9:14 Cells<Binding<i32>, f64>.update -> @nish.Cells$$Binding$i32$f64.update
   callee +12:14 Cells<Binding<i32>, boolean>.update -> @nish.Cells$$Binding$i32$bool.update
   callee +15:14 Store<Binding<i32>>.updateText -> @nish.Store$$Binding$i32.updateText
-  callee +18:7 $ref.1.fr1.$Binding$i32.void.10 -> @$ref.1.fr1.$Binding$i32.void.10
+  callee +18:7 $ref.1.fr1.$Binding$i32.void.20 -> @$ref.1.fr1.$Binding$i32.void.20
 function Cells<Binding<f64>, i32>.make(this: Cells<Binding<f64>, i32>, rt: Rt, store: i32, kind: i32, c: Binding<f64>, f: (Binding<f64>) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Binding$f64$i32.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Rt.node
@@ -2369,12 +3061,12 @@ function Cells<Binding<f64>, i32>.update(this: Cells<Binding<f64>, i32>, i: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$f64.i32.11 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$f64.i32.21 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<i32> (const)
   local -5:11 v: i32 (const)
-  callee -5:15 $ref.1.fr1.$Binding$f64.i32.11 -> @$ref.1.fr1.$Binding$f64.i32.11
+  callee -5:15 $ref.1.fr1.$Binding$f64.i32.21 -> @$ref.1.fr1.$Binding$f64.i32.21
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<f64>, f64>.make(this: Cells<Binding<f64>, f64>, rt: Rt, store: i32, kind: i32, c: Binding<f64>, f: (Binding<f64>) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Binding$f64$f64.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2399,12 +3091,12 @@ function Cells<Binding<f64>, f64>.update(this: Cells<Binding<f64>, f64>, i: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$f64.f64.12 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$f64.f64.22 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<f64> (const)
   local -5:11 v: f64 (const)
-  callee -5:15 $ref.1.fr1.$Binding$f64.f64.12 -> @$ref.1.fr1.$Binding$f64.f64.12
+  callee -5:15 $ref.1.fr1.$Binding$f64.f64.22 -> @$ref.1.fr1.$Binding$f64.f64.22
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<f64>, boolean>.make(this: Cells<Binding<f64>, boolean>, rt: Rt, store: i32, kind: i32, c: Binding<f64>, f: (Binding<f64>) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Binding$f64$bool.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2429,12 +3121,12 @@ function Cells<Binding<f64>, boolean>.update(this: Cells<Binding<f64>, boolean>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$f64.bool.13 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$f64.bool.23 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<boolean> (const)
   local -5:11 v: boolean (const)
-  callee -5:15 $ref.1.fr1.$Binding$f64.bool.13 -> @$ref.1.fr1.$Binding$f64.bool.13
+  callee -5:15 $ref.1.fr1.$Binding$f64.bool.23 -> @$ref.1.fr1.$Binding$f64.bool.23
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Store<Binding<f64>>.constructor(this: Store<Binding<f64>>, rt: Rt, id: i32): void -> @nish.Store$$Binding$f64.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -2610,7 +3302,7 @@ function Store<Binding<f64>>.updateText(this: Store<Binding<f64>>, i: i32): bool
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: i
-  calls: $ref.1.fr2.$Binding$f64.$TextBuf.void.14 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  calls: $ref.1.fr2.$Binding$f64.$TextBuf.void.24 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 r: Ref<TextBuf> (const)
@@ -2621,13 +3313,13 @@ function Store<Binding<f64>>.updateText(this: Store<Binding<f64>>, i: i32): bool
   local +5:11 out: TextBuf (const)
   callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
   callee +7:20 up -> @nish.up
-  callee +8:5 $ref.1.fr2.$Binding$f64.$TextBuf.void.14 -> @$ref.1.fr2.$Binding$f64.$TextBuf.void.14
+  callee +8:5 $ref.1.fr2.$Binding$f64.$TextBuf.void.24 -> @$ref.1.fr2.$Binding$f64.$TextBuf.void.24
   callee +10:12 TextBuf.take -> @nish.TextBuf.take
 function Store<Binding<f64>>.update(this: Store<Binding<f64>>, n: i32): boolean -> @nish.Store$$Binding$f64.update [exported method instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cells$$Binding$f64$i32.update
   escaping: n
-  calls: $ref.1.fr1.$Binding$f64.void.15 nish.Cells$$Binding$f64$bool.update nish.Cells$$Binding$f64$f64.update nish.Cells$$Binding$f64$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$f64.updateText
+  calls: $ref.1.fr1.$Binding$f64.void.25 nish.Cells$$Binding$f64$bool.update nish.Cells$$Binding$f64$f64.update nish.Cells$$Binding$f64$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$f64.updateText
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Binding$f64.updateText#0
   stackSites=0 stackLocals=0
   callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
@@ -2639,7 +3331,7 @@ function Store<Binding<f64>>.update(this: Store<Binding<f64>>, n: i32): boolean 
   callee +9:14 Cells<Binding<f64>, f64>.update -> @nish.Cells$$Binding$f64$f64.update
   callee +12:14 Cells<Binding<f64>, boolean>.update -> @nish.Cells$$Binding$f64$bool.update
   callee +15:14 Store<Binding<f64>>.updateText -> @nish.Store$$Binding$f64.updateText
-  callee +18:7 $ref.1.fr1.$Binding$f64.void.15 -> @$ref.1.fr1.$Binding$f64.void.15
+  callee +18:7 $ref.1.fr1.$Binding$f64.void.25 -> @$ref.1.fr1.$Binding$f64.void.25
 function Cells<Binding<boolean>, i32>.make(this: Cells<Binding<boolean>, i32>, rt: Rt, store: i32, kind: i32, c: Binding<boolean>, f: (Binding<boolean>) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Binding$bool$i32.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Rt.node
@@ -2663,12 +3355,12 @@ function Cells<Binding<boolean>, i32>.update(this: Cells<Binding<boolean>, i32>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$bool.i32.16 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$bool.i32.26 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<i32> (const)
   local -5:11 v: i32 (const)
-  callee -5:15 $ref.1.fr1.$Binding$bool.i32.16 -> @$ref.1.fr1.$Binding$bool.i32.16
+  callee -5:15 $ref.1.fr1.$Binding$bool.i32.26 -> @$ref.1.fr1.$Binding$bool.i32.26
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<boolean>, f64>.make(this: Cells<Binding<boolean>, f64>, rt: Rt, store: i32, kind: i32, c: Binding<boolean>, f: (Binding<boolean>) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Binding$bool$f64.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2693,12 +3385,12 @@ function Cells<Binding<boolean>, f64>.update(this: Cells<Binding<boolean>, f64>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$bool.f64.17 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$bool.f64.27 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<f64> (const)
   local -5:11 v: f64 (const)
-  callee -5:15 $ref.1.fr1.$Binding$bool.f64.17 -> @$ref.1.fr1.$Binding$bool.f64.17
+  callee -5:15 $ref.1.fr1.$Binding$bool.f64.27 -> @$ref.1.fr1.$Binding$bool.f64.27
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<boolean>, boolean>.make(this: Cells<Binding<boolean>, boolean>, rt: Rt, store: i32, kind: i32, c: Binding<boolean>, f: (Binding<boolean>) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Binding$bool$bool.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2723,12 +3415,12 @@ function Cells<Binding<boolean>, boolean>.update(this: Cells<Binding<boolean>, b
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$bool.bool.18 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$bool.bool.28 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<boolean> (const)
   local -5:11 v: boolean (const)
-  callee -5:15 $ref.1.fr1.$Binding$bool.bool.18 -> @$ref.1.fr1.$Binding$bool.bool.18
+  callee -5:15 $ref.1.fr1.$Binding$bool.bool.28 -> @$ref.1.fr1.$Binding$bool.bool.28
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Store<Binding<boolean>>.constructor(this: Store<Binding<boolean>>, rt: Rt, id: i32): void -> @nish.Store$$Binding$bool.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -2904,7 +3596,7 @@ function Store<Binding<boolean>>.updateText(this: Store<Binding<boolean>>, i: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: i
-  calls: $ref.1.fr2.$Binding$bool.$TextBuf.void.19 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  calls: $ref.1.fr2.$Binding$bool.$TextBuf.void.29 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 r: Ref<TextBuf> (const)
@@ -2915,13 +3607,13 @@ function Store<Binding<boolean>>.updateText(this: Store<Binding<boolean>>, i: i3
   local +5:11 out: TextBuf (const)
   callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
   callee +7:20 up -> @nish.up
-  callee +8:5 $ref.1.fr2.$Binding$bool.$TextBuf.void.19 -> @$ref.1.fr2.$Binding$bool.$TextBuf.void.19
+  callee +8:5 $ref.1.fr2.$Binding$bool.$TextBuf.void.29 -> @$ref.1.fr2.$Binding$bool.$TextBuf.void.29
   callee +10:12 TextBuf.take -> @nish.TextBuf.take
 function Store<Binding<boolean>>.update(this: Store<Binding<boolean>>, n: i32): boolean -> @nish.Store$$Binding$bool.update [exported method instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cells$$Binding$bool$i32.update
   escaping: n
-  calls: $ref.1.fr1.$Binding$bool.void.20 nish.Cells$$Binding$bool$bool.update nish.Cells$$Binding$bool$f64.update nish.Cells$$Binding$bool$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$bool.updateText
+  calls: $ref.1.fr1.$Binding$bool.void.30 nish.Cells$$Binding$bool$bool.update nish.Cells$$Binding$bool$f64.update nish.Cells$$Binding$bool$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$bool.updateText
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Binding$bool.updateText#0
   stackSites=0 stackLocals=0
   callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
@@ -2933,7 +3625,7 @@ function Store<Binding<boolean>>.update(this: Store<Binding<boolean>>, n: i32): 
   callee +9:14 Cells<Binding<boolean>, f64>.update -> @nish.Cells$$Binding$bool$f64.update
   callee +12:14 Cells<Binding<boolean>, boolean>.update -> @nish.Cells$$Binding$bool$bool.update
   callee +15:14 Store<Binding<boolean>>.updateText -> @nish.Store$$Binding$bool.updateText
-  callee +18:7 $ref.1.fr1.$Binding$bool.void.20 -> @$ref.1.fr1.$Binding$bool.void.20
+  callee +18:7 $ref.1.fr1.$Binding$bool.void.30 -> @$ref.1.fr1.$Binding$bool.void.30
 function Cells<Binding<TextBuf>, i32>.make(this: Cells<Binding<TextBuf>, i32>, rt: Rt, store: i32, kind: i32, c: Binding<TextBuf>, f: (Binding<TextBuf>) => i32, zero: i32): Ref<i32> -> @nish.Cells$$Binding$$TextBuf$i32.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Rt.node
@@ -2957,12 +3649,12 @@ function Cells<Binding<TextBuf>, i32>.update(this: Cells<Binding<TextBuf>, i32>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$$TextBuf.i32.21 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$$TextBuf.i32.31 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<i32> (const)
   local -5:11 v: i32 (const)
-  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.i32.21 -> @$ref.1.fr1.$Binding$$TextBuf.i32.21
+  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.i32.31 -> @$ref.1.fr1.$Binding$$TextBuf.i32.31
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<TextBuf>, f64>.make(this: Cells<Binding<TextBuf>, f64>, rt: Rt, store: i32, kind: i32, c: Binding<TextBuf>, f: (Binding<TextBuf>) => f64, zero: f64): Ref<f64> -> @nish.Cells$$Binding$$TextBuf$f64.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -2987,12 +3679,12 @@ function Cells<Binding<TextBuf>, f64>.update(this: Cells<Binding<TextBuf>, f64>,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$$TextBuf.f64.22 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$$TextBuf.f64.32 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<f64> (const)
   local -5:11 v: f64 (const)
-  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.f64.22 -> @$ref.1.fr1.$Binding$$TextBuf.f64.22
+  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.f64.32 -> @$ref.1.fr1.$Binding$$TextBuf.f64.32
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Cells<Binding<TextBuf>, boolean>.make(this: Cells<Binding<TextBuf>, boolean>, rt: Rt, store: i32, kind: i32, c: Binding<TextBuf>, f: (Binding<TextBuf>) => boolean, zero: boolean): Ref<boolean> -> @nish.Cells$$Binding$$TextBuf$bool.make [method instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -3017,12 +3709,12 @@ function Cells<Binding<TextBuf>, boolean>.update(this: Cells<Binding<TextBuf>, b
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: $ref.1.fr1.$Binding$$TextBuf.bool.23 nish.setAt$bool
+  calls: $ref.1.fr1.$Binding$$TextBuf.bool.33 nish.setAt$bool
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 r: Ref<boolean> (const)
   local -5:11 v: boolean (const)
-  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.bool.23 -> @$ref.1.fr1.$Binding$$TextBuf.bool.23
+  callee -5:15 $ref.1.fr1.$Binding$$TextBuf.bool.33 -> @$ref.1.fr1.$Binding$$TextBuf.bool.33
   callee -1:5 setAt<boolean> -> @nish.setAt$bool
 function Store<Binding<TextBuf>>.constructor(this: Store<Binding<TextBuf>>, rt: Rt, id: i32): void -> @nish.Store$$Binding$$TextBuf.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -3198,7 +3890,7 @@ function Store<Binding<TextBuf>>.updateText(this: Store<Binding<TextBuf>>, i: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: i
-  calls: $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.24 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
+  calls: $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.34 nish.TextBuf.clear nish.TextBuf.constructor nish.TextBuf.take nish.up nish_alloc_struct nish_array_grow
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 r: Ref<TextBuf> (const)
@@ -3209,13 +3901,13 @@ function Store<Binding<TextBuf>>.updateText(this: Store<Binding<TextBuf>>, i: i3
   local +5:11 out: TextBuf (const)
   callee +6:5 TextBuf.clear -> @nish.TextBuf.clear
   callee +7:20 up -> @nish.up
-  callee +8:5 $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.24 -> @$ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.24
+  callee +8:5 $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.34 -> @$ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.34
   callee +10:12 TextBuf.take -> @nish.TextBuf.take
 function Store<Binding<TextBuf>>.update(this: Store<Binding<TextBuf>>, n: i32): boolean -> @nish.Store$$Binding$$TextBuf.update [exported method instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cells$$Binding$$TextBuf$i32.update
   escaping: n
-  calls: $ref.1.fr1.$Binding$$TextBuf.void.25 nish.Cells$$Binding$$TextBuf$bool.update nish.Cells$$Binding$$TextBuf$f64.update nish.Cells$$Binding$$TextBuf$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$$TextBuf.updateText
+  calls: $ref.1.fr1.$Binding$$TextBuf.void.35 nish.Cells$$Binding$$TextBuf$bool.update nish.Cells$$Binding$$TextBuf$f64.update nish.Cells$$Binding$$TextBuf$i32.update nish.Rt.kindOf nish.Rt.slotOf nish.Rt.storeOf nish.Store$$Binding$$TextBuf.updateText
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.Store$$Binding$$TextBuf.updateText#0
   stackSites=0 stackLocals=0
   callee +0:9 Rt.storeOf -> @nish.Rt.storeOf
@@ -3227,7 +3919,7 @@ function Store<Binding<TextBuf>>.update(this: Store<Binding<TextBuf>>, n: i32): 
   callee +9:14 Cells<Binding<TextBuf>, f64>.update -> @nish.Cells$$Binding$$TextBuf$f64.update
   callee +12:14 Cells<Binding<TextBuf>, boolean>.update -> @nish.Cells$$Binding$$TextBuf$bool.update
   callee +15:14 Store<Binding<TextBuf>>.updateText -> @nish.Store$$Binding$$TextBuf.updateText
-  callee +18:7 $ref.1.fr1.$Binding$$TextBuf.void.25 -> @$ref.1.fr1.$Binding$$TextBuf.void.25
+  callee +18:7 $ref.1.fr1.$Binding$$TextBuf.void.35 -> @$ref.1.fr1.$Binding$$TextBuf.void.35
 function Signal<i32>.constructor(this: Signal<i32>, ref: Ref<i32>): void -> @nish.Signal$i32.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: ref
@@ -3297,6 +3989,16 @@ function Signal<TextBuf>.dispose(this: Signal<TextBuf>): boolean -> @nish.Signal
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Ref<TextBuf>.dispose -> @nish.Ref$$TextBuf.dispose
+function signal<boolean>(rt: Rt, value: boolean): Signal<boolean> -> @nish.signal$bool [exported instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via nish.Rt.node
+  escaping: value
+  calls: nish.Ref$bool.constructor nish.Rt.node nish.Signal$bool.constructor nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Ref$bool.constructor#1 nish.Rt.node#0
+  stackSites=0 stackLocals=0
+  callee +0:3 new Signal<boolean> -> @nish.Signal$bool.constructor
+  callee +0:17 new Ref<boolean> -> @nish.Ref$bool.constructor
+  callee +0:32 Rt.node -> @nish.Rt.node
 function setAt<i32>(a: i32[], i: i32, v: i32): void -> @nish.setAt$i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3320,16 +4022,6 @@ function signal<TextBuf>(rt: Rt, value: TextBuf): Signal<TextBuf> -> @nish.signa
   stackSites=0 stackLocals=0
   callee +0:3 new Signal<TextBuf> -> @nish.Signal$$TextBuf.constructor
   callee +0:17 new Ref<TextBuf> -> @nish.Ref$$TextBuf.constructor
-  callee +0:32 Rt.node -> @nish.Rt.node
-function signal<boolean>(rt: Rt, value: boolean): Signal<boolean> -> @nish.signal$bool [exported instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Rt.node
-  escaping: value
-  calls: nish.Ref$bool.constructor nish.Rt.node nish.Signal$bool.constructor nish_alloc_struct
-  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Ref$bool.constructor#1 nish.Rt.node#0
-  stackSites=0 stackLocals=0
-  callee +0:3 new Signal<boolean> -> @nish.Signal$bool.constructor
-  callee +0:17 new Ref<boolean> -> @nish.Ref$bool.constructor
   callee +0:32 Rt.node -> @nish.Rt.node
 function signal<i32>(rt: Rt, value: i32): Signal<i32> -> @nish.signal$i32 [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
@@ -3417,6 +4109,92 @@ function setAt<Ref<TextBuf>>(a: Ref<TextBuf>[], i: i32, v: Ref<TextBuf>): void -
   pointer v: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(Seen) => void>(a: ((Seen) => void)[], i: i32, v: (Seen) => void): void -> @nish.setAt$fr1.$Seen.void [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<Guard>(a: Guard[], i: i32, v: Guard): void -> @nish.setAt$$Guard [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  pointer v: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function setAt<(Guard) => i32>(a: ((Guard) => i32)[], i: i32, v: (Guard) => i32): void -> @nish.setAt$fr1.$Guard.i32 [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Guard) => f64>(a: ((Guard) => f64)[], i: i32, v: (Guard) => f64): void -> @nish.setAt$fr1.$Guard.f64 [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Guard) => boolean>(a: ((Guard) => boolean)[], i: i32, v: (Guard) => boolean): void -> @nish.setAt$fr1.$Guard.bool [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Guard, TextBuf) => void>(a: ((Guard, TextBuf) => void)[], i: i32, v: (Guard, TextBuf) => void): void -> @nish.setAt$fr2.$Guard.$TextBuf.void [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Guard) => void>(a: ((Guard) => void)[], i: i32, v: (Guard) => void): void -> @nish.setAt$fr1.$Guard.void [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<Flip>(a: Flip[], i: i32, v: Flip): void -> @nish.setAt$$Flip [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  pointer v: size=8 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function setAt<(Flip) => i32>(a: ((Flip) => i32)[], i: i32, v: (Flip) => i32): void -> @nish.setAt$fr1.$Flip.i32 [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Flip) => f64>(a: ((Flip) => f64)[], i: i32, v: (Flip) => f64): void -> @nish.setAt$fr1.$Flip.f64 [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Flip) => boolean>(a: ((Flip) => boolean)[], i: i32, v: (Flip) => boolean): void -> @nish.setAt$fr1.$Flip.bool [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Flip, TextBuf) => void>(a: ((Flip, TextBuf) => void)[], i: i32, v: (Flip, TextBuf) => void): void -> @nish.setAt$fr2.$Flip.$TextBuf.void [instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i v
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function setAt<(Flip) => void>(a: ((Flip) => void)[], i: i32, v: (Flip) => void): void -> @nish.setAt$fr1.$Flip.void [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i v
@@ -3599,10 +4377,12 @@ function $ref.1.fr2.$Rt.i32.bool.0($t: i32, $a0: Rt, $a1: i32): boolean -> @$ref
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via updateSeen
   escaping: $a1 $t
-  calls: nish.never nish.updateBools nish.updateF64s nish.updateI32s nish.updateTexts updateSeen
-  pointer $a0: size=288 writesThrough=false captured=false passedTo=updateSeen#0 nish.never#0 nish.updateI32s#0 nish.updateF64s#0 nish.updateBools#0 nish.updateTexts#0
+  calls: nish.never nish.updateBools nish.updateF64s nish.updateI32s nish.updateTexts updateFlips updateGuards updateSeen
+  pointer $a0: size=288 writesThrough=false captured=false passedTo=updateSeen#0 updateGuards#0 updateFlips#0 nish.never#0 nish.updateI32s#0 nish.updateF64s#0 nish.updateBools#0 nish.updateTexts#0
   stackSites=0 stackLocals=0
   callee +0:1 updateSeen -> @updateSeen
+  callee +0:1 updateGuards -> @updateGuards
+  callee +0:1 updateFlips -> @updateFlips
   callee +0:1 never -> @nish.never
   callee +0:1 updateI32s -> @nish.updateI32s
   callee +0:1 updateF64s -> @nish.updateF64s
@@ -3629,101 +4409,152 @@ function $ref.1.fr1.$Seen.void.5($t: i32, $a0: Seen): void -> @$ref.1.fr1.$Seen.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via onClick
   escaping: $t
-  calls: onClick onKey
-  pointer $a0: size=24 writesThrough=false captured=false passedTo=onClick#0 onKey#0
+  calls: hideIt onClick onKey
+  pointer $a0: size=24 writesThrough=false captured=false passedTo=onClick#0 onKey#0 hideIt#0
   stackSites=0 stackLocals=0
   callee +0:1 onClick -> @onClick
   callee +0:1 onKey -> @onKey
-function $ref.1.fr1.$Binding$i32.i32.6($t: i32, $a0: Binding<i32>): i32 -> @$ref.1.fr1.$Binding$i32.i32.6
+  callee +0:1 hideIt -> @hideIt
+function $ref.1.fr1.$Guard.i32.6($t: i32, $a0: Guard): i32 -> @$ref.1.fr1.$Guard.i32.6
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Guard.f64.7($t: i32, $a0: Guard): f64 -> @$ref.1.fr1.$Guard.f64.7
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Guard.bool.8($t: i32, $a0: Guard): boolean -> @$ref.1.fr1.$Guard.bool.8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr2.$Guard.$TextBuf.void.9($t: i32, $a0: Guard, $a1: TextBuf): void -> @$ref.1.fr2.$Guard.$TextBuf.void.9
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=24 writesThrough=false captured=false
+  pointer $a1: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Guard.void.10($t: i32, $a0: Guard): void -> @$ref.1.fr1.$Guard.void.10
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via guard
+  escaping: $t
+  calls: guard jump
+  pointer $a0: size=24 writesThrough=false captured=false passedTo=guard#0 jump#0
+  stackSites=0 stackLocals=0
+  callee +0:1 guard -> @guard
+  callee +0:1 jump -> @jump
+function $ref.1.fr1.$Flip.i32.11($t: i32, $a0: Flip): i32 -> @$ref.1.fr1.$Flip.i32.11
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Flip.f64.12($t: i32, $a0: Flip): f64 -> @$ref.1.fr1.$Flip.f64.12
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Flip.bool.13($t: i32, $a0: Flip): boolean -> @$ref.1.fr1.$Flip.bool.13
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr2.$Flip.$TextBuf.void.14($t: i32, $a0: Flip, $a1: TextBuf): void -> @$ref.1.fr2.$Flip.$TextBuf.void.14
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer $a0: size=8 writesThrough=false captured=false
+  pointer $a1: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function $ref.1.fr1.$Flip.void.15($t: i32, $a0: Flip): void -> @$ref.1.fr1.$Flip.void.15
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via flip
+  calls: flip
+  pointer $a0: size=8 writesThrough=false captured=false passedTo=flip#0
+  stackSites=0 stackLocals=0
+  callee +0:1 flip -> @flip
+function $ref.1.fr1.$Binding$i32.i32.16($t: i32, $a0: Binding<i32>): i32 -> @$ref.1.fr1.$Binding$i32.i32.16
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$i32.f64.7($t: i32, $a0: Binding<i32>): f64 -> @$ref.1.fr1.$Binding$i32.f64.7
+function $ref.1.fr1.$Binding$i32.f64.17($t: i32, $a0: Binding<i32>): f64 -> @$ref.1.fr1.$Binding$i32.f64.17
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$i32.bool.8($t: i32, $a0: Binding<i32>): boolean -> @$ref.1.fr1.$Binding$i32.bool.8
+function $ref.1.fr1.$Binding$i32.bool.18($t: i32, $a0: Binding<i32>): boolean -> @$ref.1.fr1.$Binding$i32.bool.18
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr2.$Binding$i32.$TextBuf.void.9($t: i32, $a0: Binding<i32>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$i32.$TextBuf.void.9
+function $ref.1.fr2.$Binding$i32.$TextBuf.void.19($t: i32, $a0: Binding<i32>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$i32.$TextBuf.void.19
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$i32.void.10($t: i32, $a0: Binding<i32>): void -> @$ref.1.fr1.$Binding$i32.void.10
+function $ref.1.fr1.$Binding$i32.void.20($t: i32, $a0: Binding<i32>): void -> @$ref.1.fr1.$Binding$i32.void.20
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putI32
   calls: nish.putI32
   pointer $a0: size=32 writesThrough=true captured=false passedTo=nish.putI32#0
   stackSites=0 stackLocals=0
   callee +0:1 putI32 -> @nish.putI32
-function $ref.1.fr1.$Binding$f64.i32.11($t: i32, $a0: Binding<f64>): i32 -> @$ref.1.fr1.$Binding$f64.i32.11
+function $ref.1.fr1.$Binding$f64.i32.21($t: i32, $a0: Binding<f64>): i32 -> @$ref.1.fr1.$Binding$f64.i32.21
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$f64.f64.12($t: i32, $a0: Binding<f64>): f64 -> @$ref.1.fr1.$Binding$f64.f64.12
+function $ref.1.fr1.$Binding$f64.f64.22($t: i32, $a0: Binding<f64>): f64 -> @$ref.1.fr1.$Binding$f64.f64.22
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$f64.bool.13($t: i32, $a0: Binding<f64>): boolean -> @$ref.1.fr1.$Binding$f64.bool.13
+function $ref.1.fr1.$Binding$f64.bool.23($t: i32, $a0: Binding<f64>): boolean -> @$ref.1.fr1.$Binding$f64.bool.23
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr2.$Binding$f64.$TextBuf.void.14($t: i32, $a0: Binding<f64>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$f64.$TextBuf.void.14
+function $ref.1.fr2.$Binding$f64.$TextBuf.void.24($t: i32, $a0: Binding<f64>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$f64.$TextBuf.void.24
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$f64.void.15($t: i32, $a0: Binding<f64>): void -> @$ref.1.fr1.$Binding$f64.void.15
+function $ref.1.fr1.$Binding$f64.void.25($t: i32, $a0: Binding<f64>): void -> @$ref.1.fr1.$Binding$f64.void.25
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putF64
   calls: nish.putF64
   pointer $a0: size=32 writesThrough=true captured=false passedTo=nish.putF64#0
   stackSites=0 stackLocals=0
   callee +0:1 putF64 -> @nish.putF64
-function $ref.1.fr1.$Binding$bool.i32.16($t: i32, $a0: Binding<boolean>): i32 -> @$ref.1.fr1.$Binding$bool.i32.16
+function $ref.1.fr1.$Binding$bool.i32.26($t: i32, $a0: Binding<boolean>): i32 -> @$ref.1.fr1.$Binding$bool.i32.26
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$bool.f64.17($t: i32, $a0: Binding<boolean>): f64 -> @$ref.1.fr1.$Binding$bool.f64.17
+function $ref.1.fr1.$Binding$bool.f64.27($t: i32, $a0: Binding<boolean>): f64 -> @$ref.1.fr1.$Binding$bool.f64.27
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$bool.bool.18($t: i32, $a0: Binding<boolean>): boolean -> @$ref.1.fr1.$Binding$bool.bool.18
+function $ref.1.fr1.$Binding$bool.bool.28($t: i32, $a0: Binding<boolean>): boolean -> @$ref.1.fr1.$Binding$bool.bool.28
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr2.$Binding$bool.$TextBuf.void.19($t: i32, $a0: Binding<boolean>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$bool.$TextBuf.void.19
+function $ref.1.fr2.$Binding$bool.$TextBuf.void.29($t: i32, $a0: Binding<boolean>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$bool.$TextBuf.void.29
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$bool.void.20($t: i32, $a0: Binding<boolean>): void -> @$ref.1.fr1.$Binding$bool.void.20
+function $ref.1.fr1.$Binding$bool.void.30($t: i32, $a0: Binding<boolean>): void -> @$ref.1.fr1.$Binding$bool.void.30
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putBool
   calls: nish.putBool
   pointer $a0: size=32 writesThrough=true captured=false passedTo=nish.putBool#0
   stackSites=0 stackLocals=0
   callee +0:1 putBool -> @nish.putBool
-function $ref.1.fr1.$Binding$$TextBuf.i32.21($t: i32, $a0: Binding<TextBuf>): i32 -> @$ref.1.fr1.$Binding$$TextBuf.i32.21
+function $ref.1.fr1.$Binding$$TextBuf.i32.31($t: i32, $a0: Binding<TextBuf>): i32 -> @$ref.1.fr1.$Binding$$TextBuf.i32.31
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$$TextBuf.f64.22($t: i32, $a0: Binding<TextBuf>): f64 -> @$ref.1.fr1.$Binding$$TextBuf.f64.22
+function $ref.1.fr1.$Binding$$TextBuf.f64.32($t: i32, $a0: Binding<TextBuf>): f64 -> @$ref.1.fr1.$Binding$$TextBuf.f64.32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$$TextBuf.bool.23($t: i32, $a0: Binding<TextBuf>): boolean -> @$ref.1.fr1.$Binding$$TextBuf.bool.23
+function $ref.1.fr1.$Binding$$TextBuf.bool.33($t: i32, $a0: Binding<TextBuf>): boolean -> @$ref.1.fr1.$Binding$$TextBuf.bool.33
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.24($t: i32, $a0: Binding<TextBuf>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.24
+function $ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.34($t: i32, $a0: Binding<TextBuf>, $a1: TextBuf): void -> @$ref.1.fr2.$Binding$$TextBuf.$TextBuf.void.34
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=32 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.1.fr1.$Binding$$TextBuf.void.25($t: i32, $a0: Binding<TextBuf>): void -> @$ref.1.fr1.$Binding$$TextBuf.void.25
+function $ref.1.fr1.$Binding$$TextBuf.void.35($t: i32, $a0: Binding<TextBuf>): void -> @$ref.1.fr1.$Binding$$TextBuf.void.35
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putText
   calls: nish.putText
@@ -5289,6 +6120,8 @@ import MOD_SHIFT from "../term" -> const MOD_SHIFT
 import MOD_SUPER from "../term" -> const MOD_SUPER
 import MOUSE_LEFT from "../term" -> const MOUSE_LEFT
 import MOUSE_NONE from "../term" -> const MOUSE_NONE
+import MOUSE_WHEEL_RIGHT from "../term" -> const MOUSE_WHEEL_RIGHT
+import MOUSE_WHEEL_UP from "../term" -> const MOUSE_WHEEL_UP
 import TermEvent from "../term" -> struct TermEvent
 import empty from "./dirty" -> function @nish.empty
 import takeLast from "./dirty" -> function @nish.takeLast
@@ -5306,6 +6139,7 @@ struct UiEvent (class) size=56 align=8 exported
   field wheelX: f64 index=7 offset=40 initialized
   field wheelY: f64 index=8 offset=48 initialized
   constructor -> @nish.UiEvent.constructor
+  method start -> @nish.UiEvent.start
 struct NodeStates (class) size=24 align=8 exported
   field hovered: Signal<boolean> index=0 offset=0 readonly
   field pressed: Signal<boolean> index=1 offset=8 readonly
@@ -5345,6 +6179,13 @@ struct Input (class) size=40 align=8 exported
   method capture -> @nish.Input.capture
   method hover -> @nish.Input.hover
   method hold -> @nish.Input.hold
+  method mark -> @nish.Input.mark
+function UiEvent.start(this: UiEvent, action: i32): void -> @nish.UiEvent.start [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: action
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function UiEvent.constructor(this: UiEvent): void -> @nish.UiEvent.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=56 writesThrough=true captured=false
@@ -5376,21 +6217,30 @@ function holds(n: UiNode, inner: UiNode | null): boolean -> @nish.holds [exporte
   pointer inner: size=160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:7 at: UiNode | null (let)
-function drawnOrder(ui: Ui, out: UiNode[], stack: UiNode[]): void -> @nish.drawnOrder [exported]
+function drawnOrder(ui: Ui, out: UiNode[], stack: UiNode[], kept: UiNode | null): void -> @nish.drawnOrder [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.empty nish.takeLast nish_array_grow
+  escaping: kept
+  calls: nish.empty nish.holds nish.takeLast nish_array_grow
   pointer ui: size=128 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.empty#0
   pointer stack: size=0 writesThrough=true captured=false passedTo=nish.takeLast#0 nish.takeLast#0
+  pointer kept: size=160 writesThrough=true captured=true passedTo=nish.holds#1
   stackSites=0 stackLocals=0
   callee -5:3 empty -> @nish.empty
   local -4:14 root: UiNode (const)
   local +1:14 n: UiNode | null (let)
   callee +1:18 takeLast -> @nish.takeLast
   callee +1:51 takeLast -> @nish.takeLast
-  local +6:13 children: UiNode[] (const)
-  local +7:16 k: i32 (let)
+  callee +3:30 holds -> @nish.holds
+  local +9:13 children: UiNode[] (const)
+  local +10:16 k: i32 (let)
+function isDrawn(n: UiNode): boolean -> @nish.isDrawn [exported]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  pointer n: size=160 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 at: UiNode | null (let)
 function isThrough(n: UiNode): boolean -> @nish.isThrough
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -5420,6 +6270,16 @@ function isInteractive(n: UiNode): boolean -> @nish.isInteractive
   pointer n: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 input: NodeInput | null (const)
+function pressedAt(over: UiNode | null): UiNode | null -> @nish.pressedAt
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: over
+  calls: nish.isInteractive nish.statesOf
+  pointer over: size=160 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 shown: UiNode | null (let)
+  local +1:7 at: UiNode | null (let)
+  callee +3:9 isInteractive -> @nish.isInteractive
+  callee +6:27 statesOf -> @nish.statesOf
 function Input.constructor(this: Input, ui: Ui): void -> @nish.Input.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Focus.constructor
@@ -5490,49 +6350,56 @@ function Input.pointer(this: Input, px: f64, py: f64, button: i32, modifiers: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action button modifiers px py
-  calls: nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.fire nish.holds
+  calls: nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.UiEvent.start nish.fire nish.holds
   pointer this: size=40 writesThrough=false captured=false passedTo=nish.Input.hit#0 nish.Input.hover#0 nish.Input.capture#0 nish.Input.hold#0
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
   local -2:20 ui: Ui (const)
   local -1:11 routing: Routing (const)
-  local +8:11 over: UiNode | null (const)
-  callee +8:18 Input.hit -> @nish.Input.hit
-  callee +9:5 Input.hover -> @nish.Input.hover
-  local +10:11 held: UiNode | null (const)
-  local +11:11 to: UiNode | null (const)
-  callee +14:7 fire -> @nish.fire
-  callee +20:9 Input.capture -> @nish.Input.capture
-  callee +24:9 Input.hold -> @nish.Input.hold
-  callee +25:9 fire -> @nish.fire
-  callee +26:30 holds -> @nish.holds
-  callee +27:11 fire -> @nish.fire
-  callee +33:7 fire -> @nish.fire
-  callee +35:7 fire -> @nish.fire
+  callee +2:5 UiEvent.start -> @nish.UiEvent.start
+  local +4:11 over: UiNode | null (const)
+  callee +4:18 Input.hit -> @nish.Input.hit
+  callee +5:5 Input.hover -> @nish.Input.hover
+  local +9:11 held: UiNode | null (const)
+  local +10:11 to: UiNode | null (const)
+  callee +13:7 fire -> @nish.fire
+  callee +19:9 Input.capture -> @nish.Input.capture
+  callee +23:9 Input.hold -> @nish.Input.hold
+  callee +24:9 fire -> @nish.fire
+  callee +25:30 holds -> @nish.holds
+  callee +26:11 fire -> @nish.fire
+  callee +32:7 fire -> @nish.fire
+  callee +34:7 fire -> @nish.fire
 function Input.wheel(this: Input, dx: f64, dy: f64): void -> @nish.Input.wheel [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.fire
+  calls: nish.UiEvent.start nish.fire
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -1:11 event: UiEvent (const)
-  local -1:20 ui: Ui (const)
-  callee +6:5 fire -> @nish.fire
+  local -2:11 event: UiEvent (const)
+  local -2:20 ui: Ui (const)
+  callee -1:5 UiEvent.start -> @nish.UiEvent.start
+  callee +2:5 fire -> @nish.fire
 function Input.key(this: Input, key: i32, code: i32, modifiers: i32, action: i32): void -> @nish.Input.key [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action code key modifiers
-  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.fire
+  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.UiEvent.start nish.fire nish.isDrawn nish.isNode
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -1:11 event: UiEvent (const)
-  local -1:20 ui: Ui (const)
-  local -1:24 focus: Focus (const)
-  callee +7:5 fire -> @nish.fire
-  callee +13:9 Focus.previous -> @nish.Focus.previous
-  callee +15:9 Focus.next -> @nish.Focus.next
-  callee +18:7 Focus.blur -> @nish.Focus.blur
-  callee +20:7 fire -> @nish.fire
+  local -2:11 event: UiEvent (const)
+  local -2:20 ui: Ui (const)
+  local -2:24 focus: Focus (const)
+  callee -1:5 UiEvent.start -> @nish.UiEvent.start
+  local +3:11 focused: UiNode | null (const)
+  callee +4:29 isDrawn -> @nish.isDrawn
+  callee +5:7 fire -> @nish.fire
+  callee +6:12 isNode -> @nish.isNode
+  callee +15:9 Focus.previous -> @nish.Focus.previous
+  callee +17:9 Focus.next -> @nish.Focus.next
+  callee +20:7 Focus.blur -> @nish.Focus.blur
+  callee +23:31 isDrawn -> @nish.isDrawn
+  callee +24:9 fire -> @nish.fire
 function Input.leave(this: Input): void -> @nish.Input.leave [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.hold
@@ -5542,58 +6409,64 @@ function Input.leave(this: Input): void -> @nish.Input.leave [exported method]
   callee +0:5 Input.hold -> @nish.Input.hold
   callee +1:5 Input.hover -> @nish.Input.hover
 function Input.capture(this: Input, over: UiNode | null): void -> @nish.Input.capture [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.hold
-  escaping: over
-  calls: nish.Focus.take nish.Input.hold nish.fire nish.isInteractive
+  calls: nish.Focus.take nish.Input.hold nish.fire nish.pressedAt
   pointer this: size=40 writesThrough=false captured=false passedTo=nish.Input.hold#0
-  pointer over: size=160 writesThrough=true captured=true passedTo=nish.Focus.take#1
+  pointer over: size=160 writesThrough=true captured=true passedTo=nish.pressedAt#0 nish.Input.hold#1 nish.fire#0 nish.Focus.take#1
   stackSites=0 stackLocals=0
-  local +0:9 at: UiNode | null (let)
-  callee +1:28 isInteractive -> @nish.isInteractive
-  callee +4:5 Input.hold -> @nish.Input.hold
-  callee +5:5 Focus.take -> @nish.Focus.take
-  callee +6:5 fire -> @nish.fire
+  local +0:11 at: UiNode | null (const)
+  callee +0:16 pressedAt -> @nish.pressedAt
+  callee +1:5 Input.hold -> @nish.Input.hold
+  callee +2:5 Focus.take -> @nish.Focus.take
+  callee +3:5 fire -> @nish.fire
 function Input.hover(this: Input, n: UiNode | null): void -> @nish.Input.hover [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
-  calls: nish.Signal$bool.set nish.holds nish.isNode nish.statesOf
-  pointer this: size=40 writesThrough=false captured=false
-  pointer n: size=160 writesThrough=true captured=true passedTo=nish.isNode#1 nish.holds#1
+  calls: nish.Input.mark nish.isNode
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Input.mark#0
+  pointer n: size=160 writesThrough=true captured=true passedTo=nish.isNode#1 nish.Input.mark#2
   stackSites=0 stackLocals=0
   local -5:11 routing: Routing (const)
   local -4:11 before: UiNode | null (const)
   callee -3:9 isNode -> @nish.isNode
-  local +1:9 left: UiNode | null (let)
-  local +3:13 states: NodeStates | null (const)
-  callee +3:22 statesOf -> @nish.statesOf
-  callee +4:31 holds -> @nish.holds
-  callee +5:9 Signal<boolean>.set -> @nish.Signal$bool.set
-  local +9:9 at: UiNode | null (let)
-  local +11:13 states: NodeStates | null (const)
-  callee +11:22 statesOf -> @nish.statesOf
-  callee +13:9 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +1:5 Input.mark -> @nish.Input.mark
 function Input.hold(this: Input, n: UiNode | null): void -> @nish.Input.hold [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
-  calls: nish.Signal$bool.set nish.holds nish.isNode nish.statesOf
-  pointer this: size=40 writesThrough=false captured=false
-  pointer n: size=160 writesThrough=true captured=true passedTo=nish.isNode#1 nish.holds#1
+  calls: nish.Input.mark nish.isNode
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Input.mark#0
+  pointer n: size=160 writesThrough=true captured=true passedTo=nish.isNode#1 nish.Input.mark#2
   stackSites=0 stackLocals=0
   local -5:11 routing: Routing (const)
   local -4:11 before: UiNode | null (const)
   callee -3:9 isNode -> @nish.isNode
-  local +1:9 left: UiNode | null (let)
-  local +3:13 states: NodeStates | null (const)
-  callee +3:22 statesOf -> @nish.statesOf
-  callee +4:31 holds -> @nish.holds
-  callee +5:9 Signal<boolean>.set -> @nish.Signal$bool.set
-  local +9:9 at: UiNode | null (let)
-  local +11:13 states: NodeStates | null (const)
-  callee +11:22 statesOf -> @nish.statesOf
-  callee +13:9 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +1:5 Input.mark -> @nish.Input.mark
+function Input.mark(this: Input, before: UiNode | null, n: UiNode | null, isPress: boolean): void -> @nish.Input.mark [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Rt.begin
+  escaping: before n
+  calls: nish.Rt.begin nish.Rt.end nish.Signal$bool.set nish.holds nish.statesOf
+  pointer this: size=40 writesThrough=false captured=false
+  pointer before: size=160 writesThrough=true captured=true
+  pointer n: size=160 writesThrough=true captured=true passedTo=nish.holds#1
+  stackSites=0 stackLocals=0
+  local +0:11 rt: Rt (const)
+  callee +1:5 Rt.begin -> @nish.Rt.begin
+  local +2:9 left: UiNode | null (let)
+  local +4:13 states: NodeStates | null (const)
+  callee +4:22 statesOf -> @nish.statesOf
+  callee +5:31 holds -> @nish.holds
+  local +6:15 was: Signal<boolean> (const)
+  callee +7:9 Signal<boolean>.set -> @nish.Signal$bool.set
+  local +11:9 at: UiNode | null (let)
+  local +13:13 states: NodeStates | null (const)
+  callee +13:22 statesOf -> @nish.statesOf
+  local +15:15 now: Signal<boolean> (const)
+  callee +16:9 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +20:5 Rt.end -> @nish.Rt.end
 module std/ui/dirty.ts [package nish]
 import Layout from "./layout" -> struct Layout
 import UiNode from "./node" -> struct UiNode
@@ -5676,10 +6549,10 @@ function Dirty.paint(this: Dirty, n: UiNode): boolean -> @nish.Dirty.paint [expo
 function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: $ref.6.fr1.$Dirty.void.26
-  pointer this: size=80 writesThrough=true captured=false passedTo=$ref.6.fr1.$Dirty.void.26#1
+  calls: $ref.6.fr1.$Dirty.void.36
+  pointer this: size=80 writesThrough=true captured=false passedTo=$ref.6.fr1.$Dirty.void.36#1
   stackSites=0 stackLocals=0
-  callee +1:7 $ref.6.fr1.$Dirty.void.26 -> @$ref.6.fr1.$Dirty.void.26
+  callee +1:7 $ref.6.fr1.$Dirty.void.36 -> @$ref.6.fr1.$Dirty.void.36
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5725,7 +6598,7 @@ function Dirty.repaint(this: Dirty): void -> @nish.Dirty.repaint [exported metho
   callee -3:5 empty -> @nish.empty
   local -2:16 n: UiNode (const)
   callee +4:5 empty -> @nish.empty
-function $ref.6.fr1.$Dirty.void.26($t: i32, $a0: Dirty): void -> @$ref.6.fr1.$Dirty.void.26
+function $ref.6.fr1.$Dirty.void.36($t: i32, $a0: Dirty): void -> @$ref.6.fr1.$Dirty.void.36
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.headless
   pointer $a0: size=80 writesThrough=false captured=false passedTo=nish.headless#0
@@ -6500,12 +7373,12 @@ function Layout.ask(this: Layout, n: UiNode, room: f64): void -> @nish.Layout.as
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: room
-  calls: $ref.7.fr3.$UiNode.f64.$Measured.void.27 nish.measured
+  calls: $ref.7.fr3.$UiNode.f64.$Measured.void.37 nish.measured
   pointer this: size=160 writesThrough=false captured=false
-  pointer n: size=160 writesThrough=false captured=false passedTo=$ref.7.fr3.$UiNode.f64.$Measured.void.27#1
+  pointer n: size=160 writesThrough=false captured=false passedTo=$ref.7.fr3.$UiNode.f64.$Measured.void.37#1
   stackSites=0 stackLocals=0
   local -2:11 out: Measured (const)
-  callee -1:5 $ref.7.fr3.$UiNode.f64.$Measured.void.27 -> @$ref.7.fr3.$UiNode.f64.$Measured.void.27
+  callee -1:5 $ref.7.fr3.$UiNode.f64.$Measured.void.37 -> @$ref.7.fr3.$UiNode.f64.$Measured.void.37
   callee +0:13 measured -> @nish.measured
   callee +1:13 measured -> @nish.measured
   callee +2:20 measured -> @nish.measured
@@ -7466,7 +8339,7 @@ function Layout.snapped(this: Layout, v: f64): f64 -> @nish.Layout.snapped [expo
   calls: nish_floor
   pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.7.fr3.$UiNode.f64.$Measured.void.27($t: i32, $a0: UiNode, $a1: f64, $a2: Measured): void -> @$ref.7.fr3.$UiNode.f64.$Measured.void.27
+function $ref.7.fr3.$UiNode.f64.$Measured.void.37($t: i32, $a0: UiNode, $a1: f64, $a2: Measured): void -> @$ref.7.fr3.$UiNode.f64.$Measured.void.37
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.measureKind
   escaping: $a1
@@ -7673,6 +8546,7 @@ struct UiNode (class) size=160 align=8 exported
   method opacity -> @nish.UiNode.opacity
   method fit -> @nish.UiNode.fit
   method imageBox -> @nish.UiNode.imageBox
+  method inset -> @nish.UiNode.inset
   method checked -> @nish.UiNode.checked
   method pressed -> @nish.UiNode.pressed
   method text -> @nish.UiNode.text
@@ -8590,62 +9464,54 @@ function UiNode.fit(this: UiNode, v: Fit): UiNode -> @nish.UiNode.fit [exported 
 function UiNode.imageBox(this: UiNode, out: Shape): Shape -> @nish.UiNode.imageBox [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=64
   sharedWrite: via nish.Shape.place
-  calls: nish.Layout.length nish.Shape.place nish.UiNode.h nish.UiNode.w nish.UiNode.x nish.UiNode.y nish.orNone nish.slot
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.UiNode.w#0 nish.UiNode.h#0 nish.UiNode.x#0 nish.UiNode.y#0
+  calls: nish.Shape.place nish.UiNode.h nish.UiNode.inset nish.UiNode.w nish.UiNode.x nish.UiNode.y nish.orNone
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.UiNode.inset#0 nish.UiNode.inset#0 nish.UiNode.inset#0 nish.UiNode.inset#0 nish.UiNode.w#0 nish.UiNode.h#0 nish.UiNode.x#0 nish.UiNode.y#0
   pointer out: size=64 writesThrough=true captured=true passedTo=nish.Shape.place#0 nish.Shape.place#0 nish.Shape.place#0
   stackSites=0 stackLocals=0
   local +0:11 picture: Picture | null (const)
-  local +0:22 id: i32 (const)
-  local +1:11 layout: Layout (const)
-  callee +3:14 Shape.place -> @nish.Shape.place
-  local +5:11 left: f64 (const)
-  callee +5:18 orNone -> @nish.orNone
-  callee +5:25 Layout.length -> @nish.Layout.length
-  callee +5:43 slot -> @nish.slot
-  callee +5:63 orNone -> @nish.orNone
-  callee +5:70 Layout.length -> @nish.Layout.length
-  callee +5:88 slot -> @nish.slot
-  local +6:11 top: f64 (const)
-  callee +6:17 orNone -> @nish.orNone
-  callee +6:24 Layout.length -> @nish.Layout.length
-  callee +6:42 slot -> @nish.slot
-  callee +6:62 orNone -> @nish.orNone
-  callee +6:69 Layout.length -> @nish.Layout.length
-  callee +6:87 slot -> @nish.slot
-  local +7:11 right: f64 (const)
-  callee +7:19 orNone -> @nish.orNone
-  callee +7:26 Layout.length -> @nish.Layout.length
-  callee +7:44 slot -> @nish.slot
-  callee +7:64 orNone -> @nish.orNone
-  callee +7:71 Layout.length -> @nish.Layout.length
-  callee +7:89 slot -> @nish.slot
-  local +8:11 bottom: f64 (const)
-  callee +8:20 orNone -> @nish.orNone
-  callee +8:27 Layout.length -> @nish.Layout.length
-  callee +8:45 slot -> @nish.slot
-  callee +8:65 orNone -> @nish.orNone
-  callee +8:72 Layout.length -> @nish.Layout.length
-  callee +8:90 slot -> @nish.slot
-  local +9:11 w: f64 (const)
+  callee +2:14 Shape.place -> @nish.Shape.place
+  local +4:11 left: f64 (const)
+  callee +4:18 UiNode.inset -> @nish.UiNode.inset
+  local +5:11 top: f64 (const)
+  callee +5:17 UiNode.inset -> @nish.UiNode.inset
+  local +6:11 right: f64 (const)
+  callee +6:19 UiNode.inset -> @nish.UiNode.inset
+  local +7:11 bottom: f64 (const)
+  callee +7:20 UiNode.inset -> @nish.UiNode.inset
+  local +8:11 w: f64 (const)
+  callee +8:15 orNone -> @nish.orNone
+  callee +8:22 UiNode.w -> @nish.UiNode.w
+  local +9:11 h: f64 (const)
   callee +9:15 orNone -> @nish.orNone
-  callee +9:22 UiNode.w -> @nish.UiNode.w
-  local +10:11 h: f64 (const)
-  callee +10:15 orNone -> @nish.orNone
-  callee +10:22 UiNode.h -> @nish.UiNode.h
-  local +11:11 x: f64 (const)
-  callee +11:15 UiNode.x -> @nish.UiNode.x
-  local +12:11 y: f64 (const)
-  callee +12:15 UiNode.y -> @nish.UiNode.y
-  local +13:11 wide: f64 (const)
-  local +14:11 high: f64 (const)
-  callee +16:14 Shape.place -> @nish.Shape.place
-  local +18:11 byWidth: f64 (const)
-  local +19:11 byHeight: f64 (const)
-  local +20:11 isByWidth: boolean (const)
-  local +21:11 ratio: f64 (const)
-  local +22:11 imageW: f64 (const)
-  local +23:11 imageH: f64 (const)
-  callee +24:12 Shape.place -> @nish.Shape.place
+  callee +9:22 UiNode.h -> @nish.UiNode.h
+  local +10:11 x: f64 (const)
+  callee +10:15 UiNode.x -> @nish.UiNode.x
+  local +11:11 y: f64 (const)
+  callee +11:15 UiNode.y -> @nish.UiNode.y
+  local +12:11 wide: f64 (const)
+  local +13:11 high: f64 (const)
+  callee +15:14 Shape.place -> @nish.Shape.place
+  local +17:11 byWidth: f64 (const)
+  local +18:11 byHeight: f64 (const)
+  local +19:11 isByWidth: boolean (const)
+  local +20:11 ratio: f64 (const)
+  local +21:11 imageW: f64 (const)
+  local +22:11 imageH: f64 (const)
+  callee +23:12 Shape.place -> @nish.Shape.place
+function UiNode.inset(this: UiNode, side: i32): f64 -> @nish.UiNode.inset [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: side
+  calls: nish.Layout.length nish.orNone nish.slot
+  pointer this: size=160 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 id: i32 (const)
+  local +1:11 layout: Layout (const)
+  callee +2:12 orNone -> @nish.orNone
+  callee +2:19 Layout.length -> @nish.Layout.length
+  callee +2:37 slot -> @nish.slot
+  callee +2:60 orNone -> @nish.orNone
+  callee +2:67 Layout.length -> @nish.Layout.length
+  callee +2:85 slot -> @nish.slot
 function UiNode.checked(this: UiNode, v: boolean): UiNode -> @nish.UiNode.checked [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=160
   sharedWrite: +0:7
@@ -12337,6 +13203,7 @@ module std/ui/focus.ts [package nish]
 import Signal from "../signals" -> generic class Signal
 import signal from "../signals" -> generic function signal
 import drawnOrder from "./events" -> function @nish.drawnOrder
+import isDrawn from "./events" -> function @nish.isDrawn
 import isNode from "./events" -> function @nish.isNode
 import statesOf from "./events" -> function @nish.statesOf
 import Ui from "./node" -> struct Ui
@@ -12378,12 +13245,6 @@ function rankOf(n: UiNode): i64 -> @nish.rankOf
   stackSites=0 stackLocals=0
   local +0:9 input: NodeInput | null (const)
   local +1:9 tab: i32 (const)
-function isDrawn(n: UiNode): boolean -> @nish.isDrawn
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: n
-  pointer n: size=160 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local +0:7 at: UiNode | null (let)
 function Focus.constructor(this: Focus, ui: Ui): void -> @nish.Focus.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.signal$i32
@@ -12473,39 +13334,40 @@ function Focus.step(this: Focus, isForward: boolean): boolean -> @nish.Focus.ste
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.drawnOrder
   escaping: isForward
-  calls: nish.Focus.moveTo nish.Focus.nearest nish.drawnOrder
+  calls: nish.Focus.moveTo nish.Focus.nearest nish.drawnOrder nish.isDrawn
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.Focus.nearest#0 nish.Focus.nearest#0 nish.Focus.moveTo#0
   stackSites=0 stackLocals=0
   local +0:11 ui: Ui (const)
   local +0:17 order: UiNode[] (const)
-  callee +1:5 drawnOrder -> @nish.drawnOrder
-  local +2:11 from: UiNode | null (const)
+  local +1:11 from: UiNode | null (const)
+  callee +2:5 drawnOrder -> @nish.drawnOrder
   local +3:9 to: UiNode | null (let)
   callee +3:14 Focus.nearest -> @nish.Focus.nearest
   callee +5:12 Focus.nearest -> @nish.Focus.nearest
-  callee +10:5 Focus.moveTo -> @nish.Focus.moveTo
+  callee +8:25 isDrawn -> @nish.isDrawn
+  callee +11:5 Focus.moveTo -> @nish.Focus.moveTo
 function Focus.nearest(this: Focus, from: UiNode | null, isForward: boolean): UiNode | null -> @nish.Focus.nearest [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.canFocus nish.isNode nish.rankOf
   pointer this: size=56 writesThrough=false captured=false
   pointer from: size=160 writesThrough=false captured=false passedTo=nish.rankOf#0 nish.isNode#0
   stackSites=0 stackLocals=0
-  local +0:11 here: i64 (const)
-  callee +0:43 rankOf -> @nish.rankOf
-  local +1:9 isPast: boolean (let)
-  local +2:9 best: UiNode | null (let)
-  local +3:9 bestRank: i64 (let)
-  local +4:16 n: UiNode (const)
-  callee +5:11 isNode -> @nish.isNode
-  local +9:13 rank: i64 (const)
-  callee +9:20 rankOf -> @nish.rankOf
-  callee +10:24 canFocus -> @nish.canFocus
-  local +14:15 isAfter: boolean (const)
+  local +0:9 here: i64 (let)
+  callee +0:41 rankOf -> @nish.rankOf
+  local +4:9 isPast: boolean (let)
+  local +5:9 best: UiNode | null (let)
+  local +6:9 bestRank: i64 (let)
+  local +7:16 n: UiNode (const)
+  callee +8:11 isNode -> @nish.isNode
+  local +12:13 rank: i64 (const)
+  callee +12:20 rankOf -> @nish.rankOf
+  callee +13:24 canFocus -> @nish.canFocus
+  local +17:15 isAfter: boolean (const)
 function Focus.moveTo(this: Focus, n: UiNode | null): void -> @nish.Focus.moveTo [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
-  calls: nish.Focus.place nish.Signal$bool.set nish.Signal$i32.set nish.Ui.column nish.Ui.row nish.UiNode.absolute nish.UiNode.border nish.UiNode.child nish.UiNode.color nish.UiNode.pointerEvents nish.isNode nish.statesOf
+  calls: nish.Focus.place nish.Rt.begin nish.Rt.end nish.Signal$bool.set nish.Signal$i32.set nish.Ui.column nish.Ui.row nish.UiNode.absolute nish.UiNode.border nish.UiNode.child nish.UiNode.color nish.UiNode.pointerEvents nish.isNode nish.statesOf
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.Focus.place#0
   pointer n: size=160 writesThrough=true captured=true passedTo=nish.isNode#1 nish.statesOf#0
   stackSites=0 stackLocals=0
@@ -12522,14 +13384,18 @@ function Focus.moveTo(this: Focus, n: UiNode | null): void -> @nish.Focus.moveTo
   callee +4:7 UiNode.pointerEvents -> @nish.UiNode.pointerEvents
   callee +4:7 Ui.column -> @nish.Ui.column
   callee +6:5 Focus.place -> @nish.Focus.place
-  callee +7:5 Signal<i32>.set -> @nish.Signal$i32.set
-  local +8:11 left: NodeStates | null (const)
-  callee +8:18 statesOf -> @nish.statesOf
-  callee +10:7 Signal<boolean>.set -> @nish.Signal$bool.set
-  local +12:11 states: NodeStates | null (const)
-  callee +12:20 statesOf -> @nish.statesOf
-  callee +14:7 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +8:5 Rt.begin -> @nish.Rt.begin
+  callee +9:5 Signal<i32>.set -> @nish.Signal$i32.set
+  local +10:11 left: NodeStates | null (const)
+  callee +10:18 statesOf -> @nish.statesOf
+  callee +12:7 Signal<boolean>.set -> @nish.Signal$bool.set
+  local +14:11 states: NodeStates | null (const)
+  callee +14:20 statesOf -> @nish.statesOf
+  callee +16:7 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +18:5 Rt.end -> @nish.Rt.end
 import Rt from "nish/signals" -> struct Rt
+import signal from "nish/signals" -> generic function signal
+import Signal from "nish/signals" -> generic class Signal
 import Store from "nish/signals" -> generic class Store
 import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
 import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
@@ -12544,11 +13410,15 @@ import MOD_SHIFT from "nish/term" -> const MOD_SHIFT
 import Suite from "nish/testing" -> struct Suite
 import Input from "nish/ui/events" -> struct Input
 import UiEvent from "nish/ui/events" -> struct UiEvent
+import Focus from "nish/ui/focus" -> struct Focus
 import makeUi from "nish/ui/node" -> function @nish.makeUi
 import Ui from "nish/ui/node" -> struct Ui
 import UiNode from "nish/ui/node" -> struct UiNode
 const SUITE: Suite | null[] = new Array<Suite | null>(1)
 const STORE: Store<Seen> | null[] = new Array<Store<Seen> | null>(1)
+const GUARDS: Store<Guard> | null[] = new Array<Store<Guard> | null>(1)
+const PANEL: UiNode | null[] = new Array<UiNode | null>(1)
+const FLIPS: Store<Flip> | null[] = new Array<Store<Flip> | null>(1)
 struct Seen (class) size=24 align=8
   field name: string index=0 offset=0 readonly
   field log: string[] index=1 offset=8 readonly
@@ -12568,9 +13438,18 @@ struct World (class) size=64 align=8
   method box -> @World.box
   method at -> @World.at
   method tabs -> @World.tabs
+  method keys -> @World.keys
   method flush -> @World.flush
   method ring -> @World.ring
   method frame -> @World.frame
+struct Guard (class) size=24 align=8
+  field focus: Focus index=0 offset=0 readonly
+  field from: UiNode index=1 offset=8 readonly
+  field to: UiNode index=2 offset=16 readonly
+  constructor -> @Guard.constructor
+struct Flip (class) size=8 align=8
+  field on: Signal<boolean> index=0 offset=0 readonly
+  constructor -> @Flip.constructor
 function expect(name: string, ok: boolean): void -> @expect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.ok
@@ -12676,6 +13555,17 @@ function World.tabs(this: World, count: i32, modifiers: i32): string -> @World.t
   local +1:14 i: i32 (let)
   callee +2:7 Input.key -> @nish.Input.key
   callee +3:17 World.at -> @World.at
+function World.keys(this: World, count: i32): void -> @World.keys [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Input.key
+  calls: World.frame nish.Input.key
+  pointer this: size=64 writesThrough=false captured=false passedTo=World.frame#0
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
+  callee +1:7 Input.key -> @nish.Input.key
+  callee +2:7 World.frame -> @World.frame
+  callee +3:7 Input.key -> @nish.Input.key
+  callee +4:7 Input.key -> @nish.Input.key
 function World.flush(this: World): string -> @World.flush [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -12785,19 +13675,22 @@ function checkIndex(): void -> @checkIndex
   callee +12:52 Focus.focus -> @nish.Focus.focus
   callee +12:80 World.at -> @World.at
   callee +13:3 same -> @same
-  callee +13:35 World.tabs -> @World.tabs
-  callee +14:3 UiNode.opacity -> @nish.UiNode.opacity
-  callee +15:3 expect -> @expect
-  callee +15:47 Focus.focus -> @nish.Focus.focus
-  callee +16:3 expect -> @expect
-  callee +16:46 Focus.focus -> @nish.Focus.focus
+  callee +13:54 World.tabs -> @World.tabs
+  callee +14:3 Focus.focus -> @nish.Focus.focus
+  callee +15:3 same -> @same
+  callee +15:20 World.tabs -> @World.tabs
+  callee +16:3 UiNode.opacity -> @nish.UiNode.opacity
   callee +17:3 expect -> @expect
-  callee +17:38 Focus.focus -> @nish.Focus.focus
-  callee +17:56 World.box -> @World.box
-  callee +17:56 new World -> @World.constructor
-  callee +18:3 Focus.blur -> @nish.Focus.blur
-  callee +19:3 same -> @same
-  callee +19:43 World.tabs -> @World.tabs
+  callee +17:47 Focus.focus -> @nish.Focus.focus
+  callee +18:3 expect -> @expect
+  callee +18:46 Focus.focus -> @nish.Focus.focus
+  callee +19:3 expect -> @expect
+  callee +19:38 Focus.focus -> @nish.Focus.focus
+  callee +19:56 World.box -> @World.box
+  callee +19:56 new World -> @World.constructor
+  callee +20:3 Focus.blur -> @nish.Focus.blur
+  callee +21:3 same -> @same
+  callee +21:43 World.tabs -> @World.tabs
 function checkKeys(): void -> @checkKeys
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via World.constructor
@@ -12839,6 +13732,213 @@ function checkKeys(): void -> @checkKeys
   callee +19:3 same -> @same
   callee +19:42 World.flush -> @World.flush
   callee +19:55 World.at -> @World.at
+function Guard.constructor(this: Guard, focus: Focus, from: UiNode, to: UiNode): void -> @Guard.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: focus from to
+  pointer this: size=24 writesThrough=true captured=false
+  pointer focus: size=56 writesThrough=true captured=true
+  pointer from: size=160 writesThrough=true captured=true
+  pointer to: size=160 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function guard(c: Guard): void -> @guard
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Signal$i32.get
+  calls: nish.Focus.focus nish.Signal$i32.get
+  pointer c: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:7 Signal<i32>.get -> @nish.Signal$i32.get
+  callee +1:5 Focus.focus -> @nish.Focus.focus
+function jump(c: Guard): void -> @jump
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Focus.focus
+  calls: nish.Focus.focus
+  pointer c: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 Focus.focus -> @nish.Focus.focus
+function updateGuards(_rt: Rt, n: i32): boolean -> @updateGuards
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Guard.update
+  escaping: n
+  calls: nish.Store$$Guard.update
+  pointer _rt: size=288 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:52 Store<Guard>.update -> @nish.Store$$Guard.update
+function checkMoved(): void -> @checkMoved
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Guard.constructor World.at World.box World.constructor World.flush World.frame World.tabs nish.Focus.focus nish.Input.key nish.Rt.addStore nish.Signal$bool.peek nish.Store$$Guard.constructor nish.Store$$Guard.effect nish.Store$$Guard.handler nish.UiNode.child nish.UiNode.onKey nish.UiNode.states nish_alloc_struct nish_str_concat same
+  stackSites=1 stackLocals=1
+  local -3:9 w: World (const)
+  callee -3:13 new World -> @World.constructor
+  local -2:9 input: Input (const)
+  local -2:18 root: UiNode (const)
+  local -2:24 rt: Rt (const)
+  local -1:9 guards: Store<Guard> (const)
+  callee -1:18 new Store<Guard> -> @nish.Store$$Guard.constructor
+  callee -1:39 Rt.addStore -> @nish.Rt.addStore
+  local +1:9 a: UiNode (const)
+  callee +1:13 World.box -> @World.box
+  local +2:9 b: UiNode (const)
+  callee +2:13 World.box -> @World.box
+  local +3:9 c: UiNode (const)
+  callee +3:13 World.box -> @World.box
+  callee +4:3 UiNode.child -> @nish.UiNode.child
+  callee +4:3 UiNode.child -> @nish.UiNode.child
+  callee +4:3 UiNode.child -> @nish.UiNode.child
+  callee +5:3 UiNode.onKey -> @nish.UiNode.onKey
+  callee +5:11 Store<Guard>.handler -> @nish.Store$$Guard.handler
+  callee +5:26 new Guard -> @Guard.constructor
+  callee +6:3 World.frame -> @World.frame
+  callee +7:3 World.tabs -> @World.tabs
+  callee +8:3 Input.key -> @nish.Input.key
+  callee +9:3 same -> @same
+  callee +9:70 World.flush -> @World.flush
+  callee +9:83 World.at -> @World.at
+  callee +10:3 Focus.focus -> @nish.Focus.focus
+  callee +11:3 same -> @same
+  callee +11:41 World.tabs -> @World.tabs
+  callee +12:3 Focus.focus -> @nish.Focus.focus
+  callee +13:3 Input.key -> @nish.Input.key
+  callee +14:3 same -> @same
+  callee +14:35 World.at -> @World.at
+  local +16:9 first: NodeStates (const)
+  callee +16:17 UiNode.states -> @nish.UiNode.states
+  local +17:9 second: NodeStates (const)
+  callee +17:18 UiNode.states -> @nish.UiNode.states
+  callee +18:3 Store<Guard>.effect -> @nish.Store$$Guard.effect
+  callee +18:17 new Guard -> @Guard.constructor
+  callee +19:3 Focus.focus -> @nish.Focus.focus
+  callee +20:3 same -> @same
+  callee +22:8 World.at -> @World.at
+  callee +22:18 Signal<boolean>.peek -> @nish.Signal$bool.peek
+  callee +22:42 Signal<boolean>.peek -> @nish.Signal$bool.peek
+function hideIt(_: Seen): void -> @hideIt
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.UiNode.opacity
+  calls: nish.UiNode.opacity
+  pointer _: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 panel: UiNode | null (const)
+  callee +1:23 UiNode.opacity -> @nish.UiNode.opacity
+function checkHidden(): void -> @checkHidden
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Seen.constructor World.at World.box World.constructor World.flush World.frame World.tabs expect nish.Focus.focus nish.Focus.next nish.Focus.previous nish.Input.key nish.Store$$Seen.handler nish.Ui.row nish.UiNode.child nish.UiNode.onKey nish.UiNode.opacity nish_alloc_struct nish_str_concat nish_str_eq nish_str_from_f64 same
+  stackSites=2 stackLocals=2
+  local -24:9 w: World (const)
+  callee -24:13 new World -> @World.constructor
+  local -23:9 input: Input (const)
+  local -23:18 root: UiNode (const)
+  local -23:24 store: Store<Seen> (const)
+  local -23:31 ui: Ui (const)
+  local -22:9 b: UiNode (const)
+  callee -22:13 UiNode.onKey -> @nish.UiNode.onKey
+  callee -22:13 World.box -> @World.box
+  callee -22:37 Store<Seen>.handler -> @nish.Store$$Seen.handler
+  callee -22:51 new Seen -> @Seen.constructor
+  local -21:9 panel: UiNode (const)
+  callee -21:17 UiNode.child -> @nish.UiNode.child
+  callee -21:17 Ui.row -> @nish.Ui.row
+  callee -20:3 UiNode.child -> @nish.UiNode.child
+  callee -20:3 UiNode.child -> @nish.UiNode.child
+  callee -20:3 UiNode.child -> @nish.UiNode.child
+  callee -20:14 World.box -> @World.box
+  callee -20:51 World.box -> @World.box
+  callee -19:3 World.frame -> @World.frame
+  callee -18:3 Focus.focus -> @nish.Focus.focus
+  callee -17:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -16:3 Input.key -> @nish.Input.key
+  callee -15:3 Input.key -> @nish.Input.key
+  callee -14:3 same -> @same
+  callee -14:64 World.flush -> @World.flush
+  callee -14:77 World.at -> @World.at
+  callee -13:3 same -> @same
+  callee -13:38 World.tabs -> @World.tabs
+  callee -12:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -11:3 Focus.focus -> @nish.Focus.focus
+  callee -10:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -9:3 same -> @same
+  callee -9:20 World.tabs -> @World.tabs
+  callee -8:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -7:3 Focus.focus -> @nish.Focus.focus
+  callee -6:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -5:3 Input.key -> @nish.Input.key
+  callee -4:3 same -> @same
+  callee -4:45 World.at -> @World.at
+  callee -3:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee -2:3 Focus.focus -> @nish.Focus.focus
+  callee -1:3 World.flush -> @World.flush
+  callee +1:3 UiNode.onKey -> @nish.UiNode.onKey
+  callee +1:11 Store<Seen>.handler -> @nish.Store$$Seen.handler
+  callee +1:25 new Seen -> @Seen.constructor
+  callee +2:3 Input.key -> @nish.Input.key
+  callee +3:3 same -> @same
+  callee +3:64 World.flush -> @World.flush
+  local +5:9 lone: World (const)
+  callee +5:16 new World -> @World.constructor
+  local +6:9 only: UiNode (const)
+  callee +6:16 World.box -> @World.box
+  callee +7:3 UiNode.child -> @nish.UiNode.child
+  callee +8:3 World.frame -> @World.frame
+  callee +9:3 Focus.focus -> @nish.Focus.focus
+  callee +10:3 expect -> @expect
+  callee +10:43 Focus.next -> @nish.Focus.next
+  callee +10:70 World.at -> @World.at
+  callee +11:3 UiNode.opacity -> @nish.UiNode.opacity
+  callee +12:3 expect -> @expect
+  callee +12:54 Focus.next -> @nish.Focus.next
+  callee +12:82 Focus.previous -> @nish.Focus.previous
+function Flip.constructor(this: Flip, on: Signal<boolean>): void -> @Flip.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: on
+  pointer this: size=8 writesThrough=true captured=false
+  pointer on: size=8 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function flip(c: Flip): void -> @flip
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Signal$bool.set
+  calls: nish.Signal$bool.peek nish.Signal$bool.set
+  pointer c: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 Signal<boolean>.set -> @nish.Signal$bool.set
+  callee +0:13 Signal<boolean>.peek -> @nish.Signal$bool.peek
+function updateFlips(_rt: Rt, n: i32): boolean -> @updateFlips
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Flip.update
+  escaping: n
+  calls: nish.Store$$Flip.update
+  pointer _rt: size=288 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:51 Store<Flip>.update -> @nish.Store$$Flip.update
+function checkAllocates(): void -> @checkAllocates
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Flip.constructor World.box World.constructor World.frame World.keys expect nish.Rt.addStore nish.Store$$Flip.constructor nish.Store$$Flip.handler nish.UiNode.child nish.UiNode.onClick nish.UiNode.onKey nish.signal$bool nish_alloc_struct nish_arena_used
+  stackSites=1 stackLocals=1
+  local -3:9 w: World (const)
+  callee -3:13 new World -> @World.constructor
+  local -2:9 root: UiNode (const)
+  local -2:17 rt: Rt (const)
+  local -1:9 flips: Store<Flip> (const)
+  callee -1:17 new Store<Flip> -> @nish.Store$$Flip.constructor
+  callee -1:37 Rt.addStore -> @nish.Rt.addStore
+  local +1:9 h: Handler (const)
+  callee +1:13 Store<Flip>.handler -> @nish.Store$$Flip.handler
+  callee +1:27 new Flip -> @Flip.constructor
+  callee +1:36 signal<boolean> -> @nish.signal$bool
+  callee +2:3 UiNode.child -> @nish.UiNode.child
+  callee +2:3 UiNode.child -> @nish.UiNode.child
+  callee +2:14 UiNode.onKey -> @nish.UiNode.onKey
+  callee +2:14 UiNode.onClick -> @nish.UiNode.onClick
+  callee +2:14 World.box -> @World.box
+  callee +2:58 UiNode.onClick -> @nish.UiNode.onClick
+  callee +2:58 World.box -> @World.box
+  callee +3:3 World.frame -> @World.frame
+  callee +4:3 World.keys -> @World.keys
+  local +5:9 before: i64 (const)
+  callee +6:3 World.keys -> @World.keys
+  local +7:9 after: i64 (const)
+  callee +8:3 expect -> @expect
 function checkPointer(): void -> @checkPointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via World.constructor
@@ -12934,13 +14034,16 @@ function checkRing(): void -> @checkRing
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: checkIndex checkKeys checkOrder checkPointer checkRing nish.Suite.constructor nish.Suite.done nish_alloc_struct
+  calls: checkAllocates checkHidden checkIndex checkKeys checkMoved checkOrder checkPointer checkRing nish.Suite.constructor nish.Suite.done nish_alloc_struct
   stackSites=0 stackLocals=0
   local -1:9 t: Suite (const)
   callee -1:13 new Suite -> @nish.Suite.constructor
   callee +1:3 checkOrder -> @checkOrder
   callee +2:3 checkIndex -> @checkIndex
   callee +3:3 checkKeys -> @checkKeys
-  callee +4:3 checkPointer -> @checkPointer
-  callee +5:3 checkRing -> @checkRing
-  callee +6:10 Suite.done -> @nish.Suite.done
+  callee +4:3 checkMoved -> @checkMoved
+  callee +5:3 checkHidden -> @checkHidden
+  callee +6:3 checkAllocates -> @checkAllocates
+  callee +7:3 checkPointer -> @checkPointer
+  callee +8:3 checkRing -> @checkRing
+  callee +9:10 Suite.done -> @nish.Suite.done

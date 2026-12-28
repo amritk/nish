@@ -1,0 +1,45 @@
+PASS  a press and a release on a node click it
+PASS  a node keeps the pointer until the button is up
+PASS  and then no more
+PASS  one that comes back clicks
+PASS  a press beside a node is no click on it
+PASS  the right button does not click
+PASS  while a node holds the pointer it has the other buttons
+PASS  a notch of the wheel is no button
+PASS  what is drawn last is found
+PASS  and what is under it beside it
+PASS  a child is found outside its parent
+PASS  a box has its first pixel
+PASS  and not the one after its last
+PASS  nothing is found beside the tree
+PASS  pointerEvents(false) lets the pointer through
+PASS  to what is in the node too
+PASS  and true takes it again
+PASS  a node with an opacity of 0 is not found
+PASS  a text in a button is found
+PASS  and pressing it presses the button
+PASS  the window clips
+PASS  at a ratio of 2 a box is twice as far
+PASS  and twice as wide
+PASS  and a handler reads the pixels of the layout
+PASS  for the wheel too
+PASS  which goes to what is under the pointer
+PASS  nothing starts hovered or pressed
+PASS  the pointer hovers a node and what it is in
+PASS  a press shows on both
+PASS  hover follows the pointer while a node holds it
+PASS  states that are made late start as the node is
+PASS  a release ends the press
+PASS  a window that gains the focus changes nothing
+PASS  one that loses it ends the press and the hover
+PASS  states answers the same object
+PASS  a label with states leaves the press to its button
+PASS  and the click
+PASS  a scope
+PASS  states live while their scope does
+PASS  and are made again after it
+PASS  an effect sees what the pointer does
+PASS  it never sees the hover on its way from one node to the next
+PASS  nor the press
+PASS  10,000 events allocate nothing
+ui pointer input: 44 passed, 0 failed, 0 skipped

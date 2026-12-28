@@ -1,0 +1,51 @@
+PASS  a tree with nothing to focus keeps no focus
+PASS  Tab goes in tree order and round
+PASS  Shift and Tab goes back
+PASS  Tab with Ctrl moves nothing
+PASS  the release of Tab moves nothing
+PASS  a held Tab goes on
+PASS  Shift and Tab with no focus starts at the end
+PASS  the indices go first, then the tree
+PASS  and back
+PASS  a node Tab skips still takes the focus
+PASS  and Tab goes on from its place in the tree
+PASS  and back
+PASS  one that is not drawn is refused
+PASS  so is one with nothing to press
+PASS  and one of another tree
+PASS  Tab skips one that is not drawn
+PASS  Enter with no focus does nothing
+PASS  a key goes to the node with the focus
+PASS  Enter and Space click it
+PASS  a held Enter clicks once
+PASS  Enter with Ctrl is a key and no click
+PASS  Escape takes the focus away
+PASS  Enter that moves the focus does not click where it went
+PASS  nor does Tab go on from there
+PASS  nor Escape take it away
+PASS  an effect that moves the focus leaves it on one node
+PASS  a node that is not drawn gets no key and no click
+PASS  Tab goes on from its place
+PASS  and back
+PASS  Escape still takes the focus away
+PASS  a key handler that hides the node leaves no click
+PASS  Tab with one node stays on it
+PASS  but reaches none when that is not drawn
+PASS  keys and moves of the focus allocate nothing
+PASS  a press on a child gives the focus to the node around it
+PASS  and its signal says so
+PASS  states made later start as they are
+PASS  the focus is on one node at a time
+PASS  a press on nothing takes the focus away
+PASS  from the signal as well
+PASS  there is no ring before there is a focus
+PASS  the ring is around the node
+PASS  and stays while nothing moves
+PASS  it follows the node in the same frame
+PASS  and Tab
+PASS  to the next node
+PASS  the pointer goes through the ring
+PASS  a node that is not drawn has no ring
+PASS  and has it back
+PASS  no focus, no ring
+ui focus: 50 passed, 0 failed, 0 skipped
