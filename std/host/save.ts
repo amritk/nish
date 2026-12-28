@@ -275,7 +275,7 @@ export const saveOpen = (name: string): boolean => {
  */
 export const saveRead = (): string => {
   const text: string | null = textRead(SAVE_TEXT, readWord(SAVE_CTRL, SAVE_WORD_LENGTH))
-  return text === null ? "" : text
+  return text ?? ""
 }
 
 /**

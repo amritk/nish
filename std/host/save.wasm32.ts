@@ -134,7 +134,7 @@ export const saveRead = (): string => {
     return ""
   }
   const text: string | null = textRead(SAVE_TEXT, readWord(SAVE_CTRL, SAVE_WORD_LENGTH))
-  return text === null ? "" : text
+  return text ?? ""
 }
 
 /**
