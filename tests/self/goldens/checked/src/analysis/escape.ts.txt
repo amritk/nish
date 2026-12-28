@@ -4345,17 +4345,6 @@ const STACK_ARRAY_BYTES: i32 = 4096
 const FLOW_LOCAL: i32 = 0 [exported]
 const FLOW_RETURNED: i32 = 1 [exported]
 const FLOW_LEAKS: i32 = 2 [exported]
-const LOOP_NOTHING: i32 = 0
-const LOOP_STORED: i32 = 1
-const LOOP_CALLEE_STORES: i32 = 2
-const LOOP_OUTER_LOCAL: i32 = 3
-const LOOP_OUTER_PUSH: i32 = 4
-const LOOP_RETURN: i32 = 5
-const LOOP_CONTROL: i32 = 6
-const LOOP_UNSEEN: i32 = 7
-const BLOCK_FIELD: i32 = 8
-const BLOCK_ELEMENT: i32 = 9
-const BLOCK_SPAWN: i32 = 10
 const CALLEE_ESCAPES: i32 = 0
 const CALLEE_GARBAGE: i32 = 1
 const NO_ELISION_REASON: string = "`--no-elision` takes no automatic scope"
@@ -5568,7 +5557,7 @@ function PassWalk.isPassListing(this: PassWalk, receiver: Node): boolean -> @Pas
   callee +16:16 PassWalk.isPassListing -> @PassWalk.isPassListing
   local +19:11 local: Local | null (const)
   callee +20:30 holdsLocal -> @holdsLocal
-function PassWalk.refuse(this: PassWalk, why: i32, at: Node | null, name: string): void -> @PassWalk.refuse [method]
+function PassWalk.refuse(this: PassWalk, why: ScopeBar, at: Node | null, name: string): void -> @PassWalk.refuse [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at name why
@@ -6027,7 +6016,7 @@ function arenaBlockMessage(unit: AnalysisUnit, scope: LoopScope, using: Node): s
   callee +1:51 SourceFile.lineOf -> @SourceFile.lineOf
   callee +1:81 SourceFile.columnOf -> @SourceFile.columnOf
   local +2:9 at: Node | null (const)
-  local +3:9 why: i32 (const)
+  local +3:9 why: ScopeBar (const)
   local +7:9 value: string (const)
   callee +7:47 sourceText -> @sourceText
   callee +7:82 sourceText -> @sourceText
@@ -6155,7 +6144,7 @@ function passReason(unit: AnalysisUnit, loop: LoopScope): string -> @passReason
   local +0:9 at: Node | null (const)
   local +1:9 line: string (const)
   callee +1:38 SourceFile.lineOf -> @SourceFile.lineOf
-  local +2:9 why: i32 (const)
+  local +2:9 why: ScopeBar (const)
 function diesWithPass(f: FunctionFacts, g: FunctionFacts, call: Node): boolean -> @diesWithPass
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer f: size=520 writesThrough=false captured=false

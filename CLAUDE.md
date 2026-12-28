@@ -54,6 +54,10 @@ and say so in the PR body.
 and the link check fails when a renamed heading breaks an anchor in a file you
 never opened; `npm run lint` passes both.
 
+**A new `std/*.ts` module is compiled in both number modes before it is
+pushed**: `build/nish std/<module>.ts --number-mode f64 -o build/f64/` exits 0,
+and so does the same command with `i32`.
+
 **A wrap is spelled, never cast.** Nish code here (`std/`, `src/`,
 `examples/`) never makes `i32` or `i64` arithmetic wrap by casting it through
 `u32` or `u64` (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an
@@ -99,6 +103,9 @@ code, an install step, a diagnostic a guide page shows — updates its
 `docs/guide/` page in the same PR (a new topic gets a page and a route in
 `scalar.config.json`). Internal changes do not. Page rules:
 [`docs/README.md`](docs/README.md#writing-a-guide-page).
+Any change under `docs/guide/` runs `node tests/run.js guide` and
+`npm run lint` before it is pushed: they hold the length limits of paragraphs
+(120 words) and list items (100).
 
 **A condition in a guide is tried before it is written.** A `docs/guide/` page
 or a public doc comment that says when something holds ("only when", "does
@@ -144,6 +151,8 @@ conflict-resolved by hand.** Read the diff.
 | `nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`, `runtime/page*.mjs`, or a `std/` module `examples/break-web/game.ts` reaches through its imports (a doc comment counts: the manifest hashes the file), or a merge of `main` that touches one | `node examples/break-web/build.mjs`, for `docs/site/break/`; its `--check` before pushing any `std/` or `runtime/` change | `--check` fails |
 | codegen that `docs/IR_COOKBOOK.md` shows | `NISH=build/nish bash docs/cookbook/regen.sh`; its `--check` before pushing a `src/` change | CI's `examples` job is red with every example passing |
 | `runtime/nish.h`, `runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`, `runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`, `scripts/build.sh` or a demo's sources | `node examples/gfx/demos/build.mjs`, for `demos/manifest.json` (`--check` exits 0) | the `gfx-demos` section of a `test` shard is red (`node tests/run.js gfx-demos`) |
+
+A plan stage's `Owns` names the files that pin what it changes: `tests/cases/ui_app_events/**` for a `std/gfx` layout, `tests/wordings/unreachable.txt` and `tests/section-reads.json` for a retired diagnostic.
 
 **Merge `main` on a conflict, and otherwise only when both of these hold**, just
 before merging the PR:

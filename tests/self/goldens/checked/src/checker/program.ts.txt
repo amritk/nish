@@ -4318,12 +4318,6 @@ const PAR_SPAWN: i32 = 4 [exported]
 const PAR_TASK: i32 = 5 [exported]
 const PAR_MAP_NEW: i32 = 6 [exported]
 const PAR_FROM: i32 = 7 [exported]
-const MAP_NONE: i32 = 0 [exported]
-const MAP_HASH_KEY: i32 = 1 [exported]
-const MAP_SAME_KEY: i32 = 2 [exported]
-const MAP_RESERVE: i32 = 3 [exported]
-const MAP_GET_OR_INSERT: i32 = 4 [exported]
-const MAP_STORED_KEY: i32 = 5 [exported]
 const JSON_NONE: i32 = 0 [exported]
 const JSON_DECODE: i32 = 1 [exported]
 const JSON_ENCODE: i32 = 2 [exported]
@@ -4504,7 +4498,7 @@ struct Instantiation (class) size=240 align=8 exported
   field functionArgs: FunctionSig[] index=19 offset=152
   field functionBindings: FunctionBindings index=20 offset=160
   field parallel: i32 index=21 offset=168
-  field mapIntrinsic: i32 index=22 offset=172
+  field mapIntrinsic: MapCall index=22 offset=172
   field jsonRoute: i32 index=23 offset=176
   field channelSenders: string[] index=24 offset=184
   field refSlots: i32[] index=25 offset=192
