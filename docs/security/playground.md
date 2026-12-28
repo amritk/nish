@@ -102,7 +102,7 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 | A text longer than 256 Ki characters, over all its files, is not checked | the length test in `answer` (`worker/check.mjs`) | `${name}: the live check: a program over 256 Ki characters, counted over its files, is not checked` (`no-cap`, `cap-main-only`) |
 | Typing starts nothing until it has stopped for 300 ms | `schedule` (`worker/check.mjs`) | `${name}: the live check: nothing starts before the first edit's 300 ms are over, and typing on starts them again` (`no-clear-pause`) |
 | A text that keeps the compiler busy does not keep a worker busy: past 2 s the page ends it, and the next text gets a new one | the `limit` timer in `listen`, which calls `end` (`worker/check.mjs`) | `${name}: the live check: a check that computes for 2 s is ended with its worker, and the next starts a new one` and `${name}: the live check: a worker that never yields is ended, and a new one answers the newest text` (`no-end`) |
-| Texts sent faster than they are checked do not pile up: only the newest waits, and only its answer is sent and shown | `drain`'s one `waiting` text, and `answered`'s id test (`worker/check.mjs`) | `${name}: the live check: ten texts sent quickly get the last one's answer only` (`no-yield`); `${name}: the live check: an answer about an older text is not shown` (`answer-any`) |
+| Texts sent faster than they are checked do not pile up: only the newest waits, and only its diagnostics are sent and shown | `drain`'s one `waiting` text, and `answered`'s id test (`worker/check.mjs`) | `${name}: the live check: ten texts sent quickly get the last one's answer only` (`no-yield`); `${name}: the live check: an answer about an older text is not shown` (`answer-any`) |
 
 `${name}` is `playground`. The share link's round trip is pinned by
 `${name}: a share link carries a source with non-ASCII text back exactly` and
@@ -125,8 +125,12 @@ cited as a guard: `atob` refuses the same text without it.
 - `${name}: a share link whose bytes are not UTF-8 is refused`
 - `${name}: Share writes no link for a source past either cap`
 - `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`
-- `${name}: the live check: …`, the rows above that cite them and the rest of
-  `checkNames` in `tests/playground/check.mjs`
+- `${name}: the live check: a program over 256 Ki characters, counted over its files, is not checked`
+- `${name}: the live check: nothing starts before the first edit's 300 ms are over, and typing on starts them again`
+- `${name}: the live check: a check that computes for 2 s is ended with its worker, and the next starts a new one`
+- `${name}: the live check: a worker that never yields is ended, and a new one answers the newest text`
+- `${name}: the live check: ten texts sent quickly get the last one's answer only`
+- `${name}: the live check: an answer about an older text is not shown`
 
 The Chromium checks are reported as `${name}: Chromium: ${wanted}`, each
 `wanted` a string of `browserChecks` in the `playground` section of

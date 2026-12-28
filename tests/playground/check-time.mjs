@@ -9,7 +9,8 @@
 // are the same check: the gap between their medians is the noise. A round
 // starts one program later than the round before. The time is the worker's own
 // `ms`, from the text it holds to the diagnostics, downloads left out. The
-// first check of the run is reported on its own and is in no median.
+// first check of the run is reported on its own and is in no median. So is what
+// that `ms` leaves out and each new worker pays: compiling `nish.wasm`.
 
 import fs from "node:fs"
 import { createRequire } from "node:module"
@@ -65,7 +66,7 @@ try {
   const url = await server.url
   const page = await browser.newPage()
   await page.goto(url)
-  const { first, times } = await page.evaluate(
+  const { first, times, compiles } = await page.evaluate(
     async ([sources, count]) => {
       const worker = new Worker("./check-worker.js", { type: "module" })
       let id = 0
@@ -96,13 +97,24 @@ try {
           }
         }
       }
-      return { first, times }
+      const compiles = []
+      const wasm = new Uint8Array(await (await fetch("./nish.wasm")).arrayBuffer())
+      for (let round = 0; round < count; round += 1) {
+        // An empty custom section named for the round: Chromium compiles bytes it has seen only once.
+        const bytes = new Uint8Array([...wasm, 0, 2, 1, 97 + round])
+        const started = performance.now()
+        await WebAssembly.compile(bytes)
+        compiles.push(performance.now() - started)
+      }
+      return { first, times, compiles }
     },
     [programs, Number(rounds)]
   )
   const cpu = os.cpus()
   console.log(`${cpu[0].model}, ${cpu.length} cores, Node ${process.version}, Chromium ${browser.version()}`)
   console.log(`first check of the worker (${first[0]}): ${first[1].toFixed(0)} ms`)
+  const [low, high] = [Math.min(...compiles), Math.max(...compiles)].map((ms) => ms.toFixed(0))
+  console.log(`compiling nish.wasm: ${median(compiles).toFixed(0)} (${low}–${high}) ms`)
   for (const [name, { a, b }] of Object.entries(times)) {
     const span = `${median(a).toFixed(1)} (${Math.min(...a).toFixed(1)}–${Math.max(...a).toFixed(1)})`
     const band = (100 * Math.abs(median(b) - median(a))) / median(a)

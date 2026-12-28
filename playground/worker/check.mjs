@@ -3,18 +3,23 @@
 // side, which decides when to check and what to show. They are one file
 // because they are one protocol. A check is the build's compile step alone,
 // so it downloads `nish.wasm` (3.9 MB, or 1.2 MB gzipped) and the
-// library modules the program imports, and nothing of the toolchain's 30 MB.
+// library modules a build reads, and nothing of the toolchain's 30 MB.
 //
 // The page sends `{ id, files, flags }` (`flags` as `createChecker` takes them); the worker answers
 //   { type: "working", id }                  the check is computing: its time counts
 //   { type: "loading", id }                  the check waits on a download: its time does not
 //   { type: "checked", id, ms, status, diagnostics }  `ms` leaves the downloads out
+//   { type: "overtaken", id, ms }            a check done after a newer text came: its time and no more
 //   { type: "failed", id, message }          a check that threw, or a program past `TEXT_CAP`
+//
+// Compiling `nish.wasm`, once a worker, counts as part of its download: a
+// machine that takes over the limit for it would otherwise never get a check.
 //
 // A compile in WebAssembly never yields, so texts sent during one queue up.
 // The worker answers only the newest: an older one is dropped unchecked, and
-// an answer that a newer text has overtaken is dropped unsent. For the same
-// reason a worker cannot stop its own check, so the page ends it.
+// one overtaken while it was checked sends its time, which sets the next
+// pause, and no diagnostics. For the same reason a worker cannot stop its own
+// check, so the page ends it.
 
 import { createChecker } from "../pipeline.mjs"
 
@@ -33,32 +38,39 @@ const TEXT_CAP = 256 * 1024
 const startWorker = () => {
   /* global PLAYGROUND_VERSION */
   // The build worker's cache, so the page downloads `nish.wasm` once for both.
-  const CACHE = `nish-playground-${PLAYGROUND_VERSION}`
+  const CACHES = "nish-playground-"
+  const CACHE = `${CACHES}${PLAYGROUND_VERSION}`
 
   /** The newest text not yet checked, or null. */
   let waiting = null
   let busy = false
-  /** The check in hand, and how many downloads it waits on. */
-  let current = 0
-  let loads = 0
-  /** How long this worker has waited on downloads, and when the wait in hand began. */
-  let waited = 0
-  let since = 0
+  /**
+   * The check in hand, null between checks: how many downloads it waits on,
+   * how long it has waited, and when the wait in hand began.
+   *
+   * @type {{ id: number, loads: number, waited: number, since: number } | null}
+   */
+  let current = null
 
-  /** Run `work`, a download, off the check's clock. */
+  /**
+   * Run `work`, a download, off the clock of the check that asked for it. One
+   * failed download ends a check with its others still open, so each is
+   * counted on its own check, and one that outlives its check says nothing.
+   */
   const loading = async (work) => {
-    if (loads === 0) {
-      since = performance.now()
-      self.postMessage({ type: "loading", id: current })
+    const check = current
+    if (check.loads === 0) {
+      check.since = performance.now()
+      self.postMessage({ type: "loading", id: check.id })
     }
-    loads += 1
+    check.loads += 1
     try {
       return await work()
     } finally {
-      loads -= 1
-      if (loads === 0) {
-        waited += performance.now() - since
-        self.postMessage({ type: "working", id: current })
+      check.loads -= 1
+      if (check.loads === 0 && check === current) {
+        check.waited += performance.now() - check.since
+        self.postMessage({ type: "working", id: check.id })
       }
     }
   }
@@ -81,23 +93,47 @@ const startWorker = () => {
     return response
   }
 
-  /** A file of the playground's directory by its relative path, or null when it is not there. */
+  /**
+   * Drop the caches an older build left, as the build worker does: a page
+   * that never runs a program starts only this worker.
+   */
+  const pruneCaches = async () => {
+    for (const name of (await globalThis.caches?.keys()) ?? []) {
+      if (name.startsWith(CACHES) && name !== CACHE) {
+        await caches.delete(name)
+      }
+    }
+  }
+
+  /**
+   * A file of the playground's directory by its relative path, or null when
+   * it is not there. Only a 404 says that: the checker keeps a null for good,
+   * so any other refusal (a 503, a 429) fails this check and is asked again.
+   */
   const asset = (path) =>
     loading(async () => {
       const response = await cached(new URL(`./${path}`, self.location.href).href)
-      return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
+      if (response.status === 404) {
+        return null
+      }
+      if (!response.ok) {
+        throw new Error(`${path}: HTTP ${response.status}`)
+      }
+      return new Uint8Array(await response.arrayBuffer())
     })
 
   let checker = null
 
   /** The checker, made on the first check. A failed download is not kept: the next check tries again. */
   const ready = () => {
-    checker ??= loading(async () => createChecker({ compiler: await asset("nish.wasm"), asset })).catch(
-      (error) => {
-        checker = null
-        throw error
-      }
-    )
+    checker ??= loading(async () => {
+      // Old caches that cannot be dropped cost space, not the check.
+      await pruneCaches().catch(() => undefined)
+      return createChecker({ compiler: await asset("nish.wasm"), asset })
+    }).catch((error) => {
+      checker = null
+      throw error
+    })
     return checker
   }
 
@@ -110,9 +146,9 @@ const startWorker = () => {
       }
       const check = await ready()
       self.postMessage({ type: "working", id })
-      const started = performance.now() - waited
+      const started = performance.now() - current.waited
       const { status, diagnostics } = await check({ files, flags })
-      return { type: "checked", id, ms: performance.now() - waited - started, status, diagnostics }
+      return { type: "checked", id, ms: performance.now() - current.waited - started, status, diagnostics }
     } catch (error) {
       return { type: "failed", id, message: String(error?.message ?? error) }
     }
@@ -126,11 +162,14 @@ const startWorker = () => {
     while (waiting !== null) {
       const message = waiting
       waiting = null
-      current = message.id
+      current = { id: message.id, loads: 0, waited: 0, since: 0 }
       const answered = await answer(message)
+      current = null
       await delivered()
       if (waiting === null) {
         self.postMessage(answered)
+      } else if (answered.type === "checked") {
+        self.postMessage({ type: "overtaken", id: answered.id, ms: answered.ms })
       }
     }
     busy = false
@@ -253,6 +292,8 @@ export const createLiveCheck = ({
       } else if (data.type === "checked") {
         last = data.ms
         answered(data.id, data.diagnostics)
+      } else if (data.type === "overtaken") {
+        last = data.ms
       } else if (data.type === "failed") {
         answered(data.id, [])
       }
