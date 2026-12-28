@@ -253,7 +253,7 @@ export class SchemaFileLoader {
     for (const part of split(path, "/")) {
       name = part
     }
-    const directory: string = path.slice(0, path.length - name.length)
+    const directory: string = path.substring(0, path.length - name.length)
     const real: string = schemaFileDirectory(directory === "" ? "." : directory)
     if (real === "") {
       return Err(`${path}: its directory cannot be found`)
