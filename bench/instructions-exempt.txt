@@ -41,6 +41,9 @@ std/host/device.ts: the native twin of std/host/device.wasm32.ts, whose calls an
 std/host/device.wasm32.ts: the wasm32 twin of std/host/device.ts, built only for --target wasm32 and driven by runtime/page-device.mjs's navigator, which a native counted run cannot load
 std/host/fetch.ts: the native twin of std/host/fetch.wasm32.ts, whose calls answer FETCH_UNSUPPORTED with no page behind them; a count of it measures no request, and tests/link/std_host_fetch pins its answers
 std/host/fetch.wasm32.ts: the wasm32 twin of std/host/fetch.ts, built only for --target wasm32 and driven by runtime/page-fetch.mjs's fetch, which a native counted run cannot load
+std/host/save-place.ts: a save's name and folders for std/host/save.ts and its wasm32 twin, joined once when a program opens its save and once a write; no counted program keeps a save, and tests/link/std_host_save pins its answers
+std/host/save.ts: keeps a save in the user's data folder, so a run writes under the user's home and its count is the file system's calls, not a loop; tests/host-save/desktop.mjs drives it over folders of its own
+std/host/save.wasm32.ts: the wasm32 twin of std/host/save.ts, built only for --target wasm32 and driven by runtime/page-save.mjs's localStorage, which a native counted run cannot load
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers
 std/host/socket.wasm32.ts: the wasm32 twin of std/host/socket.ts, built only for --target wasm32 and driven by nish/page/socket's WebSocket, which a native counted run cannot load
 std/net/dns-host.windows.ts: the Windows twin of std/net/dns-host.ts, built only for --target x86_64-w64-windows-gnu and reading GetNetworkParams through Win32; no counted program builds for the Windows triple
