@@ -1126,15 +1126,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       macosKeychain: on(["std/credential.ts"]),
       postgres: on(["tests/postgres/live/run.mjs"]),
       gfx: on(["tests/gfx/sprite-pixels.mjs"]),
-      gfxMacos: on(["runtime/gfx/nish-gfx.c"]),
       gfxWindows: on(["runtime/gfx/nish-gfx.c"]),
       windows: on(["tests/link/windows_paths/main.ts"]),
       elision: on(["src/analysis/bounds.ts"]),
       bootstrap: on(["scripts/bootstrap.sh"]),
     })
-    // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+    // std/gfx and nish/page/gfx are the Linux row's own paths too: their
     // sprites example draws there.
-    const gfxOwn = [
+    const gfxOwnFiles = [
       "std/gfx/sprite.ts",
       "std/gfx.ts",
       "std/gfx.wasm32.ts",
@@ -1153,7 +1152,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-fetch.mjs",
       "runtime/page-device.mjs",
       "runtime/page-save.mjs",
-    ].filter((f) => on([f]).lanes.gfx_macos !== true)
+    ]
+    const gfxOwn = gfxOwnFiles.filter((f) => on([f]).lanes.gfx !== true)
     // The Windows row's own paths: the shim's std side, the link and fetch
     // scripts, and the two files its readback runs from.
     const gfxWindowsOwn = [
@@ -1183,10 +1183,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         simdOnly.lanes.windows === false &&
         simdOnly.lanes.gfx_macos === false &&
         simdOnly.lanes.gfx_windows === false &&
-        // cross_macos is a release check with no paths of its own.
-        ciScope.LANES.filter((l) => l.pullRequests === false).every(
-          (l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")
-        ) &&
+        // These two are release checks with no paths of their own.
+        ciScope.LANES.filter((l) => l.pullRequests === false && (l.pullRequestPaths ?? []).length === 0)
+          .map((l) => l.name)
+          .join() === "gfx_macos,cross_macos" &&
         ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp,nish-cmp-elision" &&
         ciScope.NATIVE_ASSET === "x86_64-linux" &&
         ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
@@ -2043,19 +2043,39 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/runtime-checksum.c",
       "runtime/runtime-chacha20.c",
     ]
-    const crossRuns = crossFiles.filter((f) => {
-      const r = on([f])
-      return r.lanes.cross_macos !== false || !r.deferred.includes("cross_macos")
-    })
-    const crossMissed = crossFiles.filter(
-      (f) =>
-        !on([f], { labels: ["ci:full"] }).lanes.cross_macos ||
-        !on([f], { head: "release/next" }).lanes.cross_macos
-    )
+    const runsOnPullRequest = (lane, files) =>
+      files.filter((f) => {
+        const r = on([f])
+        return r.lanes[lane] !== false || !r.deferred.includes(lane)
+      })
+    const missesRelease = (lane, files) =>
+      files.filter(
+        (f) => !on([f], { labels: ["ci:full"] }).lanes[lane] || !on([f], { head: "release/next" }).lanes[lane]
+      )
+    const crossRuns = runsOnPullRequest("cross_macos", crossFiles)
+    const crossMissed = missesRelease("cross_macos", crossFiles)
     check(
       "ci-scope: cross_macos is deferred on a pull request that changes the link, its triple or a CPU kernel, and runs with ci:full and on the Release PR",
       crossRuns.length === 0 && crossMissed.length === 0,
       `run it on a pull request: ${crossRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${crossMissed.join(", ") || "none"}`
+    )
+    // The Metal job is a release check too (the owner's decision on #4214): it
+    // takes over 20 minutes, so a pull request leaves it whatever graphics file
+    // it changes.
+    const metalFiles = [
+      ...gfxOwnFiles,
+      "runtime/gfx/nish-gfx.c",
+      "runtime/page-gpu.mjs",
+      "scripts/build.sh",
+      "scripts/fetch-gfx.sh",
+      "tests/gfx/sprite-pixels.mjs",
+    ]
+    const metalRuns = runsOnPullRequest("gfx_macos", metalFiles)
+    const metalMissed = missesRelease("gfx_macos", metalFiles)
+    check(
+      "ci-scope: gfx_macos is deferred on a pull request that changes any graphics file, and runs with ci:full and on the Release PR",
+      metalRuns.length === 0 && metalMissed.length === 0,
+      `run it on a pull request: ${metalRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${metalMissed.join(", ") || "none"}`
     )
     // WP77 S2: the one job that runs nish/credential's Keychain backend.
     const keychainOwn = [
