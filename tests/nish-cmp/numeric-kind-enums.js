@@ -17,10 +17,9 @@ const temporalPrograms = [
   "tests/link/temporal_global_own_class/main.ts",
 ]
 
-// Their headers lay out a std/net or nish/net/postgres struct that holds one of the enums.
+// Their headers lay out a std/net struct that holds one of the enums.
 const netPrograms = [
   "bench/http1-conn/main.ts",
-  "bench/postgres/main.ts",
   "tests/link/crypto_pki_roots_keychain/main.ts",
   "tests/link/net_buffer_pool_misgiven/main.ts",
   "tests/link/net_buffer_pool_spent/main.ts",
@@ -42,9 +41,11 @@ const netPrograms = [
   "tests/link/net_serve_rss_flat/main.ts",
   "tests/link/net_static_memory_rounds/main.ts",
   "tests/link/net_static_slow_reader/main.ts",
-  "tests/link/std_postgres_async_reconnect/main.ts",
   "tests/link/wp68_hex/main.ts",
 ]
+
+// Their headers also move with the postgres lifecycle, which postgres-lifecycle.js declares.
+const postgresPrograms = ["bench/postgres/main.ts", "tests/link/std_postgres_async_reconnect/main.ts"]
 
 export const declared = [
   ...headers(
@@ -63,7 +64,11 @@ export const declared = [
   ),
   ...headers(
     netPrograms,
-    "the header writes std/net's and nish/net/postgres's state and kind enums as `int32_t` typedefs, and spells the struct fields that hold one with them, where the release wrote `int32_t`"
+    "the header writes std/net's state and kind enums as `int32_t` typedefs, and spells the struct fields that hold one with them, where the release wrote `int32_t`"
+  ),
+  ...headers(
+    postgresPrograms,
+    "the header writes the postgres pool's `PgSlot`, and any std/net kind enum its structs hold, as `int32_t` typedefs; its `PgState`, `PgEvent`, `PgEffect` and `Machine` come from the postgres connection lifecycle, declared in postgres-lifecycle.js"
   ),
   {
     program: "bench/std-net-static.ts",

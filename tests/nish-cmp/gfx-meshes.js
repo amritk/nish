@@ -6,7 +6,7 @@ const renumbered =
   "nish/gfx/mesh now imports nish/gfx/page, which takes a storage number, so the storage globals of the modules after it are renumbered"
 
 const poolsGone =
-  "`gfxMesh` hands the arrays to nish/gfx/page, so the vertex and index pools are gone and the mesh table holds 4096 meshes, not 1536"
+  "`gfxMesh` hands the arrays to nish/gfx/page, so the vertex and index pools are gone and the mesh table is 4096 long, not 1536"
 
 const interfacePools =
   "the program's interface no longer lists nish/gfx/mesh's vertex and index pools, and its mesh table is 4096 long, not 1536"

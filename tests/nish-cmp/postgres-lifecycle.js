@@ -127,6 +127,9 @@ const rows = (programs, file, why) => programs.map((program) => ({ program, file
 const machineTypes =
   "the program's interface and pool type name the `Machine` the pool holds, and the storage globals of the modules after nish/fsm are renumbered"
 
+const machineLayout =
+  "the header lays out the `Machine` and `FsmRule` structs and the `lifecycle` fields that hold one, and writes `PgState`, `PgEvent` and `PgEffect` as `int32_t` typedefs"
+
 export const declared = [
   ...rows(
     calling,
@@ -141,10 +144,15 @@ export const declared = [
   ...["gzip.ll", "main.h", "main.ll", "main.mjs", "postgres-async.ll"].flatMap((file) =>
     rows(["tests/link/std_postgres_async_handshake/main.ts"], file, machineTypes)
   ),
-  ...rows(["tests/link/std_postgres_async_tls_panic/main.ts"], "main.mjs", machineTypes),
+  ...rows(
+    ["tests/link/std_postgres_async_reconnect/main.ts", "tests/link/std_postgres_async_tls_panic/main.ts"],
+    "main.mjs",
+    machineTypes
+  ),
   ...rows(["tests/link/std_postgres_sslmode/main.ts"], "main.h", machineTypes),
-  ...rows(["bench/postgres/main.ts"], "main.h", machineTypes),
-  ...["main.h", "main.mjs"].flatMap((file) =>
-    rows(["tests/link/std_postgres_async_reconnect/main.ts"], file, machineTypes)
+  ...rows(
+    ["bench/postgres/main.ts", "tests/link/std_postgres_async_reconnect/main.ts"],
+    "main.h",
+    machineLayout
   ),
 ]
