@@ -344,8 +344,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the room each load has for its own reason",
     file: "picture.ts",
-    was: "const REASON_BYTES: i32 = 96",
-    to: "const REASON_BYTES: i32 = PICKED ? 0 : 96",
+    was: "textWrite(REASONS, picture * REASON_BYTES, reason)",
+    to: "textWrite(REASONS, PICKED ? 0 : picture * REASON_BYTES, reason)",
     line: "kept: the file could not be read: error 2",
   },
   {
@@ -536,6 +536,10 @@ const signShowChecks = (helpers) => {
     fs.mkdirSync(dir, { recursive: true })
     fs.copyFileSync(path.join(GFX, "picture-sign.ts"), path.join(dir, "main.ts"))
     fs.writeFileSync(path.join(dir, "courtyard-place.ts"), text)
+    fs.copyFileSync(
+      path.join(root, path.dirname(PLACE), "courtyard-images.ts"),
+      path.join(dir, "courtyard-images.ts")
+    )
     const { exe, result } = kit.link(path.join(dir, "main.ts"))
     return exe === null ? result : kit.run(exe)
   }

@@ -28,7 +28,14 @@ export const main = (): i32 => {
   for (const value of COURTYARD_RECORDS) {
     was.push(value)
   }
-  const at: i32 = courtyardSignObject() * COURTYARD_STRIDE + 7
+  const sign: i32 = courtyardSignObject()
+  if (sign < 0 || sign >= 4096) {
+    return 1
+  }
+  const at: i32 = sign * COURTYARD_STRIDE + 7
+  if (at >= COURTYARD_RECORDS.length || at >= was.length) {
+    return 1
+  }
   courtyardSignShow()
   const once: f64 = toF64(COURTYARD_RECORDS[at])
   console.log(`one frame: ${moved(was)} moved by ${once - toF64(was[at])}`)
