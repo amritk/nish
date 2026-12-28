@@ -725,7 +725,8 @@ Under Node, and in the output of `--emit-ts`, the methods are JavaScript's own,
 so a character can answer differently where Node has another Unicode version. A
 compiled program copies bytes that are not UTF-8 unchanged.
 
-The result can be longer or shorter than the text, in bytes and in characters.
+The result can have more characters than the text, never fewer. In bytes it can
+be longer or shorter.
 Text the method would not change is answered as it is, with nothing allocated.
 In an optimized build, calling `toUpperCase` adds about 8 KB of tables and code
 to a program, `toLowerCase` about 12 KB, and both about 16 KB. A program that

@@ -22,7 +22,8 @@
  *
  * **A string that does not change is answered as it is**, with no allocation.
  * Any other is built in one buffer of the text's own length, which grows once
- * if the answer is longer. The characters of ASCII never reach the tables.
+ * if the answer is longer. The characters of ASCII never reach the mapping
+ * tables.
  *
  * **Bytes that are not UTF-8 stay as they are.** Natively a string can hold
  * them (`substring` can cut a character), and each one is copied unchanged.

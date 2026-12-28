@@ -913,6 +913,7 @@ const GRAPH_DIRS = ["std/", "src/", "examples/", "docs/cookbook/", "tests/cases/
  */
 export const IMPLICIT_MODULES = [
   "array",
+  "case",
   "collections",
   "date",
   "failure",

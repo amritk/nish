@@ -7347,7 +7347,6 @@
         "runtime/runtime.c",
         "runtime/shim.mjs",
         "scripts/build.sh",
-        "scripts/gen-case-tables.mjs",
         "std/**"
       ]
     },

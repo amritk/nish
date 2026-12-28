@@ -6,7 +6,7 @@ imports it and subject to the same rules as any other
 ([`docs/LANGUAGE.md`](../docs/reference/language.md) is the style guide).
 The compiler knows about a few of them, and each such row says how: the modules
 a call loads without an import (`collections.ts`, `array.ts`, `sort.ts`,
-`math.ts`), the functions it lowers in place (`map.ts`, `threads.ts`,
+`math.ts`, `case.ts`), the functions it lowers in place (`map.ts`, `threads.ts`,
 `text.ts`'s `indexOfAny`), the sources behind the builtin modules `nish:secret` and
 `nish:region`, and the functions it sends to a runtime kernel.
 

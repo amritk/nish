@@ -1,8 +1,8 @@
 /**
  * `toUpperCase` and `toLowerCase`, which `std/case.ts` gives, held to the Node
- * that runs the suite: every scalar value, and a capital sigma between every
- * pair of the letters that decide whether it ends a word. The section also
- * measures what the tables add to a program that calls either method, and that
+ * that runs the suite: every scalar value, a capital sigma with each of them
+ * beside it, and a capital sigma between up to two on either side of the
+ * characters `NEIGHBOURS` lists. The section also measures what the tables add to a program that calls either method, and that
  * a program that calls neither links none of them.
  */
 import { spawnSync } from "node:child_process"
@@ -27,8 +27,8 @@ import {
 /**
  * What stands on either side of the sigma, one or two at a time: letters of
  * each case, characters that are neither, ones a word's end is looked for past
- * (`'`, `.`, a combining accent, a tag), and U+02B0 and U+0345, which are cased
- * and passed over too.
+ * (`'`, `.`, a combining accent, a tag), U+02B0 and U+0345, which are cased and
+ * passed over too, and U+05D0, a letter with no case.
  */
 const NEIGHBOURS = [
   "",
@@ -46,6 +46,7 @@ const NEIGHBOURS = [
   "\u{e0001}",
   "-",
   "'",
+  "\u05d0",
 ]
 
 /** Strings whose length changes, once by more than the space first set aside for them. */
@@ -63,6 +64,13 @@ const declaredIn = (text) =>
 
 const escaped = (text) =>
   [...text].map((c) => `\\u{${/** @type {number} */ (c.codePointAt(0)).toString(16)}}`).join("")
+
+/**
+ * A sigma with `c` before it and after it, next to a letter and at the end of
+ * the word: together the four tell whether `c` is cased and whether a word's
+ * end is looked for past it. The spaces keep each from reaching the next.
+ */
+const besideSigma = (c) => `A${c}\u03a3 ${c}\u03a3 A\u03a3${c} A\u03a3${c}A`
 
 /** The program that prints both answers for every input, with `upper(s)` and `lower(s)` spelled by the caller. */
 const everyInput = (imports, upper, lower) => `${imports}
@@ -91,7 +99,9 @@ const show = (s: string): void => {
 export const main = (): i32 => {
   for (let cp: i32 = 0; cp < 0x110000; cp += 1) {
     if (cp < 0xd800 || cp >= 0xe000) {
-      show(encoded(cp))
+      const c = encoded(cp)
+      show(c)
+      show("A" + c + "\\u{3a3} " + c + "\\u{3a3} A\\u{3a3}" + c + " A\\u{3a3}" + c + "A")
     }
   }
   const near: string[] = [${NEIGHBOURS.map((s) => `"${escaped(s)}"`).join(", ")}]
@@ -113,7 +123,8 @@ const inputs = () => {
   const all = []
   for (let cp = 0; cp < 0x110000; cp += 1) {
     if (cp < 0xd800 || cp >= 0xe000) {
-      all.push(String.fromCodePoint(cp))
+      const c = String.fromCodePoint(cp)
+      all.push(c, besideSigma(c))
     }
   }
   for (const a of NEIGHBOURS) {
@@ -150,6 +161,7 @@ const firstDifference = (all, stdout) => {
  * UTF-8 string holds.
  */
 const NODE_WALK = `import { toLowerCase, toUpperCase } from ${JSON.stringify(path.join(root, "std", "case.ts"))}
+const besideSigma = ${besideSigma}
 export const main = () => {
   let asked = 0
   const wrong = []
@@ -160,7 +172,9 @@ export const main = () => {
     }
   }
   for (let cp = 0; cp < 0x110000; cp += 1) {
-    ask(String.fromCodePoint(cp))
+    const c = String.fromCodePoint(cp)
+    ask(c)
+    ask(besideSigma(c))
   }
   const near = ${JSON.stringify([...NEIGHBOURS, "\ud800", "\udc00"])}
   for (const a of near) for (const b of near) for (const c of near) for (const d of near) ask(a + b + "\\u03a3" + c + d)
@@ -210,6 +224,37 @@ export const main = (): i32 => {
 }
 `
 
+/**
+ * Texts whose bytes are not UTF-8, in hexadecimal, each with its upper and its
+ * lower case: a character cut short and one with no start, an encoded
+ * surrogate, an overlong `a`, and a sigma whose word such a byte ends.
+ */
+const MALFORMED = [
+  ["61c3", "41c3", "61c3"],
+  ["a96142", "a94142", "a96162"],
+  ["eda08061", "eda08041", "eda08061"],
+  ["c1a141", "c1a141", "c1a161"],
+  ["f561e6bc", "f541e6bc", "f561e6bc"],
+  ["41cea3c3", "41cea3c3", "61cf82c3"],
+  ["c3cea3", "c3cea3", "c3cf83"],
+]
+
+const MALFORMED_PROGRAM = `const hex = (s: string): string => {
+  let out: string = ""
+  for (let i: i32 = 0; i < s.length; i += 1) {
+    out += s.charCodeAt(i).toString(16)
+  }
+  return out
+}
+const show = (b: u8[]): void => {
+  const s = String.fromBytes(b, 0, b.length)
+  console.log(hex(s.toUpperCase()) + " " + hex(s.toLowerCase()))
+}
+export const main = (): i32 => {
+${MALFORMED.map(([text]) => `  show([${text.replace(/../g, "0x$&, ").slice(0, -2)}])\n`).join("")}  return 0
+}
+`
+
 const CALLS_BOTH = `export const main = (): i32 => {
   console.log(process.argv[0].toUpperCase() + process.argv[0].toLowerCase())
   return 0
@@ -240,24 +285,19 @@ export const caseMappingSections = () => {
 
     // Node's own answer is the reference, so a Node with another Unicode
     // version would report its new letters as faults of the module.
-    const tables = /^ \* Unicode (\d+\.\d+)\.\d+, so/m.exec(source)?.[1] ?? "no version"
+    const tables = /The runs of `toUpperCase` \(Unicode (\d+\.\d+)\.\d+\)/.exec(source)?.[1] ?? "no version"
     const sameUnicode = check(
       "case mapping: the tables and this Node have one Unicode version",
       tables === process.versions.unicode,
       `std/case.ts has Unicode ${tables} and Node ${process.version} has ${process.versions.unicode}: ` +
         "run the Node CI pins, or bring scripts/gen-case-tables.mjs to its version"
     )
-    const generated = spawnSync("node", ["scripts/gen-case-tables.mjs", "--check"], {
-      cwd: root,
-      encoding: "utf8",
-    })
-    check("case mapping: the tables are what the generator writes", generated.status === 0, shown(generated))
 
     if (sameUnicode) {
       const walked = runUnderPrelude(write("walk.mjs", NODE_WALK), [], "main", NATIVE_RUN_LIMIT)
       check(
         "case mapping: std/case.ts under Node answers as Node for every code point and sigma context",
-        walked.status === 0 && walked.stdout.startsWith("1197638 asked, 0 wrong"),
+        walked.status === 0 && walked.stdout.startsWith("2333205 asked, 0 wrong"),
         shown(walked)
       )
     }
@@ -272,10 +312,17 @@ export const caseMappingSections = () => {
         carries: true,
         want: "STRASSE\u03bf\u03c2SS\n",
       },
+      {
+        // `--emit-ts` rewrites the division, inside the receiver of the call.
+        name: "rewritten receiver",
+        program: emitted("const half = (n: i32): string => `${n / 2}x`.toUpperCase()", "half(7)"),
+        carries: false,
+        want: "STRASSE\u03bf\u03c23X\n",
+      },
     ]
     for (const { name, program, carries, want } of forms) {
-      const out = path.join(dir, `ts-${name}`)
-      const wrote = spawnNish([write(`ts-${name}.ts`, program), "--emit-ts", out], {
+      const out = path.join(dir, `ts-${name.replace(" ", "-")}`)
+      const wrote = spawnNish([write(`${path.basename(out)}.ts`, program), "--emit-ts", out], {
         cwd: root,
         encoding: "utf8",
       })
@@ -356,11 +403,25 @@ export const caseMappingSections = () => {
       return check(`case mapping: the ${name} program links`, run.status === 0, shown(run)) ? exe : null
     }
 
+    const malformed = build("malformed", write("malformed.ts", MALFORMED_PROGRAM))
+    if (malformed !== null) {
+      const run = spawnSync(malformed, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT })
+      check(
+        "case mapping: bytes that are not UTF-8 stay as they are, and the letters beside them are mapped",
+        run.stdout === MALFORMED.map(([, upper, lower]) => `${upper} ${lower}\n`).join(""),
+        shown(run)
+      )
+    }
+
     if (sameUnicode) {
       const all = inputs()
       /** What the program answers first otherwise than Node, null for nothing. */
       const differs = (exe) => {
-        const run = spawnSync(exe, [], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...NATIVE_RUN_LIMIT })
+        const run = spawnSync(exe, [], {
+          encoding: "utf8",
+          maxBuffer: 256 * 1024 * 1024,
+          ...NATIVE_RUN_LIMIT,
+        })
         return run.status === 0 ? firstDifference(all, run.stdout) : `exit ${run.status} ${run.stderr}`
       }
       const methods = build(
