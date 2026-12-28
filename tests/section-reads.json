@@ -43752,6 +43752,17 @@
         "tests/page-c/**"
       ]
     },
+    "pageJolt": {
+      "files": [
+        "examples/jolt-page/**",
+        "runtime/page-libc.c",
+        "runtime/page-libc/**",
+        "runtime/runtime-wasm.c",
+        "runtime/wasm-memories.mjs",
+        "scripts/build.sh",
+        "std/math.ts"
+      ]
+    },
     "pageSizes": {
       "files": [
         "package.json",

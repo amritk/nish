@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Builds the page: Jolt and joltc into one wasm library, the bindings to it, then
-// the Nish program that links it.
+// Builds the page: Jolt and joltc into one wasm library, then the Nish program
+// that links it.
 //
 //   node examples/jolt-page/build.mjs                   build it, into examples/jolt-page/build/
 //   node examples/jolt-page/build.mjs --nish <compiler> with this compiler, not build/nish
@@ -200,22 +200,6 @@ const buildLibrary = async () => {
   writeFileSync(stamp, wanted)
 }
 
-/** Writes the bindings page.ts imports: build/jolt.ts, and the C it needs in build/jolt.c. */
-const bindLibrary = () => {
-  run(nish, [
-    "c-import",
-    "jolt.h",
-    "--overrides",
-    "jolt.overrides.json",
-    "--target",
-    "wasm32-wasi",
-    "-I",
-    "build/joltc/include",
-    "-o",
-    "build/jolt.ts",
-  ])
-}
-
 /** Compiles page.ts and links it with the library into build/page.wasm and its loader. */
 const buildPage = () => {
   const ir = path.join(out, "page.ir")
@@ -252,5 +236,4 @@ const buildPage = () => {
 }
 
 await buildLibrary()
-bindLibrary()
 buildPage()

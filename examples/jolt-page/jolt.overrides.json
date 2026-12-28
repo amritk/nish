@@ -1,20 +1,6 @@
 {
   "header": "jolt.h",
-  "allow": [
-    "jolt_*",
-    "JPH_RegisterDefaultAllocator",
-    "JPH_CreateFactory",
-    "JPH_RegisterTypes",
-    "JPH_BroadPhaseLayerInterfaceTable_Create",
-    "JPH_BroadPhaseLayerInterfaceTable_MapObjectToBroadPhaseLayer",
-    "JPH_ObjectLayerPairFilterTable_Create",
-    "JPH_ObjectLayerPairFilterTable_EnableCollision",
-    "JPH_ObjectVsBroadPhaseLayerFilterTable_Create",
-    "JPH_PhysicsSystem_OptimizeBroadPhase",
-    "JPH_Shape_Destroy",
-    "JPH_BodyInterface_IsActive"
-  ],
   "functions": {
-    "jolt_position": { "at": { "buffer": "count" } }
+    "joltCentre": { "at": { "buffer": "count" } }
   }
 }

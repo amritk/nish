@@ -72,6 +72,20 @@ export const runPageJoltChecks = ({ root, nish, out, env, check, shown }) => {
     kept
   )
 
+  // ---- the bindings -------------------------------------------------------------
+  const fresh = path.join(out, "jolt.ts")
+  const bound = spawnSync(
+    nish,
+    ["c-import", "jolt.h", "--overrides", "jolt.overrides.json", "--target", "wasm32-wasi", "-o", fresh],
+    { cwd: example, encoding: "utf8", env }
+  )
+  check(
+    "page-jolt: the committed bindings are what `nish c-import` writes from jolt.h",
+    bound.status === 0 &&
+      fs.readFileSync(fresh, "utf8") === fs.readFileSync(path.join(example, "jolt.ts"), "utf8"),
+    shown(bound)
+  )
+
   // ---- the page ---------------------------------------------------------------
   const flag = node("build.mjs", "--fast")
   check(
