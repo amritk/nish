@@ -18,6 +18,8 @@ const enumFields = [
   "src/driver/manifest.ts",
   "src/tools/c-import/ast-stream.ts",
   "src/tools/c-import/cjson.ts",
+  "src/tools/c-import/cpp-import.ts",
+  "src/tools/c-import/cpp.ts",
   "src/tools/c-import/handles.ts",
 ]
 

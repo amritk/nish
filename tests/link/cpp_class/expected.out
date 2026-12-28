@@ -1,0 +1,25 @@
+areas 12 25, alive 2
+wider 2
+equal false, less true
+a copy is equal true, 8 across
+alive 3
+grow by 1: ok
+grow by -5: a side is negative: -1
+grow by an inch: ok
+areas 20 10201
+fail: a C++ exception that is not a std::exception
+ramble: 1023 bytes, whole characters true
+label (none)
+rename: ok
+rename to a NUL: Box.rename: `label` holds a NUL, where C++ would end it
+label a box
+reset: ok
+area 0
+boxes: ok
+alive 0
+new Box(-1, 2): a side is negative: -1
+new Box("wide"): not a number: wide
+corners 4
+corners: not a box
+a copy of an empty handle: newBox_Box_ref: `other` is an empty handle
+an empty handle: Box.reset: an empty handle

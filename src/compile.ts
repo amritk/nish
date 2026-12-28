@@ -97,7 +97,7 @@ import {
   linkKeys,
   manifestLink,
   manifestLinkOutside,
-  manifestLinkSuffix,
+  manifestLinkSuffixes,
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
@@ -2693,12 +2693,14 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
 }
 
 /** What a dependency does with an entry of its list `kind`, as NL3061 says it. */
-const linkVerb = (kind: string): string => {
+const linkVerb = (kind: string, entry: string): string => {
   if (kind === "libraries") {
     return "links the C library"
   }
   if (kind === "sources") {
-    return "compiles the C source"
+    return entry.endsWith(".cpp") || entry.endsWith(".cc")
+      ? "compiles the C++ source"
+      : "compiles the C source"
   }
   if (kind === "libraryDirs") {
     return "looks for libraries in"
@@ -2746,7 +2748,7 @@ const refuseUngranted = (
         source,
         list.offsets[i],
         list.ends[i],
-        `the dependency ${label} ${linkVerb(kind)} \`${entry}\`${LINK_UNGRANTED}`
+        `the dependency ${label} ${linkVerb(kind, entry)} \`${entry}\`${LINK_UNGRANTED}`
       )
     }
     i = i + 1
@@ -2966,14 +2968,12 @@ const addLinkFile = (
   links: LinkSet
 ): string => {
   const real = realPath(joinPath([site.dir, entry]))
-  const suffix = manifestLinkSuffix(kind)
   const base = site.realDir
   if (
-    suffix.length === 0 ||
     base === null ||
     real === null ||
     !real.startsWith(`${base}/`) ||
-    !real.endsWith(suffix)
+    !manifestLinkSuffixes(kind).some((suffix) => entry.endsWith(suffix) && real.endsWith(suffix))
   ) {
     return `\`${entry}\` is no file inside the package`
   }

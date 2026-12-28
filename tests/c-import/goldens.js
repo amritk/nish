@@ -19,6 +19,11 @@
  * C file `<name>.c` (WP99 S9), whose golden is `<name>.c.expected`. A header
  * with no such golden must write no companion.
  *
+ * A C++ header is `<name>.hpp`, imported with `--lang c++` (WP99 S19), and its
+ * companion is the shim `<name>.cpp`, whose golden is `<name>.cpp.expected`.
+ * It includes nothing from the C++ standard library, which a host has for its
+ * own target only.
+ *
  * `<name>.flags.json`, when there is one, is a list of further arguments
  * (`["-D", "WIDTH=8"]`) every import of the header takes.
  *
@@ -48,8 +53,10 @@ if (spawnSync("clang", ["--version"]).status !== 0) {
 
 const headers = fs
   .readdirSync(here)
-  .filter((f) => f.endsWith(".h"))
+  .filter((f) => f.endsWith(".h") || f.endsWith(".hpp"))
   .sort()
+/** Whether `header` is a C++ one, by its suffix. */
+const isCxx = (header) => header.endsWith(".hpp")
 /** The arguments `<name>.flags.json` lists, or none. */
 const flagsOf = (name) => {
   const file = path.join(here, `${name}.flags.json`)
@@ -90,22 +97,23 @@ const firstDifference = (golden, now) => {
 }
 let failed = 0
 for (const header of headers) {
-  const name = header.slice(0, -2)
+  const name = path.parse(header).name
+  const suffix = isCxx(header) ? "cpp" : "c"
   const golden = `${name}.ts.expected`
   const written = path.join(here, `${name}.ts`)
   const target = targetOf(name)
-  const args = ["c-import", header]
+  const args = ["c-import", header, ...(isCxx(header) ? ["--lang", "c++"] : [])]
   if (fs.existsSync(path.join(here, `${name}.overrides.json`))) {
     args.push("--overrides", `${name}.overrides.json`)
   }
   args.push(...flagsOf(name), "--target", target, "-o", `${name}.ts`)
-  const companionGolden = path.join(here, `${name}.c.expected`)
+  const companionGolden = path.join(here, `${name}.${suffix}.expected`)
   const before = goldenOf(path.join(here, golden))
   const companionBefore = goldenOf(companionGolden)
   fs.rmSync(written, { force: true })
   const run = spawnSync(nish, args, { cwd: here, encoding: "utf8", timeout: 120_000 })
   const after = goldenOf(written)
-  const companion = takeCompanion(path.join(here, `${name}.c`))
+  const companion = takeCompanion(path.join(here, `${name}.${suffix}`))
   fs.rmSync(written, { force: true })
   if (run.status !== 0 || after === null) {
     failed++
@@ -127,7 +135,7 @@ for (const header of headers) {
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-c-import-refusals-"))
 for (const header of headers) {
-  const name = header.slice(0, -2)
+  const name = path.parse(header).name
   const listed = path.join(here, `${name}.refusals.json`)
   if (!fs.existsSync(listed)) {
     continue

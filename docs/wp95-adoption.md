@@ -203,6 +203,9 @@ src/tools/c-import/cjson.ts CJ_NULL
 src/tools/c-import/cjson.ts CJ_NUMBER
 src/tools/c-import/cjson.ts CJ_OBJECT
 src/tools/c-import/cjson.ts CJ_STRING
+src/tools/c-import/cpp-import.ts NAME_
+src/tools/c-import/cpp.ts CPP_
+src/tools/c-import/cpp.ts REF_
 src/tools/c-import/handles.ts HANDLE_
 std/credential.ts PATH_
 std/crypto/bcrypt-batch.ts BCRYPT_BATCH_HASH
@@ -866,6 +869,9 @@ the same file has the same prefix.
 | `src/tools/c-import/c-import.ts` | `FIT_` | 4 | enum `Fit` |
 | `src/tools/c-import/c-import.ts` | `AS_` | 4 | enum `WordKind` |
 | `src/tools/c-import/cjson.ts` | `CJ_` | 8 | enum `CJsonKind`; kept: the `CJ_MAX_` members are limits |
+| `src/tools/c-import/cpp-import.ts` | `NAME_` | 4 | enum `CppNameKind` |
+| `src/tools/c-import/cpp.ts` | `CPP_` | 5 | enum `CppKind` |
+| `src/tools/c-import/cpp.ts` | `REF_` | 3 | enum `CppReference` |
 | `src/tools/c-import/handles.ts` | `HANDLE_` | 6 | enum `ParamRole` |
 | `src/tools/proto/parse.ts` | `MAX_` | 2 | kept, limits |
 
