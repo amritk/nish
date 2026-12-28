@@ -284,6 +284,7 @@ shown).
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
+| [`nish/json-schema-file`](json-schema.md#schemas-in-several-files) | `SchemaFileLoader`: compile a JSON Schema from a file, with the JSON and YAML files it refers to |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -310,6 +311,7 @@ shown).
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/host/device`](#nishhostdevice) | `deviceVibrate`, `deviceShare` and `deviceShareState`: a phone's vibration and share sheet, which a `wasm32` game's page reaches for it, with no import to declare |
+| [`nish/host/save`](#nishhostsave) | `saveOpen`, `saveRead`, `saveWrite` and `saveState`: up to 16 KiB of text kept for the next run, in a file on the desktop and in the browser's storage on a page |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, in the macOS Keychain or in the Linux Secret Service |
@@ -1510,6 +1512,12 @@ while it runs: a file, a request body, a part of an OpenAPI document. For a
 schema you know when you write the program, a class is shorter
 ([Schema classes](schema-classes.md)). See
 [Validating with a JSON Schema](json-schema.md).
+
+## `nish/json-schema-file`
+
+`nish/json-schema-file` compiles a schema by its path and reads the other files
+it refers to, JSON or YAML. It can be held to one directory. See
+[Schemas in several files](json-schema.md#schemas-in-several-files).
 
 ## `nish/yaml`
 
@@ -3436,6 +3444,81 @@ export const main = (): i32 => {
   console.log(deviceVibrate(40));
   console.log(deviceShare("Home run!", "I hit one 412 feet"));
   console.log(deviceShareState() === DEVICE_UNSUPPORTED);
+  return 0;
+};
+```
+
+## `nish/host/save`
+
+`nish/host/save` keeps one piece of text, up to 16 KiB, from one run of a
+program to the next. The same calls work in a program built for Linux, macOS or
+Windows, which keeps a file, and in one built with `--target wasm32`, where the
+page that runs it (`startGame`, or a `nish/gfx` page) keeps the text in the
+browser's `localStorage`. The `wasm32` program declares no import.
+
+| Call | Does |
+| --- | --- |
+| `saveOpen(name)` | opens the save, once; `false` when there is nowhere to keep it, the save there cannot be read, or the name is refused |
+| `saveRead()` | the last text taken, on this run or an earlier one; `""` when there is none |
+| `saveWrite(text)` | replaces the text; `false`, with the old text staying, when it is longer than `SAVE_MAX_BYTES` or there is no open save |
+| `saveState()` | whether saves are being kept, as one of the states below |
+
+| State | Means |
+| --- | --- |
+| `SAVE_CLOSED` | nothing has been opened, or the name was refused |
+| `SAVE_OFF` | there is nowhere to keep a save, or the one there cannot be read and is left alone |
+| `SAVE_READY` | there is somewhere, and nothing has gone wrong |
+| `SAVE_REFUSED` | the last write was not kept, as on a full disk; the next write tries again |
+
+A name is 1 to 64 lowercase letters, digits and `-`, and starts with a letter or
+a digit. Names Windows keeps for devices, such as `con` and `com1`, are refused
+everywhere.
+
+**On a page** the save has the name the page gives, as in
+`startGame(canvas, "game.wasm", { save: "my-game" })`. A page that gives none
+keeps nothing, and the state is `SAVE_OFF`. The page stores a write after the
+step that made it, so ask `saveState()` on a later step.
+[Saving progress](browser-games.md#saving-progress) shows a game that does all
+of this.
+
+**On the desktop** the first write makes the folder, but none above the one that
+`$XDG_DATA_HOME`, `$HOME` or `%APPDATA%` names, and the state is right as soon
+as `saveWrite` returns:
+
+| System | File |
+| --- | --- |
+| Linux | `$XDG_DATA_HOME/nish/<name>/save.txt`, or `~/.local/share/nish/<name>/save.txt` when that is not an absolute path |
+| macOS | `~/Library/Application Support/nish/<name>/save.txt` |
+| Windows | `%APPDATA%\nish\<name>\save.txt` |
+
+A write goes to a file beside the save, which then takes its place, so a program
+that stops halfway leaves the old text whole. It is not flushed to the disk: a
+power cut soon after a write can lose that text and the one it replaced.
+Importing the module gives a desktop program
+the `entropy`, `env`, `fs.read` and `fs.write`
+[capabilities](../../reference/language/builtins.md#capabilities).
+
+A save is not a secret and not proof of anything: the player can read and change
+it, so check what you read. Save text, not bytes: a page does not keep a string
+that is not valid UTF-8, though the desktop does. Two copies of a program, or two tabs, share one save,
+and the last write wins. The security record is
+[docs/security/host-save.md](../../security/host-save.md).
+
+The module adds about 16 KB of storage to a program that imports it. This one
+counts its own runs, with one mark for each:
+
+<!-- nish:ok -->
+```ts
+import { SAVE_READY, saveOpen, saveRead, saveState, saveWrite } from "nish/host/save";
+
+export const main = (): i32 => {
+  saveOpen("run-counter");
+  const marks = saveRead();
+  console.log(`Runs before this one: ${marks.length}`);
+  saveWrite(`${marks}|`);
+  if (saveState() !== SAVE_READY) {
+    console.log("This run could not be saved.");
+  }
   return 0;
 };
 ```

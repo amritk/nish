@@ -609,8 +609,8 @@ interface Process {
   readonly argv: string[];
   /**
    * The operating system the program runs on, spelled as Node spells it:
-   * `"linux"`, `"darwin"`, or `"unknown"` for anything the compiler has no target
-   * triple for (every WASI build). It is settled when the runtime is compiled, so a
+   * `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the
+   * compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a
    * cross build reports the target, and it cannot be assigned to. It carries no
    * entry-point rule, so a wasm or N-API library may read it. Capability: none.
    */

@@ -49,7 +49,7 @@ the record that found it. The notes below the table name each such finding.
 | HTTP/3 | [http3.md](http3.md) | `std/net/http3.ts`, `std/net/http3-server.ts` | 0 / 0 / 0 / 11 | 0 / 0 / 0 / 1 ⁷ |
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ²⁷ |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ⁷ |
-| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the recovering reader: `std/json-recover.ts`; the schema validator: `std/json-schema.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 8 / 13 | 0 / 0 / 1 / 2 ¹⁰ |
+| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the recovering reader: `std/json-recover.ts`; the schema validator: `std/json-schema.ts`, and its file loader: `std/json-schema-file.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 10 / 14 | 0 / 0 / 1 / 4 ¹⁰ |
 | Percent-decoding and encoding, query strings, form bodies and URL parsing | [url.md](url.md) | `std/net/url.ts`; `std/atoms/hex.ts`, the hex digits every parser here shares | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check, and the cost of key, anchor and tag lookups) | 0 / 0 / 7 / 2 | 0 / 0 / 0 / 0 |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
@@ -88,6 +88,7 @@ the record that found it. The notes below the table name each such finding.
 | `nish/host/datagram` and its page half | [host-datagram.md](host-datagram.md) | `std/host/datagram.wasm32.ts`, `std/host/datagram.ts`, `runtime/page-datagram.mjs`, `runtime/page-datagram.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | `nish/host/fetch` and its page half | [host-fetch.md](host-fetch.md) | `std/host/fetch.wasm32.ts`, `std/host/fetch.ts`, `runtime/page-fetch.mjs`, `runtime/page-fetch.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | `nish/host/device` and its page half | [host-device.md](host-device.md) | `std/host/device.wasm32.ts`, `std/host/device.ts`, `runtime/page-device.mjs`, `runtime/page-device.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 1 |
+| `nish/host/save` and its page half | [host-save.md](host-save.md) | `std/host/save.wasm32.ts`, `std/host/save.ts`, `std/host/save-place.ts`, `runtime/page-save.mjs`, `runtime/page-save.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | Async executor | [async.md](async.md) | `runtime/runtime-async.c`, its `WSAPoll` wait on Windows included; the emitted driver and `awaitAll`'s lanes (`src/features/async/emit.ts`); what a spawned task may share (`src/features/async/check.ts`, `src/features/region/rules.ts`); `nish_region_adopt` and `nish_region_lane` in `runtime/runtime-region.c` and the carved chunks they leave in `runtime/runtime.c` | 0 / 1 / 9 / 4 | 0 / 0 / 1 / 3 |
 | Update notice, `nish upgrade` and `nish/release` | [release.md](release.md) | `std/release.ts`, `src/driver/upgrade.ts`; `noticeSuppressed`, `selfPath`, `upgrade` and `cachedTool` in `src/compile.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 2 |
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`, `src/tools/c-import/ownership.ts`, `src/tools/c-import/handles.ts`, `src/tools/c-import/companion.ts`, `src/tools/c-import/cpp.ts`, `src/tools/c-import/cpp-import.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the build's plain-`char` sign in `src/checker/visibility.ts`; the NL3073 refusal and the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts`; the close order of a handle and the one it was opened from in `src/features/handles/ties.ts`; the panic hook and `nish_init` a C host calls in `runtime/runtime.c`, and `--lib` in `scripts/build.sh` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
@@ -104,7 +105,7 @@ the record that found it. The notes below the table name each such finding.
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Picture files, `nish/gfx/picture` | [gfx-picture.md](https://github.com/amritk/nish/blob/main/docs/security/gfx-picture.md) | `std/gfx/picture.ts`, `std/gfx/picture.wasm32.ts`, `runtime/page-gfx-picture.mjs` | 0 / 0 / 0 / 0 | 0 / 0 / 1 / 1 |
-| **Total** ⁸ | | | **3 / 26 / 149 / 309** | **0 / 1 / 8 / 144** |
+| **Total** ⁸ | | | **3 / 26 / 151 / 310** | **0 / 1 / 8 / 146** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -320,8 +321,13 @@ the record that found it. The notes below the table name each such finding.
     (Medium), the memory of a `\p{…}` charged as less than it is, JSON-41
     (Medium), a character class in a schema's pattern counted as one
     instruction whatever its table takes, and JSON-42 (Low), the same in a value
-    under `format: "regex"`. The Total moves by them: open +1 Medium, fixed
-    +6 Medium and +4 Low.
+    under `format: "regex"`. JSON-43 (Low), a link swapped between the check of
+    a schema file's path and its opening, is open. JSON-44 (Medium), the memory
+    of a compile kept for each file the loader adds, JSON-45 (Low), a root
+    on a Windows drive compared without its last `/`, and JSON-46 (Medium), a
+    waiting reference read again for each document added, are fixed. JSON-47
+    (Low), the list of missing documents made anew in each round, is open. The
+    Total moves by them: open +1 Medium and +2 Low, fixed +8 Medium and +5 Low.
 
     JSON-3, duplicate keys
     reported as tokens, was left open by the tokenizer stage and is fixed for
@@ -825,7 +831,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `runtime/page-fetch.mjs`, `runtime/page-device.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/host/fetch*.ts`, `std/host/device*.ts`, `std/credential.ts`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `runtime/page-fetch.mjs`, `runtime/page-device.mjs`, `runtime/page-save.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/host/fetch*.ts`, `std/host/device*.ts`, `std/host/save*.ts`, `std/credential.ts`) that no record's `## Scope` table names
 yet. The Scope column of the table of areas above does not count: a file is in
 scope only where its record says so.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
@@ -911,6 +917,8 @@ only.
 | HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
 | HV-2 | Low | `runtime/page-device.mjs` (`ask`, `onTap`) | No real share sheet was opened and no phone was vibrated: a stand-in pins the page half in CI, and a tap was run by hand in Chromium alone | — |
+| SV-3 | Low | `std/host/save.ts` (`storeSave`) | A save is not flushed to the disk, so a power cut soon after a write can lose it and the one it replaced, and a crash halfway through a write leaves one temporary file behind | — |
+| SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | No save was written on macOS: its folder is pinned as text alone. On Windows itself CI runs a few writes, and not the rest of the desktop checks | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in
@@ -935,9 +943,12 @@ module, a `runtime/*.c` file, a page runtime that reads the network
 `std/host/socket*.ts`, `runtime/page-datagram.mjs` with
 `std/host/datagram*.ts`, `runtime/page-fetch.mjs` with `std/host/fetch*.ts`)
 or acts on the player's device (`runtime/page-device.mjs` with
-`std/host/device*.ts`), or a builtin or `nish:` module that reads the
-network, the terminal or another process — lands with its record and its row
-in the tables above, in the same pull request. The record states its scope,
+`std/host/device*.ts`, `runtime/page-save.mjs` with `std/host/save*.ts`), or a
+builtin or `nish:` module that reads the network, the terminal or another
+process — lands with its record and its row in the tables above, in the same
+pull request.
+
+The record states its scope,
 each finding fixed with a test shown failing before the fix and passing after,
 and each finding left open. `node scripts/security-scope.mjs` refuses a file
 of that surface that no record's scope names and that "Not yet audited" does
