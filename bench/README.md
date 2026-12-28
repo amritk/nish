@@ -493,6 +493,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
+`std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
 `std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,

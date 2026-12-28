@@ -1,0 +1,116 @@
+// nish/ui/app: the events of a window reach the nodes, once each, in the frame that reads them.
+import { gfxTakeRedraw } from 'nish/gfx/clock'
+import { GFX_EVENT_WHEEL, GFX_WHEEL_FIXED, gfxPushInput, gfxReadInput } from 'nish/gfx/input'
+import { Rt, signal, Signal, Store } from 'nish/signals'
+import {
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  EVENT_RESIZE,
+  KEY_ENTER,
+  KEY_TAB,
+  MOUSE_LEFT,
+  TermEvent,
+} from 'nish/term'
+import { Suite } from 'nish/testing'
+import { UiApp } from 'nish/ui/app'
+import { RING_GAP, RING_WIDTH } from 'nish/ui/focus'
+import { makeUi, Ui, UiNode } from 'nish/ui/node'
+
+class Tally {
+  ui: Ui
+  gap: Signal<i32>
+  clicks: f64 = 0
+  wheelY: f64 = 0
+  told: string[] = []
+
+  constructor(ui: Ui, gap: Signal<i32>) {
+    this.ui = ui
+    this.gap = gap
+  }
+}
+
+const STORE = new Array<Store<Tally> | null>(1)
+const TALLY = new Array<Tally | null>(1)
+
+const update = (_rt: Rt, n: i32): boolean => STORE[0]?.update(n) ?? false
+
+// A click moves the node it is on, so the ring has to follow it.
+const click = (t: Tally): void => {
+  t.clicks += 1
+  t.gap.set(40)
+}
+
+const wheel = (t: Tally): void => {
+  t.wheelY += t.ui.event.wheelY
+}
+
+const tell = (e: TermEvent): void => {
+  const t = TALLY[0]
+  if (t !== null && e.type === EVENT_MOUSE) {
+    t.told.push(`${e.action === ACTION_PRESS ? 'down' : 'up'} ${t.clicks}`)
+  }
+}
+
+const mouse = (action: i32, x: i32, y: i32): void => {
+  gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, action, x, y)
+}
+
+const key = (k: i32): void => {
+  gfxPushInput(EVENT_KEY, k, 0, 0, ACTION_PRESS, 0, 0)
+}
+
+const rings = (app: UiApp, n: UiNode): boolean => {
+  const ring = app.input.focus.ring
+  const out = toF64(RING_GAP + RING_WIDTH)
+  return ring !== null && ring.x() === n.x() - out && ring.y() === n.y() - out && ring.w() === n.w() + out * 2
+}
+
+export const main = (): i32 => {
+  const t = new Suite('ui_input_app')
+  const rt = new Rt()
+  const store = new Store<Tally>(rt, rt.addStore(update))
+  STORE[0] = store
+  const ui = makeUi(rt)
+  const app = new UiApp(ui)
+  ui.viewport(200, 200, 2)
+  const gap = signal(rt, toI32(10))
+  const tally = new Tally(ui, gap)
+  TALLY[0] = tally
+  const first = ui.row().width(20).height(20)
+  const node = ui.row().width(20).height(20)
+  ui.row().bindGap(gap.ref).child(first).child(node)
+  app.draw()
+
+  key(KEY_TAB)
+  app.draw()
+  t.ok('a tree with no input leaves the events for the program', gfxReadInput().step.events.length === 1)
+
+  node.onClick(store.handler(tally, click)).onWheel(store.handler(tally, wheel))
+  gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 400, 400)
+  // The node is at 30, so at 60 on a screen of two pixels a unit.
+  mouse(ACTION_PRESS, 70, 10)
+  mouse(ACTION_RELEASE, 70, 10)
+  gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, 48 * GFX_WHEEL_FIXED)
+  gfxTakeRedraw()
+  app.draw()
+  t.ok('a node with a handler has the click with no onEvent, once', tally.clicks === 1)
+  t.ok('the wheel turns over it, in the units of the tree', tally.wheelY === 24)
+  t.ok('what the click changed is laid out in the same frame', node.x() === 60)
+  t.ok('the ring is where that frame put the node', rings(app, node))
+  t.ok('and nothing waits for another frame', !ui.dirty.waiting && !gfxTakeRedraw())
+  t.ok('nothing is left to read', gfxReadInput().step.events.length === 0)
+
+  key(KEY_ENTER)
+  app.draw()
+  t.ok('a key reaches the node with the focus', tally.clicks === 2)
+
+  app.onEvent = tell
+  mouse(ACTION_PRESS, 130, 10)
+  mouse(ACTION_RELEASE, 130, 10)
+  app.draw()
+  t.ok('a click with an onEvent as well fires once', tally.clicks === 3)
+  t.eqStr('onEvent has each event before the nodes do', tally.told.join(), 'down 2,up 2')
+  return t.done()
+}

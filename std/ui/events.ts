@@ -18,19 +18,21 @@
  *       c.clicks.set(1)
  *     }
  *
- *     const handlers = (rt: Rt, n: i32): boolean => false
+ *     const STORE = new Array<Store<Count> | null>(1)
+ *     const update = (_rt: Rt, n: i32): boolean => STORE[0]?.update(n) ?? false
  *
  *     export const main = (): i32 => {
  *       const rt = new Rt()
  *       const ui = makeUi(rt)
  *       const count = new Count(rt)
- *       const store = new Store<Count>(rt, rt.addStore(handlers))
+ *       const store = new Store<Count>(rt, rt.addStore(update))
+ *       STORE[0] = store
  *       const box = ui.column().width(40).height(20).onClick(store.handler(count, add))
  *       const input = new Input(ui)
  *       ui.dirty.frame()
  *       input.press(10, 10)
  *       input.release(10, 10)
- *       console.log(count.clicks.get())   // 1
+ *       console.log(count.clicks.get()) // 1
  *       return box.states().hovered.get() ? 0 : 1
  *     }
  *

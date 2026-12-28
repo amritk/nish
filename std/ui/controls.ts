@@ -1,29 +1,36 @@
 /**
- * The basic controls: a button, a checkbox, a toggle, a slider, a text and an
- * image. Each is a `UiNode` like any other, with looks and handlers already on
- * it, so every setter of `nish/ui/node` still works on one.
+ * `nish/ui/controls` — the basic controls: a button, a checkbox, a
+ * toggle, a slider, a text and an image. Each is a `UiNode` like any other, with
+ * looks and handlers already on it, so every setter of `nish/ui/node` still works
+ * on one.
  *
  * A control has no state of its own. The checkbox, the toggle and the slider are
  * given the signal they show and write, and whatever else reads that signal
  * follows. All of them work by the pointer and by the keyboard: Tab goes to the
  * next one, Enter and Space do what a click does, and the arrow keys move a slider.
  *
- * ```ts
- * import { Rt, signal } from 'nish/signals'
- * import { makeControls } from 'nish/ui/controls'
- * import { makeUi } from 'nish/ui/node'
+ *     import { Rt, signal } from "nish/signals"
+ *     import { makeControls } from "nish/ui/controls"
+ *     import { Input } from "nish/ui/events"
+ *     import { makeUi } from "nish/ui/node"
  *
- * const rt = new Rt()
- * const ui = makeUi(rt)
- * const make = makeControls(ui)
- * const loud = signal(rt, false)
- * const volume = signal(rt, 0.5)
- * const page = ui.column().gap(8).padding(16)
- * page.child(make.checkbox(loud))
- * page.child(make.slider(volume, 0, 1, 0.1))
- * ```
+ *     const HALF: f64 = 0.5
  *
- * @module
+ *     export const main = (): i32 => {
+ *       const rt = new Rt()
+ *       const ui = makeUi(rt)
+ *       const make = makeControls(ui)
+ *       const isLoud = signal(rt, false)
+ *       const volume = signal(rt, HALF)
+ *       const page = ui.column().gap(8).padding(16)
+ *       page.child(make.checkbox(isLoud)).child(make.slider(volume, 0, 1, 0.1))
+ *       const input = new Input(ui)
+ *       ui.dirty.frame()
+ *       input.press(20, 20)
+ *       input.release(20, 20)
+ *       console.log(isLoud.get()) // true
+ *       return volume.get() > 0 ? 0 : 1
+ *     }
  */
 
 import { Rt, Signal, Store } from "../signals"
