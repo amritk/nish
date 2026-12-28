@@ -13,9 +13,9 @@
 // shape mutation, a string-keyed element access. The rest is syntax the
 // language forbids, which the parser reads into a node so that the rule is
 // stated here rather than as a syntax error (WP33 R1; the shapes are in
-// `src/syntax/nodes.ts`): `var`, `try`, `with`, a label on anything but a loop, a block or a
-// `switch`, `for...in`, and
-// the forbidden expressions — `==`, `?.`, `typeof` and the rest of the
+// `src/syntax/nodes.ts`): `var`, `try`, `with`, a label outside
+// the compatibility dialect or on anything but a loop, a block or a `switch`,
+// `for...in`, and the forbidden expressions — `==`, `?.`, `typeof` and the rest of the
 // operators the language does not have, a regex, a dynamic `import()`,
 // `import.meta` and an assertion to `any` or `unknown` — and the forbidden
 // declarations: `async`, a generator, a decorator, a `namespace` or `module`
@@ -248,6 +248,14 @@ const isNumericIndexShape = (expr: Node): boolean => {
 export const validate = (ctx: CheckContext, node: Node): void => {
   visit(ctx, node, false)
 }
+
+/**
+ * A label outside the compatibility dialect (WP110). It names what strict
+ * writes instead: a `return` leaves any number of loops at once.
+ */
+const labelForbidden = (): string =>
+  "A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` " +
+  "where the jump leaves it, or, for `continue outer`, put the inner loop in a function that returns whether to go on"
 
 /**
  * A `?.` whose chain is not the left operand of a `??`. `a?.b` answers
@@ -570,7 +578,8 @@ const visit = (ctx: CheckContext, node: Node, inTypePosition: boolean): void => 
       // A label names what a `break` or `continue` leaves: a loop, a block or
       // a `switch`. On anything else -- another label among them -- it names
       // nothing a jump could use. The parser has already held every jump to a
-      // label around it in the same function (`Parser.parseJump`).
+      // label around it in the same function (`Parser.parseJump`), so refusing
+      // the label is refusing the jumps that name it.
       const body = node.children[0].kind
       const named =
         body === NodeKind.While ||
@@ -584,6 +593,8 @@ const visit = (ctx: CheckContext, node: Node, inTypePosition: boolean): void => 
           node,
           "Labeled statements are forbidden in " + LANGUAGE + " except on a loop, a block or a `switch`"
         )
+      } else if (!ctx.compatAllows("labels")) {
+        ctx.errorFeature(node, labelForbidden(), "labels")
       }
       break
     }
