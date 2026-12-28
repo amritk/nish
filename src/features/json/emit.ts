@@ -92,8 +92,7 @@ import { internalErrorFor } from "../../support/ice"
 import { IRBlock, IRFunction, IRParam } from "../../codegen/ir"
 import { NodeKind } from "../../syntax/nodes"
 import {
-  JSON_UNKNOWN_DECODER,
-  JSON_UNKNOWN_IGNORE,
+  JsonUnknown,
   JSON_FIELD_ARRAY,
   JSON_FIELD_CLASS,
   JSON_FIELD_CLASS_ARRAY,
@@ -141,7 +140,7 @@ import {
   JSON_DECODE,
   JsonConstraint,
   JSON_DECODE_UNION,
-  MAP_NONE,
+  MapCall,
   StructInfo,
   TemplateInfo,
 } from "../../checker/program"
@@ -761,7 +760,7 @@ const jsonLibraryReach = (emitter: Emitter, library: CheckedProgram): FunctionSi
   }
   const out: FunctionSig[] = []
   for (const sig of library.functions) {
-    if (reached.has(sig.name) && !copied.has(sig.name) && mapIntrinsicOf(sig) === MAP_NONE) {
+    if (reached.has(sig.name) && !copied.has(sig.name) && mapIntrinsicOf(sig) === MapCall.None) {
       out.push(sig)
     }
   }
@@ -1224,12 +1223,12 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     // An unknown key is dropped, whatever the class's `unknown` option.
     jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", ["i1 true"])
     fn.emit(`br label %${loop.label}`)
-  } else if (policy === JSON_UNKNOWN_DECODER) {
+  } else if (policy === JsonUnknown.Decoder) {
     jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
     fn.emit(`br label %${loop.label}`)
   } else {
     // The class's `unknown` option decides, whatever the decoder was told.
-    const ignore = policy === JSON_UNKNOWN_IGNORE ? "true" : "false"
+    const ignore = policy === JsonUnknown.Ignore ? "true" : "false"
     jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", [`i1 ${ignore}`])
     fn.emit(`br label %${loop.label}`)
   }

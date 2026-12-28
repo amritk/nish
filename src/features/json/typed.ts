@@ -821,33 +821,35 @@ const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
 }
 
 /** `jsonUnknownPolicy`'s answers: the decoder's `ignoreUnknown` decides, the class ignores, the class refuses. */
-export const JSON_UNKNOWN_DECODER: i32 = 0
-export const JSON_UNKNOWN_IGNORE: i32 = 1
-const JSON_UNKNOWN_ERROR: i32 = 2
+export enum JsonUnknown {
+  Decoder = 0,
+  Ignore = 1,
+  Error = 2,
+}
 
-/** What an `unknown` option's value says, `JSON_UNKNOWN_DECODER` for anything but the two literals. */
-const jsonUnknownValue = (value: Node): i32 => {
+/** What an `unknown` option's value says, `JsonUnknown.Decoder` for anything but the two literals. */
+const jsonUnknownValue = (value: Node): JsonUnknown => {
   if (!jsonIsStringLiteral(value)) {
-    return JSON_UNKNOWN_DECODER
+    return JsonUnknown.Decoder
   }
   const text = jsonStringLiteral(value)
   if (text === "ignore") {
-    return JSON_UNKNOWN_IGNORE
+    return JsonUnknown.Ignore
   }
-  return text === "error" ? JSON_UNKNOWN_ERROR : JSON_UNKNOWN_DECODER
+  return text === "error" ? JsonUnknown.Error : JsonUnknown.Decoder
 }
 
 /**
  * What a key `info` does not declare does to its decode: the class's own
  * `unknown: "ignore" | "error"`, read again from its checked options, or
- * `JSON_UNKNOWN_DECODER` when it gives none and the decoder's
+ * `JsonUnknown.Decoder` when it gives none and the decoder's
  * `ignoreUnknown` decides. Read by `src/features/json/emit.ts`, per class, so a nested
  * class's option holds inside an outer class's decode.
  */
-export const jsonUnknownPolicy = (info: StructInfo): i32 => {
+export const jsonUnknownPolicy = (info: StructInfo): JsonUnknown => {
   const decl = info.jsonOptions
   if (decl === null || decl.children.length < 3 || decl.children[2].kind !== NodeKind.Object) {
-    return JSON_UNKNOWN_DECODER
+    return JsonUnknown.Decoder
   }
   for (const prop of decl.children[2].children) {
     if (
@@ -859,7 +861,7 @@ export const jsonUnknownPolicy = (info: StructInfo): i32 => {
       return jsonUnknownValue(prop.children[0])
     }
   }
-  return JSON_UNKNOWN_DECODER
+  return JsonUnknown.Decoder
 }
 
 /** An `unknown` option misused: NL2885's words after the detail. */
@@ -1926,7 +1928,7 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
     } else if (option === "coerce") {
       jsonReadCoerce(ctx, info, prop.children[0])
     } else if (option === "unknown") {
-      if (jsonUnknownValue(prop.children[0]) === JSON_UNKNOWN_DECODER) {
+      if (jsonUnknownValue(prop.children[0]) === JsonUnknown.Decoder) {
         jsonUnknownMisuse(ctx, info, prop.children[0], 'is not `"ignore"` or `"error"`')
       }
     } else {
@@ -2981,7 +2983,7 @@ const jsonRouteNames = (
     jsonAddLeafMethod(names, decode, root)
   }
   for (const info of jsonClasses(program, table, roots)) {
-    if (decode && jsonUnknownPolicy(info) !== JSON_UNKNOWN_DECODER) {
+    if (decode && jsonUnknownPolicy(info) !== JsonUnknown.Decoder) {
       names.add("unknownFieldAs")
     }
     if (decode && info.jsonCoerce) {

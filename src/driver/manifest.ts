@@ -1770,14 +1770,15 @@ export const manifestMalformedAt = (manifest: string): i32 => {
   return rest < manifest.length ? rest : -1
 }
 
-/** `engines.<condition>` is absent, or a floor this compiler meets. */
-const ENGINE_OK: i32 = 0
-
-/** `engines.<condition>` is a floor above this compiler's version. */
-export const ENGINE_TOO_OLD: i32 = 1
-
-/** `engines.<condition>` is present and is not a range this reader accepts. */
-export const ENGINE_UNREADABLE: i32 = 2
+/** How `engines.<condition>` stands to this compiler. */
+export enum EngineFloor {
+  /** `engines.<condition>` is absent, or a floor this compiler meets. */
+  Ok = 0,
+  /** `engines.<condition>` is a floor above this compiler's version. */
+  TooOld = 1,
+  /** `engines.<condition>` is present and is not a range this reader accepts. */
+  Unreadable = 2,
+}
 
 /**
  * The text of `engines.<condition>`, unquoted when it is a string and as
@@ -1865,43 +1866,43 @@ const manifestVersionParts = (text: string, at: i32, next: i32[]): i32[] => {
  *
  * The one range accepted is a floor, `>=X.Y.Z` or `>=X.Y`, with blanks allowed
  * around the version; every other shape — a caret, a tilde, an upper bound, a
- * `||`, a bare version, a value that is not a string — is `ENGINE_UNREADABLE`
+ * `||`, a bare version, a value that is not a string — is `EngineFloor.Unreadable`
  * and never treated as satisfied, because a floor this compiler cannot read is
  * a floor it cannot claim to meet.
  */
-export const manifestEngineCheck = (manifest: string, condition: string, version: string): i32 => {
+export const manifestEngineCheck = (manifest: string, condition: string, version: string): EngineFloor => {
   const raw = manifestField(manifestField(manifest, "engines"), condition)
   if (raw.length === 0) {
-    return ENGINE_OK
+    return EngineFloor.Ok
   }
   if (raw.charCodeAt(0) !== QUOTE) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const range = raw.substring(1, raw.length - 1)
   const next: i32[] = [0]
   const opAt = manifestSkipBlank(range, 0)
   if (!range.substring(opAt, range.length).startsWith(">=")) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const floor = manifestVersionParts(range, manifestSkipBlank(range, opAt + 2), next)
   if (floor.length === 0 || manifestSkipBlank(range, next[0]) < range.length) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   // This compiler's own version may carry a prerelease tag after its third
   // number, which is ignored: `0.9.0-rc.1` meets a floor of `>=0.9`.
   const running = manifestVersionParts(version, 0, next)
   if (running.length === 0) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   let i = 0
   while (i < 3 && i < running.length && i < floor.length) {
     if (running[i] > floor[i]) {
-      return ENGINE_OK
+      return EngineFloor.Ok
     }
     if (running[i] < floor[i]) {
-      return ENGINE_TOO_OLD
+      return EngineFloor.TooOld
     }
     i = i + 1
   }
-  return ENGINE_OK
+  return EngineFloor.Ok
 }

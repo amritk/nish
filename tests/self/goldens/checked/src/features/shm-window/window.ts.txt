@@ -4281,11 +4281,6 @@ import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import TemplateInfo from "../../checker/program" -> struct TemplateInfo
 import stdModuleName from "../../checker/std-modules" -> function @stdModuleName
-const SHM_NONE: i32 = 0
-const SHM_LEND: i32 = 1 [exported]
-const SHM_GIVE_BACK: i32 = 2 [exported]
-const SQLITE_LEND: i32 = 3 [exported]
-const SQLITE_GIVE_BACK: i32 = 4
 function isShmSource(program: CheckedProgram): boolean -> @isShmSource [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
@@ -4298,7 +4293,7 @@ function isSqliteSource(program: CheckedProgram): boolean -> @isSqliteSource [ex
   pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:58 stdModuleName -> @stdModuleName
-function shmWindowRole(program: CheckedProgram, sig: FunctionSig): i32 -> @shmWindowRole [exported]
+function shmWindowRole(program: CheckedProgram, sig: FunctionSig): WindowCall -> @shmWindowRole [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn isShmSource isSqliteSource nish_str_eq
   pointer program: size=1144 writesThrough=false captured=false passedTo=isShmSource#0 isSqliteSource#0

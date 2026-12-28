@@ -88,6 +88,7 @@ export class Options {
    * that reaches the driver's second half is kept.
    */
   emitHeader: string
+  emitHpp: string
   emitDts: string
   /**
    * WP50 stage 2: the files `--host` names, as written, each a host module: the
@@ -419,6 +420,7 @@ export class Options {
     this.threads = false
     this.compactLinks = false
     this.emitHeader = ""
+    this.emitHpp = ""
     this.emitDts = ""
     this.hosts = []
     this.emitLink = ""

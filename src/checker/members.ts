@@ -41,7 +41,7 @@ import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builti
 import { dateNewRefused, isBoundDate } from "../features/compat/date"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
-import { errorTagMessage } from "../features/failure/failure"
+import { ErrorKind, errorTagMessage } from "../features/failure/failure"
 import { Edit } from "../diagnostics/diagnostics"
 import { internalErrorFor } from "../support/ice"
 import { isOptionalChain, unwrapParens } from "../codegen/util"
@@ -57,7 +57,6 @@ import { assignInto, checkExpression, linkedParent, recordCoercion, templateFix 
 import {
   checkNewError,
   checkWrapCall,
-  ERROR_OBJECT,
   errorKind,
   errorLiteralMessage,
   isNewError,
@@ -1346,7 +1345,7 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   }
   // WP67: an error is built by its constructor, `new Error` or a `Failure`
   // factory; under Node a literal would be no `Error` at all.
-  if (errorKind(ctx, target) === ERROR_OBJECT) {
+  if (errorKind(ctx, target) === ErrorKind.Object) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
   // WP56: neither a literal nor `new` records a builder on its thread's stack.

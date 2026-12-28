@@ -38,11 +38,11 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header left out enums, handle classes and `declare class` structs until S15.
-- **C++ and Rust have no route of their own.** Each reaches Nish only through
-  the C header, by hand. There is no `--emit-rust`, no cargo helper, no
-  `--emit-hpp`. `nish c-import --lang c++` and the `.cpp` and `.cc` sources of
-  `nish.link` came with S19; its include paths, defines, search paths, static
-  archives, frameworks and `pkg-config` with S11.
+- **Rust has no route of its own.** It reaches Nish only through the C header,
+  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+  until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
+  `.cc` sources of `nish.link` came with S19; its include paths, defines,
+  search paths, static archives, frameworks and `pkg-config` with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -618,7 +618,10 @@ of the root package (S11):
   - `string` parameters take `std::string_view` and buffers take `std::span`.
 
   It is tested by compiling a host with `clang++ -std=c++17` and with
-  `-std=c++23`.
+  `-std=c++23` (`node tests/run.js hpp`). Which type a host gets follows the
+  library's feature-test macros and not `__cplusplus`: clang 18 with
+  libstdc++ 13 has no `std::expected` under `-std=c++23`. As built:
+  [wp8-interop.md](wp8-interop.md#--emit-hpp-filehpp).
 - **S19**: `nish c-import --lang c++` reads clang's C++ AST and writes:
   - an `extern "C"` shim (`.cpp`) with one `noexcept` wrapper per free
     function and per non-template member function (`this` comes first);
