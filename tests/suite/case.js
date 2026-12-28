@@ -21,6 +21,7 @@ import {
   shown,
   skip,
   spawnNish,
+  stdModuleFiles,
 } from "./harness.js"
 
 /**
@@ -310,13 +311,12 @@ export const caseMappingSections = () => {
     // `--no-strict-exports` gives all of `std/` one namespace, and a program
     // that only calls a method never chose to load `std/case.ts` into it.
     const ownNames = declaredIn(source)
-    const taken = fs
-      .readdirSync(path.join(root, "std"), { recursive: true, encoding: "utf8" })
-      .filter((file) => file.endsWith(".ts") && file !== "case.ts")
+    const taken = stdModuleFiles()
+      .filter((file) => file !== "std/case.ts")
       .flatMap((file) =>
-        declaredIn(fs.readFileSync(path.join(root, "std", file), "utf8"))
+        declaredIn(fs.readFileSync(path.join(root, file), "utf8"))
           .filter((name) => ownNames.includes(name))
-          .map((name) => `${name} in std/${file}`)
+          .map((name) => `${name} in ${file}`)
       )
     check(
       "case mapping: std/case.ts shares no function name with another std/ module",

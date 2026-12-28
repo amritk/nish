@@ -10,9 +10,9 @@
  *
  * **Most programs use the methods and never name this module.** The compiler
  * turns `s.toUpperCase()` into a call of `toUpperCase` here, and imports the
- * module for a program that makes such a call. A program that makes none links
- * none of it. The functions can also be imported by name, to hand one over
- * as a value.
+ * module for a program that makes such a call. The functions can also be
+ * imported by name, to hand one over as a value. A program that does neither
+ * links none of it.
  *
  * **The answer is Node's for every string.** The mappings are the full ones of
  * Unicode 17.0.0, so one character can become up to three: `ß` becomes `SS`,
@@ -114,8 +114,8 @@ const CASE_IGNORABLE: string =
  * Whether a string's units are UTF-8 bytes, as natively, or UTF-16 units, as
  * under Node. A function of this module and not `nish/text`'s, so that a
  * program that changes a case links no other module. No function here has the
- * name of one in another `std/` module: a program never asks for this module by
- * name, and `--no-strict-exports` would refuse the two together.
+ * name of one in another `std/` module: `--no-strict-exports` would refuse the
+ * two together, in a program that called a method and never named this module.
  */
 const textIsBytes = (): boolean => toI32("\u00e9".length) === 2
 

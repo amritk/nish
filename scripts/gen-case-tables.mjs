@@ -187,14 +187,16 @@ const encodeMappings = (map) => {
       continue
     }
     const value = to[0] - cp + DISTANCE_BIAS
+    const kind = gap === 1 ? KIND_NEIGHBOURS : KIND_ALTERNATE
     const fits =
       last &&
       last.kind !== KIND_EXPANSION &&
       last.value === value &&
       last.count < RUN_LIMIT &&
-      (gap === 1 || gap === 2)
-    if (fits && (last.count === 1 || last.kind === (gap === 1 ? KIND_NEIGHBOURS : KIND_ALTERNATE))) {
-      last.kind = gap === 1 ? KIND_NEIGHBOURS : KIND_ALTERNATE
+      (gap === 1 || gap === 2) &&
+      (last.count === 1 || last.kind === kind)
+    if (fits) {
+      last.kind = kind
       last.end = cp
       last.count++
     } else {
@@ -316,10 +318,8 @@ const tables = {
   ignorable: encodeSet(ucd.ignorable),
 }
 const bytes = [
-  tables.upper.runs,
-  tables.upper.expansions,
-  tables.lower.runs,
-  tables.lower.expansions,
+  ...Object.values(tables.upper),
+  ...Object.values(tables.lower),
   tables.cased,
   tables.ignorable,
 ].reduce((sum, table) => sum + table.length, 0)

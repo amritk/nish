@@ -708,7 +708,7 @@ export class Checker {
       return
     }
     const names = new StringSet()
-    scanCaseMethodCalls(this.program.file, names)
+    scanMethodCalls(this.program.file, isCaseMethod, names)
     let i = 0
     while (i < names.size()) {
       const name = names.at(i)
@@ -755,7 +755,7 @@ export class Checker {
       return
     }
     const names = new StringSet()
-    scanArrayMethodCalls(this.program.file, names)
+    scanMethodCalls(this.program.file, isArrayTemplateMethod, names)
     for (let i: i32 = 0; i < names.size(); i++) {
       const name = names.at(i)
       for (let k: i32 = 0; k < arrayMethodTemplateCount(name); k++) {
@@ -4798,7 +4798,7 @@ const hasSortCall = (node: Node): boolean => {
   return false
 }
 
-/** Whether `text` holds the name of any `nish/array` method, the cheap test before `scanArrayMethodCalls`. */
+/** Whether `text` holds the name of any `nish/array` method, the cheap test before `scanMethodCalls`. */
 const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("map") >= 0 ||
   text.indexOf("filter") >= 0 ||
@@ -4809,30 +4809,19 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("reduce") >= 0 ||
   text.indexOf("slice") >= 0
 
-/** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */
-const scanArrayMethodCalls = (node: Node, names: StringSet): void => {
+/** Whether `nish/array` has a template for a method of this name. */
+const isArrayTemplateMethod = (name: string): boolean => arrayMethodTemplateCount(name) > 0
+
+/** The names of the method calls under `node` that `wanted` accepts (`importArrayMethods`, `importCaseMethods`). */
+const scanMethodCalls = (node: Node, wanted: (name: string) => boolean, names: StringSet): void => {
   if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
     const name = node.children[0].text
-    if (arrayMethodTemplateCount(name) > 0) {
+    if (wanted(name)) {
       names.add(name)
     }
   }
   for (const child of node.children) {
-    scanArrayMethodCalls(child, names)
-  }
-}
-
-/** The names of the `.toUpperCase()` and `.toLowerCase()` calls under `node` (`importCaseMethods`). */
-const scanCaseMethodCalls = (node: Node, names: StringSet): void => {
-  if (
-    node.kind === NodeKind.Call &&
-    node.children[0].kind === NodeKind.Member &&
-    isCaseMethod(node.children[0].text)
-  ) {
-    names.add(node.children[0].text)
-  }
-  for (const child of node.children) {
-    scanCaseMethodCalls(child, names)
+    scanMethodCalls(child, wanted, names)
   }
 }
 

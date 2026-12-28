@@ -727,9 +727,9 @@ compiled program copies bytes that are not UTF-8 unchanged.
 
 The result can be longer or shorter than the text, in bytes and in characters.
 Text the method would not change is answered as it is, with nothing allocated.
-Calling `toUpperCase` adds about 8 KB of tables and code to a program,
-`toLowerCase` about 12 KB, and both about 16 KB. A program that uses neither
-carries none of the tables.
+In an optimized build, calling `toUpperCase` adds about 8 KB of tables and code
+to a program, `toLowerCase` about 12 KB, and both about 16 KB. A program that
+uses neither carries none of the tables.
 
 To pass the change as a function, import it: `toUpperCase(text)` and
 `toLowerCase(text)` from `nish/case`.
