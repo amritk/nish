@@ -75,6 +75,7 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     ["--json"],
     ["--fix"],
     ["--capabilities"],
+    ["--update-capability-lock"],
   ]) {
     refusals.push([
       `--emit-cargo with ${flag}`,
@@ -103,7 +104,10 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
   // cargo reads a line at a time, so half of such a path would be a line of its own.
   const broken = path.join(work, "a\nb")
   fs.mkdirSync(broken)
-  fs.writeFileSync(path.join(broken, "x.ts"), "export const one = (): i32 => 1;\n")
+  fs.writeFileSync(
+    path.join(broken, "x.ts"),
+    "export enum E {\n  A = 1,\n}\nexport interface P {\n  e: E;\n}\nexport const one = (): P => ({ e: E.A });\n"
+  )
   const out = path.join(work, "broken")
   const line = [
     path.join(broken, "x.ts"),
@@ -120,12 +124,58 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     split.status === 2 && split.stderr.includes("holds a line break") && !fs.existsSync(rs),
     shown(split)
   )
+
+  // Without a static library there is no line for cargo, and the path is in comments alone.
+  const plain = await nish([
+    path.join(broken, "x.ts"),
+    "-o",
+    `${out}/`,
+    "--emit-header",
+    h,
+    "--emit-rust",
+    rs,
+  ])
+  const named = fs.existsSync(rs)
+    ? fs
+        .readFileSync(rs, "utf8")
+        .split("\n")
+        .filter((x) => x.includes("b/x.ts"))
+    : []
+  check(
+    "rust: a line break in a module's path stays inside the comments that name it",
+    plain.status === 0 && named.length > 2 && named.every((x) => x.trimStart().startsWith("//")),
+    `${shown(plain)}\n${named.join("\n")}`
+  )
+}
+
+/**
+ * A copy of `tests/rust/cargo` with the library `vendor` holds, which is one a
+ * package keeps built. `factor` is the number the library answers.
+ */
+const buildVendored = async (dir, factor) => {
+  const source = path.join(dir, "factor.c")
+  const object = path.join(dir, "factor.o")
+  fs.mkdirSync(path.join(dir, "nish", "vendor"), { recursive: true })
+  fs.writeFileSync(source, `int factor(void) { return ${factor}; }\n`)
+  const compiled = await run("clang", ["-fPIC", "-c", "-o", object, source], limit)
+  return compiled.status === 0
+    ? run("ar", ["rcs", path.join(dir, "nish", "vendor", "libfactor.a"), object], limit)
+    : compiled
 }
 
 /** What the build script reads, for a library of two files and a C one. */
 const checkDirectives = async ({ work, nish, root, check, shown }) => {
-  const dir = path.join(root, "tests", "rust", "cargo", "nish")
-  const out = path.join(work, "directives")
+  const copy = path.join(work, "directives")
+  fs.cpSync(path.join(root, "tests", "rust", "cargo"), copy, { recursive: true })
+  const vendored = await buildVendored(copy, 3)
+  const dir = path.join(copy, "nish")
+  const locked = await nish([path.join(dir, "greet-lib.ts"), "-o", `${copy}/ll/`, "--update-capability-lock"])
+  check(
+    "rust: the library the directives are read from is ready",
+    vendored.status === 0 && locked.status === 0,
+    `${shown(vendored)}\n${shown(locked)}`
+  )
+  const out = path.join(copy, "out")
   const line = [path.join(dir, "greet-lib.ts"), "-o", `${out}/`]
   line.push("--emit-header", path.join(out, "lib.h"), "--emit-rust", path.join(out, "lib.rs"))
   const built = await nish([...line, "--lib", "static", "--link", path.join(out, "lib.a")])
@@ -133,9 +183,15 @@ const checkDirectives = async ({ work, nish, root, check, shown }) => {
   const watched = got.filter((x) => x.startsWith("cargo:rerun-if-changed="))
   check(
     "rust: --emit-rust names every file a static library was built from, and what a host links",
-    ["greet-lib.ts", "word.ts", "scale.c", "package.json"].every((name) =>
-      watched.some((x) => path.basename(x) === name)
-    ) && ["dl", "pthread", "m"].every((name) => got.includes(`cargo:rustc-link-lib=${name}`)),
+    [
+      "greet-lib.ts",
+      "word.ts",
+      "scale.c",
+      "package.json",
+      "nish-capabilities.lock.json",
+      "vendor/libfactor.a",
+    ].every((name) => watched.includes(`cargo:rerun-if-changed=${path.join(dir, name)}`)) &&
+      ["dl", "factor", "pthread", "m"].every((name) => got.includes(`cargo:rustc-link-lib=${name}`)),
     `${shown(built)}\n${got.join("\n")}`
   )
   const plain = await nish(line)
@@ -264,6 +320,8 @@ const checkCargo = async ({ work, nish, nishFile, root, check, shown }) => {
   const dir = path.join(work, "cargo")
   fs.cpSync(path.join(root, "tests", "rust", "cargo"), dir, { recursive: true })
   fs.writeFileSync(path.join(dir, "Cargo.toml"), CARGO_TOML)
+  const vendored = await buildVendored(dir, 3)
+  check("rust cargo: the vendored library builds", vendored.status === 0, shown(vendored))
   const wrote = await nish(
     ["nish/greet-lib.ts", "--number-mode", "i32", "--emit-cargo", "nish_build.rs"],
     dir
@@ -285,18 +343,25 @@ const checkCargo = async ({ work, nish, nishFile, root, check, shown }) => {
     again.status === 0 && again.stderr.includes("Fresh rust-host") && !again.stderr.includes("Running"),
     shown(again)
   )
+  // cargo compares times, and this one may be in the second of the last build.
+  const touch = (file) => {
+    const later = new Date(Date.now() + 5_000)
+    fs.utimesSync(file, later, later)
+  }
   const change = (name, from, to) => {
     const file = path.join(dir, "nish", name)
     const text = fs.readFileSync(file, "utf8")
     fs.writeFileSync(file, text.replace(from, to))
-    // cargo compares times, and this one may be in the second of the last build.
-    const later = new Date(Date.now() + 5_000)
-    fs.utimesSync(file, later, later)
+    touch(file)
   }
   change("word.ts", "hello", "good day")
   await expect("a change to a module the entry imports rebuilds the library", "good day rust 42\n")
-  change("scale.c", "n * 3", "n * 4")
-  await expect("a change to a C file the library links rebuilds it", "good day rust 56\n")
+  change("scale.c", "factor()", "factor() * 2")
+  await expect("a change to a C file the library links rebuilds it", "good day rust 84\n")
+  const rebuilt = await buildVendored(dir, 4)
+  touch(path.join(dir, "nish", "vendor", "libfactor.a"))
+  check("rust cargo: the vendored library builds again", rebuilt.status === 0, shown(rebuilt))
+  await expect("a library of `libraryDirs` that was built again is linked again", "good day rust 112\n")
   change("word.ts", '"good day"', "1")
   const broken = await cargo("build")
   check(

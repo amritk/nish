@@ -383,6 +383,7 @@ export const LANES = [
     harness: [
       ...SEED_BUILD,
       "tests/run.js",
+      "tests/pool.js",
       "tests/suite/harness.js",
       "tests/suite/sections.js",
       "tests/suite/link.js",

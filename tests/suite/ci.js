@@ -3376,6 +3376,7 @@ export const workflowPermissionsSections = async () => {
     // one check needs no toolchain and so runs on a shard.
     const rustOwn = [
       "tests/run.js",
+      "tests/pool.js",
       "tests/suite/harness.js",
       "tests/suite/sections.js",
       "tests/suite/link.js",

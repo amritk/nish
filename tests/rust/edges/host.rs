@@ -65,6 +65,12 @@ fn main() {
     println!("unknown {}", unknown.unwrap_err().downcast_ref::<String>().unwrap());
     println!("level {:?}", nish.sameLevel(Level::Low));
 
+    println!("tone {:?}", nish.shade().tone());
+    // Zeros that nothing writes to, so they take no memory of their own.
+    let long = String::from_utf8(vec![0; i32::MAX as usize + 1]).unwrap();
+    let refused = catch_unwind(AssertUnwindSafe(|| nish.length(&long)));
+    println!("long {}", refused.unwrap_err().downcast_ref::<&str>().unwrap());
+
     let settings = nish.settings("top");
     let next = settings.next().unwrap();
     println!("{} {} {:?} {:?}", settings.name(), settings.on(), settings.sizes(), settings.level());
@@ -79,6 +85,7 @@ fn main() {
 
     println!("names {} {} {}", nish.type_(1, 2, 3), nish.crate_(4), nish.glue(7, 2));
     println!("own {} {} {}", nish.init_(1), nish.reset_(1), nish.sized(6).size());
+    println!("named {}", nish.named(1, 2));
 
     {
         let first = nish.openLine(1);

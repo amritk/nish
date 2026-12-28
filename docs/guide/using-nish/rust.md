@@ -115,8 +115,9 @@ refused beside `--emit-cargo` because the build script chooses them, such as
 `--target`, which comes from cargo.
 
 **cargo runs the compiler again when a file the library is built from
-changes**: the Nish modules, the C files it links and each `package.json` it
-read. An error in the Nish code fails the build and is in cargo's output. The
+changes**: the Nish modules, the C files and headers, each `package.json` and
+`nish-capabilities.lock.json` it read, and the `libraries` that are in one of
+your `libraryDirs`. An error in the Nish code fails the build and is in cargo's output. The
 script runs the `nish` on the `PATH`; set `NISH` to use another one.
 
 If you do not use cargo, ask for the Rust file yourself, together with the C

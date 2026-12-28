@@ -1194,7 +1194,7 @@ export const tsSignatureLine = (
  * `line` with a space for each line break: a file name or a string literal type
  * may hold one, and what follows it would leave the comment it is written in.
  */
-const withoutBreaks = (line: string): string => splitByte(splitByte(line, 10).join(" "), 13).join(" ")
+export const withoutBreaks = (line: string): string => splitByte(splitByte(line, 10).join(" "), 13).join(" ")
 
 /**
  * The source keyword for a type, as the user wrote it (`number` for i32/f64;

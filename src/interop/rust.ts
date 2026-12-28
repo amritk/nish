@@ -59,6 +59,7 @@ import {
   tsSignatureLine,
   typedView,
   cEnumName,
+  withoutBreaks,
 } from "./abi"
 import { handleFreeSymbol } from "../features/handles/handles"
 import { K_ARRAY, K_RESULT, K_STRUCT, T_STRING, T_VOID, TypeTable } from "../checker/types"
@@ -89,8 +90,8 @@ const TYPE_NAMES: string =
   "FromIterator AsRef AsMut ToOwned ToString DoubleEndedIterator ExactSizeIterator Future IntoFuture " +
   "AsyncFn AsyncFnMut AsyncFnOnce Nish Text ffi glue nish_str nish_array"
 
-/** What a wrapper's own body names. */
-const LOCAL_NAMES: string = "_call result Some None Ok Err"
+/** What a wrapper's own body names, and the values a parameter cannot shadow: `Text` is a tuple struct. */
+const LOCAL_NAMES: string = "_call result Text Some None Ok Err"
 
 /** nish.h, as far as a host of any library needs it; `ffi` declares these itself. */
 const RUNTIME_NAMES: string =
@@ -697,9 +698,9 @@ const typeDefinition = (file: RustFile, type: RustType): string[] => {
   const lines: string[] = []
   lines.push("")
   if (info.handle) {
-    lines.push(`    /// \`${info.name}\` of ${type.unit.name}, open until it is dropped.`)
+    lines.push(withoutBreaks(`    /// \`${info.name}\` of ${type.unit.name}, open until it is dropped.`))
   } else {
-    lines.push(`    /// \`${info.name}\` of ${type.unit.name}, an object the library made.`)
+    lines.push(withoutBreaks(`    /// \`${info.name}\` of ${type.unit.name}, an object the library made.`))
     lines.push("    #[derive(Clone, Copy)]")
   }
   lines.push(`    pub struct ${name}<'n> {`)
@@ -764,7 +765,7 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
   }
   const lines: string[] = []
   lines.push("")
-  lines.push(`    /// \`${info.name}\` of ${e.unit.name}.`)
+  lines.push(withoutBreaks(`    /// \`${info.name}\` of ${e.unit.name}.`))
   lines.push("    #[repr(i32)]")
   lines.push("    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]")
   lines.push(`    pub enum ${name} {`)
@@ -1051,6 +1052,8 @@ const SUPPORT: string = `
         impl Number for f64 {}
 
         pub unsafe fn text(from: &str) -> *mut ffi::nish_str {
+            // A length in Nish is an i32, and nish_str_new checks nothing.
+            assert!(from.len() <= i32::MAX as usize, "a string is longer than Nish can hold");
             ffi::nish_str_new(from.as_ptr().cast(), from.len() as u64)
         }
 
@@ -1213,6 +1216,13 @@ export const generateRust = (
   lines.push(SUPPORT)
   lines.push("")
   pushAll(lines, tokenLines(compilation, free))
+  // Before the enums, one of which a getter alone may name.
+  const types: string[] = []
+  for (const type of file.wrapped) {
+    if (file.neededSet.has(cStructName(type.info.symbol))) {
+      pushAll(types, typeDefinition(file, type))
+    }
+  }
   let i = 0
   while (i < file.enums.length && i < file.enumNames.length) {
     if (file.enumsUsed.has(cEnumName(file.enums[i].info.symbol))) {
@@ -1220,11 +1230,7 @@ export const generateRust = (
     }
     i = i + 1
   }
-  for (const type of file.wrapped) {
-    if (file.neededSet.has(cStructName(type.info.symbol))) {
-      pushAll(lines, typeDefinition(file, type))
-    }
-  }
+  pushAll(lines, types)
   lines.push("}")
   lines.push("#[allow(unused_imports)]")
   lines.push("pub use nish_library::*;")

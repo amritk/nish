@@ -17,6 +17,15 @@ export const unsetLevel = (): Level => {
 }
 export const levelOf = (level: Level): i32 => (level === Level.Low ? -2 : 7)
 
+/** Only a getter of `Shade` names it. */
+export enum Tone {
+  Dark = 1,
+}
+export interface Shade {
+  tone: Tone
+}
+export const shade = (): Shade => ({ tone: Tone.Dark })
+
 /** The first `n` bytes, which can end inside a character. */
 export const cut = (text: string, n: i32): string => text.substring(0, n)
 
@@ -61,6 +70,8 @@ export const crate = (n: i32): i32 => n
 export const init = (n: i32): i32 => n + 1
 export const reset = (n: i32): i32 => n + 2
 export const glue = (ffi: i32, Self: i32): i32 => ffi - Self
+/** `Text` is a tuple struct in the file, which no parameter can shadow. */
+export const named = (Text: i32, result: i32): i32 => Text + result
 export interface Text {
   size: i32
 }
@@ -88,6 +99,8 @@ export class Line {
 export const openLine = (id: i32): Line => new Line(id)
 /** Opened from `line`, so the bindings close it first. */
 export const branch = (line: Line): Line => new Line(line.id + 1)
+
+export const length = (text: string): i32 => text.length
 
 /** Ends the process: `n` is a range Nish checks when it runs. */
 export const boom = (n: i32): i32 => {

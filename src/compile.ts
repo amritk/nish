@@ -138,6 +138,7 @@ import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
   anyCallsSqlite,
   anyReadsTrustStore,
+  libraryFileNames,
   LinkSet,
   linkSetLines,
   makeRulePaths,
@@ -1444,6 +1445,8 @@ const commandMain = (): number => {
       refused = "--fix"
     } else if (refused.length === 0 && capabilitiesLine) {
       refused = "--capabilities"
+    } else if (refused.length === 0 && opts.updateCapabilityLock) {
+      refused = "--update-capability-lock"
     }
     if (refused.length > 0) {
       console.error(
@@ -2353,11 +2356,32 @@ const argumentsWithout = (flag: string): string[] => {
 }
 
 /**
+ * Adds the file of each library of `links` that a library directory from `at`
+ * on holds. One that is not there is the system's, and naming it would have
+ * cargo build every time.
+ */
+const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32): void => {
+  if (at < 0 || at >= links.libraryDirs.length) {
+    return
+  }
+  const dir = links.libraryDirs[at]
+  const read = readdirSync(dir)
+  if (read.isOk()) {
+    const held = read.value.filter((name) => names.indexOf(name) >= 0)
+    pushAll(
+      out,
+      held.map((name): string => `${dir}/${name}`)
+    )
+  }
+  addLibraryFiles(out, links, names, at + 1)
+}
+
+/**
  * What a library is built from, for a build that watches it: the program's
- * modules and manifests, and what `links` compiles and links. An installed
- * compiler's own library changes only with its `package.json`. A list of
- * headers that could not be had becomes a path that never exists, which cargo
- * takes as always changed.
+ * modules, manifests and capability lock, and what `links` compiles and links.
+ * An installed compiler's own library changes only with its `package.json`. A
+ * list of headers that could not be had becomes a path that never exists, which
+ * cargo takes as always changed.
  */
 const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean): string[] => {
   const root = compilation.libraryRoot()
@@ -2371,6 +2395,10 @@ const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean
   if (manifest !== null) {
     out.push(manifest.path)
   }
+  const lock = compilation.capabilityLockPath
+  if (lock.length > 0 && readFileSync(lock).isOk()) {
+    out.push(lock)
+  }
   pushAll(
     out,
     linkPackages(compilation).map((dependency): string => joinPath([dependency.dir, "package.json"]))
@@ -2381,6 +2409,7 @@ const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean
   )
   pushAll(out, links.includes)
   pushAll(out, links.prebuilt)
+  addLibraryFiles(out, links, libraryFileNames(links), 0)
   if (links.includesUnlisted) {
     out.push(`${root}/unlisted-includes`)
   }

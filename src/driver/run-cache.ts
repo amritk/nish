@@ -434,6 +434,18 @@ const addWordLines = (key: StringBuilder, tag: string, words: string[]): void =>
   }
 }
 
+/** Each name a linker may give a file of `links.libraries` in a library directory. */
+export const libraryFileNames = (links: LinkSet): string[] => {
+  const files: string[] = []
+  for (const name of links.libraries) {
+    files.push(`lib${name}.so`)
+    files.push(`lib${name}.a`)
+    files.push(`lib${name}.dylib`)
+    files.push(`lib${name}.tbd`)
+  }
+  return files
+}
+
 /**
  * The lines of each library directory of `links` from `at` on. Every library
  * the link names is asked for in every directory, by each name a linker gives
@@ -448,14 +460,12 @@ const addDirectoryLines = (key: StringBuilder, links: LinkSet, at: i32): void =>
   const read = readdirSync(dir)
   const names: string[] | null = read.isOk() ? read.value : null
   key.add(`link-dir ${dir.length} ${dir} ${names === null ? "-" : sha256Hex(names.join("\n"))}\n`)
-  const files: string[] = []
-  for (const name of links.libraries) {
-    files.push(`${dir}/lib${name}.so`)
-    files.push(`${dir}/lib${name}.a`)
-    files.push(`${dir}/lib${name}.dylib`)
-    files.push(`${dir}/lib${name}.tbd`)
-  }
-  addFileLines(key, "link-dir-library", files, 0)
+  addFileLines(
+    key,
+    "link-dir-library",
+    libraryFileNames(links).map((name): string => `${dir}/${name}`),
+    0
+  )
   addDirectoryLines(key, links, at + 1)
 }
 

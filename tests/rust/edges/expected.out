@@ -7,6 +7,8 @@ level High -2
 top true
 unknown Level has no member 0
 level Low
+tone Dark
+long a string is longer than Nish can hold
 top true [1, 2] High
 next false [] Low true
 grown [9, 2, 3]
@@ -14,6 +16,7 @@ shrunk [8, 2, 3]
 list None Some([4, 4])
 names 6 4 5
 own 2 3 6
+named 3
 line false
 close 3
 close 2
