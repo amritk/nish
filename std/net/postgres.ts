@@ -4,7 +4,7 @@
  * messages into an output buffer and reads the backend's from an input
  * buffer, for a program that owns its socket (`nish:net`) and its loop.
  *
- *     import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+ *     import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
  *     import { secret, wipe } from "nish:secret";
  *
  *     const config = new PgConfig();
@@ -12,8 +12,10 @@
  *     config.database = "app";
  *     const nonce = new Array<u8>(18);
  *     if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
+ *     const lifecycle = pgLifecycle(); // once per program: every connection can share it
+ *     if (!lifecycle.ok) { return; }
  *     const password = secret(passwordBytes); // a u8[] the program read from its secret store
- *     const conn = new PgConnection(config, password, nonce);
+ *     const conn = new PgConnection(config, password, nonce, lifecycle.value);
  *     wipe(password); // the connection keeps its own copy
  *     // write conn.outputBuffer()[conn.outputStart() .. conn.outputEnd()), then conn.sent(n)
  *     // read into conn.inputBuffer() at conn.inputEnd(), up to conn.inputRoom() bytes, then conn.received(n)
@@ -231,6 +233,7 @@ import {
 } from "nish/crypto/scram"
 import { SHA256_BLOCK, SHA256_SIZE, Sha256 } from "nish/crypto/sha256"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
+import { FsmBuildError, FsmRule, Machine, fsmBuild } from "nish/fsm"
 import { urlDecode } from "nish/net/url"
 
 /** `next()` needs more input before it can say anything. */
@@ -327,13 +330,109 @@ export const PG_ARRAY_END: i32 = -2
 /** `PgArrayWalker.next()`: the text is not a one-dimensional array literal. */
 export const PG_ARRAY_BAD: i32 = -3
 
-// The connection's states, in the order they come.
-const PG_STATE_AUTH: i32 = 0
-const PG_STATE_SCRAM_FIRST: i32 = 1
-const PG_STATE_SCRAM_FINAL: i32 = 2
-const PG_STATE_STARTING: i32 = 3
-const PG_STATE_READY: i32 = 4
-const PG_STATE_FAILED: i32 = 5
+/** Where a connection is between its startup message and its end. */
+export enum PgState {
+  /** The startup message is sent; the server says how to authenticate. */
+  Auth,
+  /** SCRAM's first message is sent; the server's challenge is owed. */
+  ScramFirst,
+  /** The SCRAM proof is sent; the server's own signature is owed, then its AuthenticationOk. */
+  ScramFinal,
+  /** Authenticated; the server sends its settings before its first ReadyForQuery. */
+  Starting,
+  /** Ready for queries. */
+  Ready,
+  /** Over, for good. */
+  Failed,
+}
+
+/** What moves a connection from one `PgState` to the next. */
+export enum PgEvent {
+  /** AuthenticationOk. */
+  AuthOk,
+  /** AuthenticationSASL: the mechanisms the server offers. */
+  Sasl,
+  /** AuthenticationSASLContinue: the server's challenge. */
+  SaslContinue,
+  /** AuthenticationSASLFinal: the server's signature. */
+  SaslFinal,
+  /** The first ReadyForQuery. */
+  Idle,
+  /** An ErrorResponse that ends its statement and not the connection. */
+  StatementError,
+  /** A broken rule, a fatal error, or the end of the stream. */
+  Fail,
+}
+
+/**
+ * What a connection does as it takes a transition. The code runs the first four
+ * by their value; the last three name what every state that takes them does.
+ */
+export enum PgEffect {
+  /** Drops the password, which nothing needs any more. */
+  Authenticated,
+  /** Sends SCRAM's first message. */
+  SendFirst,
+  /** Sends the SCRAM proof. */
+  SendProof,
+  /** Checks the server's signature. */
+  VerifyServer,
+  /** Reports `PG_READY`. */
+  ReportReady,
+  /** Reports the statement's error. */
+  ReportError,
+  /** Wipes what the connection still holds, and ends it. */
+  Close,
+}
+
+/**
+ * Builds the state machine every connection's lifecycle runs on. It holds no
+ * connection's state, so call this once and hand the value to every
+ * `PgConnection`; `PgPool` builds its own.
+ * @returns The machine; an error only if its own rules contradict each other,
+ *   which no input causes.
+ */
+export const pgLifecycle = (): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> => {
+  // An event a state has no rule for is one the server may not send there.
+  const rules: FsmRule<PgState, PgEvent, PgEffect>[] = [
+    { from: PgState.Auth, event: PgEvent.AuthOk, to: PgState.Starting, effect: PgEffect.Authenticated },
+    { from: PgState.Auth, event: PgEvent.Sasl, to: PgState.ScramFirst, effect: PgEffect.SendFirst },
+    {
+      from: PgState.ScramFirst,
+      event: PgEvent.SaslContinue,
+      to: PgState.ScramFinal,
+      effect: PgEffect.SendProof,
+    },
+    // The server's signature leaves the state as it is: `pgCheckAuth` refuses an AuthOk while one is owed.
+    {
+      from: PgState.ScramFinal,
+      event: PgEvent.SaslFinal,
+      to: PgState.ScramFinal,
+      effect: PgEffect.VerifyServer,
+    },
+    { from: PgState.ScramFinal, event: PgEvent.AuthOk, to: PgState.Starting, effect: PgEffect.Authenticated },
+    { from: PgState.Starting, event: PgEvent.Idle, to: PgState.Ready, effect: PgEffect.ReportReady },
+    { from: PgState.Ready, event: PgEvent.StatementError, to: PgState.Ready, effect: PgEffect.ReportError },
+    { from: PgState.Auth, event: PgEvent.Fail, to: PgState.Failed, effect: PgEffect.Close },
+    { from: PgState.ScramFirst, event: PgEvent.Fail, to: PgState.Failed, effect: PgEffect.Close },
+    { from: PgState.ScramFinal, event: PgEvent.Fail, to: PgState.Failed, effect: PgEffect.Close },
+    { from: PgState.Starting, event: PgEvent.Fail, to: PgState.Failed, effect: PgEffect.Close },
+    { from: PgState.Ready, event: PgEvent.Fail, to: PgState.Failed, effect: PgEffect.Close },
+  ]
+  return fsmBuild(rules, PgState.Auth, false)
+}
+
+/** Whether the server has yet to accept the connection's credentials. */
+const pgAuthenticating = (state: PgState): boolean => {
+  switch (state) {
+    case PgState.Auth:
+    case PgState.ScramFirst:
+    case PgState.ScramFinal:
+      return true
+    default:
+      return false
+  }
+}
 
 // The frontend's message types, and the bytes the builder writes.
 const PG_FE_PASSWORD: i32 = 112 // 'p', every SASL response
@@ -806,30 +905,52 @@ const pgCheckStatus = (b: u8[], body: i32, end: i32): i32 => {
   return PG_ERR_NONE
 }
 
+/** The state after a failure in `state`: `Failed` where the machine has no rule for it, so a missing one cannot keep a connection open. */
+const pgFailed = (lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState): PgState => {
+  const moved = lifecycle.step(state, PgEvent.Fail)
+  return moved.ok ? lifecycle.next(moved.value) : PgState.Failed
+}
+
+/** The event the authentication request `code` is: `Fail` for one this client does not speak. */
+const pgAuthEvent = (code: i32): PgEvent => {
+  switch (code) {
+    case 0:
+      return PgEvent.AuthOk
+    case 10:
+      return PgEvent.Sasl
+    case 11:
+      return PgEvent.SaslContinue
+    case 12:
+      return PgEvent.SaslFinal
+    default:
+      return PgEvent.Fail
+  }
+}
+
 /**
- * Whether the authentication request `code`, with `size` bytes of data, may
+ * Whether the authentication request `event`, with `size` bytes of data, may
  * come in `state`; `unproven` while a ServerSignature is still owed, which
  * AuthenticationOk may not skip.
  */
-const pgCheckAuth = (state: i32, code: i32, unproven: boolean, size: i32): i32 => {
-  if (code === 0) {
-    // AuthenticationOk: without a password, or after the server proved it knows it.
-    if (state === PG_STATE_SCRAM_FIRST || (state === PG_STATE_SCRAM_FINAL && unproven)) {
-      return PG_ERR_SCRAM
-    }
-    return size === 0 ? PG_ERR_NONE : PG_ERR_FRAME
+const pgCheckAuth = (
+  lifecycle: Machine<PgState, PgEvent, PgEffect>,
+  state: PgState,
+  event: PgEvent,
+  unproven: boolean,
+  size: i32
+): i32 => {
+  if (event === PgEvent.Fail) {
+    return state === PgState.Auth ? PG_ERR_AUTH_UNSUPPORTED : PG_ERR_UNEXPECTED
   }
-  if (
-    (code === 10 && state === PG_STATE_AUTH) ||
-    (code === 11 && state === PG_STATE_SCRAM_FIRST) ||
-    (code === 12 && state === PG_STATE_SCRAM_FINAL)
-  ) {
-    return PG_ERR_NONE
+  const allowed: boolean = lifecycle.can(state, event)
+  if (event !== PgEvent.AuthOk) {
+    return allowed ? PG_ERR_NONE : PG_ERR_UNEXPECTED
   }
-  if (state === PG_STATE_AUTH && code !== 10 && code !== 11 && code !== 12) {
-    return PG_ERR_AUTH_UNSUPPORTED
+  // AuthenticationOk: without a password, or after the server proved it knows it.
+  if (!allowed || (state === PgState.ScramFinal && unproven)) {
+    return PG_ERR_SCRAM
   }
-  return PG_ERR_UNEXPECTED
+  return size === 0 ? PG_ERR_NONE : PG_ERR_FRAME
 }
 
 /** AuthenticationSASL: the mechanisms, each NUL-terminated, then a 0; SCRAM-SHA-256 must be among them. */
@@ -1199,14 +1320,15 @@ const pgFieldsFill = (b: u8[], body: i32, end: i32): boolean => {
 /**
  * The startup and authentication of one connection, up to ReadyForQuery, for
  * a caller that wants the socket and not a `PgConnection`. Its fields are
- * numbers: the buffers, the password and the ServerSignature stay the
- * caller's locals, so the memory of a handshake is given back when the
- * caller returns. The signature is wiped here once it has been checked; on
+ * numbers and the pool's lifecycle: the buffers, the password and the
+ * ServerSignature stay the caller's locals, so the memory of a handshake is
+ * given back when the caller returns. The signature is wiped here once it has been checked; on
  * every other way out, wiping it is the caller's to do.
  * @internal Used by `pgAsyncStartup` in std/net/postgres-async.ts.
  */
 export class PgHandshake {
-  private state: i32 = PG_STATE_AUTH
+  private readonly lifecycle: Machine<PgState, PgEvent, PgEffect>
+  private state: PgState
   private inStart: i32 = 0
   private inEnd: i32 = 0
   // Whether the server has proved it knows the password.
@@ -1215,8 +1337,10 @@ export class PgHandshake {
   need: i32 = 0
 
   /** Panics on a config `PgConnection` would panic on. */
-  constructor(config: PgConfig) {
+  constructor(config: PgConfig, lifecycle: Machine<PgState, PgEvent, PgEffect>) {
     pgCheckStartup(config)
+    this.lifecycle = lifecycle
+    this.state = lifecycle.initial
   }
 
   /** The bytes to send first. */
@@ -1239,16 +1363,16 @@ export class PgHandshake {
 
   /** Whether the connection is authenticated and idle. */
   ready(): boolean {
-    return this.state === PG_STATE_READY
+    return this.state === PgState.Ready
   }
 
   /** Whether the server refused the connection or broke the protocol; final. */
   failed(): boolean {
-    return this.state === PG_STATE_FAILED
+    return this.state === PgState.Failed
   }
 
   private fail(): u8[] {
-    this.state = PG_STATE_FAILED
+    this.state = pgFailed(this.lifecycle, this.state)
     return []
   }
 
@@ -1268,7 +1392,7 @@ export class PgHandshake {
     input: u8[],
     signature: u8[]
   ): u8[] {
-    while (this.state !== PG_STATE_READY && this.state !== PG_STATE_FAILED) {
+    while (this.state !== PgState.Ready && this.state !== PgState.Failed) {
       const at: i32 = this.inStart
       const inEnd: i32 = this.inEnd
       // Both stay within the buffer; the test states that for the prover.
@@ -1311,48 +1435,57 @@ export class PgHandshake {
         continue
       }
       // 'R': an authentication request.
-      if (this.state >= PG_STATE_STARTING || pgSpan(body, end) < 4) {
+      if (!pgAuthenticating(this.state) || pgSpan(body, end) < 4) {
         return this.fail()
       }
       if (body < 0 || body > toI32(input.length) - 4) {
         return this.fail()
       }
-      const code: i32 = getI32BE(input, body)
+      const event: PgEvent = pgAuthEvent(getI32BE(input, body))
       const data: i32 = body + 4
-      if (pgCheckAuth(this.state, code, !this.proven, pgSpan(data, end)) !== PG_ERR_NONE) {
+      if (pgCheckAuth(this.lifecycle, this.state, event, !this.proven, pgSpan(data, end)) !== PG_ERR_NONE) {
         return this.fail()
       }
-      if (code === 0) {
-        this.state = PG_STATE_STARTING
-      } else if (code === 10) {
-        if (pgScramOffered(input, data, end) !== PG_ERR_NONE) {
-          return this.fail()
+      const moved = this.lifecycle.step(this.state, event)
+      if (!moved.ok) {
+        return this.fail()
+      }
+      // The effect runs in the new state: one that fails calls `fail`, which every live state allows.
+      this.state = this.lifecycle.next(moved.value)
+      switch (this.lifecycle.effect(moved.value)) {
+        case PgEffect.Authenticated:
+          break
+        case PgEffect.SendFirst:
+          if (pgScramOffered(input, data, end) !== PG_ERR_NONE) {
+            return this.fail()
+          }
+          return pgScramFirstMessage(clientNonce)
+        case PgEffect.SendProof: {
+          const answer: u8[] | null = pgScramFinalMessage(
+            config,
+            scratch,
+            password,
+            clientNonce,
+            input,
+            data,
+            end,
+            signature
+          )
+          if (answer === null) {
+            return this.fail()
+          }
+          return answer
         }
-        this.state = PG_STATE_SCRAM_FIRST
-        return pgScramFirstMessage(clientNonce)
-      } else if (code === 11) {
-        const answer: u8[] | null = pgScramFinalMessage(
-          config,
-          scratch,
-          password,
-          clientNonce,
-          input,
-          data,
-          end,
-          signature
-        )
-        if (answer === null) {
+        case PgEffect.VerifyServer:
+          // The signature is wiped once it matched, so a second one has nothing to match.
+          if (this.proven || pgScramVerify(input, data, end, signature) !== PG_ERR_NONE) {
+            return this.fail()
+          }
+          wipe(signature)
+          this.proven = true
+          break
+        default:
           return this.fail()
-        }
-        this.state = PG_STATE_SCRAM_FINAL
-        return answer
-      } else {
-        // The signature is wiped once it matched, so a second one has nothing to match.
-        if (this.proven || pgScramVerify(input, data, end, signature) !== PG_ERR_NONE) {
-          return this.fail()
-        }
-        wipe(signature)
-        this.proven = true
       }
     }
     return []
@@ -1371,7 +1504,7 @@ export class PgHandshake {
       // 'A': a notification, for a LISTEN this client never sends.
       return true
     }
-    if (this.state !== PG_STATE_STARTING) {
+    if (this.state !== PgState.Starting) {
       return false
     }
     if (type === 75) {
@@ -1388,7 +1521,11 @@ export class PgHandshake {
     ) {
       return false
     }
-    this.state = PG_STATE_READY
+    const moved = this.lifecycle.step(this.state, PgEvent.Idle)
+    if (!moved.ok) {
+      return false
+    }
+    this.state = this.lifecycle.next(moved.value)
     return true
   }
 }
@@ -2260,7 +2397,8 @@ export class PgConnection {
   private arrayOid: i32 = 0
   // Whether the open binary array holds a NULL element.
   private arrayNulls: boolean = false
-  private state: i32 = 0
+  private state: PgState
+  private readonly lifecycle: Machine<PgState, PgEvent, PgEffect>
   private clientNonce: u8[] = []
   private serverSignature: u8[]
 
@@ -2278,13 +2416,25 @@ export class PgConnection {
    *   copied into a holder the connection wipes once the SCRAM proof is
    *   computed, or when it fails or is disposed. It may be empty for `trust`.
    * @param nonce The client nonce: its first 18 bytes are used, base64-encoded.
+   * @param lifecycle The value of `pgLifecycle()`, which every connection of a
+   *   program can share. A machine built from other rules is not refused, and
+   *   its rules then decide the order, which can skip the check of the
+   *   server's signature, start the connection ready or leave it open after a
+   *   failure: pass no other.
    */
-  constructor(config: PgConfig, password: Secret<u8[]>, nonce: u8[]) {
+  constructor(
+    config: PgConfig,
+    password: Secret<u8[]>,
+    nonce: u8[],
+    lifecycle: Machine<PgState, PgEvent, PgEffect>
+  ) {
     if (toI32(nonce.length) < PG_NONCE_BYTES) {
       panic("nish/net/postgres: the SCRAM nonce needs at least 18 random bytes")
     }
     pgCheckStartup(config)
     this.config = config
+    this.lifecycle = lifecycle
+    this.state = lifecycle.initial
     this.text = new PgText()
     this.binary = new PgBinary()
     this.password = new PgPassword(password)
@@ -2430,7 +2580,7 @@ export class PgConnection {
    * @returns `PG_FAILED`, as every later `next()` does.
    */
   closed(): i32 {
-    if (this.state !== PG_STATE_FAILED) {
+    if (this.state !== PgState.Failed) {
       return this.fail(PG_ERR_CLOSED)
     }
     return PG_FAILED
@@ -2443,7 +2593,7 @@ export class PgConnection {
    * @returns `PG_FAILED`, as every later `next()` does.
    */
   tlsFailed(): i32 {
-    if (this.state !== PG_STATE_FAILED) {
+    if (this.state !== PgState.Failed) {
       return this.fail(PG_ERR_TLS)
     }
     return PG_FAILED
@@ -2485,7 +2635,7 @@ export class PgConnection {
    */
   next(): i32 {
     while (true) {
-      if (this.state === PG_STATE_FAILED) {
+      if (this.state === PgState.Failed) {
         return PG_FAILED
       }
       const at: i32 = this.inStart
@@ -2556,7 +2706,7 @@ export class PgConnection {
 
   /** Fails the connection: the password is wiped and every later `next()` answers `PG_FAILED`. */
   private fail(code: i32): i32 {
-    this.state = PG_STATE_FAILED
+    this.state = pgFailed(this.lifecycle, this.state)
     this.failure = code
     this.dispose()
     wipe(this.serverSignature)
@@ -2566,7 +2716,7 @@ export class PgConnection {
 
   /** One message, `[body, end)` its contents; answers its event, or `PG_NEED_MORE` when it has none. */
   private dispatch(type: i32, body: i32, end: i32): i32 {
-    const state: i32 = this.state
+    const state: PgState = this.state
     const b: u8[] = this.input
     // `next` hands over a message inside the buffer; the test states that bound for the prover.
     if (body < 0 || end < 0 || end < body || end > toI32(b.length)) {
@@ -2575,7 +2725,7 @@ export class PgConnection {
     const size: i32 = end - body
     if (type === 82) {
       // 'R': an authentication request.
-      if (state >= PG_STATE_STARTING || size < 4) {
+      if (!pgAuthenticating(state) || size < 4) {
         return this.fail(size < 4 ? PG_ERR_FRAME : PG_ERR_UNEXPECTED)
       }
       if (body > toI32(b.length) - 4) {
@@ -2598,7 +2748,11 @@ export class PgConnection {
         return PG_NOTICE
       }
       this.lastError = error
-      if (state < PG_STATE_READY || error.severity === "FATAL" || error.severity === "PANIC") {
+      if (
+        !this.lifecycle.can(state, PgEvent.StatementError) ||
+        error.severity === "FATAL" ||
+        error.severity === "PANIC"
+      ) {
         return this.fail(PG_ERR_SERVER)
       }
       if (this.inFlight === 0) {
@@ -2624,19 +2778,20 @@ export class PgConnection {
       // 'A': a notification, for a LISTEN this client never sends.
       return PG_NEED_MORE
     }
-    if (state < PG_STATE_STARTING) {
-      return this.fail(PG_ERR_UNEXPECTED)
-    }
     if (type === 75) {
       // 'K': BackendKeyData, the process id and the cancel key.
-      if (state !== PG_STATE_STARTING || size !== 8 || body < 0 || body > toI32(b.length) - 4) {
-        return this.fail(state !== PG_STATE_STARTING ? PG_ERR_UNEXPECTED : PG_ERR_FRAME)
+      if (state !== PgState.Starting || size !== 8 || body < 0 || body > toI32(b.length) - 4) {
+        return this.fail(state !== PgState.Starting ? PG_ERR_UNEXPECTED : PG_ERR_FRAME)
       }
       this.backendPid = getI32BE(b, body)
       return PG_NEED_MORE
     }
     if (type === 90) {
-      // 'Z': ReadyForQuery, and the transaction status.
+      // 'Z': ReadyForQuery, and the transaction status. Tested here, not before every message, for
+      // speed: 'K' and the messages after this one name the state they need themselves.
+      if (pgAuthenticating(state)) {
+        return this.fail(PG_ERR_UNEXPECTED)
+      }
       if (size !== 1 || body >= toI32(b.length)) {
         return this.fail(PG_ERR_FRAME)
       }
@@ -2645,8 +2800,12 @@ export class PgConnection {
         return this.fail(PG_ERR_FRAME)
       }
       this.txStatus = status
-      if (state === PG_STATE_STARTING) {
-        this.state = PG_STATE_READY
+      if (state === PgState.Starting) {
+        const moved = this.lifecycle.step(state, PgEvent.Idle)
+        if (!moved.ok) {
+          return this.fail(PG_ERR_UNEXPECTED)
+        }
+        this.state = this.lifecycle.next(moved.value)
         return PG_READY
       }
       const inFlight: i32 = this.inFlight
@@ -2658,7 +2817,7 @@ export class PgConnection {
       this.errorInGroup = false
       return PG_GROUP_DONE
     }
-    if (state !== PG_STATE_READY || this.inFlight === 0) {
+    if (state !== PgState.Ready || this.inFlight === 0) {
       return this.fail(PG_ERR_UNEXPECTED)
     }
     if (type === 68) {
@@ -2876,20 +3035,38 @@ export class PgConnection {
 
   /** 'R': the authentication request `code`, its data at `[body, end)`. */
   private authenticate(code: i32, body: i32, end: i32): i32 {
-    const state: i32 = this.state
-    const refused: i32 = pgCheckAuth(state, code, this.serverSignature.length > 0, pgSpan(body, end))
+    const lifecycle: Machine<PgState, PgEvent, PgEffect> = this.lifecycle
+    const state: PgState = this.state
+    const event: PgEvent = pgAuthEvent(code)
+    const refused: i32 = pgCheckAuth(
+      lifecycle,
+      state,
+      event,
+      this.serverSignature.length > 0,
+      pgSpan(body, end)
+    )
     if (refused !== PG_ERR_NONE) {
       return this.fail(refused)
     }
-    if (code === 0) {
-      this.dispose()
-      this.state = PG_STATE_STARTING
-      return PG_NEED_MORE
+    const moved = lifecycle.step(state, event)
+    if (!moved.ok) {
+      return this.fail(PG_ERR_UNEXPECTED)
     }
-    if (code === 10) {
-      return this.scramStart(body, end)
+    // The effect runs in the new state: one that fails calls `fail`, which every live state allows.
+    this.state = lifecycle.next(moved.value)
+    switch (lifecycle.effect(moved.value)) {
+      case PgEffect.Authenticated:
+        this.dispose()
+        return PG_NEED_MORE
+      case PgEffect.SendFirst:
+        return this.scramStart(body, end)
+      case PgEffect.SendProof:
+        return this.scramContinue(body, end)
+      case PgEffect.VerifyServer:
+        return this.scramFinal(body, end)
+      default:
+        return this.fail(PG_ERR_UNEXPECTED)
     }
-    return code === 11 ? this.scramContinue(body, end) : this.scramFinal(body, end)
   }
 
   /** AuthenticationSASL: answers with SASLInitialResponse when SCRAM-SHA-256 is offered. */
@@ -2899,7 +3076,6 @@ export class PgConnection {
       return this.fail(refused)
     }
     this.putBytes(pgScramFirstMessage(this.clientNonce))
-    this.state = PG_STATE_SCRAM_FIRST
     return PG_NEED_MORE
   }
 
@@ -2923,7 +3099,6 @@ export class PgConnection {
     this.dispose()
     this.putBytes(pgScramProofMessage(proof, b, body, end))
     wipe(proof)
-    this.state = PG_STATE_SCRAM_FINAL
     return PG_NEED_MORE
   }
 
@@ -3136,7 +3311,7 @@ export class PgConnection {
    *   wait for their answers. Room under `maxOutput` is not part of it.
    */
   canSend(): boolean {
-    return this.state === PG_STATE_READY && (this.groupOpen || this.inFlight < this.config.maxInFlight)
+    return this.state === PgState.Ready && (this.groupOpen || this.inFlight < this.config.maxInFlight)
   }
 
   /** Opens a group if none is, for a message of `size` bytes; false, and no group opened, when none may be or there is no room. */
@@ -4445,6 +4620,8 @@ export class PgPool {
   // The cleartext copy of `config` a `PgCarrier` that runs TLS under the pool's
   // connections has them made with; null until one takes the pool.
   private carried: PgConfig | null = null
+  // The lifecycle every connection runs on. Null, were its rules ever wrong, wants no slot connected.
+  private readonly lifecycle: Machine<PgState, PgEvent, PgEffect> | null
   private readonly password: PgPassword
   private readonly slots: PgPoolSlot[]
   private readonly queue: i32[]
@@ -4482,6 +4659,8 @@ export class PgPool {
       panic("nish/net/postgres: a PgPool connection's maxInFlight is over 1024")
     }
     this.config = config
+    const lifecycle = pgLifecycle()
+    this.lifecycle = lifecycle.ok ? lifecycle.value : null
     this.password = new PgPassword(password)
     this.size = size
     this.slots = []
@@ -4755,7 +4934,8 @@ export class PgPool {
     const slots: PgPoolSlot[] = this.slots
     for (let s: i32 = 0; s < toI32(slots.length); s++) {
       if (slots[s].state === PgSlot.Wanted) {
-        return s
+        // Without a lifecycle no connection can be made, so no slot is offered.
+        return this.lifecycle === null ? PG_POOL_NONE : s
       }
     }
     return PG_POOL_NONE
@@ -4774,7 +4954,8 @@ export class PgPool {
    */
   connect(slot: i32, nonce: u8[]): void {
     const s: PgPoolSlot | null = this.slotAt(slot)
-    if (s === null || s.state !== PgSlot.Wanted) {
+    const lifecycle: Machine<PgState, PgEvent, PgEffect> | null = this.lifecycle
+    if (s === null || s.state !== PgSlot.Wanted || lifecycle === null) {
       panic("nish/net/postgres: PgPool.connect on a slot that wants no connection")
     }
     if (this.password.gone) {
@@ -4784,7 +4965,7 @@ export class PgPool {
     if (this.config.tls !== PG_TLS_DISABLE && carried === null) {
       panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
     }
-    s.conn = new PgConnection(carried ?? this.config, this.password.bytes, nonce)
+    s.conn = new PgConnection(carried ?? this.config, this.password.bytes, nonce, lifecycle)
     s.state = PgSlot.Starting
     s.queued = 0
     s.described = 0

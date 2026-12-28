@@ -58,4 +58,3 @@ std/net/webtransport.ts: WebTransport sessions over HTTP/3, so a run needs a bro
 std/pair.ts: a two-field value type with no loop of its own; no counted program imports it
 std/region.ts: the source of the nish:region builtin module; no counted program imports nish:region
 std/sqlite.ts: drives the native SQLite library on a database file, which no counted program opens
-std/testing.ts: the runner of Nish test suites, whose count is the suites it runs, not its own code

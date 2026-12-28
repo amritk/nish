@@ -30488,6 +30488,38 @@
         "tests/driver.c"
       ]
     },
+    "gameInstall": {
+      "files": [
+        "examples/game-starter/**",
+        "package.json",
+        "playground/package.json",
+        "runtime/page-datagram.mjs",
+        "runtime/page-device.mjs",
+        "runtime/page-fetch.mjs",
+        "runtime/page-frame.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-libc.c",
+        "runtime/page-libc/**",
+        "runtime/page-parts.mjs",
+        "runtime/page-socket.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-text.c",
+        "runtime/runtime-wasm.c",
+        "runtime/wasm-memories.mjs",
+        "scripts/build.sh",
+        "std/array.ts",
+        "std/host/game.ts",
+        "std/host/ring.ts",
+        "std/input.ts",
+        "std/math.ts",
+        "std/raster.ts",
+        "std/synth.ts",
+        "std/term.ts",
+        "tests/game-install/check.mjs",
+        "tests/game-page/check.mjs",
+        "tests/page-frame/fakes.mjs"
+      ]
+    },
     "gatheredGuard": {
       "files": [
         "src/checker/**",
@@ -53198,6 +53230,47 @@
       ],
       "lists": [
         "**"
+      ]
+    },
+    "stdProperty": {
+      "files": [
+        "docs/AI.md",
+        "package.json",
+        "runtime/core.mjs",
+        "runtime/core/*.mjs",
+        "runtime/nish.h",
+        "runtime/nish.mjs",
+        "runtime/node.mjs",
+        "runtime/runtime-aes.c",
+        "runtime/runtime-async.c",
+        "runtime/runtime-bytes.c",
+        "runtime/runtime-chacha20.c",
+        "runtime/runtime-checksum.c",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-host.c",
+        "runtime/runtime-keychain.c",
+        "runtime/runtime-net.c",
+        "runtime/runtime-os.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-region.c",
+        "runtime/runtime-sandbox.c",
+        "runtime/runtime-sha256.c",
+        "runtime/runtime-shm.c",
+        "runtime/runtime-simd.c",
+        "runtime/runtime-term.c",
+        "runtime/runtime-text.c",
+        "runtime/runtime-uring.c",
+        "runtime/runtime.c",
+        "runtime/shim.mjs",
+        "scripts/build.sh",
+        "std/math.ts",
+        "std/property.ts",
+        "std/random.ts",
+        "std/testing.ts",
+        "tests/link/std_property/*.ts",
+        "tests/link/std_property/expected.out",
+        "tests/link/std_property_fail/*.ts",
+        "tests/link/std_property_fail/expected.out"
       ]
     },
     "stdRandomReversed": {
