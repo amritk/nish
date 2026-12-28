@@ -643,6 +643,14 @@ export class GfxInput {
   width: i32
   /** The window's height in pixels, after the last resize; 0 until one. */
   height: i32
+  /** The pixels of the window's left edge the screen's notch, corners or bars cover; 0 when nothing does. */
+  safeLeft: i32
+  /** The pixels of the window's top edge that are covered. */
+  safeTop: i32
+  /** The pixels of the window's right edge that are covered. */
+  safeRight: i32
+  /** The pixels of the window's bottom edge that are covered. */
+  safeBottom: i32
   /** Whether the pointer is locked: true from the lock that `gfxLockPointer` asked for until it ends. */
   locked: boolean
   /** Whether the window was asked to close. */
@@ -666,6 +674,10 @@ export class GfxInput {
     this.mouseY = 0
     this.width = 0
     this.height = 0
+    this.safeLeft = 0
+    this.safeTop = 0
+    this.safeRight = 0
+    this.safeBottom = 0
     this.quit = false
     this.wheelX = 0.0
     this.wheelY = 0.0
@@ -893,6 +905,13 @@ const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
  */
 export const GFX_POINTER_LOCK = new Int32Array(1)
 
+/**
+ * How many pixels of the window's left, top, right and bottom edge the screen
+ * covers. The page writes it at the start and as the canvas or the screen
+ * turns, and `runApp` natively once a turn.
+ */
+export const GFX_SAFE_EDGES = new Int32Array(4)
+
 // The native window's lock: whether the player's last click asked for it,
 // whether SDL gave it, whether Escape or a lost focus ended the click whose
 // release is still to come, and the x and y the mouse last had while free.
@@ -1115,6 +1134,10 @@ const gfxLoadInput = (): GfxInput => {
   input.mouseY = GFX_INPUT_STATE[GFX_STATE_MOUSE_Y]
   input.width = GFX_INPUT_STATE[GFX_STATE_WIDTH]
   input.height = GFX_INPUT_STATE[GFX_STATE_HEIGHT]
+  input.safeLeft = GFX_SAFE_EDGES[0]
+  input.safeTop = GFX_SAFE_EDGES[1]
+  input.safeRight = GFX_SAFE_EDGES[2]
+  input.safeBottom = GFX_SAFE_EDGES[3]
   input.quit = GFX_INPUT_STATE[GFX_STATE_QUIT] !== 0
   input.focused = GFX_INPUT_STATE[GFX_STATE_BLURRED] === 0
   const keys = input.step.keys

@@ -47,6 +47,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -56,6 +64,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -206,6 +240,14 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4424,8 +4466,6 @@ import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
 import grantPlace from "./manifest" -> function @grantPlace
-import ENGINE_TOO_OLD from "./manifest" -> const ENGINE_TOO_OLD
-import ENGINE_UNREADABLE from "./manifest" -> const ENGINE_UNREADABLE
 import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
 import MANIFEST_NOT_NISH from "./manifest" -> const MANIFEST_NOT_NISH
 import MANIFEST_OTHER_MODE from "./manifest" -> const MANIFEST_OTHER_MODE
@@ -4824,7 +4864,7 @@ function EmittedModule.constructor(this: EmittedModule, stem: string, ir: string
 function isDarwinBuild(opts: Options): boolean -> @isDarwinBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild nish_str_at resolveTarget
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:7 isWasmBuild -> @isWasmBuild
   local +3:9 resolved: Target | null (const)
@@ -4853,7 +4893,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=344 writesThrough=true captured=false
-  pointer opts: size=288 writesThrough=true captured=true passedTo=hostDescribesExports#0
+  pointer opts: size=296 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
   callee +3:35 hostDescribesExports -> @hostDescribesExports
@@ -5566,7 +5606,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   local +2:13 first: PackageCopy (const)
   callee +3:84 describeVersion -> @describeVersion
   callee +3:136 describeVersion -> @describeVersion
-  local +10:11 engine: i32 (const)
+  local +10:11 engine: EngineFloor (const)
   callee +10:20 manifestEngineCheck -> @manifestEngineCheck
   callee +12:124 manifestEngineRange -> @manifestEngineRange
   callee +16:99 manifestEngineRange -> @manifestEngineRange
@@ -7682,7 +7722,7 @@ function passedOnlyTo(f: FunctionFacts | null, name: string): string -> @passedO
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: FunctionFacts.pointerParam StringSet.has nish_panic_index nish_panic_overflow nish_str_eq
-  pointer f: size=520 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
+  pointer f: size=560 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
   callee +0:21 StringSet.has -> @StringSet.has
   callee +0:49 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam

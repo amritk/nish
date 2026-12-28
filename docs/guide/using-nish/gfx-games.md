@@ -18,6 +18,7 @@ draws its own pixels instead of sprites can still use the loop, through
 | boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
 | pictures on your own shapes | [`gfxImage`, `gfxBindImage`](gfx-images.md) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
+| a screen that stays on, and room for the notch | [`app.keepAwake`, `app.landscape`, `safeLeft`](#on-a-phone) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
 `nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
@@ -180,7 +181,9 @@ size.
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
 - `width` and `height`, the window's size in pixels, and `quit`, true once
   the player closed it. They are set before `setup` runs, in a browser, in a
-  native window and offscreen, and they follow each resize.
+  native window and offscreen, and they follow each resize;
+- `safeLeft`, `safeTop`, `safeRight` and `safeBottom`, the pixels of each edge
+  that [a phone's notch, corners or bars cover](#on-a-phone).
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.
@@ -752,9 +755,15 @@ export const main = (): number => {
 }
 ```
 
-- `gfxMesh(vertices, indices)` copies a mesh into a pool every mesh shares and
-  answers its id. Call it in `setup`: a mesh declared later is never drawn. The
-  pool holds 256 meshes, 49,152 floats of vertices and 32,768 indices.
+- `gfxMesh(vertices, indices)` sends a mesh to the GPU and answers its id. Call
+  it in `setup`: a mesh declared by a later frame is drawn too, but that frame
+  then makes the mesh's GPU copy, and natively the first one of all also makes
+  what the instances cross in. A program holds up to 1,024 meshes, with 128 MiB of vertices
+  and 64 MiB of indices between them, at 2 bytes an index. An index is at most
+  65,535, so a mesh has at most 65,536 vertices: split a larger one.
+- Nish keeps no copy of a mesh. Build and send each large one in a function of
+  its own, and its arrays are freed when that function returns. The memory you
+  give a page with `--memory` then has to fit the largest mesh, not all of them.
 - `GFX_MESH_INSTANCES` is an array of 65,536 floats. Fill it in place each
   frame, four floats an instance in the shader above. The runner sends the part
   the frame's draws read to the GPU in one write.
@@ -778,13 +787,16 @@ hold several pairs of entries.
 
 `gfxShaderFrom` answers -1 for an attribute that does not fit its stride, a
 location used twice, or a format or cull mode it does not know. `gfxMesh`
-answers -1 for an index below 0 or not below the number of floats in the
-vertices, and for a mesh the pool has no room for. It does not know the stride
-the mesh will be drawn with, so an index past the last vertex is `gfxDrawMesh`'s
-to refuse: it answers false, and the frame is not ready, for a mesh with fewer
-vertices at the shader's stride than its indices name, for a shader with no
-vertex layout or that did not compile, and for instances past
-`GFX_MESH_INSTANCES`.
+answers -1 for an index below 0, past 65,535 or not below the number of floats
+in the vertices, for a mesh with no vertices or no indices, for one past the
+limits above, and when there is no GPU to send it to. A page whose game sets
+neither `scene` nor `post` has none for meshes, so `gfxMesh` answers -1 there.
+
+`gfxMesh` does not know the stride the mesh will be drawn with, so an index past
+the last vertex is `gfxDrawMesh`'s to refuse. It answers false, and the frame is
+not ready, for a mesh with fewer vertices at the shader's stride than its indices
+name, for a shader with no vertex layout or that did not compile, and for
+instances past `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
@@ -2067,6 +2079,124 @@ kept. The gallery's fluid demo names its grids this way:
 export const pageInfo = (): string =>
   `velocity grid: ${cellsX()}x${cellsY()}\ndye grid: ${dyeSide(cellsX())}x${dyeSide(cellsY())}`
 ```
+
+## On a phone
+
+Two settings on `App`, set before the app starts, ask for a phone's screen:
+
+- `app.keepAwake = true` keeps the screen on while the game shows. The page
+  holds a [screen wake lock](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API),
+  takes it again when the player comes back to the page, and gives it back
+  when the game stops.
+- `app.landscape = true` holds the screen in landscape. Browsers usually turn
+  only [a page in full screen](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock),
+  so it needs `app.fullscreen = true` too, which fills the screen when
+  the player's first touch lifts or a mouse button goes down. Without
+  `fullscreen` it does nothing.
+
+Both are requests. A browser that has no such lock, or refuses it, runs the
+game as it is and reports no error.
+
+A phone's notch, round corners and home bar cover part of a page that fills
+its screen. `safeLeft`, `safeTop`, `safeRight` and `safeBottom`, on what
+`gfxReadInput()` answers, are how much of each edge of the canvas they cover,
+in the canvas's own pixels like `width` and `mouseX`. Draw the background to
+the edges, and keep buttons and scores inside them. An edge is 0 when nothing
+covers it. The page reads them again when it is resized, turned or scrolled and
+when it enters or leaves full screen, not when something else moves the canvas.
+They are measured from the canvas's outer box, so give the canvas no border or
+padding.
+
+A browser may answer 0 for all four unless the page's viewport says
+`viewport-fit=cover`:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+```
+
+This game asks for all of it, and shows a phone that lies down while the
+canvas is taller than it is wide:
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx";
+import { gfxReadInput } from "nish/gfx/input";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+
+// The canvas's width and height, and its covered left and top edges, in pixels.
+const VIEW = new Float64Array(4);
+
+export const step = (): void => {
+  const input = gfxReadInput();
+  VIEW[0] = toF64(input.width);
+  VIEW[1] = toF64(input.height);
+  VIEW[2] = toF64(input.safeLeft);
+  VIEW[3] = toF64(input.safeTop);
+};
+
+// An upright phone, and beside it the same phone lying down.
+const turnYourPhone = (batch: SpriteBatch, width: f64, height: f64): void => {
+  const long: f64 = width * 0.4;
+  const short: f64 = long / 2.0;
+  const floor: f64 = (height + long) / 2.0;
+  batch.rect(width * 0.1, floor - long, short, long, 0.4, 0.4, 0.5, 1.0);
+  batch.rect(width * 0.5, floor - short, long, short, 1.0, 1.0, 1.0, 1.0);
+};
+
+export const draw = (alpha: f64): void => {
+  const width: f64 = VIEW[0];
+  const height: f64 = VIEW[1];
+  const batch = new SpriteBatch(new Camera2D(width, height));
+  batch.clear(0.0, 0.1, 0.2);
+  if (height > width) {
+    turnYourPhone(batch, width, height);
+  } else {
+    // The health bar, clear of the notch.
+    const gap: f64 = height / 20.0;
+    batch.rect(VIEW[2] + gap, VIEW[3] + gap, width / 4.0, gap, 0.2, 1.0, 0.4, 1.0);
+  }
+  batch.end();
+};
+
+export const start = (): i32 => {
+  const app = new App(draw);
+  app.step = step;
+  app.title = "phone";
+  app.fullscreen = true;
+  app.landscape = true;
+  app.keepAwake = true;
+  return runApp(app);
+};
+
+export const main = (): number => start();
+```
+
+An iPhone does less than an Android phone, so a game for both has to work
+without these:
+
+- **It does not turn the screen.** Safari has
+  [no orientation lock](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock#browser_compatibility),
+  so `landscape` does nothing there. Read `width` and `height` and ask the
+  player to turn the phone, as the game above does.
+- **It does not fill the screen.** Safari lets a page's element fill the
+  screen [on an iPad but not on an iPhone](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen#browser_compatibility),
+  so `fullscreen` leaves the game in the page. Give the canvas the whole page
+  in CSS.
+- **It does not report a notch it already avoids.** By default Safari
+  [insets the page's content](https://webkit.org/blog/7929/designing-websites-for-iphone-x/)
+  clear of the notch, and the edges read 0. `viewport-fit=cover` gives the game
+  the whole width, and the edges with it.
+
+Its screen can stay on: Safari has had
+[the wake lock](https://developer.mozilla.org/en-US/docs/Web/API/WakeLock/request#browser_compatibility)
+since before it had WebGPU, which a game needs to draw at all. Any browser may
+still refuse the lock or take it back, as when the battery is low.
+
+In a native window, `keepAwake` stops the screen saver through SDL. SDL also
+stops it for a game that does not ask, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1`
+is set in the environment, and `keepAwake` stops it even then. `landscape`
+does nothing in a window, and the edges are the ones SDL reports for it, 0 on
+an ordinary desktop.
 
 ## Sound
 

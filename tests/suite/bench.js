@@ -1969,7 +1969,86 @@ export const benchSections = async () => {
         raised.stderr.includes(`  ${rule} ${file}: ${count} sites, baseline ${Number(count) + 1}`),
       [removed, raised].map(shown).join("\n")
     )
+    // The kept-sites list is the one way out of a count, so a row that no longer
+    // describes the tree has to fail: taken out, without its figure, naming no
+    // site, and with a second site in the function it keeps.
+    const kept = "docs/wp95-adoption.md"
+    const keptRow = "| `index-loop` | `std/net/quic.ts` | `QuicConnection.acksSkipped` | 1 |"
+    const editRow = (edit) =>
+      keep(kept, (at) => {
+        const text = fs.readFileSync(at, "utf8")
+        const line = text.split("\n").find((l) => l.startsWith(keptRow)) ?? keptRow
+        fs.writeFileSync(
+          at,
+          text.replace(line, () => edit(line))
+        )
+      })
+    const keptSource = "examples/histogram-atomic.ts"
+    const wrongKept = [
+      ["taken out", editRow(() => ""), "  index-loop std/net/quic.ts: 1 sites, baseline 0"],
+      [
+        "without a figure",
+        editRow(() => `${keptRow} |`),
+        "index-loop std/net/quic.ts QuicConnection.acksSkipped: no figure",
+      ],
+      [
+        "naming no site",
+        editRow((line) => line.replace("acksSkipped", "acksPlanted")),
+        "index-loop std/net/quic.ts QuicConnection.acksPlanted names no site",
+      ],
+      [
+        "below its function's sites",
+        keep(keptSource, (at) => {
+          const text = fs.readFileSync(at, "utf8")
+          fs.writeFileSync(
+            at,
+            text.replace(/^const round = .*\n/m, (line) => `${line}  ${sites["index-loop"]}\n`)
+          )
+        }),
+        `index-loop ${keptSource} round: 2 sites`,
+      ],
+    ]
+    check(
+      `wp95-gates: scripts/old-idioms.mjs --root fails on a kept-sites row of ${kept} taken out, without a figure, naming no site, and below its function's sites`,
+      wrongKept.every(([, run, said]) => run.status === 1 && run.stderr.includes(said)),
+      wrongKept.map(([how, run]) => `${how}: ${shown(run)}`).join("\n")
+    )
     fs.rmSync(dir, { recursive: true, force: true })
+
+    // Node refuses an `enum` in a file it only strips the types of, so one there
+    // takes the module, and all that import it, away from a program under Node.
+    const underNode = [
+      ...new Set(
+        [
+          ...fs
+            .readFileSync(path.join(root, kept), "utf8")
+            .matchAll(/^\| `(std\/.*?\.ts)` .* kept, runs under Node/gm),
+        ].map(([, name]) => name)
+      ),
+    ]
+    const loads = spawnSync(
+      "node",
+      [
+        "--experimental-strip-types",
+        "--no-warnings",
+        "--import",
+        path.join(root, "runtime", "nish.mjs"),
+        "--input-type=module",
+        "-e",
+        `for (const file of ${JSON.stringify(underNode)}) {
+          await import(${JSON.stringify(`${root}/`)} + file).catch((e) => {
+            console.error(file, e.code, e.message)
+            process.exitCode = 1
+          })
+        }`,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(
+      `wp95-gates: each std/ module ${kept} keeps because it runs under Node loads there`,
+      underNode.length > 0 && loads.status === 0,
+      `${underNode.length} modules\n${shown(loads)}`
+    )
 
     const sameIr = path.join(root, "scripts", "same-ir.mjs")
     const trees = path.join(buildDir, "same_ir")
@@ -2084,9 +2163,10 @@ export const benchSections = async () => {
     // which run on std/gpu or stage what a runner draws; nish/host/socket's,
     // nish/host/datagram's, nish/host/fetch's and nish/host/device's twins, one a
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
-    // answers unsupported; the .windows.ts and .darwin.ts twins, built only for
+    // answers unsupported; nish/host/save's, whose native half writes under the
+    // user's home; the .windows.ts and .darwin.ts twins, built only for
     // targets no counted run has) raises it with its line.
-    const EXEMPT_LINES = 49
+    const EXEMPT_LINES = 51
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -3105,7 +3185,14 @@ export const realtimeBenchSections = async () => {
       const panic = () => {
         throw new Error("the scene panicked")
       }
-      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic } })
+      // The scene declares its meshes in `setup`; the culls never read what a page would hold of them.
+      let meshes = 0
+      const page = {
+        nishPageGfxMeshNew: () => ++meshes,
+        nishPageGfxMeshVertices: () => 1,
+        nishPageGfxMeshIndices: () => 1,
+      }
+      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic }, "nish/page/gfx": page })
       exports.setup()
       return exports
     }

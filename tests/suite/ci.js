@@ -1126,26 +1126,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       macosKeychain: on(["std/credential.ts"]),
       postgres: on(["tests/postgres/live/run.mjs"]),
       gfx: on(["tests/gfx/sprite-pixels.mjs"]),
-      gfxMacos: on(["runtime/gfx/nish-gfx.c"]),
       gfxWindows: on(["runtime/gfx/nish-gfx.c"]),
       windows: on(["tests/link/windows_paths/main.ts"]),
       elision: on(["src/analysis/bounds.ts"]),
       bootstrap: on(["scripts/bootstrap.sh"]),
     })
-    // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+    // std/gfx and nish/page/gfx are the Linux row's own paths too: their
     // sprites example draws there.
-    const gfxOwn = [
+    const gfxOwnFiles = [
       "std/gfx/sprite.ts",
       "std/gfx.ts",
       "std/gfx.wasm32.ts",
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-help.mjs",
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-picture.mjs",
-      "runtime/page-gfx-help.mjs",
+      "runtime/page-gfx-screen.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
@@ -1153,7 +1153,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-datagram.mjs",
       "runtime/page-fetch.mjs",
       "runtime/page-device.mjs",
-    ].filter((f) => on([f]).lanes.gfx_macos !== true)
+      "runtime/page-save.mjs",
+    ]
+    const gfxOwn = gfxOwnFiles.filter((f) => on([f]).lanes.gfx !== true)
     // The Windows row's own paths: the shim's std side, the link and fetch
     // scripts, and the two files its readback runs from.
     const gfxWindowsOwn = [
@@ -1183,10 +1185,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         simdOnly.lanes.windows === false &&
         simdOnly.lanes.gfx_macos === false &&
         simdOnly.lanes.gfx_windows === false &&
-        // cross_macos is a release check with no paths of its own.
-        ciScope.LANES.filter((l) => l.pullRequests === false).every(
-          (l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")
-        ) &&
+        // These two are release checks with no paths of their own.
+        ciScope.LANES.filter((l) => l.pullRequests === false && (l.pullRequestPaths ?? []).length === 0)
+          .map((l) => l.name)
+          .join() === "gfx_macos,cross_macos" &&
         ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp,nish-cmp-elision" &&
         ciScope.NATIVE_ASSET === "x86_64-linux" &&
         ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
@@ -2043,19 +2045,39 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/runtime-checksum.c",
       "runtime/runtime-chacha20.c",
     ]
-    const crossRuns = crossFiles.filter((f) => {
-      const r = on([f])
-      return r.lanes.cross_macos !== false || !r.deferred.includes("cross_macos")
-    })
-    const crossMissed = crossFiles.filter(
-      (f) =>
-        !on([f], { labels: ["ci:full"] }).lanes.cross_macos ||
-        !on([f], { head: "release/next" }).lanes.cross_macos
-    )
+    const runsOnPullRequest = (lane, files) =>
+      files.filter((f) => {
+        const r = on([f])
+        return r.lanes[lane] !== false || !r.deferred.includes(lane)
+      })
+    const missesRelease = (lane, files) =>
+      files.filter(
+        (f) => !on([f], { labels: ["ci:full"] }).lanes[lane] || !on([f], { head: "release/next" }).lanes[lane]
+      )
+    const crossRuns = runsOnPullRequest("cross_macos", crossFiles)
+    const crossMissed = missesRelease("cross_macos", crossFiles)
     check(
       "ci-scope: cross_macos is deferred on a pull request that changes the link, its triple or a CPU kernel, and runs with ci:full and on the Release PR",
       crossRuns.length === 0 && crossMissed.length === 0,
       `run it on a pull request: ${crossRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${crossMissed.join(", ") || "none"}`
+    )
+    // The Metal job is a release check too (the owner's decision on #4214): it
+    // takes over 20 minutes, so a pull request leaves it whatever graphics file
+    // it changes.
+    const metalFiles = [
+      ...gfxOwnFiles,
+      "runtime/gfx/nish-gfx.c",
+      "runtime/page-gpu.mjs",
+      "scripts/build.sh",
+      "scripts/fetch-gfx.sh",
+      "tests/gfx/sprite-pixels.mjs",
+    ]
+    const metalRuns = runsOnPullRequest("gfx_macos", metalFiles)
+    const metalMissed = missesRelease("gfx_macos", metalFiles)
+    check(
+      "ci-scope: gfx_macos is deferred on a pull request that changes any graphics file, and runs with ci:full and on the Release PR",
+      metalRuns.length === 0 && metalMissed.length === 0,
+      `run it on a pull request: ${metalRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${metalMissed.join(", ") || "none"}`
     )
     // WP77 S2: the one job that runs nish/credential's Keychain backend.
     const keychainOwn = [
@@ -3501,11 +3523,12 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-help.mjs",
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-picture.mjs",
-          "runtime/page-gfx-help.mjs",
+          "runtime/page-gfx-screen.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
@@ -3516,6 +3539,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
           "runtime/page-device.mjs",
+          "runtime/page-save.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -3541,6 +3565,15 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/touch-time.ts",
           "tests/gfx/touch-time-app.ts",
           "tests/gfx/touch-time-page.mjs",
+          // tests/gfx/checks/screen.js runs one program natively, in a stand-in page and in Chromium.
+          "tests/gfx/checks/screen.js",
+          "tests/gfx/screen.c",
+          "tests/gfx/screen-app.ts",
+          "tests/gfx/screen-native.ts",
+          "tests/gfx/screen-files.mjs",
+          "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
+          "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -3586,11 +3619,12 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-help.mjs",
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-picture.mjs",
-          "runtime/page-gfx-help.mjs",
+          "runtime/page-gfx-screen.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
@@ -3601,6 +3635,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
           "runtime/page-device.mjs",
+          "runtime/page-save.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -3626,6 +3661,15 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/touch-time.ts",
           "tests/gfx/touch-time-app.ts",
           "tests/gfx/touch-time-page.mjs",
+          // tests/gfx/checks/screen.js runs one program natively, in a stand-in page and in Chromium.
+          "tests/gfx/checks/screen.js",
+          "tests/gfx/screen.c",
+          "tests/gfx/screen-app.ts",
+          "tests/gfx/screen-native.ts",
+          "tests/gfx/screen-files.mjs",
+          "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
+          "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -4434,9 +4478,9 @@ export const workflowPermissionsSections = async () => {
       "playground/cloudflare.sh",
       ...siteScripts,
       "install.sh",
-      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
-        ...importsOf(`playground/${f}`),
-      ]),
+      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/check.mjs", "worker/run.mjs"].flatMap(
+        (f) => [...importsOf(`playground/${f}`)]
+      ),
       ...["src", "std", "runtime"].flatMap((dir) => filesUnder(dir)),
       ...siteJoins.flatMap((f) => (fs.statSync(path.join(root, f)).isDirectory() ? filesUnder(f) : [f])),
       "package.json",

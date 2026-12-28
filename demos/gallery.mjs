@@ -10,7 +10,7 @@
 // at no more than that many device pixels a CSS pixel, at its start and on
 // every resize. Close, Escape or the demo's
 // own quit ends it. Where nish/page/gfx's gfxSupport finds no WebGPU, no
-// adapter or no device, the page shows nish/page/gfx-screen in place of its
+// adapter or no device, the page shows nish/page/gfx-help in place of its
 // opening: how to turn WebGPU on in this browser, or which browsers have it.
 // That file is fetched only then, and where it does not load the notice gives
 // the library's advice in a sentence. Every card is greyed with a "Needs
@@ -235,9 +235,9 @@ const unsupported = async (refusal) => {
   if (again) {
     return
   }
-  const screen = await import("./nish/page-gfx-screen.mjs").catch(() => null)
+  const screen = await import("./nish/page-gfx-help.mjs").catch(() => null)
   if (screen !== null) {
-    screen.showGfxScreen(document.getElementById("screen"), refusal)
+    screen.showGfxHelp(document.getElementById("screen"), refusal)
     body.dataset.screen = "shown"
   }
 }

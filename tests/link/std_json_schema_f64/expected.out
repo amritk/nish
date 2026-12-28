@@ -289,6 +289,8 @@ PASS  compile: 4096 resources
 PASS  compile: 4097 resources
 PASS  compile: 1024 references in a chain
 PASS  compile: 1025 references in a chain
+PASS  compile: a chain through 1023 added documents
+PASS  compile: a chain through 1024 added documents
 PASS  compile: 128 distinct patterns, each twice
 PASS  compile: 129 distinct patterns
 PASS  compile: 129 distinct patterns, one in patternProperties
@@ -397,4 +399,87 @@ PASS  steps: $dynamicRef
 PASS  steps: $dynamicRef under more schemas
 PASS  steps: unevaluatedItems of two items
 PASS  steps: unevaluatedItems after two marks
-std/json-schema: 399 passed, 0 failed, 0 skipped
+PASS  nothing is missing before a compile
+PASS  each missing resource once, in the schema's order, without a fragment
+PASS  a compile that needs nothing empties the list
+PASS  and so does one that fails otherwise
+PASS  a handle of no value does not compile
+PASS  and leaves nothing missing
+PASS  what is missing is asked for before a reference that leads nowhere is reported
+PASS  the first of a chain
+PASS  is added
+PASS  it names the second, by its own base
+PASS  an empty fragment is dropped
+PASS  the chain compiles
+PASS  an error's schema path starts with its document
+PASS  what was added stays for the next schema
+PASS  the same URI again replaces the document
+PASS  and the value in it that is the schema
+PASS  a name known by a fragment alone goes to the document whose $id it is
+PASS  a document that is no schema is taken
+PASS  what a schema does not reach is not read
+PASS  a URI with a fragment is not taken
+PASS  nor what is no URI
+PASS  nor a handle of no value
+PASS  and nothing was added
+PASS  the base of a compiler nothing was set on
+PASS  a base with an empty fragment
+PASS  a reference resolves against the base
+PASS  and so does the $id at the root
+PASS  a base with a fragment is not taken
+PASS  nor what is no URI
+PASS  and the base stays
+PASS  the base names the schema itself
+PASS  and still does when the schema has an $id
+PASS  an added document's references resolve against its $id
+PASS  and it is known by both names
+PASS  a circle of documents
+PASS  an added document's own $schema
+PASS  holds after setDialect
+PASS  without one it is read as the schema is
+PASS  draft-04's integer in an added document
+PASS  and not in the schema
+PASS  2020-12's contains in an added document marks its items
+PASS  a $schema that is not known
+PASS  is passed over after setDialect
+PASS  a $schema that is no string
+PASS  2020-12's $anchor in an added document has no colon
+PASS  draft-07's $id of a fragment in one
+PASS  draft-07's items of an array in one
+PASS  draft-07's $ref in one hides what is beside it
+PASS  draft-07's additionalItems in an added document
+PASS  which 2020-12 does not have
+PASS  draft-04's id in one is its base
+PASS  2019-09's $recursiveRef in one
+PASS  const and enum compare with the added document
+PASS  and quote it
+PASS  a document that is a boolean
+PASS  a document that is no schema
+PASS  an error in an added document names it
+PASS  a reference to a place an added document does not have
+PASS  and one inside it
+PASS  two documents that hold one $id: the first met has the name
+PASS  and each document keeps its own copy for its own pointers
+PASS  an anchor in each copy is its own copy's
+PASS  and so is one in a document that is a copy
+PASS  a pointer after a copy's whole URI is the copy's own
+PASS  and so is an anchor after it
+PASS  and one after a relative reference
+PASS  a part of a resource in two documents is each one's own
+PASS  and so it is with the resource beside it
+PASS  a document with a part of a resource takes the rest from the one that has it
+PASS  and from the document of that URI
+PASS  a copy without a place does not get another copy's
+PASS  a reference from a document with no copy goes to the first met
+PASS  and so with parts
+PASS  but the one with the resource has the name before one with a part
+PASS  and the part stays its own document's
+PASS  one $id twice in an added document
+PASS  is an error when the schema has it too
+PASS  a schema of two documents
+PASS  is unusable once one is cleared
+PASS  and does not compile again
+PASS  4,096 resources in one document
+PASS  and one more in another
+PASS  one resource however often it is named
+std/json-schema: 484 passed, 0 failed, 0 skipped

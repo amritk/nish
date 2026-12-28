@@ -143,13 +143,13 @@ const jsuOldErrors = (t: Suite): void => {
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$id":"http://a/b#c"}', "1", "refused: #/$id: must not have a fragment");
   jsuSays(t, SCHEMA_DRAFT_07, '{"$id":"#/c"}', "1", "refused: #/$id: must be a letter or _, then letters, digits, -, _, : and .");
   // A resource whose root is not in the document has nothing a pointer could start from.
-  jsuSays(t, SCHEMA_DRAFT_07, '{"definitions":{"a":{"$id":"http://a/x#a"}},"$ref":"http://a/x"}', "1", 'refused: #/$ref: "http://a/x" leads nowhere in this document');
+  jsuSays(t, SCHEMA_DRAFT_07, '{"definitions":{"a":{"$id":"http://a/x#a"}},"$ref":"http://a/x"}', "1", 'refused: #/$ref: "http://a/x" names http://a/x, which is not loaded');
   jsuSays(
     t,
     SCHEMA_DRAFT_07,
     '{"definitions":{"a":{"$id":"http://a/x#a","definitions":{"t":{}}},"b":{"$id":"http://a/x#b","not":{"$ref":"#/definitions/t"}}}}',
     "1",
-    'refused: #/definitions/b/not/$ref: "#/definitions/t" leads nowhere in this document',
+    'refused: #/definitions/b/not/$ref: "#/definitions/t" names http://a/x, which is not loaded',
   );
   jsuSays(
     t,

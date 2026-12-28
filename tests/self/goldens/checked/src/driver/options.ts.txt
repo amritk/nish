@@ -20,6 +20,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -29,6 +37,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -61,6 +95,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4279,7 +4321,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 const ALLOW_PANICS_FLAG: string = "--allow-panics" [exported]
 const DENY_MISUSE_FLAG: string = "--deny-misuse" [exported]
-struct Options (class) size=288 align=8 exported
+struct Options (class) size=296 align=8 exported
   field numberMode: i32 index=0 offset=0
   field optimizeAttributes: boolean index=1 offset=4
   field runtimeDecls: boolean index=2 offset=5
@@ -4290,61 +4332,62 @@ struct Options (class) size=288 align=8 exported
   field threads: boolean index=7 offset=17
   field compactLinks: boolean index=8 offset=18
   field emitHeader: string index=9 offset=24
-  field emitDts: string index=10 offset=32
-  field hosts: string[] index=11 offset=40
-  field emitLink: string index=12 offset=48
-  field linksC: boolean index=13 offset=56
-  field simd128: boolean index=14 offset=57
-  field emitNapi: string index=15 offset=64
-  field emitNapiAsync: string index=16 offset=72
-  field emitTs: string index=17 offset=80
-  field link: string index=18 offset=88
-  field lib: string index=19 offset=96
-  field profile: string index=20 offset=104
-  field packageRoot: string index=21 offset=112
-  field json: boolean index=22 offset=120
-  field rangeReference: boolean index=23 offset=121
-  field noElision: boolean index=24 offset=122
-  field unlabelledBuiltin: string index=25 offset=128
-  field statelessInstance: string index=26 offset=136
-  field warnPortability: boolean index=27 offset=144
-  field emitPanics: string index=28 offset=152
-  field denyPanics: boolean index=29 offset=160
-  field denyPanicsFlag: boolean index=30 offset=161
-  field denyMisuse: boolean index=31 offset=162
-  field denyRetention: boolean index=32 offset=163
-  field emitArena: string index=33 offset=168
-  field explainMemory: boolean index=34 offset=176
-  field explainLayout: boolean index=35 offset=177
-  field compact: boolean index=36 offset=178
-  field noPanicListed: boolean index=37 offset=179
-  field capabilityReport: boolean index=38 offset=180
-  field allowCapabilities: i32 index=39 offset=184
-  field denyCapabilities: i32 index=40 offset=188
-  field deterministic: boolean index=41 offset=192
-  field embedTzdata: i32 index=42 offset=196
-  field sandbox: i32 index=43 offset=200
-  field sandboxCapabilities: i32 index=44 offset=204
-  field sandboxNetRings: i32 index=45 offset=208
-  field panicSites: boolean index=46 offset=212
-  field memories: i32 index=47 offset=216
-  field rootSymbols: string[] index=48 offset=224
-  field holdsRoots: boolean index=49 offset=232
-  field sandboxRead: string[] index=50 offset=240
-  field sandboxWrite: string[] index=51 offset=248
-  field sandboxExec: string[] index=52 offset=256
-  field updateCapabilityLock: boolean index=53 offset=264
-  field compat: boolean index=54 offset=265
-  field compatFlag: boolean index=55 offset=266
-  field compatFeatures: string[] index=56 offset=272
-  field numberModeFlag: boolean index=57 offset=280
+  field emitHpp: string index=10 offset=32
+  field emitDts: string index=11 offset=40
+  field hosts: string[] index=12 offset=48
+  field emitLink: string index=13 offset=56
+  field linksC: boolean index=14 offset=64
+  field simd128: boolean index=15 offset=65
+  field emitNapi: string index=16 offset=72
+  field emitNapiAsync: string index=17 offset=80
+  field emitTs: string index=18 offset=88
+  field link: string index=19 offset=96
+  field lib: string index=20 offset=104
+  field profile: string index=21 offset=112
+  field packageRoot: string index=22 offset=120
+  field json: boolean index=23 offset=128
+  field rangeReference: boolean index=24 offset=129
+  field noElision: boolean index=25 offset=130
+  field unlabelledBuiltin: string index=26 offset=136
+  field statelessInstance: string index=27 offset=144
+  field warnPortability: boolean index=28 offset=152
+  field emitPanics: string index=29 offset=160
+  field denyPanics: boolean index=30 offset=168
+  field denyPanicsFlag: boolean index=31 offset=169
+  field denyMisuse: boolean index=32 offset=170
+  field denyRetention: boolean index=33 offset=171
+  field emitArena: string index=34 offset=176
+  field explainMemory: boolean index=35 offset=184
+  field explainLayout: boolean index=36 offset=185
+  field compact: boolean index=37 offset=186
+  field noPanicListed: boolean index=38 offset=187
+  field capabilityReport: boolean index=39 offset=188
+  field allowCapabilities: i32 index=40 offset=192
+  field denyCapabilities: i32 index=41 offset=196
+  field deterministic: boolean index=42 offset=200
+  field embedTzdata: i32 index=43 offset=204
+  field sandbox: i32 index=44 offset=208
+  field sandboxCapabilities: i32 index=45 offset=212
+  field sandboxNetRings: i32 index=46 offset=216
+  field panicSites: boolean index=47 offset=220
+  field memories: i32 index=48 offset=224
+  field rootSymbols: string[] index=49 offset=232
+  field holdsRoots: boolean index=50 offset=240
+  field sandboxRead: string[] index=51 offset=248
+  field sandboxWrite: string[] index=52 offset=256
+  field sandboxExec: string[] index=53 offset=264
+  field updateCapabilityLock: boolean index=54 offset=272
+  field compat: boolean index=55 offset=273
+  field compatFlag: boolean index=56 offset=274
+  field compatFeatures: string[] index=57 offset=280
+  field numberModeFlag: boolean index=58 offset=288
   constructor -> @Options.constructor
   method recordsPanics -> @Options.recordsPanics
 function Options.constructor(this: Options): void -> @Options.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=288 writesThrough=true captured=false
+  pointer this: size=296 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Options.recordsPanics(this: Options): boolean -> @Options.recordsPanics [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=296 writesThrough=false captured=false
   stackSites=0 stackLocals=0

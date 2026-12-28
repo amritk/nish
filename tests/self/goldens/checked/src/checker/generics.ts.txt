@@ -29,6 +29,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -38,6 +46,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -70,6 +104,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4350,8 +4392,6 @@ import isExposeTemplate from "../features/secret/secret" -> function @isExposeTe
 import isSecretPayload from "../features/secret/secret" -> function @isSecretPayload
 import isSecretTemplate from "../features/secret/secret" -> function @isSecretTemplate
 import recordExposeCall from "../features/secret/secret" -> function @recordExposeCall
-import SECRET_EXPOSE from "../features/secret/secret" -> const SECRET_EXPOSE
-import SECRET_EXPOSE_WITH from "../features/secret/secret" -> const SECRET_EXPOSE_WITH
 import secretArgumentRefusal from "../features/secret/secret" -> function @secretArgumentRefusal
 import secretArgumentShapeMessage from "../features/secret/secret" -> function @secretArgumentShapeMessage
 import secretRoleOf from "../features/secret/secret" -> function @secretRoleOf
@@ -4375,12 +4415,6 @@ import FunctionSig from "./program" -> struct FunctionSig
 import ImportBinding from "./program" -> struct ImportBinding
 import Instantiation from "./program" -> struct Instantiation
 import JSON_NONE from "./program" -> const JSON_NONE
-import MAP_GET_OR_INSERT from "./program" -> const MAP_GET_OR_INSERT
-import MAP_HASH_KEY from "./program" -> const MAP_HASH_KEY
-import MAP_NONE from "./program" -> const MAP_NONE
-import MAP_RESERVE from "./program" -> const MAP_RESERVE
-import MAP_SAME_KEY from "./program" -> const MAP_SAME_KEY
-import MAP_STORED_KEY from "./program" -> const MAP_STORED_KEY
 import PAR_FROM from "./program" -> const PAR_FROM
 import PAR_MAP from "./program" -> const PAR_MAP
 import PAR_MAP_NEW from "./program" -> const PAR_MAP_NEW
@@ -4457,7 +4491,7 @@ function collectionArgumentRefusal(ctx: CheckContext, template: StructTemplateIn
   local +12:9 value: i32 (const)
   callee +13:27 isInterfaceType -> @isInterfaceType
   callee +15:12 TypeTable.typeName -> @TypeTable.typeName
-function isCollectionKey(ctx: CheckContext, type: i32): boolean -> @isCollectionKey
+function isCollectionKey(ctx: CheckContext, type: i32): boolean -> @isCollectionKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.enumBase TypeTable.isStruct intBits
@@ -4478,7 +4512,7 @@ function isInterfaceType(ctx: CheckContext, type: i32): boolean -> @isInterfaceT
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
   callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
-function mapIntrinsicRole(template: TemplateInfo): i32 -> @mapIntrinsicRole
+function mapIntrinsicRole(template: TemplateInfo): MapCall -> @mapIntrinsicRole
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isCollections CheckedProgram.isMapExtras nish_str_eq
   pointer template: size=64 writesThrough=false captured=false
@@ -5320,7 +5354,7 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   local +192:9 caller: FunctionSig | null (const)
   callee +193:27 isParallelEntry -> @isParallelEntry
   callee +194:5 recordParallelCall -> @recordParallelCall
-  local +197:9 role: i32 (const)
+  local +197:9 role: SecretCall (const)
   callee +197:16 secretRoleOf -> @secretRoleOf
   callee +199:5 recordExposeCall -> @recordExposeCall
   local +202:9 regionRole: i32 (const)

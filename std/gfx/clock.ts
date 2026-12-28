@@ -250,6 +250,10 @@ export const GFX_APP_WINDOW_SRGB: i32 = 18
  * time outside a step: milliseconds since the app opened, which the runner writes.
  */
 export const GFX_APP_STEP_AT: i32 = 19
+/** `GFX_APP`'s slot that is 1 for a screen that stays on while the game runs. */
+export const GFX_APP_KEEP_AWAKE: i32 = 20
+/** `GFX_APP`'s slot that is 1 for a screen held in landscape. */
+export const GFX_APP_LANDSCAPE: i32 = 21
 
 /**
  * Whether `samples` and `depth` are ones a pass into the window can take: 1
@@ -268,7 +272,7 @@ export const gfxWindowKnown = (samples: i32, depth: i32): boolean =>
  * natively reads them back itself, while in the browser `nish/page/gfx` reads
  * them once `start` returns. The slots are the `GFX_APP_` constants.
  */
-export const GFX_APP = new Float64Array(20)
+export const GFX_APP = new Float64Array(22)
 
 /**
  * Asks for one more frame under `GFX_RUN_WAIT_EVENTS`: the runner draws it

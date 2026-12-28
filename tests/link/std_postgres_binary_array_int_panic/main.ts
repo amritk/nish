@@ -1,7 +1,7 @@
 // A binary int4[] element outside int4 panics rather than truncating it to
 // 32 bits.
 // docs/security/postgres.md, panic sites.
-import { PG_READY, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_READY, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 /** One message of `type` whose body is `body`, each `|` a NUL. */
@@ -22,9 +22,13 @@ const frame = (out: u8[], type: string, body: string): void => {
 const bound = (): PgConnection => {
   const config = new PgConfig();
   config.user = "app";
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const nonce: u8[] = new Array<u8>(18);
   const password = secret(new Array<u8>(2));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
   conn.sent(conn.outputEnd());
   const server: u8[] = [];

@@ -1434,7 +1434,7 @@ const AREAS = [
   {
     title: "Core",
     about:
-      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner",
+      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, the test runner, and property tests",
     key: "/core/..",
     icon: "atom",
     names: [
@@ -1445,6 +1445,7 @@ const AREAS = [
       "fsm",
       "math",
       "pair",
+      "property",
       "random",
       "signals",
       "sort",

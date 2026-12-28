@@ -355,6 +355,16 @@
                   ]
                 }
               },
+              "/testing": {
+                "type": "page",
+                "title": "Testing a program",
+                "filepath": "docs/guide/using-nish/testing.md",
+                "head": {
+                  "title": "Testing a program · Nish",
+                  "meta": [{ "property": "og:title", "content": "Testing a program" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/testing" }]
+                }
+              },
               "/interop": {
                 "type": "page",
                 "title": "Calling Nish from other languages",
@@ -447,6 +457,16 @@
                   "title": "SQLite · Nish",
                   "meta": [{ "property": "og:title", "content": "SQLite" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
+                }
+              },
+              "/state-machines": {
+                "type": "page",
+                "title": "State machines",
+                "filepath": "docs/guide/using-nish/state-machines.md",
+                "head": {
+                  "title": "State machines · Nish",
+                  "meta": [{ "property": "og:title", "content": "State machines" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/state-machines" }]
                 }
               },
               "/signals": {
@@ -1610,6 +1630,18 @@
                           ]
                         }
                       },
+                      "/property": {
+                        "type": "page",
+                        "title": "property",
+                        "filepath": "docs/reference/property.md",
+                        "head": {
+                          "title": "property · Nish",
+                          "meta": [{ "property": "og:title", "content": "property" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/property" }
+                          ]
+                        }
+                      },
                       "/random": {
                         "type": "page",
                         "title": "random",
@@ -1921,6 +1953,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/json-schema"
+                            }
+                          ]
+                        }
+                      },
+                      "/json-schema-file": {
+                        "type": "page",
+                        "title": "json-schema-file",
+                        "filepath": "docs/reference/json-schema-file.md",
+                        "head": {
+                          "title": "json-schema-file · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-schema-file" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-schema-file"
                             }
                           ]
                         }
@@ -2612,8 +2659,8 @@
                             "title": "buffer",
                             "filepath": "docs/reference/gpu/buffer.md",
                             "head": {
-                              "title": "buffer · Nish",
-                              "meta": [{ "property": "og:title", "content": "buffer" }],
+                              "title": "buffer · gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer · gpu" }],
                               "links": [
                                 {
                                   "rel": "canonical",
@@ -2970,6 +3017,57 @@
                               ]
                             }
                           },
+                          "/editor": {
+                            "type": "group",
+                            "title": "editor",
+                            "children": {
+                              "/buffer": {
+                                "type": "page",
+                                "title": "buffer",
+                                "filepath": "docs/reference/ui/editor/buffer.md",
+                                "head": {
+                                  "title": "buffer · editor · Nish",
+                                  "meta": [{ "property": "og:title", "content": "buffer · editor" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/buffer"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/commands": {
+                                "type": "page",
+                                "title": "commands",
+                                "filepath": "docs/reference/ui/editor/commands.md",
+                                "head": {
+                                  "title": "commands · Nish",
+                                  "meta": [{ "property": "og:title", "content": "commands" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/commands"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/moves": {
+                                "type": "page",
+                                "title": "moves",
+                                "filepath": "docs/reference/ui/editor/moves.md",
+                                "head": {
+                                  "title": "moves · Nish",
+                                  "meta": [{ "property": "og:title", "content": "moves" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/moves"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
                           "/layout": {
                             "type": "page",
                             "title": "layout",
@@ -3173,6 +3271,51 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/host/ring"
+                                }
+                              ]
+                            }
+                          },
+                          "/save": {
+                            "type": "page",
+                            "title": "save",
+                            "filepath": "docs/reference/host/save.md",
+                            "head": {
+                              "title": "save · Nish",
+                              "meta": [{ "property": "og:title", "content": "save" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save"
+                                }
+                              ]
+                            }
+                          },
+                          "/save-place": {
+                            "type": "page",
+                            "title": "save-place",
+                            "filepath": "docs/reference/host/save-place.md",
+                            "head": {
+                              "title": "save-place · Nish",
+                              "meta": [{ "property": "og:title", "content": "save-place" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save-place"
+                                }
+                              ]
+                            }
+                          },
+                          "/save.wasm32": {
+                            "type": "page",
+                            "title": "save.wasm32",
+                            "filepath": "docs/reference/host/save.wasm32.md",
+                            "head": {
+                              "title": "save.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "save.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/save.wasm32"
                                 }
                               ]
                             }
@@ -5319,6 +5462,16 @@
                       "title": "nish/host/device and its page half · Nish",
                       "meta": [{ "property": "og:title", "content": "nish/host/device and its page half" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-device" }]
+                    }
+                  },
+                  "/host-save": {
+                    "type": "page",
+                    "title": "nish/host/save and its page half",
+                    "filepath": "docs/security/host-save.md",
+                    "head": {
+                      "title": "nish/host/save and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/save and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-save" }]
                     }
                   },
                   "/secret": {

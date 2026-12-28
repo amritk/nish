@@ -15,7 +15,9 @@
 // page-gfx-image.mjs for one that links nish/gfx/image, page-gfx-picture.mjs
 // for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
-// by position and the orientation), page-gfx-advice.mjs for a browser that
+// by position and the orientation), page-gfx-screen.mjs for a game that sets
+// keepAwake or fullscreen or whose module holds GFX_SAFE_EDGES,
+// page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists. The page itself
 // imports page-gfx-help.mjs to show such a browser's viewer what to do.
 // Plain ECMAScript importing only its siblings.
@@ -77,6 +79,8 @@ const APP_WINDOW_SAMPLES = 16;
 const APP_WINDOW_DEPTH = 17;
 const APP_WINDOW_SRGB = 18;
 const APP_STEP_AT = 19;
+const APP_KEEP_AWAKE = 20;
+const APP_LANDSCAPE = 21;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -209,8 +213,8 @@ const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
 const PASS_WRITE_FLOATS = 20;
 const PASS_WRITES = 21;
-// The meshes declared, their vertex floats and index words, and the frame's
-// instance floats: page-gfx-mesh.mjs reads them.
+// The meshes declared, and the frame's instance floats: page-gfx-mesh.mjs
+// reads the second.
 const PASS_MESHES = 22;
 const PASS_MESH_INSTANCE_FLOATS = 25;
 // The window's depth format, whether the frame drew into the window, the
@@ -430,6 +434,8 @@ export const readSettings = (app) => {
     framesInFlight: inFlight < 1 ? 1 : inFlight > GFX_MAX_FRAMES_IN_FLIGHT ? GFX_MAX_FRAMES_IN_FLIGHT : inFlight,
     mode: app[APP_MODE] === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS,
     fullscreen: app[APP_FULLSCREEN] === 1,
+    keepAwake: app[APP_KEEP_AWAKE] === 1,
+    landscape: app[APP_FULLSCREEN] === 1 && app[APP_LANDSCAPE] === 1,
     width: Math.max(1, Math.min(16384, Math.floor(n(APP_WIDTH, 960)))),
     height: Math.max(1, Math.min(16384, Math.floor(n(APP_HEIGHT, 540)))),
     dynamicResolution: app[APP_DYNAMIC] === 1,
@@ -1671,9 +1677,9 @@ fn fs(i: U) -> @location(0) vec4<f32> {
  * binding samples and the uniform block's buffer. A frame then makes
  * nothing but the bind groups a 16-entry cache does not hold. `window` is
  * the samples, the depth format and whether the view is sRGB of the window
- * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game that links
- * nish/gfx/image makes its images in `setup`, so the file that makes them is
- * loaded first and put in `lending`, whose `images` the module's imports call.
+ * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game makes its
+ * images and meshes in `setup`, so the files that hold them are loaded first
+ * and put in `lending`, whose `images` and `meshes` the module's imports call.
  *
  * @returns the pass resources `createGfxRenderer` takes as `passes`
  */
@@ -1725,26 +1731,25 @@ export const createGfxPasses = async ({
     }
   };
   try {
-    // Every file at once, before the hook that makes the images: a game with
+    // Every file at once, before the hook that makes what they hold: a game with
     // several waits one round trip.
     const [imageFile, meshFile, pictureFile] = await Promise.all([
       game.layout?.GFX_IMAGE_TABLE !== undefined &&
-        import("./page-gfx-image.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
-        }),
+        import("./page-gfx-image.mjs").catch(notLoaded("image", "makes images")),
       game.layout?.GFX_MESH_INSTANCES !== undefined &&
-        import("./page-gfx-mesh.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
-        }),
+        import("./page-gfx-mesh.mjs").catch(notLoaded("mesh", "draws meshes")),
       game.layout?.GFX_PICTURES !== undefined &&
-        import("./page-gfx-picture.mjs").catch((cause) => {
-          throw loadError("nish/page/gfx: page-gfx-picture.mjs did not load, which a game that loads pictures needs", cause);
-        }),
+        import("./page-gfx-picture.mjs").catch(notLoaded("picture", "loads pictures")),
     ]);
     if (imageFile) {
       images = imageFile.createGfxImages({ device, memory: game.memory, pictures: Boolean(pictureFile) });
       made.push(images);
       lending.images = images;
+    }
+    if (meshFile) {
+      meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout });
+      made.push(meshes);
+      lending.meshes = meshes;
     }
     game.setup?.();
     // A module that has GFX_PICTURES has the images too: picture.ts reads them.
@@ -1753,10 +1758,6 @@ export const createGfxPasses = async ({
       pictures = pictureFile.createGfxPictures({ images, storage, base, wake });
       made.push(pictures);
       pictures.take();
-    }
-    if (meshFile) {
-      meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
-      made.push(meshes);
     }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
@@ -2542,9 +2543,7 @@ export const createGfxRenderer = ({
   let unloaded = null;
   let destroyed = false;
   const makeSprites = async () => {
-    const file = await import("./page-gfx-sprite.mjs").catch((cause) => {
-      throw loadError("nish/page/gfx: page-gfx-sprite.mjs did not load, which a game that draws sprites needs", cause);
-    });
+    const file = await import("./page-gfx-sprite.mjs").catch(notLoaded("sprite", "draws sprites"));
     if (!destroyed) {
       sprites = file.createGfxSprites({
         device,
@@ -3581,12 +3580,9 @@ const audioFor = async (game, Context) => {
   if (game.layout?.GFX_AUDIO === undefined && !streams) {
     return NO_AUDIO;
   }
-  const refused = (name) => (cause) => {
-    throw loadError(`nish/page/gfx: ${name} did not load, which a game that plays sounds needs`, cause);
-  };
   const [file, live] = await Promise.all([
-    import("./page-gfx-audio.mjs").catch(refused("page-gfx-audio.mjs")),
-    streams ? import("./page-gfx-stream.mjs").catch(refused("page-gfx-stream.mjs")) : undefined,
+    import("./page-gfx-audio.mjs").catch(notLoaded("audio", "plays sounds")),
+    streams ? import("./page-gfx-stream.mjs").catch(notLoaded("stream", "plays sounds")) : undefined,
   ]);
   const storage = () => game.views().storage;
   const output = file.createGfxAudioOutput({ Context, rate: live?.STREAM_RATE });
@@ -3606,6 +3602,11 @@ const audioFor = async (game, Context) => {
   };
 };
 
+/** The error of page-gfx-`name`.mjs's failed import, naming the game that needs it: one that `does`. */
+const notLoaded = (name, does) => (cause) => {
+  throw loadError(`nish/page/gfx: page-gfx-${name}.mjs did not load, which a game that ${does} needs`, cause);
+};
+
 /** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
 const NO_LOOK = { listen: () => {}, gesture: () => {}, move: () => false, poll: () => {}, after: () => {}, close: () => {} };
 
@@ -3614,10 +3615,17 @@ const lookFor = async (game) => {
   if (game.layout?.GFX_POINTER_LOCK === undefined) {
     return () => NO_LOOK;
   }
-  const file = await import("./page-gfx-input.mjs").catch((cause) => {
-    throw loadError("nish/page/gfx: page-gfx-input.mjs did not load, which a game that reads input needs", cause);
-  });
+  const file = await import("./page-gfx-input.mjs").catch(notLoaded("input", "reads input"));
   return file.createGfxLook;
+};
+
+/** page-gfx-screen.mjs's half for `game`, or undefined for one that sets neither keepAwake nor fullscreen and reads no input. */
+const screenFor = async (game, { keepAwake, fullscreen }) => {
+  if (!keepAwake && !fullscreen && game.layout?.GFX_SAFE_EDGES === undefined) {
+    return;
+  }
+  const file = await import("./page-gfx-screen.mjs").catch(notLoaded("screen", "reads input or sets keepAwake or fullscreen"));
+  return file.createGfxScreen;
 };
 
 /**
@@ -3704,8 +3712,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
   // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
   // to the renderer, which answers 0 until it exists. std/gfx/image.ts's two
-  // go to the file createGfxPasses loads, and answer 0 without it.
-  const lending = { present: () => 0, images: null };
+  // and std/gfx/mesh.ts's three go to the files createGfxPasses loads, and
+  // answer 0 without them.
+  const lending = { present: () => 0, images: null, meshes: null };
   const imports = {
     ...shared,
     "nish/page/gfx": {
@@ -3714,6 +3723,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
         lending.images?.make(image, width, height, layers, format, flags) ?? 0,
       nishPageGfxImageWrite: (ptr, at, n, image, layer, x, y, width, height) =>
         lending.images?.write(ptr, at, n, image, layer, x, y, width, height) ?? 0,
+      nishPageGfxMeshNew: (floats, count, flags) => lending.meshes?.make(floats, count, flags) ?? 0,
+      nishPageGfxMeshVertices: (mesh, to, ptr, at, n) => lending.meshes?.vertices(mesh, to, ptr, at, n) ?? 0,
+      nishPageGfxMeshIndices: (mesh, to, ptr, at, n) => lending.meshes?.indices(mesh, to, ptr, at, n) ?? 0,
     },
   };
   const game = await loader.load(threading.module, imports);
@@ -3782,6 +3794,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   }
   let audio;
   let createLook;
+  let createScreen;
   let renderer;
   let context;
   let format;
@@ -3802,7 +3815,11 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    [audio, createLook] = await Promise.all([audioFor(game, options.AudioContext), lookFor(game)]);
+    [audio, createLook, createScreen] = await Promise.all([
+      audioFor(game, options.AudioContext),
+      lookFor(game),
+      screenFor(game, settings),
+    ]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
@@ -3864,6 +3881,12 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     modifiers,
     onEvent: () => loop?.request(),
   });
+  const screen = createScreen?.({
+    canvas,
+    ...settings,
+    edges: fieldWords(game.memory, game.layout?.GFX_SAFE_EDGES, 4) ?? (() => null),
+    onEvent: () => loop?.request(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3886,6 +3909,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     }
     listeners.length = 0;
     look.close();
+    screen?.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3962,9 +3986,6 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     canvas.focus?.({ preventScroll: true });
     // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
-    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
-      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
-    }
     input.pointerDown(e);
   });
   // A touch's end activates a phone's page where its pointerdown does not.
@@ -3980,6 +4001,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
   look.listen(on);
+  // Last, for that fullscreen request.
+  screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;
@@ -3998,6 +4021,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
               request: () => loop?.request(),
               maxPixelRatio,
             });
+            screen?.measure();
           } catch (e) {
             fail(e);
           }

@@ -1264,22 +1264,26 @@ const TEMPORAL_UNIT_ABSENT: i32 = -2
 const TEMPORAL_UNIT_AUTO: i32 = -1
 
 /** The rounding modes, in the order `temporalParseMode` reads them. */
-const TEMPORAL_MODE_CEIL: i32 = 0
-const TEMPORAL_MODE_FLOOR: i32 = 1
-const TEMPORAL_MODE_EXPAND: i32 = 2
-const TEMPORAL_MODE_TRUNC: i32 = 3
-const TEMPORAL_MODE_HALF_CEIL: i32 = 4
-const TEMPORAL_MODE_HALF_FLOOR: i32 = 5
-const TEMPORAL_MODE_HALF_EXPAND: i32 = 6
-const TEMPORAL_MODE_HALF_TRUNC: i32 = 7
-const TEMPORAL_MODE_HALF_EVEN: i32 = 8
+enum TemporalMode {
+  Ceil = 0,
+  Floor = 1,
+  Expand = 2,
+  Trunc = 3,
+  HalfCeil = 4,
+  HalfFloor = 5,
+  HalfExpand = 6,
+  HalfTrunc = 7,
+  HalfEven = 8,
+}
 
 /** Temporal's unsigned rounding modes, which a mode becomes once the sign is known. */
-const TEMPORAL_ROUND_ZERO: i32 = 0
-const TEMPORAL_ROUND_INFINITY: i32 = 1
-const TEMPORAL_ROUND_HALF_ZERO: i32 = 2
-const TEMPORAL_ROUND_HALF_INFINITY: i32 = 3
-const TEMPORAL_ROUND_HALF_EVEN: i32 = 4
+enum TemporalRound {
+  Zero = 0,
+  Infinity = 1,
+  HalfZero = 2,
+  HalfInfinity = 3,
+  HalfEven = 4,
+}
 
 /** A `with` field left out: no Temporal field takes the least `i32`. */
 const TEMPORAL_ABSENT_FIELD: i32 = -2147483648
@@ -1329,79 +1333,79 @@ const temporalParseUnit = (what: string, name: string): Result<i32, string> => {
 }
 
 /** The rounding mode `name` spells; any other name raises. */
-const temporalParseMode = (what: string, name: string): Result<i32, string> => {
+const temporalParseMode = (what: string, name: string): Result<TemporalMode, string> => {
   if (name === "ceil") {
-    return Ok(TEMPORAL_MODE_CEIL)
+    return Ok(TemporalMode.Ceil)
   }
   if (name === "floor") {
-    return Ok(TEMPORAL_MODE_FLOOR)
+    return Ok(TemporalMode.Floor)
   }
   if (name === "expand") {
-    return Ok(TEMPORAL_MODE_EXPAND)
+    return Ok(TemporalMode.Expand)
   }
   if (name === "trunc") {
-    return Ok(TEMPORAL_MODE_TRUNC)
+    return Ok(TemporalMode.Trunc)
   }
   if (name === "halfCeil") {
-    return Ok(TEMPORAL_MODE_HALF_CEIL)
+    return Ok(TemporalMode.HalfCeil)
   }
   if (name === "halfFloor") {
-    return Ok(TEMPORAL_MODE_HALF_FLOOR)
+    return Ok(TemporalMode.HalfFloor)
   }
   if (name === "halfExpand") {
-    return Ok(TEMPORAL_MODE_HALF_EXPAND)
+    return Ok(TemporalMode.HalfExpand)
   }
   if (name === "halfTrunc") {
-    return Ok(TEMPORAL_MODE_HALF_TRUNC)
+    return Ok(TemporalMode.HalfTrunc)
   }
   if (name === "halfEven") {
-    return Ok(TEMPORAL_MODE_HALF_EVEN)
+    return Ok(TemporalMode.HalfEven)
   }
   return Err(temporalRangeText(`${what}: ${name} is not a rounding mode`))
 }
 
 /** `mode` as Temporal's GetUnsignedRoundingMode words it for a value that is `negative` or not. */
-const temporalUnsignedMode = (mode: i32, negative: boolean): i32 => {
-  if (mode === TEMPORAL_MODE_CEIL) {
-    return negative ? TEMPORAL_ROUND_ZERO : TEMPORAL_ROUND_INFINITY
+const temporalUnsignedMode = (mode: TemporalMode, negative: boolean): TemporalRound => {
+  if (mode === TemporalMode.Ceil) {
+    return negative ? TemporalRound.Zero : TemporalRound.Infinity
   }
-  if (mode === TEMPORAL_MODE_FLOOR) {
-    return negative ? TEMPORAL_ROUND_INFINITY : TEMPORAL_ROUND_ZERO
+  if (mode === TemporalMode.Floor) {
+    return negative ? TemporalRound.Infinity : TemporalRound.Zero
   }
-  if (mode === TEMPORAL_MODE_EXPAND) {
-    return TEMPORAL_ROUND_INFINITY
+  if (mode === TemporalMode.Expand) {
+    return TemporalRound.Infinity
   }
-  if (mode === TEMPORAL_MODE_TRUNC) {
-    return TEMPORAL_ROUND_ZERO
+  if (mode === TemporalMode.Trunc) {
+    return TemporalRound.Zero
   }
-  if (mode === TEMPORAL_MODE_HALF_CEIL) {
-    return negative ? TEMPORAL_ROUND_HALF_ZERO : TEMPORAL_ROUND_HALF_INFINITY
+  if (mode === TemporalMode.HalfCeil) {
+    return negative ? TemporalRound.HalfZero : TemporalRound.HalfInfinity
   }
-  if (mode === TEMPORAL_MODE_HALF_FLOOR) {
-    return negative ? TEMPORAL_ROUND_HALF_INFINITY : TEMPORAL_ROUND_HALF_ZERO
+  if (mode === TemporalMode.HalfFloor) {
+    return negative ? TemporalRound.HalfInfinity : TemporalRound.HalfZero
   }
-  if (mode === TEMPORAL_MODE_HALF_EXPAND) {
-    return TEMPORAL_ROUND_HALF_INFINITY
+  if (mode === TemporalMode.HalfExpand) {
+    return TemporalRound.HalfInfinity
   }
-  if (mode === TEMPORAL_MODE_HALF_TRUNC) {
-    return TEMPORAL_ROUND_HALF_ZERO
+  if (mode === TemporalMode.HalfTrunc) {
+    return TemporalRound.HalfZero
   }
-  return TEMPORAL_ROUND_HALF_EVEN
+  return TemporalRound.HalfEven
 }
 
 /** `mode` with ceiling and floor swapped, as `since` reads it. */
-const temporalNegatedMode = (mode: i32): i32 => {
-  if (mode === TEMPORAL_MODE_CEIL) {
-    return TEMPORAL_MODE_FLOOR
+const temporalNegatedMode = (mode: TemporalMode): TemporalMode => {
+  if (mode === TemporalMode.Ceil) {
+    return TemporalMode.Floor
   }
-  if (mode === TEMPORAL_MODE_FLOOR) {
-    return TEMPORAL_MODE_CEIL
+  if (mode === TemporalMode.Floor) {
+    return TemporalMode.Ceil
   }
-  if (mode === TEMPORAL_MODE_HALF_CEIL) {
-    return TEMPORAL_MODE_HALF_FLOOR
+  if (mode === TemporalMode.HalfCeil) {
+    return TemporalMode.HalfFloor
   }
-  if (mode === TEMPORAL_MODE_HALF_FLOOR) {
-    return TEMPORAL_MODE_HALF_CEIL
+  if (mode === TemporalMode.HalfFloor) {
+    return TemporalMode.HalfCeil
   }
   return mode
 }
@@ -1412,17 +1416,17 @@ const temporalNegatedMode = (mode: i32): i32 => {
  * sign of its distance past the midpoint, `qOdd` when the smaller one is an
  * odd multiple of the increment (Temporal's ApplyUnsignedRoundingMode).
  */
-const temporalRoundsAway = (umode: i32, remNonzero: boolean, cmp: i32, qOdd: boolean): boolean => {
-  if (!remNonzero || umode === TEMPORAL_ROUND_ZERO) {
+const temporalRoundsAway = (umode: TemporalRound, remNonzero: boolean, cmp: i32, qOdd: boolean): boolean => {
+  if (!remNonzero || umode === TemporalRound.Zero) {
     return false
   }
-  if (umode === TEMPORAL_ROUND_INFINITY) {
+  if (umode === TemporalRound.Infinity) {
     return true
   }
   if (cmp !== 0) {
     return cmp > 0
   }
-  return umode === TEMPORAL_ROUND_HALF_INFINITY || (umode === TEMPORAL_ROUND_HALF_EVEN && qOdd)
+  return umode === TemporalRound.HalfInfinity || (umode === TemporalRound.HalfEven && qOdd)
 }
 
 /**
@@ -1511,7 +1515,11 @@ const temporalCheckIncrement = (
  * Round a nonnegative `m` to a multiple of `unit` nanoseconds, a divisor of a
  * day, by the unsigned mode `umode`; `m` as it is for a `unit` below 2.
  */
-const temporalRoundUnsigned = (m: TemporalSpan, unit: i64, umode: i32): Result<TemporalSpan, string> => {
+const temporalRoundUnsigned = (
+  m: TemporalSpan,
+  unit: i64,
+  umode: TemporalRound
+): Result<TemporalSpan, string> => {
   if (unit < 2) {
     return Ok(m)
   }
@@ -1530,7 +1538,11 @@ const temporalRoundUnsigned = (m: TemporalSpan, unit: i64, umode: i32): Result<T
 }
 
 /** Round a nonnegative `m` to a multiple of `k` 24-hour days by the unsigned mode `umode`. */
-const temporalRoundDaysUnsigned = (m: TemporalSpan, k: i64, umode: i32): Result<TemporalSpan, string> => {
+const temporalRoundDaysUnsigned = (
+  m: TemporalSpan,
+  k: i64,
+  umode: TemporalRound
+): Result<TemporalSpan, string> => {
   if (k < 2) {
     return temporalRoundUnsigned(m, TEMPORAL_NS_PER_DAY, umode)
   }
@@ -1562,11 +1574,11 @@ const temporalRoundSpan = (
   span: TemporalSpan,
   smallest: i32,
   inc: i32,
-  mode: i32
+  mode: TemporalMode
 ): Result<TemporalSpan, string> => {
   const negative: boolean = span.sign() < 0
   const m: TemporalSpan = negative ? span.negated().orReturn() : span
-  const umode: i32 = temporalUnsignedMode(mode, negative)
+  const umode: TemporalRound = temporalUnsignedMode(mode, negative)
   const r: TemporalSpan =
     smallest === TEMPORAL_UNIT_DAY
       ? temporalRoundDaysUnsigned(m, toI64(inc), umode).orReturn()
@@ -1696,7 +1708,7 @@ class TemporalSettings {
   /** The rounding increment. */
   readonly inc: i32
   /** The signed rounding mode, already negated for `since`. */
-  readonly mode: i32
+  readonly mode: TemporalMode
 
   /**
    * The settings as read.
@@ -1706,7 +1718,7 @@ class TemporalSettings {
    * @param inc the rounding increment
    * @param mode the rounding mode
    */
-  constructor(largest: i32, smallest: i32, inc: i32, mode: i32) {
+  constructor(largest: i32, smallest: i32, inc: i32, mode: TemporalMode) {
     this.largest = largest
     this.smallest = smallest
     this.inc = inc
@@ -1740,7 +1752,7 @@ const temporalDifferenceSettings = (
   let largest: i32 = temporalParseUnit(what, opt.largestUnit!).orReturn()
   const inc: i32 = opt.roundingIncrement!
   temporalCheckIncrement(what, inc, 0, false).orReturn()
-  const parsedMode: i32 = temporalParseMode(what, opt.roundingMode!).orReturn()
+  const parsedMode: TemporalMode = temporalParseMode(what, opt.roundingMode!).orReturn()
   let smallest: i32 = temporalParseUnit(what, opt.smallestUnit!).orReturn()
   if (largest >= 0 && (largest < lowest || largest > highest)) {
     return Err(temporalRangeText(`${what}: largestUnit ${opt.largestUnit} is not allowed here`))
@@ -1885,7 +1897,7 @@ const temporalLocalEpoch = (
   if (zone === null) {
     return temporalSpan(local, sub)
   }
-  return temporalSpan(temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE).orReturn(), sub)
+  return temporalSpan(temporalResolveLocal(zone, local, TemporalDisambiguation.Compatible).orReturn(), sub)
 }
 
 /** The epoch day `years`, `months` and `days` after `epochDay`, constrained, raising outside Temporal's range. */
@@ -2072,7 +2084,7 @@ const temporalNudgeCalendar = (
   zone: TemporalZone | null,
   inc: i32,
   unit: i32,
-  mode: i32
+  mode: TemporalMode
 ): Result<TemporalNudge, string> => {
   const incr: i64 = toI64(inc)
   const step: i64 = sign < 0 ? temporalSub(0, incr).orReturn() : incr
@@ -2148,7 +2160,7 @@ const temporalNudgeDayOrTime = (
   largest: i32,
   inc: i32,
   smallest: i32,
-  mode: i32
+  mode: TemporalMode
 ): Result<TemporalNudge, string> => {
   const time: TemporalSpan = d.time
     .plus(new TemporalSpan(temporalMul(d.days, 86400).orReturn(), 0))
@@ -2178,7 +2190,7 @@ const temporalNudgeZoned = (
   zone: TemporalZone,
   inc: i32,
   unit: i32,
-  mode: i32
+  mode: TemporalMode
 ): Result<TemporalNudge, string> => {
   const startDay: i64 = temporalDatePlus(
     e1,
@@ -4118,7 +4130,7 @@ export class PlainTime {
     const what: string = "PlainTime.round"
     const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false).orReturn()
-    const mode: i32 = temporalParseMode(what, options.roundingMode!).orReturn()
+    const mode: TemporalMode = temporalParseMode(what, options.roundingMode!).orReturn()
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_HOUR).orReturn()
     temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false).orReturn()
     const r: TemporalSpan = temporalRoundUnsigned(
@@ -4555,7 +4567,7 @@ export class PlainDateTime {
       this.nanoOfDay / TEMPORAL_NS_PER_SECOND
     ).orReturn()
     return temporalZoned(
-      temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE).orReturn(),
+      temporalResolveLocal(zone, local, TemporalDisambiguation.Compatible).orReturn(),
       this.nanoOfDay % TEMPORAL_NS_PER_SECOND,
       zone
     )
@@ -4680,7 +4692,7 @@ export class PlainDateTime {
     const what: string = "PlainDateTime.round"
     const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false).orReturn()
-    const mode: i32 = temporalParseMode(what, options.roundingMode!).orReturn()
+    const mode: TemporalMode = temporalParseMode(what, options.roundingMode!).orReturn()
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY).orReturn()
     if (unit === TEMPORAL_UNIT_DAY) {
       temporalCheckIncrement(what, inc, 1, true).orReturn()
@@ -5273,7 +5285,7 @@ const temporalDurationSettings = (
   let largest: i32 = temporalParseUnit(what, options.largestUnit!).orReturn()
   const inc: i32 = options.roundingIncrement!
   temporalCheckIncrement(what, inc, 0, false).orReturn()
-  const mode: i32 = temporalParseMode(what, options.roundingMode!).orReturn()
+  const mode: TemporalMode = temporalParseMode(what, options.roundingMode!).orReturn()
   let smallest: i32 = temporalParseUnit(what, options.smallestUnit!).orReturn()
   if (smallest === TEMPORAL_UNIT_AUTO) {
     return Err(temporalRangeText(`${what}: smallestUnit ${options.smallestUnit} is not allowed here`))
@@ -5858,7 +5870,7 @@ export class Instant {
     const what: string = "Instant.round"
     const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false).orReturn()
-    const mode: i32 = temporalParseMode(what, options.roundingMode!).orReturn()
+    const mode: TemporalMode = temporalParseMode(what, options.roundingMode!).orReturn()
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_HOUR).orReturn()
     temporalCheckIncrement(what, inc, temporalDayIn(unit), true).orReturn()
     const r: TemporalSpan = temporalRoundUnsigned(
@@ -6177,10 +6189,12 @@ export const nowInstant = (): Instant => {
 const TEMPORAL_NO_INSTANT: i64 = -9000000000000000
 
 /** Temporal's `disambiguation` choices for a wall-clock time a zone skips or repeats. */
-const TEMPORAL_COMPATIBLE: i32 = 0
-const TEMPORAL_EARLIER: i32 = 1
-const TEMPORAL_LATER: i32 = 2
-const TEMPORAL_REJECT: i32 = 3
+enum TemporalDisambiguation {
+  Compatible = 0,
+  Earlier = 1,
+  Later = 2,
+  Reject = 3,
+}
 
 /** @internal A time zone: a fixed offset, or the rules of a TZif file. Not part of Temporal. */
 class TemporalZone {
@@ -6323,20 +6337,24 @@ const temporalOffsetToMinute = (nanos: i64): i64 => {
  *
  * @param local the wall-clock time as seconds since 1970-01-01T00:00 local
  */
-const temporalResolveLocal = (zone: TemporalZone, local: i64, disambiguation: i32): Result<i64, string> => {
+const temporalResolveLocal = (
+  zone: TemporalZone,
+  local: i64,
+  disambiguation: TemporalDisambiguation
+): Result<i64, string> => {
   const found: i64[] = zone.candidates(local)
   const n: i32 = toI32(found.length)
-  if (found.length > 0 && (n === 1 || disambiguation !== TEMPORAL_REJECT)) {
-    const o: i64 = disambiguation === TEMPORAL_LATER ? found[found.length - 1] : found[0]
+  if (found.length > 0 && (n === 1 || disambiguation !== TemporalDisambiguation.Reject)) {
+    const o: i64 = disambiguation === TemporalDisambiguation.Later ? found[found.length - 1] : found[0]
     return temporalSub(local, o)
   }
-  if (n > 1 || disambiguation === TEMPORAL_REJECT) {
+  if (n > 1 || disambiguation === TemporalDisambiguation.Reject) {
     return Ok(TEMPORAL_NO_INSTANT)
   }
   const before: i64 = zone.offsetAt(temporalSub(local, TEMPORAL_SECONDS_PER_DAY).orReturn())
   const after: i64 = zone.offsetAt(temporalAdd(local, TEMPORAL_SECONDS_PER_DAY).orReturn())
   const gap: i64 = temporalSub(after, before).orReturn()
-  if (disambiguation === TEMPORAL_EARLIER) {
+  if (disambiguation === TemporalDisambiguation.Earlier) {
     const moved: i64 = temporalSub(local, gap).orReturn()
     const back: i64[] = zone.candidates(moved)
     return Ok(back.length === 0 ? TEMPORAL_NO_INSTANT : temporalSub(moved, back[0]).orReturn())
@@ -6642,7 +6660,7 @@ export class ZonedDateTime {
         temporalMul(epochDay, 86400).orReturn(),
         toI64(this.nanoOfDay / TEMPORAL_NS_PER_SECOND)
       ).orReturn()
-      seconds = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE).orReturn()
+      seconds = temporalResolveLocal(this.zone, local, TemporalDisambiguation.Compatible).orReturn()
     }
     const span: TemporalSpan = temporalSpanOfDuration(duration, false).orReturn()
     return temporalZoned(
@@ -6708,9 +6726,9 @@ export class ZonedDateTime {
     const what: string = "ZonedDateTime.round"
     const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false).orReturn()
-    const mode: i32 = temporalParseMode(what, options.roundingMode!).orReturn()
+    const mode: TemporalMode = temporalParseMode(what, options.roundingMode!).orReturn()
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY).orReturn()
-    const umode: i32 = temporalUnsignedMode(mode, false)
+    const umode: TemporalRound = temporalUnsignedMode(mode, false)
     if (unit === TEMPORAL_UNIT_DAY) {
       temporalCheckIncrement(what, inc, 1, true).orReturn()
       const start: i64 = temporalDayStart(this.zone, this.epochDay).orReturn()
@@ -6739,7 +6757,7 @@ export class ZonedDateTime {
       umode
     ).orReturn()
     const local: i64 = temporalAdd(temporalMul(this.epochDay, 86400).orReturn(), r.seconds).orReturn()
-    let seconds: i64 = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE).orReturn()
+    let seconds: i64 = temporalResolveLocal(this.zone, local, TemporalDisambiguation.Compatible).orReturn()
     for (const o of this.zone.candidates(local)) {
       if (temporalMul(temporalMul(o, 1000000).orReturn(), 1000).orReturn() === this.offsetNanoseconds) {
         seconds = temporalSub(local, o).orReturn()
@@ -7008,7 +7026,7 @@ const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i6
     return Ok(local)
   }
   if (!r.hasOffset) {
-    return Ok(temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE).orReturn())
+    return Ok(temporalResolveLocal(zone, local, TemporalDisambiguation.Compatible).orReturn())
   }
   const wholeMinutes: boolean = r.offsetNanos % 60000000000 === 0
   for (const o of zone.candidates(local)) {

@@ -1,0 +1,6 @@
+{
+  "header": "jolt.h",
+  "functions": {
+    "joltCentre": { "at": { "buffer": "count" } }
+  }
+}
