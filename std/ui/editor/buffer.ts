@@ -55,7 +55,8 @@ export const RUN_PAUSE_MS: f64 = 500
 
 // The rings' sizes are powers of two, so that a mask wraps a place in one.
 const BYTES_MASK: i32 = 262143
-// More than `MAX_LINES`, so that a command that changes every line can be undone.
+// More than `MAX_LINES`, so that a command that changes every line runs out of bytes
+// before it runs out of these.
 const RECORDS: i32 = 65536
 const RECORDS_MASK: i32 = 65535
 const STEPS: i32 = 16384
@@ -845,6 +846,10 @@ export class TextBuffer {
       this.stepsUsed = bufferPlus(this.stepsUsed, 1)
     }
     this.stepsAhead = 0
+    // Checked before the two are added, as their sum can be over what `bufferPlus` holds.
+    if (gone > UNDO_BYTES || count > bufferMinus(UNDO_BYTES, gone)) {
+      this.isLost = true
+    }
     const size = bufferPlus(gone, count)
     while (!this.isLost && (bufferPlus(this.ringUsed, size) > UNDO_BYTES || this.recordsUsed >= RECORDS)) {
       if (this.stepsUsed > 1) {

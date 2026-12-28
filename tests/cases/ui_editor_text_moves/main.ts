@@ -118,6 +118,8 @@ const checkPages = (t: Suite): void => {
   const buffer = opened(t, 'a0\nb1\nc2\nd3\ne4')
   t.eqStr('down by the page', walk(buffer, Move.PageDown), '6 12 14')
   t.eqStr('up by the page', walk(buffer, Move.PageUp), '8 2 0')
+  t.eqI32('a page past the end keeps the column', moved(opened(t, 'abc\ndef'), 1, Move.PageDown), 5)
+  t.eqI32('and one past the start', moved(opened(t, 'abc\ndef'), 5, Move.PageUp), 1)
   const cursor = new Selection()
   moveSelection(buffer, cursor, Move.PageDown, false, 0)
   t.eqI32('a page of no lines is one', cursor.head, 3)

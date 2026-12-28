@@ -82,6 +82,11 @@ const closerOf = (b: i32): i32 => {
   return isQuoteByte(b) ? b : -1
 }
 
+// Whether a quote after this byte is typed alone: escaped, or the end of a string or a
+// word.
+const isLoneQuote = (b: i32, before: i32): boolean =>
+  isQuoteByte(b) && (before === 92 || before === b || isWordByte(before))
+
 const isBlankByte = (b: i32): boolean => b === 32 || b === 9
 
 const isBreakByte = (b: i32): boolean => b === 10 || b === 13
@@ -188,16 +193,14 @@ export const typeText = (
   }
   const next = buffer.byteAt(to)
   const before = from > 0 ? buffer.byteAt(bufferMinus(from, 1)) : toI32(-1)
-  const isQuote = isQuoteByte(typed)
-  const isEscaped = isQuote && before === 92
+  const isEscaped = isQuoteByte(typed) && before === 92
   if (from === to && typed === next && isCloserByte(typed) && !isEscaped) {
     buffer.endRun()
     selection.place(bufferPlus(to, 1))
     return Ok(false)
   }
   const isBeforeGap = next < 0 || isBlankByte(next) || isBreakByte(next) || isCloserByte(next)
-  const isAfterWord = isQuote && (isEscaped || before === typed || isWordByte(before))
-  const isPair = pair !== "" && isBeforeGap && !isAfterWord
+  const isPair = pair !== "" && isBeforeGap && !isLoneQuote(typed, before)
   buffer.begin(selection, hasLineFeed(text) ? EditKind.Command : EditKind.Typing, now)
   const end = buffer.replace(from, to, isPair ? pair : text)
   if (end.isErr()) {
@@ -256,7 +259,8 @@ const erase = (
 
 /**
  * Erases what is selected, or the visible character before the cursor. Between a bracket
- * or quote and the one that closes it, it erases both.
+ * and the one that closes it, it erases both, and between two quotes when `typeText`
+ * could have put them there as a pair.
  *
  * @param buffer The text.
  * @param selection The cursor.
@@ -273,8 +277,10 @@ export const eraseBack = (
     return erase(buffer, selection, selection.start(), to, EditKind.Command, now)
   }
   const from = prevChar(buffer, to)
-  const closer = to > 0 ? closerOf(buffer.byteAt(bufferMinus(to, 1))) : toI32(-1)
-  const isPair = closer >= 0 && closer === buffer.byteAt(to)
+  const opener = to > 0 ? buffer.byteAt(bufferMinus(to, 1)) : toI32(-1)
+  const before = to > 1 ? buffer.byteAt(bufferMinus(to, 2)) : toI32(-1)
+  const closer = closerOf(opener)
+  const isPair = closer >= 0 && closer === buffer.byteAt(to) && !isLoneQuote(opener, before)
   return erase(buffer, selection, from, isPair ? bufferPlus(to, 1) : to, EditKind.Erasing, now)
 }
 

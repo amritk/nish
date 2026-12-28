@@ -324,8 +324,9 @@ const linesBack = (buffer: TextBuffer, selection: Selection, head: i32, by: i32)
 }
 
 /**
- * Moves the cursor, and ends a run of typing. A move past the start or the end of the
- * text goes to it, and so does a move up from the first line or down from the last.
+ * Moves the cursor, and ends a run of typing. `Up` from the first line goes to the start
+ * of the text and `Down` from the last to its end, and so do the page moves from those
+ * lines. A page move from any other line stops at the first or last one, in its column.
  *
  * @param buffer The text.
  * @param selection The cursor, which is changed.

@@ -280,6 +280,36 @@ const checkMany = (t: Suite): void => {
   t.ok('whose undo selects the part', isAlone && cursor.anchor === 0 && cursor.head === 4)
 }
 
+// Each part is within the text's cap, and the two together are over it.
+const checkSwap = (t: Suite): void => {
+  const buffer = opened(t, repeated(97, 600000))
+  const cursor = new Selection()
+  const isSwapped = buffer.replace(0, 600000, repeated(98, 600000)).isOk()
+  t.ok('a large text in place of another is taken', isSwapped && buffer.byteAt(0) === 98)
+  t.ok('and empties the history', !buffer.canUndo() && !buffer.undo(cursor))
+  t.ok('leaving the text', buffer.length() === 600000 && buffer.byteAt(599999) === 98)
+}
+
+// Every step has bytes of its own, so bytes read from the wrong place show.
+const checkDropped = (t: Suite): void => {
+  const part = toI32(UNDO_BYTES / 4)
+  const buffer = opened(t, '')
+  const cursor = new Selection()
+  let taken: i32 = 0
+  for (let i: i32 = 0; i < 6; i++) {
+    taken += buffer.replace(0, 0, repeated(toU8(97 + i), part)).isOk() ? 1 : 0
+  }
+  t.eqI32('six steps of different bytes', taken, 6)
+  t.eqI32('of which two are dropped', undoAll(buffer, cursor), 4)
+  t.eqI32('are made again', redoAll(buffer, cursor), 4)
+  let isRight = buffer.length() === 6 * part
+  for (let i: i32 = 0; i < 6; i++) {
+    const at = (5 - i) * part
+    isRight = isRight && buffer.byteAt(at) === 97 + i && buffer.byteAt(at + part - 1) === 97 + i
+  }
+  t.ok('each with its own bytes', isRight)
+}
+
 const checkHistory = (t: Suite): void => {
   const third = toI32(UNDO_BYTES / 4)
   const buffer = opened(t, '')
@@ -301,6 +331,9 @@ const checkHistory = (t: Suite): void => {
   const isExact = buffer.replace(0, UNDO_BYTES, '').isOk()
   t.ok('one as large as it is kept', isExact && buffer.undo(cursor) && !buffer.canUndo())
   t.eqI32('and undone', buffer.length(), 5 * third + UNDO_BYTES + 1)
+
+  checkSwap(t)
+  checkDropped(t)
 
   const small = opened(t, '')
   let count: i32 = 0
