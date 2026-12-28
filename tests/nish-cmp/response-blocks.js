@@ -41,7 +41,7 @@ export const declared = [
       "zlib.ll",
     ]
   ),
-  ...rows("net_grpc_memory", types, ["handler.ll", "mldsa.ll"]),
+  ...rows("net_grpc_memory", types, ["handler.ll"]),
   ...rows(
     "net_static_memory_rounds",
     "a program that reaches nish/net/handler and nish/net/http-server; the reference builds it against the last release's std/, whose requests have no shared blocks and whose other modules predate what this one compiles",
@@ -51,7 +51,6 @@ export const declared = [
       "handler.ll",
       "http2-tls.ll",
       "main.ll",
-      "mldsa.ll",
       "net_http_server_h2c_preface_rig.ll",
       "net_tls_record_common_bytes.ll",
       "peer.ll",
