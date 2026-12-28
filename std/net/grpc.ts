@@ -126,14 +126,18 @@ export const GRPC_END: i32 = 4
 /** `send`'s answer once the call is over: answered past its deadline, or its stream or connection gone. */
 export const GRPC_ENDED: i32 = -1
 
-/** A request index no call holds. */
-const GRPC_IDLE: i32 = 0
-/** A call read by `call` or `open`, whose answer has not begun. */
-const GRPC_OPEN: i32 = 1
-/** A call whose answer's head is sent: what is left is messages, then trailers. */
-const GRPC_BEGUN: i32 = 2
-/** A call that is answered, or whose stream is gone: the request is the server's again. */
-const GRPC_OVER: i32 = 3
+/** Where a call stands. */
+enum GrpcState {
+  /** A request index no call holds. */
+  Idle = 0,
+  /** A call read by `call` or `open`, whose answer has not begun. */
+  Open = 1,
+  /** A call whose answer's head is sent: what is left is messages, then trailers. */
+  Begun = 2,
+  /** A call that is answered, or whose stream is gone: the request is the server's again. */
+  Over = 3,
+}
+
 /** The size a call's message buffer first grows to, before it doubles. */
 const GRPC_GROW_FROM: i32 = 1024
 
@@ -229,8 +233,8 @@ const grpcPutPrefix = (out: u8[], len: i32): void => {
 
 /** What a `GrpcServer` keeps for the call at one request index. */
 class GrpcCall {
-  /** `GRPC_IDLE` (0), `GRPC_OPEN`, `GRPC_BEGUN` or `GRPC_OVER`. */
-  state: i32 = 0
+  /** Where the call stands. */
+  state: GrpcState = GrpcState.Idle
   /** How many bytes at the front of `body` `next` has read and not yet handed back with `consume`. */
   readAt: i32 = 0
   /** The length of the message `next` is copying into `buf`, or -1 for none. */
@@ -407,7 +411,7 @@ export class GrpcServer {
    */
   next(r: HttpServerRequest): i32 {
     const c: GrpcCall = this.held(r, "next")
-    if (c.state === GRPC_OVER) {
+    if (c.state === GrpcState.Over) {
       return GRPC_ANSWERED
     }
     if (this.server.hungUp(r)) {
@@ -560,10 +564,10 @@ export class GrpcServer {
    */
   begin(r: HttpServerRequest): i32 {
     const c: GrpcCall = this.held(r, "begin")
-    if (c.state === GRPC_BEGUN) {
+    if (c.state === GrpcState.Begun) {
       return HANDLER_SENT
     }
-    if (c.state === GRPC_OVER) {
+    if (c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
     const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.contentType, this.grpcType, HTTP1_CHUNKED)
@@ -571,7 +575,7 @@ export class GrpcServer {
       this.gone(r)
       return sent
     }
-    c.state = GRPC_BEGUN
+    c.state = GrpcState.Begun
     return HANDLER_SENT
   }
 
@@ -594,7 +598,7 @@ export class GrpcServer {
       panic(`GrpcServer.send: the window ${off} + ${len} is outside its ${buf.length} bytes`)
     }
     const c: GrpcCall = this.held(r, "send")
-    if (c.state === GRPC_OVER) {
+    if (c.state === GrpcState.Over) {
       return GRPC_ENDED
     }
     if (this.expired(r)) {
@@ -628,7 +632,7 @@ export class GrpcServer {
       panic(`GrpcServer.finish: status ${status} is outside 0 to 16`)
     }
     const c: GrpcCall = this.held(r, "finish")
-    if (c.state === GRPC_OVER) {
+    if (c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
     if (this.expired(r)) {
@@ -654,10 +658,10 @@ export class GrpcServer {
       panic(`GrpcServer.reply: the window ${off} + ${len} is outside its ${buf.length} bytes`)
     }
     const c: GrpcCall | null = this.at(r)
-    if (c !== null && c.state === GRPC_BEGUN) {
+    if (c !== null && c.state === GrpcState.Begun) {
       panic("GrpcServer.reply: the call's answer has begun; end it with finish")
     }
-    if (c !== null && c.state === GRPC_OVER) {
+    if (c !== null && c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
     this.over(r)
@@ -693,7 +697,7 @@ export class GrpcServer {
       panic(`GrpcServer.fail: status ${status} is outside 1 to 16`)
     }
     const c: GrpcCall | null = this.at(r)
-    if (c !== null && c.state === GRPC_OVER) {
+    if (c !== null && c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
     if (this.expired(r)) {
@@ -783,7 +787,7 @@ export class GrpcServer {
     if (c === null) {
       return null
     }
-    c.state = GRPC_OPEN
+    c.state = GrpcState.Open
     c.readAt = 0
     c.want = -1
     c.have = 0
@@ -808,7 +812,7 @@ export class GrpcServer {
       return null
     }
     const c: GrpcCall = calls[i]
-    if (c.state === GRPC_IDLE || c.since !== r.since || c.stream !== r.stream) {
+    if (c.state === GrpcState.Idle || c.since !== r.since || c.stream !== r.stream) {
       return null
     }
     return c
@@ -829,7 +833,7 @@ export class GrpcServer {
     if (c === null) {
       return
     }
-    c.state = GRPC_OVER
+    c.state = GrpcState.Over
     c.want = -1
   }
 
@@ -846,7 +850,7 @@ export class GrpcServer {
    */
   private close(r: HttpServerRequest, status: i32, message: string): i32 {
     const c: GrpcCall | null = this.at(r)
-    const begun: boolean = c !== null && c.state === GRPC_BEGUN
+    const begun: boolean = c !== null && c.state === GrpcState.Begun
     this.over(r)
     if (!begun) {
       if (message.length === 0) {

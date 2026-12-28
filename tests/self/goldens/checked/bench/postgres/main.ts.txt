@@ -273,11 +273,6 @@ const PG_POOL_MAX_SLOTS: i32 = 1024
 const PG_POOL_MAX_QUEUE: i32 = 1048576
 const PG_POOL_MAX_IN_FLIGHT: i32 = 1024
 const PG_POOL_MAX_STATEMENTS: i32 = 256
-const PG_SLOT_IDLE: i32 = 0
-const PG_SLOT_WANTED: i32 = 1
-const PG_SLOT_STARTING: i32 = 2
-const PG_SLOT_READY: i32 = 3
-const PG_SLOT_DRAINING: i32 = 4
 const PG_BATCH_INT: i32 = 0 [exported]
 const PG_BATCH_TEXT: i32 = 1 [exported]
 const PG_BATCH_NONE: i32 = 0 [exported]
@@ -562,7 +557,7 @@ struct PgConnection (class) size=224 align=8 exported
   method tagIs -> @nish.PgConnection.tagIs
   method tagRows -> @nish.PgConnection.tagRows
 struct PgPoolSlot (class) size=48 align=8
-  field state: i32 index=0 offset=0 initialized
+  field state: PgSlot index=0 offset=0 initialized
   field conn: PgConnection | null index=1 offset=8 initialized
   field queued: i32 index=2 offset=16 initialized
   field described: i32 index=3 offset=20 initialized
@@ -2843,7 +2838,7 @@ function PgPool.next(this: PgPool, slot: i32): i32 -> @nish.PgPool.next [exporte
   local +13:17 described: i32 (const)
   callee +23:11 PgPoolSlot.setLeading -> @nish.PgPoolSlot.setLeading
   callee +27:9 PgPoolSlot.pop -> @nish.PgPoolSlot.pop
-  callee +29:69 PgPool.anyReady -> @nish.PgPool.anyReady
+  callee +29:68 PgPool.anyReady -> @nish.PgPool.anyReady
   local +31:17 ticket: i32 (const)
   callee +31:31 PgPool.dequeue -> @nish.PgPool.dequeue
   callee +33:13 PgPoolSlot.push -> @nish.PgPoolSlot.push
