@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 55 modules.
+Drawing into a frame of pixels and making short sounds: 57 modules.
 
 </scalar-card>
 
@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 67 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 29 modules.
+Hashes, ciphers, signatures, certificates and passwords: 31 modules.
 
 </scalar-card>
 
@@ -201,6 +201,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
+| [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
+| [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
 | [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
@@ -362,8 +364,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
+| [`nish/crypto/pki-roots-host.darwin`](crypto/pki-roots-host.darwin.md) | Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, comes with the OS version and does not follow the machine's settings: it lacks a root an administrator or a user has trusted and still holds one they have denied. Both come from the trust settings the Keychain keeps, through Security.framework (PKI-R7). |
 | [`nish/crypto/pki-roots-host`](crypto/pki-roots-host.md) | The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. |
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
+| [`nish/crypto/pki-roots-records`](crypto/pki-roots-records.md) | The records the runtime's two readers of a system certificate store answer, cut into certificates: `nishpki_store_read` on Windows and `nishpki_trust_read` on macOS. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
 | [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |

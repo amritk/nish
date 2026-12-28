@@ -260,7 +260,8 @@ function exportsOf(instance, state) {
     GFX_PASS_WRITES: { at: raw["nish_storage_21_GFX_PASS_WRITES.data"].value, length: 65536, stride: 4 },
     GFX_PASS_BINDS: { at: raw["nish_storage_21_GFX_PASS_BINDS.data"].value, length: 6, stride: 4 },
     GFX_IMAGE_TABLE: { at: raw["nish_storage_22_GFX_IMAGE_TABLE.data"].value, length: 256, stride: 4 },
-    IDS: { at: raw["nish_storage_24_IDS.data"].value, length: 8, stride: 4 },
+    IDS: { at: raw["nish_storage_24_IDS.data"].value, length: 9, stride: 4 },
+    HUNG: { at: raw["nish_storage_24_HUNG.data"].value, length: 1, stride: 4 },
     MESHES: { at: raw["nish_storage_24_MESHES.data"].value, length: 5, stride: 4 },
     RUNS: { at: raw["nish_storage_24_RUNS.data"].value, length: 6, stride: 4 },
     nish_storage_24_STATE: { at: raw["nish_storage_24_STATE.data"].value, length: 3, stride: 8 },
@@ -277,6 +278,8 @@ function exportsOf(instance, state) {
     GFX_MESH_INDICES: { at: raw["nish_storage_28_GFX_MESH_INDICES.data"].value, length: 16384, stride: 4 },
     GFX_MESH_TABLE: { at: raw["nish_storage_28_GFX_MESH_TABLE.data"].value, length: 1536, stride: 4 },
     GFX_MESH_ATTRIBUTES: { at: raw["nish_storage_28_GFX_MESH_ATTRIBUTES.data"].value, length: 2048, stride: 4 },
+    GFX_PICTURES: { at: raw["nish_storage_29_GFX_PICTURES.data"].value, length: 512, stride: 4 },
+    GFX_PICTURE_PATHS: { at: raw["nish_storage_29_GFX_PICTURE_PATHS.data"].value, length: 16384, stride: 1 },
   };
   let cached = null;
   /** Typed arrays over the current buffer; the same object until memory grows. */
@@ -369,7 +372,8 @@ function exportsOf(instance, state) {
         GFX_PASS_WRITES: new Float32Array(buffer, layout.GFX_PASS_WRITES.at, 65536),
         GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 6),
         GFX_IMAGE_TABLE: new Int32Array(buffer, layout.GFX_IMAGE_TABLE.at, 256),
-        IDS: new Int32Array(buffer, layout.IDS.at, 8),
+        IDS: new Int32Array(buffer, layout.IDS.at, 9),
+        HUNG: new Int32Array(buffer, layout.HUNG.at, 1),
         MESHES: new Int32Array(buffer, layout.MESHES.at, 5),
         RUNS: new Int32Array(buffer, layout.RUNS.at, 6),
         nish_storage_24_STATE: new Float64Array(buffer, layout.nish_storage_24_STATE.at, 3),
@@ -386,6 +390,8 @@ function exportsOf(instance, state) {
         GFX_MESH_INDICES: new Int32Array(buffer, layout.GFX_MESH_INDICES.at, 16384),
         GFX_MESH_TABLE: new Int32Array(buffer, layout.GFX_MESH_TABLE.at, 1536),
         GFX_MESH_ATTRIBUTES: new Int32Array(buffer, layout.GFX_MESH_ATTRIBUTES.at, 2048),
+        GFX_PICTURES: new Int32Array(buffer, layout.GFX_PICTURES.at, 512),
+        GFX_PICTURE_PATHS: new Uint8Array(buffer, layout.GFX_PICTURE_PATHS.at, 16384),
       },
     };
     return cached;
@@ -493,6 +499,10 @@ function exportsOf(instance, state) {
     courtyardLens: (width, height) => guarded(() => raw.courtyardLens(typedIn(width, "number", "courtyardLens: argument 1 (width)"), typedIn(height, "number", "courtyardLens: argument 2 (height)"))),
     /** examples/gfx/demos/courtyard-place.ts: courtyardPlace(): void */
     courtyardPlace: () => guarded(() => raw.courtyardPlace()),
+    /** examples/gfx/demos/courtyard-place.ts: courtyardSignObject(): number */
+    courtyardSignObject: () => guarded(() => raw.courtyardSignObject()),
+    /** examples/gfx/demos/courtyard-place.ts: courtyardSignShow(): void */
+    courtyardSignShow: () => guarded(() => raw.courtyardSignShow()),
     /** examples/gfx/demos/courtyard-place.ts: courtyardTotal(): number */
     courtyardTotal: () => guarded(() => raw.courtyardTotal()),
     /** examples/gfx/demos/courtyard-place.ts: courtyardSphere(i: number): number */
@@ -506,6 +516,8 @@ function exportsOf(instance, state) {
     }),
     /** examples/gfx/demos/courtyard-scene.ts: courtyardSetup(): boolean */
     courtyardSetup: () => guarded(() => raw.courtyardSetup()),
+    /** examples/gfx/demos/courtyard-scene.ts: courtyardSignState(): number */
+    courtyardSignState: () => guarded(() => raw.courtyardSignState()),
     /** examples/gfx/demos/courtyard-scene.ts: courtyardCulling(on: boolean): void */
     courtyardCulling: (on) => guarded(() => raw.courtyardCulling(typedIn(on, "boolean", "courtyardCulling: argument 1 (on)"))),
     /** examples/gfx/demos/courtyard-scene.ts: courtyardDrawn(): number */

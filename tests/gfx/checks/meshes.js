@@ -1123,7 +1123,12 @@ const shimChecks = ({ check, skip, shown, buildDir, root }) => {
     shown(ran)
   )
   SHIM_MUTANTS.forEach(([was, to, fails], i) => {
-    const mutant = source.includes(was) ? run(`mutant-${i}`, source.replace(was, () => to)) : null
+    const mutant = source.includes(was)
+      ? run(
+          `mutant-${i}`,
+          source.replace(was, () => to)
+        )
+      : null
     check(
       `gfx meshes: natively, a shim with ${to === "" ? "no" : `"${to}" for`} "${was.trim()}" ${fails === null ? "reads memory that is not there" : `fails "${fails}"`}`,
       mutant?.linked === true &&
