@@ -33,4 +33,10 @@ export const declared = [
     changelog: "hex decoder from std/atoms/hex.ts",
     why: "the module declares and calls std/atoms/hex.ts's decoder in place of its own",
   },
+  {
+    program,
+    file: "expressions.ll",
+    changelog: "an assignment is a statement, not a value",
+    why: "src/checker/expressions.ts calls `some` twice; with the sidecar flags the reference writes the two instances after the nish/math helpers inlined beside them and the candidate before, and the 233 functions are otherwise the same line for line",
+  },
 ]
