@@ -35,6 +35,7 @@ PASS  a user
 PASS  a password
 PASS  a query
 PASS  an escaped NUL
+PASS  a path that is not UTF-8
 PASS  ../ out of the root
 PASS  ../ with its slash escaped
 PASS  a way back through a directory outside
@@ -77,4 +78,11 @@ PASS  a file under the limit
 PASS  and another, for the limit is one compile's too
 PASS  and still fails
 PASS  a resource the compiler was given is not looked for
-std/json-schema-file: 79 passed, 0 failed, 0 skipped
+PASS  a chain of files compiles
+PASS  a chain of files keeps one compile, not one for every file
+PASS  a root ends in a slash
+PASS  the root of the file system is one already
+PASS  a path with a drive is no root
+PASS  nor is the root of a drive
+PASS  nor a path that did not resolve
+std/json-schema-file: 87 passed, 0 failed, 0 skipped

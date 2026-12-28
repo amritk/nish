@@ -1,13 +1,13 @@
 // `nish/json-schema-file` on the files under `tree/`: which rule reads a file,
 // where a reference leads, what an error says, and that the root holds. The
 // working directory is the repository's root.
-import { realpathSync } from "nish:fs";
+import { fileClose, fileOpen, fileReadAt, realpathSync } from "nish:fs";
 import { SCHEMA_INVALID, SCHEMA_VALID, Schema, SchemaCompiler } from "nish/json-schema";
-import { SchemaFileLoader } from "nish/json-schema-file";
+import { SchemaFileLoader, schemaFilePrefix } from "nish/json-schema-file";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
-import { split } from "nish/text";
+import { split, trim } from "nish/text";
 
 const TREE: string = "tests/link/std_json_schema_file/tree";
 
@@ -101,6 +101,7 @@ const refuses = (t: Suite): void => {
   t.eqStr("a password", refAlone("file://:me@localhost/a.json", true), "file://:me@localhost/a.json: the file is on another host");
   t.eqStr("a query", refAlone("parts/plain?v=1", true), "TREE:/root/parts/plain?v=1: a file has no query");
   t.eqStr("an escaped NUL", refAlone("parts/plain%00.json", true), "TREE:/root/parts/plain%00.json: the URI has no path to a file");
+  t.eqStr("a path that is not UTF-8", refAlone("parts/%FF.json", true), "TREE:/root/parts/%FF.json: the URI has no path to a file");
 };
 
 /** The root: what is under it is read, and nothing else is, however it is named. */
@@ -189,10 +190,46 @@ const bounds = (t: Suite): void => {
   t.eqStr("a resource the compiler was given is not looked for", ofRef(files, compiler, "https://example.com/a.json"), "valid");
 };
 
+/**
+ * The most memory this process has held, in KB: 0 where the host has no `/proc`.
+ * It is read through the descriptor because `/proc` says its files are empty.
+ */
+const peak = (): i32 => {
+  const fd: i32 = fileOpen("/proc/self/status").unwrapOr(toI32(-1));
+  const bytes: u8[] = new Array<u8>(4096);
+  const n: i32 = fileReadAt(fd, bytes, 0, 4096, toI64(0)).unwrapOr(toI32(0));
+  fileClose(fd).isOk();
+  const parts: string[] = split(String.fromBytes(bytes, 0, n), "VmHWM:");
+  return parts.length < 2 ? 0 : parseInt(trim(split(parts[1], "kB")[0]));
+};
+
+/**
+ * What a chain of files takes, each found only through the one before and with
+ * a pattern of some megabytes in it. Six files are 20 MB compiled once; a
+ * compile that starts over for each file holds every one it left, 68 MB.
+ */
+const grows = (t: Suite): void => {
+  const before: i32 = peak();
+  t.eqStr("a chain of files compiles", ofFile("chain/1.json", '{ "1": 0 }'), "valid");
+  const grown: i32 = peak() - before;
+  t.ok("a chain of files keeps one compile, not one for every file", grown < 40000);
+};
+
+/** What a root is compared as. A path with a drive has no form the fence holds, so it is no root. */
+const prefixes = (t: Suite): void => {
+  t.eqStr("a root ends in a slash", schemaFilePrefix("/srv/schemas"), "/srv/schemas/");
+  t.eqStr("the root of the file system is one already", schemaFilePrefix("/"), "/");
+  t.eqStr("a path with a drive is no root", schemaFilePrefix("C:/srv/schemas"), "");
+  t.eqStr("nor is the root of a drive", schemaFilePrefix("C:/"), "");
+  t.eqStr("nor a path that did not resolve", schemaFilePrefix(""), "");
+};
+
 /** Every case. */
 export const jsfCases = (t: Suite): void => {
   loads(t);
   refuses(t);
   holds(t);
   bounds(t);
+  grows(t);
+  prefixes(t);
 };

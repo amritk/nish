@@ -2036,7 +2036,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3343:17", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3357:17", "allowed": true }
               ]
             },
             {
@@ -2045,10 +2045,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3356:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3359:9", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3364:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3364:94", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3370:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3373:9", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3378:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3378:94", "allowed": true }
               ]
             },
             {
@@ -2059,21 +2059,22 @@
               "panics": []
             },
             {
-              "name": "SchemaCompiler.compile",
+              "name": "SchemaCompiler.advance",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3527:19", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3529:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3535:16", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3539:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3539:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3541:38", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3555:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3557:12", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3557:15", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3592:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3594:12", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3594:15", "allowed": true }
               ]
+            },
+            {
+              "name": "SchemaCompiler.compile",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
             },
             {
               "name": "SchemaCompiler.constructor",
@@ -2081,8 +2082,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3403:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3404:19", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3417:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3418:19", "allowed": true }
               ]
             },
             {
@@ -2135,6 +2136,22 @@
               "panics": []
             },
             {
+              "name": "SchemaCompiler.start",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/json-schema.ts:3553:19", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3555:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3561:16", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3565:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3565:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3567:38", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3570:12", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3571:7", "allowed": true }
+              ]
+            },
+            {
               "name": "SchemaError.constructor",
               "exported": true,
               "capabilities": [],
@@ -2147,8 +2164,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:856:57", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:857:12", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:857:57", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:858:12", "allowed": true }
               ]
             },
             {

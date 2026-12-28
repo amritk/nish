@@ -15,17 +15,18 @@
  *     }
  *
  * It is the loop `nish/json-schema` describes: compile, load what `missing()`
- * lists, add it, and compile again. It is a module of its own because it opens
- * files (`fs.read`), and a program that only checks schemas it holds needs no
- * capability. The options are the compiler's: set them on it, before or after
- * it is given to the loader.
+ * lists, add it, and go on until none is missing. It is a module of its own
+ * because it opens files (`fs.read`), and a program that only checks schemas it
+ * holds needs no capability. The options are the compiler's: set them on it,
+ * before or after it is given to the loader.
  *
  * **Which file.** A schema's file is its base URI, `file:///srv/schemas/order.yaml`,
  * so a relative reference is read beside the file that has it, or where that
  * file's `$id` says. An absolute `file:` URI is read as it stands: its host is
  * empty or `localhost`, and it has no query. A reference to any other scheme is
- * an error, unless you gave the compiler that document with `addResource`, and
- * so is a file that cannot be read: a schema that reaches it is not compiled.
+ * an error, unless you gave the compiler that document with `addResource`, or
+ * the schema has already led to a file that has the URI as its `$id`. So is a
+ * file that cannot be read: a schema that reaches it is not compiled.
  *
  * **JSON or YAML.** A file whose name ends in `.json` holds JSON. Any other,
  * `.yaml` and `.yml` included, holds JSON or YAML: what is not JSON is read as
@@ -51,17 +52,20 @@
  *
  * **Limits.** One `compile` or `compileFile` reads at most `maxFiles` files and
  * `maxBytes` bytes over all of them, a file read under two names counting twice.
- * Each file that is found only through the one before compiles all of them
- * again, so a long chain costs the square of its length. Only a regular
- * file is opened: a directory, a pipe or a device is an error, and none is
- * waited for.
+ * The compiler's own limits, on patterns and on the work of one compile, hold
+ * over all of them together. A `.json` file is also held to what `JsonLimits`
+ * allows in any JSON text: a string of 1,048,576 bytes, a number of 256 and 128
+ * levels. Only a regular file is opened: a directory, a pipe or a device is an
+ * error, and none is waited for.
  *
  * A file that a reference led to stays in the compiler, so it is read once
  * however many schemas refer to it, and a change to it is not seen. Use a new
  * compiler to read those files again. The file given to `compileFile` is read
  * at each call.
  *
- * Paths are POSIX paths, with `/` between their names.
+ * Paths are POSIX paths, with `/` between their names, and their bytes are
+ * UTF-8. A path that resolves to one on a drive, as every path on Windows does,
+ * is refused: `setRoot` answers `false` and `compileFile` an error.
  *
  * @packageDocumentation
  */
@@ -192,11 +196,24 @@ const schemaFileYamlError = (text: string, stream: YamlStream, loader: YamlJsonL
   return `cannot be read as JSON values: ${schemaFilePlace(text, loader.errorStart)} (code ${loader.failed})`
 }
 
-/** The resolved path of a directory with a `/` at its end, or `""` where there is none. */
-const schemaFileDirectory = (path: string): string => {
-  const real: string = realpathSync(path).unwrapOr("")
-  return !real.startsWith("/") || real.endsWith("/") ? real : `${real}/`
+/**
+ * What the path of every file under a directory starts with: the directory with
+ * a `/` at its end. A path with a drive (`C:/schemas`) has no such prefix here,
+ * because it has no `file:` URI in this module either.
+ *
+ * @internal
+ * @param real - the directory's path, resolved
+ * @returns the prefix, or `""` when `real` does not start with `/`
+ */
+export const schemaFilePrefix = (real: string): string => {
+  if (!real.startsWith("/")) {
+    return ""
+  }
+  return real.endsWith("/") ? real : `${real}/`
 }
+
+/** The resolved path of a directory with a `/` at its end, or `""` where there is none. */
+const schemaFileDirectory = (path: string): string => schemaFilePrefix(realpathSync(path).unwrapOr(""))
 
 /** Compiles schemas with the files their references lead to. See the module's text. */
 export class SchemaFileLoader {
@@ -290,8 +307,9 @@ export class SchemaFileLoader {
 
   /** Compile, and load what is missing, until nothing is. */
   private complete(doc: JsonDocument, value: JsonValue): Result<Schema, string> {
+    const builder = this.compiler.start(doc, value).orReturn()
     while (true) {
-      const compiled = this.compiler.compile(doc, value)
+      const compiled = this.compiler.advance(builder)
       const missing: string[] = this.compiler.missing()
       if (missing.length === 0) {
         return compiled
@@ -309,7 +327,10 @@ export class SchemaFileLoader {
     }
   }
 
-  /** The document limits, which let through every file `maxBytes` does. */
+  /**
+   * The default document limits, with `maxBytes` for the whole text: what they
+   * say of one string, one number and the depth still holds.
+   */
   private limits(): JsonLimits {
     const limits: JsonLimits = new JsonLimits()
     limits.maxTotalBytes = this.maxBytes

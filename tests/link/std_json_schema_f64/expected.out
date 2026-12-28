@@ -289,6 +289,8 @@ PASS  compile: 4096 resources
 PASS  compile: 4097 resources
 PASS  compile: 1024 references in a chain
 PASS  compile: 1025 references in a chain
+PASS  compile: a chain through 1023 added documents
+PASS  compile: a chain through 1024 added documents
 PASS  compile: 128 distinct patterns, each twice
 PASS  compile: 129 distinct patterns
 PASS  compile: 129 distinct patterns, one in patternProperties
@@ -414,6 +416,7 @@ PASS  what was added stays for the next schema
 PASS  the same URI again replaces the document
 PASS  and the value in it that is the schema
 PASS  a name known by a fragment alone goes to the document whose $id it is
+PASS  a document that is no schema is taken
 PASS  what a schema does not reach is not read
 PASS  a URI with a fragment is not taken
 PASS  nor what is no URI
@@ -440,6 +443,10 @@ PASS  2020-12's contains in an added document marks its items
 PASS  a $schema that is not known
 PASS  is passed over after setDialect
 PASS  a $schema that is no string
+PASS  2020-12's $anchor in an added document has no colon
+PASS  draft-07's $id of a fragment in one
+PASS  draft-07's items of an array in one
+PASS  draft-07's $ref in one hides what is beside it
 PASS  const and enum compare with the added document
 PASS  and quote it
 PASS  a document that is a boolean
@@ -471,4 +478,4 @@ PASS  and does not compile again
 PASS  4,096 resources in one document
 PASS  and one more in another
 PASS  one resource however often it is named
-std/json-schema: 473 passed, 0 failed, 0 skipped
+std/json-schema: 480 passed, 0 failed, 0 skipped

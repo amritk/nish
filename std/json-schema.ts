@@ -50,11 +50,12 @@
  * to a document the compiler does not hold is an error of `compile`, and
  * `missing()` then lists the absolute URI of each one. Load them by any means,
  * give each to `addResource`, and compile again, because what was added may
- * name more:
+ * name more. The compiler keeps the documents, so each needs one of its own:
  *
  *     let compiled = compiler.compile(doc, root)
  *     while (compiled.isErr() && compiler.missing().length > 0) {
  *       for (const uri of compiler.missing()) {
+ *         const other = new JsonDocument(new JsonLimits())
  *         if (!compiler.addResource(uri, other, load(uri, other))) {   // `load` is yours
  *           return 1                            // it could not be loaded, so the schema cannot be used
  *         }
@@ -1057,19 +1058,24 @@ class JsonSchemaBuilder {
   resolved: Map<i64, i32> = new Map<i64, i32>()
 
   patternOf: Map<string, i32> = new Map<string, i32>()
+  /** The references that have no node yet. */
+  waiting: i32[] = []
+  /** What `nish/regex` compiles in place of a pattern. */
+  translate: PatternSource | null
 
   /** The source being read, and its dialect. */
   source: i32 = 0
   dialect: i32
   /** How many nodes have been read. */
   scanned: i32 = 0
+  /** How many references were ever put in `waiting`, and the rounds that looked for them. */
+  taken: i32 = 0
+  round: i32 = 0
   /** What the patterns compiled so far take: `patternBytes` and `JSON_SCHEMA_SEARCH_BYTES` for each. */
   patternTotal: i32 = 0
   /** Whether `setDialect` chose the dialect, so a `$schema` this module does not know is no error. */
   chosen: boolean
   assertFormats: boolean
-  /** What `nish/regex` compiles in place of a pattern. */
-  translate: PatternSource | null
 
   constructor(
     t: JsonSchemaTables,
@@ -2106,16 +2112,15 @@ class JsonSchemaBuilder {
 
   /** Read the schema and resolve its references, which may give more to read. */
   resolve(): void {
-    let waiting: i32[] = []
-    let taken: i32 = 0
-    let round: i32 = 0
     while (this.error === "") {
       const nodes: i32 = this.scanned
       this.scan()
       const all: i32 = toI32(this.refOp.length)
-      for (; taken < all; taken++) {
-        waiting.push(taken)
+      const waiting: i32[] = this.waiting
+      for (let i: i32 = this.taken; i < all; i++) {
+        waiting.push(i)
       }
+      this.taken = all
       if (waiting.length === 0 || this.error !== "") {
         return
       }
@@ -2130,11 +2135,12 @@ class JsonSchemaBuilder {
         this.lost(first, `leads nowhere in ${uri === null || uri === own ? "this document" : uri}`)
         return
       }
+      const round: i32 = this.round
       if (round >= JSON_SCHEMA_MAX_ROUNDS) {
         this.error = `#: more than ${JSON_SCHEMA_MAX_ROUNDS} references each found only through the one before`
         return
       }
-      round++
+      this.round = round + 1
       const still: i32[] = []
       for (let k: i32 = 0; k < toI32(waiting.length) && this.error === ""; k++) {
         const at: i32 = cell(waiting, k)
@@ -2145,7 +2151,7 @@ class JsonSchemaBuilder {
           still.push(at)
         }
       }
-      waiting = still
+      this.waiting = still
     }
   }
 
@@ -2229,9 +2235,17 @@ class JsonSchemaBuilder {
     return -1
   }
 
-  /** Compile the whole schema; `error` says how it went. */
+  /**
+   * Compile the whole schema; `error` says how it went. Where `missing` is not
+   * empty, a call after those resources were added goes on from there.
+   */
   build(): void {
-    this.open(this.base, "#", this.t.doc, this.t.root, this.t.dialect)
+    if (this.missing.length > 0) {
+      this.missing = []
+      this.error = ""
+    } else {
+      this.open(this.base, "#", this.t.doc, this.t.root, this.t.dialect)
+    }
     this.resolve()
     if (this.error === "") {
       const back: i32 = this.cycle()
@@ -3464,7 +3478,8 @@ export class SchemaCompiler {
    * references, and a relative `$id` at the root, resolve against it.
    *
    * @param uri - an absolute URI, such as `file:///schemas/order.json`. Without
-   *   this it is `json-schema:///`. An empty fragment at its end is dropped.
+   *   this it is `json-schema:///`, which a relative one is resolved against,
+   *   and not the base set before. An empty fragment at its end is dropped.
    * @returns `true`, or `false` when `uri` is not a URI or has a fragment, and
    *   then the base stays as it was.
    */
@@ -3482,7 +3497,9 @@ export class SchemaCompiler {
    * may use it, and only the resources a schema reaches are read.
    *
    * @param uri - the absolute URI the resource is known by: one of those
-   *   `missing` lists. An empty fragment at its end is dropped. Once the
+   *   `missing` lists. A relative one is resolved against `json-schema:///`,
+   *   and not the base `setBaseUri` set, so no reference in a schema with
+   *   another base finds it. An empty fragment at its end is dropped. Once the
    *   resource is read its own `$id` is a second name for it. A resource added
    *   under the same URI before is replaced.
    * @param doc - the document the resource is in. Leave it as it is while the
@@ -3524,6 +3541,15 @@ export class SchemaCompiler {
    *   keyword at fault, then what is wrong with it.
    */
   compile(doc: JsonDocument, value: JsonValue): Result<Schema, string> {
+    const builder: JsonSchemaBuilder = this.start(doc, value).orReturn()
+    return this.advance(builder)
+  }
+
+  /**
+   * What `compile` does before it reads the schema.
+   * @internal
+   */
+  start(doc: JsonDocument, value: JsonValue): Result<JsonSchemaBuilder, string> {
     this.absent = []
     if (doc.kind(value) === JSON_VALUE_NONE) {
       return Err("#: the handle names no value in this document")
@@ -3541,19 +3567,30 @@ export class SchemaCompiler {
     const tables: JsonSchemaTables = new JsonSchemaTables(doc, value, dialect)
     tables.allErrors = this.allErrors
     tables.maxWork = this.maxWork
-    const builder: JsonSchemaBuilder = new JsonSchemaBuilder(
-      tables,
-      this.added,
-      this.base,
-      this.dialect !== SCHEMA_DIALECT_AUTO,
-      this.assertFormats,
-      this.patternSource
+    return Ok(
+      new JsonSchemaBuilder(
+        tables,
+        this.added,
+        this.base,
+        this.dialect !== SCHEMA_DIALECT_AUTO,
+        this.assertFormats,
+        this.patternSource
+      )
     )
+  }
+
+  /**
+   * The rest of `compile`. After an error with `missing` resources it may be
+   * called again once they are added: it goes on from where it stopped, so the
+   * limits of one compile, its memory with them, hold over all the calls.
+   * @internal
+   */
+  advance(builder: JsonSchemaBuilder): Result<Schema, string> {
     builder.build()
     this.absent = builder.missing
     if (builder.error !== "") {
       return Err(builder.error)
     }
-    return Ok(new Schema(tables))
+    return Ok(new Schema(builder.t))
   }
 }

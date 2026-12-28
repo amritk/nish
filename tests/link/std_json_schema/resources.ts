@@ -70,6 +70,7 @@ const takes = (t: Suite): void => {
   const moves = new SchemaCompiler();
   gives(moves, "http://a/one", '{"$id":"http://b/moved","type":"integer"}');
   t.eqStr("a name known by a fragment alone goes to the document whose $id it is", says(moves, '{"definitions":{"a":{"$id":"http://b/moved#f"}},"allOf":[{"$ref":"http://a/one"},{"$ref":"http://b/moved"}]}', '"s"'), 'type "" http://a/one#/type {"type":"integer"}');
+  t.ok("a document that is no schema is taken", gives(compiler, "http://a/bad", '{"type":3}'));
   t.eqStr("what a schema does not reach is not read", says(compiler, "{}", "1"), "valid");
 
   const text = new JsuText("{}");
@@ -124,6 +125,17 @@ const mixes = (t: Suite): void => {
   odd.setDialect(SCHEMA_DRAFT_2020_12);
   t.eqStr("is passed over after setDialect", says(odd, ref, "1"), 'type "" http://a/x#/type {"type":"null"}');
   t.eqStr("a $schema that is no string", says(holding("http://a/x", '{"$schema":1}'), ref, "1"), "refused: http://a/x#/$schema: must be a string");
+  // Each keyword read by a dialect, in a document whose dialect is not the compiler's.
+  t.eqStr("2020-12's $anchor in an added document has no colon", loads(holding("http://a/x", '{"$schema":"https://json-schema.org/draft/2020-12/schema","$anchor":"a:b"}'), ref), "http://a/x#/$anchor: must be a letter or _, then letters, digits, -, _ and .");
+  const plain = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-07/schema#","definitions":{"a":{"$id":"#foo"}}}');
+  plain.setDialect(SCHEMA_DRAFT_2020_12);
+  t.eqStr("draft-07's $id of a fragment in one", says(plain, ref, "1"), "valid");
+  const tuple = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-07/schema#","items":[{"type":"string"}]}');
+  tuple.setDialect(SCHEMA_DRAFT_2020_12);
+  t.eqStr("draft-07's items of an array in one", says(tuple, ref, "[1]"), 'type "/0" http://a/x#/items/0/type {"type":"string"}');
+  const beside = holding("http://a/x", '{"$schema":"http://json-schema.org/draft-07/schema#","$ref":"#/definitions/a","definitions":{"a":{}},"type":"string"}');
+  beside.setDialect(SCHEMA_DRAFT_2020_12);
+  t.eqStr("draft-07's $ref in one hides what is beside it", says(beside, ref, "1"), "valid");
 };
 
 /** `http://a/i` with a `g` that has `id`, reached by the reference `by`. */

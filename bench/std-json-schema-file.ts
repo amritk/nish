@@ -3,15 +3,16 @@
  * through `std/json-schema-file.ts`, with the root fence up.
  *
  * Each of the `n` rounds makes a loader, sets its root and compiles
- * `order.yaml`. That file names three more, one of them twice and one of those
- * naming a fifth, so a round resolves, opens, reads and parses three YAML files
- * and two JSON ones, and compiles once for each depth of file it finds. Then
- * one order is checked, so a reference that led nowhere would show in the
- * output.
+ * `order.yaml`. That file names two more, one of them twice, and one of those
+ * names the last two, so a round resolves, opens, reads and parses three YAML
+ * files and two JSON ones, and the compile goes on once for each depth of file
+ * it finds. Then one order is checked, so a reference that led nowhere would
+ * show in the output.
  *
  * The root is one fixed directory under `/tmp`, because resolving a path costs
  * more the deeper it is, and a count must not depend on where the checkout is.
  * The files are written on every run, so the first run counts like the rest.
+ * Two runs at the same time share them, and either can then fail.
  */
 import { SCHEMA_VALID, SchemaCompiler } from "nish/json-schema"
 import { SchemaFileLoader } from "nish/json-schema-file"
