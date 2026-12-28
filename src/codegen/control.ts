@@ -28,7 +28,7 @@ import {
 import { unwrapParens } from "./util"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock } from "./ir"
-import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
+import { Node, NodeKind } from "../syntax/nodes"
 import { SwitchCover } from "../checker/program"
 import { isFloat, T_STRING } from "../checker/types"
 
@@ -534,7 +534,7 @@ export const emitLogical = (emitter: Emitter, expr: Node): string => {
   return fn.emitValue(`phi i1 [ ${isAnd ? "false" : "true"}, %${lhsEdge} ], [ ${rhs}, %${rhsEdge} ]`)
 }
 
-/** `x op= e`: JS reads `x` before evaluating `e`; the expression's value is the stored result. */
+/** `x op= e`: JS reads `x` before evaluating `e`. */
 export const emitCompoundAssignment = (emitter: Emitter, expr: Node): string => {
   const local = targetLocal(emitter, expr.children[0])
   const old = loadLocal(emitter, local)
@@ -547,7 +547,7 @@ export const emitCompoundAssignment = (emitter: Emitter, expr: Node): string => 
   return value
 }
 
-/** `++x`/`x++`/`--x`/`x--`: postfix yields the old value, prefix the new one. */
+/** `++x`, `x++`, `--x` and `x--`. Each stands as a statement, so prefix and postfix are one step. */
 export const emitIncDec = (emitter: Emitter, expr: Node): string => {
   const local = targetLocal(emitter, expr.children[0])
   const increment = expr.text === "++"
@@ -560,5 +560,5 @@ export const emitIncDec = (emitter: Emitter, expr: Node): string => {
     : emitIntBinary(emitter, increment ? "add" : "sub", local.type, old, "1", expr)
   emitRangedStore(emitter, expr, value)
   storeLocal(emitter, local, value)
-  return expr.flags === FLAG_POSTFIX ? old : value
+  return value
 }

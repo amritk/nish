@@ -1,1 +1,1 @@
-reject_index_assignment_left.ts:4:13: error: Element access requires a numeric index
+reject_index_assignment_left.ts:4:14: error: `k = ...` is a statement, not a value: write it on the line above, then read `k`

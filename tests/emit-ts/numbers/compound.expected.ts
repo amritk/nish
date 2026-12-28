@@ -555,11 +555,12 @@ const captured = (w: i32): void => {
   console.log(`captured ${c.u} ${idx(u, 0)}`)
 }
 
-// The right side is itself an assignment, or already closed.
+// The right side is a conditional, a name, or already closed.
 const shapes = (w: u32): void => {
   let a: u32 = 90
   let b: u32 = 10
-  a = ((a - (b = ((b - (w > 0 ? 3 : 1)) >>> 0))) >>> 0)
+  b = ((b - (w > 0 ? 3 : 1)) >>> 0)
+  a = ((a - b) >>> 0)
   console.log(`nested ${a} ${b}`)
   a = ((a - (((w | 4) >>> 0))) >>> 0)
   a = ((a - w) >>> 0)

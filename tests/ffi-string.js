@@ -632,9 +632,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "  puts(`big=${big}`);",
         "  puts(unknown);",
         "  puts(unknown.slice(1));",
-        "  let i: i32 = 0;",
-        "  puts(`${(i = i + 1)}`);",
-        "  return i;",
+        "  return n;",
         "};",
         "",
       ].join("\n")
@@ -644,8 +642,8 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       .filter((p) => p.kind === "ffi-nul")
       .map((p) => `${p.line}:${p.proven}`)
     check(
-      `ffi_string: ${provenForms.join(", ")} arguments have no \`ffi-nul\` site; an unproven string, its slice and a writing argument keep theirs`,
-      shapeSites.report !== null && nulLines.join(",") === "16:false,17:false,19:false",
+      `ffi_string: ${provenForms.join(", ")} arguments have no \`ffi-nul\` site; an unproven string and its slice keep theirs`,
+      shapeSites.report !== null && nulLines.join(",") === "16:false,17:false",
       shapeSites.report === null ? shown(shapeSites.r) : nulLines.join(",")
     )
     const shapesIr = irOf(shapes)

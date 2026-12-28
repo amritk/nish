@@ -1,6 +1,5 @@
-// `h.xs[i] += (i = 2)`: a compound store checks before its value runs, so it is
-// judged against the `i` it reads. Run by tests/run.js: exit 1 with
-// "index out of range: 1000000 >= 3".
+// `h.xs[i] += (i = 2)`: the value of a compound store is a value position like
+// any other, so an assignment there is refused (WP110 S2).
 class Holder {
   xs: i32[];
   constructor(xs: i32[]) {

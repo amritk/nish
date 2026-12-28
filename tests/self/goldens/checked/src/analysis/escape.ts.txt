@@ -53,14 +53,22 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -4422,7 +4430,6 @@ struct EscapeAnalysis (class) size=152 align=8
   method isFillArgument -> @EscapeAnalysis.isFillArgument
   method forwardsFill -> @EscapeAnalysis.forwardsFill
   method onlyFilled -> @EscapeAnalysis.onlyFilled
-  method standsAlone -> @EscapeAnalysis.standsAlone
   method isCarrierUse -> @EscapeAnalysis.isCarrierUse
   method handsOutElements -> @EscapeAnalysis.handsOutElements
   method passesToFreeElements -> @EscapeAnalysis.passesToFreeElements
@@ -4987,20 +4994,19 @@ function EscapeAnalysis.storedIntoReturnedArray(this: EscapeAnalysis, expr: Node
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: expr
-  calls: EscapeAnalysis.freshArrayLocal EscapeAnalysis.isCaptured EscapeAnalysis.isCarrierUse EscapeAnalysis.localOutcome EscapeAnalysis.memoised EscapeAnalysis.refsOf EscapeAnalysis.standsAlone EscapeAnalysis.storedIntoChunkDst Outcome.constructor ParentTable.parentOf TypeTable.refOf TypeTable.stripNull isPushCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq unwrapParens
-  pointer this: size=152 writesThrough=true captured=false passedTo=EscapeAnalysis.standsAlone#0 EscapeAnalysis.freshArrayLocal#0 EscapeAnalysis.storedIntoChunkDst#0 EscapeAnalysis.isCaptured#0 EscapeAnalysis.refsOf#0 EscapeAnalysis.isCarrierUse#0 EscapeAnalysis.localOutcome#0 EscapeAnalysis.memoised#0
+  calls: EscapeAnalysis.freshArrayLocal EscapeAnalysis.isCaptured EscapeAnalysis.isCarrierUse EscapeAnalysis.localOutcome EscapeAnalysis.memoised EscapeAnalysis.refsOf EscapeAnalysis.storedIntoChunkDst Outcome.constructor ParentTable.parentOf TypeTable.refOf TypeTable.stripNull isPushCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq unwrapParens
+  pointer this: size=152 writesThrough=true captured=false passedTo=EscapeAnalysis.freshArrayLocal#0 EscapeAnalysis.storedIntoChunkDst#0 EscapeAnalysis.isCaptured#0 EscapeAnalysis.refsOf#0 EscapeAnalysis.isCarrierUse#0 EscapeAnalysis.localOutcome#0 EscapeAnalysis.memoised#0
   pointer expr: size=40 writesThrough=true captured=true
   pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.localOutcome#2
   stackSites=0 stackLocals=0
-  local -50:11 program: CheckedProgram (const)
-  local -49:9 node: Node (let)
-  local -48:9 parent: Node | null (let)
-  callee -48:18 ParentTable.parentOf -> @ParentTable.parentOf
-  callee -45:16 ParentTable.parentOf -> @ParentTable.parentOf
-  local -40:9 receiver: Node | null (let)
+  local -48:11 program: CheckedProgram (const)
+  local -47:9 node: Node (let)
+  local -46:9 parent: Node | null (let)
+  callee -46:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee -43:16 ParentTable.parentOf -> @ParentTable.parentOf
+  local -38:9 receiver: Node | null (let)
   local -35:13 target: Node (const)
   callee -35:22 unwrapParens -> @unwrapParens
-  callee -34:45 EscapeAnalysis.standsAlone -> @EscapeAnalysis.standsAlone
   local -30:13 call: Node | null (const)
   callee -30:20 ParentTable.parentOf -> @ParentTable.parentOf
   callee -29:28 isPushCall -> @isPushCall
@@ -5108,17 +5114,6 @@ function EscapeAnalysis.onlyFilled(this: EscapeAnalysis, v: Local): boolean -> @
   local +9:16 ref: Node (const)
   callee +10:12 EscapeAnalysis.isCarrierUse -> @EscapeAnalysis.isCarrierUse
   callee +10:39 EscapeAnalysis.isFillArgument -> @EscapeAnalysis.isFillArgument
-function EscapeAnalysis.standsAlone(this: EscapeAnalysis, node: Node): boolean -> @EscapeAnalysis.standsAlone [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: node
-  calls: ParentTable.parentOf
-  pointer this: size=152 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local +0:9 at: Node (let)
-  local +1:9 parent: Node | null (let)
-  callee +1:18 ParentTable.parentOf -> @ParentTable.parentOf
-  callee +4:16 ParentTable.parentOf -> @ParentTable.parentOf
 function EscapeAnalysis.isCarrierUse(this: EscapeAnalysis, ref: Node): boolean -> @EscapeAnalysis.isCarrierUse [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via classifyUse

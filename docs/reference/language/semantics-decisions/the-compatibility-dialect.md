@@ -142,8 +142,7 @@ strict dialect has none to give it. A chain that is a statement of its own,
 does nothing from the first one that is `null` or `undefined`, as in Node: the
 arguments of a call it skips are not evaluated
 (`tests/cases/compat_optional_chain_statement`, refused in the strict dialect as
-`reject_optional_chain_statement`), so an enum value one of them assigns is,
-after the call, one the variable may or may not hold, as `?:` has it
+`reject_optional_chain_statement`). None of them can be an assignment
 (`tests/link/compat_optional_skipped_enum`).
 
 `?.[i]` is admitted inside a chain that a member, a method call or a `??`

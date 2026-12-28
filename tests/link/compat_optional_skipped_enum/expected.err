@@ -1,0 +1,1 @@
+main.ts:11:12: error: `k = ...` is a statement, not a value: nest an `if`, because the store does not always run; in there, write it on the line above, then read `k`
