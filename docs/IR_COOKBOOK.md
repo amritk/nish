@@ -20079,6 +20079,99 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end decl-ffi-callback -->
 
+A function parameter passed on to C costs nothing more. `each` is compiled for
+the function its caller named, so the instance knows the symbol: it counts
+`@odd`'s registration and passes `@odd`'s own entry, as a call that names `odd`
+does. A second callee is a second instance with that callee's entry.
+
+<!-- cookbook:begin decl-ffi-callback-forward -->
+```ts
+declare function visitEach(n: i32, visit: (i: i32) => i32): i32
+
+const each = (n: i32, visit: (i: i32) => i32): i32 => visitEach(n, visit)
+
+const odd = (i: i32): i32 => i & 1
+
+export const main = (): i32 => each(3, odd)
+```
+
+```llvm
+@odd$.cb.depth = linkonce_odr hidden thread_local(initialexec) global i32 0, align 4
+@odd$.cb.live = linkonce_odr hidden global i32 0, align 4
+@.str.0 = private unnamed_addr constant { i64, [78 x i8] } { i64 77, [78 x i8] c"C called the callback `odd` on a thread other than the one that registered it\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [71 x i8] } { i64 70, [71 x i8] c"C called the callback `odd` after the call that registered it returned\00" }, align 8
+
+declare i32 @visitEach(i32, i8*)
+declare void @nish_free_arena() #2
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+
+define linkonce_odr hidden i32 @odd$.cb.entry(i32 %p0) {
+entry:
+  %depth = load i32, i32* @odd$.cb.depth, align 4
+  %inside = icmp ne i32 %depth, 0
+  br i1 %inside, label %call, label %refuse
+call:
+  %r = tail call i32 @odd$(i32 %p0)
+  ret i32 %r
+refuse:
+  %live = load atomic i32, i32* @odd$.cb.live monotonic, align 4
+  %elsewhere = icmp ne i32 %live, 0
+  br i1 %elsewhere, label %thread, label %after
+thread:
+  call void @nish_panic(i8* bitcast ({ i64, [78 x i8] }* @.str.0 to i8*))
+  unreachable
+after:
+  call void @nish_panic(i8* bitcast ({ i64, [71 x i8] }* @.str.1 to i8*))
+  unreachable
+}
+
+define hidden noundef i32 @odd$(i32 noundef %i) #0 {
+entry:
+  %0 = and i32 %i, 1
+  ret i32 %0
+}
+
+define noundef i32 @nish_main() #1 {
+entry:
+  %0 = call i32 @each$fn.3.odd(i32 3)
+  ret i32 %0
+}
+
+define internal noundef i32 @each$fn.3.odd(i32 noundef %n) #1 {
+entry:
+  %0 = load i32, i32* @odd$.cb.depth, align 4
+  %1 = add i32 %0, 1
+  store i32 %1, i32* @odd$.cb.depth, align 4
+  %2 = atomicrmw add i32* @odd$.cb.live, i32 1 monotonic
+  %3 = call i32 @visitEach(i32 %n, i8* @odd$.cb.entry)
+  %4 = load i32, i32* @odd$.cb.depth, align 4
+  %5 = add i32 %4, -1
+  store i32 %5, i32* @odd$.cb.depth, align 4
+  %6 = atomicrmw add i32* @odd$.cb.live, i32 -1 monotonic
+  ret i32 %3
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-callback-forward -->
+
 ### `null` for a callback C lets be `NULL`
 
 A callback parameter declared `((i: i32) => i32) | null` takes `null` as well
@@ -23505,9 +23598,10 @@ const step = (): number => {
   let x = 10
   x += 5
   x *= 2
-  const a = x++
-  const b = --x
-  return a + b
+  x++
+  const a = x
+  --x
+  return a + x
 }
 ```
 
@@ -23521,7 +23615,6 @@ define internal noundef i32 @step() #0 {
 entry:
   %x.addr = alloca i32, align 4
   %a.addr = alloca i32, align 4
-  %b.addr = alloca i32, align 4
   store i32 10, i32* %x.addr, align 4
   %0 = load i32, i32* %x.addr, align 4
   %1 = add nsw i32 %0, 5
@@ -23542,25 +23635,25 @@ ovf.ok:
 
 ovf.ok.1:
   store i32 %8, i32* %x.addr, align 4
-  store i32 %6, i32* %a.addr, align 4
   %10 = load i32, i32* %x.addr, align 4
-  %11 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %10, i32 1)
-  %12 = extractvalue { i32, i1 } %11, 0
-  %13 = extractvalue { i32, i1 } %11, 1
-  br i1 %13, label %ovf.fail, label %ovf.ok.2
+  store i32 %10, i32* %a.addr, align 4
+  %11 = load i32, i32* %x.addr, align 4
+  %12 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %11, i32 1)
+  %13 = extractvalue { i32, i1 } %12, 0
+  %14 = extractvalue { i32, i1 } %12, 1
+  br i1 %14, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %12, i32* %x.addr, align 4
-  store i32 %12, i32* %b.addr, align 4
-  %14 = load i32, i32* %a.addr, align 4
-  %15 = load i32, i32* %b.addr, align 4
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %14, i32 %15)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok.3
+  store i32 %13, i32* %x.addr, align 4
+  %15 = load i32, i32* %a.addr, align 4
+  %16 = load i32, i32* %x.addr, align 4
+  %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 %16)
+  %18 = extractvalue { i32, i1 } %17, 0
+  %19 = extractvalue { i32, i1 } %17, 1
+  br i1 %19, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  ret i32 %17
+  ret i32 %18
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %entry ], [ 0, %ovf.ok ], [ 1, %ovf.ok.1 ], [ 0, %ovf.ok.2 ]

@@ -258,6 +258,7 @@ Checked-Locally: v1 tree=<git tree of the commit> node=22 sections=ciChecks,docs
 - **A change outside `src/` and `runtime/` does not run the compiler jobs.** The owner, 2026-12-23: "if we don't touch the src folder we don't need to run the full binary ci".
 - **A `std` file that is also part of the compiler counts as a library,** plus the compiler's own self-build check. Asked 2026-12-24: that, or the full Linux suite. For the 19 files any program can load without importing them, "every program that imports it" is every program, so those do run the whole suite.
 - **The two unstarted stages of the test runner plan ([#3929](https://github.com/amritk/nish/issues/3929), `--beside` and two shards per job) wait** until this plan is done, then are measured again. Asked 2026-12-24: hold them, or let them finish first. They edit the same files, and fewer pull requests will need nine shards.
+- **Receipts are withdrawn.** The owner, 2026-12-27: they did not help. CI runs every related check itself, so the `s6-receipts` stage and acceptance 8 and 9 no longer hold; `docs/wp10-ci.md` says what runs.
 - **Assumed:** the shard cost refit in [#1466](https://github.com/amritk/nish/issues/1466) also waits, because it relies on green runs on `main`, which no longer happen.
 - **Assumed:** the split lands as one move, and each open branch adopts it with one command.
 - **If the replay finds a missed failure that no rule can cover:** that file or section goes back to running everything.

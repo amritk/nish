@@ -436,6 +436,15 @@ stripped binary size. Goose is not vendored; its
 [README](goose/README.md) says how to clone and build it, and lists the
 results and the cause of each gap.
 
+## Blood
+
+`bench/blood/` holds Nish ports of the five Benchmarks Game programs in the
+suite of [Blood](https://blood-lang.org): nbody, spectral-norm, fannkuch-redux,
+mandelbrot and binary-trees. `bench/blood/run.mjs` builds each one in Nish,
+Blood and C, checks that all three print the same bytes, and compares wall
+time, peak RSS and stripped binary size. Blood is not vendored; its
+[README](blood/README.md) says how to get it, and has the results.
+
 ## Instruction counts
 
 Wall time on a virtual machine moves by more than a codegen regression of a few
@@ -485,6 +494,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
+`std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
 `std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,
 `await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, `std-json-schema` for `nish/json-schema`'s `compile` and `validate` over 64 orders of which 16 are invalid, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`

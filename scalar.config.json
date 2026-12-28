@@ -399,6 +399,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-import" }]
                 }
               },
+              "/c-in-a-page": {
+                "type": "page",
+                "title": "C in a page",
+                "filepath": "docs/guide/using-nish/c-in-a-page.md",
+                "head": {
+                  "title": "C in a page · Nish",
+                  "meta": [{ "property": "og:title", "content": "C in a page" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-in-a-page" }]
+                }
+              },
               "/browser-games": {
                 "type": "page",
                 "title": "Writing a browser game",
@@ -2396,6 +2406,36 @@
                               ]
                             }
                           },
+                          "/picture": {
+                            "type": "page",
+                            "title": "picture",
+                            "filepath": "docs/reference/gfx/picture.md",
+                            "head": {
+                              "title": "picture · Nish",
+                              "meta": [{ "property": "og:title", "content": "picture" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/picture"
+                                }
+                              ]
+                            }
+                          },
+                          "/picture.wasm32": {
+                            "type": "page",
+                            "title": "picture.wasm32",
+                            "filepath": "docs/reference/gfx/picture.wasm32.md",
+                            "head": {
+                              "title": "picture.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "picture.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/picture.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/quat": {
                             "type": "page",
                             "title": "quat",
@@ -2747,6 +2787,18 @@
                               ]
                             }
                           }
+                        }
+                      },
+                      "/png": {
+                        "type": "page",
+                        "title": "png",
+                        "filepath": "docs/reference/png.md",
+                        "head": {
+                          "title": "png · Nish",
+                          "meta": [{ "property": "og:title", "content": "png" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/png" }
+                          ]
                         }
                       },
                       "/raster": {
@@ -4091,6 +4143,36 @@
                               ]
                             }
                           },
+                          "/client-auth": {
+                            "type": "page",
+                            "title": "client-auth",
+                            "filepath": "docs/reference/net/tls/client-auth.md",
+                            "head": {
+                              "title": "client-auth · Nish",
+                              "meta": [{ "property": "og:title", "content": "client-auth" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/client-auth"
+                                }
+                              ]
+                            }
+                          },
+                          "/client12": {
+                            "type": "page",
+                            "title": "client12",
+                            "filepath": "docs/reference/net/tls/client12.md",
+                            "head": {
+                              "title": "client12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "client12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/client12"
+                                }
+                              ]
+                            }
+                          },
                           "/codec": {
                             "type": "page",
                             "title": "codec",
@@ -4558,6 +4640,21 @@
                           ]
                         }
                       },
+                      "/pki-roots-host.darwin": {
+                        "type": "page",
+                        "title": "pki-roots-host.darwin",
+                        "filepath": "docs/reference/crypto/pki-roots-host.darwin.md",
+                        "head": {
+                          "title": "pki-roots-host.darwin · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host.darwin" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.darwin"
+                            }
+                          ]
+                        }
+                      },
                       "/pki-roots-host.windows": {
                         "type": "page",
                         "title": "pki-roots-host.windows",
@@ -4569,6 +4666,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
+                            }
+                          ]
+                        }
+                      },
+                      "/pki-roots-records": {
+                        "type": "page",
+                        "title": "pki-roots-records",
+                        "filepath": "docs/reference/crypto/pki-roots-records.md",
+                        "head": {
+                          "title": "pki-roots-records · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-records" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-records"
                             }
                           ]
                         }

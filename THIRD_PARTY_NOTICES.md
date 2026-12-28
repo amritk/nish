@@ -279,6 +279,18 @@ section 4(b) asks.
 Ported to Nish from Goose (https://github.com/aardappel/goose). Licensed under the Apache License, Version 2.0; see bench/goose/LICENSE.
 ```
 
+### `bench/blood/LICENSE`
+
+[Blood's benchmark suite](https://github.com/anomalyco/blood-benchmarks),
+Copyright (c) 2026 Anomaly, under the MIT License. The five programs of its
+`benches/clbg-kernels/` at commit `0e90979`, ported to Nish. They are programs
+of the Computer Language Benchmarks Game, so each port also carries that
+project's notice, whose licence is `bench/LICENSE-benchmarksgame.md` above.
+
+```notice
+Ported to Nish from Blood's benchmark suite (https://github.com/anomalyco/blood-benchmarks). Copyright (c) 2026 Anomaly. Used under the MIT License; see bench/blood/LICENSE.
+```
+
 ### `bench/awfy/LICENSE.md`
 
 The [Are We Fast Yet](https://github.com/smarr/are-we-fast-yet) benchmarks.
@@ -615,13 +627,14 @@ Test cases from the yaml-test-suite (https://github.com/yaml/yaml-test-suite). C
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
 Copyright (c) 2012 Julian Berman, under the MIT licence. The licence text is
 upstream's `LICENSE`, verbatim. Sixty-two files of its `tests/draft2020-12/` at
-commit `89e83a7` (each pinned by sha256) are packed into one file, one test
-group per line, by
+commit `89e83a7` are packed into one file, and every file of its `tests/draft4/`,
+`tests/draft6/`, `tests/draft7/` and `tests/draft2019-09/` into four more (all
+pinned by sha256), one test group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
-drops the whitespace between tokens and changes nothing else. The pack ships
-in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
-`tests/link/std_json_pointer`, `tests/link/std_json_schema` and
-`tests/json-schema-suite/drive.js` read it.
+drops the whitespace between tokens and changes nothing else. The packs ship
+in no package: `tests/link/std_json_schema` and
+`tests/json-schema-suite/drive.js` read all five, and `tests/link/std_json_equal`,
+`tests/link/std_json_number` and `tests/link/std_json_pointer` read the first.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
@@ -878,6 +891,16 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/goose/records.ts` | Goose at `3a0aa2e`, `records_var.goose`: the event mix, its sizes and the replay; the column layout is not derived from it | Apache-2.0 | `bench/goose/LICENSE` |
 | `bench/goose/strlist.ts` | Goose at `3a0aa2e`, `strlist.goose`: the word generator, split and scan | Apache-2.0 | `bench/goose/LICENSE` |
 | `bench/goose/words.ts` | Goose at `3a0aa2e`, `words.goose`: the vocabulary, the skewed draw and the open-addressed count; the hash is FNV-1a, not Goose's | Apache-2.0 | `bench/goose/LICENSE` |
+| `bench/blood/nbody.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/nbody/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/spectral-norm.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/spectral-norm/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/fannkuch-redux.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/fannkuch-redux/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/mandelbrot.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/mandelbrot/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/binary-trees.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/binary-trees/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/nbody.ts` | Benchmarks Game nbody, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/spectral-norm.ts` | Benchmarks Game spectral-norm, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/fannkuch-redux.ts` | Benchmarks Game fannkuch-redux, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/mandelbrot.ts` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/binary-trees.ts` | Benchmarks Game binary-trees, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `std/math.ts` | fdlibm (FreeBSD msun) `k_tan.c` `__kernel_tan`, `k_sin.c` `__kernel_sin`, `k_cos.c` `__kernel_cos`, `s_tan.c` `tan`, `s_sin.c` `sin`, `s_cos.c` `cos`, `e_rem_pio2.c`'s Cody-Waite reduction (its refinement thresholds widened to 2^-15 and 2^-48 of the argument), `e_atan2.c` `__ieee754_atan2`, `s_atan.c` `atan`, `e_hypot.c` `__ieee754_hypot`, `e_exp.c` `__ieee754_exp`, `e_log.c` `__ieee754_log`, `e_pow.c` `__ieee754_pow` (with JavaScript's NaN cases), `e_fmod.c`'s shift-and-subtract and `k_rem_pio2.c`'s `ipio2` table; the integer Payne-Hanek reduction `trigLarge`, the double-double quotient in `atan2` and the rescale in `hypot` are not derived from it | fdlibm | `std/LICENSE-fdlibm` |
 | `std/crypto/aes.ts` | BearSSL `src/hash/ghash_ctmul64.c` `bmul64()`, narrowed to 32-bit operands as `ghashMul32`; the rest of the module is not derived from it | MIT | `std/crypto/LICENSE-bearssl` |
 | `tests/cases/ct_asm_aes.ts` | the same, through `std/crypto/aes.ts` (a verbatim copy of `ghashMul32` for the disassembly check) | MIT | `std/crypto/LICENSE-bearssl` |
@@ -919,6 +942,10 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
 | `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 442 groups (1,542 tests) of every file but those of `optional/format/`, and of that directory `ecmascript-regex`, `json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases-draft4.txt` | JSON-Schema-Test-Suite `tests/draft4/` at `89e83a7`: all 199 groups (1,012 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases-draft6.txt` | JSON-Schema-Test-Suite `tests/draft6/` at `89e83a7`: all 277 groups (1,364 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases-draft7.txt` | JSON-Schema-Test-Suite `tests/draft7/` at `89e83a7`: all 322 groups (1,862 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases-draft2019-09.txt` | JSON-Schema-Test-Suite `tests/draft2019-09/` at `89e83a7`: all 449 groups (2,315 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (commit `89e83a74014617ffbe79a56d83d14d054cd11417`): all 884 cases of 20 files of `tests/draft2020-12/optional/format/`, packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |

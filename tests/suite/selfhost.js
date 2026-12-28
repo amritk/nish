@@ -75,9 +75,14 @@ const STD_TWIN_SUFFIX = ".wasm32.ts"
 /** The file suffix of a Windows twin, the module a `--target x86_64-w64-windows-gnu` build reads in its sibling's place. */
 const STD_WINDOWS_TWIN_SUFFIX = ".windows.ts"
 
+/** The file suffix of a macOS twin, the module an `--target aarch64-apple-darwin` build reads in its sibling's place. */
+const STD_DARWIN_TWIN_SUFFIX = ".darwin.ts"
+
 /** The twin suffix `module` ends with, or "" for a module that is no twin. */
 const stdTwinSuffix = (module) =>
-  [STD_TWIN_SUFFIX, STD_WINDOWS_TWIN_SUFFIX].find((suffix) => module.endsWith(suffix)) ?? ""
+  [STD_TWIN_SUFFIX, STD_WINDOWS_TWIN_SUFFIX, STD_DARWIN_TWIN_SUFFIX].find((suffix) =>
+    module.endsWith(suffix)
+  ) ?? ""
 
 /** Whether `module` (`std/<path>`) is a twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
 const isStdTwin = (module) => stdTwinSuffix(module) !== ""
@@ -131,8 +136,8 @@ export const diagnosticsSections = async () => {
    * Writes `file`, a program that imports every value `module` exports and whose
    * `main` does nothing, and returns its path. The checks that compile each std/
    * module as the entry go through it for a module whose exports name a handle
-   * class: the entry refuses such an export (NL2827, its exports are C symbols),
-   * while an imported module's exports are built as its importers see them.
+   * class: for wasm32 the entry refuses such an export (NL2827, its host runs no
+   * close), while an imported module's exports are built as its importers see them.
    */
   const stdImporter = (module, file) => {
     const names = stdValueExports(module)
@@ -176,6 +181,10 @@ export const diagnosticsSections = async () => {
     if (stdWasmOnly(module)) {
       return STD_WASM_ARGS
     }
+    // A macOS twin is compiled the same way: a link needs Apple's SDK.
+    if (module.endsWith(STD_DARWIN_TWIN_SUFFIX)) {
+      return ["--target", "aarch64-apple-darwin"]
+    }
     return module.endsWith(STD_WINDOWS_TWIN_SUFFIX) ? ["--target", "x86_64-w64-windows-gnu"] : []
   }
 
@@ -189,7 +198,7 @@ export const diagnosticsSections = async () => {
   /**
    * Whether a `--json` compile was refused, and only for what its entry
    * exports: every error is NL2827 (an export names a handle class, which no
-   * code outside the program may hold) or NL2733 (an export holds a function
+   * JavaScript or wasm host may hold) or NL2733 (an export holds a function
    * reference, a tag only this program's dispatcher reads, which a host could
    * hand back unknown).
    * Both refuse a module only as the program's root, so a program that imports
@@ -1840,7 +1849,7 @@ export const diagnosticsSections = async () => {
     const gateRuns = gateSources.flatMap((source) => ["i32", "f64"].map((mode) => ({ source, mode })))
     // An opt-out example names `--allow-panics` on its `// smoke: args` line;
     // the gate builds it as that line does, and every other one strict.
-    // A std/ module whose exports name a handle class cannot be the entry
+    // A std/ module whose exports name a handle class cannot be a wasm32 entry
     // (NL2827), so it is gated through a program that imports its exports, and
     // its own warnings are still the ones read. A wasm-only module (a twin, or
     // a host module) is built for wasm32, as the programs that reach it are,
@@ -2356,7 +2365,7 @@ export const diagnosticsSections = async () => {
         return compile(stdImporter(module, path.join(out, "importer.ts")))
       }
       const direct = await compile(module)
-      // A module whose exports name a handle class (NL2827) or hold a
+      // A module whose exports name a handle class (NL2827 for wasm32) or hold a
       // function reference (NL2733) cannot be the entry; a program that imports its
       // exports reports the module's own sites.
       return refusedOnlyAsRoot(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
@@ -2693,6 +2702,14 @@ export const diagnosticsSections = async () => {
         if (mode === "closed" && module.endsWith(STD_WINDOWS_TWIN_SUFFIX)) {
           return Promise.resolve({
             status: "a Windows twin, linked only by the windows section",
+            stdout: "",
+            stderr: "",
+          })
+        }
+        // Nor is a macOS twin, on any host: only the macos-keychain job links one.
+        if (mode === "closed" && module.endsWith(STD_DARWIN_TWIN_SUFFIX)) {
+          return Promise.resolve({
+            status: "a macOS twin, linked only by the keychain-roots section",
             stdout: "",
             stderr: "",
           })
@@ -3506,6 +3523,7 @@ export const main = (): i32 => {
       ["NL4011", "reject_emit_ts_signal"],
       ["NL4012", "reject_emit_ts_compound"],
       ["NL4013", "reject_emit_ts_instances", 10],
+      ["NL4013", "reject_emit_ts_instances_literal", 4],
       ["NL4013", "reject_emit_ts_instances_zero", 5],
       ["NL4013", "reject_emit_ts_instances_zero_string", 5],
       ["NL4014", "refused/uncalled-zero", 4],
@@ -4155,7 +4173,6 @@ export const main = (): i32 => {
         "  let y = 2",
         "  console.log(`${y}`)",
         "  x = x",
-        "  y = (x = x)",
         "  x < y",
         "  console.log(`${x} ${y}`); x > y",
         "}",
@@ -4166,7 +4183,6 @@ export const main = (): i32 => {
         "  let x = 1",
         "  let y = 2",
         "  console.log(`${y}`)",
-        "  y = (x)",
         "  console.log(`${x} ${y}`);",
         "}",
         "",
@@ -4603,6 +4619,31 @@ export const selfHostingSections = async () => {
       )
     }
 
+    // Three of the files below read a store as a value (`n = yield++`), which the
+    // parser accepts and the checker refuses. So each is compiled twice: as it
+    // stands, where every error must be that refusal and name the word, and as a
+    // copy with the store on a line of its own, whose IR shows the slots.
+    const compileStoresApart = (file, stores, ll) => {
+      const asWritten = spawnNish([file, "-o", ll], { cwd: root, encoding: "utf8" })
+      const errors = asWritten.stderr.split("\n").filter((line) => line.includes(": error: "))
+      const source = fs.readFileSync(path.join(root, file), "utf8")
+      const refused =
+        asWritten.status === 1 &&
+        errors.length === stores.length &&
+        stores.every(
+          ([line, , store], i) =>
+            source.split(line).length === 2 &&
+            errors[i].includes(`: error: \`${store}\` is a statement, not a value: `)
+        )
+      const copy = path.join(buildDir, path.basename(file))
+      fs.writeFileSync(
+        copy,
+        stores.reduce((text, [line, apart]) => text.replace(line, apart), source)
+      )
+      const run = spawnNish([copy, "-o", ll], { cwd: root, encoding: "utf8" })
+      return { run, refused, output: `${asWritten.stderr}${run.stdout}${run.stderr}` }
+    }
+
     // The operators of the second stage are words too: `typeof`, `delete`,
     // `void`, `await` and `yield` before an operand, `in`, `instanceof`, `as`
     // and `satisfies` after one. `tests/parser/names-operators.ts` uses each, and
@@ -4623,16 +4664,24 @@ export const selfHostingSections = async () => {
       "of",
     ]
     const wordsLl = path.join(buildDir, "parser_names_operators.ll")
-    const wordsRun = spawnNish(["tests/parser/names-operators.ts", "-o", wordsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: wordsRun,
+      refused: wordsRunRefused,
+      output: wordsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-operators.ts",
+      [
+        ["  n = yield++\n", "  n = yield\n  yield++\n", "yield++"],
+        ["  n = --satisfies\n", "  --satisfies\n  n = satisfies\n", "--satisfies"],
+      ],
+      wordsLl
+    )
     const wordsIr = wordsRun.status === 0 ? fs.readFileSync(wordsLl, "utf8") : ""
     const missingLocals = operatorWords.filter((word) => !wordsIr.includes(`%${word}.addr = alloca i32`))
     check(
       "src/syntax/parser.ts reads the operator words as names where an operator cannot stand (tests/parser/names-operators.ts)",
-      wordsRun.status === 0 && missingLocals.length === 0,
-      `exit ${wordsRun.status}, no slot for ${missingLocals.join(", ")}\n${wordsRun.stdout}${wordsRun.stderr}`
+      wordsRunRefused && wordsRun.status === 0 && missingLocals.length === 0,
+      `exit ${wordsRun.status}, no slot for ${missingLocals.join(", ")}\n${wordsRunOutput}`
     )
     const callsLl = path.join(buildDir, "parser_names_operator_calls.ll")
     const callsRun = spawnNish(["tests/parser/names-operator-calls.ts", "-o", callsLl], {
@@ -4671,18 +4720,29 @@ export const selfHostingSections = async () => {
     // `async (n)` and `async` before a parenthesis on the next line among them.
     const declarationWords = ["async", "namespace", "module", "declare", "global", "type"]
     const declsLl = path.join(buildDir, "parser_names_declarations.ll")
-    const declsRun = spawnNish(["tests/parser/names-declarations.ts", "-o", declsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: declsRun,
+      refused: declsRunRefused,
+      output: declsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-declarations.ts",
+      [
+        ["  n = async++\n", "  n = async\n  async++\n", "async++"],
+        ["  n = --namespace\n", "  --namespace\n  n = namespace\n", "--namespace"],
+      ],
+      declsLl
+    )
     const declsIr = declsRun.status === 0 ? fs.readFileSync(declsLl, "utf8") : ""
     const missingDeclLocals = declarationWords.filter(
       (word) => !declsIr.includes(`%${word}.addr = alloca i32`)
     )
     check(
       "src/syntax/parser.ts reads the declaration words as names where a declaration cannot start (tests/parser/names-declarations.ts)",
-      declsRun.status === 0 && missingDeclLocals.length === 0 && declsIr.includes("%struct.keyof = type"),
-      `exit ${declsRun.status}, no slot for ${missingDeclLocals.join(", ")}\n${declsRun.stdout}${declsRun.stderr}`
+      declsRunRefused &&
+        declsRun.status === 0 &&
+        missingDeclLocals.length === 0 &&
+        declsIr.includes("%struct.keyof = type"),
+      `exit ${declsRun.status}, no slot for ${missingDeclLocals.join(", ")}\n${declsRunOutput}`
     )
     const declCallsLl = path.join(buildDir, "parser_names_declaration_calls.ll")
     const declCallsRun = spawnNish(["tests/parser/names-declaration-calls.ts", "-o", declCallsLl], {
@@ -4709,10 +4769,15 @@ export const selfHostingSections = async () => {
     // method's parameters or a field's type on the next line, a body on the line after its signature, and parenthesised
     // assignments and literals where an arrow's parameters could open.
     const bindingsLl = path.join(buildDir, "parser_names_bindings.ll")
-    const bindingsRun = spawnNish(["tests/parser/names-bindings.ts", "-o", bindingsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: bindingsRun,
+      refused: bindingsRunRefused,
+      output: bindingsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-bindings.ts",
+      [["  const y = (x = 2)\n", "  x = 2\n  const y = x\n", "x = ..."]],
+      bindingsLl
+    )
     const bindingsIr = bindingsRun.status === 0 ? fs.readFileSync(bindingsLl, "utf8") : ""
     const wantBindings = [
       "%struct.Accessors = type { i32, i32, i32 }",
@@ -4727,8 +4792,8 @@ export const selfHostingSections = async () => {
     const missingBindings = wantBindings.filter((want) => !bindingsIr.includes(want))
     check(
       "src/syntax/parser.ts keeps the readings beside the function and binding forms (tests/parser/names-bindings.ts)",
-      bindingsRun.status === 0 && missingBindings.length === 0,
-      `exit ${bindingsRun.status}, missing ${missingBindings.join(", ")}\n${bindingsRun.stdout}${bindingsRun.stderr}`
+      bindingsRunRefused && bindingsRun.status === 0 && missingBindings.length === 0,
+      `exit ${bindingsRun.status}, missing ${missingBindings.join(", ")}\n${bindingsRunOutput}`
     )
 
     // The fifth stage's forms open at `abstract`, `declare`, `static`, the
@@ -5107,7 +5172,7 @@ export const selfHostingSections = async () => {
 
     {
       const { suite, lanes } = ciScope.decide({ event: "push" })
-      const { shards, plan } = ciScope.planTests(suite, lanes, null)
+      const { shards, plan } = ciScope.planTests(suite, lanes)
       const flags = shards.map((n) => plan[`s${n}`].args)
       check(
         "ci.yml: the `test` job's shard list is 1..n for the n its --shard names",

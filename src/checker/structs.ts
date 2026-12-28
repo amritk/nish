@@ -598,15 +598,6 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
       decl.children[0],
       `\`declare class ${name}\` cannot be exported: it has fields, and a C struct layout is built and read only in the module that declares it`
     )
-  } else if (info.layout && ctx.pageModule) {
-    // A layout exists to be lent to a `declare function`, which a module a
-    // page loads cannot have (`src/checker/declarations.ts` refuses one). It would be
-    // sized for the host when `scripts/build.sh` recompiles an `--emit-dts`
-    // module's IR for wasm32, where a `CPtr` field is four bytes, not eight.
-    ctx.error(
-      decl.children[0],
-      `\`declare class ${name}\` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the \`declare function\` that takes it in a native build`
-    )
   }
   ctx.program.addStruct(name, info)
   ctx.program.typeNames.add(name)
@@ -1909,6 +1900,16 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     ctx.error(
       decl.children[1],
       `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
+    )
+    return
+  }
+  // `scripts/build.sh` recompiles the IR of an `--emit-dts` compile with no
+  // `--target` for wasm32, so the layout is C's there only while no field is
+  // a pointer: this compile gives one eight bytes and that C gives it four.
+  if (nested === null && ctx.pageModule && !ctx.wasm && ctx.table.stripNull(type) === T_CPTR) {
+    ctx.error(
+      decl.children[1],
+      `${what} is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass \`--target wasm32\` with \`--emit-dts\`, so the layout is that module's`
     )
     return
   }

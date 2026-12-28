@@ -31,7 +31,7 @@
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
 import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
-import { ownedCloses } from "../features/handles/handles"
+import { handleFreeSymbol, ownedCloses } from "../features/handles/handles"
 import {
   emitCGlobalAssignment,
   emitCGlobalIncDec,
@@ -173,6 +173,7 @@ import {
 } from "../features/collections/emit"
 import {
   closeBlockScopes,
+  closeHandle,
   emitAtomicBody,
   emitChannelSendBody,
   emitLockBody,
@@ -293,6 +294,7 @@ import { Local, STORAGE_PARAM } from "../checker/symbols"
 import {
   cExtendsNarrow,
   HARDENING_ATTRS,
+  SIMD128_ATTRS,
   hardeningModuleFlags,
   resolveTarget,
   targetHeader,
@@ -636,7 +638,7 @@ export class Emitter {
     this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
-    this.cExtends = isWasmBuild(opts) || cExtendsNarrow(opts.target)
+    this.cExtends = buildsWasmModule(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -655,6 +657,9 @@ export class Emitter {
     }
     if (!isWasmBuild(opts)) {
       this.module.definitionAttrs = HARDENING_ATTRS
+    } else if (opts.simd128) {
+      this.module.definitionAttrs = SIMD128_ATTRS
+      this.module.rawAttrs = SIMD128_ATTRS
     }
     if (opts.target.length > 0) {
       // The driver validated the spec; an unknown one here is a programming error.
@@ -726,6 +731,11 @@ export class Emitter {
     const entry = this.program.entryMain
     if (entry !== null) {
       this.module.addFunction(this.emitEntryWrapper(entry))
+    }
+    for (const info of this.program.structList) {
+      if (info.offersFree && info.origin === this.program.source) {
+        this.module.addFunction(this.emitHandleFree(info))
+      }
     }
     // WP32: what this module's code reaches of `std/collections.ts`, and of `std/secret.ts`.
     for (const library of this.libraries) {
@@ -1220,6 +1230,23 @@ export class Emitter {
     }
     fn.emit(`call void ${freeArena}()`)
     fn.emit(`ret i32 ${code}`)
+    return fn
+  }
+
+  /**
+   * WP99 S15: `void <Class>_free(handle)`, the close a C header offers for a
+   * handle class: what a `using` of it runs, behind a test for `null` because
+   * the caller is C. Not `nounwind`, since the closes are foreign.
+   */
+  emitHandleFree(info: StructInfo): IRFunction {
+    const fn = new IRFunction(
+      handleFreeSymbol(info),
+      [new IRParam("handle", this.llvm(info.type), [])],
+      "void"
+    )
+    this.fn = fn
+    closeHandle(this, info, "%handle", true)
+    fn.emit("ret void")
     return fn
   }
 

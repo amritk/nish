@@ -431,3 +431,67 @@ bloom: a second `gfxBloomSetup` answers false and changes nothing.
 The [`nish/gfx/bloom` reference](../../reference/gfx/bloom.md) gives both
 functions in full, and [the neon trails demo](gfx-games.md#neon-trails-through-hdr-bloom)
 uses them in a game.
+
+## All of it in one scene
+
+`examples/gfx/demos/courtyard.ts` draws a stone courtyard at dusk with all six
+strings, the glow, and the shapes, culling and picking of
+[`nish/gfx` maths](gfx-math.md). It loads no picture: brick, tile and stone, and
+the bumps on them, are made from noise at start.
+
+`courtyard-scene.ts` draws a frame in four steps:
+
+1. **The shadow map.** Every object but the paving, drawn from the sun into a
+   depth target of 2048 by 1024.
+2. **The scene, in linear light.** `frustumSpheres4` picks the objects the
+   camera may see, and one draw a shape draws those of its kind into an
+   `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
+   the sun and the lamps within ten metres, and `gfxShadowSoft` for the sun's
+   shadow. A surface reads its own pictures one to four times, more the steeper
+   the slant, at a level the shader works out. The sky is one triangle behind
+   it all, with clouds from `gfxFbm2`.
+3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
+4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,
+   where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`
+   hides the steps between two dark shades. The scene's target has one sample a
+   pixel, so this pass also smooths edges: where the pixels around one differ in
+   brightness, it mixes in two reads along the edge. In a browser that draws on
+   the processor that is cheaper than a target of four samples.
+
+`gfxBloom` answers -1 when it cannot draw, and -1 names no target to read. The
+last pass then binds the scene in the place of the glow and adds none of it.
+
+The page sets `app.dynamicResolution`, so on a slow device a frame draws only
+the top left of the scene's target. The last pass reads no further than that
+part: it takes the share drawn from `gfxPassScale()`, and keeps each read half a
+pixel inside.
+
+Drag with the mouse or one finger to go round, and use the wheel or two fingers
+to come closer. Click or tap a metal sphere to light it, and again to put it
+out. The camera goes round by itself from the start, and again once the
+courtyard has been left alone for three seconds. F1 shows or hides the frame time
+and how many of the 844 objects were drawn.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cull-off` | Draws every object, seen or not. |
+| `--play LIST` | Pushes input as the frames go by: up to 80 events of five numbers, `frame,kind,finger,x,y`. Kinds 0 to 2 press, move and release the mouse, 3 turns the wheel, 4 to 6 put down, move and lift a finger, and 7 gains or loses the focus. A list it cannot read exits 2. |
+| `--frame-ms MS` | Steps each frame by MS milliseconds, more than 0 and up to 1000. Any other value exits 2. |
+| `--scale S` | Draws at S of the picture's width and height, from 0.5 to 1, and spreads that over all of it. S is rounded down to a sixteenth, so `--scale 0.73` draws at 0.6875. Any other value exits 2. It is 1 without the flag, however slow the frames. |
+| `--held` | Prints the objects drawn, the camera's pose, and the spheres' glow and places on the screen. |
+| `--held-each` | Prints that line after every frame too, with `each ` before it. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as hex. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/courtyard.ts --link courtyard
+./courtyard --windowed
+./courtyard --offscreen --size 320x180 --time 0 --frames 1 --grid
+```
+
+The gfx tests pin the first frame as a grid. They also build copies of the demo,
+each with one thing taken out: the images, the bumps, the light, the shadow, the
+culling, the glow or the easing. Each copy must fail the test of the thing it
+lacks.

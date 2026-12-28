@@ -266,8 +266,9 @@ $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host --opt speed --cpu simd128
 ```
 
-`nish --link` does not take either flag yet; link with `build.sh` to use
-them.
+For [C in your page](c-in-a-page.md#speed) or
+[`nish:simd`](../language/simd.md), give `nish` the `--cpu simd128` as well.
+`--opt speed` is `build.sh`'s alone, and `nish --link` takes neither.
 
 ### Profiling a wasm module
 
@@ -512,11 +513,9 @@ literal or JSX, is refused with a message to move that code into a module the
 host file imports (NL3049).
 
 A host module exists only in a freestanding wasm
-build: a native or WASI build that imports one is refused (NL3050), and so is a
-`declare function` in any build that makes a page module, `--target wasm32` or
-`--emit-dts` with no `--target` (NL2666), whose functions the page supplies
-through a host module instead. `--target wasm32-wasi --emit-dts` is a WASI
-program, which links C, so `declare function` stays legal there. A call to a host function is an `ffi` call, so `--deny ffi` refuses it.
+build: a native or WASI build that imports one is refused (NL3050). In a page,
+a `declare function` is not one of the page's functions but
+[C, linked into the module](c-in-a-page.md). A call to a host function is an `ffi` call, so `--deny ffi` refuses it.
 
 `--emit-ts` keeps the `import` as written, so the TypeScript reading calls the
 page's own functions. With Vite, list the host modules in the plugin's `host`
@@ -1119,9 +1118,36 @@ A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
 [Interop](../../reference/language/result-and-error-handling.md#interop) for which `Result`s each host takes.
 
-An enum does not cross. A function that takes or returns a numeric enum is
-left out of the header and the typings, and each writes a comment naming
-the signature where the declaration would be. A string enum has no spelling in C or in the typings yet either,
+A numeric enum crosses to C. The header gives it a fixed-width `typedef` and a
+constant for each member, so `enum Kind { Leaf, Branch = 4 }` is:
+
+```c
+typedef int32_t Kind;
+enum {
+  Kind_Leaf = 0,
+  Kind_Branch = 4,
+};
+```
+
+The header includes `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` and `nish.h`. A
+typedef or constant that would take a name of theirs gets `nish_enum_` in front:
+`SIZE.MAX` is `nish_enum_SIZE_MAX`. So does a constant that joins into a
+keyword: `thread.local` is `nish_enum_thread_local`. A class gets `nish_struct_`, for a C keyword
+too, so a class `size_t` is `struct nish_struct_size_t`.
+
+C does not check the value it passes, so pass a member. The typings and the
+addon have no spelling for a numeric enum: a function that takes or returns
+one is left out of them, and each writes a comment naming the signature where
+the declaration would be.
+
+A `declare class` crosses to C as the struct it describes. The header defines
+the struct for an export that takes, returns or holds one, and asserts its size
+and the offset of every field, so a C compiler that lays it out differently
+stops there. A `struct Point *` a function returns is in Nish's arena: read it
+before you reset the arena, and never `free` it. Your C file cannot also include
+a header that defines a struct of the same name.
+
+A string enum has no spelling in C or in the typings yet,
 and a function that takes or returns one is refused under `--emit-header`,
 `--emit-dts`, `--emit-napi` and `--emit-napi-async`:
 
@@ -1161,6 +1187,34 @@ runtime: see [A compact class in a C host](../language/compact-classes.md#a-comp
 To hand a C host one `.a`, `.so` or `.dylib` instead of IR to build, see
 [Building a library for C](building-a-library.md).
 
+### Handles in the header
+
+A [handle class](#calling-c-from-nish-declare-function) crosses to C as an opaque
+struct and a function that closes it. For an exported `openLog` that returns a
+handle class `Log`, and a `logLines` that borrows one, the header holds:
+
+```c
+typedef struct Log Log;
+void Log_free(struct Log *handle);
+
+struct Log *openLog(int32_t id);
+int32_t logLines(struct Log *log);
+```
+
+`Log_free` runs the class's `[Symbol.dispose]`, as leaving a `using` block
+does.
+
+- **A handle a function returns is yours.** Pass it to `Log_free` once. Nothing
+  else closes it, and a second call closes it twice.
+- **A handle you pass stays yours,** unless the function keeps it in a handle it
+  makes or fills. Freeing that one closes both, so do not free the one you passed.
+- **`Log_free(NULL)` does nothing,** so a function that returns `Log | null`
+  needs no test before the free.
+- **Free it before you reset the arena.** The object is in Nish's arena; only
+  what it owns is outside.
+- **Get one from a function that returns it.** The header declares the
+  constructor too, but it fills in an object only Nish can allocate.
+
 ## Calling C from Nish: `declare function`
 
 `declare function` names a C function the program calls but does not define.
@@ -1183,14 +1237,13 @@ A function you define may not take a declared name either, since its symbol
 would be the C one, unless it is private and named like a C library function
 (`abs`, `free`, …): those always get a symbol of their own.
 
-A build that makes a page module, `--target wasm32` or `--emit-dts` with no
-`--target`, refuses `declare function` (NL2666): a page supplies its functions
-through a [host module](#functions-the-page-supplies-host-modules) instead. A
-`--target wasm32-wasi` build links C, so it keeps `declare function` even with
-`--emit-dts`.
+A page's module calls C in the same way, linked by a command of its own:
+[C in a page](c-in-a-page.md). The functions your page's own TypeScript supplies
+come from a [host module](#functions-the-page-supplies-host-modules) instead.
 
 For a whole library, `nish c-import` writes these declarations from its
-header: see [Binding a C library](c-import.md).
+header, and `--lang c++` reads a C++ one: see
+[Binding a C library](c-import.md).
 
 A function from the C library links with `nish run` or `--link` as it is.
 Your own C, and any other library, is named in the `nish.link` field of the
@@ -1213,8 +1266,9 @@ reads it, and `nish run` and `--link` link what it names:
   search path needs `libraryDirs` or `pkgConfig`, below. The run cache does
   not follow a library the linker finds on its default path: after rebuilding
   one or changing `LIBRARY_PATH`, clear the cache.
-- `sources` are `.c` files inside the package, by their path relative to
-  `package.json`. Each is compiled with clang beside the runtime. A path that
+- `sources` are C (`.c`) or C++ (`.cpp`, `.cc`) files inside the package, by
+  their path relative to `package.json`. Each is compiled with clang beside the
+  runtime, and a C++ one also links the target's C++ standard library. A path that
   is absolute, holds a backslash or a character outside printable ASCII,
   climbs out with `..`, or resolves outside the package through a symbolic
   link is refused (NL3060).
@@ -1229,8 +1283,9 @@ reads it, and `nish run` and `--link` link what it names:
 - These refusals (NL3059, NL3060, NL3061) come from every compile that
   emits IR, a compile to IR or `--json` too, not only from `nish run` and
   `--link`.
-- Only the native profiles (`speed`, `size`, `debug`) link it. `--link
-  --profile wasi` refuses each entry of a `nish.link` (NL3060).
+- The native profiles (`speed`, `size`, `debug`) link it, and so does
+  [a page](c-in-a-page.md#what-nishlink-may-name), which takes some of the
+  keys. `--link --profile wasi` refuses each entry of a `nish.link` (NL3060).
 
 A library that its own build links with more than a name takes these keys
 beside `libraries` and `sources`. Each is an array of strings:
@@ -1687,13 +1742,13 @@ collection or owned by the page.
 A class may own several native objects — `CPtr` fields, opaque
 `declare class` pointers, `HostHandle`s — and other handle classes, and a
 library module can export it, with a top-level factory that returns it as
-the class, `| null`, or a `Result`, and functions that borrow it. Mark the
-class and those functions `export` in that module, not in your program's
-entry: the entry's exports are C symbols, and a C caller handed a handle
-would never close it, so the compiler refuses a handle there. The library
-module's handle class and the functions that take or give one still link to
-the modules that import them, but `--emit-header`, `--emit-dts` and
-`--emit-napi` leave them out:
+the class, `| null`, or a `Result`, and functions that borrow it. A C host is
+given each handle class with a function that closes it
+([Handles in the header](#handles-in-the-header)). JavaScript closes nothing,
+so a build that writes `--emit-dts` or `--emit-napi`, and a wasm module,
+refuses a handle in the entry's exports (NL2827). Mark the class and those
+functions `export` in a module the entry imports instead: they link to the
+modules that import them, and the typings and the addon leave them out:
 
 <!-- nish:ok -->
 ```ts
@@ -1865,13 +1920,14 @@ A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
 `stamp`. The class has fields and nothing else: no initialiser, no method or
-constructor, no `readonly`, no `extends`, no `export` (NL2746). It cannot
-appear in an exported function's or class's signature, nor can any type that
-holds one (a `Result`, an array, a generic instance or a class with such a
-field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
-target's pointer, four bytes under `--profile wasi`. A build a web page loads
-(freestanding wasm, or one that writes `--emit-dts`) has no C to lend a struct
-to and refuses a `declare class` (NL2757). Any other field type is refused,
+constructor, no `readonly`, no `extends`, no `export` (NL2746). An exported
+function or class may name it, or a type that holds it, and
+[the C header defines the struct](#c). JavaScript has no struct to
+read, so a build that writes `--emit-dts` or `--emit-napi`, or makes a wasm
+module, refuses that signature (NL2756). A `CPtr` field is the
+target's pointer, four bytes under `--profile wasi` and `--target wasm32`. A
+build with `--emit-dts` and no `--target` cannot tell which it is, so it refuses
+one (NL2952). Any other field type is refused,
 since it has no C spelling; that includes `number`, whose width `--number-mode` picks, written
 directly or through a type alias (NL2755):
 
@@ -2023,7 +2079,9 @@ pointer without testing it.
 parameter the header marks `_Nullable`.
 
 So a callback a library keeps after the call returns, as
-`sqlite3_create_function` keeps one, is not something to hand it. A panic
+`sqlite3_create_function` keeps one, is not something to hand it. For SQLite,
+[`nish/sqlite`](sqlite.md#sql-functions) registers a C function of its own and
+lends yours for each step. A panic
 inside the callback ends the program as any panic does; it never unwinds
 through C, and a build with `--deny-panics` refuses a call that hands C a
 callback, because nothing can prove C keeps those rules. The callback's
@@ -2033,7 +2091,29 @@ that may take a `CPtr`: the pointers C hands it, a user-data argument
 included, are read with `readCString`, `readStruct` and `readCBytes` as
 above. Name the function at the call itself: an arrow, a method, a generic function, or a
 function reference kept in a variable is refused, since none of them is one
-function with one address. The rules are in
+function with one address. The exception is a function parameter of your own,
+which may be passed on, so a module can keep the C declaration private and
+take the callback from its caller:
+
+<!-- allow-panics: shows a callback, whose entry panics if C calls it on another thread or after `cb_each` returns, which nothing proves away -->
+<!-- nish:ok --allow-panics -->
+```ts
+declare function cb_each(n: i32, visit: (i: i32) => void): void;
+
+const each = (n: i32, visit: (i: i32) => void): void => cb_each(n, visit);
+
+const show = (i: i32): void => {
+  console.log(`visited ${i}`);
+};
+
+export const main = (): i32 => {
+  each(3, show);
+  return 0;
+};
+```
+
+The caller still has to give `each` a top-level function: an arrow is refused
+where it is written. The rules are in
 [A C callback](../../reference/language/declarations.md#a-c-callback-a-top-level-function-c-calls-back).
 
 Many C libraries hand out a pointer to a struct they never show you:
@@ -2118,8 +2198,7 @@ The compiler saves errno the moment C returns, before it copies a `string`
 result or allocates, so nothing Nish does afterwards moves the value you read.
 Each thread reads its own. A program that never names `cErrno` pays nothing;
 one that does pays a store and a load around every C call in the program. A
-wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
-there. The rules are in
+page refuses `cErrno`: have a C function return the value instead. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
 ### C variables: `declare const` and `declare let`

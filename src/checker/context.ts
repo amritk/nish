@@ -60,16 +60,19 @@ export class SwitchFrame {
  * until every struct of the module has its fields: whether it holds a
  * `declare class` (WP27 S4.1) is a walk through the records it names, and a
  * record declared further down has no fields yet (`checkExportedLayouts`).
+ * `foreign` is an exported `declare function`'s use, which no build accepts.
  */
 export class ExportedLayoutUse {
-  type: i32
   position: string
   node: Node
+  type: i32
+  foreign: boolean
 
-  constructor(type: i32, position: string, node: Node) {
-    this.type = type
+  constructor(type: i32, position: string, node: Node, foreign: boolean) {
     this.position = position
     this.node = node
+    this.type = type
+    this.foreign = foreign
   }
 }
 
@@ -210,8 +213,8 @@ export class CheckContext {
   wasmFreestanding: boolean
   /**
    * The build makes a module a page instantiates (`buildsPageModule`): a
-   * freestanding wasm build or an `--emit-dts` compile, where `declare
-   * function` is refused. Set with `wasm`, and false everywhere else.
+   * freestanding wasm build or an `--emit-dts` compile, where a C global and
+   * `cErrno` are refused. Set with `wasm`, and false everywhere else.
    */
   pageModule: boolean
   /**

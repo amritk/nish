@@ -72,7 +72,8 @@ export const main = (): number => {
   x -= 1;
   x /= 3;
   x %= 1000000;
-  const y = x--;
+  const y = x;
+  x--;
   console.log(`${x} ${y}`);
   return 0;
 };

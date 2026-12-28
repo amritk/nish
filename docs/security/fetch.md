@@ -27,7 +27,8 @@ gzip or deflate body is decoded as it is read, and `maxBodyBytes` caps the
 decoded bytes as well as the encoded ones ([Content codings](#content-codings)).
 
 A redirect is followed only when asked, never from https to http, and to
-another origin only when asked too, without the caller's credentials.
+another origin only when asked too, without the caller's credentials or the
+client certificate.
 `HTTP_PROXY` is ignored under CGI. A connection holding a byte past its last
 response is never used again, and an error names a URL without its password or
 query.
@@ -37,8 +38,10 @@ Low), one with `decodeContent` (HF-14, Medium), one in it since (HF-15,
 Medium), and two with HTTP/2, in how a kept connection was chosen over either
 version (HF-16 and HF-17, Low); four are open (HF-2, HF-3, HF-18 and, on Windows, HF-W1, Low).
 
-https is TLS 1.3 through `TlsRecordClient`: the server's chain is checked under the caller's roots, or
-the system's, at the wall clock's time and for the URL's host before a byte of
+https is TLS 1.3 through `TlsRecordClient`, or the TLS 1.2 profile of
+[`tls12.md`](tls12.md) when `HttpOptions.minTlsVersion` is `TLS_VERSION_1_2`
+and the server has nothing newer. Under both, the server's chain is checked
+under the caller's roots, or the system's, at the wall clock's time and for the URL's host before a byte of
 the request is sent; no root to trust is a refusal before any connection; there
 is no switch that turns the check off; and a body is whole only once the
 server's `close_notify` or its framing says so. Revocation is not checked
@@ -48,7 +51,7 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`, `trusted`, `kept`, `sendH2`, `flushH2`, `pumpH2`, `quietH2`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (every method), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `ready`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientNameIs`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`, `httpClientSameHashes`); and HTTP/2 under both: `HttpClientH2` (every method), `httpClientH2Config`, `HttpClientH2Request`, `httpClientH2Request`, `httpClientH2Name`, `httpClientH2Drops`, `httpClientH2Value`, `httpClientIsBlank`, `httpClientH2Pending`, `httpClientH2Fault`, `httpClientH2Unsent`, `httpClientH2Close`, `httpClientAuthority`, `httpClientPathQuery`; and the connection async fetches share: `HttpClientH2Stream`, `HttpClientBell`, `HttpClientMux`, `HttpClientOrigin` (every method of each), `httpClientAdoptMux`, `httpClientBeginAsync`, `httpClientBellAsync`, `httpClientConnectAsync`, `httpClientJoinAsync`, `httpClientMuxLate`, `httpClientMuxTurnAsync`, `httpClientOwnTurnAsync`, `httpClientPumpMuxAsync`, `httpClientOptionsCopy`, `httpClientSilenceMs`, `httpClientSameText` |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `loadOwn`, `sameOwn`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`, `trusted`, `kept`, `sendH2`, `flushH2`, `pumpH2`, `quietH2`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (every method), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `ready`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTls12`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientNameIs`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`, `httpClientSameHashes`, `HttpClientOwn` (`choose`, `offer`, `current`, `load`, `wipe`)); and HTTP/2 under both: `HttpClientH2` (every method), `httpClientH2Config`, `HttpClientH2Request`, `httpClientH2Request`, `httpClientH2Name`, `httpClientH2Drops`, `httpClientH2Value`, `httpClientIsBlank`, `httpClientH2Pending`, `httpClientH2Fault`, `httpClientH2Unsent`, `httpClientH2Close`, `httpClientAuthority`, `httpClientPathQuery`; and the connection async fetches share: `HttpClientH2Stream`, `HttpClientBell`, `HttpClientMux`, `HttpClientOrigin` (every method of each), `httpClientAdoptMux`, `httpClientBeginAsync`, `httpClientBellAsync`, `httpClientConnectAsync`, `httpClientJoinAsync`, `httpClientMuxLate`, `httpClientMuxTurnAsync`, `httpClientOwnTurnAsync`, `httpClientPumpMuxAsync`, `httpClientOptionsCopy`, `httpClientSilenceMs`, `httpClientSameText` |
 
 Out of scope: the request writer and response parser of
 `std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the HTTP/2
@@ -56,7 +59,8 @@ connection of `std/net/http2-client.ts` ([`http2-client.md`](http2-client.md)), 
 parser and resolver of `std/net/url.ts` ([`url.md`](url.md)), the stub
 resolver of `std/net/dns-resolver.ts` ([`dns.md`](dns.md)), and the socket and
 poll builtins of the runtime ([`runtime.md`](runtime.md)), the TLS 1.3
-handshake and record layer of `std/crypto/tls*.ts` ([`tls.md`](tls.md)), and
+handshake and record layer of `std/crypto/tls*.ts` ([`tls.md`](tls.md)), the
+TLS 1.2 ones ([`tls12.md`](tls12.md)), and
 the chain, name and validity checks and the root loading of
 `std/crypto/pki*.ts` ([`crypto-pki.md`](crypto-pki.md)). This module calls
 them and trusts what they answer; what it adds is the order of the calls, the
@@ -79,13 +83,14 @@ nothing.
 A win is a fetch that never ends, memory a server can make the client
 spend without bound (a small compressed body that decodes to a huge one
 included), a caller's credential sent to an origin it was not meant
-for, a request split or rewritten by a value the server chose (a `Location`),
+for, the client certificate among them, a request split or rewritten by a value the server chose (a `Location`),
 a body cut short taken for a whole one, a POST sent twice, or a proxy setting
 the attacker controls (the CGI `Proxy:` header).
 
 The program driving the client, its options and its environment are trusted; so
 are the proxy variables outside CGI, the root files (`rootsPemPath`,
-`SSL_CERT_FILE`, `SSL_CERT_DIR`, the system bundle), and the wall clock a
+`SSL_CERT_FILE`, `SSL_CERT_DIR`, the system bundle), the client certificate and
+key files (`clientCertPemPath`, `clientKeyPemPath`), and the wall clock a
 certificate's validity is judged by. Over https, a win is also a connection to
 a server whose certificate the roots do not vouch for, for that host, now; a
 request sent before the server is authenticated; or a truncation by the path
@@ -317,10 +322,14 @@ unless another case is given.
 
 **Which fetches share.** `HttpClientOrigin.matches` asks for the same origin and
 route, proxy (its credentials included), roots file, distrusted keys,
-`OutboundPolicy` object and response header cap. Anything else opens a
-connection of its own: `origin: another port opens its own connection`, and
+`OutboundPolicy` object, response header cap, client certificate and
+whether TLS 1.2 is allowed. Anything else opens a connection of its own:
+`origin: another port opens its own connection`, and
 `trust roots:`, `distrusted keys:`, `no policy and a policy:`, `two policies:`,
-`response header limit:` and `proxy: another setting opens its own connection`.
+`response header limit:` and `proxy: another setting opens its own connection`;
+for the certificate, "Client certificates" under
+[Properties verified](#properties-verified) has the checks.
+
 The `dns` settings are not compared, so a fetch that names another resolver uses
 the connection already open. A policy is not asked about the address again for a
 fetch that joins: it accepted that address when the connection was opened.
@@ -660,7 +669,8 @@ another origin`).
 
 Allowed to another origin, the hop drops `Authorization`,
 `Proxy-Authorization` and `Cookie` and sends the new origin's `Host`
-(`without Authorization, Proxy-Authorization or Cookie`, `with the new origin's Host and the caller's other fields`). A hop
+(`without Authorization, Proxy-Authorization or Cookie`, `with the new origin's Host and the caller's other fields`), and offers no
+client certificate there or on any later hop (**Client certificates**, below). A hop
 from https to http is refused whatever the options say (`a redirect from
 https to http is refused even with crossOriginRedirects`, below).
 
@@ -812,6 +822,109 @@ carries the proxy URL's user and password`). Bytes the proxy sends in the
 segment of its `200` belong to the tunnel, so an alert there ends the handshake
 at once (`an alert the proxy sends in the same segment as its 200 is read by
 TLS, not lost`).
+
+**Client certificates.** `clientCertPemPath` and `clientKeyPemPath` name a
+chain and its P-256 key for an https server that asks for one; the handshake is
+[tls.md](tls.md)'s. The checks are `tests/link/net_http_fetch_tls_client_cert`,
+run as `link/net_http_fetch_tls_client_cert`, and the `fetch-client-cert:` ones
+in `tests/suite/net.js`.
+
+- **A pair that cannot be used fails the fetch before any connection.** One path
+  without the other, a file that cannot be read, a chain file with no
+  certificate in it, an encrypted key, a key on another curve and a key that is not the certificate's are each
+  `HTTP_E_CLIENT_CERT` from both clients, and the server sees no connection
+  (`a certificate with no key`, `a key with no certificate`, `no certificate
+  file`, `no key file`, `an encrypted key`, `a P-384 key`, `another
+  certificate's key`, `a chain file with no certificate`, each with `: and neither connected`). So a typing mistake
+  is never a fetch made without the certificate.
+- **A server that requires one gets it, and one that asks is told there is
+  none.** OpenSSL under `-Verify` takes the certificate from both clients
+  (`fetch-client-cert: openssl s_server -Verify takes the certificate from
+  fetchSync's client and from fetch`), refuses both with none configured (`…
+  -Verify refuses both clients with no certificate configured`), and under
+  `-verify` answers them (`… -verify answers both clients with no certificate
+  configured`).
+- **It is for TLS 1.3 only.** A TLS 1.2 server that asks is told there is none
+  (`fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate,
+  though one is configured`), so one that requires it refuses the client
+  (`fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses
+  both clients`).
+- **A redirect to another origin drops it**, and a later hop back does not
+  bring it back (`fetch-client-cert: Node sees the certificate on every hop but
+  one a redirect took to another origin`).
+- **A kept connection belongs to its pair.** `FetchSyncClient` uses one again
+  for the same two paths (`the same pair reuses the connection`) and opens a new
+  one for another pair or for none (`another pair opens a connection of its
+  own`, `and so does no pair, after one`, `a key changed alone is read, and
+  refused`, `and so is a certificate changed alone`), so a request is not sent
+  as a client its options no longer name. It compares the paths, not the files: a pair
+  replaced under the same names is read again after `close()` (`an open client
+  keeps the pair it read`, `a closed one reads the files again`).
+- **So does one a `FetchPool` shares.** Async fetches join an HTTP/2 connection
+  only when both paths are the ones it was opened with, or when neither names
+  one (`fetch-client-cert: fetches with one pool share a connection only when
+  they present the same pair`, `… a pair with one file changed or missing is not
+  given the connection of the whole one`). A hop to another origin offers none,
+  so it joins only a connection opened with none (`… a pooled fetch redirected
+  to another origin shares only a connection with no certificate`).
+- **A shared connection, too, is matched by path and not by file.** A fetch that
+  joins one does not read the files, so a replaced pair is not presented there.
+  `pool.close()` keeps later fetches off it (`… a pair replaced under the same
+  names is presented once the pool is closed, not before`).
+- **An async fetch reads the files for each https connection it opens**, as it
+  starts to open it. One in flight across the replacement and the close may open
+  another, which the pool then shares. That one presents the new pair (`… a
+  fetch in flight as its pair is replaced and its pool closed is redirected onto
+  a connection with the new pair`, `… and one the server refused is sent again
+  on a connection with the new pair`).
+- **An http fetch does not read the files** (`an http fetch does not read the
+  pair: FetchSyncClient`, `: fetch`).
+
+The key is held as a `Secret`, and who read it says when it is wiped:
+
+- a `FetchSyncClient` keeps it until `close()`, or until it reads another pair,
+  so a client that is never closed never wipes it;
+- `fetchSync` wipes it before it answers, with a response or without one, so
+  a caller that leaves the body unread leaves no key behind;
+- the async `fetch` wipes it before it settles, and before it reads the files
+  again for another connection.
+
+A check shows that `close()` lets go of the pair (`a closed one reads the files
+again`). The wipes themselves are read from the code and **not pinned**:
+no check here looks for them. `tests/wipes/` counts the
+volatile stores of the TLS and crypto wipes under `-O2` and has no group for
+`nish/net/fetch`. The PEM text a key was parsed from is a string, which nothing
+can wipe ([X509-7](crypto-x509.md)).
+
+A server learns the certificate, and so who the
+client is, whenever it asks, once it has proved itself: the TLS client sends it
+encrypted and only after the server is authenticated. An `outbound` policy does
+not change that: a host it allows is offered the certificate like any other.
+
+**TLS 1.2.** `minTlsVersion` is `TLS_VERSION_1_3` unless the caller sets
+`TLS_VERSION_1_2`, and any other value allows TLS 1.3 only
+(`httpClientTls12`). The checks are in
+`tests/link/net_http_fetch_tls12/main.ts`, run as `link/net_http_fetch_tls12:
+exits with 0 and stdout matches expected.out`, against loopback servers, and in
+`tests/suite/net.js`, against OpenSSL and Node:
+
+- **The default does not move.** A TLS 1.2 server is `HTTP_E_TLS`
+  (`fetch-tls12: … from openssl s_server -tls1_2 is refused with minTlsVersion
+  at its default`, once for each of the six suites).
+- **The opt-in reaches the profile and no more.** Each suite answers both
+  clients (`fetch-tls12: … from openssl s_server -tls1_2 answers fetchSync's
+  client and fetch`), and a server with both versions is spoken to over TLS 1.3
+  (`fetch-tls12: openssl s_server with both versions is spoken to over TLS 1.3
+  whatever minTlsVersion says`). CBC, RSA key exchange, P-384 and a server
+  without the extended master secret are refused.
+- **The server is judged before the request is sent.** The chain, the name and
+  the dates are checked as under TLS 1.3, and `authenticate` checks the
+  ServerKeyExchange signature. Either refusal is `HTTP_E_CERTIFICATE`.
+- **A connection keeps the version rule it was opened under.** A client whose
+  `minTlsVersion` changed, and a `FetchPool` fetch with another one, open a
+  connection of their own, in both directions, so a fetch that asks for
+  TLS 1.3 is never sent over a TLS 1.2 connection another fetch opened
+  (`FetchSyncClient.openTls12`, `HttpClientOrigin.tls12`).
 
 **The async fetch's checks** are `link/net_fetch_async`,
 `link/net_fetch_async_overlap`, `link/net_fetch_async_policy`,

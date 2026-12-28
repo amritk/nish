@@ -13,6 +13,7 @@
 
 import { bufferSignature, isNetWrittenLetter } from "../checker/nish-modules"
 import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
+import { rewrittenArrayMethod } from "../checker/std-modules"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import { Local } from "../checker/symbols"
 import { T_STRING, TypeTable } from "../checker/types"
@@ -79,6 +80,24 @@ export const answersMaybe = (program: CheckedProgram, table: TypeTable, call: No
   table.isMaybe(program.nodeTypes[call.id])
 
 /**
+ * The receiver of `link`, a member read, a call or an element read: the next
+ * link down its chain. An array method the checker rewrote into a call of its
+ * `nish/array` template (`checkAsTemplateCall`) holds the receiver as that
+ * call's first argument, so `h?.xs.findIndex(f)` is still a chain over `h`.
+ */
+export const chainReceiver = (link: Node): Node => {
+  const inner = link.children[0]
+  if (
+    link.kind === NodeKind.Call &&
+    inner.kind === NodeKind.Ident &&
+    rewrittenArrayMethod(inner.text) !== ""
+  ) {
+    return link.children[1].children[0]
+  }
+  return inner
+}
+
+/**
  * Whether `expr` is an optional chain: a member read, a call or an element
  * read whose receivers, followed down until a parenthesis ends the chain as
  * TypeScript ends it, include a link written with `?.`. Phase 0, the checker,
@@ -91,7 +110,7 @@ export const isOptionalChain = (expr: Node): boolean => {
     if ((node.flags & FLAG_OPTIONAL) !== 0) {
       return true
     }
-    node = node.children[0]
+    node = chainReceiver(node)
   }
   return false
 }
@@ -194,6 +213,11 @@ export const isAssignmentOperator = (op: string): boolean => {
   // `===`, `!==`, `<=`, `>=` end in `=` and write nothing.
   return op !== "===" && op !== "!==" && op !== "==" && op !== "!=" && op !== "<=" && op !== ">="
 }
+
+/** Whether `node` stores: an assignment, a compound assignment, `++` or `--`. */
+export const isStore = (node: Node): boolean =>
+  (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+  (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
 
 /** `expr` is the left operand of an assignment, so the value it names is written. */
 export const isAssignmentTarget = (parent: Node | null, node: Node): boolean => {

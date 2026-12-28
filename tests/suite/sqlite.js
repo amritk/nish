@@ -1169,6 +1169,72 @@ int main(void) {
           stdOmitRun.stdout === fs.readFileSync(path.join(root, stdSqliteDir, "expected.out"), "utf8"),
         stdOmit.stderr + (stdOmitRun ? stdOmitRun.stdout.slice(-2000) + stdOmitRun.stderr : "")
       )
+      // SQL functions keep their state per thread, which `--threads` builds the
+      // unit for: the same program answers the same.
+      const functionsDir = path.join("tests", "link", "std_sqlite_functions")
+      const functionsThreads = link(path.join(functionsDir, "main.ts"), "functions-threads", ["--threads"])
+      const functionsRun = functionsThreads.status === 0 ? runOut("functions-threads") : null
+      check(
+        "sqlite-link: under --threads, std_sqlite_functions prints its expected output",
+        functionsRun !== null &&
+          functionsRun.status === 0 &&
+          functionsRun.stdout === fs.readFileSync(path.join(root, functionsDir, "expected.out"), "utf8"),
+        functionsThreads.stderr + (functionsRun ? functionsRun.stdout.slice(-2000) + functionsRun.stderr : "")
+      )
+      // A result SQLite holds no value for fails the step. The default limit is
+      // 1,000,000,000 bytes, so this build lowers it: SQLite refuses to compile
+      // with a longer statement than a value, hence the second define.
+      const bigSource = path.join(sqDir, "function-too-big.ts")
+      fs.writeFileSync(
+        bigSource,
+        [
+          'import { FunctionCall, OPEN_CREATE, OPEN_READWRITE, openDatabase, stepWith } from "nish/sqlite";',
+          "const filled = (call: i32): void => {",
+          "  const f = new FunctionCall(call);",
+          "  const n = toI32(f.argI64(1));",
+          "  const buf = new Array<u8>(n);",
+          "  for (let i = 0; i < buf.length; i++) buf[i] = 97;",
+          "  switch (toI32(f.argI64(0))) {",
+          "    case 1:",
+          "      f.resultText(String.fromBytes(buf, 0, n));",
+          "      break;",
+          "    case 2:",
+          "      f.resultTextBytes(buf, 0, n);",
+          "      break;",
+          "    default:",
+          "      f.resultBlob(buf, 0, n);",
+          "  }",
+          "};",
+          "export const main = (): i32 => {",
+          '  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");',
+          '  db.createFunction(1, "filled", 2, false).expect("createFunction");',
+          '  const st = db.prepare("SELECT length(filled(?1, ?2))").expect("prepare");',
+          "  for (let kind = 1; kind <= 3; kind++) {",
+          "    for (let n = 1000; n <= 1001; n++) {",
+          '      st.bindI64(1, toI64(kind)).expect("bind");',
+          '      st.bindI64(2, toI64(n)).expect("bind");',
+          "      const row = stepWith(st, filled);",
+          "      console.log(row.isErr() ? `${kind} ${n} ${row.error} ${st.error(row.error).message}` : `${kind} ${n} ${st.columnI64(0)}`);",
+          "      st.reset().isOk();",
+          "    }",
+          "  }",
+          "  return 0;",
+          "};",
+          "",
+        ].join("\n")
+      )
+      const big = link(bigSource, "function-too-big", [], {
+        NISH_SQLITE_CFLAGS: "-DSQLITE_MAX_LENGTH=1000 -DSQLITE_MAX_SQL_LENGTH=1000",
+      })
+      const bigRun = big.status === 0 ? runOut("function-too-big") : null
+      check(
+        "sqlite-link: under a limit of 1000 bytes, an SQL function's result of 1001 fails the step with SQLITE_TOOBIG, set as text, as text bytes and as a blob",
+        bigRun !== null &&
+          bigRun.status === 0 &&
+          bigRun.stdout ===
+            [1, 2, 3].map((kind) => `${kind} 1000 1000\n${kind} 1001 18 string or blob too big\n`).join(""),
+        big.stderr + (bigRun ? bigRun.stdout + bigRun.stderr : "")
+      )
       const walkSource = [
         "const walk = (db: Database, buf: u8[], label: string): void => {",
         '  const cur = db.openCursor("t", "a,b");',

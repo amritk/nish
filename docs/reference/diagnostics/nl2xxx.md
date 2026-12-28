@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 942 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 944 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -12528,34 +12528,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C function, and a wasm module a page loads links no C: export `…
+` declares a C function, and a wasm module a page loads links no C: export `
 ```
 
-[`nl2666_declare_function_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2666_declare_function_emit_dts.d.ts`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
-
-[`nl2666_declare_function_wasm.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_wasm.ts) (compiled with `--target wasm32`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
+**Retired**: `declare function` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now and its C is linked through `--emit-link` (tests/page-c/calls)
 
 ## NL2667
 
@@ -14265,7 +14241,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it
+…: only the module that declares a C struct can name it, …
 ```
 
 ## NL2757
@@ -14273,38 +14249,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
+` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
-[`nl2757_declare_class_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2757_declare_class_emit_dts.d.ts`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
-
-[`nl2757_declare_class_wasm32.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_wasm32.ts) (compiled with `--target wasm32`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
+**Retired**: `declare class` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now with wasm32's layout (tests/page-c/calls)
 
 ## NL2758
 
@@ -14414,12 +14362,16 @@ type F = (x: i32) => i32;
 const sq = (x: i32): i32 => x * x;
 const inc = (x: i32): i32 => x + 1;
 
-const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
-const k = (f: F): i32 => f(1);
+const apply = (f: (x: i32) => i32, before: () => void): i32 => {
+  before();
+  return f(1);
+};
 
 export const main = (): i32 => {
   let h: F = sq;
-  return apply(h, k((h = inc)));
+  return apply(h, () => {
+    h = inc;
+  });
 };
 ```
 
@@ -15917,15 +15869,15 @@ A `Slot` opened as an argument of a `new` that takes ownership of it cannot be f
 The message of an error contains:
 
 ```log
-…` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+…` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
-[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts):
+[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts) (compiled with `--profile wasi`):
 
 ```ts
 // WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports: those are C symbols, and a C caller that took
-// a `File` would never close it.
+// the entry module's exports in a WASI module: its host would take a `File`
+// and never close it.
 declare function file_open(): CPtr
 declare function file_close(p: CPtr): i32
 
@@ -15946,7 +15898,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Handle class `File` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+Handle class `File` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
 ## NL2828
@@ -17640,4 +17592,20 @@ The message of an error contains:
 
 ```log
 ` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers
+```
+
+## NL2952
+
+The message of an error contains:
+
+```log
+… is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's
+```
+
+## NL2953
+
+The message of an error contains:
+
+```log
+` is a statement, not a value: …
 ```

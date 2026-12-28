@@ -1,4 +1,4 @@
-// WP27 S4.1: An exported class's method cannot take a C struct layout either.
+// WP99 S15: An exported class's method cannot take a C struct layout where an N-API binding describes it.
 declare class Point {
   x: i32
 }

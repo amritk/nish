@@ -547,6 +547,11 @@ export class IRModule {
    * on a definition that has none. Empty leaves the module as it was.
    */
   definitionAttrs: string
+  /**
+   * Function attributes for the definitions given as text, `rawDefinitions`
+   * and those among `declarations`, which `definitionAttrs` does not reach.
+   */
+  rawAttrs: string
 
   constructor(sourceFileName: string) {
     this.sourceFileName = sourceFileName
@@ -563,6 +568,7 @@ export class IRModule {
     this.namedMetadata = []
     this.moduleFlags = []
     this.definitionAttrs = ""
+    this.rawAttrs = ""
   }
 
   /** Intern a metadata node and answer its reference (`!N`). */
@@ -689,10 +695,10 @@ export class IRModule {
       sections.push(this.globals.join("\n"))
     }
     if (this.declarations.length > 0) {
-      sections.push(this.declarations.join("\n"))
+      sections.push(withRawAttrs(this.declarations.join("\n"), this.rawAttrs))
     }
     if (this.rawDefinitions.length > 0) {
-      sections.push(this.rawDefinitions.join("\n\n"))
+      sections.push(withRawAttrs(this.rawDefinitions.join("\n\n"), this.rawAttrs))
     }
     if (this.functions.length > 0) {
       const bodies: string[] = []
@@ -727,6 +733,24 @@ export class IRModule {
     }
     return `${sections.join("\n\n")}\n`
   }
+}
+
+/** `text` with `attrs` on each `define` line that does not carry them already. */
+const withRawAttrs = (text: string, attrs: string): string => {
+  if (attrs.length === 0) {
+    return text
+  }
+  const parts: string[] = []
+  let start = 0
+  while (start < text.length) {
+    const newline = text.indexOf("\n", start)
+    const end = newline < 0 ? text.length : newline
+    const line = text.slice(start, end)
+    const definition = line.startsWith("define ") && line.endsWith(" {") && line.indexOf(attrs) < 0
+    parts.push(definition ? `${line.slice(0, line.length - 2)} ${attrs} {` : line)
+    start = end + 1
+  }
+  return parts.join("\n")
 }
 
 /**

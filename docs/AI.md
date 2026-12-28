@@ -205,6 +205,7 @@ rejects. This table is the highest-value part of the page.
 | --- | --- | --- |
 | `if (xs.length)`, `!xs.length`, `if (s.length && ok)` | `Condition must be boolean … (Nish has no truthiness)` / `` Unsupported unary operator `!` on i32 `` / `` Operator `&&` requires boolean operands, got i32 and boolean `` | `if (xs.length !== 0)`, `xs.length === 0`, `if (s.length !== 0 && ok)`; `nish --fix` writes each where it is the test `tsc` reads (an operand of `&&` or `\|\|` only where the whole is a condition or under `!`) |
 | `x == y` | `Loose equality is forbidden` | `x === y` |
+| `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2953) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
@@ -1544,8 +1545,9 @@ export const main = (): i32 => {
   `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
-  (NL2755). One with fields stays in its module, out of every exported
-  signature (NL2746, NL2756). One module may `export declare function` and an
+  (NL2755). One with fields is not itself exported (NL2746). An export may name
+  it for a C host (`--emit-header` defines the struct), not under `--emit-dts`,
+  `--emit-napi` or wasm (NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`
@@ -1569,13 +1571,18 @@ export const main = (): i32 => {
   close it yourself, copy it to a local or capture it. Its owned fields are
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
-  Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+  Neither a panic nor `process.exit` closes it. An export may name it for a C
+  host, which closes it with the header's `<Class>_free`. Rules: `LANGUAGE.md` → "A handle class".
 - **A handle opened from a lent handle closes before it** (NL2939): never
   return a child from the function whose `using` opened its parent, and in a
   class that owns both declare the parent's field first. A factory borrows the
   parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
-- **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
-  function from the page's module named by `--host`, where scalars, enums,
+- **A page links C too** (`--target wasm32`): pass `--emit-link <file>` to
+  `nish` and `--link-file <file>` to `build.sh`. Declare a `size_t` as `u32`
+  there. No C variable and no `cErrno`: return the value from a function.
+  A C function and a `--host` function cannot share a name (NL3074).
+- **A function the page's own TypeScript supplies is no `declare function`**:
+  import it from the module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
 - A function that calls C, and all above it, loses `readnone` and `willreturn`.
 
@@ -2120,8 +2127,7 @@ export const main = (): i32 => {
   `case` of a `switch (s.kind)`, and composed with `s !== null &&`. Two or
   more variants left still give only the tag; an assignment drops the
   narrowing. Where `a || b` held (or `a && b` failed), the variable is what
-  either side proved, `Circle | Square` after two tag tests. A test reads
-  through an assignment: `(t = next()).kind === Kind.Square` narrows `t`. Past an `if`, the
+  either side proved, `Circle | Square` after two tag tests. Past an `if`, the
   variable is what the arms that fall through left it (an `else if` chain
   that returns leaves the variant no test named), including what a test nested
   in each arm proved: two arms that each return when `s.kind === Kind.A` leave
@@ -2356,6 +2362,11 @@ export const main = (): i32 => {
   arrays and objects by **identity**.
 - `< <= > >=` on two numbers of one type and nothing else — not booleans, not
   strings, not structs.
+- **An assignment, `op=`, `++` or `--` is a statement, never a value**
+  (NL2953, in both dialects): an expression statement, or the whole initializer
+  or incrementor of a `for` header. To the right of `&&`, `||`, `??` or `?`, or
+  in an `else if`, nest an `if` rather than storing on the line above, which
+  would always run.
 - `++` / `--` work on **numeric mutable locals only**, not fields or elements.
 - Compound assignment `+= -= *= /= %=` requires a numeric target (so `+=` never
   concatenates strings); the bitwise forms need an integer target.
@@ -2366,13 +2377,9 @@ export const main = (): i32 => {
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
   The index is a name, a literal, a call, a member or element access, or
-  arithmetic or bitwise operators over those (`a[i & 3]`). A write (`a[k++]`,
-  `a[k = 1]`) or a conditional is refused as the whole index or as an operand of
-  a binary operator or `~` (`a[(k = 1) & 3]`): compute it into a `const` first.
-  The operand of a unary `-` and a call's arguments are not looked into, so
-  `a[-(k = 1)]` and `a[f(k = 1) & 3]` are not refused as non-numeric. Both are
-  still unproven indices, so they need `--allow-panics`; write those with a
-  `const` too.
+  arithmetic or bitwise operators over those (`a[i & 3]`). A
+  conditional is refused as the whole index or as an operand of a binary
+  operator or `~`: compute it into a `const` first.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field

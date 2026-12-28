@@ -213,8 +213,55 @@ PASS  a retry with only a cookie
 PASS  a retry with only a cookie: the share's group stays
 PASS  a retry with only a cookie: the second hello echoes it
 PASS  a CertificateRequest
-PASS  a CertificateRequest: failed
-PASS  a CertificateRequest: keeps its alert
+PASS  a second CertificateRequest
+PASS  a second CertificateRequest: failed
+PASS  a second CertificateRequest: keeps its alert
+PASS  a CertificateRequest before EncryptedExtensions
+PASS  a CertificateRequest before EncryptedExtensions: failed
+PASS  a CertificateRequest before EncryptedExtensions: keeps its alert
+PASS  a CertificateRequest after Certificate
+PASS  a CertificateRequest after Certificate: failed
+PASS  a CertificateRequest after Certificate: keeps its alert
+PASS  a CertificateRequest with no signature_algorithms
+PASS  a CertificateRequest with no signature_algorithms: failed
+PASS  a CertificateRequest with no signature_algorithms: keeps its alert
+PASS  a CertificateRequest with certificate_authorities
+PASS  a CertificateRequest with signature_algorithms twice
+PASS  a CertificateRequest with signature_algorithms twice: failed
+PASS  a CertificateRequest with signature_algorithms twice: keeps its alert
+PASS  a CertificateRequest with an ALPN extension
+PASS  a CertificateRequest with an ALPN extension: failed
+PASS  a CertificateRequest with an ALPN extension: keeps its alert
+PASS  a CertificateRequest with extension 41
+PASS  a CertificateRequest with extension 41: failed
+PASS  a CertificateRequest with extension 41: keeps its alert
+PASS  a CertificateRequest with extension 42
+PASS  a CertificateRequest with extension 42: failed
+PASS  a CertificateRequest with extension 42: keeps its alert
+PASS  a CertificateRequest with extension 45
+PASS  a CertificateRequest with extension 45: failed
+PASS  a CertificateRequest with extension 45: keeps its alert
+PASS  a CertificateRequest with extension 28
+PASS  a CertificateRequest with extension 28: failed
+PASS  a CertificateRequest with extension 28: keeps its alert
+PASS  a CertificateRequest with extension 57
+PASS  a CertificateRequest with extension 57: failed
+PASS  a CertificateRequest with extension 57: keeps its alert
+PASS  a CertificateRequest with a context
+PASS  a CertificateRequest with a context: failed
+PASS  a CertificateRequest with a context: keeps its alert
+PASS  a CertificateRequest with half a scheme
+PASS  a CertificateRequest with half a scheme: failed
+PASS  a CertificateRequest with half a scheme: keeps its alert
+PASS  a CertificateRequest with bytes after its schemes
+PASS  a CertificateRequest with bytes after its schemes: failed
+PASS  a CertificateRequest with bytes after its schemes: keeps its alert
+PASS  a CertificateRequest cut short
+PASS  a CertificateRequest cut short: failed
+PASS  a CertificateRequest cut short: keeps its alert
+PASS  a CertificateRequest whose context runs past it
+PASS  a CertificateRequest whose context runs past it: failed
+PASS  a CertificateRequest whose context runs past it: keeps its alert
 PASS  a Certificate with no entries
 PASS  a Certificate with no entries: failed
 PASS  a Certificate with no entries: keeps its alert
@@ -230,6 +277,15 @@ PASS  a CertificateVerify cut short: keeps its alert
 PASS  a CertificateVerify with a scheme not offered
 PASS  a CertificateVerify with a scheme not offered: failed
 PASS  a CertificateVerify with a scheme not offered: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601: keeps its alert
 PASS  a CertificateVerify with bytes after it
 PASS  a CertificateVerify with bytes after it: failed
 PASS  a CertificateVerify with bytes after it: keeps its alert
@@ -263,4 +319,160 @@ PASS  a wiped client: failed
 PASS  a wiped client: keeps its alert
 PASS  a secret pool of a negative hash length: no client Finished
 PASS  a secret pool of a negative hash length: no CertificateVerify input
-tls client refusals: 265 passed, 0 failed, 0 skipped
+PASS  a TLS 1.2 ServerHello: by default
+PASS  a TLS 1.2 ServerHello: with TLS 1.2 allowed
+PASS  one with no extensions at all: by default
+PASS  one with no extensions at all: with TLS 1.2 allowed
+PASS  the TLS 1.2 sentinel: by default
+PASS  the TLS 1.2 sentinel: with TLS 1.2 allowed
+PASS  the TLS 1.1 sentinel: by default
+PASS  the TLS 1.1 sentinel: with TLS 1.2 allowed
+PASS  the TLS 1.1 sentinel under legacy_version 0x0302: by default
+PASS  the TLS 1.1 sentinel under legacy_version 0x0302: with TLS 1.2 allowed
+PASS  legacy_version 0x0302: by default
+PASS  legacy_version 0x0302: with TLS 1.2 allowed
+PASS  legacy_version 0x0300: by default
+PASS  legacy_version 0x0300: with TLS 1.2 allowed
+PASS  legacy_version 0x0304 alone: by default
+PASS  legacy_version 0x0304 alone: with TLS 1.2 allowed
+PASS  supported_versions naming 0x0303: by default
+PASS  supported_versions naming 0x0303: with TLS 1.2 allowed
+PASS  supported_versions naming 0x0304 under legacy_version 0x0302: by default
+PASS  supported_versions naming 0x0304 under legacy_version 0x0302: with TLS 1.2 allowed
+PASS  a first HelloRetryRequest without supported_versions: by default
+PASS  a first HelloRetryRequest without supported_versions: with TLS 1.2 allowed
+PASS  a HelloRetryRequest
+PASS  then a TLS 1.2 ServerHello: by default
+PASS  a HelloRetryRequest
+PASS  then a TLS 1.2 ServerHello: with TLS 1.2 allowed
+PASS  a HelloRetryRequest
+PASS  then a second one: by default
+PASS  a HelloRetryRequest
+PASS  then a second one: with TLS 1.2 allowed
+PASS  a HelloRetryRequest
+PASS  then a second one without supported_versions: by default
+PASS  a HelloRetryRequest
+PASS  then a second one without supported_versions: with TLS 1.2 allowed
+PASS  by default the hello offers TLS 1.3 alone
+PASS  no extended_master_secret
+PASS  no renegotiation_info
+PASS  and the TLS 1.3 suites
+PASS  and no PKCS#1 v1.5 signature
+PASS  allowed, it offers TLS 1.3 and then TLS 1.2
+PASS  an empty extended_master_secret
+PASS  an empty renegotiated_connection
+PASS  the six suites after the TLS 1.3 ones, and no SCSV
+PASS  PKCS#1 v1.5 signatures after the others
+PASS  no ec_point_formats
+PASS  groups with none TLS 1.2 can use
+PASS  are enough for TLS 1.3
+PASS  no extended_master_secret
+PASS  no extended_master_secret: nothing more is taken
+PASS  no renegotiation_info
+PASS  no renegotiation_info: nothing more is taken
+PASS  a renegotiated_connection that is not empty
+PASS  a renegotiated_connection that is not empty: nothing more is taken
+PASS  a renegotiation_info with no length
+PASS  a renegotiation_info with no length: nothing more is taken
+PASS  an extended_master_secret with a body
+PASS  an extended_master_secret with a body: nothing more is taken
+PASS  extended_master_secret twice
+PASS  extended_master_secret twice: nothing more is taken
+PASS  a session ticket
+PASS  a session ticket: nothing more is taken
+PASS  ec_point_formats
+PASS  ec_point_formats: nothing more is taken
+PASS  encrypt_then_mac
+PASS  encrypt_then_mac: nothing more is taken
+PASS  ALPN that was not offered
+PASS  ALPN that was not offered: nothing more is taken
+PASS  an ALPN protocol that was not offered
+PASS  a server_name the client did not send
+PASS  one it did send
+PASS  DEFLATE
+PASS  DEFLATE: nothing more is taken
+PASS  the suite 1301
+PASS  the suite 1303
+PASS  the suite c023
+PASS  the suite c009
+PASS  the suite 009c
+PASS  the suite c0ac
+PASS  the suite 00ff
+PASS  the ClientHello carries a session id
+PASS  a ServerHello that echoes it
+PASS  one with an id of the server's own
+PASS  an x25519 share that gives zero
+PASS  an x25519 share that gives zero: nothing more is taken
+PASS  a P-256 share that is on no curve
+PASS  a P-256 share that is on no curve: nothing more is taken
+PASS  a compressed P-256 share
+PASS  a compressed P-256 share: nothing more is taken
+PASS  X25519MLKEM768
+PASS  X25519MLKEM768: nothing more is taken
+PASS  secp384r1
+PASS  secp384r1: nothing more is taken
+PASS  explicit curve parameters
+PASS  explicit curve parameters: nothing more is taken
+PASS  a group the client did not offer
+PASS  the signature scheme 0201
+PASS  the signature scheme 0201: nothing more is taken
+PASS  the signature scheme 0203
+PASS  the signature scheme 0203: nothing more is taken
+PASS  the signature scheme 0301
+PASS  the signature scheme 0301: nothing more is taken
+PASS  the signature scheme 0503
+PASS  the signature scheme 0503: nothing more is taken
+PASS  the signature scheme 0807
+PASS  the signature scheme 0807: nothing more is taken
+PASS  the signature scheme 0809
+PASS  the signature scheme 0809: nothing more is taken
+PASS  a signature that does not verify
+PASS  a signature that does not verify: nothing more is taken
+PASS  an RSA certificate under an ECDSA suite
+PASS  an RSA certificate under an ECDSA suite: nothing more is taken
+PASS  a P-384 certificate under an ECDSA suite
+PASS  a P-384 certificate under an ECDSA suite: nothing more is taken
+PASS  an ECDSA certificate under an RSA suite
+PASS  an ECDSA certificate under an RSA suite: nothing more is taken
+PASS  an RSA signature under an ECDSA key
+PASS  an RSA signature under an ECDSA key: nothing more is taken
+PASS  an ECDSA signature under an RSA key
+PASS  an ECDSA signature under an RSA key: nothing more is taken
+PASS  no Certificate
+PASS  no ServerKeyExchange
+PASS  a CertificateRequest before the ServerKeyExchange
+PASS  a second CertificateRequest
+PASS  a second Certificate
+PASS  a second ServerHello
+PASS  a CertificateStatus
+PASS  a NewSessionTicket
+PASS  a Finished in the clear
+PASS  a HelloRequest after the ServerHelloDone
+PASS  one before it
+PASS  a ServerHelloDone with a body
+PASS  a HelloRequest with a body
+PASS  a Certificate with no certificate
+PASS  a certificate that does not parse
+PASS  a ServerHello with a byte more
+PASS  a ServerHello with a byte less
+PASS  a Certificate with a byte more
+PASS  a Certificate with a byte less
+PASS  a ServerKeyExchange with a byte more
+PASS  a ServerKeyExchange with a byte less
+PASS  a flight whose every message is cut across records
+PASS  asks for its verdict
+PASS  and is accepted
+PASS  a CertificateRequest: a good one
+PASS  a CertificateRequest: one that names an authority
+PASS  a CertificateRequest: one with no certificate type
+PASS  a CertificateRequest: one with no scheme
+PASS  a CertificateRequest: an odd list of schemes
+PASS  a CertificateRequest: an empty authority
+PASS  a CertificateRequest: a byte too many
+PASS  a Finished of 0 bytes
+PASS  a Finished of 11 bytes
+PASS  a Finished of 13 bytes
+PASS  a Finished of 32 bytes
+PASS  a Finished of other bytes
+PASS  the client's own Finished sent back
+tls client refusals: 477 passed, 0 failed, 0 skipped

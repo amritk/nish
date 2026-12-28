@@ -20,11 +20,13 @@ import {
   TLS_EXT_ALPN,
   TLS_EXT_COOKIE,
   TLS_EXT_EARLY_DATA,
+  TLS_EXT_EXTENDED_MASTER_SECRET,
   TLS_EXT_KEY_SHARE,
   TLS_EXT_PRE_SHARED_KEY,
   TLS_EXT_PSK_KEY_EXCHANGE_MODES,
   TLS_EXT_QUIC_TRANSPORT_PARAMETERS,
   TLS_EXT_RECORD_SIZE_LIMIT,
+  TLS_EXT_RENEGOTIATION_INFO,
   TLS_EXT_SERVER_NAME,
   TLS_EXT_SIGNATURE_ALGORITHMS,
   TLS_EXT_SUPPORTED_GROUPS,
@@ -33,13 +35,18 @@ import {
   TLS_GROUP_X25519,
   TLS_GROUP_X25519MLKEM768,
   TLS_HANDSHAKE_CERTIFICATE,
+  TLS_HANDSHAKE_CERTIFICATE_REQUEST,
   TLS_HANDSHAKE_CERTIFICATE_VERIFY,
   TLS_HANDSHAKE_CLIENT_HELLO,
+  TLS_HANDSHAKE_CLIENT_KEY_EXCHANGE,
   TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS,
   TLS_HANDSHAKE_FINISHED,
+  TLS_HANDSHAKE_HELLO_REQUEST,
   TLS_HANDSHAKE_MESSAGE_HASH,
   TLS_HANDSHAKE_NEW_SESSION_TICKET,
   TLS_HANDSHAKE_SERVER_HELLO,
+  TLS_HANDSHAKE_SERVER_HELLO_DONE,
+  TLS_HANDSHAKE_SERVER_KEY_EXCHANGE,
   TLS_LEGACY_VERSION,
   TLS_P256_SHARE_SIZE,
   TLS_PSK_DHE_KE,
@@ -49,6 +56,9 @@ import {
   TLS_RECORD_SIZE_LIMIT_MIN,
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
+  TLS_SIGNATURE_RSA_PKCS1_SHA256,
+  TLS_SIGNATURE_RSA_PKCS1_SHA384,
+  TLS_SIGNATURE_RSA_PKCS1_SHA512,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
@@ -59,7 +69,15 @@ import {
   TlsClientHello,
   TlsClientHelloView,
   TlsServerFlightView,
+  tls12ReadCertificate,
+  tls12ReadCertificateRequest,
+  tls12ReadServerHello,
+  tls12ReadServerKeyExchange,
+  tls12WriteClientHello,
+  tls12WriteClientKeyExchange,
+  tls12WriteEmptyCertificate,
   tlsCertificateVerifyContent,
+  tlsClientCertificateVerifyContent,
   tlsClientOffersScheme,
   tlsCopyCertificates,
   tlsCopyWindow,
@@ -76,6 +94,7 @@ import {
   tlsListHas,
   tlsParseClientHello,
   tlsReadCertificate,
+  tlsReadCertificateRequest,
   tlsReadCertificateVerify,
   tlsReadClientHello,
   tlsReadEncryptedExtensions,
@@ -122,9 +141,57 @@ if (hello.alert !== 0) {
 
 <scalar-grid cols="2">
 
+<scalar-card title="tls12​Read​Certificate" icon="phosphor/regular/function" href="#tls12readcertificate">
+
+Reads the body of a TLS 1.2 server's Certificate (RFC 5246 §7.4.2) into `view`: a list of certificates, with no request context and no extensions.
+
+</scalar-card>
+
+<scalar-card title="tls12​Read​Certificate​Request" icon="phosphor/regular/function" href="#tls12readcertificaterequest">
+
+Checks the structure of a TLS 1.2 CertificateRequest's body (RFC 5246 §7.4.4) into `view`'s `alert`: the client answers every one with an empty Certificate, so it reads the types, schemes and authorities only to refuse a malformed list.
+
+</scalar-card>
+
+<scalar-card title="tls12​Read​Server​Hello" icon="phosphor/regular/function" href="#tls12readserverhello">
+
+Reads the body of a TLS 1.2 ServerHello (RFC 5246 §7.4.1.3) into `view`: `tlsReadServerHello`, with the extensions judged by TLS 1.2's rules.
+
+</scalar-card>
+
+<scalar-card title="tls12​Read​Server​Key​Exchange" icon="phosphor/regular/function" href="#tls12readserverkeyexchange">
+
+Reads the body of a TLS 1.2 ECDHE ServerKeyExchange (RFC 8422 §5.4) into `view`: the named curve as `shareGroup`, the point as its share, and the scheme and signature, none of them checked here.
+
+</scalar-card>
+
+<scalar-card title="tls12​Write​Client​Hello" icon="phosphor/regular/function" href="#tls12writeclienthello">
+
+Writes the ClientHello of a client that allows TLS 1.2 at `out[at]` and answers where it ends: `tlsWriteClientHello`'s, still offering TLS 1.3 first, with `suites12` after `suites`, 0x0303 after 0x0304 in `supported_versions`, the three PKCS#1 v1.5 schemes last in `signature_algorithms`, and an empty `extended_master_secret` (RFC 7627 §5.1) and `renegotiation_info` (RFC 5746 §3.4).
+
+</scalar-card>
+
+<scalar-card title="tls12​Write​Client​Key​Exchange" icon="phosphor/regular/function" href="#tls12writeclientkeyexchange">
+
+Writes a TLS 1.2 ECDHE ClientKeyExchange (RFC 8422 §5.7) at `out[at]`.
+
+</scalar-card>
+
+<scalar-card title="tls12​Write​Empty​Certificate" icon="phosphor/regular/function" href="#tls12writeemptycertificate">
+
+Writes the empty Certificate a TLS 1.2 client answers a CertificateRequest with when it sends no certificate (RFC 5246 §7.4.6), at `out[at]`.
+
+</scalar-card>
+
 <scalar-card title="tls​Certificate​Verify​Content" icon="phosphor/regular/function" href="#tlscertificateverifycontent">
 
 What a server's CertificateVerify signs (§4.4.3), in a fresh array (`tlsWriteCertificateVerifyContent`).
+
+</scalar-card>
+
+<scalar-card title="tls​Client​Certificate​Verify​Content" icon="phosphor/regular/function" href="#tlsclientcertificateverifycontent">
+
+What a client's CertificateVerify signs (§4.4.3), in a fresh array: `tlsCertificateVerifyContent` with the context string "TLS 1.3, client CertificateVerify".
 
 </scalar-card>
 
@@ -136,7 +203,7 @@ Whether `scheme` is one the client's `signature_algorithms` offers, the only one
 
 <scalar-card title="tls​Copy​Certificates" icon="phosphor/regular/function" href="#tlscopycertificates">
 
-The DER certificates of the Certificate `tlsReadCertificate` last read into `view`, leaf first, each a fresh array.
+The DER certificates of the Certificate `tlsReadCertificate` or `tls12ReadCertificate` last read into `view`, leaf first, each a fresh array.
 
 </scalar-card>
 
@@ -224,6 +291,12 @@ Reads a server's Certificate body (§4.4.2) into `view`: the request context's l
 
 </scalar-card>
 
+<scalar-card title="tls​Read​Certificate​Request" icon="phosphor/regular/function" href="#tlsreadcertificaterequest">
+
+Reads a CertificateRequest body (§4.3.2) into `view`: its context's length, which the client requires to be 0, and whether its `signature_algorithms` lists the scheme the client signs with.
+
+</scalar-card>
+
 <scalar-card title="tls​Read​Certificate​Verify" icon="phosphor/regular/function" href="#tlsreadcertificateverify">
 
 Reads a CertificateVerify body (§4.4.3) into `view`: the scheme and the signature, neither of them checked here.
@@ -280,7 +353,7 @@ The bytes of `data[at .. at + length)` as a string of one character a byte: ASCI
 
 <scalar-card title="tls​Write​Certificate" icon="phosphor/regular/function" href="#tlswritecertificate">
 
-Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it ends: an empty request context, then each DER certificate of `chain`, leaf first, with no extensions of its own.
+Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it ends: an empty request context, then each DER certificate of `chain`, leaf first, with no extensions of its own.
 
 </scalar-card>
 
@@ -431,6 +504,346 @@ share the importing program's flat symbol namespace (`docs/wp26-stdlib.md`
 
 ## Functions
 
+### tls12ReadCertificate
+
+Reads the body of a TLS 1.2 server's Certificate (RFC 5246 §7.4.2) into
+`view`: a list of certificates, with no request context and no extensions.
+`tlsCopyCertificates` copies either version's.
+
+```ts
+const tls12ReadCertificate: (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32,
+) => void
+```
+
+<scalar-field name="view" type="TlsServerFlightView" required>
+
+The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer that holds the message, which the view's windows then point into.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the Certificate body starts in `data`, in bytes, just past the handshake header.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes the body is, from `off`.
+
+</scalar-field>
+
+### tls12ReadCertificateRequest
+
+Checks the structure of a TLS 1.2 CertificateRequest's body (RFC 5246
+§7.4.4) into `view`'s `alert`: the client answers every one with an empty
+Certificate, so it reads the types, schemes and authorities only to refuse
+a malformed list.
+
+```ts
+const tls12ReadCertificateRequest: (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32,
+) => void
+```
+
+<scalar-field name="view" type="TlsServerFlightView" required>
+
+The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer that holds the message, which the view's windows then point into.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the CertificateRequest body starts in `data`, in bytes, just past the handshake header.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes the body is, from `off`.
+
+</scalar-field>
+
+### tls12ReadServerHello
+
+Reads the body of a TLS 1.2 ServerHello (RFC 5246 §7.4.1.3) into `view`:
+`tlsReadServerHello`, with the extensions judged by TLS 1.2's rules. The
+client calls it once `tlsReadServerHello` found no `supported_versions` and
+the profile allows the answer.
+
+A `renegotiation_info` that is not empty is `handshake_failure` (RFC 5746
+§3.4), in `extensionAlert`.
+
+```ts
+const tls12ReadServerHello: (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32,
+) => void
+```
+
+<scalar-field name="view" type="TlsServerFlightView" required>
+
+The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer that holds the message, which the view's windows then point into.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the ServerHello body starts in `data`, in bytes, just past the handshake header.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes the body is, from `off`.
+
+</scalar-field>
+
+### tls12ReadServerKeyExchange
+
+Reads the body of a TLS 1.2 ECDHE ServerKeyExchange (RFC 8422 §5.4) into
+`view`: the named curve as `shareGroup`, the point as its share, and the
+scheme and signature, none of them checked here. The signed parameters are
+the body's first `4 + shareLength` bytes.
+
+A curve described any other way than by name is `illegal_parameter`, in
+`extensionAlert`.
+
+```ts
+const tls12ReadServerKeyExchange: (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32,
+) => void
+```
+
+<scalar-field name="view" type="TlsServerFlightView" required>
+
+The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer that holds the message, which the view's windows then point into.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the ServerKeyExchange body starts in `data`, in bytes, just past the handshake header.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes the body is, from `off`.
+
+</scalar-field>
+
+### tls12WriteClientHello
+
+Writes the ClientHello of a client that allows TLS 1.2 at `out[at]` and
+answers where it ends: `tlsWriteClientHello`'s, still offering TLS 1.3
+first, with `suites12` after `suites`, 0x0303 after 0x0304 in
+`supported_versions`, the three PKCS#1 v1.5 schemes last in
+`signature_algorithms`, and an empty `extended_master_secret` (RFC 7627
+§5.1) and `renegotiation_info` (RFC 5746 §3.4).
+
+```ts
+const tls12WriteClientHello: (
+  out: u8[],
+  at: i32,
+  random: u8[],
+  sessionId: u8[],
+  suites: i32[],
+  groups: i32[],
+  shareGroup: i32,
+  sharePublic: u8[],
+  serverName: string,
+  alpn: string[],
+  cookie: u8[],
+  suites12: i32[],
+) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the message, handshake header first, starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="random" type="u8[]" required>
+
+The client's 32-byte `random` (§4.1.2), written as it is.
+
+</scalar-field>
+
+<scalar-field name="sessionId" type="u8[]" required>
+
+The `legacy_session_id`, 0 to 32 bytes; the client sends 32 for middlebox compatibility.
+
+</scalar-field>
+
+<scalar-field name="suites" type="i32[]" required>
+
+The cipher suites offered, in order of preference.
+
+</scalar-field>
+
+<scalar-field name="groups" type="i32[]" required>
+
+The groups `supported_groups` offers, in order of preference.
+
+</scalar-field>
+
+<scalar-field name="shareGroup" type="i32" required>
+
+The group of the one key share sent, such as `TLS_GROUP_X25519`.
+
+</scalar-field>
+
+<scalar-field name="sharePublic" type="u8[]" required>
+
+That share's public key, its `key_exchange`.
+
+</scalar-field>
+
+<scalar-field name="serverName" type="string" required>
+
+The host name for `server_name`, ASCII; empty to leave the extension out.
+
+</scalar-field>
+
+<scalar-field name="alpn" type="string[]" required>
+
+The ALPN protocols offered, one character a byte, in order; empty to leave ALPN out.
+
+</scalar-field>
+
+<scalar-field name="cookie" type="u8[]" required>
+
+A HelloRetryRequest's `cookie` to echo; empty to send none.
+
+</scalar-field>
+
+<scalar-field name="suites12" type="i32[]" required>
+
+The TLS 1.2 cipher suites offered after `suites`; empty writes `tlsWriteClientHello`'s bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
+  negative, a window is outside its buffer, the end would pass 2^30 - 1, or a vector is longer
+  than its length field holds (`tlsPutLength`): the session id or an ALPN protocol past 255
+  bytes, or the server name, a list (suites, groups, schemes, ALPN, key shares), the key share,
+  the cookie or the extensions past 65,535.
+
+</scalar-field>
+
+### tls12WriteClientKeyExchange
+
+Writes a TLS 1.2 ECDHE ClientKeyExchange (RFC 8422 §5.7) at `out[at]`.
+
+```ts
+const tls12WriteClientKeyExchange: (
+  out: u8[],
+  at: i32,
+  sharePublic: u8[],
+) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the message, handshake header first, starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="sharePublic" type="u8[]" required>
+
+The client's public key: an x25519 key, or an uncompressed P-256 point.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+Where the message ends in `out`; -1 when `at` is negative, the end would pass 2^30 - 1, or
+  the key is over 255 bytes.
+
+</scalar-field>
+
+### tls12WriteEmptyCertificate
+
+Writes the empty Certificate a TLS 1.2 client answers a CertificateRequest
+with when it sends no certificate (RFC 5246 §7.4.6), at `out[at]`.
+
+```ts
+const tls12WriteEmptyCertificate: (
+  out: u8[],
+  at: i32,
+) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the message, handshake header first, starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+Where the message ends in `out`; -1 when `at` is negative or the end would pass 2^30 - 1.
+
+</scalar-field>
+
 ### tlsCertificateVerifyContent
 
 What a server's CertificateVerify signs (§4.4.3), in a fresh array
@@ -445,6 +858,29 @@ const tlsCertificateVerifyContent: (
 <scalar-field name="transcriptHash" type="u8[]" required>
 
 The whole transcript hash through the server's Certificate.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
+
+</scalar-field>
+
+### tlsClientCertificateVerifyContent
+
+What a client's CertificateVerify signs (§4.4.3), in a fresh array: `tlsCertificateVerifyContent`
+with the context string "TLS 1.3, client CertificateVerify".
+
+```ts
+const tlsClientCertificateVerifyContent: (
+  transcriptHash: u8[],
+) => u8[]
+```
+
+<scalar-field name="transcriptHash" type="u8[]" required>
+
+The whole transcript hash through the client's own Certificate.
 
 </scalar-field>
 
@@ -477,8 +913,8 @@ true for ECDSA P-256 or P-384, or RSA-PSS (rsae) with SHA-256, SHA-384 or SHA-51
 
 ### tlsCopyCertificates
 
-The DER certificates of the Certificate `tlsReadCertificate` last read into
-`view`, leaf first, each a fresh array.
+The DER certificates of the Certificate `tlsReadCertificate` or
+`tls12ReadCertificate` last read into `view`, leaf first, each a fresh array.
 
 ```ts
 const tlsCopyCertificates: (
@@ -1080,6 +1516,49 @@ How many bytes the body is, from `off`.
 
 </scalar-field>
 
+### tlsReadCertificateRequest
+
+Reads a CertificateRequest body (§4.3.2) into `view`: its context's length,
+which the client requires to be 0, and whether its `signature_algorithms`
+lists the scheme the client signs with. A request without
+`signature_algorithms` sets `extensionAlert` to `missing_extension`, and one
+with an extension this module knows from other messages, or the same one
+twice, to `illegal_parameter`. Any other extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
+client ignore what it does not recognise.
+
+```ts
+const tlsReadCertificateRequest: (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32,
+) => void
+```
+
+<scalar-field name="view" type="TlsServerFlightView" required>
+
+The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer that holds the message, which the view's windows then point into.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the CertificateRequest body starts in `data`, in bytes, just past the handshake header.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes the body is, from `off`.
+
+</scalar-field>
+
 ### tlsReadCertificateVerify
 
 Reads a CertificateVerify body (§4.4.3) into `view`: the scheme and the
@@ -1430,9 +1909,10 @@ A fresh string, one character for each byte read. Every caller in
 
 ### tlsWriteCertificate
 
-Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it
+Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it
 ends: an empty request context, then each DER certificate of `chain`, leaf
-first, with no extensions of its own.
+first, with no extensions of its own. An empty `chain` is how a client says
+it has none to send (§4.4.2.3).
 
 ```ts
 const tlsWriteCertificate: (
@@ -2289,20 +2769,24 @@ class TlsServerFlightView
 | Member | |
 | --- | --- |
 | `new TlsServerFlightView()` | Makes an empty view, every window empty and every flag false, for the `tlsRead*` functions to fill. |
+| `acceptsP256: boolean` | Whether a CertificateRequest's `signature_algorithms` lists `ecdsa_secp256r1_sha256`, the one scheme the client signs with. |
 | `alert: i32` | 0 when the message parsed, else `decode_error`. |
 | `alpnAt: i32` | EncryptedExtensions' ALPN: the one protocol the server chose (RFC 7301 §3.1). |
 | `alpnLength: i32` | The chosen protocol name's length in bytes, 0 when ALPN was absent. |
+| `bareCertificates: boolean` | Whether `certificate_list` is a TLS 1.2 one, whose entries carry no extensions (RFC 5246 §7.4.2). |
 | `certificateCount: i32` | How many entries `certificate_list` holds; the first is the server's own certificate. |
 | `certificatesAt: i32` | Certificate's `certificate_list`, every entry in it, and how many there are. |
 | `certificatesLength: i32` | The `certificate_list` window's length in bytes. |
 | `compression: i32` | `legacy_compression_method`, which must be 0 (§4.1.3). |
-| `contextLength: i32` | Certificate's `certificate_request_context`, which must be empty for a server's (§4.4.2). |
+| `contextLength: i32` | The length of a CertificateRequest's or Certificate's `certificate_request_context`, which must be empty in a handshake (§4.3.2, §4.4.2). |
 | `cookieAt: i32` | A HelloRetryRequest's `cookie`, which the second ClientHello echoes (§4.2.2). |
 | `cookieLength: i32` | The cookie's length in bytes, 0 when none was sent. |
 | `extensionAlert: i32` | 0 when the extensions are ones this message may carry, else `illegal_parameter` or `unsupported_extension`. |
 | `hasAlpn: boolean` | Whether EncryptedExtensions carried ALPN. |
 | `hasCookie: boolean` | Whether a HelloRetryRequest carried `cookie`. |
+| `hasExtendedMasterSecret: boolean` | Whether a TLS 1.2 ServerHello carried `extended_master_secret` (RFC 7627 §5.1). |
 | `hasKeyShare: boolean` | Whether the message carried `key_share`. |
+| `hasRenegotiationInfo: boolean` | Whether a TLS 1.2 ServerHello carried `renegotiation_info` (RFC 5746 §3.4). |
 | `hasSupportedVersions: boolean` | Whether the message carried `supported_versions`: a TLS 1.3 ServerHello must (§4.2.1). |
 | `isRetry: boolean` | A ServerHello whose `random` is the HelloRetryRequest value (§4.1.3). |
 | `legacyVersion: i32` | ServerHello's `legacy_version` as sent; a TLS 1.3 server sends 0x0303 and names 1.3 in `supported_versions` (§4.1.3). |
@@ -2458,6 +2942,14 @@ An extension in a server message that the client never offered (§4.2).
 
 </scalar-card>
 
+<scalar-card title="23" icon="phosphor/regular/hash">
+
+`TLS_EXT_EXTENDED_MASTER_SECRET: i32`
+
+`extended_master_secret` (RFC 7627 §5.1): empty, and required of a TLS 1.2 server.
+
+</scalar-card>
+
 <scalar-card title="51" icon="phosphor/regular/hash">
 
 `TLS_EXT_KEY_SHARE: i32`
@@ -2495,6 +2987,14 @@ An extension in a server message that the client never offered (§4.2).
 `TLS_EXT_RECORD_SIZE_LIMIT: i32`
 
 `record_size_limit` (RFC 8449 §4): the largest protected record plaintext the sender will take, content type included.
+
+</scalar-card>
+
+<scalar-card title="0xff01" icon="phosphor/regular/hash">
+
+`TLS_EXT_RENEGOTIATION_INFO: i32`
+
+`renegotiation_info` (RFC 5746 §3.2): empty in a first handshake, and required of a TLS 1.2 server.
 
 </scalar-card>
 
@@ -2559,7 +3059,15 @@ offers first: an ML-KEM-768 share, then an x25519 share, in each key_share.
 
 `TLS_HANDSHAKE_CERTIFICATE: i32`
 
-`certificate` (§4.4.2): the server's chain, leaf first.
+`certificate` (§4.4.2): a side's chain, leaf first; a client's may be empty.
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`TLS_HANDSHAKE_CERTIFICATE_REQUEST: i32`
+
+`certificate_request` (§4.3.2): the server asks the client for a certificate, between EncryptedExtensions and its own.
 
 </scalar-card>
 
@@ -2580,6 +3088,14 @@ HelloRetryRequest.
 
 </scalar-card>
 
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`TLS_HANDSHAKE_CLIENT_KEY_EXCHANGE: i32`
+
+`client_key_exchange` (RFC 5246 §7.4.7, RFC 8422 §5.7): a TLS 1.2 client's ephemeral share.
+
+</scalar-card>
+
 <scalar-card title="8" icon="phosphor/regular/hash">
 
 `TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS: i32`
@@ -2593,6 +3109,14 @@ HelloRetryRequest.
 `TLS_HANDSHAKE_FINISHED: i32`
 
 `finished` (§4.4.4): the MAC over the transcript that closes a side's flight.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`TLS_HANDSHAKE_HELLO_REQUEST: i32`
+
+`hello_request` (RFC 5246 §7.4.1.1): a TLS 1.2 server's call for a new handshake, which the client ignores.
 
 </scalar-card>
 
@@ -2617,6 +3141,22 @@ The synthetic message a HelloRetryRequest puts in the transcript in place of the
 `TLS_HANDSHAKE_SERVER_HELLO: i32`
 
 `server_hello` (§4.1.3), which a HelloRetryRequest shares, told apart by its `random`.
+
+</scalar-card>
+
+<scalar-card title="14" icon="phosphor/regular/hash">
+
+`TLS_HANDSHAKE_SERVER_HELLO_DONE: i32`
+
+`server_hello_done` (RFC 5246 §7.4.5): the empty message that ends a TLS 1.2 server's first flight.
+
+</scalar-card>
+
+<scalar-card title="12" icon="phosphor/regular/hash">
+
+`TLS_HANDSHAKE_SERVER_KEY_EXCHANGE: i32`
+
+`server_key_exchange` (RFC 5246 §7.4.3, RFC 8422 §5.4): a TLS 1.2 server's ephemeral share, signed.
 
 </scalar-card>
 
@@ -2673,6 +3213,30 @@ The size of a hello's `random` (§4.1.2).
 `TLS_SIGNATURE_ECDSA_SECP384R1_SHA384: i32`
 
 `ecdsa_secp384r1_sha384` (§4.2.3), offered by the client.
+
+</scalar-card>
+
+<scalar-card title="0x0401" icon="phosphor/regular/hash">
+
+`TLS_SIGNATURE_RSA_PKCS1_SHA256: i32`
+
+`rsa_pkcs1_sha256` (§4.2.3), offered only by a client that allows TLS 1.2 and accepted only there.
+
+</scalar-card>
+
+<scalar-card title="0x0501" icon="phosphor/regular/hash">
+
+`TLS_SIGNATURE_RSA_PKCS1_SHA384: i32`
+
+`rsa_pkcs1_sha384` (§4.2.3), offered and accepted as `TLS_SIGNATURE_RSA_PKCS1_SHA256` is.
+
+</scalar-card>
+
+<scalar-card title="0x0601" icon="phosphor/regular/hash">
+
+`TLS_SIGNATURE_RSA_PKCS1_SHA512: i32`
+
+`rsa_pkcs1_sha512` (§4.2.3), offered and accepted as `TLS_SIGNATURE_RSA_PKCS1_SHA256` is.
 
 </scalar-card>
 

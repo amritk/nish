@@ -2,7 +2,7 @@
 
 # nish/net/tls/record-client
 
-A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. Bytes the server sent go in, bytes to send come out, and once the handshake is done application data flows both ways. The mirror of `nish/net/tls/record-server`.
+A TLS client over a byte stream, TLS 1.3 and, when `TlsClientConfig.allowTls12` lets the server pick it, TLS 1.2: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. Bytes the server sent go in, bytes to send come out, and once the handshake is done application data flows both ways. The mirror of `nish/net/tls/record-server`.
 
 ```ts
 import {
@@ -44,9 +44,26 @@ fatal alert under whatever keys the client writes with. KeyUpdate (§4.6.3)
 both ways, with the server's limits: `TLS_RECORD_IDLE_LIMIT` records in a row
 that carry nothing, and `TLS_RECORD_MAX_KEY_UPDATES` KeyUpdates. A
 NewSessionTicket is handed to `TlsClient`, which checks and drops it; any
-other post-handshake message is `unexpected_message` (no client certificate
-is offered, so no CertificateRequest). A stream that ends without
+other post-handshake message is `unexpected_message` (the hello does
+not offer `post_handshake_auth`, so a CertificateRequest too). A stream that ends without
 `close_notify` is truncation.
+
+</scalar-detail>
+
+<scalar-detail title="TLS 1.2">
+
+Once `TlsClient` holds a TLS 1.2 handshake the records are
+`nish/net/tls/record12`'s. The client's `change_cipher_spec` goes in the
+clear right before its Finished, and the keys of both directions are
+installed there. The server's is no longer compatibility but the key change
+itself: exactly one, after the client's Finished and right before the
+server's, and `unexpected_message` anywhere else. There is no KeyUpdate, so
+a direction ends at its record limit: `write` closes the connection with
+the last sequence number the client may use. A HelloRequest after the
+handshake is dropped and counts against `TLS_RECORD_IDLE_LIMIT`, so no
+second handshake starts (`nish/net/tls/client12` counts those before it);
+any other handshake message is
+`unexpected_message`.
 
 </scalar-detail>
 
@@ -57,7 +74,9 @@ records after the server's CertificateVerify stay in the reader and
 `interest` says `TLS_RECORD_AUTH`: nothing more is read until the caller
 has checked the chain and the signature and called `authenticate(true)` —
 or `authenticate(false)` / `reject(alert)`, which fail the connection with
-the alert sent. Nothing here proves who the server is.
+the alert sent. Nothing here proves who the server is. Under TLS 1.2 the
+signature is the ServerKeyExchange's, which `authenticate(true)` checks
+itself; the chain is still the caller's.
 
 </scalar-detail>
 
@@ -86,22 +105,25 @@ direction; `wipe` wipes the rest (TLS-1, TLS-3 and "The client" in
 </scalar-detail>
 
 Refusals are alerts, never panics. Written from RFC 8446 §4.6.3, §5, §6
-and §D.4, not ported from another implementation.
+and §D.4, and for TLS 1.2 from RFC 5246 §6.2, §7.1 and §7.4.1.1, not ported from another implementation.
 
 ## Classes
 
 ### TlsRecordClient
 
-One TLS 1.3 client connection over a stream. Make one per connection
+One TLS client connection over a stream. Make one per connection
 around a fresh `TlsClient`, which it starts, and drive it with `receive`,
 `consume`, `read`, `write` and `authenticate` as `interest` says.
 
 The fields are readable: `state`, `alert` (the alert this client sent, or
 0), `peerAlert` (the error alert the server sent, or -1), `peerClosed`
 (the server's `close_notify` arrived), `tls` (the handshake: suite, ALPN,
-the server's certificates, exporter secret), and the two protections with
-their sequence numbers. `padding` is how many zero bytes each protected
-record the client writes carries after its content type (§5.4).
+the server's certificates, and the exporter secret, which a TLS 1.2
+connection does not derive), and the two protections with
+their sequence numbers (`readProtection12` and `writeProtection12` on a TLS
+1.2 connection, `tls.version()` 0x0303). `padding` is how many zero bytes each protected
+record the client writes carries after its content type (§5.4); a TLS 1.2
+record carries none.
 
 ```ts
 class TlsRecordClient
@@ -119,23 +141,25 @@ class TlsRecordClient
 | `peerAlert: i32` | The error alert the server sent, or -1 when it sent none. |
 | `peerClosed: boolean` | True once the server's `close_notify` has arrived. |
 | `readProtection: TlsRecordProtection` | Opens the server's records; its sequence number counts the records read at the current keys. |
+| `readProtection12: Tls12RecordProtection` | Opens the server's records after its `change_cipher_spec` on a TLS 1.2 connection; no keys on any other. |
 | `state: i32` | Where the connection stands: one of the `TLS_RECORD_STATE_*` constants. |
-| `tls: TlsClient` | The handshake underneath: read it for the suite, ALPN, the server's certificates and the exporter secret. |
+| `tls: TlsClient` | The handshake underneath: read it for the suite, ALPN, the server's certificates and, under TLS 1.3, the exporter secret. |
 | `writeProtection: TlsRecordProtection` | Seals the client's records; its sequence number counts the records written at the current keys. |
+| `writeProtection12: Tls12RecordProtection` | Seals the client's records from its Finished on, on a TLS 1.2 connection; no keys on any other. |
 | `abort(): void` | The socket failed under the connection: it ends with nothing more sent, and every key it holds wiped. |
-| `authenticate(ok: boolean): i32` | The caller's verdict on the server's certificate chain and CertificateVerify, while `interest` says `TLS_RECORD_AUTH` (`TlsClient.authenticate`): `true` reads on to the server's Finished and seals the client's; `false` fails the connection with `bad_certificate` sent. Answers 0, or a non-zero alert once the connection has failed (`failure`) — a verdict given before one is due answers `internal_error`. |
+| `authenticate(ok: boolean): i32` | The caller's verdict on the server's certificate chain and CertificateVerify, while `interest` says `TLS_RECORD_AUTH` (`TlsClient.authenticate`): `true` reads on to the server's Finished and seals the client's; `false` fails the connection with `bad_certificate` sent. Answers 0, or a non-zero alert once the connection has failed (`failure`) — a verdict given before one is due answers `internal_error`. Under TLS 1.2 there is no CertificateVerify: `ok` is the verdict on the chain, and `true` checks the server's key exchange signature here. |
 | `close(): void` | Closes the client's side (§6.1): a `close_notify`, after which `write` answers `TLS_RECORD_PIPE`. Application data already written stays ahead of the alert; the write keys are wiped once it is sealed. Closed before the handshake is done — before the client's Finished is sealed — the client reads nothing more, and the read keys and everything `TlsClient` holds are wiped at once. Nothing happens once the connection has failed or closed. |
 | `consume(n: i32): void` | Lets the first `n` bytes of `output` go, once the socket has taken them, and seals what was waiting for the room. |
 | `end(): void` | The server's TCP stream ended: the orderly end after its `close_notify`, truncation before it. |
 | `failure(): i32` | Why a failed connection failed, never 0: the alert the client sent, else the server's error alert, else `internal_error` for a failure with no alert of its own (truncation, `abort`, `close_notify` mid-handshake). |
 | `interest(): i32` | What the connection wants next, as `TLS_RECORD_*` bits: read the socket, write it, `read`, the caller's verdict on the server (`TLS_RECORD_AUTH`), or nothing more ever (`TLS_RECORD_DONE`). |
-| `keyUpdate(requestPeer: boolean): i32` | Sends a KeyUpdate now, asking the server to update too when `requestPeer` (§4.6.3). Answers 0, `TLS_RECORD_AGAIN` while the handshake is under way or `output` is full, `TLS_RECORD_PIPE` once the client has closed or the connection failed, or `TLS_RECORD_RESET` when the next keys do not install. |
+| `keyUpdate(requestPeer: boolean): i32` | Sends a KeyUpdate now, asking the server to update too when `requestPeer` (§4.6.3). Answers 0, `TLS_RECORD_AGAIN` while the handshake is under way or `output` is full, `TLS_RECORD_PIPE` once the client has closed or the connection failed, `TLS_RECORD_INVALID` on an open TLS 1.2 connection, which has no KeyUpdate, or `TLS_RECORD_RESET` when the next keys do not install. |
 | `read(buf: u8[], off: i32, len: i32): i32` | Application data from the server, into `buf[off .. off + len)`: the count; 0 at the end of its stream (its `close_notify`) or for a `len` of 0; `TLS_RECORD_AGAIN` when nothing is waiting; `TLS_RECORD_RESET` once the connection has failed; `TLS_RECORD_INVALID` for a window outside `buf`. |
 | `receive(data: u8[], off: i32, len: i32): i32` | Takes bytes of the server's stream, `data[off .. off + len)`, and handles every record they complete. Answers how many it took, fewer than `len` only when its buffers are full, or `TLS_RECORD_INVALID` for a window outside `data`. Once the connection has failed, the server has sent `close_notify`, or the client closed before the handshake was done, bytes are taken and dropped (§6.1). |
 | `reject(alert: i32): i32` | Refuses the server with the caller's `alert` (`TlsClient.reject`), sent; answers the alert. |
 | `space(): i32` | How many bytes `receive` would take now: what the socket should read at most. |
 | `wipe(): void` | Wipes everything this connection holds: both traffic secrets at both hash lengths, both directions' keys, the plaintext buffers and everything `TlsClient` holds, so `read` has nothing more to give. Call it when the connection is done with. |
-| `write(data: u8[], off: i32, len: i32): i32` | Application data for the server, `data[off .. off + len)`: seals as much as fits, in records of at most 2^14 bytes, and answers how much that was. A KeyUpdate goes first when the key has protected `recordLimit` records, or the server asked for one. `TLS_RECORD_AGAIN` while the handshake is under way or nothing fits, `TLS_RECORD_PIPE` once the client has closed or the connection failed, `TLS_RECORD_INVALID` for a window outside `data`. |
+| `write(data: u8[], off: i32, len: i32): i32` | Application data for the server, `data[off .. off + len)`: seals as much as fits, in records of at most 2^14 bytes, and answers how much that was. A KeyUpdate goes first when the key has protected `recordLimit` records, or the server asked for one; TLS 1.2 has none, so there the client closes instead, one record short of the limit, which the `close_notify` takes. `TLS_RECORD_AGAIN` while the handshake is under way or nothing fits, `TLS_RECORD_PIPE` once the client has closed or the connection failed, `TLS_RECORD_INVALID` for a window outside `data`. |
 
 ## Constants
 
@@ -145,6 +169,7 @@ class TlsRecordClient
 
 An `interest` bit beside `nish/net/tls/record-server`'s `TLS_RECORD_*`:
 the server's chain and CertificateVerify wait for the caller's verdict,
-`authenticate` or `reject`.
+`authenticate` or `reject`. A TLS 1.2 server sends no CertificateVerify, so
+there the verdict is on the chain alone.
 
 </scalar-card>

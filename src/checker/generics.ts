@@ -1752,7 +1752,7 @@ export const checkGenericCallBound = (
     // where a type parameter is bound beforehand (`findCause`'s witness).
     const deferred =
       (functional && isFunctionParameter(parameters.children[i])) ||
-      isContextualLiteral(args.children[i]) ||
+      isContextualLiteral(unwrapParens(args.children[i])) ||
       isGatheredRest(args.children[i]) ||
       (preset.length > 0 && args.children[i].kind === NodeKind.Null)
     // WP31 §7: an argument keeps its range, so `identity(r)` binds `T` to it.
@@ -4308,15 +4308,11 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
       return whenTrue ?? originOf(ctx, expr.children[2], scope)
     }
     case NodeKind.Binary:
-      // An assignment's value is its right-hand side. Every other operator
-      // answers a type of its own — a number, a boolean, a concatenated
-      // string — which is the operator's result, not the operand's.
+      // An operator answers a type of its own — a number, a boolean, a
+      // concatenated string — which is its result, not the operand's.
       // `??` answers one of its operands, the left one read out of a map: where
       // that came from is not followed, so it fails closed (WP32).
-      if (expr.text === "??") {
-        return unknownOrigin(expr)
-      }
-      return expr.text === "=" ? originOf(ctx, expr.children[1], scope) : null
+      return expr.text === "??" ? unknownOrigin(expr) : null
     case NodeKind.Index:
       return originElement(originOf(ctx, expr.children[0], scope))
     case NodeKind.Member:

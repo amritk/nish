@@ -1363,6 +1363,18 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
 const RUNTIME_ASYNC_TEXT_BUDGET = 4608
 
 /**
+ * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-keychain.c`
+ * -- the reader of the macOS trust settings behind `pkiLoadSystemRoots` (WP75 S2). A unit
+ * of its own because it calls Security.framework, which only a program that loads the
+ * system's roots links (scripts/build.sh).
+ *
+ * Measured **0 bytes** on 2026-12-26 with clang 18.1.3 on linux-x64: everything in it is
+ * inside `#ifdef __APPLE__`, and the budget is 0 so that nothing in it can reach another
+ * target. The macOS half has no ceiling, as no budget is measured on macOS.
+ */
+const RUNTIME_KEYCHAIN_TEXT_BUDGET = 0
+
+/**
  * The SQLite compile-time options `scripts/build.sh` compiles `runtime/sqlite/` with
  * (its `SQLITE_THREADSAFE=0` build; `--threads` gives 2). `nish-sqlite.c` includes the
  * amalgamation and refuses to compile without the options its cursors rely on, so the
@@ -1523,8 +1535,17 @@ export const SQLITE_BUILD_DEFINES = [
  * `cell_order` 198 → 258, which now inlines `cell_local` (104), and `first_int` (131)
  * is inlined into its one caller. Raised to the next 256-byte boundary, with 162 bytes
  * left.
+ * Measured **19,670 bytes** on 2026-12-27 by clang 18.1.3 (+1,094), once a program's own
+ * functions answer calls from SQL (`createFunction`, `stepWith` and `FunctionCall`): the
+ * trampoline SQLite calls, `function_call` 120; `nishsqlite_create_function` 180 and
+ * `nishsqlite_step_with` 29; the argument reads 382 with `arg_of`, of which
+ * `nishsqlite_arg_into` is 192; the results 332 with `result_of`;
+ * `nishsqlite_call_function` 30; and `tables_hide` 106 with `tables_show` 70, which a
+ * cursor's lend now shares (`nishsqlite_cursor_lend` 242 → 146 and
+ * `nishsqlite_cursor_give_back` 114 → 55). Raised to the next 256-byte boundary, with
+ * 42 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 18688
+const RUNTIME_SQLITE_TEXT_BUDGET = 19712
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1729,8 +1750,11 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  * were 4 (#4095, `QUIC_CONN_PACKET_STREAMS`): the application space keeps 21
  * bytes a frame for each of its 129 rows, so that a lost packet's streams go
  * again.
+ *
+ * Moved to **189,088 bytes** (+8) by the count of walks `bufferBlocked` makes
+ * (#4098), which `link/net_quic_recovery` reads to pin that a packet costs none.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 189080
+export const HTTP3_SERVER_SLOT_BYTES = 189088
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
@@ -1833,6 +1857,7 @@ export const RUNTIME_BUDGETS = [
     ["-DNISH_ARENA_RANGE=1", "-DNISH_THREADS=1"],
   ],
   ["runtime/runtime-async.c", RUNTIME_ASYNC_TEXT_BUDGET, "RUNTIME_ASYNC_TEXT_BUDGET", []],
+  ["runtime/runtime-keychain.c", RUNTIME_KEYCHAIN_TEXT_BUDGET, "RUNTIME_KEYCHAIN_TEXT_BUDGET", []],
   [
     "runtime/sqlite/nish-sqlite.c",
     RUNTIME_SQLITE_TEXT_BUDGET,

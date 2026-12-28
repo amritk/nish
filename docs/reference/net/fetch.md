@@ -14,6 +14,7 @@ import {
   HTTP_E_BODY_TOO_LARGE,
   HTTP_E_CANCELLED,
   HTTP_E_CERTIFICATE,
+  HTTP_E_CLIENT_CERT,
   HTTP_E_CONNECT_TIMEOUT,
   HTTP_E_CONTENT_CODING,
   HTTP_E_DNS,
@@ -37,6 +38,8 @@ import {
   HttpRequest,
   HttpResponse,
   RequestInit,
+  TLS_VERSION_1_2,
+  TLS_VERSION_1_3,
   fetch,
   fetchSync,
   httpChooseProxy,
@@ -69,7 +72,7 @@ Fetches `url` without blocking the process: the task waits on the executor while
 
 <scalar-card title="fetch​Sync" icon="phosphor/regular/function" href="#fetchsync">
 
-One fetch on a client of its own, closed once the body has been read or the fetch failed.
+One fetch on a client of its own, closed once the body has been read or the fetch failed; a client certificate's key is wiped before it returns.
 
 </scalar-card>
 
@@ -244,8 +247,9 @@ head check first.
 fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
 error. "The same place" is the origin, the proxy with its credentials, and
-for https the trust roots and distrusted keys the server was checked against:
-a fetch that differs in any of them, in its outbound policy or in
+for https the trust roots and distrusted keys the server was checked against,
+the client certificate it was offered and the oldest TLS version it was
+allowed: a fetch that differs in any of them, in its outbound policy or in
 `maxHeaderBytes` or `maxBodyBytes`, opens its own.
 
 </scalar-detail>
@@ -260,11 +264,11 @@ did not process the first.
 
 **Redirects** are not followed unless `followRedirects` is set, and then
 only to the same origin unless `crossOriginRedirects` is set too. A hop to
-another origin drops `Authorization`, `Proxy-Authorization`, `Cookie` and
-the caller's `Host`; a hop from https to http is always refused; 303 turns
-any method but HEAD into a GET without a body, as do 301 and 302 after a
-POST, and 307 and 308 keep the method and the body (RFC 9110 §15.4). Past
-`maxRedirects` hops the fetch fails.
+another origin drops `Authorization`, `Proxy-Authorization`, `Cookie`, the
+caller's `Host` and the client certificate; a hop from https to http is
+always refused; 303 turns any method but HEAD into a GET without a body, as
+do 301 and 302 after a POST, and 307 and 308 keep the method and the body
+(RFC 9110 §15.4). Past `maxRedirects` hops the fetch fails.
 
 </scalar-detail>
 
@@ -344,7 +348,7 @@ The response with its body, or the failure: never a panic.
 ### fetchSync
 
 One fetch on a client of its own, closed once the body has been read or
-the fetch failed. Null on a failure, with no way to say why: a program
+the fetch failed; a client certificate's key is wiped before it returns. Null on a failure, with no way to say why: a program
 that reports its errors fetches through a `FetchSyncClient`.
 
 ```ts
@@ -572,7 +576,11 @@ connection takes no more fetches. With `readTimeoutMs` 0 that is half its
 seconds when neither sets one.
 
 Fetches share a connection only when their origin, proxy, trust roots,
-distrusted keys, outbound policy and response header limit are all the same.
+distrusted keys, outbound policy, response header limit, client certificate
+and oldest TLS version are all the same. A certificate is compared by the paths of its
+two files, which are read as each connection starts to open. A pair put
+under the same names is offered on connections opened after that, not on one
+the pool already shares; `close()` stops later fetches from sharing that one.
 An https connection that speaks HTTP/1.1 is not kept.
 
 What a fetch allocates while it is handed a pool is freed when the function
@@ -686,6 +694,8 @@ class HttpOptions
 | Member | |
 | --- | --- |
 | `new HttpOptions()` |  |
+| `clientCertPemPath: string \| null` | A PEM file of the certificate an https server that asks for one is answered with, the client's own first and each issuer after it; null, the default, for none. It goes with `clientKeyPemPath`. A redirect to another origin is not given it, and neither is a server that picks TLS 1.2. |
+| `clientKeyPemPath: string \| null` | A PEM file of that certificate's P-256 key, unencrypted. Anything wrong with the pair fails an https fetch with `HTTP_E_CLIENT_CERT` before it connects. |
 | `connectTimeoutMs: i32` | The budget for the lookup and the connect together; 0 or less for none but the total. |
 | `crossOriginRedirects: boolean` | Let a followed redirect go to another origin (see the module comment). |
 | `decodeContent: boolean` | Ask for gzip and deflate and decode the answer's body (see the module comment). A caller's own `Accept-Encoding` is sent as it is: an answer in gzip or deflate is still decoded, and one in any other coding fails with `HTTP_E_CONTENT_CODING`. |
@@ -696,6 +706,7 @@ class HttpOptions
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
 | `maxHeaderBytes: i32` | The status line and the header section, each at most this, counted as HTTP/1.1 writes them. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
+| `minTlsVersion: i32` | The oldest TLS version an https fetch accepts. `TLS_VERSION_1_3`, the default, fails with `HTTP_E_TLS` on a server that has only an older one. `TLS_VERSION_1_2` offers TLS 1.2 beside TLS 1.3, for a server that has not moved: only its ECDHE key exchanges and AEAD ciphers, and only a server with the extended master secret and secure renegotiation. A server that has TLS 1.3 still picks it. Any other value means TLS 1.3 only. |
 | `outbound: OutboundPolicy \| null` | For a URL the program did not choose: only the addresses and hosts the policy allows are reached, no proxy is used, and its caps apply (see `nish/net/outbound`). Null for none. |
 | `readTimeoutMs: i32` | The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. |
 | `rootsPemPath: string \| null` | A PEM file of the roots an https server's chain must end at; null for the system's. |
@@ -806,6 +817,17 @@ The async fetch's task was cancelled (`nish:async`'s `cancel`, or a deadline set
 `HTTP_E_CERTIFICATE: i32`
 
 The server's certificate chain was not accepted for its host.
+
+</scalar-card>
+
+<scalar-card title="21" icon="phosphor/regular/hash">
+
+`HTTP_E_CLIENT_CERT: i32`
+
+`clientCertPemPath` and `clientKeyPemPath` give no certificate an https
+fetch can use: one is set without the other, a file does not read, the
+chain holds no certificate, a malformed one or more than one TLS message
+does, or the key is encrypted, is not P-256, or is not the first certificate's.
 
 </scalar-card>
 
@@ -943,6 +965,22 @@ The fetch ran past `totalTimeoutMs`.
 `HTTP_E_URL: i32`
 
 The request's URL is not an absolute http or https URL.
+
+</scalar-card>
+
+<scalar-card title="0x0303" icon="phosphor/regular/hash">
+
+`TLS_VERSION_1_2: i32`
+
+TLS 1.2, as `HttpOptions.minTlsVersion` takes it: the oldest version an https fetch can be told to accept.
+
+</scalar-card>
+
+<scalar-card title="0x0304" icon="phosphor/regular/hash">
+
+`TLS_VERSION_1_3: i32`
+
+TLS 1.3, `HttpOptions.minTlsVersion`'s default: an older server is refused.
 
 </scalar-card>
 

@@ -50,7 +50,7 @@ The roots of an explicit lookup: `file` when it is not `null`, then the first of
 
 <scalar-card title="pki​Load​System​Roots" icon="phosphor/regular/function" href="#pkiloadsystemroots">
 
-The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on Windows the `ROOT` system store alone.
+The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`. macOS adds the roots its Keychain's trust settings trust for TLS and leaves out those they deny; Windows reads the `ROOT` system store alone.
 
 </scalar-card>
 
@@ -85,9 +85,12 @@ The order (docs/security/crypto-pki.md, "Where the roots come from"):
    `;` on Windows). There is no fallback, so naming a file that is
    missing trusts nothing.
 2. Otherwise the first file of `pkiSystemBundles()` that exists and the
-   directory `/etc/ssl/certs` beside it; on Windows, where those paths
-   are drive-rooted and any user can create them, the `ROOT` system
-   store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
+   directory `/etc/ssl/certs` beside it. On macOS the roots the
+   Keychain's system, admin and user trust settings trust for TLS come
+   after them, and one that any of the three denies is left out, from
+   the files too. On Windows, where those paths are drive-rooted and any
+   user can create them, it is the `ROOT` system store alone. `sources`
+   names either store `PKI_ROOTS_SYSTEM_STORE`.
 
 Only a path that leads to a regular file is read. A directory gives every
 entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -107,7 +110,7 @@ what is bounded is the work a hostile file can cause (PKI-R1 to PKI-R3).
 It asks `nish/crypto/pki-roots-host` what each path is
 before it reads it, which a wasm32 build has no file system to answer, so a
 program that imports this module does not compile for wasm32 (PKI-R4). That
-module, and its Windows twin, are the only parts that differ by host.
+module's macOS and Windows twins are the only parts that differ by host.
 `nish/crypto/x509` imports nothing from here.
 
 </scalar-detail>
@@ -202,8 +205,9 @@ The bundle files tried when neither variable is set;
 
 <scalar-field name="returns" type="PkiRoots">
 
-A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
-  store's roots after them when neither variable is set (Windows only).
+A new `PkiRoots`, as `pkiLoadRoots` gives it. When neither
+  variable is set, on Windows and macOS, the system store's roots come
+  after the files' and one macOS's trust settings deny is left out.
 
 </scalar-field>
 
@@ -211,8 +215,9 @@ A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
 
 The roots this program should trust: those `SSL_CERT_FILE` and
 `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
-first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
-Windows the `ROOT` system store alone.
+first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`. macOS adds
+the roots its Keychain's trust settings trust for TLS and leaves out those
+they deny; Windows reads the `ROOT` system store alone.
 
 ```ts
 const pkiLoadSystemRoots: () => PkiRoots
@@ -280,7 +285,7 @@ class PkiRoots
 | --- | --- |
 | `new PkiRoots()` | An empty load: no roots, no sources, nothing skipped. |
 | `roots: X509Certificate[]` | The parsed roots, in the order they were read, no two with the same DER. |
-| `skipped: i32` | The PEM blocks that were not a root, and the files too large or past the cap to read. The count stops at `PKI_ROOTS_MAX_SKIPPED`: a value there means at least that many were skipped. |
+| `skipped: i32` | The PEM blocks and store entries that were not a root, the roots macOS's trust settings deny, and the files too large or past the cap to read. The count stops at `PKI_ROOTS_MAX_SKIPPED`: a value there means at least that many were skipped. |
 | `sources: string[]` | Every file that was read, in order, whether or not it held a root. |
 
 ## Limits
@@ -330,8 +335,8 @@ Where `PkiRoots.skipped` stops counting, 2^31 − 1: a value there means at leas
 `PKI_ROOTS_SYSTEM_STORE: string`
 
 The name `PkiRoots.sources` gives the system's certificate store when a
-load read one: on Windows, the `ROOT` store (PKI-R9). No file has this
-name, since a path never starts with `<`.
+load read one: the `ROOT` store on Windows (PKI-R9), the Keychain's trust
+settings on macOS (PKI-R7). No path a load reads starts with `<`.
 
 </scalar-card>
 

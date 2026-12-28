@@ -18,6 +18,7 @@ import {
 } from "nish/net/http3-frame";
 import { H3_AGAIN, H3_CLOSED, H3_INVALID, H3_TOO_LARGE } from "nish/net/http3";
 import { bytesOf } from "../crypto_x509/hex";
+import { qcDrain } from "../net_quic_conn/client";
 import { n32, n64 } from "../net_quic_frame/typed";
 import {
   h3Config,
@@ -198,7 +199,7 @@ const peerLimit = (t: Suite): void => {
 /** What the write calls refuse, and how a held-back write resumes. */
 const writes = (t: Suite): void => {
   const p: H3Peer = h3Ready();
-  for (let k: i32 = 0; k < 6; k++) {
+  for (let k: i32 = 0; k < 7; k++) {
     p.get(toI64(k * 4), "/hold");
   }
   p.settle();
@@ -258,6 +259,7 @@ const writes = (t: Suite): void => {
   // 66 bytes is where a filler's one-byte length runs out: its length takes two bytes, 63 written as 40 3f.
   t.eqI32("and on one with 66 bytes, the filler's length written long to fill it exactly", trailersAt(p, n64(16), n32(66), n32(100)), n32(0));
   t.eqI32("and on one with 300", trailersAt(p, n64(20), n32(300), n32(400)), n32(0));
+  owedAt(t, p, n64(24));
   let padded: boolean = true;
   for (let k: i32 = 2; k < 6; k++) {
     const r: H3Response = p.response(toI64(k * 4));
@@ -300,6 +302,44 @@ const trailersAt = (p: H3Peer, id: i64, left: i32, valueLength: i32): i32 => {
   const second: i32 = p.h3.writeTrailers(id, names, values);
   p.settle();
   return second;
+};
+
+/**
+ * Responds on held stream `id` with one byte of room left for a DATA frame's
+ * three-byte header, then acknowledges exactly the two bytes that waited.
+ * They take all of that room, so H3_WRITABLE is not due yet: it must still
+ * come once a later acknowledgement frees more (H3-13).
+ */
+const owedAt = (t: Suite, p: H3Peer, id: i64): void => {
+  const none: u8[][] = [];
+  const buf: u8[] = h3Pattern(n32(40000));
+  p.h3.respond(id, n32(200), none, none, false);
+  p.h3.writeData(id, buf, n32(0), n32(16384), false);
+  const s = p.conn.streams.find(id);
+  if (s === null) {
+    t.ok("the held stream is open", false);
+    return;
+  }
+  const fill: i32 = toI32(s.room()) - n32(1) - n32(3);
+  p.h3.writeData(id, buf, n32(16384), fill, false);
+  const at: i32 = n32(16384) + fill;
+  const rest: i32 = n32(40000) - at;
+  t.ok("a DATA header with one byte of room waits", p.h3.writeData(id, buf, at, rest, true) === H3_AGAIN && toI32(s.room()) === n32(0));
+  // Send all that is queued, so that the stream has nothing of its own to be served for.
+  for (let k: i32 = 0; k < 200; k++) {
+    p.c.now = p.c.now + n64(1);
+    qcDrain(p.conn, p.c);
+  }
+  const before: i32 = p.writables;
+  p.conn.streams.chunkAcked(id, s.sendBase, n32(2), false);
+  p.serve();
+  t.ok("the two bytes it waited for go, and fill the buffer again", p.writables === before && toI32(s.room()) === n32(0));
+  p.settle();
+  t.ok("the next room is told of: H3_WRITABLE", p.writables > before);
+  const took: i32 = p.h3.writeData(id, buf, at, rest, true);
+  p.settle();
+  const r: H3Response = p.response(id);
+  t.ok("and the rest of the body goes, 40,000 bytes in order with the FIN", took === rest && toI32(r.body.length) === n32(40000) && h3IsPattern(r.body) && r.fin && r.whole);
 };
 
 /** Every check of this file. */

@@ -1,0 +1,5 @@
+{
+  "name": "cpp-refs",
+  "private": true,
+  "nish": { "link": { "sources": ["refs.cpp"] } }
+}

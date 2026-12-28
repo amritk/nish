@@ -43,8 +43,10 @@
 # sha256-macos: runtime/runtime-sha256.c's Apple detection, on its ARMv8
 #       kernel, natively on a macOS runner, under both NISH_SHA256 pins.
 # macos-keychain: nish/credential's Keychain backend against a throwaway
-#       keychain, through /usr/bin/security: tests/run.js's
-#       `credential-keychain` section, which skips on any other platform.
+#       keychain, through /usr/bin/security, and the roots
+#       pkiLoadSystemRoots takes from the machine's trust settings:
+#       tests/run.js's `credential-keychain` and `keychain-roots` sections,
+#       which skip on any other platform.
 # ref32-macos: a compact class's based ref32 link (any target but
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
@@ -224,18 +226,14 @@ jobs:
       shards: ${{ steps.scope.outputs.shards }}
       # What each of those shards runs, as JSON by its number (`s1`): the
       # arguments of its suite run (`args`), the filters it runs one at a time
-      # (`words`: FOCUS, and the sections a receipt left to CI), and what the
-      # steps of the job go by (`needs`: NEEDS in scripts/ci-scope.mjs).
+      # (`words`: FOCUS), and what the steps of the job go by (`needs`: NEEDS
+      # in scripts/ci-scope.mjs).
       plan: ${{ steps.scope.outputs.plan }}
       # The --delegate-* flags for the checks another job of this run makes:
       # none for a job that is off.
       delegate: ${{ steps.scope.outputs.delegate }}
       # `runtime-net`'s own flag, empty unless the shards run the whole suite.
       delegate_ir: ${{ steps.scope.outputs.delegate_ir }}
-      # The sections a receipt left to CI, a JSON list that is empty on every
-      # run no receipt spoke for (docs/wp10-ci.md, "A receipt for checks
-      # already run").
-      rest: ${{ steps.scope.outputs.rest }}
       examples: ${{ steps.scope.outputs.examples }}
       # The `runner` job: `false` on a pull request without ci:full.
       runner: ${{ steps.scope.outputs.runner }}
@@ -245,8 +243,8 @@ jobs:
           # What the related checks are chosen from: the programs and the
           # modules they import, and the reads and the costs each section
           # has on record. scripts/ is there for the scripts the suite's own
-          # files import. package.json is for a receipt: the Node `engines`
-          # allows. Every other file is named by the index alone.
+          # files import. package.json has the `exports` a program's import is
+          # resolved by. Every other file is named by the index alone.
           sparse-checkout: |
             scripts/
             package.json
@@ -264,14 +262,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
-          # Whose receipt counts, and for which commit: both logins are the
-          # event's, never the commit's own metadata, and the list lives in a
-          # repository variable, so no pull request can add a name to it.
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          NISH_RECEIPT_LOGINS: ${{ vars.NISH_RECEIPT_LOGINS }}
         run: node scripts/ci-scope.mjs
 
   test:
@@ -660,19 +650,11 @@ jobs:
       # runs whatever the one before it did, a red Test step included, and each
       # must print its summary line and pass something: a filter that names no
       # section any more would otherwise be green for having run nothing.
-      #
-      # The same step runs the sections a receipt left to CI (REST), the ones
-      # that skipped something where they ran. Such a section may have every
-      # check of its own skipped here too, or handed to another job by
-      # DELEGATE, so it needs a check that passed, was skipped or was
-      # delegated: a name that runs nothing is still red.
       - name: Test the sections that read the CI files
         if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
         env:
           WASI_SYSROOT: /usr
           WORDS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words }}
-          DELEGATE: ${{ needs.scope.outputs.delegate }}
-          REST: ${{ needs.scope.outputs.rest }}
         run: |
           set +e
           failed=0
@@ -680,15 +662,10 @@ jobs:
           teed="$(sed -n 's/.* tee=//p' "$RUNNER_TEMP/test.status" 2> /dev/null)"
           before="${before:-0}"
           teed="${teed:-0}"
-          delegate=()
           ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
-          if [ "${REST:-[]}" != "[]" ]; then
-            read -ra delegate <<< "$DELEGATE"
-            ran='^([1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?|0 passed, 0 failed(, [0-9]+ (skipped|delegated))+)\.$'
-          fi
           for filter in $WORDS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
-            npm test -- --seed build/seed/bin/nish "${delegate[@]}" "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
+            npm test -- --seed build/seed/bin/nish "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
             status=("${PIPESTATUS[@]}")
             cat "$RUNNER_TEMP/focus.log" >> "$RUNNER_TEMP/test.log"
             [ "${status[0]}" = 0 ] || failed="${status[0]}"
@@ -2147,6 +2124,9 @@ jobs:
   # and so runs on macOS alone. The section makes a keychain file of its own
   # and names it in every command; the runner's login keychain is not touched.
   # What the job runs is the section, so a check added there needs no edit here.
+  # WP75 S2: the Keychain's roots in std/crypto/pki-roots.ts, a second section
+  # here because it needs the same machine. That one does change the runner: it
+  # trusts and denies roots of its own in the admin domain, and removes them.
   macos-keychain:
     name: credentials in the macOS Keychain (macos-latest)
     needs: scope
@@ -2200,6 +2180,18 @@ jobs:
           grep -E "^PASS  credential-keychain: the store's round trips, quoting, limits and index$" "$RUNNER_TEMP/keychain.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/keychain.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/keychain.log"; then exit 1; fi
+
+      # The variable says this machine is a throwaway one, whose trust settings
+      # the section may change; without it the section skips, which fails here.
+      - name: The Keychain's trusted and denied roots
+        env:
+          NISH_TRUST_SETTINGS_TEST: "1"
+        run: |
+          set -o pipefail
+          node tests/run.js keychain-roots | tee "$RUNNER_TEMP/roots.log"
+          grep -E '^PASS  keychain-roots: a root the admin settings deny is not, and the other still is$' "$RUNNER_TEMP/roots.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/roots.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/roots.log"; then exit 1; fi
 
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
   # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and

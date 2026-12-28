@@ -14,6 +14,7 @@ export const test = (): number => {
   x /= 5;
   x %= 4;
   let y = 2;
-  y += x += 1;
+  x += 1;
+  y += x;
   return x * 100 + y;
 };

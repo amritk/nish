@@ -286,7 +286,7 @@ const listsOf = (args, tree) => {
 
 /** What is wrong with a selection's shards: each name has to run once, a section's own link programs with it. */
 const dealtWrong = (suite, lanes, tree, planTests) => {
-  const { shards, plan } = planTests(suite, lanes, null, tree)
+  const { shards, plan } = planTests(suite, lanes, tree)
   const runs = shards.map((n) => plan[`s${n}`])
   const dealt = runs.map((r) => listsOf(r.args, tree))
   const wrong = []
@@ -385,7 +385,7 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
     return {
       ...r,
       on: Object.keys(r.lanes).filter((l) => r.lanes[l]),
-      ...ciScope.planTests(r.suite, r.lanes, null, tree),
+      ...ciScope.planTests(r.suite, r.lanes, tree),
     }
   }
   const guide = [...tree.files].filter((f) => /^docs\/guide\/.*\.md$/.test(f))
@@ -691,7 +691,7 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
       if (name !== "bench" && at !== shard) {
         wrong.push(`${name}: a run of the whole suite has ${key} in ${at}, not in shard ${shard}`)
       }
-      const needs = ciScope.needsOf([key], [])
+      const needs = ciScope.needsOf([key])
       if (!needs.includes(name)) {
         wrong.push(`${key} alone does not ask for ${name}`)
       }
@@ -704,7 +704,7 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
     for (const [, script] of step.matchAll(/\bnode ((?:bench|scripts|tests)\/\S+\.m?js)\b/g)) {
       const change = { event: "pull_request", files: asFiles([script]), jobs: [], tree }
       const { suite, lanes } = ciScope.decide(change)
-      const { shards, plan } = ciScope.planTests(suite, lanes, null, tree)
+      const { shards, plan } = ciScope.planTests(suite, lanes, tree)
       if (!shards.some((n) => plan[`s${n}`].needs.includes(needOf(step)))) {
         wrong.push(`a change to ${script} does not start the ${needOf(step)} step that runs it`)
       }
@@ -759,7 +759,7 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
   const cases = Array.from({ length: 9000 }, (_, i) => `a_long_name_of_a_golden_case_${i}`)
   const wide = { ...small, cases: new Set([...cases, "one"]) }
   const { suite, lanes } = ciScope.decide({ ...page, files: asFiles(["tests/cases/one.out"]), tree: wide })
-  const { shards, plan } = ciScope.planTests({ ...suite, cases }, lanes, null, wide)
+  const { shards, plan } = ciScope.planTests({ ...suite, cases }, lanes, wide)
   if (shards.length !== 9 || !shards.every((n) => plan[`s${n}`].args === `--shard ${n}/9`)) {
     wrong.push(`a plan too long for a job output runs ${shards.length} shards of lists`)
   }
