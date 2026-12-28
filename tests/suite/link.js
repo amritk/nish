@@ -9183,6 +9183,7 @@ export const hppSections = async () => {
       ["EOF", "EOF_", one, "one"],
       ["rand", "rand_", one, "one"],
       ["div", "div_", one, "one"],
+      ["at_quick_exit", "at_quick_exit_", one, "one"],
     ]
     await Promise.all(
       stems.map(async ([stem, space, source, fn]) => {
@@ -9244,6 +9245,7 @@ export const firstOf = (p: P): i32 => first(p);
       `export const rand = (): i32 => 1;
 export const div = (a: i32): i32 => a;
 export const toupper = (c: i32): i32 => c;
+export const isinf = (x: i32): i32 => x;
 export enum SEEK {
   SET = 1,
 }
@@ -9254,7 +9256,7 @@ export const seek = (s: SEEK): SEEK => s;
     check(
       "hpp: a function or an enum member C spells like the C library's is refused",
       refused.status === 1 &&
-        ["rand", "div", "toupper", "SEEK_SET"].every((name) =>
+        ["rand", "div", "toupper", "isinf", "SEEK_SET"].every((name) =>
           refused.stderr.includes(`is \`${name}\` in C,`)
         ),
       shown(refused)
@@ -9273,6 +9275,16 @@ export const seek = (s: SEEK): SEEK => s;
       [
         "over the C header, one of them spelled from the working directory",
         ["--emit-header", path.relative(root, h), "--emit-hpp", h],
+        "--emit-hpp and --emit-header name one file",
+      ],
+      [
+        "over the C header, in a directory neither has made yet",
+        [
+          "--emit-header",
+          path.relative(root, path.join(named, "new", "x.h")),
+          "--emit-hpp",
+          path.join(named, "new", "x.h"),
+        ],
         "--emit-hpp and --emit-header name one file",
       ],
       ["with no file", ["--emit-hpp"], "--emit-hpp needs a file"],

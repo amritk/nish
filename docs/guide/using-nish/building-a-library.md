@@ -229,14 +229,14 @@ digit or `_` gets an `n` in front, and one C++ or its library already has gets a
   crosses, both ways.
 - **What comes back is a view.** A returned `std::string_view` or `nish::span`,
   one inside a result too, is valid until the arena is reset or released. A
-  function may also return an array you passed it, and then the span is over
-  your elements and lasts only as long as they do. Copy it into a
+  function that returns an array you passed it may give a span over your own
+  elements, so do not count on it outliving them either. Copy it into a
   `std::string` or `std::vector` to keep it.
 - **A span lends your elements, not your container.** Keep them alive for as
   long as the library may hold the array. What the function writes to an
-  element is in your container afterwards. What it adds with `push` is not,
-  and neither is anything it writes after the `push`, which may have moved the
-  array.
+  element is in your container afterwards, unless it changed the array's
+  length first: after a `push` or a `pop`, a write may land in your container
+  or in a copy. Your container's own size never changes.
 - **`nish::result` is `std::expected`, and `nish::span` is `std::span`, where
   the C++ library has them**, which depends on the library as well as on
   `-std=`. Otherwise they are small classes of the header's own. Both have
@@ -251,11 +251,11 @@ A function the C header names as "not declared" is named the same way here, in a
 comment with its signature, and so is a constructor: open a handle with an
 exported function, like `openSpool`.
 
-A name that is a C++ keyword gets a `_` at its end. An exported name that the
-C or C++ standard library already has, like `rand`, is refused, with what to
-rename ([NL4023](../../reference/diagnostics/nl4xxx.md)). A name that only one
-platform's own headers add, like `random` on Linux, is not refused: the header
-fails to compile there, and renaming the export fixes it.
+A name that is a C++ keyword gets a `_` at its end. An exported name that
+clashes with the C library's, like `rand`, is refused, with what to rename
+([NL4023](../../reference/diagnostics/nl4xxx.md)). The compiler does not know
+every such name: `random`, which Linux's headers add, is not refused, and the
+header fails to compile there. Rename the export if that happens.
 
 ## When the library panics
 

@@ -2359,10 +2359,17 @@ const distrustOf = (dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
   return "could not be checked (the /bin/sh and /bin/ls probe of its owner and mode failed)"
 }
 
-/** Where a file about to be written goes, the same for every spelling of its directory. */
+/**
+ * Where a file about to be written goes, the same for every spelling of it. It
+ * and its directories need not exist: the ones that do are what is resolved.
+ */
 const outputPlace = (path: string): string => {
+  const real = realPath(path)
+  if (real !== null) {
+    return real
+  }
   const dir = dirname(path)
-  return joinPath([realPath(dir) ?? dir, basename(path)])
+  return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
 }
 
 /**

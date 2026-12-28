@@ -7154,8 +7154,9 @@ that shares its C name with a function the header declares
 
 **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
 destructor and can be moved and not copied (`tests/hpp/handles`). An export
-named like something in the C or C++ standard library or like the header's
-namespace is refused, and so is a handle class named like a wrapper's member:
+named like a function of the C library that the compiler knows (`rand`) or
+like the header's namespace is refused, and so is a handle class named like a
+wrapper's member:
 `` every handle's class has a member `release`, so the C++ header
 `--emit-hpp` writes would not compile: rename it `` (NL4023,
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
