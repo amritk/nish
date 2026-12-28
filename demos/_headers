@@ -9,9 +9,9 @@
 #
 # The pages (the gallery and each demo's own, at /<demo> and /<demo>.html) and
 # the manifest change with every rebuild and are revalidated; a
-# module, a script (nish/*.mjs too: a splat matches slashes) and a screenshot
-# are cached for an hour and served stale while they revalidate, since their
-# names carry no hash. A path matching two rules gets both rules' headers, so
+# module, a script (nish/*.mjs too: a splat matches slashes), a screenshot and
+# the courtyard's sign are cached for an hour and served stale while they
+# revalidate, since their names carry no hash. A path matching two rules gets both rules' headers, so
 # no path may match two Cache-Control rules (tests/gfx-demos/check.mjs).
 
 /*
@@ -55,4 +55,7 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /shots/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/courtyard-sign.png
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -2085,9 +2085,9 @@ export const benchSections = async () => {
     // nish/host/datagram's, nish/host/fetch's and nish/host/device's twins, one a
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
     // answers unsupported; nish/host/save's, whose native half writes under the
-    // user's home; the .windows.ts twins, built only for the Windows
-    // triple no counted run targets) raises it with its line.
-    const EXEMPT_LINES = 49
+    // user's home; the .windows.ts and .darwin.ts twins, built only for
+    // targets no counted run has) raises it with its line.
+    const EXEMPT_LINES = 52
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of

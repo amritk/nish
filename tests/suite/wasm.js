@@ -91,6 +91,18 @@ export const nishRunnerSections = () => {
         wasm.status === 0 && / [1-9]\d* passed, 0 failed, /.test(String(wasm.stdout)),
         String(wasm.stdout) + String(wasm.stderr)
       )
+      // A link program's `ulimit` file. This one exits 1 only when the runner
+      // applies it: with descriptors to spare the relay opens and it exits 0.
+      const limited = spawnSync(
+        runnerExe,
+        ["net_relay_no_poll", "--compiler", path.relative(root, NISH), "--jobs", "1"],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(
+        "the Nish runner runs a link program under its `ulimit` file (`net_relay_no_poll`)",
+        limited.status === 0 && / [1-9]\d* passed, 0 failed, /.test(limited.stdout),
+        limited.stdout + limited.stderr
+      )
       // `--shard`, which CI's `runner` job splits the corpus with: two halves of
       // the same selection pass between them exactly the checks the whole does,
       // so no program is dropped or run twice. A spec outside 1..n is refused.
