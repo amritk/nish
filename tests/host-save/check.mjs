@@ -158,6 +158,7 @@ const world = (name, seen = browser()) => {
   eq("module: the states and the limit", [game.states(), game.most()], [3210, MOST]);
   eq("module: before saveOpen it is closed", [game.state(), read(), write("a"), [...words()]], [CLOSED, "", false, Array(8).fill(0)]);
   words()[STATE] = READY;
+  words()[LENGTH] = 3;
   eq("module: whatever the page has said", [game.state(), read(), write("a")], [CLOSED, "", false]);
 }
 {

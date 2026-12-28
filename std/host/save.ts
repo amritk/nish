@@ -88,9 +88,6 @@ const SAVE_TOKEN_DRAWN = new Int32Array(1)
 
 const HEX_DIGITS: string = "0123456789abcdef"
 
-/** The errno of a path whose folder is missing. */
-const ENOENT: i32 = 2
-
 const readWord = (ctrl: Int32Array, word: i32): i32 => {
   // Never true: every caller names one of the words above, and each array is
   // long enough for the module's life. The test is what proves the read.
@@ -200,12 +197,8 @@ const tokenText = (): string => {
 
 /** Creates `path` holding `text`, making the folders that lead to it when they are missing. */
 const createIn = (folders: readonly string[], path: string, text: string): boolean => {
-  const made: Result<void, i32> = createFileSync(path, text, 0o600)
-  if (made.isOk()) {
+  if (createFileSync(path, text, 0o600).isOk()) {
     return true
-  }
-  if (made.error !== ENOENT) {
-    return false
   }
   for (const folder of folders) {
     // One already there answers an error, and one that cannot be made shows
