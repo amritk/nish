@@ -56,6 +56,13 @@ import { handleFreeSymbol } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { K_ARRAY, TypeTable } from "../checker/types"
 
+/** What a header says after the signature of a `main` that is not exported. */
+export const OWNED_MAIN: string =
+  ": not declared; a C host owns `main`. Export it to make it the process entry. */"
+
+/** What a header says after a signature it cannot declare. */
+export const NO_C_SPELLING: string = ": not declared; no C spelling for one of its types. */"
+
 /**
  * ` -- xs: double elements, returns int32_t elements`: what an `nish_array`
  * holds, per array in the signature, and the range a ranged parameter is
@@ -71,7 +78,7 @@ import { K_ARRAY, TypeTable } from "../checker/types"
  * (`holdsVector`) rather than noted here. Every other element type is one
  * pointer per slot and keeps the pointer spelling it always had.
  */
-const elementNotes = (table: TypeTable, fn: ExternalFunction): string => {
+export const elementNotes = (table: TypeTable, fn: ExternalFunction): string => {
   const notes: string[] = []
   const program = fn.unit.checker.program
   let i = 0
@@ -511,21 +518,12 @@ export const generateHeader = (
       anyModule = true
     }
     if (fn.sig.name === "main") {
-      lines.push(
-        tsSignatureLine(
-          table,
-          fn.sig,
-          "/* ",
-          ": not declared; a C host owns `main`. Export it to make it the process entry. */"
-        )
-      )
+      lines.push(tsSignatureLine(table, fn.sig, "/* ", OWNED_MAIN))
       continue
     }
     const proto = cPrototype(table, fn)
     if (proto.length === 0) {
-      lines.push(
-        tsSignatureLine(table, fn.sig, "/* ", ": not declared; no C spelling for one of its types. */")
-      )
+      lines.push(tsSignatureLine(table, fn.sig, "/* ", NO_C_SPELLING))
       continue
     }
     lines.push(prototypeComment(table, fn))

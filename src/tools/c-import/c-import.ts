@@ -393,7 +393,7 @@ const docText = (s: string): string => {
   }
   let kept = ""
   for (let i = first; i < last; i++) {
-    if (!emittable(lines[i], AS_COMMENT)) {
+    if (!emittable(lines[i], WordKind.Comment)) {
       return ""
     }
     kept = i === first ? lines[i] : `${kept}\n${lines[i]}`
@@ -405,14 +405,17 @@ const docText = (s: string): string => {
 const isIdentByte = (c: i32): boolean =>
   (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95
 
-/** An emitted word that is an ASCII C identifier. */
-export const AS_IDENT: i32 = 1
-/** An emitted word that is a decimal integer. */
-const AS_INTEGER: i32 = 2
-/** An emitted word that is a string literal of printable ASCII. */
-const AS_STRING: i32 = 3
-/** An emitted line inside the module's closing comment. */
-const AS_COMMENT: i32 = 4
+/** What a piece of text the module emits has to be. */
+export enum WordKind {
+  /** An emitted word that is an ASCII C identifier. */
+  Ident = 1,
+  /** An emitted word that is a decimal integer. */
+  Integer = 2,
+  /** An emitted word that is a string literal of printable ASCII. */
+  String = 3,
+  /** An emitted line inside the module's closing comment. */
+  Comment = 4,
+}
 
 /** Whether `c` is printable ASCII, a space through `~`. */
 const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
@@ -426,8 +429,8 @@ const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
  * the module, so no header can put a bidi control, a line break or a
  * comment's end into it.
  */
-const emittable = (s: string, as: i32): boolean => {
-  if (as === AS_IDENT) {
+const emittable = (s: string, as: WordKind): boolean => {
+  if (as === WordKind.Ident) {
     if (s.length === 0 || (s.charCodeAt(0) >= 48 && s.charCodeAt(0) <= 57)) {
       return false
     }
@@ -438,7 +441,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_INTEGER) {
+  if (as === WordKind.Integer) {
     const signed = s.length > 1 && s.charCodeAt(0) === 45
     if (s.length === 0) {
       return false
@@ -451,7 +454,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_STRING) {
+  if (as === WordKind.String) {
     if (s.length < 2 || s.charCodeAt(0) !== 34 || s.charCodeAt(s.length - 1) !== 34) {
       return false
     }
@@ -463,7 +466,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_COMMENT) {
+  if (as === WordKind.Comment) {
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i)
       if (!isPrintable(c)) {
@@ -480,7 +483,7 @@ const emittable = (s: string, as: i32): boolean => {
 }
 
 /** Whether `s` is an ASCII C identifier, the only name the module copies. */
-export const isIdent = (s: string): boolean => emittable(s, AS_IDENT)
+export const isIdent = (s: string): boolean => emittable(s, WordKind.Ident)
 
 /** A type spelling as words, with each `*` a word of its own. */
 const typeWords = (spelling: string): string[] => {
@@ -591,7 +594,7 @@ const unsafePath = (path: string): boolean => {
       return true
     }
   }
-  return !emittable(path, AS_COMMENT)
+  return !emittable(path, WordKind.Comment)
 }
 
 /** The text of `bytes`. */
@@ -1156,9 +1159,11 @@ const ownQualifiers = (spelling: string): string => {
  */
 export const reportLine = (name: string, why: string): string => {
   const shown =
-    name.length > 0 && emittable(name, AS_COMMENT) ? name : "a declaration whose name is not printable ASCII"
+    name.length > 0 && emittable(name, WordKind.Comment)
+      ? name
+      : "a declaration whose name is not printable ASCII"
   const line = `${shown}: ${why}`
-  return emittable(line, AS_COMMENT) ? line : `${shown}: a reason the module cannot carry in a comment`
+  return emittable(line, WordKind.Comment) ? line : `${shown}: a reason the module cannot carry in a comment`
 }
 
 /** An object-like macro in the header's own file. */
@@ -1771,7 +1776,7 @@ export class Importer {
    * written through here; the checks before it list a declaration whose
    * text would fail, so a failure here is this file's own mistake.
    */
-  word(s: string, as: i32): string {
+  word(s: string, as: WordKind): string {
     if (emittable(s, as)) {
       return s
     }
@@ -2123,12 +2128,12 @@ export class Importer {
     }
     const lines = splitByte(doc, 10)
     if (lines.length === 1) {
-      return `/** ${this.word(lines[0], AS_COMMENT)} */\n`
+      return `/** ${this.word(lines[0], WordKind.Comment)} */\n`
     }
     const out = new StringBuilder()
     out.add("/**\n")
     for (const line of lines) {
-      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
+      out.add(line.length > 0 ? ` * ${this.word(line, WordKind.Comment)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()
@@ -2254,7 +2259,7 @@ export class Importer {
       }
       const at = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
       if (at >= 0 && at < this.records.length && this.records[at].opaque) {
-        return `${this.word(this.records[at].className, AS_IDENT)}${t.nonnull ? "" : " | null"}`
+        return `${this.word(this.records[at].className, WordKind.Ident)}${t.nonnull ? "" : " | null"}`
       }
       return pointer
     }
@@ -2264,7 +2269,7 @@ export class Importer {
     if (t.base === BASE_RECORD) {
       const index = this.variableRecord(t)
       return index >= 0 && index < this.records.length
-        ? this.word(this.records[index].className, AS_IDENT)
+        ? this.word(this.records[index].className, WordKind.Ident)
         : `!a ${t.tag.startsWith("union") ? "union" : "struct"} that is not a declare class (\`${t.tag}\`)`
     }
     return this.valueType(t)
@@ -2299,7 +2304,7 @@ export class Importer {
       // C assigns no array, so its name is a `const` whatever C says of the elements.
       return this.volatileElements(v.qualType)
         ? "!an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read"
-        : `export declare const ${this.word(v.name, AS_IDENT)}: CAddress`
+        : `export declare const ${this.word(v.name, WordKind.Ident)}: CAddress`
     }
     const type = this.variableType(t)
     if (type.startsWith("!")) {
@@ -2312,9 +2317,9 @@ export class Importer {
       }
       // A struct's name is its address, so it is a `const` whatever C says, and
       // it stays here with its class, which the module does not export.
-      return `declare const ${this.word(v.name, AS_IDENT)}: ${type} & CPtr`
+      return `declare const ${this.word(v.name, WordKind.Ident)}: ${type} & CPtr`
     }
-    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, AS_IDENT)}: ${type}`
+    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, WordKind.Ident)}: ${type}`
   }
 
   /** Whether `glob` matches a variable the headers declare. */
@@ -3254,7 +3259,7 @@ export class Importer {
         return "!the struct itself"
       }
       if (this.fits(index)) {
-        return this.word(this.records[index].className, AS_IDENT)
+        return this.word(this.records[index].className, WordKind.Ident)
       }
       return `!a struct that is not a declare class (\`${t.tag}\`)`
     }
@@ -3307,7 +3312,7 @@ export class Importer {
     ) {
       return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, i8, i16, u8, u16, u32, u64, f32 and f64)`
     }
-    return `Record<integer<0, ${this.word(`${t.length - 1}`, AS_INTEGER)}>, ${value}>`
+    return `Record<integer<0, ${this.word(`${t.length - 1}`, WordKind.Integer)}>, ${value}>`
   }
 
   /** The out class for a pointer to a scalar, noting that the module needs it. */
@@ -3432,7 +3437,7 @@ export class Importer {
         if (!this.records[index].opaque) {
           this.pendingLayout = true
         }
-        return `${this.word(this.records[index].className, AS_IDENT)}${orNull}`
+        return `${this.word(this.records[index].className, WordKind.Ident)}${orNull}`
       }
       return `CPtr${orNull}`
     }
@@ -3457,7 +3462,7 @@ export class Importer {
     }
     const index = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
     if (index >= 0 && this.records[index].opaque) {
-      return `${this.word(this.records[index].className, AS_IDENT)}${nonnull ? "" : " | null"}`
+      return `${this.word(this.records[index].className, WordKind.Ident)}${nonnull ? "" : " | null"}`
     }
     return nonnull ? "CPtr" : "CPtr | null"
   }
@@ -3547,7 +3552,7 @@ export class Importer {
       m.why = "an empty macro"
     } else if (m.body.startsWith('"')) {
       m.type = "string"
-      m.why = emittable(m.body, AS_STRING)
+      m.why = emittable(m.body, WordKind.String)
         ? ""
         : "a string the generator does not copy (escapes, pieces, or bytes that are not printable ASCII)"
     }
@@ -4699,7 +4704,7 @@ export class Importer {
         elements = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
         type = elements
         if (named.has(name)) {
-          type = `CountedBy<${elements}, "${this.word(countName, AS_IDENT)}">`
+          type = `CountedBy<${elements}, "${this.word(countName, WordKind.Ident)}">`
         }
       } else if (counts.has(name)) {
         type = "u64"
@@ -4717,7 +4722,7 @@ export class Importer {
       this.lastTypes.push(type)
       this.lastCounts.push(countAt)
       this.lastElements.push(elements)
-      params.add(`${this.word(shown, AS_IDENT)}: ${type}`)
+      params.add(`${this.word(shown, WordKind.Ident)}: ${type}`)
     }
     const ret = this.functionReturn(f, o)
     if (ret.startsWith("!")) {
@@ -4727,9 +4732,9 @@ export class Importer {
     this.lastReturn = ret
     const owned =
       o !== null && o.returnMode === RETURN_OWNED
-        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), AS_IDENT)}.\n`
+        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), WordKind.Ident)}.\n`
         : f.ownedNote
-    return `${owned}declare function ${this.word(f.symbol, AS_IDENT)}(${params.toText()}): ${ret}`
+    return `${owned}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
   }
 
   /** The name the module declares the C function `name` under. */
@@ -4794,9 +4799,11 @@ export class Importer {
       if (t.base === BASE_RECORD && t.pointers === 0) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
-      fields.push(`  ${this.word(r.fieldNames[i], AS_IDENT)}: ${this.fieldType(t)}\n`)
+      fields.push(`  ${this.word(r.fieldNames[i], WordKind.Ident)}: ${this.fieldType(t)}\n`)
     }
-    out.add(`${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, AS_IDENT)} {\n`)
+    out.add(
+      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)} {\n`
+    )
     for (const fieldsItem of fields) {
       out.add(fieldsItem)
     }
@@ -5137,10 +5144,10 @@ export class Importer {
       const taken =
         freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
       if (taken !== "CPtr" && taken !== "CPtr | null") {
-        misfit = this.word(freer.symbol, AS_IDENT)
+        misfit = this.word(freer.symbol, WordKind.Ident)
         continue
       }
-      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, AS_IDENT)}`)
+      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, WordKind.Ident)}`)
     }
     if (free.isEmpty() && kept.length > 0) {
       f.handleWhy = kept
@@ -5209,7 +5216,11 @@ export class Importer {
     }
     this.classNames.add(r.className)
     const free = freers[0]
-    const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.symbol, AS_IDENT))
+    const handle = new HandleClass(
+      this.word(r.className, WordKind.Ident),
+      maker,
+      this.word(free.symbol, WordKind.Ident)
+    )
     handle.resource = resource
     handle.freeName = free.name
     handle.doc = this.docComment(this.recordDoc(r))
@@ -5338,8 +5349,8 @@ export class Importer {
       call.why = decl.slice(1)
       return call
     }
-    call.name = this.word(f.name, AS_IDENT)
-    call.symbol = this.word(f.symbol, AS_IDENT)
+    call.name = this.word(f.name, WordKind.Ident)
+    call.symbol = this.word(f.symbol, WordKind.Ident)
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
     const { lastNames: names, lastTypes: types, lastElements: elements, lastCounts: counters } = this
@@ -5435,15 +5446,17 @@ export class Importer {
   /** The lines every generated module opens with: what it is from, and for which target. */
   headText(args: CImportArgs): string {
     const head = new StringBuilder()
-    head.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
-    head.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
+    head.add(
+      `${C_IMPORT_MARKER} from ${this.word(args.header, WordKind.Comment)}. Do not edit; regenerate it.\n`
+    )
+    head.add(`// Target: ${this.word(this.triple, WordKind.Comment)}\n`)
     head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
     return head.toText()
   }
 
   /** The comment line that names the C or C++ file the module calls. */
   companionText(args: CImportArgs): string {
-    const companion = this.word(basename(companionPath(args.out, args.cxx)), AS_COMMENT)
+    const companion = this.word(basename(companionPath(args.out, args.cxx)), WordKind.Comment)
     return `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
   }
 
@@ -5456,7 +5469,7 @@ export class Importer {
     }
     regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
-    return `// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`
+    return `// Regenerate: ${this.word(regenerate.toText(), WordKind.Comment)}\n\n`
   }
 
   /**
@@ -5498,7 +5511,7 @@ export class Importer {
         } else {
           plainChar = plainChar || charTyped || this.charConsts.has(name)
           consts.add(
-            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
+            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, WordKind.Ident)}: ${this.word(type, WordKind.Ident)} = ${this.word(`${e.constValues[j]}`, WordKind.Integer)}\n`
           )
         }
       }
@@ -5518,12 +5531,12 @@ export class Importer {
         reportLines.push(m.line)
       } else if (m.type === "string") {
         consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: string = ${this.word(m.body, WordKind.String)}\n`
         )
       } else {
         plainChar = plainChar || m.plainChar
         consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: ${this.word(m.type, WordKind.Ident)} = ${this.word(`${m.value}`, WordKind.Integer)}\n`
         )
       }
     }
@@ -5537,7 +5550,7 @@ export class Importer {
     if (report.length > 0) {
       out.add("\n/* Not bound:\n")
       for (const el of report) {
-        const line = this.word(el, AS_COMMENT)
+        const line = this.word(el, WordKind.Comment)
         out.add(" *   ")
         out.add(line)
         out.add("\n")
@@ -5655,7 +5668,7 @@ export class Importer {
         }
       } else if (r.opaque) {
         out.add(
-          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, AS_IDENT)} {}\n\n`
+          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, WordKind.Ident)} {}\n\n`
         )
         names.set(r.className, owners.length)
         owners.push(`the struct \`${r.key}\``)
