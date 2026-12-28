@@ -312,8 +312,8 @@ const MUTANTS = [
   },
   {
     guard: "blames the image file for the picture file's failure",
-    was: "page-gfx-picture.mjs did not load",
-    to: "page-gfx-image.mjs did not load",
+    was: 'notLoaded("picture"',
+    to: 'notLoaded("image"',
     script: PICTURES,
     scenario: "pictures",
     missing: PICTURE,
@@ -449,8 +449,8 @@ const MUTANTS = [
   },
   {
     guard: "blames the audio file for the stream file's failure",
-    was: 'refused("page-gfx-stream.mjs")',
-    to: 'refused("page-gfx-audio.mjs")',
+    was: 'notLoaded("stream"',
+    to: 'notLoaded("audio"',
     script: STREAMS,
     scenario: "both",
     missing: STREAM,
