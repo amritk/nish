@@ -6865,10 +6865,11 @@ interface Math {
  *
  * A member of a generic class instantiated at one of the names does not carry
  * it, and a typed array that flows into a binding spelled `T[]` may be pushed
- * there. A numeric literal argument to `push`, `indexOf` or `fill` takes the
- * element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
+ * there. A numeric literal argument to `push`, `indexOf`, `includes` or `fill`
+ * takes the element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
  * unknown method is refused with the supported list: "Unknown method `shift` on
- * i32[]"; there is no `shift`, `concat` or `toString` on an array.
+ * i32[]"; there is no `shift` or `toString` on an array. `concat` (NL2956),
+ * `flat` and `flatMap` (NL2954) are refused for a loop that pushes.
  */
 interface Array<T> {
   /** The element count, read-only: assigning to it is refused. */
@@ -6907,6 +6908,20 @@ interface Array<T> {
    * @returns its index, or `-1`.
    */
   indexOf(searchElement: T, fromIndex?: number): number;
+  /**
+   * Whether an element is `searchElement`: compared as `indexOf` compares, and a
+   * `NaN` finds a `NaN`, as in JavaScript. An array of an interface no
+   * class implements holds copies of its records, so a record pushed onto one is
+   * not found there (a generic interface counts per instantiation). One argument (NL2955). It allocates nothing, but it
+   * searches from the first element: asked of a local array or a parameter on
+   * every pass of a loop, it can be a performance warning (NL9033), which a
+   * `Set` built before the loop answers. Capability: none.
+   *
+   * @param searchElement the element looked for.
+   * @param fromIndex declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether one is.
+   */
+  includes(searchElement: T, fromIndex?: number): boolean;
   /**
    * The elements joined by `separator`. `string[]` only: "`join` requires
    * string[], got i32[]", because converting an element would allocate once
@@ -7142,8 +7157,8 @@ interface Array<T> {
  * keeps, and a `--emit-header` prototype spells such a parameter `const
  * nish_array *`.
  *
- * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `join`,
- * `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
+ * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `includes`,
+ * `join`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
  * passing it on to another `readonly T[]`); every write is refused under its own name, an
  * element store ("Cannot assign to an element of readonly i32[]
  * (declare it i32[] to write through it)"), `push`, `pop`, `set`, `fill` and
@@ -7169,6 +7184,15 @@ interface ReadonlyArray<T> {
    * @returns its index, or `-1`.
    */
   indexOf(searchElement: T, fromIndex?: number): number;
+  /**
+   * Whether an element is `searchElement`, as on `T[]`: one argument, and a
+   * `NaN` finds a `NaN`. Capability: none.
+   *
+   * @param searchElement the element looked for.
+   * @param fromIndex declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether one is.
+   */
+  includes(searchElement: T, fromIndex?: number): boolean;
   /**
    * The elements joined by `separator`, as on `string[]`: `string[]` only, and
    * the result is held to 2^31 − 1 bytes. Capability: none.
@@ -7365,6 +7389,16 @@ interface String {
    * @returns the offset, or `-1`.
    */
   indexOf(searchString: string, position?: number): number;
+  /**
+   * Whether `searchString`'s bytes occur in the string; every string includes
+   * `""`. One argument (NL2955): `s.indexOf(sub, from) >= 0` is the search from
+   * a byte offset. It allocates nothing. Capability: none.
+   *
+   * @param searchString the bytes looked for.
+   * @param position declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether they occur.
+   */
+  includes(searchString: string, position?: number): boolean;
   /**
    * Whether `searchString`'s bytes are a prefix. One argument.
    * Capability: none.

@@ -2,7 +2,7 @@
 
 # NL9xxx\: performance warnings
 
-The 32 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 33 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL9001
 
@@ -928,4 +928,12 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 ```log
 ` is unsafe: nothing checks …
+```
+
+## NL9033
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+` from its first element on every pass of this loop: build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`
 ```

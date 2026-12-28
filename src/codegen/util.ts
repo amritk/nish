@@ -393,6 +393,7 @@ const isStringMethod = (name: string): boolean =>
   name === "substring" ||
   name === "slice" ||
   name === "indexOf" ||
+  name === "includes" ||
   name === "startsWith" ||
   name === "endsWith"
 
