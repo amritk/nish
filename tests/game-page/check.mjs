@@ -719,10 +719,9 @@ const sizeOf = (name) => {
   const worker = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
   const listed = JSON.parse(/^const FILES = (\[[^\]]*\])$/m.exec(worker)[1]);
   const built = fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
-    .filter((name) => name !== "sw.js" && !name.startsWith(".") && !name.endsWith(".d.ts"))
+    .readdirSync(dir, { recursive: true })
+    .filter((name) => fs.statSync(path.join(dir, name)).isFile())
+    .filter((name) => name !== "sw.js" && !/(^|\/)\.|\.d\.ts$/.test(name))
     .map((name) => (name === "index.html" ? "./" : name));
   check(
     "install: the worker keeps every file the build wrote but the typings, and names the build by a hash",

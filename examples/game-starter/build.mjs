@@ -136,6 +136,18 @@ fs.writeFileSync(
   "written by examples/game-starter/build.mjs; --out may empty this directory\n"
 )
 
+// The page as this build serves it. One that still asked for a file the build left out would
+// fail on every load, so a tag this cannot find is an error.
+const extras = path.join(here, "install")
+const WORKER = "sw.mjs"
+const REGISTER = "register.mjs"
+const REGISTER_TAG = /[ \t]*<script\b[^>]*\bsrc="\.\/register\.mjs"[^>]*><\/script>\n?/
+const source = fs.readFileSync(path.join(here, "index.html"), "utf8")
+const page = install ? source : source.replace(REGISTER_TAG, "")
+if (!install && page.includes(REGISTER)) {
+  fail(`--no-install cannot take ${REGISTER} out of index.html; remove what names it there by hand`)
+}
+
 // The two commands the guide's "Building" section shows: game.ts and each std
 // module it imports to one .ll each (the loader is written beside the .d.ts),
 // then a link with the wasm runtime. The link file carries the C files, objects
@@ -186,15 +198,12 @@ for (const file of [
 ]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(out, "nish", file))
 }
-const REGISTER = /[ \t]*<script\b[^>]*\bsrc="\.\/register\.mjs"[^>]*><\/script>\n?/
-const page = fs.readFileSync(path.join(here, "index.html"), "utf8")
-fs.writeFileSync(path.join(out, "index.html"), install ? page : page.replace(REGISTER, ""))
+fs.writeFileSync(path.join(out, "index.html"), page)
 
 // What the home screen needs, and what keeps the game for when there is no network.
-const WORKER = "sw.mjs"
-const left = install ? [WORKER] : [WORKER, "register.mjs"]
-for (const name of fs.readdirSync(path.join(here, "install"), { recursive: true })) {
-  const from = path.join(here, "install", name)
+const left = install ? [WORKER] : [WORKER, REGISTER]
+for (const name of fs.readdirSync(extras, { recursive: true })) {
+  const from = path.join(extras, name)
   // Not fs.cpSync, which keeps a link a link: the build has to hold the file itself.
   if (!left.includes(name) && fs.statSync(from).isFile()) {
     fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true })
@@ -207,12 +216,12 @@ if (install) {
   // "./", as a host may redirect index.html there, and a browser refuses to open a
   // page from a redirected answer.
   const files = fs
-    .readdirSync(out, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && !entry.name.endsWith(".d.ts"))
-    .map((entry) => path.relative(out, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
-    .filter((file) => !/(^|\/)\./.test(file))
+    .readdirSync(out, { recursive: true })
+    .filter((name) => fs.statSync(path.join(out, name)).isFile())
+    .map((name) => name.split(path.sep).join("/"))
+    .filter((file) => !/(^|\/)\.|\.d\.ts$/.test(file))
     .sort()
-  const worker = fs.readFileSync(path.join(here, "install", WORKER))
+  const worker = fs.readFileSync(path.join(extras, WORKER))
   const hash = createHash("sha256").update(worker)
   for (const file of files) {
     const bytes = fs.readFileSync(path.join(out, file))

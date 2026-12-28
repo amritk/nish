@@ -231,13 +231,7 @@ try {
   site.asked.length = 0;
   await page.goto(site.url);
   // The browser looks for a new sw.js when it likes after an opening, so it is asked to.
-  await evaluate(page, async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    registration.update().catch(() => {});
-  });
-  for (const end = Date.now() + PATIENCE_MS; Date.now() < end && !site.asked.includes(site.missing); ) {
-    await page.waitForTimeout(50);
-  }
+  await lookForBuild(page);
   const refused = await worker(page, "idle");
   const kept = await play(page, site.url);
   const afterFailure = await worker(page, "active");
@@ -428,8 +422,6 @@ try {
     !secure && !lan.asked.includes("sw.js") && !warnings.some((text) => text.includes("offline")),
     { secure, warnings, asked: lan.asked }
   );
-  await insecure.close();
-  await lan.stop();
 } catch (error) {
   check("the run finished", false, String(error?.stack ?? error).replaceAll("\n", " | "));
 } finally {

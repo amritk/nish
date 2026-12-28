@@ -11,6 +11,7 @@ import zlib from "node:zlib"
 import { createRequire } from "node:module"
 import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
+import { run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import {
@@ -7623,7 +7624,7 @@ export const hostDatagramE2eSections = () => {
   }
 }
 
-export const gameInstallSections = () => {
+export const gameInstallSections = async () => {
   if (!picks("gameInstall")) {
     return
   }
@@ -7650,7 +7651,7 @@ export const gameInstallSections = () => {
     }
     /** The starter at `from` built into `dir/<name>`. */
     const build = (from, name, ...flags) =>
-      spawnSync(
+      spawnAsync(
         process.execPath,
         [path.join(from, "build.mjs"), "--nish", NISH, "--out", path.join(dir, name), ...flags],
         {
@@ -7680,7 +7681,7 @@ export const gameInstallSections = () => {
           "",
         ].join("\n")
       )
-      const built = build(from, "with-c", "--memory", "32")
+      const built = await build(from, "with-c", "--memory", "32")
       if (
         check(
           "game-install: a copy of the starter with one C file in nish.link builds",
@@ -7737,11 +7738,24 @@ export const gameInstallSections = () => {
       page,
       fs.readFileSync(page, "utf8").replace(/<title>.*<\/title>/, "<title>second build</title>")
     )
-    const builds = [
+    // The tag written another way, which the build does not find to take out.
+    const spaced = copy("spaced")
+    const tagged = path.join(spaced, "index.html")
+    fs.writeFileSync(
+      tagged,
+      fs.readFileSync(tagged, "utf8").replace('src="./register.mjs"', "src='./register.mjs'")
+    )
+    const [refused, ...builds] = await Promise.all([
+      build(spaced, "spaced", "--no-install"),
       build(first, "first"),
       build(second, "second", "--memory", "17"),
       build(starter, "bare", "--no-install"),
-    ]
+    ])
+    check(
+      "game-install: --no-install refuses a page it cannot take register.mjs out of",
+      refused.status !== 0 && refused.stderr.includes("--no-install cannot take register.mjs out"),
+      shown(refused)
+    )
     if (
       check(
         "game-install: the starter builds, again with a change, and with --no-install",
@@ -7749,19 +7763,19 @@ export const gameInstallSections = () => {
         builds.map(shown).join("")
       )
     ) {
-      const built = (name, file) => path.join(dir, name, file)
-      const worker = fs.readFileSync(built("first", "sw.js"), "utf8")
+      const fileOf = (name, file) => path.join(dir, name, file)
+      const worker = fs.readFileSync(fileOf("first", "sw.js"), "utf8")
       check(
         "game-install: a link in install/ is built as the file it names, and the worker keeps it",
-        fs.lstatSync(built("first", "levels/link.txt")).isFile() && worker.includes('"levels/link.txt"'),
+        fs.lstatSync(fileOf("first", "levels/link.txt")).isFile() && worker.includes('"levels/link.txt"'),
         worker.slice(0, 1200)
       )
       check(
         "game-install: a file in a dot directory is built, and left out of the worker's list",
-        fs.existsSync(built("first", ".well-known/app.json")) && !worker.includes("app.json"),
+        fs.existsSync(fileOf("first", ".well-known/app.json")) && !worker.includes("app.json"),
         worker.slice(0, 1200)
       )
-      const sizes = ["first", "second"].map((name) => fs.statSync(built(name, "index.html")).size)
+      const sizes = ["first", "second"].map((name) => fs.statSync(fileOf(name, "index.html")).size)
       check(
         "game-install: the two builds' pages are of one size, so only a hash of what they hold differs",
         sizes[0] === sizes[1],

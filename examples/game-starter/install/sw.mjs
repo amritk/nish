@@ -38,7 +38,7 @@ self.addEventListener("install", (event) => {
     const mine = !(await caches.has(STORE))
     try {
       const cache = await caches.open(STORE)
-      await cache.addAll(FILES.map((file) => new Request(urlOf(file), { cache: "reload" })))
+      await cache.addAll([...kept.values()].map((url) => new Request(url, { cache: "reload" })))
     } catch (error) {
       if (mine) {
         await caches.delete(STORE)
