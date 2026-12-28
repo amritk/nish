@@ -541,11 +541,12 @@ function TextBuffer.begin(this: TextBuffer, selection: Selection, kind: EditKind
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: kind now
-  calls: nish.TextBuffer.commit
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.commit#0
+  calls: nish.TextBuffer.commit nish.TextBuffer.endRun
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.commit#0 nish.TextBuffer.endRun#0
   pointer selection: size=12 writesThrough=false captured=false passedTo=nish.TextBuffer.commit#1
   stackSites=0 stackLocals=0
-  callee -10:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee -11:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee -10:7 TextBuffer.endRun -> @nish.TextBuffer.endRun
   local -8:11 pause: f64 (const)
   local -7:11 isJoined: boolean (const)
 function TextBuffer.commit(this: TextBuffer, selection: Selection): void -> @nish.TextBuffer.commit [exported method]

@@ -967,11 +967,12 @@ function TextBuffer.begin(this: TextBuffer, selection: Selection, kind: EditKind
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: kind now
-  calls: nish.TextBuffer.commit
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.commit#0
+  calls: nish.TextBuffer.commit nish.TextBuffer.endRun
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.commit#0 nish.TextBuffer.endRun#0
   pointer selection: size=12 writesThrough=false captured=false passedTo=nish.TextBuffer.commit#1
   stackSites=0 stackLocals=0
-  callee -10:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee -11:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee -10:7 TextBuffer.endRun -> @nish.TextBuffer.endRun
   local -8:11 pause: f64 (const)
   local -7:11 isJoined: boolean (const)
 function TextBuffer.commit(this: TextBuffer, selection: Selection): void -> @nish.TextBuffer.commit [exported method]
@@ -1855,7 +1856,7 @@ import MAX_LINES from "./buffer" -> const MAX_LINES
 import Selection from "./buffer" -> struct Selection
 import TextBuffer from "./buffer" -> struct TextBuffer
 const JOINER: i32 = 8205
-const EXTENDERS: readonly i32[] = [768, 879, 1155, 1161, 1425, 1469, 1471, 1471, 1473, 1474, 1476, 1477, 1479, 1479, 1552, 1562, 1611, 1631, 1648, 1648, 1750, 1756, 1759, 1764, 1767, 1768, 1770, 1773, 2199, 2207, 2250, 2273, 2275, 2307, 2362, 2364, 2366, 2383, 2385, 2391, 2402, 2403, 3633, 3633, 3636, 3642, 3655, 3662, 6832, 6911, 7376, 7378, 7380, 7400, 7405, 7405, 7412, 7412, 7416, 7417, 7616, 7679, 8204, 8205, 8400, 8447, 11744, 11775, 12330, 12335, 12441, 12442, 42607, 42610, 42612, 42621, 42654, 42655, 43232, 43249, 43263, 43263, 64286, 64286, 65024, 65039, 65056, 65071, 66272, 66272, 69370, 69375, 119362, 119364, 123023, 123023, 127995, 127999, 917536, 917631, 917760, 917999]
+const EXTENDERS: readonly i32[] = [768, 879, 1155, 1161, 1425, 1469, 1471, 1471, 1473, 1474, 1476, 1477, 1479, 1479, 1552, 1562, 1611, 1631, 1648, 1648, 1750, 1756, 1759, 1764, 1767, 1768, 1770, 1773, 2199, 2207, 2250, 2273, 2275, 2307, 2362, 2364, 2366, 2383, 2385, 2391, 2402, 2403, 3633, 3633, 3636, 3642, 3655, 3662, 6832, 6911, 7376, 7378, 7380, 7400, 7405, 7405, 7412, 7412, 7415, 7417, 7616, 7679, 8204, 8205, 8400, 8447, 11744, 11775, 12330, 12335, 12441, 12442, 42607, 42610, 42612, 42621, 42654, 42655, 43232, 43249, 43263, 43263, 64286, 64286, 65024, 65039, 65056, 65071, 66272, 66272, 69370, 69375, 119362, 119364, 123023, 123023, 127995, 127999, 917536, 917631, 917760, 917999]
 const PICTURES: readonly i32[] = [169, 169, 174, 174, 8252, 8252, 8265, 8265, 8482, 8482, 8505, 8505, 8592, 11263, 12336, 12336, 12349, 12349, 12951, 12951, 12953, 12953, 126976, 127461, 127488, 127994, 128000, 129791]
 function isInTable(table: readonly i32[], code: i32): boolean -> @nish.isInTable
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

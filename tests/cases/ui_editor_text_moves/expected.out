@@ -83,6 +83,8 @@ PASS  left goes to the start of it
 PASS  right goes to the end of it
 PASS  extending goes on from the head
 PASS  any other move leaves nothing selected
+PASS  there are places inside the visible characters
 PASS  every move from every visible character ends at one
+PASS  every move from every code point ends at one
 PASS  and allocates nothing
-ui editor text moves: 87 passed, 0 failed, 0 skipped
+ui editor text moves: 89 passed, 0 failed, 0 skipped

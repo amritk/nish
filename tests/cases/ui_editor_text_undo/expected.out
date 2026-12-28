@@ -61,6 +61,18 @@ PASS  after the open one
 PASS  which ended where the next began
 PASS  a step after an open one that is too large
 PASS  is the only one
+PASS  typing after a step left open is taken
+PASS  and does not join it past a cursor move
+PASS  which is a step too
+PASS  typing right after one left open is taken
+PASS  and does not join it either
+PASS  typing after a move in a step is taken
+PASS  and is a step of its own
+PASS  typing around endRun in a step is taken
+PASS  endRun in a step ends its run
+PASS  and leaves the step in the run it joined
+PASS  typing after that is taken
+PASS  and runs as before
 PASS  five edits of a quarter of the history
 PASS  leave four to undo
 PASS  and the text of the first
@@ -91,4 +103,4 @@ PASS  one of an edit more
 PASS  empties the history
 PASS  of 20,000 small steps the last 16,384 are kept
 PASS  and the rest are in the text
-ui editor text undo: 93 passed, 0 failed, 0 skipped
+ui editor text undo: 105 passed, 0 failed, 0 skipped

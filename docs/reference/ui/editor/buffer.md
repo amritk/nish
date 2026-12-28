@@ -157,14 +157,14 @@ class TextBuffer
 | Member | |
 | --- | --- |
 | `new TextBuffer()` |  |
-| `begin(selection: Selection, kind: EditKind, now: f64): void` | Starts an undo step. Every `replace` and `copy` until `commit` is part of it. A step of typing or erasing joins the one before where that is a run of the same kind which nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is elsewhere, `endRun`, an undo or an edit of another kind. A step that is still open ends first, with this selection as the one after it. |
+| `begin(selection: Selection, kind: EditKind, now: f64): void` | Starts an undo step. Every `replace` and `copy` until `commit` is part of it. A step of typing or erasing joins the one before where that is a run of the same kind which nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is elsewhere, `endRun`, an undo or an edit of another kind. A step that is still open ends first, with this selection as the one after it, and nothing joins it. |
 | `boundary(offset: i32): i32` | The nearest place at or before an offset where a character starts. |
 | `byteAt(offset: i32): i32` | One byte of the text. |
 | `canRedo(): boolean` | Whether there is a step to redo. |
 | `canUndo(): boolean` | Whether there is a step to undo. |
 | `commit(selection: Selection): void` | Ends the undo step that `begin` started. One that changed nothing is no step. |
 | `copy(at: i32, from: i32, to: i32): Result<i32, BufferError>` | Copies a part of the text to another place in it, without a string in between. It is an undo step as `replace` is. |
-| `endRun(): void` | Ends a run of typing or erasing, so that the next edit is a new undo step. |
+| `endRun(): void` | Ends a run of typing or erasing, so that the next edit is a new undo step. Between `begin` and `commit` the open step is the last of its run. |
 | `length(): i32` | How many bytes the text has. |
 | `lineCount(): i32` | How many lines the text has: one more than its line feeds. |
 | `lineEnd(line: i32): i32` | Where a line ends, before its line break. |
