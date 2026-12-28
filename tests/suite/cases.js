@@ -2471,7 +2471,7 @@ export const unsafeGetSetSections = () => {
 
     // A host module is the page's own TypeScript, where `number` is right.
     const host = planted("host", {
-      "page.ts": "export function twice(x: number): number {\n  return x * 2\n}\n",
+      "page.ts": "export const twice = (x: number): number => x * 2\n",
       "main.ts": 'import { twice } from "./page"\nexport const f = (): i32 => twice(2)\n',
     })
     const page = compileTo("main.ll", "main.ts", ["--target", "wasm32", "--host", "page.ts"], host)
@@ -2482,7 +2482,7 @@ export const unsafeGetSetSections = () => {
     // first site in the file.
     const script = planted("script", {
       "script.ts":
-        "console.log(1)\nfunction same(a: number): number { return a }\nlet w: number = 3\nconsole.log(same(w))\n",
+        "console.log(1)\nconst same = (a: number): number => a\nlet w: number = 3\nconsole.log(same(w))\n",
     })
     const top = compileTo("script.ll", "script.ts", [], script)
     check(
