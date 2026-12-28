@@ -1958,6 +1958,8 @@ const diagnosticRules = (): string[] => [
   "NL2072",
   "` is a function imported from `",
   "NL2073",
+  "` is a statement, not a value: ",
+  "NL2953",
   "` is defined in terms of itself",
   "NL2077",
   "` must have an array type, `...",

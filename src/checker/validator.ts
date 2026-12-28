@@ -32,7 +32,7 @@ import { builtinTypeName } from "./annotations"
 import { LANGUAGE } from "../driver/branding"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
-import { isOptionalChain, unwrapParens } from "../codegen/util"
+import { isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { isIteratorMethod, isThreadsSource } from "../features/parallel/parallel"
 import {
   FLAG_ASYNC,
@@ -187,12 +187,16 @@ const isShapeMutation = (member: string): boolean =>
 /**
  * Whether an element-access key *looks* numeric. It is a syntactic test, not
  * a type test — Phase 0 has no types — so it accepts anything arithmetic or
- * bitwise and refuses the shapes that could only be a property name. A write
- * (`k = 1`, `k++`) or a conditional is refused with them, as the index or as an
- * operand of a binary operator or of `~`. What it does not look into, it does
+ * bitwise and refuses the shapes that could only be a property name. A
+ * conditional is refused with them, as the index or as an operand of a binary
+ * operator or of `~`. A store (`k = 1`, `k++`) is let through: the checker
+ * refuses it for being read as a value. What it does not look into, it does
  * not refuse: a call's arguments, a receiver, the operand of a unary `-`.
  */
 const isNumericIndexShape = (expr: Node): boolean => {
+  if (isStore(expr)) {
+    return true
+  }
   switch (expr.kind) {
     case NodeKind.Ident:
       return true

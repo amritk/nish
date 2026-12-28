@@ -22,7 +22,7 @@ Forbidden syntax: 68 codes.
 
 <scalar-card title="NL2xxx" icon="phosphor/regular/warning-circle" href="diagnostics/nl2xxx.md">
 
-The type checker: 943 codes.
+The type checker: 944 codes.
 
 </scalar-card>
 

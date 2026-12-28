@@ -51,7 +51,7 @@ consecutive-loads src/codegen/emit.ts 1
 consecutive-loads src/contracts/caller.ts 1
 consecutive-loads src/contracts/window.ts 1
 consecutive-loads src/dump/dump.ts 1
-consecutive-loads src/emit-ts/edits.ts 5
+consecutive-loads src/emit-ts/edits.ts 4
 consecutive-loads src/emit-ts/numbers.ts 3
 consecutive-loads src/emit-ts/strings.ts 2
 consecutive-loads src/features/accumulate/check.ts 1
@@ -214,7 +214,7 @@ loop-push examples/relay/grant.ts 3
 loop-push examples/sets.ts 1
 loop-push src/analysis/arena-report.ts 9
 loop-push src/analysis/attributes.ts 32
-loop-push src/analysis/bounds.ts 47
+loop-push src/analysis/bounds.ts 45
 loop-push src/analysis/compact-rule.ts 3
 loop-push src/analysis/escape.ts 11
 loop-push src/analysis/inline-arrays.ts 3
@@ -256,7 +256,7 @@ loop-push src/diagnostics/fix.ts 5
 loop-push src/driver/compilation.ts 44
 loop-push src/driver/run-cache.ts 7
 loop-push src/dump/dump.ts 4
-loop-push src/emit-ts/edits.ts 4
+loop-push src/emit-ts/edits.ts 3
 loop-push src/emit-ts/emit-ts.ts 2
 loop-push src/emit-ts/failure.ts 3
 loop-push src/emit-ts/numbers.ts 2

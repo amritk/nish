@@ -3,12 +3,12 @@
 entry: tests/differential/corpus/int_incdec.ts
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub
-unsafe import 3:10 wrappingAdd from "nish:unsafe"
-unsafe import 3:23 wrappingSub from "nish:unsafe"
-unsafe call 13:7 wrappingAdd (node 76)
-unsafe call 16:7 wrappingSub (node 98)
-unsafe call 20:7 wrappingSub (node 130)
-unsafe call 22:7 wrappingAdd (node 146)
+unsafe import 4:10 wrappingAdd from "nish:unsafe"
+unsafe import 4:23 wrappingSub from "nish:unsafe"
+unsafe call 18:7 wrappingAdd (node 84)
+unsafe call 21:7 wrappingSub (node 106)
+unsafe call 25:7 wrappingSub (node 138)
+unsafe call 27:7 wrappingAdd (node 154)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
@@ -16,16 +16,16 @@ function main(): i32 -> @nish_main [exported entry]
   stackSites=0 stackLocals=0
   local +0:7 x: i32 (let)
   local +1:9 a: i32 (const)
-  local +2:9 b: i32 (const)
-  local +3:9 c: i32 (const)
-  local +4:9 d: i32 (const)
-  local +6:7 m: i32 (let)
-  local +9:9 old: i32 (const)
-  local +13:7 n: i32 (let)
-  local +18:7 i: i32 (let)
-  local +19:7 sum: i32 (let)
-  local +25:7 j: i32 (let)
-  local +26:7 steps: i32 (let)
-  local +32:7 k: i32 (let)
-  local +33:9 v: i32 (const)
-  local +36:9 w: i32 (const)
+  local +4:9 b: i32 (const)
+  local +5:9 c: i32 (const)
+  local +8:9 d: i32 (const)
+  local +10:7 m: i32 (let)
+  local +13:9 old: i32 (const)
+  local +17:7 n: i32 (let)
+  local +22:7 i: i32 (let)
+  local +23:7 sum: i32 (let)
+  local +30:7 j: i32 (let)
+  local +31:7 steps: i32 (let)
+  local +38:7 k: i32 (let)
+  local +39:7 v: i32 (let)
+  local +46:7 w: i32 (let)

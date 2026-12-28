@@ -44,54 +44,55 @@ entry:
 define internal noundef i32 @read$(%struct.Holder* noundef nonnull align 8 dereferenceable(8) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %short, i32 noundef %i) #1 {
 entry:
   %0 = icmp sge i32 %i, 0
-  br i1 %0, label %land.rhs.1, label %land.end.1
+  br i1 %0, label %land.rhs, label %land.end
 
-land.rhs.1:
+land.rhs:
   %1 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
   %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !4
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %5 = trunc i64 %4 to i32
   %6 = icmp slt i32 %i, %5
-  br label %land.end.1
-
-land.end.1:
-  %7 = phi i1 [ false, %entry ], [ %6, %land.rhs.1 ]
-  br i1 %7, label %land.rhs, label %land.end
-
-land.rhs:
-  %8 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  store %struct.nish_array* %short, %struct.nish_array** %8, align 8, !tbaa !4
-  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %short, i64 0, i32 0
-  %10 = load i64, i64* %9, align 8, !alias.scope !8, !noalias !9, !tbaa !13
-  %11 = trunc i64 %10 to i32
-  %12 = icmp sgt i32 %11, 0
   br label %land.end
 
 land.end:
-  %13 = phi i1 [ false, %land.end.1 ], [ %12, %land.rhs ]
-  br i1 %13, label %if.then, label %if.end
+  %7 = phi i1 [ false, %entry ], [ %6, %land.rhs ]
+  br i1 %7, label %if.then, label %if.end
 
 if.then:
-  %14 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !4
-  %16 = sext i32 %i to i64
-  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
-  %18 = load i64, i64* %17, align 8, !alias.scope !8, !noalias !9, !tbaa !13
-  %19 = icmp ult i64 %16, %18
-  br i1 %19, label %bounds.ok, label %bounds.fail
+  %8 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
+  store %struct.nish_array* %short, %struct.nish_array** %8, align 8, !tbaa !4
+  %9 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
+  %10 = load %struct.nish_array*, %struct.nish_array** %9, align 8, !tbaa !4
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %10, i64 0, i32 0
+  %12 = load i64, i64* %11, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %13 = trunc i64 %12 to i32
+  %14 = icmp sgt i32 %13, 0
+  br i1 %14, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %15 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
+  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !4
+  %17 = sext i32 %i to i64
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
+  %19 = load i64, i64* %18, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %20 = icmp ult i64 %17, %19
+  br i1 %20, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %16, i64 %18)
+  call void @nish_panic_index(i64 %17, i64 %19)
   unreachable
 
 bounds.ok:
-  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2
-  %21 = load i8*, i8** %20, align 8, !alias.scope !8, !noalias !9, !tbaa !14
-  %22 = bitcast i8* %21 to i32*
-  %23 = getelementptr inbounds i32, i32* %22, i64 %16
-  %24 = load i32, i32* %23, align 4, !alias.scope !9, !noalias !8, !tbaa !16
-  ret i32 %24
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 2
+  %22 = load i8*, i8** %21, align 8, !alias.scope !8, !noalias !9, !tbaa !14
+  %23 = bitcast i8* %22 to i32*
+  %24 = getelementptr inbounds i32, i32* %23, i64 %17
+  %25 = load i32, i32* %24, align 4, !alias.scope !9, !noalias !8, !tbaa !16
+  ret i32 %25
+
+if.end.1:
+  br label %if.end
 
 if.end:
   ret i32 -1

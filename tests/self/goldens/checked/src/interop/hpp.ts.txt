@@ -155,6 +155,22 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -281,14 +297,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4441,6 +4449,7 @@ import cStructName from "./abi" -> function @cStructName
 import cType from "./abi" -> function @cType
 import declaredInC from "./abi" -> function @declaredInC
 import describedStructs from "./abi" -> function @describedStructs
+import endsWithFold from "./abi" -> function @endsWithFold
 import ExternalFunction from "./abi" -> struct ExternalFunction
 import freeName from "./abi" -> function @freeName
 import guardStem from "./abi" -> function @guardStem
@@ -4858,12 +4867,14 @@ function handleIn(table: TypeTable, fn: ExternalFunction, t: i32): StructInfo | 
 function cppElementOf(table: TypeTable, bare: i32, c: string): string -> @cppElementOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: bare
-  calls: TypeTable.isReadonlyArray nish_str_at nish_str_concat typedView
+  calls: TypeTable.isReadonlyArray nish_str_at nish_str_concat qualified typedView
   pointer table: size=248 writesThrough=false captured=false passedTo=typedView#0 TypeTable.isReadonlyArray#0
   stackSites=0 stackLocals=0
   local +0:9 view: TypedView | null (const)
   callee +0:16 typedView -> @typedView
-  callee +4:36 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
+  local +5:9 elem: string (const)
+  callee +5:16 qualified -> @qualified
+  callee +6:36 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
 function qualified(c: string): string -> @qualified
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c
@@ -4898,34 +4909,37 @@ function isCppIdentifier(name: string): boolean -> @isCppIdentifier
 function namespaceName(outFile: string): string -> @namespaceName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: outFile
-  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename isCKeyword isCReservedSymbol isCppIdentifierByte isCppLetter isLibraryMacro isLibraryName nish_str_concat nish_str_eq platformNames stripHeaderSuffix
+  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename endsWithFold isCKeyword isCReservedSymbol isCppIdentifierByte isCppLetter isLibraryMacro isLibraryName nish_str_concat nish_str_eq nish_str_new platformNames stripHeaderSuffix
   stackSites=1 stackLocals=1
-  local +0:9 stem: string (const)
-  callee +0:16 stripHeaderSuffix -> @stripHeaderSuffix
-  callee +0:34 basename -> @basename
-  local +1:9 out: StringBuilder (const)
-  callee +1:15 new StringBuilder -> @StringBuilder.constructor
-  callee +3:29 isCppLetter -> @isCppLetter
-  callee +4:5 StringBuilder.add -> @StringBuilder.add
-  local +6:7 i: i32 (let)
-  local +8:11 c: i32 (const)
-  callee +9:5 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +9:17 isCppIdentifierByte -> @isCppIdentifierByte
-  local +12:9 name: string (const)
-  callee +12:16 StringBuilder.toText -> @StringBuilder.toText
-  local +13:9 taken: boolean (const)
-  callee +14:5 isCKeyword -> @isCKeyword
-  callee +15:5 isLibraryName -> @isLibraryName
-  callee +16:5 isLibraryMacro -> @isLibraryMacro
-  callee +17:5 platformNames -> @platformNames
-  callee +18:5 isCReservedSymbol -> @isCReservedSymbol
+  local +0:9 file: string (const)
+  callee +0:16 basename -> @basename
+  local +1:7 stem: string (let)
+  callee +1:14 stripHeaderSuffix -> @stripHeaderSuffix
+  callee +2:7 endsWithFold -> @endsWithFold
+  callee +4:14 endsWithFold -> @endsWithFold
+  local +7:9 out: StringBuilder (const)
+  callee +7:15 new StringBuilder -> @StringBuilder.constructor
+  callee +9:29 isCppLetter -> @isCppLetter
+  callee +10:5 StringBuilder.add -> @StringBuilder.add
+  local +12:7 i: i32 (let)
+  local +14:11 c: i32 (const)
+  callee +15:5 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +15:17 isCppIdentifierByte -> @isCppIdentifierByte
+  local +18:9 name: string (const)
+  callee +18:16 StringBuilder.toText -> @StringBuilder.toText
+  local +19:9 taken: boolean (const)
+  callee +20:5 isCKeyword -> @isCKeyword
+  callee +21:5 isLibraryName -> @isLibraryName
+  callee +22:5 isLibraryMacro -> @isLibraryMacro
+  callee +23:5 platformNames -> @platformNames
+  callee +24:5 isCReservedSymbol -> @isCReservedSymbol
 function isLibraryName(name: string): boolean -> @isLibraryName
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: name
-  calls: isIncludedName libraryNames nish_arena_mark nish_arena_release nish_str_at nish_str_eq
+  calls: isIncludedName libraryNames nish_arena_mark nish_arena_release nish_str_eq
   stackSites=0 stackLocals=0
-  callee +0:3 isIncludedName -> @isIncludedName
-  callee +1:3 libraryNames -> @libraryNames
+  callee +0:50 isIncludedName -> @isIncludedName
+  callee +0:74 libraryNames -> @libraryNames
 function GlobalName.constructor(this: GlobalName, unit: ModuleUnit, at: Node, ident: string, shown: string): void -> @GlobalName.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: at ident shown unit

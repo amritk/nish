@@ -1,2 +1,2 @@
 error: `slice` may panic here
-`String.fromBytes` panics when `[start, end)` is outside `buf`, and nothing proves it in range here: guard the call — `if (start >= 0 && start <= end && end <= buf.length)` proves it
+`String.fromBytes` panics when `[start, buf.length)` is outside `buf`, and nothing proves it in range here: guard the call — `if (start >= 0 && start <= buf.length)` proves it
