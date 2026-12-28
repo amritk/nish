@@ -13,6 +13,7 @@
 void *nishgfx_meshes_bind(NishGfxDevice *dev);
 void nishgfx_meshes_unbind(void *lend);
 int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);
+void nishgfx_meshes_write_instances(const float *data, size_t count, size_t floats);
 void nishgfx_pass_draw_mesh(NishGfxPass *p, int32_t mesh, int32_t last, uint32_t first, uint32_t instances);
 int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags);
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n);
@@ -134,8 +135,30 @@ static const char *draws(NishGfxDevice *dev) {
   return NULL;
 }
 
+static const char *instances(NishGfxDevice *dev) {
+  uint32_t before = buffers(dev);
+  nishgfx_meshes_write_instances(corners, WINDOW, 4);
+  void *lend = nishgfx_meshes_bind(dev);
+  nishgfx_meshes_write_instances(NULL, WINDOW, 4);
+  nishgfx_meshes_write_instances(corners, WINDOW, 0);
+  if (buffers(dev) != before) return "a frame of no instances made a buffer";
+  nishgfx_meshes_write_instances(corners, 4, 5);
+  if (buffers(dev) != before) return "instances past their array were not refused";
+  nishgfx_meshes_write_instances(corners, WINDOW + 1, WINDOW + 1);
+  if (buffers(dev) != before) return "instances past 65,536 floats were not refused";
+  nishgfx_meshes_write_instances(corners, WINDOW, WINDOW);
+  nishgfx_meshes_write_instances(corners, WINDOW, 4);
+  if (buffers(dev) != before + 1) return "the frames' instances do not share one buffer";
+  nishgfx_meshes_unbind(lend);
+  lend = nishgfx_meshes_bind(dev);
+  nishgfx_meshes_write_instances(corners, WINDOW, 4);
+  if (buffers(dev) != before + 2) return "the instances outlived their lend";
+  nishgfx_meshes_unbind(lend);
+  return NULL;
+}
+
 int main(void) {
-  static const char *(*const parts[])(NishGfxDevice *) = {lends, declares, packs, writes, draws};
+  static const char *(*const parts[])(NishGfxDevice *) = {lends, declares, packs, writes, draws, instances};
   char msg[NISHGFX_ERROR_MESSAGE_MAX + 1];
   NishGfxInstance *inst = nishgfx_instance_create();
   NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);

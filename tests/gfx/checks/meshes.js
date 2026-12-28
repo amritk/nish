@@ -1011,7 +1011,7 @@ const nativeChecks = (helpers) => {
   const [refused, drawn, ...cells] = big.stdout.trimEnd().split("\n")
   const wrong = matchGrid("meshes-big", cells.join("\n"), TOLERANCE)
   check(
-    "gfx meshes: natively, 300 meshes, one of 40,000 vertices, draw their reference grid",
+    "gfx meshes: natively, 300 meshes declared after the loop has started, one of 40,000 vertices, draw their reference grid",
     refused === "refused 0" && drawn === "frames 3 unready 0" && wrong === null,
     `${refused}\n${drawn}\n${wrong ?? ""}`
   )
@@ -1054,6 +1054,17 @@ const SHIM_MUTANTS = [
   ["uint32_t largest = m->largest;", "uint32_t largest = 0;", "an index past the vertices is drawable"],
   ["((uint64_t)m->largest + 1) * stride", "(uint64_t)stride", "an index past the vertices is drawable"],
   ["if (p == NULL || m == NULL) return;", "", null],
+  ["mesh_device == NULL || data == NULL || floats == 0", "data == NULL || floats == 0", null],
+  ["data == NULL || floats == 0 ||", "floats == 0 ||", null],
+  ["floats == 0 || floats > count", "floats > count", "a frame of no instances made a buffer"],
+  ["floats > count ||", "", "instances past their array were not refused"],
+  [" || floats > MESH_INSTANCE_FLOATS_MAX", "", "instances past 65,536 floats were not refused"],
+  ["  if (mesh_instances == NULL)\n", "", "the frames' instances do not share one buffer"],
+  [
+    "  if (mesh_instances != NULL) wgpuBufferRelease(mesh_instances);\n  mesh_instances = NULL;\n",
+    "",
+    "the instances outlived their lend",
+  ],
 ]
 
 /**

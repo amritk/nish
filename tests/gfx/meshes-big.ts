@@ -1,5 +1,7 @@
 // A scene larger than the module's own memory (WP114 S1): 300 meshes, one of
-// 40,000 vertices, each sent to the GPU as it is declared, so the page build
+// 40,000 vertices, each sent to the GPU as it is declared. They are declared
+// in the first frame and not in `setup`, so what meshes are drawn with has to
+// be made for a program that had none when its loop started. The page build
 // that tests/gfx/checks/meshes.js links with `--memory` pinned below what
 // their arrays take together still draws them. The meshes fill more than one
 // vertex buffer and more than one index buffer, and the large one crosses in
@@ -13,6 +15,9 @@
 //
 // A frame draws 64 times at most, so it draws 48 of them and not all 300. The
 // pass clears to a blue no small mesh has, so a mesh left undrawn shows.
+//
+// The large mesh is drawn by a shader that reads no instance floats, and the
+// first frame draws it alone, so that frame writes no instances at all.
 //
 // tests/gfx/meshes-big-native.ts prints `report` natively.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
@@ -71,9 +76,25 @@ struct Out {
 }
 `
 
-// [0] the target, [1] the shader, [2] 1 when a mesh's id was not its place
-// in the order they were declared, [3] what `report`'s runApp answered.
-const STATE = new Int32Array(4)
+// MESH_WGSL for the large mesh, whose place is written in the shader.
+const LARGE_WGSL: string = `
+struct Out {
+  @builtin(position) at: vec4<f32>,
+  @location(0) colour: vec3<f32>,
+};
+@vertex fn vs(@location(0) corner: vec2<f32>, @location(1) colour: vec3<f32>) -> Out {
+  let p = vec2<f32>(64.0, 48.0) + corner * vec2<f32>(64.0, 24.0);
+  return Out(vec4<f32>(p.x / 64.0 - 1.0, 1.0 - p.y / 36.0, 0.5, 1.0), colour);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.colour, 1.0);
+}
+`
+
+// [0] the target, [1] the small meshes' shader, [2] 1 when a mesh's id was not its place
+// in the order they were declared, [3] what `report`'s runApp answered,
+// [4] 1 once the meshes are declared, [5] the large mesh's shader.
+const STATE = new Int32Array(6)
 // [0] the frames drawn, [1] the frames not ready.
 const FRAMES = new Float64Array(2)
 
@@ -128,7 +149,7 @@ const declare = (id: i32, side: i32): i32 => {
   return gfxMesh(vertices, indices)
 }
 
-/** Declares the target, the shader and the meshes. */
+/** Declares the target and the shaders. */
 export const setup = (): void => {
   STATE[0] = gfxTargetScaled(1, GFX_FORMAT_SCENE)
   const desc = new GfxShaderDesc(MESH_WGSL)
@@ -138,6 +159,15 @@ export const setup = (): void => {
   desc.instanceStride = INSTANCE_FLOATS * 4
   desc.instanceAttribute(GFX_VERTEX_F32X4, 0, 2)
   STATE[1] = gfxShaderFrom(desc)
+  const large = new GfxShaderDesc(LARGE_WGSL)
+  large.vertexStride = VERTEX_FLOATS * 4
+  large.attribute(GFX_VERTEX_F32X2, 0, 0)
+  large.attribute(GFX_VERTEX_F32X3, 8, 1)
+  STATE[5] = gfxShaderFrom(large)
+}
+
+/** Declares the meshes. */
+const declareAll = (): void => {
   for (let id: i32 = 0; id < MESHES; id++) {
     if (declare(id, id === LARGE ? LARGE_SIDE : SMALL_SIDE) !== id) {
       STATE[2] = 1
@@ -158,7 +188,7 @@ export const draw = (alpha: f64): void => {
 
 /** Writes instance `id`: a centre and half sizes, in pixels. */
 const put = (id: i32, x: f64, y: f64, halfWidth: f64, halfHeight: f64): void => {
-  if (id < 0 || id > CELLS) {
+  if (id < 0 || id >= CELLS) {
     return
   }
   const at: i32 = id * INSTANCE_FLOATS
@@ -170,15 +200,19 @@ const put = (id: i32, x: f64, y: f64, halfWidth: f64, halfHeight: f64): void => 
   }
 }
 
-/** Draws a small mesh in each cell of the first three rows, and the large one under them. */
+/** Draws the large mesh and, from the second frame, a small one in each cell of the rows over it. */
 export const post = (alpha: f64): void => {
+  const first: boolean = STATE[4] === 0
+  if (first) {
+    STATE[4] = 1
+    declareAll()
+  }
   gfxPass(STATE[0], GFX_LOAD_CLEAR, 0.0, 0.0, 0.5, 1.0)
-  for (let cell: i32 = 0; cell < CELLS; cell++) {
+  for (let cell: i32 = 0; cell < CELLS && !first; cell++) {
     put(cell, toF64(cell % COLUMNS) * 8.0 + 4.0, toF64(cell / COLUMNS) * 8.0 + 4.0, 4.0, 4.0)
     gfxDrawMesh(STATE[1], (cell * (MESHES - 1)) / LAST_CELL, cell, 1)
   }
-  put(CELLS, 64.0, 48.0, 64.0, 24.0)
-  gfxDrawMesh(STATE[1], LARGE, CELLS, 1)
+  gfxDrawMesh(STATE[5], LARGE, 0, 1)
   gfxPassPresent(STATE[0])
 }
 

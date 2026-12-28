@@ -2873,6 +2873,7 @@ int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
 void *nishgfx_meshes_bind(NishGfxDevice *dev);
 void nishgfx_meshes_unbind(void *lend);
 int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);
+void nishgfx_meshes_write_instances(const float *data, size_t count, size_t floats);
 void nishgfx_pass_draw_mesh(NishGfxPass *p, int32_t mesh, int32_t last, uint32_t first, uint32_t instances);
 int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags);
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n);
@@ -2889,6 +2890,8 @@ int32_t nishPageGfxMeshIndices(int32_t mesh, uint32_t to, const int32_t *data, u
  * its own. */
 #define MESH_VERTEX_BUFFER 4194304u
 #define MESH_INDEX_BUFFER 1048576u
+/* std/gfx/mesh.ts's GFX_MAX_INSTANCE_FLOATS: what one frame's draws read. */
+#define MESH_INSTANCE_FLOATS_MAX 65536u
 
 /* Where one half of a mesh lies: its reference to the buffer, and the byte it
  * starts at there. */
@@ -2918,13 +2921,16 @@ static int32_t mesh_count = 0;
 static uint32_t mesh_floats = 0, mesh_words = 0;
 static NishGfxMeshShelf mesh_vertices = {NULL, 0, MESH_VERTEX_BUFFER, WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst};
 static NishGfxMeshShelf mesh_indices = {NULL, 0, MESH_INDEX_BUFFER, WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst};
+/* The frame's instances. The first frame that draws a mesh makes it, whichever
+ * frame declared the mesh, so a program that draws none has none. */
+static WGPUBuffer mesh_instances = NULL;
 /* A window's indices at the GPU's 16 bits. */
 static uint16_t mesh_packed[MESH_WINDOW_MAX];
 
-static WGPUBuffer mesh_buffer(const NishGfxMeshShelf *shelf, uint32_t size) {
+static WGPUBuffer mesh_buffer(WGPUBufferUsage usage, uint32_t size) {
   WGPUBufferDescriptor desc = WGPU_BUFFER_DESCRIPTOR_INIT;
   desc.size = size;
-  desc.usage = shelf->usage;
+  desc.usage = usage;
   WGPUBuffer buffer = wgpuDeviceCreateBuffer(mesh_device->device, &desc);
   created(mesh_device, NISHGFX_CREATED_BUFFERS, buffer);
   return buffer;
@@ -2933,12 +2939,12 @@ static WGPUBuffer mesh_buffer(const NishGfxMeshShelf *shelf, uint32_t size) {
 /* Finds `size` bytes, a multiple of 4, for one half of a mesh. */
 static int mesh_place(NishGfxMeshShelf *shelf, uint32_t size, NishGfxMeshPart *part) {
   if (size > shelf->size) {
-    part->buffer = mesh_buffer(shelf, size);
+    part->buffer = mesh_buffer(shelf->usage, size);
     part->offset = 0;
     return part->buffer != NULL;
   }
   if (shelf->buffer == NULL || size > shelf->size - shelf->used) {
-    WGPUBuffer next = mesh_buffer(shelf, shelf->size);
+    WGPUBuffer next = mesh_buffer(shelf->usage, shelf->size);
     if (next == NULL) return 0;
     if (shelf->buffer != NULL) wgpuBufferRelease(shelf->buffer);
     shelf->buffer = next;
@@ -2973,6 +2979,8 @@ void nishgfx_meshes_unbind(void *lend) {
   memset(meshes, 0, sizeof meshes);
   mesh_shelf_clear(&mesh_vertices);
   mesh_shelf_clear(&mesh_indices);
+  if (mesh_instances != NULL) wgpuBufferRelease(mesh_instances);
+  mesh_instances = NULL;
   mesh_count = 0;
   mesh_floats = 0;
   mesh_words = 0;
@@ -3044,12 +3052,23 @@ int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride) {
   return ((uint64_t)m->largest + 1) * stride <= (uint64_t)m->floats * 4;
 }
 
-/* Draws a mesh nishgfx_meshes_drawable answered 1 for. `last` is the mesh the
- * pass drew before it, or -1, and whatever that one set stays set. */
+void nishgfx_meshes_write_instances(const float *data, size_t count, size_t floats) {
+  if (mesh_device == NULL || data == NULL || floats == 0 || floats > count || floats > MESH_INSTANCE_FLOATS_MAX) return;
+  if (mesh_instances == NULL)
+    mesh_instances = mesh_buffer(WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst, MESH_INSTANCE_FLOATS_MAX * 4);
+  if (mesh_instances != NULL) wgpuQueueWriteBuffer(mesh_device->queue, mesh_instances, 0, data, floats * 4);
+}
+
+/* Draws a mesh nishgfx_meshes_drawable answered 1 for, with the instances
+ * written last. `last` is the mesh the pass drew before it, or -1, and
+ * whatever that one set stays set. */
 void nishgfx_pass_draw_mesh(NishGfxPass *p, int32_t mesh, int32_t last, uint32_t first, uint32_t instances) {
   const NishGfxMesh *m = mesh_named(mesh);
   if (p == NULL || m == NULL) return;
   const NishGfxMesh *was = mesh_named(last);
+  /* A shader that reads no instance floats writes none, and has no slot 1. */
+  if (was == NULL && mesh_instances != NULL)
+    wgpuRenderPassEncoderSetVertexBuffer(p->pass, 1, mesh_instances, 0, WGPU_WHOLE_SIZE);
   if (m != was)
     wgpuRenderPassEncoderSetVertexBuffer(p->pass, 0, m->vertex.buffer, m->vertex.offset, (uint64_t)m->floats * 4);
   if (was == NULL || was->index.buffer != m->index.buffer)

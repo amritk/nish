@@ -1172,7 +1172,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   using passStorages = new GfxPassStorages(gpu, hooks, message)
   using passComputes = new GfxPassComputes(gpu, passStorages, passKit, message)
   passComputes.attach(passStorages)
-  using passMeshes = new GfxPassMeshes(gpu, hooks)
+  const passMeshes = new GfxPassMeshes(hooks)
   using passTargets = new GfxPassTargets(gpu, hooks)
   const built = native.drainErrors(gpu, message)
   if (built !== null) {
@@ -5245,38 +5245,26 @@ class GfxPassRun {
 
 /**
  * What a frame draws `nish/gfx/mesh`'s meshes with: their instances, and the
- * block binding 7 holds. The meshes themselves are nish-gfx.c's, from the
- * moment `gfxMesh` declares them. A game that declares no mesh in `App.setup`
- * makes no buffer here.
+ * block binding 7 holds. The meshes are nish-gfx.c's, from the moment
+ * `gfxMesh` declares them, and so is the buffer their instances go to, which
+ * the first frame that draws one makes.
  */
 class GfxPassMeshes {
-  /** The frame's instances, or null without meshes. */
-  readonly instances: NishGfxBuffer | null
-  /** `GFX_MESH_INSTANCES` is copied here to be written: module storage does not lend. */
-  private readonly staged: f32[]
+  /**
+   * `GFX_MESH_INSTANCES` is copied here to be written: module storage does not
+   * lend. Empty until a frame draws a mesh.
+   */
+  private staged: f32[]
   /** The block binding 7 holds, so that a frame that changes none of it writes none. */
   private readonly frame: f32[]
 
   /**
-   * Makes the instance buffer when `on` and the setup declared a mesh.
+   * Makes binding 7's copy when `on`.
    *
-   * @param gpu the context
    * @param on whether the game draws passes
    */
-  constructor(gpu: GpuContext, on: boolean) {
-    const d = gpu.device
-    const any: boolean = on && d !== null && GFX_PASS_STATE[GFX_PASS_MESHES_AT] > 0.0
-    this.instances =
-      any && d !== null
-        ? nishgfx_buffer_new(
-            d,
-            toU64(GFX_MAX_INSTANCE_FLOATS * 4),
-            toU32(GPU_BUFFER_VERTEX) | toU32(GFX_PASS_COPY_DST),
-            toU32(0),
-            null
-          )
-        : null
-    this.staged = any ? new Array<f32>(65536) : new Array<f32>(0)
+  constructor(on: boolean) {
+    this.staged = new Array<f32>(0)
     this.frame = on ? new Array<f32>(256) : new Array<f32>(0)
   }
 
@@ -5307,10 +5295,12 @@ class GfxPassMeshes {
     if (changed) {
       nishgfx_queue_write_f32(d, f, toU64(0), frame, toU64(frame.length))
     }
-    const b = this.instances
     const used: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT])
-    if (b === null || used < 1 || used > GFX_MAX_INSTANCE_FLOATS) {
+    if (used < 1 || used > GFX_MAX_INSTANCE_FLOATS) {
       return
+    }
+    if (this.staged.length < 1) {
+      this.staged = new Array<f32>(65536)
     }
     const staged = this.staged
     for (
@@ -5323,7 +5313,7 @@ class GfxPassMeshes {
     ) {
       staged[i] = GFX_MESH_INSTANCES[i]
     }
-    nishgfx_queue_write_f32_first(d, b, toU64(0), staged, toU64(staged.length), toU64(used))
+    nishgfx_meshes_write_instances(staged, toU64(staged.length), toU64(used))
   }
 
   /**
@@ -5335,8 +5325,7 @@ class GfxPassMeshes {
    * @returns whether the runner may make the draw
    */
   drawable(at: i32): boolean {
-    const b = this.instances
-    if (at < 0 || at + 9 >= toI32(GFX_PASS_COMMANDS.length) || b === null) {
+    if (at < 0 || at + 9 >= toI32(GFX_PASS_COMMANDS.length)) {
       return false
     }
     const shader: i32 = toI32(GFX_PASS_COMMANDS[at + 1])
@@ -5365,23 +5354,11 @@ class GfxPassMeshes {
    */
   drawOn(run: GfxPassRun, mesh: i32, first: f64, instances: f64): void {
     const p = run.pass
-    const b = this.instances
-    if (p === null || b === null || !(first >= 0.0) || !(instances >= 1.0)) {
+    if (p === null || !(first >= 0.0) || !(instances >= 1.0)) {
       return
-    }
-    if (run.mesh < 0) {
-      nishgfx_pass_set_vertex_buffer(p, toU32(1), b, toU64(0), toU64(0))
     }
     nishgfx_pass_draw_mesh(p, mesh, run.mesh, toU32(first), toU32(instances))
     run.mesh = mesh
-  }
-
-  /** Releases the buffer. */
-  [Symbol.dispose](): void {
-    const b = this.instances
-    if (b !== null) {
-      nishgfx_buffer_release(b)
-    }
   }
 }
 
@@ -5721,6 +5698,17 @@ declare function nishgfx_meshes_unbind(lend: CPtr): void
  */
 // biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
 declare function nishgfx_meshes_drawable(mesh: i32, stride: u32): i32
+
+/**
+ * Writes the instances a frame draws its meshes with, `floats` of `data`'s
+ * `count`, to a buffer the first call makes and the lend's end releases.
+ *
+ * @param data the instances' floats
+ * @param count the floats in `data`
+ * @param floats how many of them to write, at most 65,536
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_meshes_write_instances(data: readonly f32[], count: u64, floats: u64): void
 
 /**
  * Draws a mesh `nishgfx_meshes_drawable` answered 1 for, setting the buffers
