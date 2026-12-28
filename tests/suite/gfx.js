@@ -192,8 +192,8 @@ const uiPixelChecks = () => {
 
 export const uiProgramsSections = () => {
   // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, std/font and std/png ---
-  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/`,
-  // `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
+  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_layout_*/`,
+  // `ui_paint_*/`, `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
   // because it imports `nish/ui/node`, `nish/font/ttf` or `nish/png`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is. It
@@ -204,13 +204,15 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|layout|paint|scenario|text)|font|png)_/.test(name) &&
+          /^(ui_(app|atlas|bind|editor|layout|paint|scenario|text)|font|png)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(only)
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
+        only
+      )
     ) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }
@@ -528,6 +530,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-picture.mjs",
+      "runtime/page-gfx-screen.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
