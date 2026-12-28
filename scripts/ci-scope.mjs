@@ -20,15 +20,15 @@
 // compiler checks that never failed on a pull request by themselves
 // (`bootstrap`, `nish-cmp-elision`). A pull request runs one only when it
 // changes a path of the lane's `pullRequestPaths`, the code that platform path,
-// that server exchange or that check is in (`cross_macos` lists none, so no
-// file a pull request changes there runs it), and otherwise leaves it, with
-// the other platforms' `bootstrap`, `nish-cmp` and `nish-cmp-elision` rows
-// (`rows=native`), to the Release PR's dispatched run and the release, which
-// run every lane. `ci:full` and NISH_CI_SCOPE=full run them on a pull request
-// too, and so does every change this script fails closed on: a deleted file
-// that is not one of CI's own, a rename across a lane's read set, an unknown or
-// truncated file list, and an edit to ci.yml or to an action that changes the
-// lane's own job or a key every job shares (`env`).
+// that server exchange or that check is in (`gfx_macos` and `cross_macos` list
+// none, so no file a pull request changes there runs them), and otherwise
+// leaves it, with the other platforms' `bootstrap`, `nish-cmp` and
+// `nish-cmp-elision` rows (`rows=native`), to the Release PR's dispatched run
+// and the release, which run every lane. `ci:full` and NISH_CI_SCOPE=full run
+// them on a pull request too, and so does every change this script fails closed
+// on: a deleted file that is not one of CI's own, a rename across a lane's read
+// set, an unknown or truncated file list, and an edit to ci.yml or to an action
+// that changes the lane's own job or a key every job shares (`env`).
 //
 // The suite runs what reads a changed file (`relatedChecks`): the sections
 // `tests/section-reads.json` records as reading it, and the link programs and
@@ -157,7 +157,8 @@ const SEED_FILES = [".github/seed-*"]
 
 /**
  * The code only the graphics lanes run: a window, a GPU and the page modules
- * that stand in for them in a browser. Each such lane adds what it alone opens.
+ * that stand in for them in a browser. `gfx` and `gfx_windows` each add what
+ * they alone open; `gfx_macos` is a release check and takes none of it.
  */
 const GFX_PATHS = [
   "runtime/gfx/**",
@@ -389,12 +390,13 @@ export const LANES = [
     // Run 45857452100's row, 4.5 minutes.
     minutes: 4.5,
     // The one job that links SDL's Cocoa driver and wgpu-native's Metal
-    // backend, and draws in macOS's Chrome, so a pull request that changes
-    // the gfx runtime, std/gpu, std/gfx, nish/page/gpu, nish/page/gfx, the
-    // socket pump nish/page/gfx runs around a frame, or the link recipe still
-    // runs it.
+    // backend, and draws in macOS's Chrome. It is a release check, by the
+    // owner's decision on #4214: with no `pullRequestPaths`, no file a pull
+    // request changes in the gfx runtime, std/gfx, the page modules or the
+    // link recipe runs it, and it waits for the Release PR and the release.
+    // `ci:full` still runs it, and so do the cases every deferred lane fails
+    // closed on (the header lists them).
     pullRequests: false,
-    pullRequestPaths: [...GFX_PATHS, "runtime/page-gpu.mjs", "std/gfx.wasm32.ts"],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],

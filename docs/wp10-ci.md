@@ -17,7 +17,7 @@ workflow's comments point at.
 
 | Run | What it runs |
 | --- | --- |
-| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code. |
+| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code, and two macOS jobs, `gfx-macos` (Metal) and `cross-macos`, not even then. |
 | A pull request with the `ci:full` label | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
 | `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
 | The Release PR (`release/next`), once approved | everything: every lane, every platform row, the `runner` job and Interop, with no link result replayed and the crypto benchmarks timed |
@@ -204,7 +204,7 @@ is, which is the better trade.
 | `simd` | `simd-arm64` | the same as `sha256_macos`, and `docs/LANGUAGE.md` (the `crc32 kernel` section gzips it) |
 | `postgres` | `postgres-live` | the compiler, `tests/self/` (the compiler-cache action), `tests/postgres/`, `bench/techempower/` |
 | `gfx` | `gfx` | the same as `sha256_macos` (its `tests/run.js gfx` section, `scripts/fetch-gfx.sh` under the compiler's `scripts/`, and the `bench/` and `examples/` programs it builds); about 3.2 runner-minutes a run, from [run 45857452100](https://github.com/amritk/nish/actions/runs/45857452100) |
-| `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
+| `gfx_macos` | `gfx-macos` | the same as `gfx`; a release check (below), with a 40-minute limit. It took 4.5 runner-minutes on that run, and 20 to 23 by 2026-12-28 |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
 | `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`; the `tests/run.js keychain-roots` section builds `tests/link/crypto_pki_roots_keychain` and, as it trusts and denies roots of its own in the machine's admin trust settings, fetches with it from a server under each and merges a file holding each, which it does only with `NISH_TRUST_SETTINGS_TEST=1`, and may leave one deny there ([why](security/crypto-pki.md)); a SKIP of either fails the job); the compiler files that choose the macOS twin and the runtime's units are in its paths; its 8 runner-minutes are from [run 52063869378](https://github.com/amritk/nish/actions/runs/52063869378), before the narrowed settings were added |
@@ -225,16 +225,22 @@ link for the other macOS architecture, and `postgres` of a live server, which a
 recorded exchange can disagree with. The other two are `bootstrap` and
 `elision`, compiler checks that no pull request failed by themselves
 ([below](#what-a-change-to-the-compiler-runs)). Each is `pullRequests: false` in
-`scripts/ci-scope.mjs`, and each but `cross_macos` has a list of `pullRequestPaths`: the kernels and
+`scripts/ci-scope.mjs`, and each but `gfx_macos` and `cross_macos` has a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
 credential store with its base64 and `runtime-os.c`, which starts its process,
 the debugger formatters and the ref32 layout, `scripts/build.sh`, the seed's
 scripts and `tests/nish/` for `bootstrap`, and the bounds and range passes with
 `tests/differential/soundness.js` for `elision`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
-`cross_macos` has no such list, because it is a release check: a change to
-`scripts/build.sh` or `src/compile.ts` defers it like any other.
-It also defers the other platforms' rows of `bootstrap`, `nish-cmp` and
+`gfx_macos` and `cross_macos` have no such list, because they are release
+checks: a change to `scripts/build.sh` or `src/compile.ts` defers `cross_macos`
+like any other, and one to `runtime/gfx/` or `std/gfx.ts` defers `gfx_macos`.
+`gfx_macos` had a list until 2026-12-28. By then the job took 20 to 23 minutes
+under a limit of 25, and four of the last five pull request runs that reached
+it were cut off with no failed check (#2854), so it moved to the Release PR
+with a limit of 40. `gfx` and `gfx_windows` still run on a pull request that
+changes graphics code, and a fault only Metal shows is met at the Release PR.
+A pull request also defers the other platforms' rows of `bootstrap`, `nish-cmp` and
 `nish-cmp-elision`: `scope` writes `rows=native`, and those three jobs take
 only the `seeds` job's x86_64-linux row (`rows_native`, `cmp_native`), so
 their aarch64-linux rows are not in the pull request's run at all. A

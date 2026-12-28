@@ -661,7 +661,9 @@ lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
 | Sprites dropped | 0 | 0 | none |
 
 The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
-macOS VM, whose Metal is paravirtualized. One run measured a median of
+macOS VM, whose Metal is paravirtualized. It is a release check: it runs on the
+Release PR, not on a pull request that changes graphics code
+([wp10](wp10-ci.md#scoped-lanes), "Deferred lanes"). One run measured a median of
 1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
 median at 4 ms (about 2.8x). That figure is a single run on GitHub's
 paravirtualized Metal and is not a claim about any Mac's hardware. The 1 ms

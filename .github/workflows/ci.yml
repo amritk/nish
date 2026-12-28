@@ -73,8 +73,8 @@
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
 #       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
 #       windows-native, postgres-live, bootstrap and nish-cmp-elision, unless
-#       it changes the code only that job runs (cross-macos has no such
-#       exception), and the aarch64 rows of bootstrap, nish-cmp and
+#       it changes the code only that job runs (gfx-macos and cross-macos have
+#       no such exception), and the aarch64 rows of bootstrap, nish-cmp and
 #       nish-cmp-elision, to the Release PR and the release, which
 #       run every lane and row (docs/wp10-ci.md, "Deferred lanes"; ci:full
 #       runs them, and so does each change the script fails closed on, such as
@@ -2420,13 +2420,18 @@ jobs:
   # wgpu-native's Metal backend, and that both build there. A macOS runner is a
   # VM, so whether a Metal adapter answers is the VM's to say: the triangle's
   # checks are a counted skip when none does ("no GPU adapter answered"), and
-  # that is the one SKIP this step allows.
+  # that is the one SKIP this step allows. It is a release check: its lane has
+  # no `pullRequestPaths`, so a pull request that only edits code does not run
+  # it, whatever graphics file it changes. `ci:full` runs it, and so does what
+  # scripts/ci-scope.mjs fails closed on (cross-macos above lists it). It took
+  # 20 to 23 minutes when it was last run on pull requests, and a limit of 25
+  # cut four of five runs off.
   gfx-macos:
     name: gfx (macos-latest, Metal)
     needs: scope
     if: needs.scope.outputs.gfx_macos != 'false'
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
