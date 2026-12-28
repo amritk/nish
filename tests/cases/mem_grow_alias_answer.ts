@@ -6,7 +6,9 @@
 // and the output is what the store holds after every `kept` one has run.
 // `keptDyn`, `keptRows` and `keptLinks` grow an array the helper made and are
 // kept all the same: a `Dyn` call answers for every class, and an array of
-// arrays or objects can hold older memory.
+// arrays or objects can hold older memory. So are `keptSame`, `keptGeneric` and
+// `keptInPlace`: the helper made the array, but answers it through a function
+// that answers its own parameter, which is taken for older memory.
 import { Dyn } from "nish:dyn";
 
 interface Source {
@@ -112,6 +114,17 @@ const assigned = (s: Store): i32[] => {
   }
   return out;
 };
+const resorted = (s: Store): i32[] => {
+  let out: i32[] = s.base.slice();
+  out = out.sort(byValue);
+  return out;
+};
+const found = (s: Store, n: i32): i32[] | null => {
+  if (n < 0) {
+    return null;
+  }
+  return s.base.slice();
+};
 
 const sortedKept = (s: Store): i32[] => s.base.sort(byValue);
 const calledKept = (s: Store): i32[] => whole(s);
@@ -139,6 +152,22 @@ const assignedKept = (s: Store): i32[] => {
   }
   return out;
 };
+const foundKept = (s: Store, n: i32): i32[] | null => {
+  if (n < 0) {
+    return null;
+  }
+  return s.base;
+};
+
+const same = (xs: i32[]): i32[] => xs;
+const sameOf = <T>(xs: T[]): T[] => xs;
+const inPlace = (xs: i32[]): i32[] => {
+  xs.sort(byValue);
+  return xs;
+};
+const sameKept = (s: Store): i32[] => same(s.base.slice());
+const genericKept = (s: Store): i32[] => sameOf(s.base.slice());
+const inPlaceKept = (s: Store): i32[] => inPlace(s.base.slice());
 
 const dynKept = (from: Dyn<Source>): i32[] => from.answer();
 const rowsKept = (s: Store): i32[][] => s.rows.slice();
@@ -211,6 +240,19 @@ const madeSized = (s: Store, n: i32): i32 => {
 };
 const madeAssigned = (s: Store, n: i32): i32 => {
   const y = assigned(s);
+  y.push(n);
+  return y.length;
+};
+const madeResorted = (s: Store, n: i32): i32 => {
+  const y = resorted(s);
+  y.push(n);
+  return y.length;
+};
+const madeFound = (s: Store, n: i32): i32 => {
+  const y = found(s, n);
+  if (y === null) {
+    return 0;
+  }
   y.push(n);
   return y.length;
 };
@@ -299,7 +341,33 @@ const keptAssigned = (s: Store, n: i32): i32 => {
   }
   return t[0];
 };
+const keptFound = (s: Store, n: i32): i32 => {
+  const t = [1, 2, 3];
+  const y = foundKept(s, n);
+  if (y === null) {
+    return 0;
+  }
+  for (let k = 0; k < n; k++) {
+    y.push(k);
+  }
+  return t[0];
+};
 
+const keptSame = (s: Store, n: i32): i32 => {
+  const y = sameKept(s);
+  y.push(n);
+  return y.length;
+};
+const keptGeneric = (s: Store, n: i32): i32 => {
+  const y = genericKept(s);
+  y.push(n);
+  return y.length;
+};
+const keptInPlace = (s: Store, n: i32): i32 => {
+  const y = inPlaceKept(s);
+  y.push(n);
+  return y.length;
+};
 const keptDyn = (from: Dyn<Source>, n: i32): i32 => {
   const y = dynKept(from);
   y.push(n);
@@ -335,6 +403,8 @@ export const main = (): i32 => {
   console.log(`${madeSliced(m, 1)} ${madeCopy(m, 1)} ${madeSorted(m, 1)} ${madeMapped(m, 1)} ${madeFiltered(m, 1)}`);
   console.log(`${madeCalled(m, 1)} ${madeEither(m, 1)} ${madeInner(m, 1)} ${madeLexConst(m, 1)} ${madeLexLet(m, 1)}`);
   console.log(`${madeLocal(m, 1)} ${madeWrapped(m, 1)} ${madeSized(m, 1)} ${madeAssigned(m, 1)}`);
+  console.log(`${madeResorted(m, 1)} ${madeFound(m, 1)} ${madeFound(m, -1)}`);
+  console.log(`${keptSame(m, 1)} ${keptGeneric(m, 1)} ${keptInPlace(m, 1)}`);
   show("made", m.base);
   const a = new Store();
   keptWhole(a, 40);
@@ -366,6 +436,9 @@ export const main = (): i32 => {
   const j = new Store();
   keptAssigned(j, 40);
   show("assigned", j.base);
+  const l = new Store();
+  keptFound(l, 40);
+  show("found", l.base);
   const k = new Store();
   const count = keptDyn(new Fixed(), 1) + keptDyn(new Counted(), 1);
   console.log(`${count} ${keptRows(k)} ${keptLinks(k, new Link(k))} ${k.rows[0][0]} ${k.last?.n ?? 0}`);

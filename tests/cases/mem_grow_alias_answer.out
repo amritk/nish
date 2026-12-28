@@ -1,6 +1,8 @@
 3 3 3 3 2
 3 3 3 2 2
 2 2 3 3
+3 3 0
+3 3 3
 made 9 1 1 2
 whole 9 1 39 42
 sorted 1 9 39 42
@@ -12,4 +14,5 @@ stored 9 2 39 42
 pass 9 42 39 42
 wrapped 9 1 39 42
 assigned 9 1 39 42
+found 9 1 39 42
 7 2 2 9 9
