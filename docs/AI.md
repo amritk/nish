@@ -1308,7 +1308,7 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions

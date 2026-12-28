@@ -166,9 +166,9 @@ export const wipeChecks = [
   // client holds the same way; `net_tls_client_record` drives both through a
   // handshake, a key update and every way a connection ends.
   //
-  // `TlsClient`: `wipeSecret` 12 (`TlsSecretPool.zero`, every arm), `wipe` 27
-  // (both private keys and the ML-KEM seed, 1 each, and both pools' twelve),
-  // `fail` 27 (`wipe`), the constructor 30 (the caller's three key arrays once
+  // `TlsClient`: `wipeSecret` 12 (`TlsSecretPool.zero`, every arm), `wipe` 28
+  // (both private keys and the ML-KEM seed, 1 each, both pools' twelve, and
+  // the TLS 1.2 handshake's master secret, 1), `fail` 28 (`wipe`), the constructor 30 (the caller's three key arrays once
   // they are copied in, 1 each, and the `fail` of a bad argument, inlined),
   // `wipeKeys` 3 and `wipeUnpicked` 2 (`nish/net/tls`'s `tlsZeroHeld` on each
   // private key and the seed, and on the seed and the one key the server's
@@ -195,50 +195,121 @@ export const wipeChecks = [
   // caller's arrays 1 from the constructor. The other wipes are of `Secret`s,
   // which the holder and exit rules (NL2541) pin at compile time.
   //
-  // `TlsRecordClient`: `wipeRead` 9 and `wipeWrite` 9 (`tlsZeroHeld`,
-  // 2, and the direction's `clear`, 7), `wipe` 48 (the four traffic secret
-  // fields, both `clear`s, the three plaintext buffers, 1 each, and
-  // `TlsClient.wipe`), `fail` 62 (the alert's seal, 14, and `wipe`), `abort`
-  // 48, `handleAlert` 57 (`wipeRead` and `wipe`), `sealClose` 23 (the
-  // `close_notify`'s seal and `wipeWrite`), `close` 59 (`sealClose`, 23, and on a
-  // close before the client's Finished is sealed `wipeRead`, 9, and
-  // `TlsClient.wipe`, 27), `tlsClientInstallHeld` 21
+  // `TlsRecordClient`: `wipeRead` 15 and `wipeWrite` 15 (`tlsZeroHeld`, 2, and
+  // the direction's two `clear`s, TLS 1.3's 7 and TLS 1.2's 6), `wipe` 61 (the
+  // four traffic secret fields, both directions' `clear`s, the three plaintext
+  // buffers, 1 each, and `TlsClient.wipe`), `fail` 89 (the alert's seal under
+  // either version, 14 each, and `wipe`), `abort` 61 (`wipe`), `handleAlert`
+  // 76 (`wipeRead` and `wipe`), `sealClose` 43 (the `close_notify`'s
+  // seal under either version, 28, and `wipeWrite`), `close` 86 (`sealClose`, and on a
+  // close before the client's Finished is sealed `wipeRead` and
+  // `TlsClient.wipe`), `tlsClientInstallHeld` 21
   // (the plain copy it installs from, 1, the keys it installs, and the
   // direction's `clear`, 7, on the arm where a derivation fails),
   // `updateReadKeys` 58 (the plain copy `tlsClientAdvanceHeld` moves on, once
   // for each hash length, the keys it installs, and the `clear`s
   // `advanceHeld` and `installHeld` run when a step or a derivation fails;
-  // 30 before those arms wiped the partly written key) and `advance` 793 (every
-  // install, the client's pool arms and the `fail`s it can reach; 786 before
-  // the ML-KEM seed, whose wipe in `TlsClient.wipe` it reaches 7 times). Deleting
-  // `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
+  // 30 before those arms wiped the partly written key) and `advance` 1196
+  // (every install, the client's pool arms and the `fail`s it can reach).
+  // Deleting `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
   // every root above it; any of the three buffers' `secureZero`s 1 from
   // `wipe`, `fail`, `abort` and `handleAlert`; `tlsClientInstallHeld`'s 1
   // from itself and `tlsClientAdvanceHeld`'s 2 from `updateReadKeys`.
+  //
+  // Without the TLS 1.2 client they were 27 and 27, then 9, 9, 48, 62, 48, 57,
+  // 23, 59 and 793. No wipe was moved or dropped: each count is the same
+  // wipes, plus the master secret's 1, each TLS 1.2 direction's 6 and, wherever
+  // a record is sealed, the TLS 1.2 seal's 14. `advance` rose by 403: 54 for
+  // its own two `fail`s, 27 more each, and 349 in `pump` (559, now 908), which
+  // is `sealClose`'s 20 more; the queued records' `sealQueue` twice, 41 more
+  // each; its two `fail`s, 27 more each, and a third, 89; a third TLS 1.3 seal,
+  // 14; the TLS 1.2 `installKeys`, 49; and `sendKeyUpdate`'s 41 more.
+  //
+  // A seal and the `fail` of a record that cannot be sealed call each other,
+  // and this counter gives a call back into a function it is still counting 0.
+  // `fail` is counted first, so a shared `sealRecord` is 14 + 14 with none of
+  // its `fail`s. Were `opt` to inline it into `sendAlert` or `sealQueue`, each
+  // `fail` there would count 89: a move by a multiple of 89 in `sealClose`,
+  // `close` and `advance` alone is that inlining, not a wipe gained or lost.
   {
     name: "tls: the client's wipes survive opt -O2 (both private keys, the ECDHE, early, handshake and traffic secrets, the Finished verify data, the caller's key arrays, the plaintext buffers)",
     program: "tests/link/net_tls_client_record/main.ts",
     modules: TLS_MODULES,
     roots: [
       ["nish.TlsClient.wipeSecret", 12],
-      ["nish.TlsClient.wipe", 27],
-      ["nish.TlsClient.fail", 27],
+      ["nish.TlsClient.wipe", 28],
+      ["nish.TlsClient.fail", 28],
       ["nish.TlsClient.constructor", 30],
       ["nish.TlsClient.wipeKeys", 3],
       ["nish.TlsClient.wipeUnpicked", 2],
       ["nish.TlsClient.exchangeKeys", 26],
       ["nish.TlsClient.handleFinished", 19],
       ["nish.tlsClientInstallHeld", 21],
-      ["nish.TlsRecordClient.wipeRead", 9],
-      ["nish.TlsRecordClient.wipeWrite", 9],
-      ["nish.TlsRecordClient.wipe", 48],
-      ["nish.TlsRecordClient.fail", 62],
-      ["nish.TlsRecordClient.abort", 48],
-      ["nish.TlsRecordClient.handleAlert", 57],
-      ["nish.TlsRecordClient.sealClose", 23],
-      ["nish.TlsRecordClient.close", 59],
+      ["nish.TlsRecordClient.wipeRead", 15],
+      ["nish.TlsRecordClient.wipeWrite", 15],
+      ["nish.TlsRecordClient.wipe", 61],
+      ["nish.TlsRecordClient.fail", 89],
+      ["nish.TlsRecordClient.abort", 61],
+      ["nish.TlsRecordClient.handleAlert", 76],
+      ["nish.TlsRecordClient.sealClose", 43],
+      ["nish.TlsRecordClient.close", 86],
       ["nish.TlsRecordClient.updateReadKeys", 58],
-      ["nish.TlsRecordClient.advance", 793],
+      ["nish.TlsRecordClient.advance", 1196],
+    ],
+  },
+  // `nish/net/tls/client12`, `nish/net/tls/prf12` and `nish/net/tls/record12`,
+  // which the record client links for a caller that allows TLS 1.2. Each count
+  // is a function's own wipes and those under it, so a wipe deleted from any
+  // of the three modules lowers at least one root.
+  //
+  // `Tls12ClientHandshake`: `secondFlight` 7 (the ECDHE secret when it is all
+  // zeros and again once the master secret is derived, the master secret once
+  // it is copied into the field, 1 each, and the PRF's 4), `clientFinished` 5
+  // (its verify data and the PRF's 4), `finished` 7 (the master secret, the
+  // server's expected verify data, 1 that `opt` writes on both arms of the
+  // length test, and the PRF's 4), `installKeys` 49 (the four plain keys and
+  // IVs, 1 each, on both arms of the test that installed them; `tls12KeysInto`,
+  // 5; both directions' `install`, 12 each, and `clear`, 6 each, when one of
+  // them fails) and `wipe` 1 (the master secret).
+  //
+  // The PRF: `prfPlain` 4 (each A(i) once the next is made and the last after
+  // the loop, each output block, and the input that carries A(i)), which
+  // `tls12Prf`, `tls12ExtendedMasterSecret` and `tls12VerifyData` reach once,
+  // and `tls12KeysInto` 5 (the key block once it is split). HMAC's own wipes
+  // are outside these modules.
+  //
+  // `TlsClient` holds the key pairs both versions use, and wipes them itself:
+  // `startTls12` 1 (`tlsZeroHeld` on the ML-KEM seed, once the ServerHello has
+  // picked TLS 1.2, which has no hybrid exchange) and `answerTls12` 15
+  // (`secondFlight` 7, `wipeKeys` inlined, 3, once the exchange has used the
+  // private keys, and `clientFinished` 5). Without its wipe, each is 0 and
+  // 12.
+  //
+  // `Tls12RecordProtection`: `clear` 6 (the IV and the ChaCha20 key, 1 each,
+  // and both AES schedules, 2 each), `install` 12 (`clear` first, then the
+  // schedule's expansion, 6), `seal` 14 and `open` 16 (the nonce, 1, and the
+  // two AEADs' own 6 and 7, or 7 and 8).
+  {
+    name: "tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)",
+    program: "tests/link/net_tls_client_record/main.ts",
+    modules: TLS_MODULES,
+    roots: [
+      ["nish.TlsClient.startTls12", 1],
+      ["nish.TlsClient.answerTls12", 15],
+      ["nish.Tls12ClientHandshake.secondFlight", 7],
+      ["nish.Tls12ClientHandshake.clientFinished", 5],
+      ["nish.Tls12ClientHandshake.finished", 7],
+      ["nish.Tls12ClientHandshake.installKeys", 49],
+      ["nish.Tls12ClientHandshake.wipe", 1],
+      ["nish.prfPlain", 4],
+      ["nish.tls12Prf", 4],
+      ["nish.tls12ExtendedMasterSecret", 4],
+      ["nish.tls12VerifyData", 4],
+      ["nish.tls12KeysInto", 5],
+      ["nish.Tls12RecordProtection.clear", 6],
+      ["nish.Tls12RecordProtection.install", 12],
+      ["nish.Tls12RecordProtection.seal", 14],
+      ["nish.Tls12RecordProtection.open", 16],
     ],
   },
   // `nish/net/tls/schedule`'s one-shot derivations take and answer `Secret`s

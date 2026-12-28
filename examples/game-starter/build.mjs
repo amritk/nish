@@ -1,6 +1,6 @@
 // Builds the game in this directory into one directory a static server can serve:
 //
-//   node build.mjs [--out dist] [--nish <compiler>] [--memory 16]
+//   node build.mjs [--out dist] [--nish <compiler>] [--memory 16] [--no-install]
 //
 // <out>/game.wasm   game.ts with nish/host/game, nish/raster and nish/synth,
 //                   linked --profile wasm-host with memory fixed at --memory MiB
@@ -8,12 +8,22 @@
 // <out>/game.d.ts   the loader's typings
 // <out>/nish/       nish/page/game and the two files it imports, as they ship
 // <out>/index.html  the page: one startGame call
+// <out>/manifest.webmanifest and its icons, from install/: what a phone's home
+//                   screen shows for the game
+// <out>/sw.js       the worker of install/sw.mjs, which keeps every file here and
+//                   answers with no network, and <out>/register.mjs, which
+//                   registers it; --no-install writes neither
+//
+// A game with C of its own names the files in its package.json's `nish.link`,
+// and they are linked in. That needs a WASI sysroot (WASI_SYSROOT) and room for
+// C's own stack and heap, which --memory 32 has and the default does not.
 //
 // The toolchain is the installed `nish` package (`npm install nish`): its
 // scripts/build.sh and runtime/ link the module, and the `nish` command in
 // node_modules/.bin (or on PATH) compiles it. Inside the nish repository the
 // checkout is the package. `--nish` names the compiler instead.
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
@@ -24,16 +34,24 @@ const fail = (message) => {
   process.stderr.write(`game-starter: ${message}\n`)
   process.exit(1)
 }
-// The flags, each with one value; anything else is refused, so a misspelt
-// flag cannot quietly build into the default directory.
+// The flags, each with one value, and the switch, which has none; anything
+// else is refused, so a misspelt flag cannot quietly build into the default
+// directory.
 const FLAGS = ["--out", "--nish", "--memory"]
+const NO_INSTALL = "--no-install"
 const given = new Map()
-for (let i = 2; i < process.argv.length; i += 2) {
+let install = true
+for (let i = 2; i < process.argv.length; i++) {
   const name = process.argv[i]
-  if (!FLAGS.includes(name)) {
-    fail(`unknown argument ${name}; the flags are ${FLAGS.join(", ")}`)
+  if (name === NO_INSTALL) {
+    install = false
+    continue
   }
-  const value = process.argv[i + 1]
+  if (!FLAGS.includes(name)) {
+    fail(`unknown argument ${name}; the flags are ${[...FLAGS, NO_INSTALL].join(", ")}`)
+  }
+  i++
+  const value = process.argv[i]
   if (value === undefined || value === "" || value.startsWith("--")) {
     fail(`${name} needs a value`)
   }
@@ -118,10 +136,34 @@ fs.writeFileSync(
   "written by examples/game-starter/build.mjs; --out may empty this directory\n"
 )
 
+// The page as this build serves it. One that still asked for a file the build left out would
+// fail on every load, so a tag this cannot find is an error.
+const extras = path.join(here, "install")
+const WORKER = "sw.mjs"
+const REGISTER = "register.mjs"
+const REGISTER_TAG = /[ \t]*<script\b[^>]*\bsrc="\.\/register\.mjs"[^>]*><\/script>\n?/
+const source = fs.readFileSync(path.join(here, "index.html"), "utf8")
+const page = install ? source : source.replace(REGISTER_TAG, "")
+if (!install && page.includes(REGISTER)) {
+  fail(`--no-install cannot take ${REGISTER} out of index.html; remove what names it there by hand`)
+}
+
 // The two commands the guide's "Building" section shows: game.ts and each std
 // module it imports to one .ll each (the loader is written beside the .d.ts),
-// then a link with the wasm runtime.
-run(nish, ["game.ts", "--target", "wasm32", "--emit-dts", path.join(out, "game.d.ts"), "-o", `${ll}/`])
+// then a link with the wasm runtime. The link file carries the C files, objects
+// and flags of the game's `nish.link` from one to the other; with none it is empty.
+const linkFile = path.join(ll, "link.txt")
+run(nish, [
+  "game.ts",
+  "--target",
+  "wasm32",
+  "--emit-dts",
+  path.join(out, "game.d.ts"),
+  "--emit-link",
+  linkFile,
+  "-o",
+  `${ll}/`,
+])
 const modules = fs
   .readdirSync(ll)
   .filter((f) => f.endsWith(".ll"))
@@ -137,6 +179,8 @@ process.stdout.write(
     "wasm-host",
     "--memory",
     memory,
+    "--link-file",
+    linkFile,
   ])
 )
 fs.rmSync(ll, { recursive: true })
@@ -154,5 +198,41 @@ for (const file of [
 ]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(out, "nish", file))
 }
-fs.copyFileSync(path.join(here, "index.html"), path.join(out, "index.html"))
+fs.writeFileSync(path.join(out, "index.html"), page)
+
+// What the home screen needs, and what keeps the game for when there is no network.
+const left = install ? [WORKER] : [WORKER, REGISTER]
+for (const name of fs.readdirSync(extras, { recursive: true })) {
+  const from = path.join(extras, name)
+  // Not fs.cpSync, which keeps a link a link: the build has to hold the file itself.
+  if (!left.includes(name) && fs.statSync(from).isFile()) {
+    fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true })
+    fs.copyFileSync(from, path.join(out, name))
+  }
+}
+if (install) {
+  // Every file a page can ask for: not the typings, nor a dotfile (the marker is
+  // one) or what a dot directory holds, which some hosts do not serve. The page is
+  // "./", as a host may redirect index.html there, and a browser refuses to open a
+  // page from a redirected answer.
+  const files = fs
+    .readdirSync(out, { recursive: true })
+    .filter((name) => fs.statSync(path.join(out, name)).isFile())
+    .map((name) => name.split(path.sep).join("/"))
+    .filter((file) => !/(^|\/)\.|\.d\.ts$/.test(file))
+    .sort()
+  const worker = fs.readFileSync(path.join(extras, WORKER))
+  const hash = createHash("sha256").update(worker)
+  for (const file of files) {
+    const bytes = fs.readFileSync(path.join(out, file))
+    hash.update(`\n${file} ${bytes.length}\n`).update(bytes)
+  }
+  const list = files.map((file) =>
+    file === "index.html" ? "./" : file.split("/").map(encodeURIComponent).join("/")
+  )
+  fs.writeFileSync(
+    path.join(out, "sw.js"),
+    `const BUILD = "${hash.digest("hex")}"\nconst FILES = ${JSON.stringify(list, null, 2)}\n${worker}`
+  )
+}
 process.stdout.write(`game-starter: ${out}\n`)

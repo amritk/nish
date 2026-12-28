@@ -82,12 +82,15 @@ import { tryPercentDecode } from "nish/net/url"
 /** What `serve` answers when it sent nothing: the file is missing or not a regular file, or the path was refused (`refused`). */
 export const STATIC_NOT_FOUND: i32 = -30
 
-/** The coding of the file as it is on disk. */
-const STATIC_IDENTITY: i32 = 0
-/** The `name.br` sibling. */
-const STATIC_BR: i32 = 1
-/** The `name.gz` sibling. */
-const STATIC_GZIP: i32 = 2
+/** The coding a file is sent in. */
+enum StaticCoding {
+  /** The coding of the file as it is on disk. */
+  Identity = 0,
+  /** The `name.br` sibling. */
+  Br = 1,
+  /** The `name.gz` sibling. */
+  Gzip = 2,
+}
 
 /** The largest file `serve` answers: a body length is an `i32`. */
 const STATIC_MAX_FILE: i64 = 2147483647
@@ -593,8 +596,8 @@ export class StaticFiles {
   chunk: u8[]
   /** The open file the plan chose, or -1. @internal */
   fd: i32 = -1
-  /** Its coding, a `STATIC_*` value. @internal */
-  coding: i32 = 0
+  /** Its coding. @internal */
+  coding: StaticCoding = StaticCoding.Identity
   /** Its size. @internal */
   size: i64 = 0
   /** Its modification time in milliseconds. @internal */
@@ -640,7 +643,7 @@ export class StaticFiles {
   /** How many bytes of each key are used, -1 for an empty slot. @internal */
   keyLength: i32[]
   /** Each key's coding. @internal */
-  keyCoding: i32[]
+  keyCoding: StaticCoding[]
   /** Each slot's bytes, `bytes[k][0 .. sizes[k])`. @internal */
   bytes: u8[][]
   /** @internal */
@@ -693,7 +696,7 @@ export class StaticFiles {
     this.path = new Array<u8>(width)
     this.etag = new Array<u8>(48)
     this.chunk = new Array<u8>(STATIC_CHUNK)
-    this.keyCoding = new Array<i32>(count)
+    this.keyCoding = new Array<StaticCoding>(count)
     this.sizes = new Array<i64>(count)
     this.mtimes = new Array<f64>(count)
     const lengths: i32[] = []
@@ -1017,15 +1020,17 @@ export class StaticFiles {
     const base: string = this.under + String.fromBytes(path, 0, m)
     let mtime: f64 = 0
     let fd: i32 = -1
-    this.coding = STATIC_IDENTITY
+    this.coding = StaticCoding.Identity
     if (this.limits.precompressed && this.acceptStart >= 0) {
       this.staticAccept(head)
       const brFirst: boolean = this.qBr >= this.qGzip
       for (let pass: i32 = 0; pass < 2; pass++) {
-        const coding: i32 = (pass === 0) === brFirst ? STATIC_BR : STATIC_GZIP
-        const q: i32 = coding === STATIC_BR ? this.qBr : this.qGzip
-        if (this.coding === STATIC_IDENTITY && q > 0 && q >= this.qIdentity) {
-          const sibling: string = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz")).unwrapOr("")
+        const coding: StaticCoding = (pass === 0) === brFirst ? StaticCoding.Br : StaticCoding.Gzip
+        const q: i32 = coding === StaticCoding.Br ? this.qBr : this.qGzip
+        if (this.coding === StaticCoding.Identity && q > 0 && q >= this.qIdentity) {
+          const sibling: string = realpathSync(base + (coding === StaticCoding.Br ? ".br" : ".gz")).unwrapOr(
+            ""
+          )
           if (sibling.length > 0 && sibling.startsWith(this.under)) {
             const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
             const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
@@ -1049,7 +1054,7 @@ export class StaticFiles {
       if (own < 0) {
         fileClose(fd).isOk()
         fd = -1
-        this.coding = STATIC_IDENTITY
+        this.coding = StaticCoding.Identity
       } else {
         fileClose(own).isOk()
       }
@@ -1180,10 +1185,10 @@ export class StaticFiles {
     at = staticDigits(out, at, this.size, 16)
     at = staticPut(out, at, 45)
     at = staticDigits(out, at, this.mtime > 0 ? toI64(this.mtime * 1000) : 0, 16)
-    if (this.coding !== STATIC_IDENTITY) {
+    if (this.coding !== StaticCoding.Identity) {
       at = staticPut(out, at, 45)
-      at = staticPut(out, at, this.coding === STATIC_BR ? 98 : 103)
-      at = staticPut(out, at, this.coding === STATIC_BR ? 114 : 122)
+      at = staticPut(out, at, this.coding === StaticCoding.Br ? 98 : 103)
+      at = staticPut(out, at, this.coding === StaticCoding.Br ? 114 : 122)
     }
     at = staticPut(out, at, 34)
     this.etagLength = at < 0 ? 0 : at
@@ -1341,7 +1346,7 @@ export class StaticFiles {
     const m: i32 = this.pathLength
     const path: u8[] = this.path
     const keyLength: i32[] = this.keyLength
-    const keyCoding: i32[] = this.keyCoding
+    const keyCoding: StaticCoding[] = this.keyCoding
     const keys: u8[][] = this.keys
     const entries: i32 = this.limits.maxEntries
     let hit: i32 = -1
@@ -1517,9 +1522,9 @@ export class StaticFiles {
     values.push(httpFieldBytes("bytes"))
     names.push(httpFieldBytes("x-content-type-options"))
     values.push(httpFieldBytes("nosniff"))
-    if (this.coding !== STATIC_IDENTITY) {
+    if (this.coding !== StaticCoding.Identity) {
       names.push(httpFieldBytes("content-encoding"))
-      values.push(httpFieldBytes(this.coding === STATIC_BR ? "br" : "gzip"))
+      values.push(httpFieldBytes(this.coding === StaticCoding.Br ? "br" : "gzip"))
     }
     if (status === 206) {
       const scratch: u8[] = new Array<u8>(64)

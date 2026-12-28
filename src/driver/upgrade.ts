@@ -31,14 +31,15 @@ const DAY_MS: i64 = 86400000
 /** Nanoseconds in a millisecond. */
 const NS_PER_MS: i64 = 1000000
 
-/** `installChannel`'s answer: `install.sh` put the compiler at `<dir>/libexec/nish`. */
-const CHANNEL_CURL: i32 = 0
-
-/** `installChannel`'s answer: npm installed a prebuilt compiler. */
-const CHANNEL_NPM: i32 = 1
-
-/** `installChannel`'s answer: anything else, which is a build from a checkout. */
-const CHANNEL_SOURCE: i32 = 2
+/** `installChannel`'s answer: how this compiler was installed. */
+enum ChannelKind {
+  /** `install.sh` put the compiler at `<dir>/libexec/nish`. */
+  Curl = 0,
+  /** npm installed a prebuilt compiler. */
+  Npm = 1,
+  /** Anything else, which is a build from a checkout. */
+  Source = 2,
+}
 
 /** An environment variable of the compiler's own, `NISH_<suffix>`. */
 const envName = (suffix: string): string => `${HEADER_GUARD_PREFIX}_${suffix}`
@@ -202,8 +203,8 @@ const rawBase = (): string => baseFromEnv("RELEASE_RAW_URL", RAW_REPOSITORY)
 
 /** How the compiler was installed, and where: `installChannel`'s answer. */
 class InstallChannel {
-  /** `CHANNEL_CURL`, `CHANNEL_NPM` or `CHANNEL_SOURCE` (2, the default). */
-  kind: i32 = 2
+  /** How the compiler was installed; a source build until something says otherwise. */
+  kind: ChannelKind = ChannelKind.Source
   /** The `--dir` of a curl install; empty otherwise. */
   dir: string = ""
 }
@@ -219,11 +220,11 @@ class InstallChannel {
 const installChannel = (real: string, wrapper: string | null): InstallChannel => {
   const channel = new InstallChannel()
   if (real.indexOf(NPM_PLATFORM_DIR) >= 0) {
-    channel.kind = CHANNEL_NPM
+    channel.kind = ChannelKind.Npm
     return channel
   }
   if (real.endsWith(`/libexec/${CLI}`) && wrapper !== null && wrapper.indexOf("Written by install.sh") >= 0) {
-    channel.kind = CHANNEL_CURL
+    channel.kind = ChannelKind.Curl
     channel.dir = dirname(dirname(real))
   }
   return channel
@@ -554,7 +555,7 @@ export const planUpgrade = (args: string[], from: i32, real: string): UpgradePla
     return plan
   }
   const channel = installChannel(real, wrapperBeside(real))
-  if (channel.kind === CHANNEL_NPM) {
+  if (channel.kind === ChannelKind.Npm) {
     const wanted = plan.version.length > 0 ? plan.version : "latest"
     console.error(`upgrade: this ${CLI} was installed by npm, which owns its files; upgrade it with npm:`)
     console.error(`  npm install -g ${NPM_PACKAGE}@${wanted}`)
@@ -562,7 +563,7 @@ export const planUpgrade = (args: string[], from: i32, real: string): UpgradePla
     plan.status = 2
     return plan
   }
-  if (channel.kind === CHANNEL_SOURCE) {
+  if (channel.kind === ChannelKind.Source) {
     console.error(
       `upgrade: ${real} was not installed by install.sh or npm, so there is nothing to upgrade in place;`
     )

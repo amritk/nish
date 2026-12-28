@@ -78,6 +78,7 @@ import {
   cImportSections,
   cImport2Sections,
   interopLibSections,
+  hppSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -131,6 +132,7 @@ import {
   nishRunnerSections,
   wasiLinksSections,
   wasmHostExportsSections,
+  gameInstallSections,
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
@@ -317,6 +319,7 @@ fbS4CountedPanicsSections()
 speedFlagsSections()
 playgroundLlvmSections()
 hostDatagramE2eSections()
+await gameInstallSections()
 await playgroundSections()
 closureNoAllocSections()
 await closureSignalsWasiSections()
@@ -327,6 +330,7 @@ signalsSections()
 netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
+await hppSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()
