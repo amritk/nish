@@ -296,6 +296,7 @@ const RECOGNIZERS = {
   runtimeCache: /^runtime cache:/,
   stdFsm: /^std_fsm: /,
   stdProperty: /^std_property: /,
+  caseMapping: /^(skipped: )?case mapping: /,
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,
   sqliteLink: /^windows: /,

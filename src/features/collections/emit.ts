@@ -998,12 +998,16 @@ export const emitChainStatement = (emitter: Emitter, chain: Node): void => {
   fn.placeBlock(end)
 }
 
-/** How many `?.` links `chain` has, each of which tests its receiver once. */
+/**
+ * How many `?.` links `chain` has, each of which tests its receiver once. A
+ * call is one only where the checker rewrote a string method into it
+ * (`checkCaseMethod`): Phase 0 refuses a `?.(` of the program's own.
+ */
 const optionalLinks = (chain: Node): i32 => {
   let count = 0
   let node = chain
   while (node.kind === NodeKind.Member || node.kind === NodeKind.Call || node.kind === NodeKind.Index) {
-    if (node.kind !== NodeKind.Call && (node.flags & FLAG_OPTIONAL) !== 0) {
+    if ((node.flags & FLAG_OPTIONAL) !== 0) {
       count = count + 1
     }
     node = chainReceiver(node)

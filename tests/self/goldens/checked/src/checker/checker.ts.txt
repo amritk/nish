@@ -384,6 +384,26 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function filter<ImportBinding, (imp) => ...>(xs: readonly ImportBinding[], pred: void): ImportBinding[] -> @nish.filter$$ImportBinding$fn.33.Compilation.dropUnusedCase$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ImportBinding[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ImportBinding (const)
+  callee +4:9 (imp) => ... -> @Compilation.dropUnusedCase$arrow0
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.33.Compilation.dropUnusedCase$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropUnusedCase$arrow1
 function some<Node, (repeat) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.19.closedByThen$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: closedByThen$arrow0
@@ -4415,7 +4435,10 @@ import JSON_CONSTRAINTS_SPECIFIER from "./std-modules" -> const JSON_CONSTRAINTS
 import jsonConstraintChecks from "./std-modules" -> function @jsonConstraintChecks
 import SORT_LOCAL from "./std-modules" -> const SORT_LOCAL
 import SORT_SPECIFIER from "./std-modules" -> const SORT_SPECIFIER
+import CASE_SPECIFIER from "./std-modules" -> const CASE_SPECIFIER
+import isCaseMethod from "./std-modules" -> function @isCaseMethod
 import stdModuleName from "./std-modules" -> function @stdModuleName
+import stringMethodLocal from "./std-modules" -> function @stringMethodLocal
 import AliasInfo from "./program" -> struct AliasInfo
 import CGlobalInfo from "./program" -> struct CGlobalInfo
 import CheckedProgram from "./program" -> struct CheckedProgram
@@ -4501,6 +4524,7 @@ struct Checker (class) size=40 align=8 exported
   method importDate -> @Checker.importDate
   method importJsonConstraints -> @Checker.importJsonConstraints
   method bindMath -> @Checker.bindMath
+  method importCaseMethods -> @Checker.importCaseMethods
   method importSort -> @Checker.importSort
   method importArrayMethods -> @Checker.importArrayMethods
   method importFailure -> @Checker.importFailure
@@ -4588,8 +4612,8 @@ function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile
 function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: Checker.declareAlias Checker.declareEnum Checker.importArrayMethods Checker.importCollections Checker.importDate Checker.importFailure Checker.importJsonConstraints Checker.importMath Checker.importSort Checker.importTemporal Checker.registerStructTemplate collectImports declareStruct isGenericStruct nish_array_grow nish_panic_index rejectDollarInSymbolName rejectRangedIntegerName
-  pointer this: size=40 writesThrough=false captured=false passedTo=Checker.registerStructTemplate#0 Checker.declareAlias#0 Checker.declareEnum#0 Checker.importCollections#0 Checker.importMath#0 Checker.importSort#0 Checker.importArrayMethods#0 Checker.importFailure#0 Checker.importTemporal#0 Checker.importDate#0 Checker.importJsonConstraints#0
+  calls: Checker.declareAlias Checker.declareEnum Checker.importArrayMethods Checker.importCaseMethods Checker.importCollections Checker.importDate Checker.importFailure Checker.importJsonConstraints Checker.importMath Checker.importSort Checker.importTemporal Checker.registerStructTemplate collectImports declareStruct isGenericStruct nish_array_grow nish_panic_index rejectDollarInSymbolName rejectRangedIntegerName
+  pointer this: size=40 writesThrough=false captured=false passedTo=Checker.registerStructTemplate#0 Checker.declareAlias#0 Checker.declareEnum#0 Checker.importCollections#0 Checker.importMath#0 Checker.importSort#0 Checker.importArrayMethods#0 Checker.importCaseMethods#0 Checker.importFailure#0 Checker.importTemporal#0 Checker.importDate#0 Checker.importJsonConstraints#0
   stackSites=0 stackLocals=0
   local -4:16 stmt: Node (const)
   callee +1:9 collectImports -> @collectImports
@@ -4607,10 +4631,11 @@ function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exp
   callee +49:5 Checker.importMath -> @Checker.importMath
   callee +50:5 Checker.importSort -> @Checker.importSort
   callee +51:5 Checker.importArrayMethods -> @Checker.importArrayMethods
-  callee +52:5 Checker.importFailure -> @Checker.importFailure
-  callee +53:5 Checker.importTemporal -> @Checker.importTemporal
-  callee +54:5 Checker.importDate -> @Checker.importDate
-  callee +55:5 Checker.importJsonConstraints -> @Checker.importJsonConstraints
+  callee +52:5 Checker.importCaseMethods -> @Checker.importCaseMethods
+  callee +53:5 Checker.importFailure -> @Checker.importFailure
+  callee +54:5 Checker.importTemporal -> @Checker.importTemporal
+  callee +55:5 Checker.importDate -> @Checker.importDate
+  callee +56:5 Checker.importJsonConstraints -> @Checker.importJsonConstraints
 function Checker.countStructNames(this: Checker, parties: StringMap): void -> @Checker.countStructNames [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringMap.set
@@ -4800,6 +4825,23 @@ function Checker.bindMath(this: Checker, name: string, local: string, at: Node):
   stackSites=0 stackLocals=0
   local -5:16 imp: ImportBinding (const)
   callee +0:31 new ImportBinding -> @ImportBinding.constructor
+function Checker.importCaseMethods(this: Checker): void -> @Checker.importCaseMethods [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size nish_alloc_struct nish_array_grow nish_str_eq nish_str_index_of nish_str_index_of_from scanCaseMethodCalls stdModuleName stringMethodLocal
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local -12:11 text: string (const)
+  callee -10:36 stdModuleName -> @stdModuleName
+  local -5:11 names: StringSet (const)
+  callee -5:19 new StringSet -> @StringSet.constructor
+  callee -4:5 scanCaseMethodCalls -> @scanCaseMethodCalls
+  local -3:9 i: i32 (let)
+  callee -2:16 StringSet.size -> @StringSet.size
+  local -1:13 name: string (const)
+  callee -1:20 StringSet.at -> @StringSet.at
+  callee +1:9 new ImportBinding -> @ImportBinding.constructor
+  callee +1:49 stringMethodLocal -> @stringMethodLocal
 function Checker.importSort(this: Checker): void -> @Checker.importSort [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5435,7 +5477,7 @@ function Checker.prebindFailureType(this: Checker, imp: ImportBinding, target: C
   sharedWrite: +0:5
   calls: CheckedProgram.addStruct CheckedProgram.struct StringMap.has
   pointer this: size=40 writesThrough=false captured=false
-  pointer imp: size=96 writesThrough=true captured=false
+  pointer imp: size=104 writesThrough=true captured=false
   pointer target: size=1144 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
   stackSites=0 stackLocals=0
   local -4:11 struct: StructInfo | null (const)
@@ -5448,7 +5490,7 @@ function Checker.claimTypeImport(this: Checker, imp: ImportBinding, exported: bo
   escaping: imp
   calls: CheckContext.error Checker.importedType Checker.nameTaken nish_array_grow nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0 Checker.importedType#0
-  pointer imp: size=96 writesThrough=true captured=true
+  pointer imp: size=104 writesThrough=true captured=true
   pointer earlier: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -24:7 CheckContext.error -> @CheckContext.error
@@ -6917,6 +6959,17 @@ function scanArrayMethodCalls(node: Node, names: StringSet): void -> @scanArrayM
   callee +2:7 StringSet.add -> @StringSet.add
   local +5:14 child: Node (const)
   callee +6:5 scanArrayMethodCalls -> @scanArrayMethodCalls
+function scanCaseMethodCalls(node: Node, names: StringSet): void -> @scanCaseMethodCalls
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringSet.add
+  calls: StringSet.add isCaseMethod nish_panic_index scanCaseMethodCalls
+  pointer node: size=40 writesThrough=false captured=false
+  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 scanCaseMethodCalls#1
+  stackSites=0 stackLocals=0
+  callee +0:5 isCaseMethod -> @isCaseMethod
+  callee +2:5 StringSet.add -> @StringSet.add
+  local +4:14 child: Node (const)
+  callee +5:5 scanCaseMethodCalls -> @scanCaseMethodCalls
 function scanMathCalls(node: Node, calls: Node[], rems: Node[] | null, bits: Node[] | null, parses: Node[] | null): void -> @scanMathCalls
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

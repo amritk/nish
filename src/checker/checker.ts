@@ -160,7 +160,10 @@ import {
   jsonConstraintChecks,
   SORT_LOCAL,
   SORT_SPECIFIER,
+  CASE_SPECIFIER,
+  isCaseMethod,
   stdModuleName,
+  stringMethodLocal,
 } from "./std-modules"
 import {
   AliasInfo,
@@ -302,6 +305,7 @@ export class Checker {
     this.importMath()
     this.importSort()
     this.importArrayMethods()
+    this.importCaseMethods()
     this.importFailure()
     this.importTemporal()
     this.importDate()
@@ -688,6 +692,31 @@ export class Checker {
       }
     }
     this.program.imports.push(new ImportBinding(MATH_SPECIFIER, name, local, at, at))
+  }
+
+  /**
+   * `s.toUpperCase()` and `s.toLowerCase()` are `std/case.ts`'s functions of
+   * those names: a module that calls either as a method is given an import of
+   * it under a dotted name no declaration can take, and `checkStringMethod`
+   * checks the call as one to that function. The scan is syntax, so a class's
+   * own `toUpperCase` loads the module too, and `Compilation.dropUnusedCase`
+   * takes it out again once the receivers have types.
+   */
+  importCaseMethods(): void {
+    const text = this.program.source.text
+    if (text.indexOf("toUpperCase") < 0 && text.indexOf("toLowerCase") < 0) {
+      return
+    }
+    const names = new StringSet()
+    scanCaseMethodCalls(this.program.file, names)
+    let i = 0
+    while (i < names.size()) {
+      const name = names.at(i)
+      this.program.imports.push(
+        new ImportBinding(CASE_SPECIFIER, name, stringMethodLocal(name), this.program.file, this.program.file)
+      )
+      i = i + 1
+    }
   }
 
   /**
@@ -4790,6 +4819,20 @@ const scanArrayMethodCalls = (node: Node, names: StringSet): void => {
   }
   for (const child of node.children) {
     scanArrayMethodCalls(child, names)
+  }
+}
+
+/** The names of the `.toUpperCase()` and `.toLowerCase()` calls under `node` (`importCaseMethods`). */
+const scanCaseMethodCalls = (node: Node, names: StringSet): void => {
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Member &&
+    isCaseMethod(node.children[0].text)
+  ) {
+    names.add(node.children[0].text)
+  }
+  for (const child of node.children) {
+    scanCaseMethodCalls(child, names)
   }
 }
 

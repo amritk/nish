@@ -88,6 +88,7 @@ import {
   checkObjectLiteral,
   isValueReceiver,
   neverNullMessage,
+  restoreCaseMethodCall,
   structOf,
 } from "./members"
 import {
@@ -4750,6 +4751,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // `a?.m(args) ?? d` exactly as it did before the dialect.
   const scope = isOptionalChain(expr) && ctx.compatAllows("optional-chaining") ? outer.child() : outer
   restoreArrayMethodCall(ctx, expr)
+  restoreCaseMethodCall(ctx, expr)
   const callee = expr.children[0]
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token

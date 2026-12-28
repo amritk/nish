@@ -113,17 +113,18 @@ const CASE_IGNORABLE: string =
 /**
  * Whether a string's units are UTF-8 bytes, as natively, or UTF-16 units, as
  * under Node. A function of this module and not `nish/text`'s, so that a
- * program that changes a case links no other module. The names here are long
- * because a module's private names share a program's one namespace.
+ * program that changes a case links no other module. No function here has the
+ * name of one in another `std/` module: a program never asks for this module by
+ * name, and `--no-strict-exports` would refuse the two together.
  */
-const unitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
+const textIsBytes = (): boolean => toI32("\u00e9".length) === 2
 
 /** The unit at `at`, or -1 outside `text`. */
-const unitAt = (text: string, at: i32): i32 =>
+const unitIn = (text: string, at: i32): i32 =>
   at >= 0 && at < toI32(text.length) ? toI32(text.charCodeAt(at)) : -1
 
 /** The place `units` after `at`, or the end of `text` if that is nearer. */
-const stepOver = (text: string, at: i32, units: i32): i32 => {
+const stepAhead = (text: string, at: i32, units: i32): i32 => {
   let next: i32 = at
   for (let left: i32 = units; left > 0; left -= 1) {
     next = next < toI32(text.length) ? next + 1 : next
@@ -148,7 +149,7 @@ const digitsAt = (table: string, at: i32, count: i32): i32 => {
   let value: i32 = 0
   for (let i: i32 = 0; i < count; i += 1) {
     // A digit's byte is 48 more than its value, and 16 more makes that a whole 64.
-    const unit: i32 = unitAt(table, (at & 0xffff) + (i & 3))
+    const unit: i32 = unitIn(table, (at & 0xffff) + (i & 3))
     value = (value & 0x3ffff) * 64 + (((unit & 0x7f) + 16) & 63)
   }
   return value
@@ -208,14 +209,14 @@ const mappingOf = (runs: string, cp: i32): i32 => {
  * The character at `at`, as `cp * 8 + units`. A unit that starts no
  * well-formed character is `-1`, which is one unit and has no case.
  */
-const decodeAt = (text: string, at: i32): i32 => {
-  const b0: i32 = unitAt(text, at)
+const letterAt = (text: string, at: i32): i32 => {
+  const b0: i32 = unitIn(text, at)
   if (b0 < CASE_ASCII_END) {
     return b0 < 0 ? -1 : (b0 & 0x7f) * 8 + 1
   }
-  const second: i32 = stepOver(text, at, 1)
-  const b1: i32 = unitAt(text, second)
-  if (!unitsAreBytes()) {
+  const second: i32 = stepAhead(text, at, 1)
+  const b1: i32 = unitIn(text, second)
+  if (!textIsBytes()) {
     if (b0 >= 0xd800 && b0 < 0xdc00 && b1 >= 0xdc00 && b1 < 0xe000) {
       return ((b0 & 0x3ff) * 1024 + (b1 & 0x3ff) + 0x10000) * 8 + 2
     }
@@ -228,8 +229,8 @@ const decodeAt = (text: string, at: i32): i32 => {
   if (b0 < 0xe0) {
     return ((b0 & 31) * 64 + two) * 8 + 2
   }
-  const third: i32 = stepOver(text, second, 1)
-  const b2: i32 = unitAt(text, third)
+  const third: i32 = stepAhead(text, second, 1)
+  const b2: i32 = unitIn(text, third)
   if (b2 < 0 || (b2 & 0xc0) !== 0x80) {
     return -1
   }
@@ -239,7 +240,7 @@ const decodeAt = (text: string, at: i32): i32 => {
     // Below U+0800 is an overlong form, and D800 to DFFF are surrogates.
     return cp < 0x800 || (cp >= 0xd800 && cp < 0xe000) ? -1 : cp * 8 + 3
   }
-  const b3: i32 = unitAt(text, stepOver(text, third, 1))
+  const b3: i32 = unitIn(text, stepAhead(text, third, 1))
   if (b3 < 0 || (b3 & 0xc0) !== 0x80) {
     return -1
   }
@@ -247,15 +248,15 @@ const decodeAt = (text: string, at: i32): i32 => {
   return cp < 0x10000 || cp > 0x10ffff ? -1 : cp * 8 + 4
 }
 
-/** How many units the character that `decodeAt` answered `decoded` for has. */
+/** How many units the character that `letterAt` answered `decoded` for has. */
 const unitsOf = (decoded: i32): i32 => (decoded < 0 ? 1 : decoded & 7)
 
-/** The character that ends just before `end`, as `decodeAt` answers it. */
-const decodeBefore = (text: string, end: i32): i32 => {
+/** The character that ends just before `end`, as `letterAt` answers it. */
+const letterBefore = (text: string, end: i32): i32 => {
   let start: i32 = end
   for (let units: i32 = 1; units <= 4 && start > 0; units += 1) {
     start = stepBack(start, 1)
-    const decoded: i32 = decodeAt(text, start)
+    const decoded: i32 = letterAt(text, start)
     if (decoded >= 0) {
       // A character that starts here and does not reach `end` has stray units after it.
       return (decoded & 7) === units ? decoded : -1
@@ -276,19 +277,19 @@ const decodeBefore = (text: string, end: i32): i32 => {
  */
 const sigmaIsFinal = (text: string, start: i32, end: i32): boolean => {
   let at: i32 = start
-  let before: i32 = decodeBefore(text, at)
+  let before: i32 = letterBefore(text, at)
   while (before >= 0 && setHas(CASE_IGNORABLE, before >> 3)) {
     at = stepBack(at, before & 7)
-    before = decodeBefore(text, at)
+    before = letterBefore(text, at)
   }
   if (before < 0 || !setHas(CASE_CASED, before >> 3)) {
     return false
   }
   at = end
-  let after: i32 = decodeAt(text, at)
+  let after: i32 = letterAt(text, at)
   while (after >= 0 && setHas(CASE_IGNORABLE, after >> 3)) {
-    at = stepOver(text, at, after & 7)
-    after = decodeAt(text, at)
+    at = stepAhead(text, at, after & 7)
+    after = letterAt(text, at)
   }
   return after < 0 || !setHas(CASE_CASED, after >> 3)
 }
@@ -303,7 +304,7 @@ const asciiMapped = (unit: i32, toUpper: boolean): i32 => {
 
 /**
  * What the character of `text` at `at` becomes, as `mappingOf` answers it.
- * `decoded` is what `decodeAt` answered there, and is not -1.
+ * `decoded` is what `letterAt` answered there, and is not -1.
  */
 const mappedAt = (text: string, at: i32, decoded: i32, toUpper: boolean): i32 => {
   const cp: i32 = decoded >> 3
@@ -313,7 +314,7 @@ const mappedAt = (text: string, at: i32, decoded: i32, toUpper: boolean): i32 =>
   if (toUpper) {
     return mappingOf(CASE_UPPER_RUNS, cp)
   }
-  if (cp === CASE_CAPITAL_SIGMA && sigmaIsFinal(text, at, stepOver(text, at, decoded & 7))) {
+  if (cp === CASE_CAPITAL_SIGMA && sigmaIsFinal(text, at, stepAhead(text, at, decoded & 7))) {
     return CASE_FINAL_SIGMA
   }
   return mappingOf(CASE_LOWER_RUNS, cp)
@@ -331,11 +332,11 @@ const firstChange = (text: string, toUpper: boolean): i32 => {
       }
       at += 1
     } else {
-      const decoded: i32 = decodeAt(text, at)
+      const decoded: i32 = letterAt(text, at)
       if (decoded >= 0 && mappedAt(text, at, decoded, toUpper) !== decoded >> 3) {
         return at
       }
-      at = stepOver(text, at, unitsOf(decoded))
+      at = stepAhead(text, at, unitsOf(decoded))
     }
   }
   return length
@@ -433,7 +434,7 @@ const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
   let grown: boolean = false
   while (at >= 0 && at < length) {
     const unit: i32 = toI32(text.charCodeAt(at))
-    const decoded: i32 = unit < CASE_ASCII_END ? -1 : decodeAt(text, at)
+    const decoded: i32 = unit < CASE_ASCII_END ? -1 : letterAt(text, at)
     let next: i32 = 0
     if (decoded >= 0) {
       next = putMapped(out, written, mappedAt(text, at, decoded, toUpper), toUpper)
@@ -442,7 +443,7 @@ const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
     }
     if (next >= 0) {
       written = next
-      at = stepOver(text, at, unitsOf(decoded))
+      at = stepAhead(text, at, unitsOf(decoded))
     } else if (grown) {
       // The answer is longer than any string. So is this join, which stops the
       // program as every join too long for a string does.
@@ -474,7 +475,7 @@ const convertUnits = (text: string, first: i32, toUpper: boolean): string => {
   const parts: string[] = [text.substring(0, first)]
   let at: i32 = first
   while (at >= 0 && at < length) {
-    const decoded: i32 = decodeAt(text, at)
+    const decoded: i32 = letterAt(text, at)
     const mapped: i32 = decoded < 0 ? toI32(text.charCodeAt(at)) : mappedAt(text, at, decoded, toUpper)
     if (mapped >= 0) {
       parts.push(utf16Of(mapped))
@@ -484,7 +485,7 @@ const convertUnits = (text: string, first: i32, toUpper: boolean): string => {
         parts.push(cp === 0 ? "" : utf16Of(cp))
       }
     }
-    at = stepOver(text, at, unitsOf(decoded))
+    at = stepAhead(text, at, unitsOf(decoded))
   }
   return parts.join("")
 }
@@ -494,7 +495,7 @@ const convert = (text: string, toUpper: boolean): string => {
   if (first >= toI32(text.length)) {
     return text
   }
-  return unitsAreBytes() ? convertBytes(text, first, toUpper) : convertUnits(text, first, toUpper)
+  return textIsBytes() ? convertBytes(text, first, toUpper) : convertUnits(text, first, toUpper)
 }
 
 /**

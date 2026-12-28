@@ -384,6 +384,26 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function filter<ImportBinding, (imp) => ...>(xs: readonly ImportBinding[], pred: void): ImportBinding[] -> @nish.filter$$ImportBinding$fn.33.Compilation.dropUnusedCase$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ImportBinding[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ImportBinding (const)
+  callee +4:9 (imp) => ... -> @Compilation.dropUnusedCase$arrow0
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.33.Compilation.dropUnusedCase$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropUnusedCase$arrow1
 function some<Node, (repeat) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.19.closedByThen$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: closedByThen$arrow0
@@ -4691,7 +4711,7 @@ struct ExportedLayout (class) size=24 align=8 exported
   field node: Node index=1 offset=8
   field message: string index=2 offset=16
   constructor -> @ExportedLayout.constructor
-struct ImportBinding (class) size=96 align=8 exported
+struct ImportBinding (class) size=104 align=8 exported
   field specifier: string index=0 offset=0
   field importedName: string index=1 offset=8
   field localName: string index=2 offset=16
@@ -4704,6 +4724,7 @@ struct ImportBinding (class) size=96 align=8 exported
   field builtin: BuiltinExport | null index=9 offset=72
   field template: TemplateInfo | null index=10 offset=80
   field structTemplate: StructTemplateInfo | null index=11 offset=88
+  field called: boolean index=12 offset=96
   constructor -> @ImportBinding.constructor
 struct UnsafeCall (class) size=24 align=8 exported
   field node: i32 index=0 offset=0
@@ -5371,7 +5392,7 @@ function DeferredInstance.constructor(this: DeferredInstance, imp: ImportBinding
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: args at imp
   pointer this: size=24 writesThrough=true captured=false
-  pointer imp: size=96 writesThrough=true captured=true
+  pointer imp: size=104 writesThrough=true captured=true
   pointer args: size=0 writesThrough=true captured=true
   pointer at: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -5392,7 +5413,7 @@ function ExportedLayout.constructor(this: ExportedLayout, type: i32, node: Node,
 function ImportBinding.constructor(this: ImportBinding, specifier: string, importedName: string, localName: string, node: Node, decl: Node): void -> @ImportBinding.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: decl importedName localName node specifier
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   pointer node: size=40 writesThrough=true captured=true
   pointer decl: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0

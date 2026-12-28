@@ -431,7 +431,9 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
   let anyAsync = false
   for (const unit of modules) {
     // `std/array.ts` loaded by a string's `slice` and used by nothing.
-    const out = compilation.isUnusedArrayModule(unit) ? "" : outputPathOf(unit, base)
+    // `std/case.ts`, where only the string methods call it: the host has both.
+    const unused = compilation.isUnusedArrayModule(unit) || compilation.isMethodOnlyCaseModule(unit)
+    const out = unused ? "" : outputPathOf(unit, base)
     if (out === ".." || out.startsWith("../") || out.startsWith("/")) {
       result.unwritable = `--emit-ts cannot place ${unit.path}, which lies above the directory of the program's other modules`
       return result

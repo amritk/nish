@@ -217,7 +217,7 @@ rejects. This table is the highest-value part of the page.
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2946) | `for (let i = xs.length - 1; i >= 0; i--)` |
 | `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
 | `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2948) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
-| `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
+| `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
 | `x as T`, `<T>x`, `x satisfies T` | `Unsupported expression in Phase 1: AsExpression` (to `any` or `unknown`: `` Type assertion to `any` is forbidden ``); `x!` is a syntax error | there are no casts; `implements` is the only widening |
@@ -2440,7 +2440,8 @@ are refused. There is no view type: a window is `(buf, offset, length)`.
 bounds-checked), `s.substring(start[, end])` (**clamps**),
 `s.slice(start[, end])` (**panics** unless `0 <= start <= end <= s.length`;
 faster), `s.indexOf(sub[, from])`, `s.includes(sub)`, `s.startsWith(sub)`, `s.endsWith(sub)`,
-`String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
+`s.toUpperCase()`, `s.toLowerCase()` (Unicode's mapping, no locale; `s` itself
+when nothing changes), `String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
 allocation, panics out of range; never build text with a `fromCharCode` per
 byte). Every offset is a **byte** offset, so a cut can split a character. The
 rest (`split`, `trim`, `replaceAll`, `codePointLength` to count characters) is

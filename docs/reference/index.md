@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 20 modules.
+Strings, regular expressions, JSON and YAML: 21 modules.
 
 </scalar-card>
 
@@ -147,6 +147,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/case`](case.md) | Unicode upper case and lower case, as JavaScript's `toUpperCase` and `toLowerCase` give them. |
 | [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
 | [`nish/glob`](glob.md) | Glob patterns, compiled once and matched in time linear in the path, in the dialect of fast-glob 3.2 (`globCompile`) or of minimatch 3 (`minimatchCompile`), and the expansion of a list of patterns over a directory tree (`globExpand`). |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |

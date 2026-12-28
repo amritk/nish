@@ -6063,7 +6063,7 @@ are not a valid string. Under Node a string is UTF-16, so an offset, a
 length or a code unit of text that is not ASCII differs there (NL8001
 warns wherever such a number meets a fact not counted in bytes). An unknown
 method is refused with the supported list: "Unknown method `codePointAt` on
-string"; there is no `charAt`, `toUpperCase` or `toString`.
+string"; there is no `charAt`, `split` or `toString`.
 
 ```ts
 interface String
@@ -6079,6 +6079,8 @@ interface String
 | `slice(start?: number, end?: number): string` | The same bytes, without the clamp: anything outside `0 <= start <= end <= s.length` panics with `slice out of range: [start, end) of length len` and exits 1, where JavaScript counts a negative offset from the end and answers `""` for a reversed pair. An in-range non-negative pair gives exactly what JavaScript's `String.prototype.slice` gives. A bound that is a negative literal, or that no proof places inside `[0, length]`, is reported by NL8002. Capability: none. |
 | `startsWith(searchString: string, position?: number): boolean` | Whether `searchString`'s bytes are a prefix. One argument. Capability: none. |
 | `substring(start: number, end?: number): string` | The bytes of `[start, end)`. Both ends are clamped into `[0, s.length]` and then swapped into order, as in JavaScript, so `s.substring(5, 0)` is `s.substring(0, 5)` and a negative offset is `0`. In a loop, a bound the compiler cannot place in `[0, s.length]` keeps the clamp and is reported by a performance warning; a test that reaches the call (`if (a >= 0 && a <= s.length)`) removes it, and `slice` has no clamp at all. Capability: none. |
+| `toLowerCase(): string` | The string with every character made lower case by Unicode 17.0.0's default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
+| `toUpperCase(): string` | The string with every character made upper case by Unicode 17.0.0's default mapping, so `"ß"` is `"SS"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
 
 ### StringConstructor
 
