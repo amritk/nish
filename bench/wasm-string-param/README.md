@@ -47,7 +47,7 @@ The sides:
 | 1 MB, ASCII | 77.92 (73.72 to 95.72) | 72.74 (69.35 to 82.30) | 553.51 (472.91 to 614.68) | 527.63 (495.82 to 643.90) | 57.15 (48.44 to 58.94) | 7% |
 
 A string argument is cheaper than encoding first on every row, because the
-loader encodes straight into the module's exported memory, while `encode` makes a fresh
-`Uint8Array` that is then copied in. A page that keeps bytes it has already
-encoded saves the encoding: nearly nothing for ASCII, most of the call for text
-that is not. Node is the only engine measured.
+loader encodes straight into the module's exported memory, while `encode` makes
+a fresh `Uint8Array` that is then copied in. A page that keeps bytes it has
+already encoded saves the encoding: under 1 µs of a 50 KB ASCII call, and most
+of the call for text that is not ASCII. Node is the only engine measured.
