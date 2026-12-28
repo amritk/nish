@@ -5,6 +5,7 @@ import { Rt, signal, Signal, Store } from 'nish/signals'
 import {
   ACTION_PRESS,
   ACTION_RELEASE,
+  EVENT_FOCUS,
   EVENT_KEY,
   EVENT_MOUSE,
   EVENT_RESIZE,
@@ -112,5 +113,26 @@ export const main = (): i32 => {
   app.draw()
   t.ok('a click with an onEvent as well fires once', tally.clicks === 3)
   t.eqStr('onEvent has each event before the nodes do', tally.told.join(), 'down 2,up 2')
+
+  // A window that loses the focus lets go of what is held first, all in one batch.
+  mouse(ACTION_PRESS, 130, 10)
+  app.draw()
+  gfxPushInput(EVENT_KEY, KEY_ENTER, 0, 0, ACTION_RELEASE, 0, 0)
+  mouse(ACTION_RELEASE, 130, 10)
+  gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
+  app.draw()
+  t.ok('a window that loses the focus with a button down clicks nothing', tally.clicks === 3)
+  t.ok('and holds nothing', !node.states().pressed.peek() && !node.states().hovered.peek())
+  mouse(ACTION_PRESS, 130, 10)
+  mouse(ACTION_RELEASE, 130, 10)
+  gfxPushInput(EVENT_FOCUS, 1, 0, 0, 0, 0, 0)
+  app.draw()
+  t.ok('one that gains it takes no click away', tally.clicks === 4)
+  mouse(ACTION_PRESS, 130, 10)
+  mouse(ACTION_RELEASE, 130, 10)
+  key(KEY_TAB)
+  gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
+  app.draw()
+  t.ok('nor does one that loses it after another event', tally.clicks === 5)
   return t.done()
 }

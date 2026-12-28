@@ -125,6 +125,10 @@ const faces = (): void => {
   w.key(KEY_ENTER)
   w.key(KEY_SPACE)
   same('and so do Enter and Space', `${c.clicks}`, '3')
+  const red = signal(w.rt, toI32(0xff0000))
+  b.bindBackground(red.ref)
+  w.input.move(x, y)
+  same('a background bound to the button replaces its looks', `${b.fill}`, `${0xff0000}`)
 }
 
 const flips = (): void => {
@@ -230,6 +234,7 @@ const edges = (): void => {
   same('a page is ten steps', steps(50, 0, 100, 1, [KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_PAGE_DOWN]), '60 50 40')
   same('no step moves by a hundredth', steps(50, 0, 200, 0, [KEY_RIGHT, KEY_LEFT, KEY_PAGE_UP]), '52 50 70')
   same('an end that is no whole step', steps(9, 0, 10, 3, [KEY_RIGHT, KEY_LEFT, KEY_LEFT]), '10 9 6')
+  same('and End gets to it', steps(0, 0, 10, 3, [KEY_END, KEY_LEFT]), '10 9')
   same('between two steps', steps(4, 0, 10, 3, [KEY_RIGHT]), '6')
   same('between two steps, down', steps(4, 0, 10, 3, [KEY_LEFT]), '3')
   same('from above the slider', steps(500, 0, 100, 10, [KEY_LEFT]), '90')
@@ -252,6 +257,24 @@ const edges = (): void => {
   v.set(HALF)
   w.click(12, 12)
   same('no room for a drag', near(v.peek()), '0.5')
+
+  const p = w.put('padded', w.make.slider(v, 0, 1, 0).padding(20), 10, 100)
+  w.show()
+  const knob = part(p, 1)
+  const at = knob.x() + knob.w() / 2
+  w.click(at - 20, 120)
+  w.ui.dirty.frame()
+  same('with a padding the knob goes to the pointer', near(knob.x() + knob.w() / 2), near(at - 20))
+
+  const tens: Signal<f64> = signal(w.rt, LOW)
+  w.put('tens', w.make.slider(tens, 0, 10, 3), 10, 200)
+  w.show()
+  w.click(168, 205)
+  same('a drag gets to an end that is no whole step', near(tens.peek()), '10')
+  w.click(156, 205)
+  same('which is where it goes from nearer to that than to the step before', near(tens.peek()), '10')
+  w.click(152, 205)
+  same('and not from further', near(tens.peek()), '9')
 }
 
 const box = (n: UiNode): string => {

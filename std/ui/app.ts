@@ -42,7 +42,7 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { TermEvent } from "../term"
+import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, MOUSE_LEFT, TermEvent } from "../term"
 import { Dirty } from "./dirty"
 import { Input } from "./events"
 import { Ui } from "./node"
@@ -55,6 +55,29 @@ import { CpuPainter } from "./paint-cpu"
  * frame starts empty, so it draws the others too, from what it kept of them.
  */
 export type Painter = (ui: Ui) => void
+
+// Whether the event lets the left button go only because the window lost the focus. A
+// window that does so lets go of all that was held first, each where it was pressed, and
+// that must not click what the pointer has long left.
+const isCut = (events: TermEvent[], at: i32): boolean => {
+  if (at < 0 || at >= events.length) {
+    return false
+  }
+  const first = events[at]
+  if (first.type !== EVENT_MOUSE || first.button !== MOUSE_LEFT) {
+    return false
+  }
+  for (let i = at; i < events.length; i += 1) {
+    const e = events[i]
+    if (e.type === EVENT_FOCUS) {
+      return !e.gained
+    }
+    if (e.action !== ACTION_RELEASE) {
+      return false
+    }
+  }
+  return false
+}
 
 /** What `UiApp.onEvent` holds: called with each key, mouse and focus event, oldest first. */
 export type OnEvent = (event: TermEvent) => void
@@ -174,11 +197,17 @@ export class UiApp {
       const input = gfxReadInput()
       this.width = input.width
       this.height = input.height
-      for (const event of input.step.events) {
+      const { events } = input.step
+      for (let i = 0; i < events.length; i += 1) {
+        const event = events[i]
         if (onEvent !== null) {
           onEvent(event)
         }
-        this.input.take(event)
+        if (isCut(events, i)) {
+          this.input.leave()
+        } else {
+          this.input.take(event)
+        }
       }
       if (input.wheelX !== 0 || input.wheelY !== 0) {
         this.input.wheel(input.wheelX, input.wheelY)

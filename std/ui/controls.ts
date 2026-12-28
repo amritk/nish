@@ -1,8 +1,10 @@
 /**
  * `nish/ui/controls` — the basic controls: a button, a checkbox, a
  * toggle, a slider, a text and an image. Each is a `UiNode` like any other, with
- * looks and handlers already on it, so every setter of `nish/ui/node` still works
- * on one.
+ * looks and handlers already on it, and takes the setters of `nish/ui/node`. A look
+ * that follows a signal is the exception: the background of a button, a checkbox and
+ * a toggle, and the colour of a checkbox. A plain `background` there lasts until the
+ * signal changes, and a `bindBackground` replaces the control's own.
  *
  * A control has no state of its own. The checkbox, the toggle and the slider are
  * given the signal they show and write, and whatever else reads that signal
@@ -81,13 +83,18 @@ const PAGE: f64 = 10
 class Slide {
   readonly value: Signal<f64>
   readonly node: UiNode
+  /** The parts of the line on both sides of the knob, which share the room it moves in. */
+  readonly line: UiNode
+  readonly rest: UiNode
   readonly min: f64
   readonly max: f64
   readonly step: f64
 
-  constructor(value: Signal<f64>, node: UiNode, min: f64, max: f64, step: f64) {
+  constructor(value: Signal<f64>, node: UiNode, line: UiNode, rest: UiNode, min: f64, max: f64, step: f64) {
     this.value = value
     this.node = node
+    this.line = line
+    this.rest = rest
     this.min = min
     this.max = max
     this.step = step
@@ -100,7 +107,8 @@ class Slide {
       return min
     }
     const at = step > 0 ? min + Math.round((v - min) / step) * step : v
-    return Math.min(at, max)
+    // `max` counts as a step, and with a range of no whole steps it can be the nearer one.
+    return at > max || max - v < Math.abs(v - at) ? max : at
   }
 
   // How far along the value is, from 0 to 1. The app may have set any number.
@@ -173,13 +181,13 @@ const after = (c: Control): f64 => 1 - before(c)
 
 // The middle of the knob goes to the pointer. It stays half a knob from both ends.
 const dragTo = (s: Slide): void => {
-  const { min, max, node, value } = s
+  const { line, min, max, node, value } = s
   const { event } = node.ui
-  const room = node.w() - toF64(KNOB)
+  const room = line.w() + s.rest.w()
   if (room <= 0) {
     return
   }
-  const part = (event.x - node.x() - toF64(KNOB) / 2) / room
+  const part = (event.x - line.x() - toF64(KNOB) / 2) / room
   value.set(s.near(min + part * (max - min)))
 }
 
@@ -331,14 +339,11 @@ export class Controls {
   slider(value: Signal<f64>, min: f64, max: f64, step: f64): UiNode {
     const { made, ui } = this
     const n = ui.row().width(SLIDER_WIDTH).height(SLIDER_HEIGHT).itemsCenter()
-    const c = new Control(null, null, new Slide(value, n, min, max, step))
-    const line = ui.row().height(TRACK).basis(NARROW).background(ACCENT).bindGrow(made.computedF64(c, before))
-    const rest = ui
-      .row()
-      .height(TRACK)
-      .basis(NARROW)
-      .background(FACE_PRESSED)
-      .bindGrow(made.computedF64(c, after))
+    const line = ui.row().height(TRACK).basis(NARROW).background(ACCENT)
+    const rest = ui.row().height(TRACK).basis(NARROW).background(FACE_PRESSED)
+    const c = new Control(null, null, new Slide(value, n, line, rest, min, max, step))
+    line.bindGrow(made.computedF64(c, before))
+    rest.bindGrow(made.computedF64(c, after))
     const knob = ui.row().width(KNOB).height(KNOB).shrink(0).background(ACCENT)
     return n
       .onPointerDown(made.handler(c, grab))

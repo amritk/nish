@@ -1,5 +1,5 @@
 // Pointer events on a laid-out tree: what is found, what captures, which handlers run.
-import { Handler, Rt, Signal, signal, Store } from 'nish/signals'
+import { Handler, Rt, Scope, Signal, signal, Store } from 'nish/signals'
 import {
   ACTION_MOVE,
   ACTION_PRESS,
@@ -8,10 +8,12 @@ import {
   EVENT_MOUSE,
   MOUSE_LEFT,
   MOUSE_RIGHT,
+  MOUSE_WHEEL_RIGHT,
+  MOUSE_WHEEL_UP,
   TermEvent,
 } from 'nish/term'
 import { Suite } from 'nish/testing'
-import { Input, UiEvent } from 'nish/ui/events'
+import { Input, NodeStates, UiEvent } from 'nish/ui/events'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 
 const SUITE = new Array<Suite | null>(1)
@@ -156,6 +158,9 @@ const checkClick = (): void => {
   input.pointer(105, 15, MOUSE_RIGHT, 0, ACTION_RELEASE)
   input.release(105, 15)
   same('while a node holds the pointer it has the other buttons', flush(log), 'a:down1@20,15 a:down3@105,15 a:up3 a:up1')
+  input.pointer(20, 15, MOUSE_WHEEL_UP, 0, ACTION_PRESS)
+  input.pointer(20, 15, MOUSE_WHEEL_RIGHT, 0, ACTION_PRESS)
+  same('a notch of the wheel is no button', flush(log), '')
 }
 
 const checkHit = (): void => {
@@ -252,6 +257,74 @@ const checkStates = (): void => {
   rt.close()
 }
 
+// An effect on two nodes beside each other. `gaps` is 1 once it saw neither hovered or neither held.
+class Pair {
+  readonly a: NodeStates
+  readonly b: NodeStates
+  gaps: i32 = 0
+
+  constructor(a: NodeStates, b: NodeStates) {
+    this.a = a
+    this.b = b
+  }
+}
+
+const watch = (c: Pair): void => {
+  const hovered = c.a.hovered.get()
+  const pressed = c.a.pressed.get()
+  if (hovered === c.b.hovered.get() || pressed === c.b.pressed.get()) {
+    c.gaps = 1
+  }
+}
+
+const PAIRS = new Array<Store<Pair> | null>(1)
+
+const updatePairs = (_rt: Rt, n: i32): boolean => PAIRS[0]?.update(n) ?? false
+
+const checkAtOnce = (): void => {
+  const w = new World()
+  const { input, rt, ui } = w
+  const a = w.box('a', 10, 10)
+  const b = w.box('b', 100, 10)
+  ui.column().width(200).height(100).child(a).child(b)
+  const pairs = new Store<Pair>(rt, rt.addStore(updatePairs))
+  PAIRS[0] = pairs
+  const c = new Pair(b.states(), a.states())
+  pairs.effect(c, watch)
+  ui.dirty.frame()
+  input.move(15, 15)
+  input.press(15, 15)
+  expect('an effect sees what the pointer does', c.gaps === 1)
+  c.gaps = 0
+  input.move(105, 15)
+  expect('it never sees the hover on its way from one node to the next', c.gaps === 0)
+  input.press(105, 15)
+  expect('nor the press', c.gaps === 0)
+}
+
+const checkOwners = (): void => {
+  const w = new World()
+  const { input, log, rt, ui } = w
+  const label = ui.column().width(10).height(10)
+  const button = w.box('b', 10, 10).child(label)
+  ui.column().width(200).height(100).child(button)
+  label.states()
+  ui.dirty.frame()
+  input.press(15, 15)
+  same('a label with states leaves the press to its button', `${flush(log)} ${flags(label)}`, 'b:down1@15,15 true,false')
+  input.release(45, 25)
+  same('and the click', flush(log), 'b:up1 b:click')
+
+  const scope = new Scope(rt)
+  const alone = ui.column().width(10).height(10)
+  expect('a scope', scope.enter())
+  const gone = alone.states()
+  scope.leave()
+  expect('states live while their scope does', alone.states() === gone)
+  scope.dispose()
+  expect('and are made again after it', alone.states() !== gone && alone.states().hovered.ref.live())
+}
+
 const checkAllocates = (): void => {
   const w = new World()
   const { input, ui } = w
@@ -283,6 +356,8 @@ export const main = (): i32 => {
   checkHit()
   checkScale()
   checkStates()
+  checkOwners()
+  checkAtOnce()
   checkAllocates()
   return t.done()
 }

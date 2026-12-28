@@ -508,6 +508,9 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 
 - **Your own `onClick` replaces the control's.** A checkbox with one no longer turns
   its signal over, so do that in your handler.
+- **Colour a control's background with `bindBackground`.** A button, a checkbox and
+  a toggle bind their own, so one you set with `background` lasts only until the
+  signal behind it changes. The same goes for a checkbox's `color`.
 - **`fit(Fit.Contain)` keeps an image's shape** when its box has another one.
   `Fit.Cover` keeps it too and cuts off what does not fit. The default,
   `Fit.Fill`, stretches it.
@@ -543,7 +546,8 @@ them is drawn with a ring round it.
 
 `tabIndex(1)` puts a node before those without one, and `tabIndex(-1)` takes it out of
 Tab's way but still lets the pointer give it the keys. From code, call
-`app.input.focus.focus(node)` or `blur()`.
+`app.input.focus.focus(node)` or `blur()`. A node that has the keys while its `opacity`
+is 0 gets none of them, and Tab still goes on from it.
 
 ## What to know
 

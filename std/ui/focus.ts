@@ -17,7 +17,7 @@
  */
 
 import { Signal, signal } from "../signals"
-import { drawnOrder, isNode, statesOf } from "./events"
+import { drawnOrder, isDrawn, isNode, statesOf } from "./events"
 import { Ui, UiNode } from "./node"
 
 /** The colour of the focus ring. */
@@ -40,17 +40,6 @@ const rankOf = (n: UiNode): i64 => {
   const input = n.input
   const tab: i32 = input === null ? 0 : input.tab
   return tab === 0 ? LAST_RANK : toI64(tab)
-}
-
-const isDrawn = (n: UiNode): boolean => {
-  let at: UiNode | null = n
-  while (at !== null) {
-    if (at.alpha <= 0) {
-      return false
-    }
-    at = at.parent
-  }
-  return true
 }
 
 /** The focus of one tree. */
@@ -165,8 +154,8 @@ export class Focus {
 
   private step(isForward: boolean): boolean {
     const { ui, order } = this
-    drawnOrder(ui, order, this.stack)
     const from = ui.routing.focused
+    drawnOrder(ui, order, this.stack, from)
     let to = this.nearest(from, isForward)
     if (to === null) {
       to = this.nearest(null, isForward)
@@ -180,9 +169,13 @@ export class Focus {
 
   // The first of the nodes after `from` in the order of Tab, or the last of those before it,
   // and with no `from` the first or last of all. The list is in tree order, so of two nodes
-  // with one rank the one listed first is the earlier.
+  // with one rank the one listed first is the earlier. Tab goes on from a node it passes
+  // over by the place of that in the tree.
   private nearest(from: UiNode | null, isForward: boolean): UiNode | null {
-    const here: i64 = from === null ? 0 : rankOf(from)
+    let here: i64 = from === null ? 0 : rankOf(from)
+    if (here < 0) {
+      here = LAST_RANK
+    }
     let isPast = false
     let best: UiNode | null = null
     let bestRank: i64 = 0
@@ -223,6 +216,8 @@ export class Focus {
       ui.column().pointerEvents(false).child(ring)
     }
     this.place()
+    // In one batch, so that an effect on one of these that moves the focus finds all of them set.
+    ui.rt.begin()
     this.current.set(n === null ? -1 : n.id)
     const left = statesOf(before)
     if (left !== null) {
@@ -232,5 +227,6 @@ export class Focus {
     if (states !== null) {
       states.focused.set(true)
     }
+    ui.rt.end()
   }
 }

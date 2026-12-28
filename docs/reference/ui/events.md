@@ -122,7 +122,7 @@ class Input
 | `readonly focus: Focus` | Which node gets the keys. |
 | `readonly ui: Ui` | The tree. |
 | `hit(px: f64, py: f64): UiNode \| null` | Finds what is under a point. |
-| `key(key: i32, code: i32, modifiers: i32, action: i32): void` | Gives a key to the node with the focus. Its handler, or that of the nearest node it is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab moves it back, Escape takes it away, and Enter or Space clicks the node. |
+| `key(key: i32, code: i32, modifiers: i32, action: i32): void` | Gives a key to the node with the focus. Its handler, or that of the nearest node it is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab moves it back, Escape takes it away, and Enter or Space clicks the node. A handler that moves the focus has done all of that key. A node that is not drawn gets no key. |
 | `leave(): void` | Ends a press without a click, and takes the pointer off every node, as when the window loses the focus. |
 | `move(px: f64, py: f64): void` | Moves the pointer. |
 | `pointer(px: f64, py: f64, button: i32, modifiers: i32, action: i32): void` | Gives the tree a pointer event. |

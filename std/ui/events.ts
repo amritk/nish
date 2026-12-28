@@ -71,6 +71,8 @@ import {
   MOD_SUPER,
   MOUSE_LEFT,
   MOUSE_NONE,
+  MOUSE_WHEEL_RIGHT,
+  MOUSE_WHEEL_UP,
   TermEvent,
 } from "../term"
 import { empty, takeLast } from "./dirty"
@@ -171,11 +173,12 @@ export const holds = (n: UiNode, inner: UiNode | null): boolean => {
 
 /**
  * Lists every node that is drawn, each before its children and what is drawn over it.
- * A node with an opacity of 0 is left out with all that is in it.
+ * A node with an opacity of 0 is left out with all that is in it, but for `kept`: that
+ * one is listed even then, where the outermost node hiding it would be.
  *
  * @internal
  */
-export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[]): void => {
+export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[], kept: UiNode | null): void => {
   empty(out)
   for (const root of ui.nodes) {
     if (root.parent !== null) {
@@ -184,6 +187,9 @@ export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[]): void => {
     stack.push(root)
     for (let n = takeLast(stack); n !== null; n = takeLast(stack)) {
       if (n.alpha <= 0) {
+        if (kept !== null && holds(n, kept)) {
+          out.push(kept)
+        }
         continue
       }
       out.push(n)
@@ -195,6 +201,18 @@ export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[]): void => {
       }
     }
   }
+}
+
+/** Whether neither a node nor anything it is in has an opacity of 0. @internal */
+export const isDrawn = (n: UiNode): boolean => {
+  let at: UiNode | null = n
+  while (at !== null) {
+    if (at.alpha <= 0) {
+      return false
+    }
+    at = at.parent
+  }
+  return true
 }
 
 const isThrough = (n: UiNode): boolean => {
@@ -257,10 +275,25 @@ const fire = (n: UiNode | null, on: On): void => {
 const isInteractive = (n: UiNode): boolean => {
   const input = n.input
   return (
-    n.click !== null ||
-    (input !== null &&
-      (input.down !== null || input.up !== null || input.move !== null || input.states !== null))
+    n.click !== null || (input !== null && (input.down !== null || input.up !== null || input.move !== null))
   )
+}
+
+// The node a press on `over` is for. One that only has `states` is that when nothing around
+// it has a handler: a label that lights up must not take the click from its button.
+const pressedAt = (over: UiNode | null): UiNode | null => {
+  let shown: UiNode | null = null
+  let at = over
+  while (at !== null) {
+    if (isInteractive(at)) {
+      return at
+    }
+    if (shown === null && statesOf(at) !== null) {
+      shown = at
+    }
+    at = at.parent
+  }
+  return shown
 }
 
 /** Brings events to the nodes of one `Ui`. */
@@ -301,7 +334,7 @@ export class Input {
     if (x < 0 || y < 0 || (windowW >= 0 && x >= toF64(windowW)) || (windowH >= 0 && y >= toF64(windowH))) {
       return null
     }
-    drawnOrder(ui, order, this.stack)
+    drawnOrder(ui, order, this.stack, null)
     for (let i = toI32(order.length) - 1; i >= 0; i--) {
       if (i < toI32(order.length)) {
         const n = order[i]
@@ -366,7 +399,8 @@ export class Input {
    *
    * @param px - the device pixels from the left edge of the window.
    * @param py - the device pixels from the top edge of the window.
-   * @param button - the `MOUSE_` button of `nish/term` that went down or came up.
+   * @param button - the `MOUSE_` button of `nish/term` that went down or came up. One of the
+   * wheel only moves the pointer: `wheel` turns it.
    * @param modifiers - the `MOD_` bits that are held.
    * @param action - `ACTION_PRESS`, `ACTION_RELEASE` or `ACTION_MOVE`.
    */
@@ -383,6 +417,9 @@ export class Input {
     event.wheelY = 0
     const over = this.hit(px, py)
     this.hover(over)
+    if (button >= MOUSE_WHEEL_UP && button <= MOUSE_WHEEL_RIGHT) {
+      return
+    }
     const { held } = routing
     const to = held ?? over
     if (action === ACTION_MOVE) {
@@ -432,7 +469,8 @@ export class Input {
   /**
    * Gives a key to the node with the focus. Its handler, or that of the nearest node it
    * is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab
-   * moves it back, Escape takes it away, and Enter or Space clicks the node.
+   * moves it back, Escape takes it away, and Enter or Space clicks the node. A handler
+   * that moves the focus has done all of that key. A node that is not drawn gets no key.
    *
    * @param key - the `KEY_` kind of `nish/term`.
    * @param code - the code point for `KEY_CHAR`.
@@ -451,7 +489,14 @@ export class Input {
     event.code = code
     event.wheelX = 0
     event.wheelY = 0
-    fire(ui.routing.focused, On.Key)
+    const { focused } = ui.routing
+    const isShown = focused !== null && isDrawn(focused)
+    if (isShown) {
+      fire(focused, On.Key)
+      if (!isNode(ui.routing.focused, focused)) {
+        return
+      }
+    }
     if ((modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) !== 0) {
       return
     }
@@ -463,8 +508,8 @@ export class Input {
       }
     } else if (key === KEY_ESCAPE) {
       focus.blur()
-    } else if (action === ACTION_PRESS && (key === KEY_ENTER || key === KEY_SPACE)) {
-      fire(ui.routing.focused, On.Click)
+    } else if (isShown && action === ACTION_PRESS && (key === KEY_ENTER || key === KEY_SPACE)) {
+      fire(focused, On.Click)
     }
   }
 
@@ -475,21 +520,20 @@ export class Input {
   }
 
   private capture(over: UiNode | null): void {
-    let at = over
-    while (at !== null && !isInteractive(at)) {
-      at = at.parent
-    }
+    const at = pressedAt(over)
     this.hold(at)
     this.focus.take(over)
     fire(at, On.Down)
   }
 
   private hover(n: UiNode | null): void {
-    const { routing } = this.ui
+    const { routing, rt } = this.ui
     const before = routing.over
     if (isNode(before, n)) {
       return
     }
+    // In one batch, so that an effect sees every signal as it ends up.
+    rt.begin()
     routing.over = n
     let left = before
     while (left !== null) {
@@ -507,14 +551,17 @@ export class Input {
       }
       at = at.parent
     }
+    rt.end()
   }
 
   private hold(n: UiNode | null): void {
-    const { routing } = this.ui
+    const { routing, rt } = this.ui
     const before = routing.held
     if (isNode(before, n)) {
       return
     }
+    // In one batch, so that an effect sees every signal as it ends up.
+    rt.begin()
     routing.held = n
     let left = before
     while (left !== null) {
@@ -532,5 +579,6 @@ export class Input {
       }
       at = at.parent
     }
+    rt.end()
   }
 }

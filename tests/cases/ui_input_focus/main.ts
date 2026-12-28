@@ -1,5 +1,5 @@
 // The keyboard focus: the order Tab goes in, the keys that act on a node, and the ring.
-import { Rt, Store } from 'nish/signals'
+import { Rt, signal, Signal, Store } from 'nish/signals'
 import {
   ACTION_PRESS,
   ACTION_RELEASE,
@@ -14,6 +14,7 @@ import {
 } from 'nish/term'
 import { Suite } from 'nish/testing'
 import { Input, UiEvent } from 'nish/ui/events'
+import { Focus } from 'nish/ui/focus'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 
 const SUITE = new Array<Suite | null>(1)
@@ -114,6 +115,16 @@ class World {
     return seen.join(' ')
   }
 
+  // So many rounds of a Tab, a frame, a click by Enter and a character.
+  keys(count: i32): void {
+    for (let i = 0; i < count; i += 1) {
+      this.input.key(KEY_TAB, 0, 0, ACTION_PRESS)
+      this.frame()
+      this.input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
+      this.input.key(KEY_CHAR, 120, 0, ACTION_PRESS)
+    }
+  }
+
   flush(): string {
     const all = this.log.join(' ')
     while (this.log.length > 0) {
@@ -172,7 +183,9 @@ const checkIndex = (): void => {
   same('the indices go first, then the tree', w.tabs(6, 0), 'early late twin rest only early')
   same('and back', w.tabs(6, MOD_SHIFT), 'only rest twin late early only')
   expect('a node Tab skips still takes the focus', input.focus.focus(never) && w.at() === 'never')
-  same('and Tab goes on from it', w.tabs(1, 0), 'early')
+  same('and Tab goes on from its place in the tree', w.tabs(1, 0), 'rest')
+  input.focus.focus(never)
+  same('and back', w.tabs(1, MOD_SHIFT), 'twin')
   early.opacity(0)
   expect('one that is not drawn is refused', !input.focus.focus(early))
   expect('so is one with nothing to press', !input.focus.focus(root))
@@ -202,6 +215,136 @@ const checkKeys = (): void => {
   same('Enter with Ctrl is a key and no click', w.flush(), 'a:key13')
   input.key(KEY_ESCAPE, 27, 0, ACTION_PRESS)
   same('Escape takes the focus away', `${w.flush()} ${w.at()}`, 'a:key27 -')
+}
+
+// A handler of a key that sends the focus to a node of its own choice.
+class Jump {
+  readonly focus: Focus
+  readonly to: UiNode
+
+  constructor(focus: Focus, to: UiNode) {
+    this.focus = focus
+    this.to = to
+  }
+}
+
+const jump = (c: Jump): void => {
+  c.focus.focus(c.to)
+}
+
+const JUMPS = new Array<Store<Jump> | null>(1)
+
+const updateJumps = (_rt: Rt, n: i32): boolean => JUMPS[0]?.update(n) ?? false
+
+// An effect on the focus that sends it on from one node.
+class Guard {
+  readonly focus: Focus
+  readonly from: UiNode
+  readonly to: UiNode
+
+  constructor(focus: Focus, from: UiNode, to: UiNode) {
+    this.focus = focus
+    this.from = from
+    this.to = to
+  }
+}
+
+const guard = (c: Guard): void => {
+  if (c.focus.current.get() === c.from.id) {
+    c.focus.focus(c.to)
+  }
+}
+
+const GUARDS = new Array<Store<Guard> | null>(1)
+
+const updateGuards = (_rt: Rt, n: i32): boolean => GUARDS[0]?.update(n) ?? false
+
+const checkMoved = (): void => {
+  const w = new World()
+  const { input, root, rt } = w
+  const jumps = new Store<Jump>(rt, rt.addStore(updateJumps))
+  JUMPS[0] = jumps
+  const a = w.box('a', 0, 0)
+  const b = w.box('b', 50, 0)
+  const c = w.box('c', 100, 0)
+  root.child(a).child(b).child(c)
+  a.onKey(jumps.handler(new Jump(input.focus, c), jump))
+  w.frame()
+  w.tabs(1, 0)
+  input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
+  same('Enter that moves the focus does not click where it went', `${w.flush()} ${w.at()}`, ' c')
+  input.focus.focus(a)
+  same('nor does Tab go on from there', w.tabs(1, 0), 'c')
+  input.focus.focus(a)
+  input.key(KEY_ESCAPE, 27, 0, ACTION_PRESS)
+  same('nor Escape take it away', w.at(), 'c')
+
+  const guards = new Store<Guard>(rt, rt.addStore(updateGuards))
+  GUARDS[0] = guards
+  const first = a.states()
+  const second = b.states()
+  guards.effect(new Guard(input.focus, b, a), guard)
+  input.focus.focus(b)
+  same(
+    'an effect that moves the focus leaves it on one node',
+    `${w.at()} ${first.focused.peek()} ${second.focused.peek()}`,
+    'a true false'
+  )
+}
+
+const checkHidden = (): void => {
+  const w = new World()
+  const { input, root, store, ui } = w
+  const b = w.box('b', 50, 0).onKey(store.handler(new Seen('b', w.log, ui.event), onKey))
+  const panel = ui.row().child(b)
+  root.child(w.box('a', 0, 0)).child(panel).child(w.box('c', 100, 0))
+  w.frame()
+  input.focus.focus(b)
+  panel.opacity(0)
+  input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
+  input.key(KEY_CHAR, 120, 0, ACTION_PRESS)
+  same('a node that is not drawn gets no key and no click', `${w.flush()} ${w.at()}`, ' b')
+  same('Tab goes on from its place', w.tabs(1, 0), 'c')
+  panel.opacity(1)
+  input.focus.focus(b)
+  panel.opacity(0)
+  same('and back', w.tabs(1, MOD_SHIFT), 'a')
+  panel.opacity(1)
+  input.focus.focus(b)
+  panel.opacity(0)
+  input.key(KEY_ESCAPE, 27, 0, ACTION_PRESS)
+  same('Escape still takes the focus away', w.at(), '-')
+}
+
+class Flip {
+  readonly on: Signal<boolean>
+
+  constructor(on: Signal<boolean>) {
+    this.on = on
+  }
+}
+
+const flip = (c: Flip): void => {
+  c.on.set(!c.on.peek())
+}
+
+const FLIPS = new Array<Store<Flip> | null>(1)
+
+const updateFlips = (_rt: Rt, n: i32): boolean => FLIPS[0]?.update(n) ?? false
+
+const checkAllocates = (): void => {
+  const w = new World()
+  const { root, rt } = w
+  const flips = new Store<Flip>(rt, rt.addStore(updateFlips))
+  FLIPS[0] = flips
+  const h = flips.handler(new Flip(signal(rt, false)), flip)
+  root.child(w.box('a', 0, 0).onClick(h).onKey(h)).child(w.box('b', 50, 0).onClick(h))
+  w.frame()
+  w.keys(4)
+  const before = Arena.used()
+  w.keys(1000)
+  const after = Arena.used()
+  expect('keys and moves of the focus allocate nothing', after === before)
 }
 
 const checkPointer = (): void => {
@@ -263,6 +406,9 @@ export const main = (): i32 => {
   checkOrder()
   checkIndex()
   checkKeys()
+  checkMoved()
+  checkHidden()
+  checkAllocates()
   checkPointer()
   checkRing()
   return t.done()

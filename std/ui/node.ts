@@ -1458,7 +1458,8 @@ export class UiNode {
   /**
    * Answers what the pointer and the keyboard do to the node, as signals to bind to.
    * They are made by the first call, so a node nobody asks has none. A node that has
-   * them takes a press, so `pressed` tells of one without a handler.
+   * them takes a press, so `pressed` tells of one without a handler, unless a node around
+   * it has a click or pointer handler: the press is then that node's.
    *
    * @returns the node's states, the same object each time while its signals live.
    */

@@ -2,7 +2,7 @@
 
 # nish/ui/controls
 
-The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. Each is a `UiNode` like any other, with looks and handlers already on it, so every setter of `nish/ui/node` still works on one.
+The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. Each is a `UiNode` like any other, with looks and handlers already on it, and takes the setters of `nish/ui/node`. A look that follows a signal is the exception: the background of a button, a checkbox and a toggle, and the colour of a checkbox. A plain `background` there lasts until the signal changes, and a `bindBackground` replaces the control's own.
 
 ```ts
 import {
