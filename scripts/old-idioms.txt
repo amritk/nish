@@ -69,7 +69,7 @@ consecutive-loads src/features/secret/emit.ts 1
 consecutive-loads src/features/secret/secret.ts 2
 consecutive-loads src/features/simd/hints.ts 2
 consecutive-loads src/features/simd/simd.ts 1
-consecutive-loads src/interop/abi.ts 2
+consecutive-loads src/interop/abi.ts 1
 consecutive-loads src/portability/numbers.ts 1
 consecutive-loads src/syntax/parser.ts 1
 consecutive-loads src/tools/c-import/c-import.ts 1
@@ -306,7 +306,7 @@ loop-push std/net/http-fields.ts 1
 loop-push std/net/http2.ts 1
 loop-push std/net/oidc.ts 2
 loop-push std/net/postgres-async.ts 1
-loop-push std/net/postgres.ts 5
+loop-push std/net/postgres.ts 4
 loop-push std/net/prefork.ts 1
 loop-push std/net/quic-conn-cid.ts 1
 loop-push std/net/quic-conn-params.ts 1

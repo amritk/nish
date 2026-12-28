@@ -481,7 +481,7 @@ blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-glob` for
-`nish/glob`'s compile and match in both dialects, `std-collate` for
+`nish/glob`'s compile and match in both dialects, `std-property` for `nish/property`'s `checkProperty` over 20,000 cases that hold, reported through a `nish/testing` suite, `std-collate` for
 `nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written

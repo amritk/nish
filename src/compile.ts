@@ -32,7 +32,7 @@
 // fixes their diagnostics carry, round after round (`src/diagnostics/fix.ts`), and then
 // reports what is left as this driver reports any compile, less the IR.
 //
-// `--emit-header`, `--emit-dts` and `--emit-napi` write the WP8 sidecars
+// `--emit-header`, `--emit-hpp`, `--emit-dts` and `--emit-napi` write the WP8 sidecars
 // beside the IR, spelled and placed exactly as stage0 spells and places them
 // (`tests/self/interop_oracle.js` compares every byte), each into a directory
 // made the way the IR's is. `--emit-capabilities` writes the WP35 report the
@@ -84,6 +84,7 @@ import {
 } from "./interop/abi"
 import { generateDts } from "./interop/dts"
 import { generateHeader, headerSymbols } from "./interop/header"
+import { acceptsHpp, generateHpp } from "./interop/hpp"
 import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
@@ -102,7 +103,7 @@ import {
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
 import { packageDirOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
+import { basename, basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
@@ -1086,6 +1087,14 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitHeader = process.argv[arg]
+    } else if (value === "--emit-hpp") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --emit-hpp needs a file")
+        return 2
+      }
+      opts.emitHpp = process.argv[arg]
     } else if (value === "--emit-dts") {
       productFlag = productFlag.length === 0 ? value : productFlag
       arg = arg + 1
@@ -1467,6 +1476,8 @@ const commandMain = (): number => {
       clash = "--emit-checked"
     } else if (opts.emitHeader.length > 0) {
       clash = "--emit-header"
+    } else if (opts.emitHpp.length > 0) {
+      clash = "--emit-hpp"
     } else if (opts.emitDts.length > 0) {
       clash = "--emit-dts"
     } else if (opts.emitLink.length > 0) {
@@ -1554,6 +1565,19 @@ const commandMain = (): number => {
   // WP99 S14. After the `run` and `--fix` refusals, which cover `--lib` too.
   if (opts.lib.length > 0) {
     const problem = libraryProblem(link, profile, opts, pgoFlags.length > 0)
+    if (problem.length > 0) {
+      console.error(`compile: ${problem}`)
+      return 2
+    }
+  }
+  // WP99 S18. After `--emit-ts`, whose refusal says more about the line.
+  if (opts.emitHpp.length > 0) {
+    let problem = ""
+    if (opts.emitHeader.length === 0) {
+      problem = "--emit-hpp needs --emit-header <file.h>, the C header it includes"
+    } else if (outputPlace(opts.emitHpp) === outputPlace(opts.emitHeader)) {
+      problem = "--emit-hpp and --emit-header name one file; give the C++ header its own"
+    }
     if (problem.length > 0) {
       console.error(`compile: ${problem}`)
       return 2
@@ -2021,6 +2045,10 @@ const commandMain = (): number => {
     report(compilation, json)
     return 1
   }
+  if (opts.emitHpp.length > 0 && !acceptsHpp(compilation, fns)) {
+    report(compilation, json)
+    return 1
+  }
   // WP48: `--emit-dts` alone describes types to `tsc`, which never reads a link,
   // and `--emit-header` hands a C host compact classes as opaque handles. Only
   // an N-API addon is refused, also beside `--emit-header`: it runs in Node's
@@ -2329,6 +2357,19 @@ const distrustOf = (dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
     return "can be written by every user"
   }
   return "could not be checked (the /bin/sh and /bin/ls probe of its owner and mode failed)"
+}
+
+/**
+ * Where a file about to be written goes, the same for every spelling of it. It
+ * and its directories need not exist: the ones that do are what is resolved.
+ */
+const outputPlace = (path: string): string => {
+  const real = realPath(path)
+  if (real !== null) {
+    return real
+  }
+  const dir = dirname(path)
+  return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
 }
 
 /**
@@ -4357,6 +4398,13 @@ const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boole
     }
     writeTextFile(opts.emitHeader, generateHeader(compilation, fns, opts.emitHeader))
     console.error(`wrote ${opts.emitHeader}`)
+  }
+  if (opts.emitHpp.length > 0) {
+    if (!makeDirectoryFor(opts.emitHpp)) {
+      return false
+    }
+    writeTextFile(opts.emitHpp, generateHpp(compilation, fns, opts.emitHpp))
+    console.error(`wrote ${opts.emitHpp}`)
   }
   if (opts.emitDts.length > 0) {
     if (!makeDirectoryFor(opts.emitDts)) {

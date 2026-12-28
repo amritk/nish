@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1153
+export const RULE_COUNT: i32 = 1154
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1397,6 +1397,8 @@ const diagnosticRules = (): string[] => [
   "NL3044",
   ", and a declared C function returns a scalar or `CPtr` only",
   "NL2321",
+  ", so the C++ header `--emit-hpp` writes would not compile: ",
+  "NL4023",
   "` takes a lane index that is an integer literal, from 0 to ",
   "NL2580",
   "`, which the root package does not grant it; grant it with ",

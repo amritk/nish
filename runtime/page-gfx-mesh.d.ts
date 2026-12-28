@@ -1,6 +1,6 @@
 /**
- * The mesh half of `nish/page/gfx`'s passes: the vertex, index and instance
- * buffers, the vertex layouts and the checks of a mesh draw.
+ * The mesh half of `nish/page/gfx`'s passes: the module's mesh calls, the
+ * vertex, index and instance buffers, the vertex layouts and the checks of a mesh draw.
  * `createGfxPasses` imports it once a game imports `nish/gfx/mesh`; a page
  * never calls it itself.
  */
@@ -13,8 +13,6 @@ export interface GfxMeshesOptions {
   readonly memory: WebAssembly.Memory;
   /** The module's storage layout by name, as its loader returns it. */
   readonly layout: Record<string, unknown>;
-  /** Reads the module's storage views, after `setup` declared the meshes. */
-  readonly storage: () => Record<string, ArrayLike<number>>;
 }
 
 /** What `createRenderPipeline` takes from a `GfxShaderDesc`. */
@@ -34,6 +32,39 @@ export interface GfxMeshShader {
 /** What draws a frame's meshes. */
 export interface GfxMeshes {
   /**
+   * `nishPageGfxMeshNew`: declares a mesh and finds its place in the buffers.
+   *
+   * @param floats - the floats of its vertices
+   * @param count - its indices
+   * @param flags - 0
+   * @returns the mesh's id plus 1, or 0 for one past a limit
+   */
+  make(floats: number, count: number, flags: number): number;
+  /**
+   * `nishPageGfxMeshVertices`: sends the next `n` floats of a mesh.
+   *
+   * @param id - the mesh
+   * @param to - how many it already has
+   * @param ptr - the array's first byte in memory
+   * @param at - the window's first element
+   * @param n - the window's elements, at most 65,536
+   * @returns 1 when sent, or 0 for a window outside the mesh or memory
+   */
+  vertices(id: number, to: number, ptr: number, at: number, n: number): number;
+  /**
+   * `nishPageGfxMeshIndices`: sends the next `n` indices of a mesh, which are
+   * an even number but for its last.
+   *
+   * @param id - the mesh
+   * @param to - how many it already has
+   * @param ptr - the array's first byte in memory
+   * @param at - the window's first element
+   * @param n - the window's elements, at most 65,536
+   * @returns 1 when sent, or 0 for a window outside the mesh or memory, or an
+   *   index that is not from 0 to 65,535
+   */
+  indices(id: number, to: number, ptr: number, at: number, n: number): number;
+  /**
    * Reads a shader's row, checking every offset and count in it.
    *
    * @param storage - the storage views
@@ -51,8 +82,8 @@ export interface GfxMeshes {
    */
   strided(id: number): boolean;
   /**
-   * Whether a mesh draw can be made: a mesh the page uploaded, whose every
-   * index is a vertex at the shader's stride, and instances inside what the
+   * Whether a mesh draw can be made: a mesh that has all it declared, whose
+   * every index is a vertex at the shader's stride, and instances inside what the
    * frame uploads.
    *
    * @param commands - `GFX_PASS_COMMANDS`
@@ -84,9 +115,9 @@ export interface GfxMeshes {
 }
 
 /**
- * Uploads the meshes a game's `setup` declared to `device`.
+ * Makes the mesh half on `device`, before the game's `setup` declares a mesh.
  *
- * @param options - the device, memory, layout and storage views
+ * @param options - the device, memory and layout
  * @returns the mesh half
  */
 export declare function createGfxMeshes(options: GfxMeshesOptions): GfxMeshes;

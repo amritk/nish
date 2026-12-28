@@ -142,8 +142,9 @@ Every refusal in the program is reported before it exits.
 ## Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-dts`/`--emit-napi`/
-`--emit-napi-async` sidecars are refused beside it with exit 2, and so is
+`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
+and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
 directory is exit 2 as well, and so is a program that cannot be laid out
 under one directory: a module above the directory of the others, or two
