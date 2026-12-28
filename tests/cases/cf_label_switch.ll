@@ -132,6 +132,7 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
+!nish.compat = !{!20}
 !llvm.module.flags = !{!15, !16, !17, !18, !19}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
@@ -153,3 +154,4 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !17 = !{i32 8, !"branch-target-enforcement", i32 1}
 !18 = !{i32 8, !"sign-return-address", i32 1}
 !19 = !{i32 4, !"probe-stack", !"inline-asm"}
+!20 = !{!"i32", !"labels"}

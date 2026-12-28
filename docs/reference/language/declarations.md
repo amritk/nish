@@ -51,9 +51,10 @@ console.log(total)              // 10
 ```
 
 - **What moves:** every top-level statement (an expression, `if`, a loop,
-  `switch`, a block, a labelled statement, `throw`, `try`), every top-level
-  `let`, and every top-level `const` that is not exported and that no
-  declaration names. `return`, `break` and `continue` stay refused.
+  `switch`, a block, `throw`, `try`, and a labelled statement where
+  [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) is allowed), every top-level `let`, and every top-level
+  `const` that is not exported and that no declaration names. `return`, `break`
+  and `continue` stay refused.
 - **What stays:** functions, classes, interfaces, enums, types, imports, and
   a `const` that a function, a class or another staying constant names. That
   `const` is a [module constant](#module-constants) with all its rules, since a
