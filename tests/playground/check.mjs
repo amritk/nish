@@ -618,7 +618,10 @@ const browserChecks = async (record, browser, url, example) => {
       const got = await page.evaluate(
         async (text) => {
           const { ask } = globalThis.open()
-          return [await ask(1, text), await ask(2, text)].map(({ type, status = null }) => [type, status])
+          const first = await ask(1, text)
+          // Time for a refusal wrongly kept to reach the cache, which the worker does not wait for.
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          return [first, await ask(2, text)].map(({ type, status = null }) => [type, status])
         },
         'import { getOrInsert } from "nish/map"\n'
       )
