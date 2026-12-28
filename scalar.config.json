@@ -2406,6 +2406,36 @@
                               ]
                             }
                           },
+                          "/picture": {
+                            "type": "page",
+                            "title": "picture",
+                            "filepath": "docs/reference/gfx/picture.md",
+                            "head": {
+                              "title": "picture · Nish",
+                              "meta": [{ "property": "og:title", "content": "picture" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/picture"
+                                }
+                              ]
+                            }
+                          },
+                          "/picture.wasm32": {
+                            "type": "page",
+                            "title": "picture.wasm32",
+                            "filepath": "docs/reference/gfx/picture.wasm32.md",
+                            "head": {
+                              "title": "picture.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "picture.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/picture.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/quat": {
                             "type": "page",
                             "title": "quat",

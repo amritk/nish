@@ -13,13 +13,18 @@ import {
   courtyardRunSetup,
   courtyardRunUpdate,
 } from "../courtyard-run.ts"
+import { courtyardSign } from "../courtyard-scene.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
 
-/** Makes the courtyard and puts the camera at its first pose, before the first frame. */
+/** The sign's picture, which the gallery serves beside the page. */
+const SIGN: string = "courtyard-sign.png"
+
+/** Makes the courtyard, hangs its sign and puts the camera at its first pose, before the first frame. */
 export const setup = (): void => {
   courtyardRunSetup()
+  courtyardSign(SIGN)
 }
 
 /**
