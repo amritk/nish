@@ -2964,8 +2964,8 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
 - [`nish/fsm`](../std/fsm.ts): `fsmBuild(rules, initial, allowUnreachable)` checks a state machine's rules; `machine.step(state, event)` is a `Result`; `FsmTrace`, `toMermaid`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/state-machines.md)
 
-**A state machine**: copy this, and change the enums, the rules and the `case`s.
-The rules and the machine cannot be module constants, so a function builds them.
+**A state machine**: copy this, then change the enums and every line that names
+a member of them. The rules and the machine cannot be module constants, so a function builds them.
 The state is your own variable or field: the machine does not hold it. A rule
 has no condition: test it first and send a different event (`Retry` or
 `GiveUp`). Leave `default` out of the effect `switch`, so that a new effect does
@@ -2986,7 +2986,7 @@ const uploadMachine = (): Result<Machine<State, Event, Effect>, FsmBuildError> =
     { from: State.Sending, event: Event.Retry, to: State.Sending, effect: Effect.Send },
     { from: State.Sending, event: Event.GiveUp, to: State.Failed, effect: Effect.Report },
   ];
-  return fsmBuild(rules, State.Idle, false); // false: refuse a state nothing leads to
+  return fsmBuild(rules, State.Idle, false); // false: refuse an unreachable state
 };
 
 const run = (effect: Effect): void => {

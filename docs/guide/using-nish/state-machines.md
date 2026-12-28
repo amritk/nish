@@ -34,8 +34,9 @@ loop.
 
 ## The template
 
-Copy this program and change the three enums, the rules and the bodies of the
-last `switch`. It sends an upload and tries again after a failure.
+Copy this program, put your own members in the three enums, and then change the
+code that names them: the rules, the last `switch`, `isDone` and `main`. It
+sends an upload and tries again after a failure.
 
 <!-- nish:ok -->
 ```ts
@@ -148,12 +149,12 @@ such as `None` for a move that needs no work.
 
 **A function that builds the machine.** A module constant can hold neither the
 list of rules nor the machine
-([what it can hold](../../reference/language/declarations.md#module-storage)),
+([what it can hold](../../reference/language/declarations.md#module-constants)),
 so a function makes both. Call it once, near the start of `main`, and pass the
 machine to whatever needs it. `fsmBuild` answers a
 [`Result`](../language/errors.md), because the rules can be wrong: two rules for
-one state and event, or a state that nothing leads to. The `false` asks for that
-last check, and `true` turns it off.
+one state and event, or a state that no path from the first state reaches. The
+`false` asks for that last check, and `true` turns it off.
 
 **The state is yours.** The machine holds only the rules, so each `Upload` keeps
 its own `state` and all of them share one machine. `step` changes nothing. It
@@ -192,8 +193,8 @@ const afterFailure = (attempts: i32): Event =>
 export const main = (): i32 => (afterFailure(3) === Event.GiveUp ? 0 : 1);
 ```
 
-The count stays in your code, and the list of rules still shows both ways out of
-`Sending`. To ask whether an event is allowed without moving, for example to
+The count stays in your code, and the list of rules still shows both answers to
+a failure. To ask whether an event is allowed without moving, for example to
 grey out a button, call `machine.can(state, event)`.
 
 ## Keep a trace
@@ -219,10 +220,9 @@ enum Ask {
   Finish,
 }
 
+// This machine has no work to do on a move.
 enum Work {
   None,
-  Begin,
-  Halt,
 }
 
 // In the order the members are declared.
@@ -256,17 +256,19 @@ class Worker {
     const asks = askNames();
     const i = enumOrdinal(event);
     const log = this.trace.dump(jobNames(), asks);
-    if (log.ok && i < asks.length) {
-      console.error(`${log.value}refused: ${asks[i]}`);
+    if (!log.ok || i >= toI32(asks.length)) {
+      console.error("refused, and a name is missing from jobNames or askNames");
+      return;
     }
+    console.error(`${log.value}refused: ${asks[i]}`);
   }
 }
 
 export const main = (): i32 => {
   const rules: FsmRule<Job, Ask, Work>[] = [
-    { from: Job.Queued, event: Ask.Run, to: Job.Running, effect: Work.Begin },
-    { from: Job.Running, event: Ask.Pause, to: Job.Paused, effect: Work.Halt },
-    { from: Job.Paused, event: Ask.Run, to: Job.Running, effect: Work.Begin },
+    { from: Job.Queued, event: Ask.Run, to: Job.Running, effect: Work.None },
+    { from: Job.Running, event: Ask.Pause, to: Job.Paused, effect: Work.None },
+    { from: Job.Paused, event: Ask.Run, to: Job.Running, effect: Work.None },
     { from: Job.Running, event: Ask.Finish, to: Job.Finished, effect: Work.None },
   ];
   const built = fsmBuild(rules, Job.Queued, false);
@@ -278,10 +280,9 @@ export const main = (): i32 => {
     return 2;
   }
   const worker = new Worker(built.value, trace.value);
-  const asked: Ask[] = [Ask.Run, Ask.Pause, Ask.Finish];
-  for (const event of asked) {
-    worker.handle(event);
-  }
+  worker.handle(Ask.Run);
+  worker.handle(Ask.Pause);
+  worker.handle(Ask.Finish);
   return 0;
 };
 ```
@@ -296,13 +297,15 @@ refused: Finish
 
 The names of enum members are not in the compiled program, so `dump` takes them
 as arrays, in the order the members are declared. The size of a trace is a power
-of two from 2 to 1024. A trace belongs to one state: give each `Worker` its own.
+of two from 2 to 1024. Recording allocates nothing, so a trace can stay on in
+production. A trace belongs to one state: give each `Worker` its own.
 
 ## Draw the machine
 
 `toMermaid` writes the rules as a [Mermaid](https://mermaid.js.org) diagram,
-which GitHub draws in a Markdown file. `toDot` writes them for Graphviz. This
-program draws the machine that every [PostgreSQL](postgres.md) connection in the
+which GitHub draws from a `mermaid` code block in a Markdown file. `toDot` writes
+them for Graphviz. This program draws the machine that every
+[PostgreSQL](postgres.md#one-lifecycle-for-every-connection) connection in the
 library follows:
 
 <!-- nish:ok -->
@@ -342,7 +345,7 @@ export const main = (): i32 => {
 };
 ```
 
-Its output is this diagram:
+Its output, in a `mermaid` code block:
 
 ```mermaid
 stateDiagram-v2
@@ -369,5 +372,5 @@ stateDiagram-v2
 
 An arrow is labelled with the event and then the effect. The text does not
 depend on the order of your list, so you can commit the diagram and have a test
-compare it with the program's output. An array with too few names is refused
-with `FsmExportError.MissingName`.
+compare it with the program's output. The rest of the export's rules are in
+[Seeing what a machine does](standard-library.md#seeing-what-a-machine-does).
