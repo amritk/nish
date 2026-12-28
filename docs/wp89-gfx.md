@@ -662,7 +662,8 @@ lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
 
 The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
 macOS VM, whose Metal is paravirtualized. It is a release check: it runs on the
-Release PR, not on a pull request that changes graphics code
+Release PR, and an edit to graphics code does not run it on a pull request
+without `ci:full` or a case that fails closed
 ([wp10](wp10-ci.md#scoped-lanes), "Deferred lanes"). One run measured a median of
 1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
 median at 4 ms (about 2.8x). That figure is a single run on GitHub's

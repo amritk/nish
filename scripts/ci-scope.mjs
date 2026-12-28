@@ -391,9 +391,10 @@ export const LANES = [
     minutes: 4.5,
     // The one job that links SDL's Cocoa driver and wgpu-native's Metal
     // backend, and draws in macOS's Chrome. It is a release check, by the
-    // owner's decision on #4214: with no `pullRequestPaths`, no file a pull
-    // request changes in the gfx runtime, std/gfx, the page modules or the
-    // link recipe runs it, and it waits for the Release PR and the release.
+    // owner's decision on #4214: with no `pullRequestPaths`, an edit to
+    // the gfx runtime, std/gfx, the page modules or the link recipe does not
+    // run it on a pull request, which needs `ci:full` or a case that fails
+    // closed (the header lists them). It waits for the Release PR.
     pullRequests: false,
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,

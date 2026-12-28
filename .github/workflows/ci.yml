@@ -2421,9 +2421,10 @@ jobs:
   # VM, so whether a Metal adapter answers is the VM's to say: the triangle's
   # checks are a counted skip when none does ("no GPU adapter answered"), and
   # that is the one SKIP this step allows. It is a release check: its lane has
-  # no `pullRequestPaths`, so a pull request that only edits code does not run
-  # it, whatever graphics file it changes. A limit of 25 minutes cut runs off
-  # (docs/wp10-ci.md, "Deferred lanes", has the timings and what still runs it).
+  # no `pullRequestPaths`, so a pull request that edits graphics code does not
+  # run it without `ci:full` or a case that fails closed, such as an edit to
+  # this job. A limit of 25 minutes cut runs off (docs/wp10-ci.md, "Deferred
+  # lanes", has the timings and the cases).
   gfx-macos:
     name: gfx (macos-latest, Metal)
     needs: scope

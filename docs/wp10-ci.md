@@ -235,9 +235,9 @@ those paths and its read set also reads the change, and otherwise defers it.
 `gfx_macos` and `cross_macos` have no such list, because they are release
 checks: a change to `scripts/build.sh` or `src/compile.ts` defers `cross_macos`
 like any other, and one to `runtime/gfx/` or `std/gfx.ts` defers `gfx_macos`.
-`gfx_macos` had a list until 2026-12-28. By then the job took 20 to 23 minutes
-under a limit of 25, and four of the last five pull request runs that reached
-it were cut off (#2854), so it moved to the Release PR with a limit of 40.
+`gfx_macos` had a list until 2026-12-28. By then a run that passed took 20 to 23
+minutes under a limit of 25, and four of the last five pull request runs that
+reached the job were cut off (#2854), so it moved to the Release PR with a limit of 40.
 `gfx` and `gfx_windows` still run on a pull request that changes one of their
 own graphics paths, and a fault only Metal shows is met at the Release PR.
 A pull request also defers the other platforms' rows of `bootstrap`, `nish-cmp` and
@@ -700,11 +700,12 @@ PR's dispatched runs.
 
 ### Shards and time limits
 
-Every job stops at 15 minutes (`timeout-minutes`) but `test` (40),
-`runtime-net` (20), interop.yml's `arena` (25: its Chromium soak of
-examples/wasm-arena runs ten minutes by design, docs/wp50-wasm-host.md §10)
-and its `quic-interop-runner` rows (30),
-and every LLVM install step at 5 (10 for Homebrew). Without them a job that hangs runs to GitHub's six-hour
+Every job in `ci.yml` and `interop.yml` has a `timeout-minutes`, and the
+workflow holds each job's number: from 5 (`scope`, `ci-gate`) to 40 (`test`,
+`gfx-macos`) in `ci.yml`, and from 15 to 30 in `interop.yml`, where `arena` has
+25 because its Chromium soak of examples/wasm-arena runs ten minutes by design
+(docs/wp50-wasm-host.md §10). Every LLVM install step stops at 5 (10 for
+Homebrew). Without them a job that hangs runs to GitHub's six-hour
 limit: on #502 three jobs waited on one `apt-get update` fetch from
 archive.ubuntu.com from 19:22 to 01:22 and no test ran. apt has no timeout of
 its own, so every `apt-get` is also handed `$APT_OPTS` (30 s per connection,
