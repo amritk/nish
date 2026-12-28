@@ -197,10 +197,10 @@ const WAITS = "  app.mode = GFX_RUN_WAIT_EVENTS\n"
 const RINGS = "    // The ring goes where this frame put the node"
 const FRAMES = `    dirty.frame()\n${RINGS}`
 
-// What brings an event to the nodes, and what puts the ring round the node with the keyboard.
+// What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
 const ROUTES = "        this.input.take(event)\n"
-const PLACES = "    if (this.input.focus.place()) {\n"
-const PLACES_NONE = "    if (this.width < 0 && this.input.focus.place()) {\n"
+const PAINTS = "    dirty.requestRedraw = ask\n"
+const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
 
 // Each mutant relinks one example's offscreen program over an edit and must change
 // what `turns` turns of it print. `fails` is the check it breaks.
@@ -340,9 +340,9 @@ const MUTANTS = [
   },
   {
     name: "unringed",
-    what: "the runner never places the focus ring",
+    what: "the runner hides the focus ring in each frame",
     program: "controls",
-    edits: [[PLACES, PLACES_NONE]],
+    edits: [[PAINTS, HIDES]],
     turns: 5,
     fails: "ringed",
   },
@@ -798,7 +798,7 @@ const lent = (ptr, at, n, width, height) => {
   const blue = (x, y) => (pixels[y * width + x] === BLUE ? 1 : 0)
   const rings = [70, 114, 158, 202].map((y) => blue(157, y)).join("")
   const track = pixels.subarray(202 * width + 160, 202 * width + 304).lastIndexOf(BLUE)
-  said = ["ring", rings, "check", blue(163, 108), "toggle", blue(178, 150), "track", track].join(" ")
+  said = ["ring", rings, "check", blue(163, 108), "toggle", blue(166, 150), "track", track].join(" ")
   return 1
 }
 const input = createGfxInput({
@@ -846,10 +846,10 @@ show("left")
 `
 
 const PANEL_LINES = [
-  "first ring 0000 check 1 toggle 0 track 71",
-  "tab ring 1000 check 1 toggle 0 track 71",
-  "unchecked ring 0100 check 0 toggle 0 track 71",
-  "switched ring 0010 check 0 toggle 1 track 71",
+  "first ring 0000 check 1 toggle 0 track 79",
+  "tab ring 1000 check 1 toggle 0 track 79",
+  "unchecked ring 0100 check 0 toggle 0 track 79",
+  "switched ring 0010 check 0 toggle 1 track 79",
   "full ring 0001 check 0 toggle 1 track 143",
   "back ring 0010 check 0 toggle 1 track 143",
   "clicked ring 0100 check 1 toggle 1 track 143",
@@ -975,9 +975,9 @@ const browserChecks = (helpers) => {
     deaf.status === 0 && deaf.stdout === still.join(""),
     shown(deaf)
   )
-  const bare = drivePageMutant(helpers, "unringed", controls, panelDriver, PLACES, PLACES_NONE)
+  const bare = drivePageMutant(helpers, "unringed", controls, panelDriver, PAINTS, HIDES)
   check(
-    "gfx: in a page, a mutant of nish/ui/app that never places the ring draws none",
+    "gfx: in a page, a mutant of nish/ui/app that hides the ring draws none",
     bare.status === 0 && bare.stdout === `${PANEL_LINES.join("\n").replace(/ring [01]+/g, "ring 0000")}\n`,
     shown(bare)
   )

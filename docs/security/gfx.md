@@ -1329,7 +1329,7 @@ that blocks holds the frame. The checks are in the four programs
 | Routing an event keeps no memory, so a flood of moves cannot grow the program | `Input.take` | "10,000 events allocate nothing" (`ui_input_pointer`) |
 | Only a node that is drawn, takes a key or a click and is in this tree can have the keyboard | `Focus.focus` (`std/ui/focus.ts`) | "one that is not drawn is refused", "so is one with nothing to press" and "and one of another tree" (`ui_input_focus`) |
 | A key that is held down clicks once, however often the window system repeats it | `Input.key` | "a held Enter clicks once" (`ui_input_focus`) |
-| The user can see where the keyboard is: the ring is drawn in the frame that moved the focus | `Focus.place`, `UiApp.draw` | "it follows the node in the same frame" (`ui_input_focus`), and "gfx: in a page, a mutant of nish/ui/app that never places the ring draws none" |
+| The user can see where the keyboard is: the ring is drawn in the frame that moved the focus | `Focus.place`, `UiApp.draw` | "it follows the node in the same frame" (`ui_input_focus`), and "gfx: in a page, a mutant of nish/ui/app that hides the ring draws none" |
 | An event reaches the nodes at all, in the frame that takes it | `UiApp.draw` | "gfx: in a page, a mutant of nish/ui/app that brings no event to the nodes leaves every control as it was" |
 
 An image control copies the program's own bytes and reads none past their end: a

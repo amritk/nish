@@ -21,6 +21,8 @@ const HEIGHT: i32 = 320
 const PAD: i32 = 16
 const GAP: i32 = 16
 const LABEL_WIDE: i32 = 144
+// What the padding leaves right of a label.
+const SLIDER_WIDE: i32 = 144
 const ROW_HIGH: i32 = 28
 const PICTURE_SIDE: i32 = 32
 
@@ -105,7 +107,11 @@ const makePanel = (): void => {
   page.child(line(ui, ui.text("Sound"), controls.checkbox(s.sound)))
   page.child(line(ui, ui.text("Dark mode"), controls.toggle(s.dark)))
   page.child(
-    line(ui, ui.text("").bindText(store.computedStr(s, loudness)), controls.slider(s.volume, 0, FULL, 0.05))
+    line(
+      ui,
+      ui.text("").bindText(store.computedStr(s, loudness)),
+      controls.slider(s.volume, 0, FULL, 0.05).width(SLIDER_WIDE)
+    )
   )
   page.child(
     controls.image(picture(), PICTURE_SIDE, PICTURE_SIDE).width(LABEL_WIDE).height(64).fit(Fit.Contain)
