@@ -199,7 +199,7 @@ function exportsOf(instance, state) {
     value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));
   };
   const layout = {
-    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 20, stride: 8 },
+    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 22, stride: 8 },
     GFX_INSTANCES: { at: raw["nish_storage_4_GFX_INSTANCES.data"].value, length: 262160, stride: 4 },
     GFX_RUNS: { at: raw["nish_storage_4_GFX_RUNS.data"].value, length: 49153, stride: 4 },
     GFX_SPRITES_USED: { at: raw["nish_storage_4_GFX_SPRITES_USED.data"].value, length: 1, stride: 4 },
@@ -219,6 +219,7 @@ function exportsOf(instance, state) {
     GFX_EVENT_AT: { at: raw["nish_storage_6_GFX_EVENT_AT.data"].value, length: 1, stride: 4 },
     GFX_UNRELEASED: { at: raw["nish_storage_6_GFX_UNRELEASED.data"].value, length: 513, stride: 4 },
     GFX_POINTER_LOCK: { at: raw["nish_storage_6_GFX_POINTER_LOCK.data"].value, length: 1, stride: 4 },
+    GFX_SAFE_EDGES: { at: raw["nish_storage_6_GFX_SAFE_EDGES.data"].value, length: 4, stride: 4 },
     GFX_NATIVE_LOCK: { at: raw["nish_storage_6_GFX_NATIVE_LOCK.data"].value, length: 5, stride: 4 },
     GFX_NATIVE_MOTION: { at: raw["nish_storage_6_GFX_NATIVE_MOTION.data"].value, length: 2, stride: 4 },
     GFX_NATIVE_MOUSE: { at: raw["nish_storage_6_GFX_NATIVE_MOUSE.data"].value, length: 64, stride: 4 },
@@ -271,7 +272,7 @@ function exportsOf(instance, state) {
       i64: new BigInt64Array(buffer),
       u64: new BigUint64Array(buffer),
       storage: {
-        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 20),
+        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 22),
         GFX_INSTANCES: new Float32Array(buffer, layout.GFX_INSTANCES.at, 262160),
         GFX_RUNS: new Int32Array(buffer, layout.GFX_RUNS.at, 49153),
         GFX_SPRITES_USED: new Int32Array(buffer, layout.GFX_SPRITES_USED.at, 1),
@@ -291,6 +292,7 @@ function exportsOf(instance, state) {
         GFX_EVENT_AT: new Int32Array(buffer, layout.GFX_EVENT_AT.at, 1),
         GFX_UNRELEASED: new Int32Array(buffer, layout.GFX_UNRELEASED.at, 513),
         GFX_POINTER_LOCK: new Int32Array(buffer, layout.GFX_POINTER_LOCK.at, 1),
+        GFX_SAFE_EDGES: new Int32Array(buffer, layout.GFX_SAFE_EDGES.at, 4),
         GFX_NATIVE_LOCK: new Int32Array(buffer, layout.GFX_NATIVE_LOCK.at, 5),
         GFX_NATIVE_MOTION: new Int32Array(buffer, layout.GFX_NATIVE_MOTION.at, 2),
         GFX_NATIVE_MOUSE: new Int32Array(buffer, layout.GFX_NATIVE_MOUSE.at, 64),
