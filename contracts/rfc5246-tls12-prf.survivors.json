@@ -33,7 +33,7 @@
     {
       "file": "std/net/tls/prf12.ts",
       "line": 204,
-      "reason": "The wipe clears the previous link of the chain, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+      "reason": "The wipe clears the previous link of the chain, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
     },
     {
       "file": "std/net/tls/prf12.ts",
@@ -43,17 +43,17 @@
     {
       "file": "std/net/tls/prf12.ts",
       "line": 210,
-      "reason": "The wipe clears the block, copied into the output by then, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+      "reason": "The wipe clears the block, copied into the output by then, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
     },
     {
       "file": "std/net/tls/prf12.ts",
       "line": 212,
-      "reason": "The wipe clears the last link of the chain, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+      "reason": "The wipe clears the last link of the chain, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
     },
     {
       "file": "std/net/tls/prf12.ts",
       "line": 213,
-      "reason": "The wipe clears the HMAC's input, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+      "reason": "The wipe clears the HMAC's input, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
     }
   ]
 }
