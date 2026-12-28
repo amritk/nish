@@ -10,6 +10,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -19,6 +27,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -45,6 +79,14 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4411,7 +4453,7 @@ function SiteTables.hold(this: SiteTables, f: FunctionFacts): void -> @SiteTable
   escaping: f
   calls: nish_panic_index
   pointer this: size=32 writesThrough=true captured=false
-  pointer f: size=520 writesThrough=true captured=true
+  pointer f: size=560 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -1:11 before: FunctionFacts | null (const)
   local +1:11 count: i32 (const)
@@ -4430,7 +4472,7 @@ function ArenaWalk.constructor(this: ArenaWalk, unit: AnalysisUnit, facts: Facts
   pointer unit: size=24 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true passedTo=reclaimsReturnedString#1
   pointer sig: size=344 writesThrough=true captured=true passedTo=reclaimsReturnedString#0
-  pointer f: size=520 writesThrough=true captured=true passedTo=SiteTables.hold#1
+  pointer f: size=560 writesThrough=true captured=true passedTo=SiteTables.hold#1
   pointer table: size=248 writesThrough=true captured=true
   pointer drops: size=88 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4869,7 +4911,7 @@ function findDrop(drops: CalleeDrops, sig: FunctionSig): DropOrigin | null -> @f
   callee +64:16 dropOf -> @dropOf
 function escapesIn(f: FunctionFacts, node: Node): boolean -> @escapesIn
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=520 writesThrough=false captured=false
+  pointer f: size=560 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 escaping: Node (const)
@@ -4879,7 +4921,7 @@ function freeCalls(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts, body
   calls: freeCalls freeIn nish_array_grow onEveryCall userCallee
   pointer unit: size=24 writesThrough=false captured=false passedTo=onEveryCall#0 freeIn#0 freeCalls#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=freeIn#1 freeCalls#1
-  pointer f: size=520 writesThrough=false captured=false passedTo=freeIn#2 freeCalls#2
+  pointer f: size=560 writesThrough=false captured=false passedTo=freeIn#2 freeCalls#2
   pointer body: size=40 writesThrough=false captured=false passedTo=onEveryCall#1 freeIn#3 freeCalls#3
   pointer node: size=40 writesThrough=true captured=true passedTo=userCallee#1 onEveryCall#2 freeIn#4
   pointer out: size=0 writesThrough=true captured=false passedTo=freeCalls#5
@@ -4983,7 +5025,7 @@ function freeIn(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts, body: N
   calls: ParentTable.parentOf boundedPasses childIndex endsAfter endsProgram isArenaUsing isLoopKind loopScopeOf
   pointer unit: size=24 writesThrough=false captured=false passedTo=boundedPasses#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=boundedPasses#1
-  pointer f: size=520 writesThrough=false captured=false passedTo=loopScopeOf#0
+  pointer f: size=560 writesThrough=false captured=false passedTo=loopScopeOf#0
   pointer body: size=40 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0

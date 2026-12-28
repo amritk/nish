@@ -68,6 +68,7 @@ export class NishExit extends Error {
 /** Make `next` the host every later call goes through. */
 export function installHost(next) {
   host = next;
+  args = undefined;
 }
 
 /** `console.log(x)`: `String(x)` (no `n` suffix for i64) plus a newline, written synchronously. */
@@ -115,9 +116,16 @@ export function exit(code) {
   host.exit(typeof code === "bigint" ? Number(code) : Math.trunc(code));
 }
 
-/** `process.argv`: index 0 is the program (the script here, the executable natively), then the arguments. */
+/** The one `process.argv` array, built on the first read. */
+let args;
+
+/**
+ * `process.argv`: index 0 is the program (the script here, the executable natively), then the arguments.
+ * Every read answers the same array, as natively, so what a program pushes to it is there on the next read.
+ */
 export function argv() {
-  return host.argv();
+  args ??= host.argv();
+  return args;
 }
 
 // ---- The host-bound builtins ----------------------------------------------------
