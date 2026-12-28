@@ -127,6 +127,8 @@ export interface GfxSettings {
   readonly minScale: number;
   /** The largest scale dynamic resolution draws at. */
   readonly maxScale: number;
+  /** The app's render divisor: the game draws at 1 / `divisor` of each side, 1 for every pixel. */
+  readonly divisor: number;
   /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
   readonly maxPixelRatio: number;
   /** The app's `windowSamples`: the samples a pass into the window draws with, any other count read as 1. */
