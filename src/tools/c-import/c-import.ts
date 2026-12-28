@@ -23,6 +23,10 @@
 // beside the module (`./companion.ts`), which clang compiles before either is
 // written.
 //
+// `--lang c++` reads a C++ header with the same runs of clang, and
+// `./cpp-import.ts` walks its declarations and writes a `.cpp` companion of
+// `extern "C"` wrappers for them (WP99 S19).
+//
 // The output uses only what the language already has (§2.1). What it cannot
 // say — a function pointer it returns, a variadic, a struct by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
@@ -70,6 +74,8 @@ import {
   needsMisuse,
   underscored,
 } from "./handles"
+import { cppPrefix, shimHead } from "./cpp"
+import { CppImporter } from "./cpp-import"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
 import { Ownership, ownershipMarks } from "./ownership"
 
@@ -91,7 +97,7 @@ const MACRO_PROTOTYPE: string = "nish_macro_"
 
 /** The usage line. */
 const USAGE: string =
-  "c-import <header> [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
+  "c-import <header> [--lang <c|c++>] [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
 
 // What a C type's innermost, unpointed-to part is.
 const BASE_VOID: i32 = 0
@@ -227,7 +233,7 @@ const isOutName = (name: string): boolean =>
   name === "OutF64"
 
 /** The names a `declare class` may not have: reserved words and Nish's own types. */
-const isClassReserved = (name: string): boolean =>
+export const isClassReserved = (name: string): boolean =>
   isNameReserved(name) ||
   isOutName(name) ||
   name === "any" ||
@@ -261,7 +267,7 @@ const isClassReserved = (name: string): boolean =>
   name === "CountedBy"
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
-const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
+export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
 
 /**
  * `path` as one shell word for the `Regenerate:` line: as it is when every
@@ -314,7 +320,7 @@ const sortReport = (report: string[], lines: i64[]): void => {
 }
 
 /** `s` without the spaces and tabs at either end. */
-const trimSpaces = (s: string): string => {
+export const trimSpaces = (s: string): string => {
   let start = 0
   let end = s.length
   while (start < end && (s.charCodeAt(start) === 32 || s.charCodeAt(start) === 9)) {
@@ -400,7 +406,7 @@ const isIdentByte = (c: i32): boolean =>
   (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95
 
 /** An emitted word that is an ASCII C identifier. */
-const AS_IDENT: i32 = 1
+export const AS_IDENT: i32 = 1
 /** An emitted word that is a decimal integer. */
 const AS_INTEGER: i32 = 2
 /** An emitted word that is a string literal of printable ASCII. */
@@ -474,7 +480,7 @@ const emittable = (s: string, as: i32): boolean => {
 }
 
 /** Whether `s` is an ASCII C identifier, the only name the module copies. */
-const isIdent = (s: string): boolean => emittable(s, AS_IDENT)
+export const isIdent = (s: string): boolean => emittable(s, AS_IDENT)
 
 /** A type spelling as words, with each `*` a word of its own. */
 const typeWords = (spelling: string): string[] => {
@@ -589,7 +595,7 @@ const unsafePath = (path: string): boolean => {
 }
 
 /** The text of `bytes`. */
-const clangText = (bytes: u8[]): string => String.fromBytes(bytes, 0, bytes.length)
+export const clangText = (bytes: u8[]): string => String.fromBytes(bytes, 0, bytes.length)
 
 /** One run of clang: its status and what it wrote. */
 class ClangRun {
@@ -609,8 +615,15 @@ const importCompiler = (): string => {
   return cc === null || cc.length === 0 ? "clang" : cc
 }
 
-/** `--max-ast-bytes` when it is not given: 16 MiB. */
+/** `--max-ast-bytes` for a C header when it is not given: 16 MiB. */
 const AST_BYTES_DEFAULT: i64 = 16777216
+
+/**
+ * `--max-ast-bytes` for a C++ header when it is not given: 64 MiB. One there
+ * holds all of `std` in a few namespace blocks: with clang 18, one block of
+ * `<functional>` is 19 MB, which a header that binds one function includes.
+ */
+const AST_BYTES_CXX: i64 = 67108864
 
 /** The most `--max-ast-bytes` takes, 1 GiB: a declaration's offsets are `i32`. */
 const AST_BYTES_MAX: i64 = 1073741824
@@ -1032,7 +1045,7 @@ class CRecord {
 }
 
 /** An enum: its underlying type's spelling and its enumerators. */
-class CEnum {
+export class CEnum {
   name: string = ""
   underlying: string = ""
   inHeader: boolean = false
@@ -1141,7 +1154,7 @@ const ownQualifiers = (spelling: string): string => {
  * header's text and with it a comment's end or a byte the comment cannot
  * carry is never copied.
  */
-const reportLine = (name: string, why: string): string => {
+export const reportLine = (name: string, why: string): string => {
   const shown =
     name.length > 0 && emittable(name, AS_COMMENT) ? name : "a declaration whose name is not printable ASCII"
   const line = `${shown}: ${why}`
@@ -1216,8 +1229,7 @@ class FnOverride {
 }
 
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
-class CImportArgs {
-  status: i32 = -1
+export class CImportArgs {
   header: string = ""
   overrides: string = ""
   target: string = "host"
@@ -1233,20 +1245,22 @@ class CImportArgs {
   maxAstBytes: i64 = 0
   /** The flags above as the `Regenerate:` line repeats them, each with a space before it. */
   repeated: string = ""
+  status: i32 = -1
+  /** Whether `--lang c++` was given: the header is C++, and the module calls it through a shim. */
+  cxx: boolean = false
 
   constructor() {
-    this.maxAstBytes = AST_BYTES_DEFAULT
     this.includeDirs = []
     this.defines = []
     this.bindPaths = []
   }
 }
 
-/** Whether `s` is a C standard's name as clang takes it (`c11`, `gnu17`, `iso9899:2011`). */
+/** Whether `s` is a standard's name as clang takes it (`c11`, `gnu17`, `iso9899:2011`, `c++20`). */
 const isStdName = (s: string): boolean => {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i)
-    if (!((c >= 48 && c <= 58) || (c >= 97 && c <= 122))) {
+    if (!((c >= 48 && c <= 58) || (c >= 97 && c <= 122) || c === 43)) {
       return false
     }
   }
@@ -1297,9 +1311,14 @@ const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
     args.defines.push(value)
   } else if (arg === "--std") {
     if (!isStdName(value)) {
-      return `--std ${value} is not the name of a C standard`
+      return `--std ${value} is not the name of a C or C++ standard`
     }
     args.std = value
+  } else if (arg === "--lang") {
+    if (value !== "c" && value !== "c++") {
+      return `--lang ${value} is not c or c++`
+    }
+    args.cxx = value === "c++"
   } else {
     const limit = byteLimit(value)
     if (limit < 0) {
@@ -1319,6 +1338,7 @@ const takesValue = (arg: string): boolean =>
   arg === "-I" ||
   arg === "-D" ||
   arg === "--std" ||
+  arg === "--lang" ||
   arg === "--include" ||
   arg === "--max-ast-bytes"
 
@@ -1345,20 +1365,23 @@ const parseArgs = (argv: string[]): CImportArgs => {
     const value = i + 1 < argv.length ? argv[i + 1] : ""
     if (arg === "--help" || arg === "-h") {
       console.log(`usage: ${CLI} ${USAGE}`)
-      console.log("  writes a Nish module of declare functions, classes and consts from a C header,")
+      console.log("  writes a Nish module of declare functions, classes and consts from a C or C++ header,")
       console.log("  with the functions it cannot bind listed at its end")
+      console.log(
+        "  --lang <c|c++>      the header's language (default: c); c++ also writes a .cpp shim beside the module"
+      )
       console.log(
         "  --overrides <file>  the JSON that names what the header cannot say (buffers, nullability)"
       )
       console.log("  --target <triple>   the target whose ABI the module is for (default: host)")
       console.log("  -I <dir>            a directory clang looks for included headers in; may repeat")
       console.log("  -D <name[=value]>   a macro clang defines before it reads the header; may repeat")
-      console.log("  --std <standard>    the C standard clang reads the header as (c11, gnu17)")
+      console.log("  --std <standard>    the standard clang reads the header as (c11, gnu17, c++20)")
       console.log(
         "  --include <path>    also bind what included headers at or under this path declare; may repeat"
       )
       console.log(
-        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216)"
+        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216, or 67108864 with --lang c++)"
       )
       console.log("  -o <file>           the module to write; it may not be the header itself")
       args.status = 0
@@ -1388,6 +1411,9 @@ const parseArgs = (argv: string[]): CImportArgs => {
   if (args.out.length === 0) {
     return usageError(args, "no output file given (-o)")
   }
+  if (args.cxx && args.overrides.length > 0) {
+    return usageError(args, "--overrides names what a C header cannot say, and does not apply to --lang c++")
+  }
   return args
 }
 
@@ -1401,7 +1427,7 @@ const timesCounted = (counters: readonly i32[], at: i32): i32 => {
 }
 
 /** The whole import: clang's answers, the tables built from them, and the module. */
-class Importer {
+export class Importer {
   doc: CJson
   triple: string
   headerAbs: string
@@ -1418,8 +1444,6 @@ class Importer {
   files: BoundFile[]
   /** Per file name clang wrote, its index in `files`, or -1 for one that is not bound. */
   fileIds: StringMap
-  /** The bound file the declaration being read is in, or -1. */
-  file: i32 = -1
   /** The `-I` directories every clang run searches, as real paths. */
   includeDirs: string[]
   /** The `-D` macros every clang run defines. */
@@ -1458,9 +1482,13 @@ class Importer {
   fnNames: StringSet
   /** The enumerators whose value depends on the sign of a plain `char`, for a constant spelled with one. */
   charConsts: StringSet
+  /** The bound file the declaration being read is in, or -1. */
+  file: i32 = -1
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
+  /** The header is C++ (`--lang c++`), and so is every file clang reads. */
+  cxx: boolean = false
   /**
    * Whether the function being declared names a class with fields, whose
    * layout stays in this module (NL2756), so the function is not exported.
@@ -1570,7 +1598,8 @@ class Importer {
    * comment, so it only raises this.
    */
   textCap(): i64 {
-    return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
+    const least = this.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    return this.maxAstBytes > least ? this.maxAstBytes : least
   }
 
   /** Records that clang wrote more than `limit` bytes; `note` says where a limit nobody gave comes from. */
@@ -1611,7 +1640,7 @@ class Importer {
   /** Ends `argv` with `source`, read as C whatever its name ends in. */
   addSource(argv: string[], source: string): void {
     argv.push("-x")
-    argv.push("c")
+    argv.push(this.cxx ? "c++" : "c")
     argv.push("--")
     argv.push(source)
   }
@@ -1640,7 +1669,10 @@ class Importer {
     }
     this.defines = args.defines
     this.std = args.std
-    this.maxAstBytes = args.maxAstBytes
+    // Which default it is waits for `--lang`, which may come after the flag.
+    const byLanguage = args.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    this.maxAstBytes = args.maxAstBytes > 0 ? args.maxAstBytes : byLanguage
+    this.cxx = args.cxx
     return ""
   }
 
@@ -5400,12 +5432,23 @@ class Importer {
     out.add(classes.toText())
   }
 
-  /** The whole generated module. */
-  emit(args: CImportArgs): string {
+  /** The lines every generated module opens with: what it is from, and for which target. */
+  headText(args: CImportArgs): string {
     const head = new StringBuilder()
-    const out = new StringBuilder()
-    // Whether anything the module binds took a plain `char` for this target's.
-    let plainChar = false
+    head.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
+    head.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
+    head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
+    return head.toText()
+  }
+
+  /** The comment line that names the C or C++ file the module calls. */
+  companionText(args: CImportArgs): string {
+    const companion = this.word(basename(companionPath(args.out, args.cxx)), AS_COMMENT)
+    return `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
+  }
+
+  /** The command that writes the module again, as a comment line. */
+  regenerateText(args: CImportArgs): string {
     const regenerate = new StringBuilder()
     regenerate.add(`${CLI} c-import ${shellWord(args.header)}`)
     if (args.overrides.length > 0) {
@@ -5413,9 +5456,104 @@ class Importer {
     }
     regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
-    head.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
-    head.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
-    head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
+    return `// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`
+  }
+
+  /**
+   * Adds a constant to `consts` for each enumerator and macro that has one and
+   * whose name is free in `names`, and the others to `report`. Gives whether
+   * any took a plain `char` for this target's.
+   */
+  emitConsts(
+    names: StringMap,
+    owners: string[],
+    consts: StringBuilder,
+    report: string[],
+    reportLines: i64[]
+  ): boolean {
+    let plainChar = false
+    for (const e of this.enums) {
+      this.sawPlainChar = false
+      const type = e.inHeader ? this.enumConstType(e) : ""
+      const charTyped = this.sawPlainChar
+      for (
+        let j = 0;
+        e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
+        j++
+      ) {
+        const name = e.constNames[j]
+        let why = j < e.constWhys.length ? e.constWhys[j] : ""
+        if (why.length === 0 && !isIdent(name)) {
+          why = "its name is not an ASCII identifier"
+        }
+        if (why.length === 0) {
+          why =
+            type.length > 0
+              ? this.claimName(name, names, owners, "an earlier constant")
+              : `an enumerator of ${this.enumScalar(e).reason.length > 0 ? this.enumScalar(e).reason : "a type that has no Nish scalar"}`
+        }
+        if (why.length > 0) {
+          report.push(reportLine(name, why))
+          reportLines.push(e.constLines[j])
+        } else {
+          plainChar = plainChar || charTyped || this.charConsts.has(name)
+          consts.add(
+            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
+          )
+        }
+      }
+    }
+    for (const m of this.macros) {
+      if (m.typed) {
+        continue
+      }
+      if (m.why.length > 0 && m.body === m.name && names.get(m.name, -1) >= 0) {
+        // `#define opterr opterr` beside `extern int opterr;` tells `#ifdef`
+        // that the name is there; the module binds it.
+        continue
+      }
+      const why = m.why.length > 0 ? m.why : this.claimName(m.name, names, owners, "an earlier constant")
+      if (why.length > 0) {
+        report.push(reportLine(m.name, why))
+        reportLines.push(m.line)
+      } else if (m.type === "string") {
+        consts.add(
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
+        )
+      } else {
+        plainChar = plainChar || m.plainChar
+        consts.add(
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
+        )
+      }
+    }
+    return plainChar
+  }
+
+  /** The module's closing comment, which names in header order what it does not bind, or nothing. */
+  reportText(report: string[], reportLines: i64[]): string {
+    const out = new StringBuilder()
+    sortReport(report, reportLines)
+    if (report.length > 0) {
+      out.add("\n/* Not bound:\n")
+      for (const el of report) {
+        const line = this.word(el, AS_COMMENT)
+        out.add(" *   ")
+        out.add(line)
+        out.add("\n")
+      }
+      out.add(" */\n")
+    }
+    return out.toText()
+  }
+
+  /** The whole generated module. */
+  emit(args: CImportArgs): string {
+    const head = new StringBuilder()
+    const out = new StringBuilder()
+    // Whether anything the module binds took a plain `char` for this target's.
+    let plainChar = false
+    head.add(this.headText(args))
 
     // The report lists what is not bound in header order: each entry carries
     // its declaration's line, and functions from other headers go last.
@@ -5470,12 +5608,9 @@ class Importer {
       }
     }
     if (!this.wrappers.isEmpty()) {
-      const companion = this.word(basename(companionPath(args.out)), AS_COMMENT)
-      out.add(
-        `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
-      )
+      out.add(this.companionText(args))
     }
-    out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
+    out.add(this.regenerateText(args))
 
     this.emitHandles(out, names, owners)
 
@@ -5556,62 +5691,7 @@ class Importer {
     }
 
     const consts = new StringBuilder()
-    for (const e of this.enums) {
-      this.sawPlainChar = false
-      const type = e.inHeader ? this.enumConstType(e) : ""
-      const charTyped = this.sawPlainChar
-      for (
-        let j = 0;
-        e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
-        j++
-      ) {
-        const name = e.constNames[j]
-        let why = j < e.constWhys.length ? e.constWhys[j] : ""
-        if (why.length === 0 && !isIdent(name)) {
-          why = "its name is not an ASCII identifier"
-        }
-        if (why.length === 0) {
-          why =
-            type.length > 0
-              ? this.claimName(name, names, owners, "an earlier constant")
-              : `an enumerator of ${this.enumScalar(e).reason.length > 0 ? this.enumScalar(e).reason : "a type that has no Nish scalar"}`
-        }
-        if (why.length > 0) {
-          report.push(reportLine(name, why))
-          reportLines.push(e.constLines[j])
-        } else {
-          plainChar = plainChar || charTyped || this.charConsts.has(name)
-          consts.add(
-            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
-          )
-        }
-      }
-    }
-    for (const m of this.macros) {
-      if (m.typed) {
-        continue
-      }
-      if (m.why.length > 0 && m.body === m.name && names.get(m.name, -1) >= 0) {
-        // `#define opterr opterr` beside `extern int opterr;` tells `#ifdef`
-        // that the name is there; the module binds it.
-        continue
-      }
-      const why = m.why.length > 0 ? m.why : this.claimName(m.name, names, owners, "an earlier constant")
-      if (why.length > 0) {
-        report.push(reportLine(m.name, why))
-        reportLines.push(m.line)
-      } else if (m.type === "string") {
-        consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
-        )
-      } else {
-        plainChar = plainChar || m.plainChar
-        consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
-        )
-      }
-    }
-    sortReport(report, reportLines)
+    plainChar = this.emitConsts(names, owners, consts, report, reportLines) || plainChar
     if (!consts.isEmpty()) {
       out.add(consts.toText())
       out.add("\n")
@@ -5621,16 +5701,7 @@ class Importer {
       out.add("\n")
     }
     out.add(functions.toText())
-    if (report.length > 0) {
-      out.add("\n/* Not bound:\n")
-      for (const el of report) {
-        const line = this.word(el, AS_COMMENT)
-        out.add(" *   ")
-        out.add(line)
-        out.add("\n")
-      }
-      out.add(" */\n")
-    }
+    out.add(this.reportText(report, reportLines))
     if (plainChar) {
       head.add(`${CHAR_SIGN_LINE}${charSignOf(this.triple)}\n`)
     }
@@ -5645,7 +5716,7 @@ class Importer {
  * by an absolute path, so a package can hold both.
  */
 const writeCompanion = (args: CImportArgs, importer: Importer): string => {
-  const path = companionPath(args.out)
+  const path = companionPath(args.out, args.cxx)
   const there = readFileSync(path)
   if (there.isErr() ? realPath(path) !== null : !there.value.startsWith(COMPANION_MARKER)) {
     return `${path} is not a companion c-import wrote, and the module needs one there`
@@ -5654,7 +5725,10 @@ const writeCompanion = (args: CImportArgs, importer: Importer): string => {
   const header =
     dir === null || args.header.startsWith("/") ? importer.headerAbs : relativePath(dir, importer.headerAbs)
   const banner = `${COMPANION_MARKER} from ${args.header}. Do not edit; regenerate it with ${basename(args.out)}. */\n`
-  writeTextFile(path, `${banner}${companionHead(header, importer.defines)}${importer.wrappers.toText()}`)
+  writeTextFile(
+    path,
+    `${banner}${args.cxx ? shimHead(header, importer.defines, cppPrefix(importer.headerAbs)) : companionHead(header, importer.defines)}${importer.wrappers.toText()}`
+  )
   return ""
 }
 
@@ -5724,7 +5798,12 @@ export const cImport = (argv: string[]): i32 => {
     return 1
   }
   importer.scratch = scratch
-  importer.readHeader()
+  const cpp = new CppImporter(importer)
+  if (args.cxx) {
+    cpp.readHeader()
+  } else {
+    importer.readHeader()
+  }
   if (importer.failure.length === 0) {
     importer.readMacros()
   }
@@ -5732,7 +5811,9 @@ export const cImport = (argv: string[]): i32 => {
     importer.probeMacros()
   }
   if (importer.failure.length === 0) {
-    if (args.overrides.length > 0) {
+    if (args.cxx) {
+      cpp.bind()
+    } else if (args.overrides.length > 0) {
       importer.readOverrides(args.overrides, basename(args.header))
     } else {
       importer.decideWrappers()
@@ -5743,7 +5824,7 @@ export const cImport = (argv: string[]): i32 => {
     console.error(`c-import: ${importer.failure}`)
     return importer.failureStatus
   }
-  const text = importer.emit(args)
+  const text = args.cxx ? cpp.emit(args) : importer.emit(args)
   if (importer.refusedEmit) {
     console.error("c-import: a name or value the module would hold is not plain ASCII; nothing written")
     return 1
@@ -5759,7 +5840,7 @@ export const cImport = (argv: string[]): i32 => {
   if (importer.wrappers.isEmpty()) {
     // A package can still list the companion of an earlier import, so it is
     // named and not removed.
-    const old = companionPath(args.out)
+    const old = companionPath(args.out, args.cxx)
     if (readFileSync(old).unwrapOr("").startsWith(COMPANION_MARKER)) {
       console.error(
         `c-import: note: the module needs no companion now, and ${old} is left from an earlier import`

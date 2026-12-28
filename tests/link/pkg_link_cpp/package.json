@@ -1,0 +1,7 @@
+{
+  "name": "pkg-link-cpp",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/half.cpp", "c/greet.cc", "c/plain.c"], "defines": ["SCALE=3"] }
+  }
+}

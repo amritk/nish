@@ -6101,6 +6101,23 @@ function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (constant) => ... -> @keepsState$arrow0
+function some<string, (suffix) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.manifestLinkEndsIn$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkEndsIn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (suffix) => ... -> @manifestLinkEndsIn$arrow0
+function map<string, string, (suffix) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.30.manifestLinkFileProblem$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkFileProblem$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (suffix) => ... -> @manifestLinkFileProblem$arrow0
 module std/json-format.ts [package nish]
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 const JSON_FORMAT_VALID: i32 = 1 [exported]
