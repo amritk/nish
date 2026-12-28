@@ -20,6 +20,7 @@ import {
   spawnNish,
   picks,
 } from "./harness.js"
+import { checkNames as liveChecks } from "../playground/check.mjs"
 import { phoneChecks } from "../playground/phone-test.mjs"
 
 export const breakWebSections = () => {
@@ -1180,6 +1181,17 @@ export const playgroundSections = async () => {
         timeout: 300000,
       })
       reportDriver("the phone test: ", phone, phoneChecks)
+
+      // Errors without pressing Run: what the check worker answers and downloads,
+      // and when the page asks it (tests/playground/check.mjs).
+      const live = spawnSync("node", [path.join(root, "tests/playground/check.mjs"), builder, dist, bundle], {
+        cwd: root,
+        encoding: "utf8",
+        env,
+        maxBuffer: 64 << 20,
+        timeout: 300000,
+      })
+      reportDriver("the live check: ", live, liveChecks)
 
       // The share link's caps, read in Node from the page's own module: a hash
       // past its length cap, a small link that inflates past the source cap,

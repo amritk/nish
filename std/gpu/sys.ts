@@ -133,6 +133,8 @@ export const NISHGFX_EVENT_PAD_AXIS: i32 = 14
 export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
 /** The window moved to another display, whose refresh rate may differ. */
 export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
+/** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
+export const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 25
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
 /** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height, age. */
@@ -306,6 +308,25 @@ export declare function nishgfx_events_wait(window: NishGfxWindow, timeout_ms: i
  * @returns 0, or -1 when SDL refuses it or the window is null
  */
 export declare function nishgfx_window_set_fullscreen(window: NishGfxWindow, on: i32): i32
+/**
+ * Hold the machine's screen saver off until the video system closes with the
+ * last window.
+ *
+ * @param window the window the screen stays on for
+ * @returns 0, or -1 when SDL refuses it or the window is null
+ */
+export declare function nishgfx_window_keep_awake(window: NishGfxWindow): i32
+/**
+ * How much of each edge of the window a notch, rounded corners or system bars
+ * cover, in device pixels.
+ *
+ * @param window the window
+ * @param out where the left, top, right and bottom edge are written
+ * @param n the words `out` holds, 4 or more
+ * @returns 0, or -1 with `out` as it was when SDL does not say, an argument is
+ * null or `n` is too small
+ */
+export declare function nishgfx_window_safe_area(window: NishGfxWindow, out: i32[], n: u64): i32
 /**
  * The refresh rate of the display the window is on.
  *

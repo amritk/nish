@@ -10,6 +10,7 @@
 //   page.js            page/main.mjs bundled with CodeMirror and xterm.js
 //   build-worker.js    worker/build.mjs bundled: compiles and links on Run
 //   run-worker.js      worker/run.mjs bundled: runs one linked program
+//   check-worker.js    worker/check.mjs bundled: checks a program as it is typed
 //   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run;
 //                      one over FILE_LIMIT is <name>.gz, which that worker inflates
 //   phone-test/**      the phone test page (phone-test/README.md): main.ts compiled
@@ -433,8 +434,8 @@ const phoneTest = (out) => {
 
 /**
  * The page: its HTML and CSS, the bundles, YoWASP's files, the licences, and
- * what the host reads. The build worker's cache name is `assetVersion` of the files already
- * in `out`, and it is told which of YoWASP's files are shipped gzipped.
+ * what the host reads. The build and check workers' cache name is `assetVersion` of the files already
+ * in `out`, and the build worker is told which of YoWASP's files are shipped gzipped.
  */
 const page = (out) => {
   const esbuild = load("esbuild")
@@ -460,6 +461,7 @@ const page = (out) => {
     ["page/main.mjs", "page.js"],
     ["worker/build.mjs", "build-worker.js"],
     ["worker/run.mjs", "run-worker.js"],
+    ["worker/check.mjs", "check-worker.js"],
   ]) {
     const { metafile } = esbuild.buildSync({
       entryPoints: [join(here, entry)],
