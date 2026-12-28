@@ -979,7 +979,8 @@ class EscapeAnalysis {
    * `escapes` follows it into `x` the way `flow` already follows
    * `const x = <expr>`. A store through anything else (`o.f = v`, `a[i] = v`)
    * or into a parameter is not a local of this frame and keeps the
-   * conservative answer.
+   * conservative answer. So does an assignment whose own value is handed on:
+   * `o.f = x = v` stores `v` where following `x` would not find it.
    */
   assignedLocal(expr: Node): Local | null {
     let node = expr
@@ -1006,7 +1007,8 @@ class EscapeAnalysis {
         parent.kind !== NodeKind.Binary ||
         parent.children[1] !== node ||
         !isAssignmentOperator(parent.text) ||
-        parent.children[0].kind !== NodeKind.Ident
+        parent.children[0].kind !== NodeKind.Ident ||
+        !this.endsHere(parent)
       ) {
         return null
       }
@@ -1016,6 +1018,28 @@ class EscapeAnalysis {
       }
       return target
     }
+  }
+
+  /**
+   * Whether nothing past the expression around it holds the value of the
+   * assignment `node`: it is dropped, compared, or read for a field that is no
+   * pointer.
+   */
+  endsHere(node: Node): boolean {
+    if (classifyUse(this.unit, this.table, node).kind === USE_NONE) {
+      return true
+    }
+    let at = node
+    let parent = this.unit.parents.parentOf(at)
+    while (parent !== null && parent.kind === NodeKind.Paren) {
+      at = parent
+      parent = this.unit.parents.parentOf(at)
+    }
+    if (parent === null || parent.kind !== NodeKind.Member) {
+      return false
+    }
+    const type = this.unit.program.nodeTypes[parent.id]
+    return type >= 0 && !this.isPointerResult(type)
   }
 
   useOutcome(expr: Node, visiting: Local[]): Outcome {
@@ -2002,6 +2026,10 @@ class EscapeAnalysis {
    *
    * `visiting` holds the locals being asked about: `a = b; b = a` comes back
    * to one, and the way back brings no array the rest of the walk has not seen.
+   *
+   * The checker refuses an arrow that assigns a captured `let`. Should it
+   * accept one, `refsOf` might miss the assignment, so a captured `let` is
+   * taken for the caller's.
    */
   ownsArray(v: Local, visiting: Local[]): boolean {
     if (v.storage !== STORAGE_LOCAL) {
@@ -2057,28 +2085,36 @@ class EscapeAnalysis {
   /**
    * Whether the array `call` answers is this function's: one `callee`
    * allocated, or one of its arguments that is this function's already. An
-   * answer it does not vouch for (`returnsForeign`) is judged by the older
-   * memory the callee can reach. A root (`Options.holdsRoots`), a capture and
-   * `process.argv` are reached without being handed over. Of what it is
+   * answer that may be older than the call (`answersOlder`) is judged by the
+   * older memory the callee can reach. A root (`Options.holdsRoots`), a capture
+   * and `process.argv` are reached without being handed over. Of what it is
    * handed, a helper may answer its argument, or a field of it, or store the
    * array it answers there, which a parameter that does not outlive the call
    * does not rule out.
+   *
+   * An `import function` answers no array the checker accepts, so
+   * `callee.foreign()` only makes sure that one which did would be kept.
    */
   answersOwn(call: Node, callee: FunctionSig, visiting: Local[]): boolean {
     const g = this.facts.get(callee.name)
-    if (g === null || callee.foreign()) {
+    // `m.get(k)` is recorded as a call of `probe`, whose number says nothing of
+    // the array the map holds.
+    if (g === null || callee.foreign() || !this.table.isArray(this.table.stripNull(callee.returnType))) {
       return false
     }
-    if (!g.returnsForeign) {
+    // A callee that also keeps such an array, in a field or a root, is not ruled
+    // out here: it leaks what it allocates, and the round after this one gives
+    // no scope to a caller of a function that does.
+    if (!g.answersOlder) {
       return true
     }
     if (this.opts.holdsRoots || g.handsArgv || !capturesNoMemory(this.table, callee)) {
       return false
     }
     let at = 0
-    // `sort` is an array's method and a call of a plain function, which takes
-    // the array it answers first.
-    if (callee.owner !== null || arrayMethodName(this.unit.program, this.table, call) !== "") {
+    // An array's method that is written in Nish, as `sort` is, was checked as a
+    // call of a plain function whose first argument is the array.
+    if (callee.owner !== null) {
       const receiver = methodReceiver(call)
       if (receiver === null || !this.handsNothingOlder(receiver, g, at, visiting)) {
         return false

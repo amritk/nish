@@ -28,6 +28,14 @@ function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[],
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -4652,82 +4660,83 @@ struct FunctionFacts (class) size=544 align=8 exported
   field paramStores: ParamStore[] index=21 offset=88
   field keepsUnknown: boolean index=22 offset=96
   field returnsForeign: boolean index=23 offset=97
-  field freshCalls: string[] index=24 offset=104
-  field freshCallFacts: FunctionFacts | null[] index=25 offset=112
-  field freshCtors: string[] index=26 offset=120
-  field freshCtorFacts: FunctionFacts | null[] index=27 offset=128
-  field wholeCallees: StringSet index=28 offset=136
-  field routed: boolean index=29 offset=144
-  field privateArrays: PrivateArray[] index=30 offset=152
-  field writeSite: Node | null index=31 offset=160
-  field writeVia: string index=32 offset=168
-  field writeCallsClosure: boolean index=33 offset=176
-  field worldVia: string index=34 offset=184
-  field effect: i32 index=35 offset=192
-  field willReturn: boolean index=36 offset=196
-  field callsNoReturn: boolean index=37 offset=197
-  field escaping: StringSet index=38 offset=200
-  field keptOutright: StringSet index=39 offset=208
-  field passedOn: string[] index=40 offset=216
-  field callees: StringSet index=41 offset=224
-  field paramNames: string[] index=42 offset=232
-  field pointerParams: PointerParamFacts[] index=43 offset=240
-  field freshThis: boolean index=44 offset=248
-  field returnDeref: i32 index=45 offset=252
-  field returnAlign: i32 index=46 offset=256
-  field stackSites: boolean[] index=47 offset=264
-  field stackLocals: Local[] index=48 offset=272
-  field stackParams: StringSet index=49 offset=280
-  field arenaScope: boolean index=50 offset=288
-  field allocates: boolean index=51 offset=289
-  field directArena: boolean index=52 offset=290
-  field allocLeaks: boolean index=53 offset=291
-  field leaksItself: boolean index=54 offset=292
-  field allocEscapes: boolean index=55 offset=293
-  field returnsAllocation: boolean index=56 offset=294
-  field returnsFreshElements: boolean index=57 offset=295
-  field returnsFreshPayload: boolean index=58 offset=296
-  field fillsParam: i32 index=59 offset=300
-  field readsArenaState: boolean index=60 offset=304
-  field opensArena: boolean index=61 offset=305
-  field usesRegion: boolean index=62 offset=306
-  field makesBuilders: boolean index=63 offset=307
-  field builderScope: boolean index=64 offset=308
-  field feedsTasks: boolean index=65 offset=309
-  field handsArgv: boolean index=66 offset=310
-  field argvCallees: string[] index=67 offset=312
-  field argvIndices: i32[] index=68 offset=320
-  field argvFacts: FunctionFacts | null[] index=69 offset=328
-  field callSites: CallSite[] index=70 offset=336
-  field escapingNodes: Node[] index=71 offset=344
-  field carriedStores: Node[] index=72 offset=352
-  field carriers: Local[] index=73 offset=360
-  field arenaNodes: Node[] index=74 offset=368
-  field arenaFlows: i32[] index=75 offset=376
-  field loopScopes: LoopScope[] index=76 offset=384
-  field contained: boolean index=77 offset=392
-  field escapeSite: Node | null index=78 offset=400
-  field returnsScalar: boolean index=79 offset=408
-  field sourceName: string index=80 offset=416
-  field allocatesItself: boolean index=81 offset=424
-  field managesArena: boolean index=82 offset=425
-  field netAllocates: boolean index=83 offset=426
-  field hoistedHeaders: HoistedHeader[] index=84 offset=432
-  field hoistedScopeStarts: i32[] index=85 offset=440
-  field panicSites: PanicSite[] index=86 offset=448
-  field contractBreaks: ContractBreak[] index=87 offset=456
-  field cycleOrder: i32 index=88 offset=464
-  field cycleLow: i32 index=89 offset=468
-  field onCycleStack: boolean index=90 offset=472
-  field callerProven: boolean index=91 offset=473
-  field forwardGuard: string index=92 offset=480
-  field caps: i32 index=93 offset=488
-  field capVia: string[] index=94 offset=496
-  field capSite: Node | null[] index=95 offset=504
-  field capDist: i32[] index=96 offset=512
-  field capCallees: string[] index=97 offset=520
-  field capSites: Node[] index=98 offset=528
-  field ringListen: boolean index=99 offset=536
+  field answersOlder: boolean index=24 offset=98
+  field freshCalls: string[] index=25 offset=104
+  field freshCallFacts: FunctionFacts | null[] index=26 offset=112
+  field freshCtors: string[] index=27 offset=120
+  field freshCtorFacts: FunctionFacts | null[] index=28 offset=128
+  field wholeCallees: StringSet index=29 offset=136
+  field routed: boolean index=30 offset=144
+  field privateArrays: PrivateArray[] index=31 offset=152
+  field writeSite: Node | null index=32 offset=160
+  field writeVia: string index=33 offset=168
+  field writeCallsClosure: boolean index=34 offset=176
+  field worldVia: string index=35 offset=184
+  field effect: i32 index=36 offset=192
+  field willReturn: boolean index=37 offset=196
+  field callsNoReturn: boolean index=38 offset=197
+  field escaping: StringSet index=39 offset=200
+  field keptOutright: StringSet index=40 offset=208
+  field passedOn: string[] index=41 offset=216
+  field callees: StringSet index=42 offset=224
+  field paramNames: string[] index=43 offset=232
+  field pointerParams: PointerParamFacts[] index=44 offset=240
+  field freshThis: boolean index=45 offset=248
+  field returnDeref: i32 index=46 offset=252
+  field returnAlign: i32 index=47 offset=256
+  field stackSites: boolean[] index=48 offset=264
+  field stackLocals: Local[] index=49 offset=272
+  field stackParams: StringSet index=50 offset=280
+  field arenaScope: boolean index=51 offset=288
+  field allocates: boolean index=52 offset=289
+  field directArena: boolean index=53 offset=290
+  field allocLeaks: boolean index=54 offset=291
+  field leaksItself: boolean index=55 offset=292
+  field allocEscapes: boolean index=56 offset=293
+  field returnsAllocation: boolean index=57 offset=294
+  field returnsFreshElements: boolean index=58 offset=295
+  field returnsFreshPayload: boolean index=59 offset=296
+  field fillsParam: i32 index=60 offset=300
+  field readsArenaState: boolean index=61 offset=304
+  field opensArena: boolean index=62 offset=305
+  field usesRegion: boolean index=63 offset=306
+  field makesBuilders: boolean index=64 offset=307
+  field builderScope: boolean index=65 offset=308
+  field feedsTasks: boolean index=66 offset=309
+  field handsArgv: boolean index=67 offset=310
+  field argvCallees: string[] index=68 offset=312
+  field argvIndices: i32[] index=69 offset=320
+  field argvFacts: FunctionFacts | null[] index=70 offset=328
+  field callSites: CallSite[] index=71 offset=336
+  field escapingNodes: Node[] index=72 offset=344
+  field carriedStores: Node[] index=73 offset=352
+  field carriers: Local[] index=74 offset=360
+  field arenaNodes: Node[] index=75 offset=368
+  field arenaFlows: i32[] index=76 offset=376
+  field loopScopes: LoopScope[] index=77 offset=384
+  field contained: boolean index=78 offset=392
+  field escapeSite: Node | null index=79 offset=400
+  field returnsScalar: boolean index=80 offset=408
+  field sourceName: string index=81 offset=416
+  field allocatesItself: boolean index=82 offset=424
+  field managesArena: boolean index=83 offset=425
+  field netAllocates: boolean index=84 offset=426
+  field hoistedHeaders: HoistedHeader[] index=85 offset=432
+  field hoistedScopeStarts: i32[] index=86 offset=440
+  field panicSites: PanicSite[] index=87 offset=448
+  field contractBreaks: ContractBreak[] index=88 offset=456
+  field cycleOrder: i32 index=89 offset=464
+  field cycleLow: i32 index=90 offset=468
+  field onCycleStack: boolean index=91 offset=472
+  field callerProven: boolean index=92 offset=473
+  field forwardGuard: string index=93 offset=480
+  field caps: i32 index=94 offset=488
+  field capVia: string[] index=95 offset=496
+  field capSite: Node | null[] index=96 offset=504
+  field capDist: i32[] index=97 offset=512
+  field capCallees: string[] index=98 offset=520
+  field capSites: Node[] index=99 offset=528
+  field ringListen: boolean index=100 offset=536
   constructor -> @FunctionFacts.constructor
   method offerCapability -> @FunctionFacts.offerCapability
   method pointerParam -> @FunctionFacts.pointerParam
@@ -4764,8 +4773,9 @@ struct FactCollector (class) size=96 align=8
   field siteOrder: i32 index=8 offset=64
   field declsGathered: boolean index=9 offset=68
   field arrows: i32 index=10 offset=72
-  field answers: AnswerNode[] index=11 offset=80
-  field holders: StringMap index=12 offset=88
+  field answersLet: boolean index=11 offset=76
+  field answers: AnswerNode[] index=12 offset=80
+  field holders: StringMap index=13 offset=88
   constructor -> @FactCollector.constructor
   method declarationOf -> @FactCollector.declarationOf
   method paramRef -> @FactCollector.paramRef
@@ -4810,6 +4820,7 @@ struct FactCollector (class) size=96 align=8
   method freshCallee -> @FactCollector.freshCallee
   method noteReturnsFresh -> @FactCollector.noteReturnsFresh
   method isFreshAnswer -> @FactCollector.isFreshAnswer
+  method isFreshLet -> @FactCollector.isFreshLet
   method areFreshAnswers -> @FactCollector.areFreshAnswers
   method noteImplicitInit -> @FactCollector.noteImplicitInit
   method noteSlotStore -> @FactCollector.noteSlotStore
@@ -5751,18 +5762,15 @@ function pointerTarget(table: TypeTable, type: i32): i32 -> @pointerTarget
   callee +1:18 TypeTable.dynSole -> @TypeTable.dynSole
   callee +1:32 TypeTable.dynInterface -> @TypeTable.dynInterface
 function readsArrayOnly(parents: ParentTable, node: Node): boolean -> @readsArrayOnly
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isAssignmentTarget nish_panic_index nish_str_eq
-  pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0 ParentTable.parentOf#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isAssignmentTarget#0 ParentTable.parentOf#1 isAssignmentTarget#1
+  pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#1
   stackSites=0 stackLocals=0
   local +0:9 parent: Node | null (const)
   callee +0:18 ParentTable.parentOf -> @ParentTable.parentOf
-  local +14:7 slot: Node (let)
-  local +15:7 above: Node | null (let)
-  callee +15:15 ParentTable.parentOf -> @ParentTable.parentOf
-  callee +18:13 ParentTable.parentOf -> @ParentTable.parentOf
-  callee +20:11 isAssignmentTarget -> @isAssignmentTarget
+  callee +14:11 isAssignmentTarget -> @isAssignmentTarget
+  callee +14:30 ParentTable.parentOf -> @ParentTable.parentOf
 function takesArray(table: TypeTable, callee: FunctionSig, index: i32): boolean -> @takesArray [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -5785,7 +5793,7 @@ function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, tabl
   pointer known: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:22 new StringMap -> @StringMap.constructor
-  callee +5:20 new StringMap -> @StringMap.constructor
+  callee +6:20 new StringMap -> @StringMap.constructor
 function FactCollector.declarationOf(this: FactCollector, body: Node, local: Local): Node | null -> @FactCollector.declarationOf [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -6431,7 +6439,7 @@ function FactCollector.noteReturnsFresh(this: FactCollector, body: Node): void -
   pointer body: size=40 writesThrough=true captured=true passedTo=returnsAndBindings#0 FactCollector.isFreshAnswer#1
   stackSites=2 stackLocals=2
   local -18:11 sig: FunctionSig (const)
-  callee -17:31 FunctionSig.foreign -> @FunctionSig.foreign
+  callee -17:9 FunctionSig.foreign -> @FunctionSig.foreign
   local -14:11 returned: Node[] (const)
   local -13:11 bound: string[] (const)
   callee -11:7 returnsAndBindings -> @returnsAndBindings
@@ -6443,9 +6451,9 @@ function FactCollector.isFreshAnswer(this: FactCollector, body: Node, e: Node, c
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: depth
-  calls: CheckedProgram.structByType FactCollector.areFreshAnswers FactCollector.declarationOf FactCollector.isFreshAnswer FactCollector.isPlainValue FunctionSig.foreign TypeTable.isArray TypeTable.isStruct TypeTable.refOf constructorOf implicitCtors intrinsicType isFreshArrayLocal nish_array_grow nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.areFreshAnswers#0 FactCollector.areFreshAnswers#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isPlainValue#0 FactCollector.declarationOf#0 FactCollector.areFreshAnswers#0
-  pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.areFreshAnswers#1 FactCollector.areFreshAnswers#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.declarationOf#1 isFreshArrayLocal#2 FactCollector.areFreshAnswers#1
+  calls: CheckedProgram.structByType FactCollector.areFreshAnswers FactCollector.declarationOf FactCollector.isFreshAnswer FactCollector.isFreshLet FactCollector.isPlainValue FunctionSig.foreign TypeTable.isArray TypeTable.isStruct TypeTable.refOf constructorOf implicitCtors intrinsicType isFreshArrayLocal nish_array_grow nish_panic_index unwrapParens
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.areFreshAnswers#0 FactCollector.areFreshAnswers#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isPlainValue#0 FactCollector.declarationOf#0 FactCollector.isFreshLet#0 FactCollector.areFreshAnswers#0
+  pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.areFreshAnswers#1 FactCollector.areFreshAnswers#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.declarationOf#1 isFreshArrayLocal#2 FactCollector.isFreshLet#1 FactCollector.areFreshAnswers#1
   pointer e: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 intrinsicType#1
   pointer calls: size=0 writesThrough=true captured=false passedTo=FactCollector.areFreshAnswers#3 FactCollector.areFreshAnswers#3 FactCollector.isFreshAnswer#3 FactCollector.isFreshAnswer#3 FactCollector.isFreshAnswer#3 FactCollector.areFreshAnswers#3
   pointer ctors: size=0 writesThrough=true captured=false passedTo=implicitCtors#1 FactCollector.areFreshAnswers#4 FactCollector.areFreshAnswers#4 FactCollector.isFreshAnswer#4 FactCollector.isFreshAnswer#4 FactCollector.isFreshAnswer#4 FactCollector.areFreshAnswers#4
@@ -6472,14 +6480,34 @@ function FactCollector.isFreshAnswer(this: FactCollector, body: Node, e: Node, c
   callee +25:9 FactCollector.isFreshAnswer -> @FactCollector.isFreshAnswer
   callee +26:9 FactCollector.isFreshAnswer -> @FactCollector.isFreshAnswer
   local +30:13 local: Local | null (const)
-  callee +34:10 TypeTable.isArray -> @TypeTable.isArray
-  callee +35:10 FactCollector.isPlainValue -> @FactCollector.isPlainValue
-  callee +35:28 TypeTable.refOf -> @TypeTable.refOf
-  callee +39:14 isFreshArrayLocal -> @isFreshArrayLocal
-  callee +39:46 FactCollector.declarationOf -> @FactCollector.declarationOf
-  local +42:13 callee: FunctionSig | null (const)
-  callee +46:36 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +50:14 FactCollector.areFreshAnswers -> @FactCollector.areFreshAnswers
+  callee +33:10 TypeTable.isArray -> @TypeTable.isArray
+  callee +34:10 FactCollector.isPlainValue -> @FactCollector.isPlainValue
+  callee +34:28 TypeTable.refOf -> @TypeTable.refOf
+  callee +35:10 isFreshArrayLocal -> @isFreshArrayLocal
+  callee +35:42 FactCollector.declarationOf -> @FactCollector.declarationOf
+  callee +41:16 FactCollector.isFreshLet -> @FactCollector.isFreshLet
+  local +46:13 callee: FunctionSig | null (const)
+  callee +50:36 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +54:14 FactCollector.areFreshAnswers -> @FactCollector.areFreshAnswers
+function FactCollector.isFreshLet(this: FactCollector, body: Node, local: Local): boolean -> @FactCollector.isFreshLet [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.namedInArrow
+  calls: FactCollector.namedInArrow ParentTable.parentOf collectRefs isAssignmentTarget nish_panic_index unwrapParens
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.namedInArrow#0
+  pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.namedInArrow#1 collectRefs#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=FactCollector.namedInArrow#2 collectRefs#2
+  stackSites=1 stackLocals=1
+  callee +0:9 FactCollector.namedInArrow -> @FactCollector.namedInArrow
+  local +3:11 refs: Node[] (const)
+  callee +4:5 collectRefs -> @collectRefs
+  local +5:16 ref: Node (const)
+  local +6:11 target: Node (let)
+  local +7:11 parent: Node | null (let)
+  callee +7:20 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +10:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +12:30 isAssignmentTarget -> @isAssignmentTarget
+  local +13:15 value: Node (const)
+  callee +13:23 unwrapParens -> @unwrapParens
 function FactCollector.areFreshAnswers(this: FactCollector, body: Node, parts: Node[], calls: string[], ctors: string[], depth: i32): boolean -> @FactCollector.areFreshAnswers [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.isFreshAnswer
@@ -6898,11 +6926,11 @@ function FactCollector.callKeeps(this: FactCollector, call: Node, arg: Node, poi
   local +7:16 other: Node (const)
   callee +8:11 unwrapParens -> @unwrapParens
   callee +8:43 FactCollector.meetsArgument -> @FactCollector.meetsArgument
-  local +12:13 at: i32 (const)
-  callee +12:18 boundParamIndex -> @boundParamIndex
-  callee +12:48 unwrapParens -> @unwrapParens
-  callee +13:22 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  callee +13:50 capturesOf -> @capturesOf
+  local +13:13 at: i32 (const)
+  callee +13:18 boundParamIndex -> @boundParamIndex
+  callee +13:48 unwrapParens -> @unwrapParens
+  callee +14:22 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +14:50 capturesOf -> @capturesOf
 function FactCollector.newKeeps(this: FactCollector, node: Node, arg: Node, pointer: PointerParamFacts): boolean -> @FactCollector.newKeeps [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8513,7 +8541,7 @@ function visitFacts(graph: FactGraph, fi: i32, f: FunctionFacts): boolean -> @vi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fi
-  calls: FunctionFacts.pointerParamAt PointerParamFacts.handedOn answersForeign composeArguments handsArgvOn keepsAnything nish_arena_release nish_panic_index nish_panic_overflow propagateCallee settleKeeps
+  calls: FunctionFacts.pointerParamAt PointerParamFacts.handedOn answersAnyOlder answersForeign composeArguments handsArgvOn keepsAnything nish_arena_release nish_panic_index nish_panic_overflow propagateCallee settleKeeps
   pointer graph: size=56 writesThrough=false captured=false
   pointer f: size=544 writesThrough=true captured=false passedTo=propagateCallee#0 composeArguments#0 settleKeeps#0 handsArgvOn#0
   stackSites=0 stackLocals=0
@@ -8527,24 +8555,26 @@ function visitFacts(graph: FactGraph, fi: i32, f: FunctionFacts): boolean -> @vi
   callee -1:23 handsArgvOn -> @handsArgvOn
   callee +5:23 answersForeign -> @answersForeign
   callee +5:59 keepsAnything -> @keepsAnything
-  local +11:14 site: CallSite (const)
-  local +12:11 callee: FunctionFacts | null (const)
-  local +37:14 pp: PointerParamFacts (const)
-  local +38:11 handed: boolean[] | null (const)
-  callee +38:74 PointerParamFacts.handedOn -> @PointerParamFacts.handedOn
-  local +39:9 i: i32 (let)
-  local +45:13 g: FunctionFacts | null (const)
-  local +46:11 writes: boolean (let)
-  local +47:11 shared: boolean (let)
-  local +48:11 captures: boolean (let)
-  local +49:11 outlives: boolean (let)
-  local +50:11 kept: boolean (let)
-  local +51:11 reach: boolean (let)
-  local +52:11 deep: boolean (let)
-  local +53:11 stores: boolean (let)
-  local +55:15 target: PointerParamFacts | null (const)
-  callee +55:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +65:19 answer: i32 (const)
+  callee +10:27 answersAnyOlder -> @answersAnyOlder
+  callee +10:64 keepsAnything -> @keepsAnything
+  local +15:14 site: CallSite (const)
+  local +16:11 callee: FunctionFacts | null (const)
+  local +41:14 pp: PointerParamFacts (const)
+  local +42:11 handed: boolean[] | null (const)
+  callee +42:74 PointerParamFacts.handedOn -> @PointerParamFacts.handedOn
+  local +43:9 i: i32 (let)
+  local +49:13 g: FunctionFacts | null (const)
+  local +50:11 writes: boolean (let)
+  local +51:11 shared: boolean (let)
+  local +52:11 captures: boolean (let)
+  local +53:11 outlives: boolean (let)
+  local +54:11 kept: boolean (let)
+  local +55:11 reach: boolean (let)
+  local +56:11 deep: boolean (let)
+  local +57:11 stores: boolean (let)
+  local +59:15 target: PointerParamFacts | null (const)
+  callee +59:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  local +69:19 answer: i32 (const)
 function propagateCallee(f: FunctionFacts, calleeFacts: FunctionFacts | null, rt: RuntimeFunction | null, callee: string, whole: boolean): boolean -> @propagateCallee
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -9008,6 +9038,12 @@ function answersForeign(fresh: FunctionFacts | null[]): boolean -> @answersForei
   pointer fresh: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 g: FunctionFacts | null (const)
+function answersAnyOlder(fresh: FunctionFacts | null[]): boolean -> @answersAnyOlder
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0
+  pointer fresh: size=0 writesThrough=true captured=false passedTo=nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:3 some<FunctionFacts | null, (g) => ...> -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0
 function valueUnknown(f: FunctionFacts, value: ValueDesc): boolean -> @valueUnknown
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: answersForeign isDirty keepsAnything
@@ -9445,3 +9481,7 @@ function (name) => ...(name: string, reads: GraphReads): FunctionFacts | null ->
   pointer reads: size=48 writesThrough=false captured=false passedTo=GraphReads.resolve#0
   stackSites=0 stackLocals=0
   callee +0:47 GraphReads.resolve -> @GraphReads.resolve
+function (g) => ...(g: FunctionFacts | null): boolean -> @answersAnyOlder$arrow0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer g: size=544 writesThrough=false captured=false
+  stackSites=0 stackLocals=0

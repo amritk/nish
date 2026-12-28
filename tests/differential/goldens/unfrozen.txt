@@ -679,13 +679,17 @@ cases/mem_file_stream_flat added after R6: no rewriter to freeze it with
 cases/mem_getenv_scope stale since R6: tests/cases/mem_getenv_scope.ts changed since the rewrite was frozen (78d67350da7c2022 -> b8ddc3bec8825bb3)
 cases/mem_grow_alias_argv added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_call added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_chain added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_control added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_field added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_function added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_let added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_loop added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_map added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_method added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_object added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_root added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_wrapped added after R6: no rewriter to freeze it with
 cases/mem_join_parts_alias added after R6: no rewriter to freeze it with
 cases/mem_join_parts_captured added after R6: no rewriter to freeze it with
 cases/mem_join_parts_forof added after R6: no rewriter to freeze it with

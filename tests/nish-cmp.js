@@ -36997,7 +36997,7 @@ const DECLARED = [
   })),
   ...FETCH_H2_ALPN_DECLARED,
   // An array grown through what a function answered counts as grown itself, so the function growing it opens no scope.
-  ...["argv", "call", "field", "function", "let", "loop", "object", "root"].map((name) => ({
+  ...["argv", "call", "chain", "field", "function", "let", "loop", "map", "method", "object", "root", "wrapped"].map((name) => ({
     program: `tests/cases/mem_grow_alias_${name}.ts`,
     file: `mem_grow_alias_${name}.ll`,
     changelog: "Keep an array grown through a helper's answer",

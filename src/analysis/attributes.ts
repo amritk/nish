@@ -1027,11 +1027,20 @@ export class FunctionFacts {
    * clear, with plain arguments, is a clean value (`ValueDesc.fresh`).
    */
   returnsForeign: boolean
-  /** The functions whose answer this one returns as its own (`returnsForeign`). */
+  /**
+   * The function or method may answer memory that was there before the call
+   * (fixpoint, rising). It starts true, and `noteReturnsFresh` clears it when
+   * every `return` is a fresh value. Unlike `returnsForeign` it says nothing
+   * of whether the answer was also kept somewhere: a method that counts its
+   * calls writes shared memory and still answers an array of its own.
+   * `EscapeAnalysis.answersOwn` reads it.
+   */
+  answersOlder: boolean
+  /** The functions whose answer this one returns as its own (`returnsForeign`, `answersOlder`). */
   freshCalls: string[]
   /** `freshCalls` resolved (`FactGraph`). */
   freshCallFacts: (FunctionFacts | null)[]
-  /** The constructors of the objects this one returns a `new` of (`returnsForeign`). */
+  /** The constructors of the objects this one returns a `new` of (`returnsForeign`, `answersOlder`). */
   freshCtors: string[]
   /** `freshCtors` resolved (`FactGraph`). */
   freshCtorFacts: (FunctionFacts | null)[]
@@ -1358,6 +1367,7 @@ export class FunctionFacts {
     this.paramStores = []
     this.keepsUnknown = false
     this.returnsForeign = true
+    this.answersOlder = true
     this.freshCalls = []
     this.freshCallFacts = []
     this.freshCtors = []
@@ -2606,8 +2616,9 @@ const pointerTarget = (table: TypeTable, type: i32): i32 => {
 
 /**
  * Whether the use of the `string[]` at `node` only reads it, in place: an
- * element, its length, a walk or an `indexOf`. Anything not named here may
- * give the array a name it can be grown through.
+ * element, its length, a walk, an `indexOf` or a `join`, which answers a string
+ * of its own. Anything not named here may give the array a name it can be grown
+ * through.
  */
 const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
   const parent = parents.parentOf(node)
@@ -2618,19 +2629,13 @@ const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
     return parent.children[1] === node
   }
   if (parent.kind === NodeKind.Member) {
-    return parent.text === "length" || parent.text === "indexOf"
+    return parent.text === "length" || parent.text === "indexOf" || parent.text === "join"
   }
   if (parent.kind !== NodeKind.Index) {
     return false
   }
   // A string has no slot to store into, so only an assignment to the element writes.
-  let slot = parent
-  let above = parents.parentOf(slot)
-  while (above !== null && above.kind === NodeKind.Paren) {
-    slot = above
-    above = parents.parentOf(slot)
-  }
-  return !isAssignmentTarget(above, slot)
+  return !isAssignmentTarget(parents.parentOf(parent), parent)
 }
 
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
@@ -2657,6 +2662,8 @@ class FactCollector {
   declsGathered: boolean
   /** Whether the body has an arrow in it: -1 until asked, then 0 or 1 (`namedInArrow`). */
   arrows: i32
+  /** Whether a `return` names a `let` (`noteReturnsFresh`). */
+  answersLet: boolean
   /** Every call answer and local followed so far, for each parameter (`settleAnswers`). */
   answers: AnswerNode[]
   /** Where in `answers` each of those locals is, by the parameter and its declaration's node id. */
@@ -2681,6 +2688,7 @@ class FactCollector {
     this.declBuckets = []
     this.declsGathered = false
     this.arrows = -1
+    this.answersLet = false
     this.answers = []
     this.holders = new StringMap()
   }
@@ -3638,13 +3646,15 @@ class FactCollector {
   }
 
   /**
-   * Clear `returnsForeign` for a plain function every `return` of which, in
+   * Clear `answersOlder` for a function or method every `return` of which, in
    * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
-   * the answers or the constructions of for the fixpoint.
+   * the answers or the constructions of for the fixpoint. `returnsForeign`,
+   * which the alias facts read, is cleared for a plain function alone, and
+   * only when no `return` names a `let`.
    */
   noteReturnsFresh(body: Node): void {
     const sig = this.sig
-    if (sig.owner !== null || sig.foreign() || sig.role !== ROLE_FUNCTION) {
+    if (sig.foreign() || sig.role === ROLE_CONSTRUCTOR) {
       return
     }
     const returned: Node[] = []
@@ -3661,7 +3671,10 @@ class FactCollector {
         return
       }
     }
-    this.facts.returnsForeign = false
+    this.facts.answersOlder = false
+    if (sig.owner === null && sig.role === ROLE_FUNCTION && !this.answersLet) {
+      this.facts.returnsForeign = false
+    }
     this.facts.freshCalls = calls
     this.facts.freshCtors = ctors
   }
@@ -3670,11 +3683,11 @@ class FactCollector {
    * Whether `e`, returned from `body`, is a value only this call allocated,
    * built of plain values and other such values: no value at all (a bare
    * `return`), a plain value, `null`, `new Array`, a `new`, array or
-   * object literal of such parts, a `const` array of plain elements bound to
-   * an array literal or `new Array`, or the answer of a function call, whose
-   * own answer the fixpoint judges (`freshCalls`). A `new` records the
-   * constructor that runs (`freshCtors`), or for a class with none the
-   * constructors its initializers run (`implicitCtors`).
+   * object literal of such parts, an array local of plain elements that only
+   * an array literal or `new Array` is ever put in, or the answer of a
+   * function call, whose own answer the fixpoint judges (`freshCalls`). A
+   * `new` records the constructor that runs (`freshCtors`), or for a class
+   * with none the constructors its initializers run (`implicitCtors`).
    */
   isFreshAnswer(body: Node, e: Node, calls: string[], ctors: string[], depth: i32): boolean {
     if (depth >= FRESH_ANSWER_DEPTH) {
@@ -3733,13 +3746,17 @@ class FactCollector {
       const local = program.nodeLocals[v.id]
       if (
         local === null ||
-        local.mutable ||
         !table.isArray(local.type) ||
-        !this.isPlainValue(table.refOf(local.type))
+        !this.isPlainValue(table.refOf(local.type)) ||
+        !isFreshArrayLocal(table, local, this.declarationOf(body, local))
       ) {
         return false
       }
-      return isFreshArrayLocal(table, local, this.declarationOf(body, local))
+      if (local.mutable) {
+        this.answersLet = true
+        return this.isFreshLet(body, local)
+      }
+      return true
     }
     if (v.kind === NodeKind.Call) {
       const callee = program.nodeCallees[v.id]
@@ -3753,6 +3770,35 @@ class FactCollector {
       return this.areFreshAnswers(body, v.children[1].children, calls, ctors, depth)
     }
     return false
+  }
+
+  /**
+   * Whether everything assigned to `local`, a `let` of `body`, is an array
+   * literal or `new Array` too. The checker refuses an arrow that assigns a
+   * captured `let`; should it accept one, `collectRefs` might miss the
+   * assignment, so a `let` an arrow names is never fresh.
+   */
+  isFreshLet(body: Node, local: Local): boolean {
+    if (this.namedInArrow(body, local)) {
+      return false
+    }
+    const refs: Node[] = []
+    collectRefs(this.unit.program, body, local, refs)
+    for (const ref of refs) {
+      let target = ref
+      let parent = this.unit.parents.parentOf(target)
+      while (parent !== null && parent.kind === NodeKind.Paren) {
+        target = parent
+        parent = this.unit.parents.parentOf(target)
+      }
+      if (parent !== null && isAssignmentTarget(parent, target)) {
+        const value = unwrapParens(parent.children[1])
+        if (value.kind !== NodeKind.Array && value.kind !== NodeKind.New) {
+          return false
+        }
+      }
+    }
+    return true
   }
 
   /** Whether every one of `parts` is a fresh answer (`isFreshAnswer`). */
@@ -4451,7 +4497,8 @@ class FactCollector {
       if (unwrapParens(other) === arg || !this.meetsArgument(other, arg)) {
         continue
       }
-      // A compile-time function is memory only through what it captures.
+      // A compile-time function is memory only through what it captures, and
+      // an arrow may store what it is handed there.
       const at = boundParamIndex(call, callee, unwrapParens(other))
       if (at < 0 || !callee.isCompileTime(at) || capturesOf(callee).length > 0) {
         return false
@@ -4463,7 +4510,9 @@ class FactCollector {
   /**
    * `callKeeps` of a `new` handed `arg`: the object is what comes back, so its
    * constructor must not let `arg` out (storing it in a field does), and no
-   * other argument may be memory it could store `arg` into.
+   * other argument may be memory it could store `arg` into. The constructor's
+   * own `leaks` covers such a store already, so asking the arguments too only
+   * ever keeps more.
    */
   newKeeps(node: Node, arg: Node, pointer: PointerParamFacts): boolean {
     const program = this.unit.program
@@ -7674,6 +7723,9 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.returnsForeign !== g.returnsForeign) {
     return "returnsForeign"
   }
+  if (f.answersOlder !== g.answersOlder) {
+    return "answersOlder"
+  }
   if (f.handsArgv !== g.handsArgv) {
     return "handsArgv"
   }
@@ -7711,6 +7763,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
   ) {
     f.returnsForeign = true
+    changed = true
+  }
+  if (!f.answersOlder && (answersAnyOlder(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))) {
+    f.answersOlder = true
     changed = true
   }
   // A pointer-returning callee that allocates makes its result an allocation of this function.
@@ -8124,7 +8180,9 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
  * Whether a callee `f` hands `process.argv` to may grow it or store into it, or
  * keep or answer it. `storesReach` covers both writes, because an element is a
  * string, and leaves out a number stored in some other object the callee was
- * not handed, which `writesReach` counts against every parameter.
+ * not handed, which `writesReach` counts against every parameter. A callee
+ * without facts for the parameter, which no accepted program has, may do any
+ * of it.
  */
 const handsArgvOn = (f: FunctionFacts): boolean => {
   let i = 0
@@ -8866,6 +8924,10 @@ const answersForeign = (fresh: (FunctionFacts | null)[]): boolean => {
   }
   return false
 }
+
+/** Whether a function of `fresh` may answer memory older than its call (`FunctionFacts.answersOlder`). */
+const answersAnyOlder = (fresh: (FunctionFacts | null)[]): boolean =>
+  fresh.some((g) => g === null || g.answersOlder)
 
 /** Whether `value`, as `f` sees it now, may be memory of unknown origin: an object of `f`'s own that is dirty, or a constructor that keeps anything. */
 const valueUnknown = (f: FunctionFacts, value: ValueDesc): boolean => {
