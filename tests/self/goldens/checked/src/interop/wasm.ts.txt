@@ -4725,18 +4725,19 @@ function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   local +48:9 args: string[] (const)
   local +51:11 view: TypedView | null (const)
   local +52:11 param: string (const)
-  callee +57:17 wasmOperand -> @wasmOperand
-  local +66:9 call: string (const)
-  local +67:9 isVoid: boolean (const)
-  callee +67:18 TypeTable.kindOf -> @TypeTable.kindOf
-  local +68:9 value: string (const)
-  callee +68:17 wasmReturned -> @wasmReturned
-  local +69:9 copyBacks: string[] (const)
-  local +72:11 view: TypedView | null (const)
-  callee +73:26 StringSet.has -> @StringSet.has
-  local +74:13 ctor: string (const)
-  callee +83:5 pushAll -> @pushAll
-  local +89:14 line: string (const)
+  local +53:11 given: string (const)
+  callee +58:17 wasmOperand -> @wasmOperand
+  local +67:9 call: string (const)
+  local +68:9 isVoid: boolean (const)
+  callee +68:18 TypeTable.kindOf -> @TypeTable.kindOf
+  local +69:9 value: string (const)
+  callee +69:17 wasmReturned -> @wasmReturned
+  local +70:9 copyBacks: string[] (const)
+  local +73:11 view: TypedView | null (const)
+  callee +74:26 StringSet.has -> @StringSet.has
+  local +75:13 ctor: string (const)
+  callee +84:5 pushAll -> @pushAll
+  local +90:14 line: string (const)
 function wasmRangeHelper(table: TypeTable, bridged: ExternalFunction[], guard: boolean): string[] -> @wasmRangeHelper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guard
