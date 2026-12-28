@@ -1,0 +1,70 @@
+// <shared_mutex> for a C++ library in a page, where there is one thread. The
+// header beside it, `mutex`, says why, and what a lock that cannot be had does.
+#ifndef JOLT_PAGE_SHARED_MUTEX
+#define JOLT_PAGE_SHARED_MUTEX
+
+#include <mutex>
+
+namespace std {
+
+class shared_mutex {
+public:
+    constexpr shared_mutex() noexcept = default;
+    shared_mutex(const shared_mutex &) = delete;
+    shared_mutex &operator=(const shared_mutex &) = delete;
+
+    void lock() {
+        if (!try_lock()) {
+            __builtin_trap();
+        }
+    }
+
+    bool try_lock() noexcept {
+        if (holders != 0) {
+            return false;
+        }
+        holders = writer;
+        return true;
+    }
+
+    void unlock() noexcept { holders = 0; }
+
+    void lock_shared() {
+        if (!try_lock_shared()) {
+            __builtin_trap();
+        }
+    }
+
+    bool try_lock_shared() noexcept {
+        if (holders == writer) {
+            return false;
+        }
+        holders += 1;
+        return true;
+    }
+
+    void unlock_shared() noexcept { holders -= 1; }
+
+private:
+    static constexpr int writer = -1;
+    // How many read locks are held, or `writer`.
+    int holders = 0;
+};
+
+template <class Mutex>
+class shared_lock {
+public:
+    using mutex_type = Mutex;
+
+    explicit shared_lock(Mutex &locked) : mutex_(locked) { mutex_.lock_shared(); }
+    ~shared_lock() { mutex_.unlock_shared(); }
+    shared_lock(const shared_lock &) = delete;
+    shared_lock &operator=(const shared_lock &) = delete;
+
+private:
+    Mutex &mutex_;
+};
+
+} // namespace std
+
+#endif

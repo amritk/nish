@@ -42,4 +42,15 @@ export const declared = [
     changelog: WAIT_OUTCOME,
     why: "the program imports `WaitOutcome` from nish:async, which the reference does not export, so only the candidate compiles it",
   },
+  ...[
+    "tests/link/crypto_pki_roots_keychain/main.ts",
+    "tests/link/net_fetch_async_h2_pool/main.ts",
+    "tests/link/net_http_fetch_tls12/main.ts",
+    "tests/link/net_http_fetch_tls_client_cert/main.ts",
+  ].map((program) => ({
+    program,
+    file: "fetch.ll",
+    changelog: WAIT_OUTCOME,
+    why: "nish/net/fetch keeps a wait's answer as an i32 where it kept a boolean and no longer reads the clock to tell a timeout, so its tasks' frames change and its value and metadata numbers move",
+  })),
 ]
