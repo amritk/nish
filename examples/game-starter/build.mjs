@@ -192,19 +192,25 @@ fs.writeFileSync(path.join(out, "index.html"), install ? page : page.replace(REG
 
 // What the home screen needs, and what keeps the game for when there is no network.
 const WORKER = "sw.mjs"
-for (const file of fs.readdirSync(path.join(here, "install"))) {
-  if (file !== WORKER && (install || file !== "register.mjs")) {
-    fs.copyFileSync(path.join(here, "install", file), path.join(out, file))
+const left = install ? [WORKER] : [WORKER, "register.mjs"]
+for (const name of fs.readdirSync(path.join(here, "install"), { recursive: true })) {
+  const from = path.join(here, "install", name)
+  // Not fs.cpSync, which keeps a link a link: the build has to hold the file itself.
+  if (!left.includes(name) && fs.statSync(from).isFile()) {
+    fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true })
+    fs.copyFileSync(from, path.join(out, name))
   }
 }
 if (install) {
   // Every file a page can ask for: not the typings, nor a dotfile (the marker is
-  // one), which some hosts do not serve. The page is "./", as a host may redirect index.html
-  // there, and a browser refuses to open a page from a redirected answer.
+  // one) or what a dot directory holds, which some hosts do not serve. The page is
+  // "./", as a host may redirect index.html there, and a browser refuses to open a
+  // page from a redirected answer.
   const files = fs
     .readdirSync(out, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && !entry.name.startsWith(".") && !entry.name.endsWith(".d.ts"))
+    .filter((entry) => entry.isFile() && !entry.name.endsWith(".d.ts"))
     .map((entry) => path.relative(out, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .filter((file) => !/(^|\/)\./.test(file))
     .sort()
   const worker = fs.readFileSync(path.join(here, "install", WORKER))
   const hash = createHash("sha256").update(worker)

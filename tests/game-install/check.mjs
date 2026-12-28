@@ -4,9 +4,8 @@
 // the directory that holds the builds and a package.json that `playwright`
 // resolves from:
 //
-//   first/    the starter as it is
-//   second/   the starter with another title, another memory size, and a file
-//             whose name an address has to escape
+//   first/    the starter with one more file, whose name an address has to escape
+//   second/   the same files with another title and another memory size
 //   bare/     the starter built with --no-install
 //
 // It prints `ok <name>` or `not ok <name>\t<detail>` a check, then `checks: N`,
@@ -19,6 +18,9 @@ import path from "node:path";
 
 const dir = path.resolve(process.argv[2]);
 const { chromium } = createRequire(path.resolve(process.argv[3]))("playwright");
+
+/** The file both builds have beside the starter's own, as a page may write its address. */
+const EXTRA = ["./levels/one@2x%20%231.txt", "./levels/one%402x%20%231.txt"];
 
 /** How long a wait on the browser may take before its check fails. */
 const PATIENCE_MS = 10000;
@@ -49,13 +51,14 @@ const TYPES = {
 
 /**
  * A static server whose directory can change, as a deploy changes it. `missing`
- * names a file it answers 404 for, and `/data` is a request the build does not
- * hold. Every request's path is in `asked`.
+ * names a file it answers 404 for, `held` is a promise that game.wasm waits for,
+ * and `/data` is a request the build does not hold. Every request's path is in
+ * `asked`.
  */
 const serve = async (build) => {
   // A long life in the browser's own cache, so that a worker which reads through it is caught.
-  const site = { build, missing: "", asked: [], caching: "max-age=3600" };
-  const server = http.createServer((req, res) => {
+  const site = { build, missing: "", held: undefined, asked: [], caching: "max-age=3600" };
+  const server = http.createServer(async (req, res) => {
     const name = decodeURIComponent(new URL(req.url, "http://localhost").pathname.slice(1)) || "index.html";
     site.asked.push(name);
     if (name === "data") {
@@ -63,6 +66,9 @@ const serve = async (build) => {
       return;
     }
     const file = path.join(dir, site.build, name);
+    if (name === "game.wasm") {
+      await site.held;
+    }
     if (name === site.missing || !fs.existsSync(file)) {
       res.writeHead(404).end();
       return;
@@ -170,6 +176,10 @@ const worker = (page, want) =>
     },
     [want, PATIENCE_MS]
   );
+
+/** Has the browser look for a new sw.js, and resolves once it has read it. */
+const lookForBuild = (page) =>
+  evaluate(page, async () => void (await (await navigator.serviceWorker.getRegistration()).update()));
 
 const watchdog = setTimeout(() => {
   console.log(`not ok the run finished\tnot within ${RUN_MS} ms`);
@@ -294,7 +304,71 @@ try {
   const fresh = await context.newPage();
   const again = await play(fresh, site.url);
   check("a new tab plays with the server stopped", plays(again, "second"), again);
+  const extra = await evaluate(fresh, (names) => Promise.all(names.map(async (name) => (await fetch(name)).text())), EXTRA)
+    .catch(String);
+  check("a file is kept under every way its address may be written", extra.toString() === "kept\n,kept\n", extra);
   await context.close();
+
+  // --- Builds that follow each other closely ----------------------------------------
+  const quick = await serve("first");
+  // Only the store may answer once the server has stopped, not the browser's own cache.
+  quick.caching = "no-store";
+  const quickly = await profile("quick");
+  const quickPage = quickly.pages()[0];
+  await quickPage.goto(quick.url);
+  const alone = await worker(quickPage, "active");
+  // From the second opening on, the worker is the page's own, and a new build waits.
+  await quickPage.goto(quick.url);
+  quick.build = "second";
+  await lookForBuild(quickPage);
+  const waits = await worker(quickPage, "waiting");
+  // The build being played is published again, which has its store's name.
+  quick.build = "first";
+  quick.missing = "manifest.webmanifest";
+  await lookForBuild(quickPage);
+  const back = await worker(quickPage, "idle");
+  check(
+    "going back to the build being played keeps its store when a file does not arrive",
+    alone.stores.length === 1 && waits.stores.length === 2 && JSON.stringify(back.stores) === JSON.stringify(waits.stores),
+    { alone, waits, back }
+  );
+  quick.missing = "";
+
+  // A third build: the first with another title, still arriving when the second takes over.
+  const third = path.join(dir, "third");
+  fs.rmSync(third, { recursive: true, force: true });
+  fs.cpSync(path.join(dir, "first"), third, { recursive: true });
+  const edit = (name, from, to) => {
+    const file = path.join(third, name);
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, to));
+  };
+  edit("index.html", /<title>.*<\/title>/, "<title>third build</title>");
+  edit("sw.js", 'const BUILD = "', 'const BUILD = "3');
+  let arrive;
+  quick.held = new Promise((done) => {
+    arrive = done;
+  });
+  quick.build = "third";
+  await lookForBuild(quickPage);
+  const overtaken = await play(quickPage, quick.url);
+  const during = await worker(quickPage, "active");
+  check(
+    "a build that waits takes over while the next one arrives",
+    plays(overtaken, "second") && during.installing === "installing",
+    { overtaken, during }
+  );
+  arrive();
+  await worker(quickPage, "waiting");
+  const last = await play(quickPage, quick.url);
+  const settled = await worker(quickPage, "active");
+  await quick.stop();
+  const lastOffline = await play(quickPage, quick.url);
+  check(
+    "and the next one then plays with its server stopped, from the only store left",
+    plays(last, "third") && plays(lastOffline, "third") && settled.stores.length === 1,
+    { last, settled, lastOffline }
+  );
+  await quickly.close();
 
   // --- When the worker or its store is missing --------------------------------------
   const loose = await serve("first");

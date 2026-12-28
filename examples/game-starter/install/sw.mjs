@@ -18,18 +18,31 @@ let stay = false
 
 const urlOf = (file) => new URL(file, self.location.href).href
 const PAGE = urlOf("./")
-const kept = new Set(FILES.map(urlOf))
+
+/** An address with its escapes undone: a page may write `@` or `%40`, and both name one file. */
+const plain = (url) => {
+  try {
+    return decodeURIComponent(url)
+  } catch {
+    return url
+  }
+}
+const kept = new Map(FILES.map(urlOf).map((url) => [plain(url), url]))
 
 self.addEventListener("install", (event) => {
   // "reload" goes past the browser's HTTP cache, which may still hold a file of
   // the build before. addAll stores every file or none, and a failed install
-  // leaves the worker before this one in charge.
+  // leaves the worker before this one in charge. A store that is there already is
+  // that worker's: this is the build it plays, published again.
   const store = async () => {
+    const mine = !(await caches.has(STORE))
     try {
       const cache = await caches.open(STORE)
       await cache.addAll(FILES.map((file) => new Request(urlOf(file), { cache: "reload" })))
     } catch (error) {
-      await caches.delete(STORE)
+      if (mine) {
+        await caches.delete(STORE)
+      }
       throw error
     }
   }
@@ -38,7 +51,13 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   const drop = async () => {
-    for (const name of await caches.keys()) {
+    const names = await caches.keys()
+    // One of them may be a newer build's, still arriving or just arrived. That
+    // build drops the rest when its turn comes.
+    if (self.registration.installing !== null || self.registration.waiting !== null) {
+      return
+    }
+    for (const name of names) {
       if (name.startsWith(MINE) && name !== STORE) {
         await caches.delete(name)
       }
@@ -118,7 +137,10 @@ self.addEventListener("fetch", (event) => {
   const page = request.url.replace(/[?#].*$/, "").replace(/\/index\.html$/, "/")
   if (request.mode === "navigate" && page === PAGE) {
     event.respondWith(openPage(request))
-  } else if (kept.has(request.url)) {
-    event.respondWith(answer(request, request.url))
+    return
+  }
+  const url = kept.get(plain(request.url))
+  if (url !== undefined) {
+    event.respondWith(answer(request, url))
   }
 })

@@ -7721,15 +7721,24 @@ export const gameInstallSections = () => {
       skip("game-install: no Playwright to drive Chromium (npm ci --prefix playground)")
       return
     }
-    const second = copy("second")
+    // One file more than the starter, in a directory and with a name an address has to escape.
+    // Beside it a link to a file, and a file in a dot directory. Both builds have them, and the
+    // two titles are as long as each other, so that the builds differ only in what their files hold.
+    const first = copy("first")
+    fs.mkdirSync(path.join(first, "install", "levels"))
+    fs.writeFileSync(path.join(first, "install", "levels", "one@2x #1.txt"), "kept\n")
+    fs.symlinkSync(path.join("..", "..", "game.ts"), path.join(first, "install", "levels", "link.txt"))
+    fs.mkdirSync(path.join(first, "install", ".well-known"))
+    fs.writeFileSync(path.join(first, "install", ".well-known", "app.json"), "{}\n")
+    const second = path.join(dir, "second-src")
+    fs.cpSync(first, second, { recursive: true })
     const page = path.join(second, "index.html")
     fs.writeFileSync(
       page,
       fs.readFileSync(page, "utf8").replace(/<title>.*<\/title>/, "<title>second build</title>")
     )
-    fs.writeFileSync(path.join(second, "install", "level #1.txt"), "kept\n")
     const builds = [
-      build(starter, "first"),
+      build(first, "first"),
       build(second, "second", "--memory", "17"),
       build(starter, "bare", "--no-install"),
     ]
@@ -7740,12 +7749,30 @@ export const gameInstallSections = () => {
         builds.map(shown).join("")
       )
     ) {
+      const built = (name, file) => path.join(dir, name, file)
+      const worker = fs.readFileSync(built("first", "sw.js"), "utf8")
+      check(
+        "game-install: a link in install/ is built as the file it names, and the worker keeps it",
+        fs.lstatSync(built("first", "levels/link.txt")).isFile() && worker.includes('"levels/link.txt"'),
+        worker.slice(0, 1200)
+      )
+      check(
+        "game-install: a file in a dot directory is built, and left out of the worker's list",
+        fs.existsSync(built("first", ".well-known/app.json")) && !worker.includes("app.json"),
+        worker.slice(0, 1200)
+      )
+      const sizes = ["first", "second"].map((name) => fs.statSync(built(name, "index.html")).size)
+      check(
+        "game-install: the two builds' pages are of one size, so only a hash of what they hold differs",
+        sizes[0] === sizes[1],
+        sizes.join(" and ")
+      )
       relayDatagram(
         "game-install",
         ["..", "game-install", "check.mjs"],
         [dir, playgroundPackage],
         "the checks ran to the end",
-        18
+        22
       )
     }
   }

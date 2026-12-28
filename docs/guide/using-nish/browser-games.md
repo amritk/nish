@@ -392,8 +392,9 @@ To make it your game, change these in your copy:
   `icon-maskable-512.png` to a circle, so keep its drawing in the middle 80%;
 - `index.html`: the `<title>` and the `theme-color`.
 
-Every file in `install/` is copied to `dist/`, except `sw.mjs`, which `sw.js`
-is written from.
+Every other file and directory you put in `install/` is copied to `dist/` too,
+and `sw.js` keeps it for offline play. It does not keep `.d.ts` files, or a file
+or directory whose name starts with a dot.
 
 ### Playing with no network
 
@@ -407,11 +408,16 @@ Browsers run a service worker only on an HTTPS page or on `localhost`. Over
 plain HTTP, such as a phone opening your laptop's address, the game plays
 without one and needs its server each time.
 
-To publish a new version, build and replace the files on the server. The
-browser compares `sw.js` in the background when the game is opened, and stores
-a new build beside the one being played. An opening after that plays the new
-build and deletes the old one. While another tab has the game open, or when a
-file of the new build fails to arrive, the player keeps the old build whole.
+To publish a new version, build and replace the files on the server, `sw.js`
+last: a browser that reads the new `sw.js` stores whatever the server answers
+for the other files at that moment.
+
+The browser compares `sw.js` in the background when the game is opened, and
+stores a new build beside the one being played. An opening after that plays the new
+build and deletes the old one. When a file of the new build fails to arrive,
+the player keeps the old build whole. A tab that is playing from the store
+holds the new build back in the other tabs too; a tab on its first visit plays
+from the server and does not.
 
 ### Taking the worker away
 
