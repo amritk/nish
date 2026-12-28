@@ -48,6 +48,7 @@ hi, grace
 | `for-of-string` | `for (const letter of "hé")` |
 | `overloads` | several signatures for one function |
 | `date` | a UTC `Date` object |
+| `labels` | a label, and the `break` or `continue` that names it |
 
 To turn on only what you need, name it, in `package.json`:
 
@@ -117,11 +118,11 @@ compiler's order:
 
 ```llvm
 !nish.compat = !{!0}
-!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads"}
+!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date", !"labels"}
 ```
 
 A strict build carries no `!nish.compat`. `--emit-checked` opens with the
-same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`, and prints no such
+same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date,labels]`, and prints no such
 line for a strict build.
 
 ## Finding the feature you need
@@ -212,11 +213,11 @@ spells, are the same label (`compat_string_switch_duplicate_spelling`,
 `compat_string_switch_duplicate_template`).
 
 A `default` in any place, an empty case group, `return` from a case, `break`
-and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
-loop mean what they mean in Node, and the discriminant is run once, before the
-first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
-into the next one is NL2944, as in an integer switch
-(`reject_switch_fallthrough_string`).
+and, with [`labels`](#labels) allowed as well, a labelled `break` out of an
+enclosing loop, and `continue` of an enclosing loop mean what they mean in
+Node, and the discriminant is run once, before the first comparison
+(`tests/cases/compat_string_switch_flow`). A case that runs into the next one
+is NL2944, as in an integer switch (`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict
 refusal, naming no feature. The switch compares the discriminant with each label
@@ -230,8 +231,8 @@ matches, or to `default`: a chain, not a tree bucketed by length, because
 (`tests/cases/compat_for_of_string`, strict `reject_arr_forof_non_array`). Each
 pass binds `c` to the next code point, as Node walks a string: a character
 outside the Basic Multilingual Plane is one pass, not two. `c` is a new `string`
-holding that code point's UTF-8 bytes. `break`, `continue` and labels work as
-they do over an array.
+holding that code point's UTF-8 bytes. `break` and `continue`, and
+[labels](#labels) where they are allowed, work as they do over an array.
 
 A destructuring head, `for (const [a] of s)`, keeps the array walk's refusal
 (`tests/link/compat_for_of_string_destructure`), and so does a nullable
@@ -339,6 +340,32 @@ spread source (`compat_date_spread`), where Node's own copy finds no field.
 A `Date` is no value `console.log` or a template hole takes (`compat_date_log`,
 `compat_date_template`), where Node prints an ISO string and a local-time
 string. A module that declares or imports its own `Date` keeps it.
+
+### `labels`
+
+**`labels` admits a label on a loop, a block or a `switch`**
+(`outer: for (...)`, `check: { ... }`, `sw: switch (...)`), and the
+`break label` and `continue label` that name it (strict, NL1069 with the
+feature's note, `tests/link/compat_labels_feature`). On any other statement a
+label is refused in both dialects
+(`` Labeled statements are forbidden in Nish except on a loop, a block or a
+`switch` ``, `tests/cases/reject_label_if`). `break label` leaves the statement
+the label names, from any depth inside it; `continue label` starts the next turn
+of the loop it names. Each lowers to the branch a hand-kept `done` flag would
+take, to that statement's exit block or its loop's step block, with no flag
+(`tests/cases/cf_label_loops`, `cf_label_block`, `cf_label_switch`,
+`cf_label_walks`). Leaving a scoped pass or a `Map` walk this way releases it
+as an unlabelled exit would, and a `Secret` local a labelled exit skips past
+must be wiped first (`reject_label_secret_break`, `reject_label_secret_block`).
+
+- A label is not reused inside the statement it names (``Duplicate label
+  'outer'``, `reject_label_duplicate`).
+- `continue label` names a loop (`` A `continue` can only jump to a label of
+  an enclosing loop ``, `reject_label_continue_block`), and `break label` a
+  statement around it (`` A `break` can only jump to a label of an enclosing
+  statement ``, `reject_label_unknown`).
+- A jump does not leave an arrow for a label outside it (``Jump target cannot
+  cross function boundary``, `reject_label_crosses_arrow`).
 
 ## Programs that already compile
 
