@@ -8,4 +8,10 @@ export const declared = [
     changelog,
     why: "GFX_PASS_COMMANDS and GFX_PASS_UNIFORMS grow with the raised limits, and the compares against those limits follow",
   },
+  ...["main.d.ts", "main.mjs"].map((file) => ({
+    program: "tests/link/gfx_image/main.ts",
+    file,
+    changelog,
+    why: "the storage lengths a page reads for GFX_PASS_COMMANDS and GFX_PASS_UNIFORMS are the raised ones",
+  })),
 ]
