@@ -3,8 +3,8 @@
 The record of `nish.link` (WP66 S7,
 [wp66-c-headers.md](https://github.com/amritk/nish/blob/main/docs/wp66-c-headers.md)):
 a `package.json` names C `libraries`, each passed to the linker as `-l<name>`,
-and C `sources`, each compiled with clang beside the runtime, for `nish run`
-and `--link`. WP99 S11 added the rest of what a C library's own build says:
+and C or C++ `sources`, each compiled with clang beside the runtime, for
+`nish run` and `--link`. WP99 S11 added the rest of what a C library's own build says:
 `pkgConfig`, `includeDirs`, `defines`, `libraryDirs`, `staticLibraries`,
 `objects`, `frameworks` and `rpath`. A dependency's link takes effect only once
 the root package's `nish.link.dependencies` grants it that entry, as WP40
@@ -18,7 +18,7 @@ request that adds `nish.link` (part of #1793), and at that of #2802 for the
 keys WP99 S11 adds.
 
 **Result.** What a `package.json` puts on the clang command line is a name
-from an allowlist of characters, the real path of a `.c`, `.a` or `.o` file
+from an allowlist of characters, the real path of a `.c`, `.cpp`, `.cc`, `.a` or `.o` file
 inside that package, the real path of a directory, a define whose name is a C
 name, or a run path. Each is one argument behind a flag Nish wrote, so nothing
 the manifest writes becomes a flag. What `pkg-config` prints is held to the
@@ -28,7 +28,7 @@ name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
 changed source, or anything it `#include`s, links again. Each property, PL-1
-to PL-6, PL-11, PL-12 and PL-14 (C in a page), names the tests that pin it; a claim with no test beside it is stated
+to PL-6, PL-11, PL-12, PL-14 (C in a page) and PL-15 (C++), names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
 Low), and one after it (PL-F3, Medium). Five limits are accepted: PL-7 (the C runs with every power the
 program has), PL-8 (`-l` takes whatever the linker finds), PL-9 (a
@@ -45,12 +45,12 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 
 | File | Functions |
 | --- | --- |
-| `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkProblem` and the check it picks for each list (`manifestLinkFileProblem`, `manifestLinkDirProblem`, `manifestLinkDefine`, `manifestLinkRpath`, `manifestLinkLibrary`), `manifestLinkPathProblem`, `manifestLinkOutside`, `manifestPrintableAscii` (NL3059, NL3060) |
+| `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkProblem` and the check it picks for each list (`manifestLinkFileProblem` with `manifestLinkSuffixes` and `manifestLinkEndsIn`, `manifestLinkDirProblem`, `manifestLinkDefine`, `manifestLinkRpath`, `manifestLinkLibrary`), `manifestLinkPathProblem`, `manifestLinkOutside`, `manifestPrintableAscii` (NL3059, NL3060) |
 | `src/driver/link-inputs.ts` | `pkgConfigFlags`, `isStaticLibrary`, `isObjectFile` |
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
 | `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |
-| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
+| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`, `is_cxx`, `depends_cc`, `source_cc`, `cxx_lib`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
 | `runtime/page-libc.c` | what a page's C stands on: `_initialize`, the heap (`malloc` and its family), the answers for the console, the clock and the environment, one-thread `pthread_*` and `sem_*` |
 | `runtime/page-libc/check.mjs`, `runtime/page-libc/*.h` | the check of what a page's C imports; the declarations of `pthread.h` and `semaphore.h` |
 
@@ -100,16 +100,21 @@ the C as written).
 
 `manifestLinkFileProblem` refuses a source that is empty, holds a
 character outside printable ASCII (PL-F1), is absolute, starts with `-`,
-holds a backslash, climbs out with `..`, or does not end in `.c` (NL3060). `addLinkRequest` then resolves each granted
+holds a backslash, climbs out with `..`, or does not end
+in `.c`, `.cpp` or `.cc` (NL3060; `manifestLinkSuffixes` is the whole list, so
+`.cxx`, `.C` and `.mm` are refused).
+
+`addLinkRequest` then resolves each granted
 entry (every one of the root's) with `realpathSync` and
 refuses it (NL3060) unless the real path sits under the package's own real
 directory. A symbolic link written inside the package cannot carry a source
 out of it. `scripts/build.sh` takes a source only as an absolute path to an
-existing `.c` file; an entry that ends in `.c` but resolves to a directory
+existing `.c`, `.cpp` or `.cc` file; an entry that ends in one of those but resolves to a directory
 passes NL3060 and is refused there (exit 2).
 
 Tests: `link/pkg_link_source_escape` (`..`), `link/pkg_link_source_absolute`,
 `link/pkg_link_source_backslash`, `link/pkg_link_source_not_c`,
+`link/pkg_link_source_cxx` (`c/add.cxx`),
 `link/pkg_link_source_nonascii` (the escape `"c/\u00e9.c"`),
 `link/pkg_link_source_nonascii_raw` (a raw UTF-8 `é`),
 `link/pkg_link_source_control` (`\u0001`), `link/pkg_link_source_nul`
@@ -267,12 +272,14 @@ list changed is a miss and links again.
 Tests: `package-link: \`nish run\` links the package's own source and library, and a change to the source alone links again`;
 `package-link: a change to a header the linked source includes, and nothing else, links again`;
 `package-link: a change to a \`.inc\` file, or a \`.c\` file, the linked source includes, and nothing else, links again`.
+`package-link: \`nish run\` links again after a change to a C++ source, and to a header it alone includes`
+is the same of a C++ source, whose rule is `clang++`'s.
 `package-link: under a directory named with \`#\`, \`$\` and a blank, an unchanged run is a hit and a change to the included header alone links again`
 pins the escapes;
 `package-link: under a directory named with a backslash, which clang lists as \`/\`, every run links afresh, so a change to the included header takes effect`
 pins the unreadable name.
-With `addInclude` disabled, the second, third and fourth fail and the first
-and fifth pass.
+With `addInclude` disabled, the second, the third and the one of `#`, `$` and
+a blank fail, and the first and the last pass.
 That a changed library list is a miss, and that an unlisted source links on
 every run, are stated from the code.
 
@@ -326,7 +333,8 @@ or from `pkg-config`, of a package with no `sources`, which have nothing to
 apply to. A compile that does not link takes every key, so a macOS package can
 be checked on Linux.
 `scripts/build.sh` refuses the same again for another caller (exit 2), except
-that a page (`wasm` and `wasm-host`) takes C, which is PL-14.
+that a page (`wasm` and `wasm-host`) takes C, which is PL-14, and refuses C++
+(PL-15).
 
 Tests: `link/pkg_link_wasm_refused` and the ten `package-link: a wasm link
 refuses …` checks; `package-link: a Windows link refuses \`rpath\``;
@@ -387,6 +395,45 @@ Four things the check does not claim:
 Tests: `node tests/run.js page-c` (each refusal by name, the traps, the heap
 at its limit, the stack's size and place, what `--link-depends` lists, and that
 the page has no import).
+
+### PL-15: a C++ source is one more file the same grant names
+
+A `.cpp` or `.cc` entry of `sources` reaches a link the way a `.c` one does:
+the same checks (PL-2), the same grant for a dependency's (PL-3), the same
+fingerprint in the run cache key (PL-6), and the same powers once it runs
+(PL-7, PL-9). The real path has to end as the entry does, so an entry that
+says `.c` is not compiled as C++ through a symbolic link. What differs is in
+`scripts/build.sh`:
+
+- It is compiled by the program `CC` names, given `--driver-mode=g++`, which
+  is what makes `clang` behave as `clang++`. The compiler the run cache key
+  holds is so the one that compiles it, and nothing looks for a second program
+  on `PATH`.
+- It is compiled on its own to an object in the link's scratch directory. So is
+  every `.c` beside it that has flags of its own.
+- The link gets one more library, the C++ standard library. Its name is the
+  one the compiler prints for the target (`-###`, which prints a link and runs
+  none), taken only if it is exactly `-lstdc++` or `-lc++`. A compiler that
+  names neither, as for an MSVC target, is refused with exit 2; that is stated
+  from the code, and no test provokes it.
+- A page (`wasm` and `wasm-host`) refuses it with exit 2: its sysroot's C++
+  library has not been put through PL-14's check.
+
+An exception a source throws and catches itself is caught under every native
+profile as long as every function between the two is C++. One that has to pass
+through a function of a `.c` entry of `sources` is caught under `debug`. Under
+`speed` and `size`, which compile that C with no unwind tables, it ends the
+program (`std::terminate`, exit 134). One that leaves an `extern "C"`
+function for Nish's frames is C++'s undefined behaviour, as it is in a C
+program, and nothing here stops it. The shim `nish c-import --lang c++` writes
+does ([c-import.md](c-import.md#what-the-header-can-write-into-the-c-shim)).
+
+Tests: `link/pkg_link_cpp` (a `.cpp`, a `.cc` and a `.c`, with the package's
+own `defines`), `link/pkg_link_source_cxx`;
+`package-link: a C++ source catches what it throws under --profile speed` and
+the same of `size`;
+`` package-link: a granted `.c` source that is a symbolic link to a `.cpp` file is refused, and nothing runs ``;
+the `page-c` rows for `count.cpp` and `count.cxx`.
 
 ## Findings fixed
 

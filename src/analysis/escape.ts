@@ -1273,12 +1273,10 @@ class EscapeAnalysis {
       return null
     }
     let receiver: Node | null = null
-    // An assignment's value is its right-hand side, so `h.f = (xs[0] = v)`
-    // stores `v` twice: only a store standing as its own statement is carried.
     // A push answers the new length, a number, wherever it stands.
     if (parent.kind === NodeKind.Binary && parent.text === "=" && parent.children[1] === node) {
       const target = unwrapParens(parent.children[0])
-      if (target.kind === NodeKind.Index && this.standsAlone(parent)) {
+      if (target.kind === NodeKind.Index) {
         receiver = target.children[0]
       }
     } else if (parent.kind === NodeKind.List) {
@@ -1475,17 +1473,6 @@ class EscapeAnalysis {
       }
     }
     return true
-  }
-
-  /** `node` is a statement's whole expression, so its value is dropped. */
-  standsAlone(node: Node): boolean {
-    let at = node
-    let parent = this.unit.parents.parentOf(at)
-    while (parent !== null && parent.kind === NodeKind.Paren) {
-      at = parent
-      parent = this.unit.parents.parentOf(at)
-    }
-    return parent !== null && parent.kind === NodeKind.ExprStmt
   }
 
   /** `ref` is `xs[i] = v`, `xs.push(v)`, `xs.length`, a tested `xs[i]`, or `return xs`, and nothing else. */

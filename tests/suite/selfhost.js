@@ -4189,7 +4189,6 @@ export const main = (): i32 => {
         "  let y = 2",
         "  console.log(`${y}`)",
         "  x = x",
-        "  y = (x = x)",
         "  x < y",
         "  console.log(`${x} ${y}`); x > y",
         "}",
@@ -4200,7 +4199,6 @@ export const main = (): i32 => {
         "  let x = 1",
         "  let y = 2",
         "  console.log(`${y}`)",
-        "  y = (x)",
         "  console.log(`${x} ${y}`);",
         "}",
         "",
@@ -4637,6 +4635,31 @@ export const selfHostingSections = async () => {
       )
     }
 
+    // Three of the files below read a store as a value (`n = yield++`), which the
+    // parser accepts and the checker refuses. So each is compiled twice: as it
+    // stands, where every error must be that refusal and name the word, and as a
+    // copy with the store on a line of its own, whose IR shows the slots.
+    const compileStoresApart = (file, stores, ll) => {
+      const asWritten = spawnNish([file, "-o", ll], { cwd: root, encoding: "utf8" })
+      const errors = asWritten.stderr.split("\n").filter((line) => line.includes(": error: "))
+      const source = fs.readFileSync(path.join(root, file), "utf8")
+      const refused =
+        asWritten.status === 1 &&
+        errors.length === stores.length &&
+        stores.every(
+          ([line, , store], i) =>
+            source.split(line).length === 2 &&
+            errors[i].includes(`: error: \`${store}\` is a statement, not a value: `)
+        )
+      const copy = path.join(buildDir, path.basename(file))
+      fs.writeFileSync(
+        copy,
+        stores.reduce((text, [line, apart]) => text.replace(line, apart), source)
+      )
+      const run = spawnNish([copy, "-o", ll], { cwd: root, encoding: "utf8" })
+      return { run, refused, output: `${asWritten.stderr}${run.stdout}${run.stderr}` }
+    }
+
     // The operators of the second stage are words too: `typeof`, `delete`,
     // `void`, `await` and `yield` before an operand, `in`, `instanceof`, `as`
     // and `satisfies` after one. `tests/parser/names-operators.ts` uses each, and
@@ -4657,16 +4680,24 @@ export const selfHostingSections = async () => {
       "of",
     ]
     const wordsLl = path.join(buildDir, "parser_names_operators.ll")
-    const wordsRun = spawnNish(["tests/parser/names-operators.ts", "-o", wordsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: wordsRun,
+      refused: wordsRunRefused,
+      output: wordsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-operators.ts",
+      [
+        ["  n = yield++\n", "  n = yield\n  yield++\n", "yield++"],
+        ["  n = --satisfies\n", "  --satisfies\n  n = satisfies\n", "--satisfies"],
+      ],
+      wordsLl
+    )
     const wordsIr = wordsRun.status === 0 ? fs.readFileSync(wordsLl, "utf8") : ""
     const missingLocals = operatorWords.filter((word) => !wordsIr.includes(`%${word}.addr = alloca i32`))
     check(
       "src/syntax/parser.ts reads the operator words as names where an operator cannot stand (tests/parser/names-operators.ts)",
-      wordsRun.status === 0 && missingLocals.length === 0,
-      `exit ${wordsRun.status}, no slot for ${missingLocals.join(", ")}\n${wordsRun.stdout}${wordsRun.stderr}`
+      wordsRunRefused && wordsRun.status === 0 && missingLocals.length === 0,
+      `exit ${wordsRun.status}, no slot for ${missingLocals.join(", ")}\n${wordsRunOutput}`
     )
     const callsLl = path.join(buildDir, "parser_names_operator_calls.ll")
     const callsRun = spawnNish(["tests/parser/names-operator-calls.ts", "-o", callsLl], {
@@ -4705,18 +4736,29 @@ export const selfHostingSections = async () => {
     // `async (n)` and `async` before a parenthesis on the next line among them.
     const declarationWords = ["async", "namespace", "module", "declare", "global", "type"]
     const declsLl = path.join(buildDir, "parser_names_declarations.ll")
-    const declsRun = spawnNish(["tests/parser/names-declarations.ts", "-o", declsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: declsRun,
+      refused: declsRunRefused,
+      output: declsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-declarations.ts",
+      [
+        ["  n = async++\n", "  n = async\n  async++\n", "async++"],
+        ["  n = --namespace\n", "  --namespace\n  n = namespace\n", "--namespace"],
+      ],
+      declsLl
+    )
     const declsIr = declsRun.status === 0 ? fs.readFileSync(declsLl, "utf8") : ""
     const missingDeclLocals = declarationWords.filter(
       (word) => !declsIr.includes(`%${word}.addr = alloca i32`)
     )
     check(
       "src/syntax/parser.ts reads the declaration words as names where a declaration cannot start (tests/parser/names-declarations.ts)",
-      declsRun.status === 0 && missingDeclLocals.length === 0 && declsIr.includes("%struct.keyof = type"),
-      `exit ${declsRun.status}, no slot for ${missingDeclLocals.join(", ")}\n${declsRun.stdout}${declsRun.stderr}`
+      declsRunRefused &&
+        declsRun.status === 0 &&
+        missingDeclLocals.length === 0 &&
+        declsIr.includes("%struct.keyof = type"),
+      `exit ${declsRun.status}, no slot for ${missingDeclLocals.join(", ")}\n${declsRunOutput}`
     )
     const declCallsLl = path.join(buildDir, "parser_names_declaration_calls.ll")
     const declCallsRun = spawnNish(["tests/parser/names-declaration-calls.ts", "-o", declCallsLl], {
@@ -4743,10 +4785,15 @@ export const selfHostingSections = async () => {
     // method's parameters or a field's type on the next line, a body on the line after its signature, and parenthesised
     // assignments and literals where an arrow's parameters could open.
     const bindingsLl = path.join(buildDir, "parser_names_bindings.ll")
-    const bindingsRun = spawnNish(["tests/parser/names-bindings.ts", "-o", bindingsLl], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const {
+      run: bindingsRun,
+      refused: bindingsRunRefused,
+      output: bindingsRunOutput,
+    } = compileStoresApart(
+      "tests/parser/names-bindings.ts",
+      [["  const y = (x = 2)\n", "  x = 2\n  const y = x\n", "x = ..."]],
+      bindingsLl
+    )
     const bindingsIr = bindingsRun.status === 0 ? fs.readFileSync(bindingsLl, "utf8") : ""
     const wantBindings = [
       "%struct.Accessors = type { i32, i32, i32 }",
@@ -4761,8 +4808,8 @@ export const selfHostingSections = async () => {
     const missingBindings = wantBindings.filter((want) => !bindingsIr.includes(want))
     check(
       "src/syntax/parser.ts keeps the readings beside the function and binding forms (tests/parser/names-bindings.ts)",
-      bindingsRun.status === 0 && missingBindings.length === 0,
-      `exit ${bindingsRun.status}, missing ${missingBindings.join(", ")}\n${bindingsRun.stdout}${bindingsRun.stderr}`
+      bindingsRunRefused && bindingsRun.status === 0 && missingBindings.length === 0,
+      `exit ${bindingsRun.status}, missing ${missingBindings.join(", ")}\n${bindingsRunOutput}`
     )
 
     // The fifth stage's forms open at `abstract`, `declare`, `static`, the

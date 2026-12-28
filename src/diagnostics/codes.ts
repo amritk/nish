@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1156
+export const RULE_COUNT: i32 = 1157
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -296,7 +296,7 @@ const diagnosticRules = (): string[] => [
   "` is a `Secret` parameter, which its caller owns and wipes: wiped here, the caller would go on reading zeros and wipe it again. Leave the wipe to the caller, which knows when it is done",
   "NL2548",
   "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`",
-  "NL2953",
+  "NL2956",
   " and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`",
   "NL2368",
   "`, and a call to a declared C function that takes a `u8[]` is not lowered yet: the declaration is checked, and the call waits for the release that passes the bytes and checks the count",
@@ -1962,6 +1962,8 @@ const diagnosticRules = (): string[] => [
   "NL2072",
   "` is a function imported from `",
   "NL2073",
+  "` is a statement, not a value: ",
+  "NL2953",
   "` is defined in terms of itself",
   "NL2077",
   "` must have an array type, `...",

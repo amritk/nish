@@ -114,7 +114,7 @@ function underscored(base: string, count: i32): string -> @underscored [exported
   local +2:12 i: i32 (let)
   callee +3:5 StringBuilder.add -> @StringBuilder.add
   callee +5:10 StringBuilder.toText -> @StringBuilder.toText
-function unusedLocal(base: string, taken: StringSet): string -> @unusedLocal
+function unusedLocal(base: string, taken: StringSet): string -> @unusedLocal [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: base

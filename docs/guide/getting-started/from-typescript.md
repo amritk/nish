@@ -376,7 +376,7 @@ These come up often enough to know before you meet them:
 | --- | --- | --- |
 | `if (xs.length)` | `NL2188`: a condition must be a `boolean` | `if (xs.length !== 0)` |
 | `a == b` | `NL1047`: loose equality | `a === b` |
-| `xs.concat(ys)`, `rows.flat()` | `NL2953`, `NL2954`: it would build a new array | a `for...of` loop that pushes |
+| `xs.concat(ys)`, `rows.flat()` | `NL2956`, `NL2954`: it would build a new array | a `for...of` loop that pushes |
 | `xs.shift()` | `NL2249`: unknown method | a loop from the index you want; the methods there are, are in [Arrays and strings](../language/arrays-and-strings.md) |
 | `xs.reduce(f)` | `NL2950`: no first value | `xs.reduce(f, 0)` |
 | `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2945`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |

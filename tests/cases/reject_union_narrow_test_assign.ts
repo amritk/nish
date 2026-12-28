@@ -1,4 +1,4 @@
-// `(t = pick(n)).kind === Kind.Square` tests the `t` the assignment just wrote, so inside the
+// `t.kind === Kind.Square` after `t = pick(n)` tests the `t` just written, so inside the
 // `if` its tag cannot be `Kind.Tri`, as tsc's TS2367 says.
 enum Kind {
   Circle,
@@ -42,7 +42,8 @@ const pick = (n: i32): Shape => {
 
 const f = (s: Shape, n: i32): i32 => {
   let t: Shape = s;
-  if ((t = pick(n)).kind === Kind.Square) {
+  t = pick(n);
+  if (t.kind === Kind.Square) {
     return t.kind === Kind.Tri ? 1 : 0;
   }
   return 2;

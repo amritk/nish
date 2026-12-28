@@ -54,6 +54,22 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -171,14 +187,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -451,6 +459,23 @@ function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (constant) => ... -> @keepsState$arrow0
+function some<string, (suffix) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.manifestLinkEndsIn$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkEndsIn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (suffix) => ... -> @manifestLinkEndsIn$arrow0
+function map<string, string, (suffix) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.30.manifestLinkFileProblem$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkFileProblem$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (suffix) => ... -> @manifestLinkFileProblem$arrow0
 module std/collections.ts [package nish]
 struct Map<string, string> (class) size=56 align=8 exported
   field size: i32 index=0 offset=0 initialized
@@ -6613,9 +6638,9 @@ function originOf(ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   calls: CheckedProgram.template Scope.lookup TypeOrigin.constructor functionParameterReturn nish_alloc_struct nish_panic_index nish_str_eq originElement originOf originOfArrayLiteral originOfGenericCall originOfMember unknownOrigin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0 originOf#0 originOf#0 originOf#0 originOf#0 originOfMember#0 originOfGenericCall#0 originOfMember#0 functionParameterReturn#0 originOfGenericCall#0 originOfArrayLiteral#0
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0 originOf#0 originOf#0 originOf#0 originOfMember#0 originOfGenericCall#0 originOfMember#0 functionParameterReturn#0 originOfGenericCall#0 originOfArrayLiteral#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unknownOrigin#0 originOfGenericCall#1 originOfGenericCall#1 TypeOrigin.constructor#1 originOfArrayLiteral#1 unknownOrigin#0
-  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 originOf#2 originOf#2 originOf#2 originOf#2 originOf#2 originOfMember#4 originOfGenericCall#3 originOfMember#4 Scope.lookup#0 originOfGenericCall#3 originOfArrayLiteral#2
+  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 originOf#2 originOf#2 originOf#2 originOf#2 originOfMember#4 originOfGenericCall#3 originOfMember#4 Scope.lookup#0 originOfGenericCall#3 originOfArrayLiteral#2
   stackSites=0 stackLocals=0
   local +0:13 local: Local | null (const)
   callee +0:21 Scope.lookup -> @Scope.lookup
@@ -6625,27 +6650,26 @@ function originOf(ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
   local +12:13 whenTrue: TypeOrigin | null (const)
   callee +12:24 originOf -> @originOf
   callee +13:26 originOf -> @originOf
-  callee +22:16 unknownOrigin -> @unknownOrigin
-  callee +24:34 originOf -> @originOf
-  callee +26:14 originElement -> @originElement
-  callee +26:28 originOf -> @originOf
-  callee +28:14 originOfMember -> @originOfMember
-  local +30:13 callee: Node (const)
-  local +34:15 sig: FunctionSig | null (const)
-  local +35:15 instance: Instantiation | null (const)
-  local +36:15 template: TemplateInfo | null (const)
-  callee +38:18 originOfGenericCall -> @originOfGenericCall
-  callee +40:16 originOfMember -> @originOfMember
-  callee +42:45 Scope.lookup -> @Scope.lookup
-  local +46:15 returns: Node | null (const)
-  callee +46:25 functionParameterReturn -> @functionParameterReturn
-  callee +48:18 new TypeOrigin -> @TypeOrigin.constructor
-  local +50:15 template: TemplateInfo | null (const)
-  callee +50:26 CheckedProgram.template -> @CheckedProgram.template
-  callee +52:18 originOfGenericCall -> @originOfGenericCall
-  callee +63:53 new TypeOrigin -> @TypeOrigin.constructor
-  callee +65:14 originOfArrayLiteral -> @originOfArrayLiteral
-  callee +86:14 unknownOrigin -> @unknownOrigin
+  callee +20:35 unknownOrigin -> @unknownOrigin
+  callee +22:14 originElement -> @originElement
+  callee +22:28 originOf -> @originOf
+  callee +24:14 originOfMember -> @originOfMember
+  local +26:13 callee: Node (const)
+  local +30:15 sig: FunctionSig | null (const)
+  local +31:15 instance: Instantiation | null (const)
+  local +32:15 template: TemplateInfo | null (const)
+  callee +34:18 originOfGenericCall -> @originOfGenericCall
+  callee +36:16 originOfMember -> @originOfMember
+  callee +38:45 Scope.lookup -> @Scope.lookup
+  local +42:15 returns: Node | null (const)
+  callee +42:25 functionParameterReturn -> @functionParameterReturn
+  callee +44:18 new TypeOrigin -> @TypeOrigin.constructor
+  local +46:15 template: TemplateInfo | null (const)
+  callee +46:26 CheckedProgram.template -> @CheckedProgram.template
+  callee +48:18 originOfGenericCall -> @originOfGenericCall
+  callee +59:53 new TypeOrigin -> @TypeOrigin.constructor
+  callee +61:14 originOfArrayLiteral -> @originOfArrayLiteral
+  callee +82:14 unknownOrigin -> @unknownOrigin
 function declaredOrigin(ctx: CheckContext, annotation: Node, initializer: Node, scope: Scope): TypeOrigin | null -> @declaredOrigin [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf

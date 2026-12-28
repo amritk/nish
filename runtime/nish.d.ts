@@ -6868,7 +6868,7 @@ interface Math {
  * there. A numeric literal argument to `push`, `indexOf`, `includes` or `fill`
  * takes the element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
  * unknown method is refused with the supported list: "Unknown method `shift` on
- * i32[]"; there is no `shift` or `toString` on an array. `concat` (NL2953),
+ * i32[]"; there is no `shift` or `toString` on an array. `concat` (NL2956),
  * `flat` and `flatMap` (NL2954) are refused for a loop that pushes.
  */
 interface Array<T> {

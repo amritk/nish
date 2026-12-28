@@ -38,33 +38,30 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   store %struct.nish_array* %start, %struct.nish_array** %xs.addr, align 8
   %0 = icmp sge i32 %i, 0
-  br i1 %0, label %land.rhs.1, label %land.end.1
+  br i1 %0, label %land.rhs, label %land.end
 
-land.rhs.1:
+land.rhs:
   %1 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = trunc i64 %3 to i32
   %5 = icmp slt i32 %i, %4
-  br label %land.end.1
-
-land.end.1:
-  %6 = phi i1 [ false, %entry ], [ %5, %land.rhs.1 ]
-  br i1 %6, label %land.rhs, label %land.end
-
-land.rhs:
-  store %struct.nish_array* %short, %struct.nish_array** %xs.addr, align 8
-  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %short, i64 0, i32 0
-  %8 = load i64, i64* %7, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %9 = trunc i64 %8 to i32
-  %10 = icmp sgt i32 %9, 0
   br label %land.end
 
 land.end:
-  %11 = phi i1 [ false, %land.end.1 ], [ %10, %land.rhs ]
-  br i1 %11, label %if.then, label %if.end
+  %6 = phi i1 [ false, %entry ], [ %5, %land.rhs ]
+  br i1 %6, label %if.then, label %if.end
 
 if.then:
+  store %struct.nish_array* %short, %struct.nish_array** %xs.addr, align 8
+  %7 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
+  %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %10 = trunc i64 %9 to i32
+  %11 = icmp sgt i32 %10, 0
+  br i1 %11, label %if.then.1, label %if.end.1
+
+if.then.1:
   %12 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
   %13 = sext i32 %i to i64
   %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %12, i64 0, i32 0
@@ -83,6 +80,9 @@ bounds.ok:
   %20 = getelementptr inbounds i32, i32* %19, i64 %13
   %21 = load i32, i32* %20, align 4, !alias.scope !4, !noalias !3, !tbaa !13
   ret i32 %21
+
+if.end.1:
+  br label %if.end
 
 if.end:
   ret i32 -1

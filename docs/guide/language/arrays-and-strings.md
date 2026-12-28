@@ -228,7 +228,7 @@ check is at the `+` in your callback, as it is in a loop.
 There is no `reduceRight`, `findLast` or `findLastIndex` (NL2946). Write the
 loop that counts down.
 
-There is no `concat` (NL2953), `flat` or `flatMap` (NL2954) either, because each
+There is no `concat` (NL2956), `flat` or `flatMap` (NL2954) either, because each
 builds a new array. Push the elements instead, onto a copy to keep `xs` as it is:
 `const out = xs.slice(); for (const y of ys) { out.push(y); }`.
 

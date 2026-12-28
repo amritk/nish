@@ -16,10 +16,12 @@ export const main = (): number => {
   let x: f32 = 16777216
   x++
   console.log(`${x}`)
-  const old = x--
+  const old = x
+  x--
   console.log(`${old} ${x}`)
   let y: f32 = 16777216
-  const was = y++
+  const was = y
+  y++
   console.log(`${was} ${y}`)
   const c: f32 = 0.1
   const d: f64 = toF64(c)

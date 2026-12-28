@@ -1386,12 +1386,9 @@ names it), it is not a `for...of` binding, which names an element, and no
 other use of it leaves a second name. Reading an integer element or field,
 `.length`, an array method on it, `===`, iterating over it, `wipe`, and
 handing it to a builtin, or to a function or method the whole-program
-facts say keeps nothing of it, are all such uses. An initialiser, an
-assignment's value, a field or element store, a literal's element, a
-ternary arm, either side of `??`, the argument of `Ok` or `Err`, an
-assignment to it used as a value (`alias = raw = [1]`, `xs.push(raw =
-[1])`; one whose value is dropped, as a statement or in a `for` header,
-is not), a later declarator of the same statement, a `return`, an argument of a method of
+facts say keeps nothing of it, are all such uses. An initialiser, the
+right-hand side of an assignment, a field or element store, a literal's element, a
+ternary arm, either side of `??`, the argument of `Ok` or `Err`, a later declarator of the same statement, a `return`, an argument of a method of
 another value (`rows.push(raw)`, `m.set(k, raw)`), a read by an arrow
 that captures it (a data-parallel body or a spawned task), and a function or constructor
 that keeps it each leave one.
@@ -4244,7 +4241,7 @@ is required. See [`reduce`](#reduce).
 
 **`concat`, `flat` and `flatMap`** are refused, because each would build a new
 array: `` `concat` would build a new array out of two on every call … `` is
-NL2953 (`reject_arr_concat`), and `` `flat` would build a new array out of
+NL2956 (`reject_arr_concat`), and `` `flat` would build a new array out of
 nested ones … `` is NL2954 (`reject_arr_flat`, `reject_arr_flat_map`). Push each
 element in a loop: onto `a.slice()` to keep `a` as it is, or onto `a` itself to
 grow it.
@@ -4290,15 +4287,14 @@ move a value that is already inside its range: the proof is the same one
 that removes a bounds check ([Element access](expressions.md#element-access)), and a
 literal `0` is proven for every string, since none has a negative length.
 Each bound is proven against the facts that hold **where that
-bound is evaluated** — the arguments run left to right and the receiver's
-length is read before either of them, so an assignment in argument 1
-cannot prove argument 0 and an argument that rebinds the receiver takes the
-proof with it (`perf_clamp_order`, `perf_clamp_rebind`). A bound it could
+bound is evaluated**, and no argument can store into a local that the
+receiver or another bound reads (`perf_clamp_order`, `perf_clamp_rebind`).
+A bound it could
 not prove keeps the clamp and is reported by the performance warning
 below.
 
 *Tests:* `str_bytes`, `perf_clamp_quiet`, `perf_clamp_order`,
-`perf_clamp_rebind`; `reject_str_substring_arity`.
+`reject_str_substring_arity`.
 
 **`s.slice(start, end)`** does not clamp: `start` and `end` must satisfy
 `0 <= start <= end <= s.length` and anything else **panics** with
@@ -5133,11 +5129,10 @@ a local, a parameter or a `this.<field>` path; the key may also be a literal
 (`map_fused_this_field`, `map_fused_literal_key`). Between the probe and the
 write — inside the value, and between the `has` and the branch's first
 statement — there is no call of any kind, no `new`, array or object literal,
-template literal or string `+`, and no assignment, `++`, `--` or compound
-assignment; `&&`, `||`, `??` and the ternary may stay, and a `??` default
+template literal or string `+`; `&&`, `||`, `??` and the ternary may stay, and a `??` default
 still runs only where the key is missing. A pattern outside these rules is
 not an error: it compiles as the separate calls it is, one probe each, and
-prints what they print (`map_fused_no_call`, `map_fused_no_assign`,
+prints what they print (`map_fused_no_call`,
 `map_fused_no_key_spelling`, `map_fused_no_element_receiver`,
 `map_fused_no_template`, `map_fused_no_statement_before`). The places are
 compared, not what they hold, so an alias of the receiver is not fused
