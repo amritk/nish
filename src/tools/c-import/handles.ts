@@ -106,14 +106,14 @@ const isGuarded = (call: HandleCall): boolean =>
 export const needsMisuse = (handle: HandleClass): boolean =>
   isGuarded(handle.maker) || handle.methods.some(isGuarded)
 
-/** `doc`, a written comment or nothing, moved in to a class member's column. */
+/** `doc`, a written comment or nothing, moved in to a class member's column, blank lines left empty. */
 export const indented = (doc: string): string => {
   const out = new StringBuilder()
   let start = 0
   while (start < doc.length) {
     const nl = doc.indexOf("\n", start)
     const end = nl < 0 ? doc.length : nl
-    out.add(`  ${doc.slice(start, end)}\n`)
+    out.add(end > start ? `  ${doc.slice(start, end)}\n` : "\n")
     start = end + 1
   }
   return out.toText()
@@ -130,7 +130,7 @@ export const underscored = (base: string, count: i32): string => {
 }
 
 /** `base`, with as many `_` after it as it takes to be a name `taken` does not hold; claims it. */
-const unusedLocal = (base: string, taken: StringSet): string => {
+export const unusedLocal = (base: string, taken: StringSet): string => {
   let count = 0
   while (taken.has(underscored(base, count))) {
     count += 1

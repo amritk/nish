@@ -1247,7 +1247,8 @@ A page's module calls C in the same way, linked by a command of its own:
 come from a [host module](#functions-the-page-supplies-host-modules) instead.
 
 For a whole library, `nish c-import` writes these declarations from its
-header: see [Binding a C library](c-import.md).
+header, and `--lang c++` reads a C++ one: see
+[Binding a C library](c-import.md).
 
 A function from the C library links with `nish run` or `--link` as it is.
 Your own C, and any other library, is named in the `nish.link` field of the
@@ -1270,8 +1271,9 @@ reads it, and `nish run` and `--link` link what it names:
   search path needs `libraryDirs` or `pkgConfig`, below. The run cache does
   not follow a library the linker finds on its default path: after rebuilding
   one or changing `LIBRARY_PATH`, clear the cache.
-- `sources` are `.c` files inside the package, by their path relative to
-  `package.json`. Each is compiled with clang beside the runtime. A path that
+- `sources` are C (`.c`) or C++ (`.cpp`, `.cc`) files inside the package, by
+  their path relative to `package.json`. Each is compiled with clang beside the
+  runtime, and a C++ one also links the target's C++ standard library. A path that
   is absolute, holds a backslash or a character outside printable ASCII,
   climbs out with `..`, or resolves outside the package through a symbolic
   link is refused (NL3060).
