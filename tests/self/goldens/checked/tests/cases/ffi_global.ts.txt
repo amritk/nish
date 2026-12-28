@@ -3,8 +3,8 @@
 entry: tests/cases/ffi_global.ts
 import readStruct from "nish:unsafe" -> builtin readStruct
 unsafe import 7:10 readStruct from "nish:unsafe"
-unsafe call 77:22 readStruct (node 401)
-unsafe call 79:25 readStruct (node 417)
+unsafe call 79:22 readStruct (node 405)
+unsafe call 81:25 readStruct (node 421)
 struct Origin (class) size=16 align=8
   field x: i32 index=0 offset=0
   field y: i64 index=1 offset=8
@@ -51,16 +51,16 @@ function run(): i32 -> @run [exported]
   callee +1:3 bump -> @bump
   callee +2:78 shadow -> @shadow
   local +5:9 old: i32 (const)
-  local +6:9 now: i32 (const)
-  callee +8:47 counterInC -> @counterInC
-  callee +15:3 keep -> @keep
-  callee +16:3 tick -> @tick
-  callee +17:3 tick -> @tick
-  callee +18:3 untick -> @untick
-  callee +20:23 cellAt -> @cellAt
-  callee +21:10 cellOf -> @cellOf
-  local +22:9 was: boolean (const)
-  callee +24:78 readyInC -> @readyInC
-  local +25:9 at: Origin (const)
-  callee +26:3 bump -> @bump
-  local +27:9 later: Origin (const)
+  local +8:9 now: i32 (const)
+  callee +10:47 counterInC -> @counterInC
+  callee +17:3 keep -> @keep
+  callee +18:3 tick -> @tick
+  callee +19:3 tick -> @tick
+  callee +20:3 untick -> @untick
+  callee +22:23 cellAt -> @cellAt
+  callee +23:10 cellOf -> @cellOf
+  local +24:9 was: boolean (const)
+  callee +26:78 readyInC -> @readyInC
+  local +27:9 at: Origin (const)
+  callee +28:3 bump -> @bump
+  local +29:9 later: Origin (const)

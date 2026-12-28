@@ -288,9 +288,7 @@ whatever either side proved: inside
 `if (s.kind === Kind.Circle || s.kind === Kind.Square)`, `s` is a
 `Circle | Square`. That union still has only its tag, but its tag cannot be
 `Kind.Tri`, so testing for it there is an error (NL2531). The side of an `&&`
-where it failed works the same way, and so does an enum variable. A test may
-also read the variable through an assignment, as in
-`if ((t = next()).kind === Kind.Square)`, which narrows the `t` just stored.
+where it failed works the same way, and so does an enum variable.
 
 An assignment to the variable drops what a test proved, so a read after it
 needs a new test. Past an `if`, the variable is what the arms that carry on
@@ -384,8 +382,6 @@ const settled = (n: i32): boolean => {
 A loop that holds any of these is read more loosely:
 
 - a field path such as `h.k`;
-- an assignment written inside another expression (an argument, an
-  initializer, the inner `=` of `k = j = Kind.C`);
 - a store of a field or method call read through an array element, a call's
   result or an object the loop itself creates (`gs[0].b`);
 - a store of a `let` the loop declares or of a `const` it copies from another

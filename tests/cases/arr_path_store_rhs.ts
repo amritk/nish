@@ -1,8 +1,6 @@
-// `h.xs[i] = (i = 0)`: the store reads `i` before the value and checks after
-// it, so the proof must not be taken in the state the value left behind, where
-// `i` is 0. Run by tests/run.js: exit 1 with
-// "index out of range: 1000000 >= 3". Proven, it wrote a million slots past
-// the array.
+// `h.xs[i] = (i = 0)`, `arr_bounds_store_rhs` through a field: the value that
+// wrote the index it is stored at is refused, because an assignment is a
+// statement (WP110 S2).
 class Holder {
   xs: i32[];
   constructor(xs: i32[]) {

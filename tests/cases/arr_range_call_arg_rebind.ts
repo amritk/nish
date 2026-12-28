@@ -1,8 +1,7 @@
-// WP15 §2.4: an argument evaluated after the index rebinds the local the index
-// was read from. `i` is 50 when it is passed and 0 once the next argument has
-// run, so what the state says about `i` at the call is not about the value
-// `pick` got: the site carries nothing for `a`, `pick` keeps its check, and the
-// second call panics with `index out of range: 50 >= 3`.
+// WP15 §2.4: an argument that rebinds the local an earlier argument read. What
+// the state said about `i` at the call was then not about the value `pick` got,
+// so the site carried nothing for `a`. An assignment is a statement (WP110 S2),
+// so no argument can rebind a local and the call is refused.
 const pick = (xs: i32[], a: i32, b: i32): i32 => xs[a] + b * 0;
 
 export const main = (): number => {

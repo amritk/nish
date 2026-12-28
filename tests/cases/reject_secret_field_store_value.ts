@@ -1,10 +1,11 @@
-// A field's store is a statement: its value bound to a local would be a
-// second owner of the key, as `const x = this.k` is.
+// The key a constructor just stored into a field, bound to a local, would
+// have a second owner.
 import { Secret, secret, wipe } from "nish:secret";
 class Holder {
   readonly k: Secret<u8[]>;
   constructor() {
-    const x = (this.k = secret([toU8(1), toU8(2)]));
+    this.k = secret([toU8(1), toU8(2)]);
+    const x = this.k;
     wipe(x);
   }
   wipe(): void {

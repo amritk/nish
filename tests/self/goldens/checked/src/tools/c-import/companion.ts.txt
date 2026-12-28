@@ -55,7 +55,7 @@ function wrapperText(symbol: string, name: string, result: string, types: string
   callee +12:44 StringBuilder.toText -> @StringBuilder.toText
   callee +13:13 beforeName -> @beforeName
   callee +13:77 StringBuilder.toText -> @StringBuilder.toText
-function companionHead(header: string, defines: string[]): string -> @companionHead [exported]
+function defineLines(defines: string[]): string -> @defineLines [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_overflow nish_panic_slice nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new
   pointer defines: size=0 writesThrough=false captured=false
@@ -65,8 +65,13 @@ function companionHead(header: string, defines: string[]): string -> @companionH
   local +1:14 define: string (const)
   local +2:11 eq: i32 (const)
   callee +4:5 StringBuilder.add -> @StringBuilder.add
-  callee +6:3 StringBuilder.add -> @StringBuilder.add
-  callee +7:10 StringBuilder.toText -> @StringBuilder.toText
+  callee +6:10 StringBuilder.toText -> @StringBuilder.toText
+function companionHead(header: string, defines: string[]): string -> @companionHead [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: defineLines nish_str_concat
+  pointer defines: size=0 writesThrough=false captured=false passedTo=defineLines#0
+  stackSites=0 stackLocals=0
+  callee +0:6 defineLines -> @defineLines
 function closingParen(spelling: string, open: i32): i32 -> @closingParen [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: open
@@ -86,7 +91,7 @@ function prototypeOf(name: string, signature: string): string -> @prototypeOf [e
   local +5:9 rest: string (const)
   callee +6:10 isCSpelling -> @isCSpelling
   callee +6:40 isCSpelling -> @isCSpelling
-function companionPath(out: string): string -> @companionPath [exported]
+function companionPath(out: string, isCxx: boolean): string -> @companionPath [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_slice nish_str_at nish_str_concat nish_str_new
   stackSites=0 stackLocals=0

@@ -24,10 +24,10 @@ under [Semantics decisions](semantics-decisions.md).
 | `c ? a : b` | `boolean`, two of one type | that type |
 | `a ?? d` | a `Map.get` result | `V` |
 | `a ?? d` | a `T \| null` | `T` or `T \| null` |
-| `x = e` | a mutable target | the target's type |
-| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | the target's type |
-| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | the target's type |
-| `++x --x x++ x--` | numeric mutable local | new / old value |
+| `x = e` | a mutable target | nothing: [a statement](#an-assignment-is-a-statement-not-a-value) |
+| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | nothing: a statement |
+| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | nothing: a statement |
+| `++x --x x++ x--` | numeric mutable local | nothing: a statement |
 | `,` | forbidden | – |
 | `a?.b ?? d`, `a?.m() ?? d` | a `T \| null` chain | the last link's type |
 | `await f(x)` | a direct `async` call | the call's `T` |
@@ -194,8 +194,8 @@ is evaluated exactly once.
   `reject_arr_element_bitwise_f64`;
   `tests/differential/corpus/bit_compound_target`
 
-**`++x --x x++ x--`** work on a numeric mutable local only, and give the new
-/ old value.
+**`++x --x x++ x--`** work on a numeric mutable local only, and are statements:
+neither form gives a value, so the two spellings mean the same.
 
 - *Lowering:* load, `add 1`, store.
 - *Tests:* `cf_incdec`; `reject_cf_incdec_param`, `reject_cls_field_incdec`
@@ -242,6 +242,42 @@ the validator ([Forbidden constructs](forbidden-constructs-phase-0-validator.md#
 **`+x`** is not supported.
 
 - *Tests:* `Unsupported unary operator` *(CLI only)*
+
+## An assignment is a statement, not a value
+
+An assignment, a compound assignment, `++` and `--` store and give nothing
+back. Each stands as an expression statement, or as the whole initializer or
+incrementor of a `for` header; read anywhere else it is refused in both
+dialects: `` `a = ...` is a statement, not a value: … `` (NL2953). So `=`
+where `===` was meant, a chained assignment and a store inside a condition do
+not compile. The message ends with the rewrite for the place the store is in:
+
+| Refused | Written instead |
+| --- | --- |
+| `if ((a = next()) === 0)` | `a = next()` on the line above, then `if (a === 0)` |
+| `if (ok && (a = next()) === 0)`, and to the right of `\|\|`, `??` or `?` | an `if` nested in the first, because the line above would always store |
+| `else if ((a = next()) === 0)` | `else { a = next(); if (a === 0) … }` |
+| `while ((line = read()) !== null)` | `for (let line = read(); line !== null; line = read())` |
+| `while (n-- > 0)` | `while (n > 0) { n--; … }`, which leaves `n` at 0 after the loop, not one past it |
+| `while (i++ < 3)` | `while (true)`, then `const old = i`, `i++`, and a `break` where the test of `old` fails |
+| any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails: at the top of the body, or for a `do` at its end and before each `continue` |
+| `a = b = 1` | `b = 1` and then `a = b` |
+| `const id = next++`, `s.charCodeAt(i++)` | `const old = next` and `next++` above the statement, and `old` in it |
+| `if (a = b)` | `a === b` to compare, or `a = b` on the line above to assign |
+| `(x) => (x.done = true)` | a block body, `(x) => { x.done = true }` |
+
+Parentheses are looked through: `(n = 2);` and `for ((n = 0); n < 3; (n++))`
+compile. Only the outermost store of a `for` header is a statement, so
+`for (i = k = 0; …; i = k += 1)` is refused twice. A concise arrow body is a
+value even where its type is `void`, so the rule never depends on a type. A
+parenthesised destructuring assignment keeps its own refusal, NL2773.
+
+- *Lowering:* a store lowers to its `load`, arithmetic and `store`; nothing
+  reads the result.
+- *Tests:* `assign_statement`; `reject_assign_value`,
+  `reject_assign_value_compat`, `reject_assign_value_skipped`,
+  `reject_assign_value_compare`, `reject_assign_value_arrow`,
+  `reject_assign_value_step`
 
 ## Checked integer division
 
@@ -558,23 +594,22 @@ that, for a local and a path alike:
 
   - in `a && b` and `a || b`, `a`'s facts are proved before `b` runs, so they
     reach the code the condition guards only if nothing `b` does can undo
-    them. A call, an assignment or a field store in `b` drops them by the
-    rules below, and `i < xs.length && xs.pop() > 0` proves nothing about
-    `xs[i]` (`arr_bounds_cond_effect`, `arr_bounds_cond_assign`, and the path
+    them. A call in `b` drops them by the rules below, and
+    `i < xs.length && xs.pop() > 0` proves nothing about
+    `xs[i]` (`arr_bounds_cond_effect`, and the path
     forms `arr_path_cond_*`: a call, a store, a root reassignment, `||`, a
-    ternary, a `while`, a string path, a generic class and f64 mode);
+    ternary, a `while`, a string path, a generic class and f64 mode). A store
+    between the test and the index drops them too (`arr_bounds_cond_assign`);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
     `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
-    only if `v` leaves alone `a`, every local the index reads and any length it
-    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
-    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
-    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    only if `v` leaves alone `a` and any length the index is taken from:
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keeps
+    its check (`arr_index_bitwise_rebound`). A callee known only to read `xs`
+    leaves it proven. `v` cannot store into a local the index reads: a value
+    that is a store is refused (`arr_bounds_store_rhs`,
     `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
-    the last one proven. A field store evaluates its receiver before
-    its value, and `g.hs[i].n = (i = 0)` is judged that way round
-    (`arr_path_store_rhs_field`);
+    `arr_path_store_rhs_compound`, `arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
     body *and* from every `continue`, so they are judged against what holds
     on all of those edges: a `continue` branch that rebinds the array, moves
@@ -666,8 +701,8 @@ A function every call to which the compiler can see is **entered with what
 every call site proves** about its parameters: a floor and an upper bound of
 an integer parameter, and length facts about a holder read off a parameter or
 `this` — `this.v.length >= 6`, `i < this.v.length`. Each site is judged once
-its arguments have run, a fact about the local an argument named is carried
-only while no later argument writes it (`arr_range_call_arg_rebind`), and an
+its arguments have run, none of which can store into a local another one named
+(`arr_range_call_arg_rebind`), and an
 argument handed to a parameter of a different integer type carries nothing.
 The sites are joined — the weaker floor, the higher bound, the shorter
 length, a relation only where every site states it
@@ -707,17 +742,16 @@ is an index outside the "numeric-shaped" forms listed under
 use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
 the same expression bound to a local does, and a mask or a shift that bounds the
 index drops the check as it does there (`arr_index_bitwise`). An index that is
-a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
-`Element access requires a numeric index` *(CLI only)*, and so is one with such
-an operand to a binary operator or `~` (`reject_index_assignment`, and its
-`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
-operand of a unary `-` and a call's arguments are not looked into, so
-`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
-it needs `--allow-panics`. The array is read before the index, and a
+a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with a
+conditional as an operand to a binary operator or `~`
+(`reject_index_assignment_conditional`). A write in an index, `a[k = 1]`,
+`a[k++]` or `a[--k]`, is a store read as a value, NL2953
+(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`
+and `_not` forms). The array is read before the index, and a
 call in the index that may replace the array keeps the check. `a[i] = v` reads
-both before `v` and checks after it, so a call or a write in `v` that may change
-what was read keeps the check too (`arr_index_bitwise_rebound`,
-`arr_index_bitwise_rewritten`).
+both before `v` and checks after it, so a call in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`).
 
 ## Array literals
 
