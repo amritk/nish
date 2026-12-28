@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Phone test · nish</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="text"></canvas>
+      <textarea
+        id="box"
+        aria-label="The text's keyboard"
+        autocapitalize="off"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+      ></textarea>
+      <p id="status" role="status">Loading.</p>
+    </div>
+    <main>
+      <h1>Phone test</h1>
+      <p>
+        Everything above is drawn by the page, not by the browser. Tap it to type, try each line below, and
+        choose how it went. Then press Copy report and paste the report where you were asked to.
+      </p>
+      <ol id="checks"></ol>
+      <button id="copy" type="button">Copy report</button>
+      <span id="copied" role="status"></span>
+      <pre id="report" hidden></pre>
+      <p>
+        The report holds your answers, the browser, the screen's size and counts of events. It holds nothing
+        you typed, and the page sends nothing anywhere.
+      </p>
+      <p>Built from commit <code id="commit"></code>.</p>
+    </main>
+  </body>
+</html>

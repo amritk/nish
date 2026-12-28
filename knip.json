@@ -21,6 +21,7 @@
     "playground/page/*.mjs",
     "playground/worker/*.mjs",
     "playground/examples/*.ts",
+    "playground/phone-test/*.{ts,mjs}",
     "examples/**/*.{ts,mjs}",
     "examples/gfx/demos/web/coi-sw.js",
     "docs/*.mjs",

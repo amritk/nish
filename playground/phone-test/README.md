@@ -1,0 +1,30 @@
+# The phone test
+
+`https://playground.nishlang.com/phone-test/` shows 200 lines that the page draws
+itself, with a cursor, a selection and touch of its own, and a checklist under
+them. It answers one question before an editor is built this way: do typing,
+selecting and scrolling feel right on a real iPhone and a real Android phone?
+Nothing links to the page, and search engines are asked not to list it.
+
+| File | What it is |
+| --- | --- |
+| `main.ts` | the program that draws the text and decides what a finger means |
+| `grid.ts` | the text's bytes, where its rows begin, and the one function that edits it |
+| `sample.ts` | the 200 lines |
+| `mirror.mjs` | the hidden `<textarea>` that takes the phone keyboard's edits |
+| `keyboard.mjs` | where the text goes while the keyboard is open |
+| `report.mjs` | the checklist and the report |
+| `page.mjs`, `index.html`, `style.css` | the page that joins them |
+
+`playground/build.mjs` builds it into `dist/phone-test/`. The font is
+[`playground/fonts/mono-subset.ttf`](../fonts/README.md). The checks are
+`tests/playground/phone-test.mjs`, in `node tests/run.js playground`.
+
+The page prints the commit it was built from, and so does its report.
+
+## Changes
+
+The site is deployed only when a push touches `playground/`. A fix for this page
+that is made in `std/` or `runtime/` adds a line here, and that deploys it.
+
+- The first version.
