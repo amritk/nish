@@ -114,7 +114,7 @@ export const main = (): i32 => {
 | `throw`, `try` / `catch` | `return Err(m)`, `isErr()`, or `panic(m)` |
 | `any`, `unknown`, `undefined` | name the real type; `T \| null` for absence |
 | `x as T`, `x!`, `typeof`, `instanceof` | there are no casts and no runtime types |
-| `xs.concat(ys)`, `.flat()`, `.shift()` | a `for...of` loop that pushes |
+| `xs.concat(ys)`, `.flat()` | a `for...of` loop that pushes |
 | `xs.reduce(f)`, `let x = xs.find(f)` | `xs.reduce(f, 0)`, which folds into a number or a boolean only; `xs.find(f) ?? d`, or `const x = xs.find(f)` then `if (x !== undefined)`; `includes`, `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
 | `s.split()`, `s.trim()`, `s.toUpperCase()` | `split(s, sep)`, `trim(s)`, `asciiUpper(s)` from `nish/text` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |

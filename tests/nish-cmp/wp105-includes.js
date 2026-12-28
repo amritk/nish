@@ -8,6 +8,7 @@ const NEW_PROGRAMS = [
   "tests/cases/arr_includes_fnref.ts",
   "tests/cases/arr_includes_lend.ts",
   "tests/cases/arr_includes_nan.ts",
+  "tests/cases/arr_includes_nullable.ts",
   "tests/cases/arr_includes_scope.ts",
   "tests/cases/perf_includes_loop.ts",
   "tests/cases/port_rec_includes_quiet.ts",

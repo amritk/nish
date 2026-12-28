@@ -6910,11 +6910,12 @@ interface Array<T> {
   indexOf(searchElement: T, fromIndex?: number): number;
   /**
    * Whether an element is `searchElement`: compared as `indexOf` compares, and a
-   * `NaN` finds a `NaN`, as in JavaScript. An array of an interface holds
-   * copies of its records, so a record pushed onto one is not found there.
-   * One argument (NL2955). It allocates nothing, but it searches from the
-   * first element: asked on every pass of a loop, it is a performance warning
-   * (NL9033) where a `Set` would do. Capability: none.
+   * `NaN` finds a `NaN`, as in JavaScript. An array of an interface no
+   * class implements holds copies of its records, so a record pushed onto one is
+   * not found there. One argument (NL2955). It allocates nothing, but it
+   * searches from the first element: asked of a local array or a parameter on
+   * every pass of a loop, it can be a performance warning (NL9033), which a
+   * `Set` built before the loop answers. Capability: none.
    *
    * @param searchElement the element looked for.
    * @param fromIndex declared to match TypeScript's `lib`; `nish` refuses a second argument.
@@ -7391,7 +7392,7 @@ interface String {
   /**
    * Whether `searchString`'s bytes occur in the string; every string includes
    * `""`. One argument (NL2955): `s.indexOf(sub, from) >= 0` is the search from
-   * an offset. It allocates nothing. Capability: none.
+   * a byte offset. It allocates nothing. Capability: none.
    *
    * @param searchString the bytes looked for.
    * @param position declared to match TypeScript's `lib`; `nish` refuses a second argument.

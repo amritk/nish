@@ -208,7 +208,7 @@ rejects. This table is the highest-value part of the page.
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.shift()`, `.splice` | `` Unknown method `shift` on i32[] (supported: push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
-| `xs.concat(ys)` | `` `concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }` `` | the push loop; to keep `xs` as it is, push onto `xs.slice()` |
+| `xs.concat(ys)` | `` `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }` `` | that loop; to grow `xs` itself, push onto `xs` |
 | `rows.flat()`, `xs.flatMap(f)` | `` `flat` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }` `` | the push loop into an array you declare |
 | `xs.includes(x, from)`, `s.includes(sub, from)` | `` `includes` takes what to look for and no index to start from: … `` | on a string `s.indexOf(sub, from) >= 0`; on an array a loop that starts at `from` |
 | `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2950) | `xs.reduce(f, 0)` |
@@ -261,7 +261,7 @@ rejects. This table is the highest-value part of the page.
 | `const seen = new Set<i32>()` (or a `Map`) inside a loop, dropped at the end of the pass | it compiles, with `NL9025`: `` `seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass `` | create it once above the loop and call `seen.clear()` at the start of each pass |
 | `const c = xs.slice()` inside a loop that changes neither `c` nor `xs` | it compiles, with `NL9026`: `` `c` copies all of `xs` on every pass of this loop `` | read `xs` where it stands, or copy it once above the loop |
 | `xs.sort(cmp)` inside a loop | it compiles, with `NL9027`: `` `xs.sort` sorts all of `xs` again on every pass of this loop `` | sort once after the loop, or insert each element where a binary search puts it |
-| `xs.includes(x)` inside a loop that only reads `xs` or pushes to it | it compiles, with `NL9033`: `` `xs.includes` searches `xs` from its first element on every pass of this loop `` | build a `Set` once before the loop and ask `has`, with an `add` beside each `push`; keep the search if the loop also changes the array through another name or a function |
+| `xs.includes(x)` in a loop that only reads `xs` or pushes to it, where `xs` is a local or parameter declared outside the loop and a `Set` can key on its elements | it compiles, with `NL9033`: `` `xs.includes` searches `xs` from its first element on every pass of this loop `` | build a `Set` once before the loop and ask `has`, with an `add` beside each `push`; keep the search if the loop also changes the array through another name or a function |
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
 | `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
 | `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
@@ -1443,7 +1443,7 @@ export const main = (): i32 => {
   open a scope or call a parallel function. An answer's destination is a fresh
   `const` array that is only indexed, walked with `for...of`, measured with
   `.length`, given as a destination or used through `push`, `pop`, `indexOf`,
-  `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
+  `includes`, `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
   method that takes a callback (NL2394).
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
   (NL2852).

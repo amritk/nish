@@ -6044,7 +6044,7 @@ export const main = (): i32 => {
   - A `spawn`'s destination is a `const` local bound to a literal array or
     `new Array(...)` in the same function, used only by index, `.length`, a
     `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
-    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    `includes`, `join`, `set` or `fill` — never an argument, a task's argument, a stored
     value or a returned one, and never through `slice` or a method that takes
     a callback — so nothing else can reach it. Anything else is
     `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
@@ -15449,7 +15449,8 @@ element, such as `if (a.length > 0)`, the check is proven away
 
 **`a.indexOf(v)`** compares as `===` does: strings by content, classes,
 interfaces and arrays by identity, floats with `fcmp oeq`, so a `NaN` element
-is never found.
+is never found. In a `(string | null)[]` two `null`s are equal, and a `null`
+equals no string.
 
 - *Lowering:* a scan in the emitted code.
 - *Tests:* `arr_pop_index`; `reject_arr_index_of_type`.
@@ -15459,21 +15460,25 @@ does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
 `0` are one value). It takes one argument: JavaScript's second, the index to
 start from, is refused
 (`` `includes` takes what to look for and no index to start from: … ``,
-NL2955). An array of an interface holds its records inline, so after
-`ps.push(p)` the element is a copy, and `ps.includes(p)` is `false` where Node
-answers `true`, as `ps.indexOf(p)` is `-1`; an array of a class holds the object
-itself.
+NL2955). An array of an interface no class implements holds its records inline,
+so after `ps.push(p)` the element is a copy, and `ps.includes(p)` is `false`
+where Node answers `true`, as `ps.indexOf(p)` is `-1`. An array of a class, or
+of an interface a class implements, holds the object itself.
 
 - *Lowering:* the scan `indexOf` emits, answering an `i1`. A float element
   matches on `fcmp oeq`, or on `fcmp uno` of both it and `v`. No allocation.
-- *Warning:* a search of an array the innermost loop did not make, on every
-  pass of that loop, is NL9033, when a `Set` could key on the element and the
-  loop does nothing to the array but read it and push to it
-  (`perf_includes_loop`). Only what the loop does under the array's own name
+- *Warning:* a search in a loop is NL9033 when the array is a local or a
+  parameter, searched under its own name and declared outside the innermost
+  loop, a `Set` could key on the element, and the loop does nothing to the
+  array but read elements by index and call methods that leave them in place
+  (`perf_includes_loop`). Other searches in a loop are not reported: of a
+  module's `const`, of a field (`this.items`), or of the array a `for...of` is
+  walking. Only what the loop does under the array's own name
   counts: where it also changes the array through another name or a function,
   the `Set` would miss the change, so keep the search.
-- *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_callback`,
-  `arr_includes_fnref`, `arr_includes_lend`, `arr_includes_scope`;
+- *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_nullable`,
+  `arr_includes_callback`, `arr_includes_fnref`, `arr_includes_lend`,
+  `arr_includes_scope`;
   `reject_arr_includes_from`, `reject_arr_includes_type`,
   `reject_arr_includes_arity`, `reject_arr_includes_simd`.
 
@@ -15563,7 +15568,8 @@ is required. See [`reduce`](#reduce).
 array: `` `concat` would build a new array out of two on every call … `` is
 NL2953 (`reject_arr_concat`), and `` `flat` would build a new array out of
 nested ones … `` is NL2954 (`reject_arr_flat`, `reject_arr_flat_map`). Push each
-element in a loop.
+element in a loop: onto `a.slice()` to keep `a` as it is, or onto `a` itself to
+grow it.
 
 **`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
@@ -15642,10 +15648,10 @@ not ASCII (NL8001, under "Portability warnings").
 
 **`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
 includes `""`. The answer is no offset, so on text that is not ASCII it is still
-Node's; only a `sub` that is half of a surrogate pair (`"\uD83C"`) is not found
-inside the whole character, where Node finds it. It takes one argument: JavaScript's second, the offset to start from, is
-refused under NL2955, whose message gives the same test as
-`indexOf(sub, from) >= 0`.
+Node's, unless `s` or `sub` holds half of a surrogate pair on its own
+(`"\uD83C"`), where the two may differ. It takes one argument: JavaScript's
+second, the offset to start from, is refused under NL2955, whose message gives
+the test to write, `s.indexOf(sub, from) >= 0`, where `from` counts bytes.
 
 - *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
   `icmp sge i64 …, 0`. No allocation.

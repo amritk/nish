@@ -2127,7 +2127,8 @@ const stringLength = (emitter: Emitter, str: string): string => {
 }
 
 /**
- * `===` for an element type: strings compare by content, floats with
+ * `===` for an element type: strings compare by content, and so do the two of
+ * a `string | null` once neither is `null`; floats compare with
  * `fcmp oeq` (so a `NaN` element is never found, as in JavaScript), and
  * everything else — integers, booleans, and the pointers of classes,
  * interfaces and arrays — with `icmp eq`.
@@ -2136,8 +2137,41 @@ const emitElementEquals = (emitter: Emitter, elem: i32, a: string, b: string): s
   if (elem === T_STRING) {
     return emitter.fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
   }
+  if (emitter.table.stripNull(elem) === T_STRING) {
+    return emitNullableStringEquals(emitter, a, b)
+  }
   const opcode = isFloat(elem) ? "fcmp oeq" : "icmp eq"
   return emitter.fn.emitValue(`${opcode} ${emitter.llvm(elem)} ${a}, ${b}`)
+}
+
+/**
+ * Whether two `string | null` values are the same text or both `null`.
+ * `nish_str_eq` reads both headers, so it is asked only once neither is `null`.
+ * Leaves the emitter in a new block.
+ */
+const emitNullableStringEquals = (emitter: Emitter, a: string, b: string): string => {
+  const fn = emitter.fn
+  const same = fn.emitValue(`icmp eq i8* ${a}, ${b}`)
+  const entry = fn.currentBlock()
+  const nullBlock = fn.newBlock("eq.null")
+  const textBlock = fn.newBlock("eq.text")
+  const endBlock = fn.newBlock("eq.end")
+  fn.emit(`br i1 ${same}, label %${endBlock.label}, label %${nullBlock.label}`)
+
+  fn.placeBlock(nullBlock)
+  const aNull = fn.emitValue(`icmp eq i8* ${a}, null`)
+  const bNull = fn.emitValue(`icmp eq i8* ${b}, null`)
+  const oneNull = fn.emitValue(`or i1 ${aNull}, ${bNull}`)
+  fn.emit(`br i1 ${oneNull}, label %${endBlock.label}, label %${textBlock.label}`)
+
+  fn.placeBlock(textBlock)
+  const text = fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
+  fn.emit(`br label %${endBlock.label}`)
+
+  fn.placeBlock(endBlock)
+  return fn.emitValue(
+    `phi i1 [ true, %${entry.label} ], [ false, %${nullBlock.label} ], [ ${text}, %${textBlock.label} ]`
+  )
 }
 
 /** `a.push(v)`: grow when full, store at `len`, and answer the new length. */
@@ -2270,6 +2304,8 @@ const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): 
     const bothNaN = fn.emitValue(`and i1 ${elementNaN}, ${probeNaN}`)
     hit = fn.emitValue(`or i1 ${hit}, ${bothNaN}`)
   }
+  // The comparison may have opened blocks of its own.
+  const hitBlock = fn.currentBlock()
   fn.emit(`br i1 ${hit}, label %${endBlock.label}, label %${nextBlock.label}`)
 
   fn.placeBlock(nextBlock)
@@ -2282,9 +2318,9 @@ const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): 
 
   fn.placeBlock(endBlock)
   if (includes) {
-    return fn.emitValue(`phi i1 [ true, %${testBlock.label} ], [ false, %${missBlock.label} ]`)
+    return fn.emitValue(`phi i1 [ true, %${hitBlock.label} ], [ false, %${missBlock.label} ]`)
   }
-  const found = fn.emitValue(`phi i64 [ ${at}, %${testBlock.label} ], [ -1, %${missBlock.label} ]`)
+  const found = fn.emitValue(`phi i64 [ ${at}, %${hitBlock.label} ], [ -1, %${missBlock.label} ]`)
   return emitNumberFromI64(emitter, found, expr)
 }
 

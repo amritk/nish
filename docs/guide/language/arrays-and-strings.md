@@ -52,8 +52,9 @@ loop, or a function that takes
 
 `indexOf` and `includes` compare as `===` does, and `includes` also finds a
 `NaN`, as in JavaScript. `includes` takes no index to start from (NL2955). An
-array of an `interface` type holds copies of its records, so after `ps.push(p)`
-neither one finds `p`; an array of a `class` holds the object itself and does.
+array of an `interface` that no class implements holds copies of its records, so
+after `ps.push(p)` neither one finds `p`. An array of a `class`, or of an
+interface a class implements, holds the object itself, so both do.
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
 `primes[0] = 1` above are fine on a `const`, and `primes = []` would not be.
@@ -181,11 +182,14 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   `xs`, sorts all of the same array again on every pass. Sort it once after
   the loop, or keep it in order as it grows by inserting each element where a
   binary search puts it.
-- **`xs.includes(x)` inside a loop** (NL9033), when the loop only reads `xs` or
-  pushes to it, searches it from the start on every pass. Build a `Set` of the
+- **`xs.includes(x)` inside a loop** (NL9033), when `xs` is a local or a
+  parameter declared outside the loop and the loop only reads it or pushes to
+  it, searches it from the start on every pass. Build a `Set` of the
   elements once before the loop and ask `has`; where the loop pushes, `add` to
   the set as well. The compiler looks only at the name `xs`: if the loop also
   changes the array through another name or a function, keep the search.
+  Not every such search is reported: one of a module's `const` or of a field
+  such as `this.items` is not, though it costs the same.
 
 ### `reduce`
 
@@ -223,8 +227,8 @@ There is no `reduceRight`, `findLast` or `findLastIndex` (NL2946). Write the
 loop that counts down.
 
 There is no `concat` (NL2953), `flat` or `flatMap` (NL2954) either, because each
-builds a new array. Push the elements instead:
-`for (const y of ys) { xs.push(y); }`.
+builds a new array. Push the elements instead, onto a copy to keep `xs` as it is:
+`const out = xs.slice(); for (const y of ys) { out.push(y); }`.
 
 ### `find`
 

@@ -1061,14 +1061,18 @@ export const checkArrayMethod = (
   if (name === "concat") {
     ctx.errorAtProperty(
       access,
-      "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`"
+      "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`"
     )
     return T_ERROR
   }
   if (name === "flat" || name === "flatMap") {
+    const loop =
+      name === "flat"
+        ? "for (const row of rows) { for (const x of row) { out.push(x) } }"
+        : "for (const x of xs) { for (const y of f(x)) { out.push(y) } }"
     ctx.errorAtProperty(
       access,
-      `\`${name}\` would build a new array out of nested ones, and no array method of Nish does: push each element, \`for (const row of rows) { for (const x of row) { out.push(x) } }\``
+      `\`${name}\` would build a new array out of nested ones, and no array method of Nish does: push each element, \`${loop}\``
     )
     return T_ERROR
   }

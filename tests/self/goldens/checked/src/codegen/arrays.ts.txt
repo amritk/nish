@@ -5934,16 +5934,51 @@ function stringLength(emitter: Emitter, str: string): string -> @stringLength
 function emitElementEquals(emitter: Emitter, elem: i32, a: string, b: string): string -> @emitElementEquals
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  escaping: elem
-  calls: Emitter.llvm Emitter.useRuntime IRFunction.emitValue isFloat nish_str_concat
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.llvm#0
+  escaping: a b elem
+  calls: Emitter.llvm Emitter.useRuntime IRFunction.emitValue TypeTable.stripNull emitNullableStringEquals isFloat nish_str_concat
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 emitNullableStringEquals#0 Emitter.llvm#0
   stackSites=0 stackLocals=0
   callee +0:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +0:52 Emitter.useRuntime -> @Emitter.useRuntime
-  local +2:9 opcode: string (const)
-  callee +2:18 isFloat -> @isFloat
-  callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:44 Emitter.llvm -> @Emitter.llvm
+  callee +2:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +3:12 emitNullableStringEquals -> @emitNullableStringEquals
+  local +5:9 opcode: string (const)
+  callee +5:18 isFloat -> @isFloat
+  callee +6:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +6:44 Emitter.llvm -> @Emitter.llvm
+function emitNullableStringEquals(emitter: Emitter, a: string, b: string): string -> @emitNullableStringEquals
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  calls: Emitter.useRuntime IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_str_concat
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 same: string (const)
+  callee +1:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +2:9 entry: IRBlock (const)
+  callee +2:17 IRFunction.currentBlock -> @IRFunction.currentBlock
+  local +3:9 nullBlock: IRBlock (const)
+  callee +3:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +4:9 textBlock: IRBlock (const)
+  callee +4:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +5:9 endBlock: IRBlock (const)
+  callee +5:20 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +6:3 IRFunction.emit -> @IRFunction.emit
+  callee +8:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +9:9 aNull: string (const)
+  callee +9:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +10:9 bNull: string (const)
+  callee +10:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +11:9 oneNull: string (const)
+  callee +11:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +12:3 IRFunction.emit -> @IRFunction.emit
+  callee +14:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +15:9 text: string (const)
+  callee +15:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +15:48 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +16:3 IRFunction.emit -> @IRFunction.emit
+  callee +18:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +19:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitPush(emitter: Emitter, expr: Node, arr: string, elem: i32): string -> @emitPush
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
@@ -6063,7 +6098,7 @@ function emitArraySearch(emitter: Emitter, expr: Node, arr: string, elem: i32): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
   escaping: arr elem
-  calls: ArrayBase.constructor Emitter.emitExpression Emitter.llvm IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock emitElementEquals emitNumberFromI64 isFloat loadElement loadLength nish_panic_index nish_str_concat nish_str_eq
+  calls: ArrayBase.constructor Emitter.emitExpression Emitter.llvm IRFunction.currentBlock IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock emitElementEquals emitNumberFromI64 isFloat loadElement loadLength nish_panic_index nish_str_concat nish_str_eq
   pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.llvm#0 loadLength#0 loadElement#0 emitElementEquals#0 Emitter.llvm#0 emitNumberFromI64#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitNumberFromI64#2
   stackSites=1 stackLocals=0
@@ -6109,19 +6144,21 @@ function emitArraySearch(emitter: Emitter, expr: Node, arr: string, elem: i32): 
   local +28:11 bothNaN: string (const)
   callee +28:21 IRFunction.emitValue -> @IRFunction.emitValue
   callee +29:11 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +31:3 IRFunction.emit -> @IRFunction.emit
-  callee +33:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +34:9 next: string (const)
-  callee +34:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +35:3 IRFunction.emit -> @IRFunction.emit
-  callee +36:3 IRFunction.emit -> @IRFunction.emit
-  callee +38:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +39:3 IRFunction.emit -> @IRFunction.emit
-  callee +41:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +43:12 IRFunction.emitValue -> @IRFunction.emitValue
-  local +45:9 found: string (const)
-  callee +45:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +46:10 emitNumberFromI64 -> @emitNumberFromI64
+  local +32:9 hitBlock: IRBlock (const)
+  callee +32:20 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +33:3 IRFunction.emit -> @IRFunction.emit
+  callee +35:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +36:9 next: string (const)
+  callee +36:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +37:3 IRFunction.emit -> @IRFunction.emit
+  callee +38:3 IRFunction.emit -> @IRFunction.emit
+  callee +40:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +41:3 IRFunction.emit -> @IRFunction.emit
+  callee +43:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +45:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +47:9 found: string (const)
+  callee +47:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +48:10 emitNumberFromI64 -> @emitNumberFromI64
 function emitJoin(emitter: Emitter, expr: Node, arr: string): string -> @emitJoin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression

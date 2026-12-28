@@ -14,6 +14,7 @@ declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
 declare noundef i64 @nish_arena_used() #2
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
@@ -108,12 +109,11 @@ push.store.1:
   ret %struct.nish_array* %33
 }
 
-define internal noundef i32 @run(i32 noundef %calls) #0 {
+define internal noundef nonnull align 8 i8* @run(i32 noundef %calls) #0 {
 entry:
   %hits.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %idx.at = alloca i64, align 8
-  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %hits.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -196,25 +196,29 @@ for.inc:
 
 for.end:
   %31 = load i32, i32* %hits.addr, align 4
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %31
+  %32 = call i8* @nish_str_from_i32(i32 %31)
+  ret i8* %32
 }
 
 define internal noundef i64 @grows(i32 noundef %calls) #0 {
 entry:
   %before.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i64 @nish_arena_used()
   store i64 %0, i64* %before.addr, align 8
-  %1 = call i32 @run(i32 %calls)
-  %2 = call i64 @nish_arena_used()
-  %3 = load i64, i64* %before.addr, align 8
-  %4 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %2, i64 %3)
-  %5 = extractvalue { i64, i1 } %4, 0
-  %6 = extractvalue { i64, i1 } %4, 1
-  br i1 %6, label %ovf.fail, label %ovf.ok
+  %1 = call i64 @nish_arena_mark()
+  %2 = call i8* @run(i32 %calls)
+  %3 = call i8* @nish_arena_keep(i64 %1, i8* %2)
+  %4 = call i64 @nish_arena_used()
+  %5 = load i64, i64* %before.addr, align 8
+  %6 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %4, i64 %5)
+  %7 = extractvalue { i64, i1 } %6, 0
+  %8 = extractvalue { i64, i1 } %6, 1
+  br i1 %8, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  ret i64 %5
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i64 %7
 
 ovf.fail:
   call void @nish_panic_overflow(i32 1)
@@ -223,13 +227,15 @@ ovf.fail:
 
 define void @nish_main() #0 {
 entry:
-  %0 = call i32 @run(i32 3)
-  %1 = call i8* @nish_str_from_i32(i32 %0)
-  %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  %3 = call i64 @grows(i32 1)
-  %4 = call i64 @grows(i32 1000)
-  %5 = icmp eq i64 %3, %4
-  br i1 %5, label %cond.true, label %cond.false
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i64 @nish_arena_mark()
+  %1 = call i8* @run(i32 3)
+  %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
+  %3 = call i8* @nish_str_concat(i8* %2, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %4 = call i64 @grows(i32 1)
+  %5 = call i64 @grows(i32 1000)
+  %6 = icmp eq i64 %4, %5
+  br i1 %6, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -238,9 +244,10 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %6 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), %cond.true ], [ bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), %cond.false ]
-  %7 = call i8* @nish_str_concat(i8* %2, i8* %6)
-  call void @nish_print(i8* %7)
+  %7 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), %cond.true ], [ bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), %cond.false ]
+  %8 = call i8* @nish_str_concat(i8* %3, i8* %7)
+  call void @nish_print(i8* %8)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

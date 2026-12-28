@@ -5355,7 +5355,7 @@ class FactCollector {
       return
     }
     const type = this.unit.program.nodeTypes[receiver.id]
-    if (type >= 0 && this.table.isArray(type) && this.table.refOf(type) === T_STRING) {
+    if (type >= 0 && this.table.isArray(type) && this.table.stripNull(this.table.refOf(type)) === T_STRING) {
       this.facts.callees.add("nish_str_eq")
     }
   }

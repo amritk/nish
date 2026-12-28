@@ -17603,7 +17603,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`
+`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
 ```
 
 ## NL2954
@@ -17611,7 +17611,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }`
+` would build a new array out of nested ones, and no array method of Nish does: push each element, `
 ```
 
 ## NL2955

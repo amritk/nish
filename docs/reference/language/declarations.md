@@ -4333,7 +4333,7 @@ rules keep the program's meaning the same either way:
 A `spawn`'s destination is a `const` local bound to a literal array or
 `new Array(...)` in the same function, used only by index, `.length`, a
 `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
-`join`, `set` or `fill` — never an argument, a task's argument, a stored
+`includes`, `join`, `set` or `fill` — never an argument, a task's argument, a stored
 value or a returned one, and never through `slice` or a method that takes
 a callback — so nothing else can reach it. Anything else is
 `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``

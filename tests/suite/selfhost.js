@@ -1006,23 +1006,24 @@ export const diagnosticsSections = async () => {
     const inclLines = summaries(incl.stderr)
     check(
       "performance: an array `includes` on every pass of a loop warns, and only where a `Set` could answer",
-      incl.status === 0 && positions(inclLines) === "8:9,18:10",
+      incl.status === 0 && positions(inclLines) === "8:9,18:10,29:10",
       incl.stderr
     )
     check(
       "performance: the `includes` warning names the array and the `Set` to build",
-      inclLines.length === 2 &&
+      inclLines.length === 3 &&
         /`xs\.includes` searches `xs` from its first element on every pass of this loop: build a `Set`/.test(
           inclLines[0]
         ) &&
-        /`seen\.includes` searches `seen` .*with an `add` beside each `push`/.test(inclLines[1]),
+        /`seen\.includes` searches `seen` .*with an `add` beside each `push`/.test(inclLines[1]) &&
+        /`xs\.includes` searches `xs`/.test(inclLines[2]),
       incl.stderr
     )
     const inclJson = compile("perf_includes_loop", "perf_includes_json.ll", ["--json"])
     const inclCodes = diagnosticsOf(inclJson.stdout).map((d) => d.code)
     check(
-      "performance: --json gives NL9033 for both searches",
-      inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033",
+      "performance: --json gives NL9033 for every search",
+      inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033,NL9033",
       inclJson.stdout + inclJson.stderr
     )
     const inclOff = compile("perf_includes_loop", "perf_includes_off.ll", ["--no-warn-performance"])

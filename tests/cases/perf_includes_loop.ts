@@ -1,6 +1,6 @@
 // NL9033: a search of the whole array on every pass, where a `Set` built once
-// answers with one probe. `shared` and `unique` warn. The rest are quiet: an
-// array the loop made, one it takes from or stores into, one it hands to a
+// answers with one probe. `shared`, `unique` and `repeats` warn. The rest are quiet:
+// an array the loop made, one it takes from or stores into, one it hands to a
 // function, an element no `Set` keys on (a record), a string, and a search outside a loop.
 const shared = (xs: string[], ys: string[]): i32 => {
   let n = 0
@@ -20,6 +20,15 @@ const unique = (ys: i32[]): i32 => {
     }
   }
   return seen.length
+}
+
+// `xs[i]` reads an element and lets the array go nowhere.
+const repeats = (xs: i32[]): i32 => {
+  let n = 0
+  for (let i = 0; i < xs.length; i++) {
+    n += xs.includes(xs[i]) ? 1 : 0
+  }
+  return n
 }
 
 const ownPass = (rows: i32[][]): i32 => {
@@ -84,6 +93,7 @@ const text = (s: string, parts: string[]): i32 => {
 export const main = (): void => {
   console.log(shared(["a", "b"], ["b", "c"]))
   console.log(unique([1, 2, 1]))
+  console.log(repeats([5, 6, 5]))
   console.log(ownPass([[1], [2]]))
   console.log(drained([1, 2, 3]))
   console.log(stored([0, 0, 0]))

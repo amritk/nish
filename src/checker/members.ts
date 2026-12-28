@@ -1795,8 +1795,8 @@ export const builtinAnswerTop = (program: CheckedProgram, table: TypeTable, call
 
 /**
  * `includes(x, from)`, on an array or a string: refused at `from`, because
- * `indexOf(sub, from) >= 0` already says it for a string and a loop from
- * `from` says it for an array. `instead` is that spelling.
+ * `s.indexOf(sub, from) >= 0` already asks it of a string, from a byte offset,
+ * and a loop from `from` asks it of an array. `instead` is that spelling.
  */
 export const refuseIncludesFrom = (ctx: CheckContext, from: Node, instead: string): i32 =>
   ctx.errorType(from, `\`includes\` takes what to look for and no index to start from: ${instead}`)
@@ -1844,7 +1844,7 @@ const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: No
     return refuseIncludesFrom(
       ctx,
       args.children[1],
-      "`indexOf(sub, from) >= 0` answers the same for a string"
+      "write `s.indexOf(sub, from) >= 0`, where `from` is a byte offset"
     )
   }
   if (name === "includes" || name === "startsWith" || name === "endsWith") {
