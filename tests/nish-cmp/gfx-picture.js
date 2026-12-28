@@ -1,5 +1,5 @@
 // `nish/gfx/picture` loads a picture file into an image (WP113 S8).
-const changelog = "picture files on images"
+const changelog = "load a picture file into an image layer with nish/gfx/picture"
 
 export const declared = [
   {
