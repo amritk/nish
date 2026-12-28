@@ -12,11 +12,11 @@
 // to this same expression anyway, LLVM's scalar evolution folds the induction
 // variable at -O3. `sumArray` has to read every element, so it measures a real
 // pass over the buffer on top of the crossing.
-export const add = (a: number, b: number): number => a + b
+export const add = (a: f64, b: f64): f64 => a + b
 
-export const sumTo = (n: number): number => (n * (n + 1)) / 2
+export const sumTo = (n: f64): f64 => (n * (n + 1)) / 2
 
-export const sumArray = (xs: Float64Array): number => {
+export const sumArray = (xs: Float64Array): f64 => {
   let total = 0
   for (const x of xs) {
     total += x

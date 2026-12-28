@@ -1,4 +1,4 @@
-export const storeSecret = (path: string, secret: string): number => {
+export const storeSecret = (path: string, secret: string): i32 => {
   const tmp = `${path}.tmp`
   const written = writeFileSync(tmp, secret, 0o600)
   if (written.isErr()) {
@@ -11,7 +11,7 @@ export const storeSecret = (path: string, secret: string): number => {
 
 export const lock = (path: string): boolean => createFileSync(path, "", 0o600).isOk()
 
-export const privateDir = (path: string): number => {
+export const privateDir = (path: string): i32 => {
   const made = mkdirSyncMode(path, 0o700)
   return made.isErr() ? -made.error : 0
 }

@@ -7,12 +7,12 @@
 // i32 indices, 10 power iterations over the n x n matrix A(i,j) whose entries
 // are computed on the fly. Prints sqrt(vBv / vv), 1.274224153 for n = 1000.
 // Compile with --number-mode f64.
-const A = (i: i32, j: i32): number => {
+const A = (i: i32, j: i32): f64 => {
   const ij = i + j
   return 1 / toF64((ij * (ij + 1)) / 2 + i + 1)
 }
 
-const mulAv = (n: i32, v: number[], av: number[]): void => {
+const mulAv = (n: i32, v: f64[], av: f64[]): void => {
   for (let i: i32 = 0; i < n; i++) {
     let s = 0
     for (let j: i32 = 0; j < n; j++) {
@@ -22,7 +22,7 @@ const mulAv = (n: i32, v: number[], av: number[]): void => {
   }
 }
 
-const mulAtv = (n: i32, v: number[], atv: number[]): void => {
+const mulAtv = (n: i32, v: f64[], atv: f64[]): void => {
   for (let i: i32 = 0; i < n; i++) {
     let s = 0
     for (let j: i32 = 0; j < n; j++) {
@@ -32,16 +32,16 @@ const mulAtv = (n: i32, v: number[], atv: number[]): void => {
   }
 }
 
-const mulAtAv = (n: i32, v: number[], out: number[], tmp: number[]): void => {
+const mulAtAv = (n: i32, v: f64[], out: f64[], tmp: f64[]): void => {
   mulAv(n, v, tmp)
   mulAtv(n, tmp, out)
 }
 
 export const main = (): i32 => {
   const N: i32 = 3000 // bench:n
-  const u = new Array<number>(N)
-  const v = new Array<number>(N)
-  const tmp = new Array<number>(N)
+  const u = new Array<f64>(N)
+  const v = new Array<f64>(N)
+  const tmp = new Array<f64>(N)
   for (let i: i32 = 0; i < N; i++) {
     u[i] = 1
   }

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "nish:fs"
 import { argv } from "nish:process"
 import { write } from "nish:io"
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (writeFileSync("build/cookbook/out.txt", `${argv.length}\n`).isErr()) {
     return 1
   }

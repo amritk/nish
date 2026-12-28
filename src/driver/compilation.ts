@@ -317,18 +317,9 @@ import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
 
 const SLASH: i32 = 47
 
-/**
- * Every `number` written as a type under `node`, into `sites`. A form lowered
- * before the checker may leave two nodes for one place in the text, and the
- * edits of a fix may not overlap, so a place is taken once.
- */
+/** Every `number` written as a type under `node`, into `sites`. */
 const collectBareNumbers = (node: Node, sites: Node[]): void => {
   if (node.kind === NodeKind.TypeRef && node.text === "number") {
-    for (const site of sites) {
-      if (site.start === node.start) {
-        return
-      }
-    }
     sites.push(node)
     return
   }

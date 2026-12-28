@@ -2,7 +2,7 @@
 // size bench/regex/measure.mjs --size reports.
 import { regexCompile } from "nish/regex"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const compiled = regexCompile("[0-9]+", "")
   if (compiled.isErr()) {
     return 1

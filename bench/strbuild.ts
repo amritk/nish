@@ -8,9 +8,9 @@
 // strbuild-naive.c with malloc/free per string, strbuild.rs with a fresh
 // String per concatenation. Prints the final length; a wrong join would change it.
 // (The fanout 32 is spelled inline: Nish has no top-level constants.)
-const piece = (i: number): string => `${i},`
+const piece = (i: i32): string => `${i},`
 
-const join = (lo: number, hi: number): string => {
+const join = (lo: i32, hi: i32): string => {
   const count = hi - lo
   if (count <= 32) {
     let s = ""
@@ -28,7 +28,7 @@ const join = (lo: number, hi: number): string => {
   return s
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const N = 131072 // bench:n
   const s = join(0, N)
   console.log(s.length)

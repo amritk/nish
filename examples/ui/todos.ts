@@ -263,7 +263,7 @@ const makeApp = (): App => {
  */
 export const start = (): i32 => runApp(makeApp())
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = makeApp()
   const status = runApp(app)
   const all = TODOS[0]
