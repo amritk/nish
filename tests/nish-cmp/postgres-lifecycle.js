@@ -143,4 +143,8 @@ export const declared = [
   ),
   ...rows(["tests/link/std_postgres_async_tls_panic/main.ts"], "main.mjs", machineTypes),
   ...rows(["tests/link/std_postgres_sslmode/main.ts"], "main.h", machineTypes),
+  ...rows(["bench/postgres/main.ts"], "main.h", machineTypes),
+  ...["main.h", "main.mjs"].flatMap((file) =>
+    rows(["tests/link/std_postgres_async_reconnect/main.ts"], file, machineTypes)
+  ),
 ]
