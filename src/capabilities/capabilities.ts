@@ -98,6 +98,29 @@ export const hostlessOnFreestandingWasm = (): i32 =>
   (1 << CAP_SIGNAL) |
   (1 << CAP_TTY)
 
+/**
+ * Whether the runtime symbol `name` is what a builtin lowers to that only its
+ * capability refuses on a freestanding wasm32 build (`hostlessOnFreestandingWasm`),
+ * no rule at the call. A library may then hold a call of it in a function the
+ * program never reaches, and `runtime/runtime-wasm.c` defines none of them, so
+ * `Emitter.emitRuntimePrelude` does.
+ */
+export const isHostlessSymbol = (name: string): boolean =>
+  name === "nish_append_file" ||
+  name === "nish_getenv" ||
+  name === "nish_is_dir" ||
+  name === "nish_mkdir_status" ||
+  name === "nish_monotonic_nanos" ||
+  name === "nish_random" ||
+  name === "nish_read_bytes" ||
+  name === "nish_read_file" ||
+  name === "nish_readdir_list" ||
+  name === "nish_realpath_into" ||
+  name === "nish_spawn" ||
+  name === "nish_spawn_to" ||
+  name === "nish_wall_clock_nanos" ||
+  name === "nish_write_file"
+
 /** The name of the capability with index `index`, as every report spells it. */
 export const capabilityName = (index: i32): string => {
   if (index === 0) {
@@ -460,6 +483,28 @@ export const windowsRefusedModule = (name: string): string => {
   }
   if (name === "std/net/http3-server.ts") {
     return "batched UDP sends"
+  }
+  return ""
+}
+
+/**
+ * What the export `imported` of the `std/` module `name` reaches that no
+ * freestanding wasm32 link has, or `""`. Its import is refused
+ * (`Compilation.refuseTargetlessModules`) because its runtime symbols would be
+ * undefined at the link. Shared memory and SQLite are layers over C functions a
+ * page does not link, whatever is imported of them. A `Mutex` and a `Channel`
+ * wait, which a page's main thread may not, so `runtime-parallel.c` leaves both
+ * out of the threaded page as well (docs/wp89-gfx.md §21, "Left out").
+ */
+export const freestandingWasmRefusal = (name: string, imported: string): string => {
+  if (name === "std/threads.ts" && (imported === "Mutex" || imported === "Channel")) {
+    return `a \`${imported}\`'s wait`
+  }
+  if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
+    return "POSIX shared memory"
+  }
+  if (name === "std/sqlite.ts") {
+    return "SQLite's C library (which `--profile wasi` links)"
   }
   return ""
 }

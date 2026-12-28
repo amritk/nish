@@ -746,6 +746,10 @@ function inlineAllocator(attrGroup: string, realign: boolean): string -> @inline
   calls: bumpAllocator
   stackSites=0 stackLocals=0
   callee +0:3 bumpAllocator -> @bumpAllocator
+function hostlessTrap(signature: string): string -> @hostlessTrap [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_new
+  stackSites=0 stackLocals=0
 function inlineRefAllocator(attrGroup: string): string -> @inlineRefAllocator [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: attrGroup

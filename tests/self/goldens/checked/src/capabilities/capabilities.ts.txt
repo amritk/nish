@@ -27,6 +27,10 @@ function nondeterministic(): i32 -> @nondeterministic
 function hostlessOnFreestandingWasm(): i32 -> @hostlessOnFreestandingWasm [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function isHostlessSymbol(name: string): boolean -> @isHostlessSymbol [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function capabilityName(index: i32): string -> @capabilityName [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -94,4 +98,8 @@ function windowsRefusal(name: string): string -> @windowsRefusal [exported]
 function windowsRefusedModule(name: string): string -> @windowsRefusedModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function freestandingWasmRefusal(name: string, imported: string): string -> @freestandingWasmRefusal [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0

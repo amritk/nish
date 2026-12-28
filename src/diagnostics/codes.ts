@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1159
+export const RULE_COUNT: i32 = 1160
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1656,6 +1656,8 @@ const diagnosticRules = (): string[] => [
   "NL2233",
   "Regular expression literals are forbidden in ",
   "NL1050",
+  ", and a freestanding wasm32 build links none",
+  "NL2959",
   "` in i32 number mode (use --number-mode f64)",
   "NL2071",
   "` takes a call to an `async` function, and `",

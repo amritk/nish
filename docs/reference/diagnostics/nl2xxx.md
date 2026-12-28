@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 947 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 948 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17632,4 +17632,12 @@ The message of an error contains:
 
 ```log
 `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
+```
+
+## NL2959
+
+The message of an error contains:
+
+```log
+…, and a freestanding wasm32 build links none
 ```

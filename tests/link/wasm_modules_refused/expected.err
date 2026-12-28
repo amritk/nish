@@ -1,0 +1,1 @@
+`nish/sqlite` reaches SQLite's C library (which `--profile wasi` links), and a freestanding wasm32 build links none
