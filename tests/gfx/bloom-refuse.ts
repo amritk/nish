@@ -199,7 +199,7 @@ const after = (before: i32): string => {
 
 /** Number `index` of recorded draw `draw`'s uniform block. */
 const recorded = (draw: i32, index: i32): f64 => {
-  if (draw < 0 || draw >= 64 || index < 0 || index >= SLOT_FLOATS) {
+  if (draw < 0 || draw >= 512 || index < 0 || index >= SLOT_FLOATS) {
     return -1.0
   }
   const at: i32 = draw * SLOT_FLOATS + index
@@ -207,7 +207,7 @@ const recorded = (draw: i32, index: i32): f64 => {
 }
 
 const draws = (): void => {
-  console.log(`draws left ${after(55)} ${after(56)}`)
+  console.log(`draws left ${after(503)} ${after(504)}`)
 
   // The program's own numbers, set before the bloom, reach the draw after it,
   // and each level's threshold is its own draw's.
