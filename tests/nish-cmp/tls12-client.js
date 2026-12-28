@@ -338,4 +338,9 @@ export const declared = [
     "exit",
     "a program new in this change: it imports nish/net/tls/client12, which the reference does not have, so only the candidate compiles it"
   ),
+  ...rows(
+    link(["net_http_fetch_tls12"]),
+    "exit",
+    "a program new in this change: it imports nish/net/tls/prf12, which the reference does not have, so only the candidate compiles it"
+  ),
 ]
