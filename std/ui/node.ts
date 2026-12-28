@@ -1258,15 +1258,14 @@ export class UiNode {
    * @internal
    */
   imageBox(out: Shape): Shape {
-    const { picture, id } = this
-    const { layout } = this.ui
+    const { picture } = this
     if (picture === null) {
       return out.place(0, 0, 0, 0)
     }
-    const left = orNone(layout.length(id, slot(BORDER, 0))) + orNone(layout.length(id, slot(PAD, 0)))
-    const top = orNone(layout.length(id, slot(BORDER, 1))) + orNone(layout.length(id, slot(PAD, 1)))
-    const right = orNone(layout.length(id, slot(BORDER, 2))) + orNone(layout.length(id, slot(PAD, 2)))
-    const bottom = orNone(layout.length(id, slot(BORDER, 3))) + orNone(layout.length(id, slot(PAD, 3)))
+    const left = this.inset(0)
+    const top = this.inset(1)
+    const right = this.inset(2)
+    const bottom = this.inset(3)
     const w = orNone(this.w() - left - right)
     const h = orNone(this.h() - top - bottom)
     const x = this.x() + left
@@ -1283,6 +1282,13 @@ export class UiNode {
     const imageW = wide * ratio
     const imageH = high * ratio
     return out.place(x + (w - imageW) / 2, y + (h - imageH) / 2, imageW, imageH)
+  }
+
+  // How far the content is in from one side: 0 is the left, then clockwise.
+  private inset(side: i32): f64 {
+    const { id } = this
+    const { layout } = this.ui
+    return orNone(layout.length(id, slot(BORDER, side))) + orNone(layout.length(id, slot(PAD, side)))
   }
 
   /**

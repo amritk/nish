@@ -29,7 +29,7 @@ export const RING_GAP: i32 = 1
 
 // After every index a program can give, because those with 0 come after them.
 const LAST_RANK: i64 = 4294967296
-const RING_OUT: f64 = 3
+const RING_OUT: f64 = toF64(RING_GAP + RING_WIDTH)
 
 const canFocus = (n: UiNode): boolean => {
   const input = n.input
@@ -160,7 +160,8 @@ export class Focus {
     if (to === null) {
       to = this.nearest(null, isForward)
     }
-    if (to === null) {
+    // The one that has the focus is listed even when it is not drawn.
+    if (to === null || !isDrawn(to)) {
       return false
     }
     this.moveTo(to)

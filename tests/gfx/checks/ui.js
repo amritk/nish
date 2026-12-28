@@ -198,7 +198,7 @@ const RINGS = "    // The ring goes where this frame put the node"
 const FRAMES = `    dirty.frame()\n${RINGS}`
 
 // What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
-const ROUTES = "        this.input.take(event)\n"
+const ROUTES = "        this.route(events, i)\n"
 const PAINTS = "    dirty.requestRedraw = ask\n"
 const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
 

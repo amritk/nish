@@ -266,6 +266,14 @@ const edges = (): void => {
   w.ui.dirty.frame()
   same('with a padding the knob goes to the pointer', near(knob.x() + knob.w() / 2), near(at - 20))
 
+  const g = w.put('gapped', w.make.slider(v, 0, 1, 0).gap(8), 10, 150)
+  w.show()
+  const dot = part(g, 1)
+  const to = dot.x() + dot.w() / 2 - 20
+  w.click(to, 160)
+  w.ui.dirty.frame()
+  same('and with a gap as well', near(dot.x() + dot.w() / 2), near(to))
+
   const tens: Signal<f64> = signal(w.rt, LOW)
   w.put('tens', w.make.slider(tens, 0, 10, 3), 10, 200)
   w.show()

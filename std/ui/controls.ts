@@ -69,7 +69,6 @@ const SLIDER_WIDTH: i32 = 160
 const SLIDER_HEIGHT: i32 = 20
 const TRACK: i32 = 4
 const KNOB: i32 = 16
-const NARROW: i32 = 0
 
 // The parts of a slider with no step that one press of an arrow key moves over.
 const PARTS: f64 = 100
@@ -173,21 +172,23 @@ const checkFace = (c: Control): i32 => (c.isOn() ? ACCENT : PAPER)
 
 const edgeFace = (c: Control): i32 => (c.isOn() ? ACCENT : EDGE)
 
-const knobLeft = (c: Control): i32 => (c.isOn() ? TOGGLE_WIDTH - TOGGLE_KNOB - 4 : NARROW)
+const knobLeft = (c: Control): i32 => (c.isOn() ? TOGGLE_WIDTH - TOGGLE_KNOB - 4 : 0)
 
 const before = (c: Control): f64 => c.slide?.share() ?? 0
 
 const after = (c: Control): f64 => 1 - before(c)
 
-// The middle of the knob goes to the pointer. It stays half a knob from both ends.
+// The middle of the knob goes to the pointer. The lines on both sides of the knob share the
+// room, and a gap of the slider is on both sides too.
 const dragTo = (s: Slide): void => {
-  const { line, min, max, node, value } = s
+  const { line, min, max, node, rest, value } = s
   const { event } = node.ui
-  const room = line.w() + s.rest.w()
+  const room = line.w() + rest.w()
   if (room <= 0) {
     return
   }
-  const part = (event.x - line.x() - toF64(KNOB) / 2) / room
+  const middle = (rest.x() - line.x() - line.w()) / 2
+  const part = (event.x - line.x() - middle) / room
   value.set(s.near(min + part * (max - min)))
 }
 
@@ -273,7 +274,7 @@ export class Controls {
   button(label: string): UiNode {
     const n = this.ui.text(label).paddingLeft(12).paddingRight(12).paddingTop(6).paddingBottom(6)
     const c = new Control(n.states(), null, null)
-    return n.color(INK).tabIndex(NARROW).bindBackground(this.made.computedI32(c, faceOf))
+    return n.color(INK).tabIndex(0).bindBackground(this.made.computedI32(c, faceOf))
   }
 
   /**
@@ -339,8 +340,8 @@ export class Controls {
   slider(value: Signal<f64>, min: f64, max: f64, step: f64): UiNode {
     const { made, ui } = this
     const n = ui.row().width(SLIDER_WIDTH).height(SLIDER_HEIGHT).itemsCenter()
-    const line = ui.row().height(TRACK).basis(NARROW).background(ACCENT)
-    const rest = ui.row().height(TRACK).basis(NARROW).background(FACE_PRESSED)
+    const line = ui.row().height(TRACK).basis(0).background(ACCENT)
+    const rest = ui.row().height(TRACK).basis(0).background(FACE_PRESSED)
     const c = new Control(null, null, new Slide(value, n, line, rest, min, max, step))
     line.bindGrow(made.computedF64(c, before))
     rest.bindGrow(made.computedF64(c, after))
@@ -391,21 +392,13 @@ export class Controls {
 }
 
 // An updater is a function without a context, so it finds its controls here by the graph
-// that calls it, as `nish/ui/node` finds its `Ui`. The one that was found goes first.
+// that calls it, as `nish/ui/node` finds its `Ui`.
 const LAST = new Array<Controls | null>(1)
 
 const ownerOf = (rt: Rt): Controls | null => {
-  const first = LAST[0]
-  let at = first
-  let passed: Controls | null = null
+  let at = LAST[0]
   while (at !== null && at.ui.rt !== rt) {
-    passed = at
     at = at.before
-  }
-  if (at !== null && passed !== null) {
-    passed.before = at.before
-    at.before = first
-    LAST[0] = at
   }
   return at
 }

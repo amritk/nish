@@ -292,6 +292,14 @@ const checkMoved = (): void => {
   )
 }
 
+// The panel `hideIt` hides, for a handler of a store of `Seen`.
+const PANEL = new Array<UiNode | null>(1)
+
+const hideIt = (_: Seen): void => {
+  const panel = PANEL[0]
+  if (panel !== null) panel.opacity(0)
+}
+
 const checkHidden = (): void => {
   const w = new World()
   const { input, root, store, ui } = w
@@ -314,6 +322,22 @@ const checkHidden = (): void => {
   panel.opacity(0)
   input.key(KEY_ESCAPE, 27, 0, ACTION_PRESS)
   same('Escape still takes the focus away', w.at(), '-')
+  panel.opacity(1)
+  input.focus.focus(b)
+  w.flush()
+  PANEL[0] = panel
+  b.onKey(store.handler(new Seen('b', w.log, ui.event), hideIt))
+  input.key(KEY_ENTER, 13, 0, ACTION_PRESS)
+  same('a key handler that hides the node leaves no click', `${w.flush()} ${panel.alpha}`, ' 0')
+
+  const lone = new World()
+  const only = lone.box('only', 0, 0)
+  lone.root.child(only)
+  lone.frame()
+  lone.input.focus.focus(only)
+  expect('Tab with one node stays on it', lone.input.focus.next() && lone.at() === 'only')
+  only.opacity(0)
+  expect('but reaches none when that is not drawn', !lone.input.focus.next() && !lone.input.focus.previous())
 }
 
 class Flip {

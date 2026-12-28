@@ -12,6 +12,7 @@ import {
   KEY_ENTER,
   KEY_TAB,
   MOUSE_LEFT,
+  MOUSE_RIGHT,
   TermEvent,
 } from 'nish/term'
 import { Suite } from 'nish/testing'
@@ -23,6 +24,7 @@ class Tally {
   ui: Ui
   gap: Signal<i32>
   clicks: f64 = 0
+  ups: f64 = 0
   wheelY: f64 = 0
   told: string[] = []
 
@@ -41,6 +43,10 @@ const update = (_rt: Rt, n: i32): boolean => STORE[0]?.update(n) ?? false
 const click = (t: Tally): void => {
   t.clicks += 1
   t.gap.set(40)
+}
+
+const up = (t: Tally): void => {
+  t.ups += 1
 }
 
 const wheel = (t: Tally): void => {
@@ -84,6 +90,12 @@ export const main = (): i32 => {
   ui.row().bindGap(gap.ref).child(first).child(node)
   app.draw()
 
+  app.onEvent = tell
+  mouse(ACTION_PRESS, 50, 10)
+  app.draw()
+  t.ok('an onEvent alone brings nothing to the nodes', tally.told.length === 1 && ui.event.x === 0)
+  app.onEvent = null
+  tally.told = []
   key(KEY_TAB)
   app.draw()
   t.ok('a tree with no input leaves the events for the program', gfxReadInput().step.events.length === 1)
@@ -123,11 +135,18 @@ export const main = (): i32 => {
   app.draw()
   t.ok('a window that loses the focus with a button down clicks nothing', tally.clicks === 3)
   t.ok('and holds nothing', !node.states().pressed.peek() && !node.states().hovered.peek())
+  node.onPointerUp(store.handler(tally, up))
+  gfxPushInput(EVENT_MOUSE, MOUSE_RIGHT, 0, 0, ACTION_PRESS, 130, 10)
+  app.draw()
+  gfxPushInput(EVENT_MOUSE, MOUSE_RIGHT, 0, 0, ACTION_RELEASE, 130, 10)
+  gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
+  app.draw()
+  t.ok('nor does another button come up', tally.ups === 0)
   mouse(ACTION_PRESS, 130, 10)
   mouse(ACTION_RELEASE, 130, 10)
   gfxPushInput(EVENT_FOCUS, 1, 0, 0, 0, 0, 0)
   app.draw()
-  t.ok('one that gains it takes no click away', tally.clicks === 4)
+  t.ok('one that gains it takes no click away', tally.clicks === 4 && tally.ups === 1)
   mouse(ACTION_PRESS, 130, 10)
   mouse(ACTION_RELEASE, 130, 10)
   key(KEY_TAB)

@@ -105,6 +105,16 @@ export class UiEvent {
   wheelX: f64 = 0
   /** How far the wheel moved down. */
   wheelY: f64 = 0
+
+  /** Clears what the last event left, but for where the pointer is and the modifiers. @internal */
+  start(action: i32): void {
+    this.action = action
+    this.button = MOUSE_NONE
+    this.key = 0
+    this.code = 0
+    this.wheelX = 0
+    this.wheelY = 0
+  }
 }
 
 /** What the pointer and the keyboard do to one node, to bind its looks to. */
@@ -171,6 +181,16 @@ export const holds = (n: UiNode, inner: UiNode | null): boolean => {
   return false
 }
 
+// Last first, so that the first one is taken first.
+const pushChildren = (n: UiNode, stack: UiNode[]): void => {
+  const { children } = n
+  for (let k = toI32(children.length) - 1; k >= 0; k--) {
+    if (k < toI32(children.length)) {
+      stack.push(children[k])
+    }
+  }
+}
+
 /**
  * Lists every node that is drawn, each before its children and what is drawn over it.
  * A node with an opacity of 0 is left out with all that is in it, but for `kept`: that
@@ -193,12 +213,7 @@ export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[], kept: UiNode 
         continue
       }
       out.push(n)
-      const { children } = n
-      for (let k = toI32(children.length) - 1; k >= 0; k--) {
-        if (k < toI32(children.length)) {
-          stack.push(children[k])
-        }
-      }
+      pushChildren(n, stack)
     }
   }
 }
@@ -216,15 +231,8 @@ export const isDrawn = (n: UiNode): boolean => {
 }
 
 const isThrough = (n: UiNode): boolean => {
-  let at: UiNode | null = n
-  while (at !== null) {
-    const input = at.input
-    if (input !== null && input.isThrough) {
-      return true
-    }
-    at = at.parent
-  }
-  return false
+  const { input } = n
+  return input !== null && input.isThrough
 }
 
 enum On {
@@ -304,7 +312,6 @@ export class Input {
   readonly event: UiEvent
   /** Which node gets the keys. */
   readonly focus: Focus
-  private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
 
   /**
@@ -326,7 +333,7 @@ export class Input {
    * @returns the node that is drawn last there, or `null`.
    */
   hit(px: f64, py: f64): UiNode | null {
-    const { ui, order } = this
+    const { ui, stack } = this
     const { scale, windowW, windowH } = ui
     // The middle of the device pixel: an edge is on a pixel only up to a rounding.
     const x = (px + 0.5) / scale
@@ -334,18 +341,25 @@ export class Input {
     if (x < 0 || y < 0 || (windowW >= 0 && x >= toF64(windowW)) || (windowH >= 0 && y >= toF64(windowH))) {
       return null
     }
-    drawnOrder(ui, order, this.stack, null)
-    for (let i = toI32(order.length) - 1; i >= 0; i--) {
-      if (i < toI32(order.length)) {
-        const n = order[i]
+    let last: UiNode | null = null
+    for (const root of ui.nodes) {
+      if (root.parent !== null) {
+        continue
+      }
+      stack.push(root)
+      for (let n = takeLast(stack); n !== null; n = takeLast(stack)) {
+        if (n.alpha <= 0 || isThrough(n)) {
+          continue
+        }
         const left = n.x()
         const top = n.y()
-        if (x >= left && y >= top && x < left + n.w() && y < top + n.h() && !isThrough(n)) {
-          return n
+        if (x >= left && y >= top && x < left + n.w() && y < top + n.h()) {
+          last = n
         }
+        pushChildren(n, stack)
       }
     }
-    return null
+    return last
   }
 
   /**
@@ -409,12 +423,8 @@ export class Input {
     const { routing } = ui
     event.x = px / ui.scale
     event.y = py / ui.scale
+    event.start(action)
     event.modifiers = modifiers
-    event.action = action
-    event.key = 0
-    event.code = 0
-    event.wheelX = 0
-    event.wheelY = 0
     const over = this.hit(px, py)
     this.hover(over)
     if (button >= MOUSE_WHEEL_UP && button <= MOUSE_WHEEL_RIGHT) {
@@ -457,10 +467,7 @@ export class Input {
    */
   wheel(dx: f64, dy: f64): void {
     const { event, ui } = this
-    event.button = MOUSE_NONE
-    event.action = 0
-    event.key = 0
-    event.code = 0
+    event.start(0)
     event.wheelX = dx / ui.scale
     event.wheelY = dy / ui.scale
     fire(ui.routing.over, On.Wheel)
@@ -482,16 +489,12 @@ export class Input {
       return
     }
     const { event, ui, focus } = this
-    event.button = MOUSE_NONE
+    event.start(action)
     event.modifiers = modifiers
-    event.action = action
     event.key = key
     event.code = code
-    event.wheelX = 0
-    event.wheelY = 0
     const { focused } = ui.routing
-    const isShown = focused !== null && isDrawn(focused)
-    if (isShown) {
+    if (focused !== null && isDrawn(focused)) {
       fire(focused, On.Key)
       if (!isNode(ui.routing.focused, focused)) {
         return
@@ -508,8 +511,11 @@ export class Input {
       }
     } else if (key === KEY_ESCAPE) {
       focus.blur()
-    } else if (isShown && action === ACTION_PRESS && (key === KEY_ENTER || key === KEY_SPACE)) {
-      fire(focused, On.Click)
+    } else if (action === ACTION_PRESS && (key === KEY_ENTER || key === KEY_SPACE)) {
+      // Asked again, because the node's handler may have hidden it.
+      if (focused !== null && isDrawn(focused)) {
+        fire(focused, On.Click)
+      }
     }
   }
 
@@ -527,47 +533,36 @@ export class Input {
   }
 
   private hover(n: UiNode | null): void {
-    const { routing, rt } = this.ui
+    const { routing } = this.ui
     const before = routing.over
     if (isNode(before, n)) {
       return
     }
-    // In one batch, so that an effect sees every signal as it ends up.
-    rt.begin()
     routing.over = n
-    let left = before
-    while (left !== null) {
-      const states = statesOf(left)
-      if (states !== null && !holds(left, n)) {
-        states.hovered.set(false)
-      }
-      left = left.parent
-    }
-    let at = n
-    while (at !== null) {
-      const states = statesOf(at)
-      if (states !== null) {
-        states.hovered.set(true)
-      }
-      at = at.parent
-    }
-    rt.end()
+    this.mark(before, n, false)
   }
 
   private hold(n: UiNode | null): void {
-    const { routing, rt } = this.ui
+    const { routing } = this.ui
     const before = routing.held
     if (isNode(before, n)) {
       return
     }
-    // In one batch, so that an effect sees every signal as it ends up.
-    rt.begin()
     routing.held = n
+    this.mark(before, n, true)
+  }
+
+  // Tells the nodes the pointer or a press left, and the ones it is on now: `n` and all it
+  // is in. In one batch, so that an effect sees every signal as it ends up.
+  private mark(before: UiNode | null, n: UiNode | null, isPress: boolean): void {
+    const { rt } = this.ui
+    rt.begin()
     let left = before
     while (left !== null) {
       const states = statesOf(left)
       if (states !== null && !holds(left, n)) {
-        states.pressed.set(false)
+        const was = isPress ? states.pressed : states.hovered
+        was.set(false)
       }
       left = left.parent
     }
@@ -575,7 +570,8 @@ export class Input {
     while (at !== null) {
       const states = statesOf(at)
       if (states !== null) {
-        states.pressed.set(true)
+        const now = isPress ? states.pressed : states.hovered
+        now.set(true)
       }
       at = at.parent
     }

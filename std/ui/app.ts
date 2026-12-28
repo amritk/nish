@@ -42,7 +42,7 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, MOUSE_LEFT, TermEvent } from "../term"
+import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
 import { Dirty } from "./dirty"
 import { Input } from "./events"
 import { Ui } from "./node"
@@ -56,15 +56,14 @@ import { CpuPainter } from "./paint-cpu"
  */
 export type Painter = (ui: Ui) => void
 
-// Whether the event lets the left button go only because the window lost the focus. A
+// Whether the event lets a button go only because the window lost the focus. A
 // window that does so lets go of all that was held first, each where it was pressed, and
 // that must not click what the pointer has long left.
 const isCut = (events: TermEvent[], at: i32): boolean => {
   if (at < 0 || at >= events.length) {
     return false
   }
-  const first = events[at]
-  if (first.type !== EVENT_MOUSE || first.button !== MOUSE_LEFT) {
+  if (events[at].type !== EVENT_MOUSE) {
     return false
   }
   for (let i = at; i < events.length; i += 1) {
@@ -199,15 +198,10 @@ export class UiApp {
       this.height = input.height
       const { events } = input.step
       for (let i = 0; i < events.length; i += 1) {
-        const event = events[i]
         if (onEvent !== null) {
-          onEvent(event)
+          onEvent(events[i])
         }
-        if (isCut(events, i)) {
-          this.input.leave()
-        } else {
-          this.input.take(event)
-        }
+        this.route(events, i)
       }
       if (input.wheelX !== 0 || input.wheelY !== 0) {
         this.input.wheel(input.wheelX, input.wheelY)
@@ -231,6 +225,18 @@ export class UiApp {
     }
     this.drawing = false
     return true
+  }
+
+  // Asked for each event whether a node wants it: the one before may have added the first handler.
+  private route(events: TermEvent[], at: i32): void {
+    if (!this.ui.routing.isUsed || at < 0 || at >= events.length) {
+      return
+    }
+    if (isCut(events, at)) {
+      this.input.leave()
+    } else {
+      this.input.take(events[at])
+    }
   }
 
   /**
