@@ -2,7 +2,7 @@
 // `arrayInt` share, against the digit-at-a-time writer it replaced: every
 // digit count, both signs, the i64 limits, and a number that ends exactly at
 // the end of the output buffer.
-import { PgConfig, PgConnection, PG_NEED_MORE } from "nish/net/postgres";
+import { PgConfig, PgConnection, PG_NEED_MORE, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
 
@@ -44,8 +44,12 @@ const ready = (): PgConnection => {
   const c = new PgConfig();
   c.user = "app";
   c.database = "db";
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const password = secret(z("pw"));
-  const conn = new PgConnection(c, password, z("nish-postgres-test"));
+  const conn = new PgConnection(c, password, z("nish-postgres-test"), lifecycle.value);
   wipe(password);
   conn.sent(conn.outputEnd() - conn.outputStart());
   const key: u8[] = [];

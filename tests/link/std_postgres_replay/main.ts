@@ -29,6 +29,7 @@ import {
   PG_NOTICE,
   PG_READY,
   PG_ROW,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { readBytesSync } from "nish:fs";
 import { secret, wipe } from "nish:secret";
@@ -148,8 +149,12 @@ class Replay {
     const config = new PgConfig();
     config.user = user;
     config.database = database;
+    const lifecycle = pgLifecycle();
+    if (!lifecycle.ok) {
+      panic("the postgres lifecycle does not build");
+    }
     const secretPassword = secret(bytesOf(password));
-    this.conn = new PgConnection(config, secretPassword, bytesOf(NONCE));
+    this.conn = new PgConnection(config, secretPassword, bytesOf(NONCE), lifecycle.value);
     wipe(secretPassword);
     if (this.records.length === 0) {
       this.log.push(`no recording ${name}`);

@@ -19,6 +19,7 @@ import {
   PG_FAILED,
   PG_NEED_MORE,
   PG_ROW,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
@@ -131,8 +132,12 @@ const STARTUP_DONE = (): u8[] => {
 
 /** A ready connection of `c` with `b.sql` prepared and answered. */
 const prepared = (b: PgBatcher, c: PgConfig): PgConnection => {
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const password = secret(z("pw"));
-  const conn = new PgConnection(c, password, z("nish-postgres-test"));
+  const conn = new PgConnection(c, password, z("nish-postgres-test"), lifecycle.value);
   wipe(password);
   drain(conn);
   route(b, -1, conn, STARTUP_DONE());
