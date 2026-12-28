@@ -817,7 +817,11 @@ the module keeps in [root storage](#keeping-objects-between-calls-root-storage) 
 with the rest of what the root reaches, and every other is released.
 
 **What an argument costs** is one allocation and one copy for each string on
-each call, beside the encoding itself.
+each call, beside the encoding itself. A path and a 50 KB ASCII source file
+take 2.8 µs a call in Node 22 on a 2.3 GHz Xeon. Encoding both in the page and
+passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µs.
+Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
+([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
 
 Text that crosses every frame can skip both. Declare a `u8[]`
 storage, have the page write into it with `TextEncoder.encodeInto`, and pass

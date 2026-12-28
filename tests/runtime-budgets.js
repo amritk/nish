@@ -2051,8 +2051,8 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * only where the program needs it: a module that crosses no value links the page
  * helpers alone (nish_memory_bytes, nish_page_copy_in/out, nish_page_fill,
  * nish_page_grow) and memory 1's declaration; one that crosses values adds the
- * exchange allocator, nish_alloc_array_from, nish_export_out, nish_string_out,
- * nish_mirror_in and the host-import text path. Measured at this commit's
+ * exchange allocator, nish_alloc_array_from, nish_string_from, nish_export_out,
+ * nish_string_out, nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
  * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548.
  * The owner accepted this ceiling for a module that crosses values (#1953,

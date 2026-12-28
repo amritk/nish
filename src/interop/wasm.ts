@@ -483,7 +483,7 @@ const wasmTakesPacked = (table: TypeTable, sig: FunctionSig): boolean => {
 }
 
 /** Whether an export takes a string. */
-const takesText = (sig: FunctionSig): boolean => sig.paramTypes.includes(T_STRING)
+const takesText = (sig: FunctionSig): boolean => sig.paramTypes.indexOf(T_STRING) >= 0
 
 /** Whether a bridged export returns a string, so the loader carries `stringOut`. */
 const returnsText = (bridged: ExternalFunction[]): boolean => {
