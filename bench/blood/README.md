@@ -129,11 +129,13 @@ moved by more than 0.03 between the two, and the Nish copy's median ratio was
   node. Nish frees a tree whole, as Blood's arena version does, and that version
   is the closer comparison: it takes 1.35 times as long as Nish and uses less
   memory, 4.0 MB against 5.6 MB.
-- **fannkuch-redux: bounds checks.** C is 1% ahead of Nish. Nish cannot prove
-  the indexes here, because they come from the array's own values. With every
-  index in the hot loops unchecked, the program took 188 ms against 203 ms
-  checked and 201 ms for C (medians of 21 interleaved rounds). The port keeps
-  the checks.
+- **fannkuch-redux: no gap.** Its time depends on where the linker puts the
+  loops. Relinked with LLVM's `-align-loops=32` or `64`, the same Nish program
+  took 181 and 179 ms instead of 203. Blood's own IR, relinked by Clang with
+  `-O3 -flto` and no alignment flag, 32 or 64, took 190, 188 and 196 ms against
+  205 as Blood builds it (medians of 11 interleaved rounds). A lead of 10% either
+  way here can be layout alone. Guards that drop some of the port's bounds checks
+  gained nothing beyond that, so it keeps to Blood's source line for line.
 - **nbody: the length test.** Before the port tested its column lengths ahead of
   the loop, Nish took 231 ms against Blood's 222 ms (medians of 15 interleaved
   rounds). The test cut its instructions at n = 200000 from 158.5 to 94.1
