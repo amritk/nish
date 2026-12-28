@@ -1119,7 +1119,7 @@ take the schema from a peer too. `nish/json-schema-file` (#2029):
 `SchemaFileLoader`, which compiles a schema from a file and reads the files its
 references name.
 
-**Anchors.** Every `file:line` in this section is at `24fa5f67e` on
+**Anchors.** Every `file:line` in this section is at `4d7b660ff` on
 `feature/wp69-json-schema-runtime/s3-refs-file`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
@@ -1194,7 +1194,7 @@ from changing a file while it is read; what it read is what is compiled.
 | JSON-40 | Medium | `std/json-schema.ts`: `propertyWork` | Compiling a `\p{…}` takes about 48 KB, and JSON-34's 1,024 steps let one schema have 16,384 of them. A schema of 160 patterns, each of 100 classes, took a process to between 749 and 765 MB while it compiled. | **Fixed.** A property class is 16,384 steps, so a schema has at most 1,024. 1,000 of them take a process to 50 MB, and to 56 MB inside a `[…]`. "compile work: 1030 property classes" failed before. |
 | JSON-41 | Medium | `std/json-schema.ts:1459` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
 | JSON-42 | Low | `std/json-schema.ts:2702` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
-| JSON-43 | Low | `std/json-schema-file.ts:329` (`readFile`) | The root is checked against the path `realpathSync` answers (`:333` to `:335` of that file), and the file is then opened by that path (`:339`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
+| JSON-43 | Low | `std/json-schema-file.ts:331` (`readFile`) | The root is checked against the path `realpathSync` answers (`:335` to `:337` of that file), and the file is then opened by that path (`:341`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:268`
@@ -1341,18 +1341,18 @@ compile ("and does not compile again").
 copy of the tree, and the lines it is quoted with failed.
 
 - What is compared is the resolved path, with a `/` after the root
-  (`std/json-schema-file.ts:333` to `:335`): "../ out of the root", "a file link
+  (`std/json-schema-file.ts:335` to `:337`): "../ out of the root", "a file link
   out of the root", "a directory link out of the root" and "a directory whose
   name starts with the root's".
 - The file `compileFile` is given is held to it too ("the first file is held to
   the root").
 - A root that is no directory leaves nothing readable, rather than everything
-  (`std/json-schema-file.ts:231`, `setRoot`): "a file is no root", "a missing
+  (`std/json-schema-file.ts:233`, `setRoot`): "a file is no root", "a missing
   directory is no root", "after a root that failed, nothing is read".
 - A file outside and one that does not exist get one error ("a missing file
   outside gets the same answer", "and so does one inside"). A `..` kept from
   the URI's own rules by an escaped slash is refused before anything is opened
-  (`schemaFilePath`, `:135`): otherwise a path out of the root and back would
+  (`schemaFilePath`, `:137`): otherwise a path out of the root and back would
   load only when the directory it passes through exists ("a way back through a
   directory outside").
 
@@ -1366,15 +1366,17 @@ outside, read before there was a root", "stays in the compiler after it").
 
 **Only a local file is named.** A reference with another scheme, another host,
 a port, a user, a password or a query is an error (`schemaFilePath`,
-`std/json-schema-file.ts:116`; "another scheme", "another host", "a port", "a
+`std/json-schema-file.ts:118`; "another scheme", "another host", "a port", "a
 user", "a password", "a query"), and so is a path with a NUL ("an escaped NUL").
 
 **What the loader reads is bounded.** One call reads at most `maxBytes` bytes
 over all its files, 16,777,216 by default ("a file of maxBytes is read", "a file
 of one byte more is not", "the limit is over all the files", "a limit below 0
 reads nothing"). `fileOpen` opens a regular file only, so a directory or a pipe
-is an error and nothing waits ("a directory"). One call reads at most `maxFiles`
-files, 256 by default ("maxFiles files are read", "one more is not"). The count is held apart from the bytes because
+is an error and nothing waits ("a directory").
+
+One call reads at most `maxFiles` files, 256 by default ("maxFiles files are
+read", "one more is not"). The count is held apart from the bytes because
 a chain of files, each found only through the one before, is compiled again for
 every link: before there was a limit, a chain of 250 small files took 0.38 s and
 202 MB, one of 500 took 1.5 s and 793 MB, and one of 1,000 took 6.1 s and
