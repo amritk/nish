@@ -14,6 +14,7 @@ import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
+import { runPageJoltChecks } from "../page-jolt/check.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
@@ -8261,4 +8262,28 @@ export const pageSizesSections = () => {
       shown(commented)
     )
   }
+}
+
+export const pageJoltSections = async () => {
+  if (!picks("pageJolt")) {
+    return
+  }
+  // ---- page-jolt: a page that runs a C++ library -------------------------------
+  //
+  // examples/jolt-page builds Jolt, a physics engine in C++, into a library its
+  // page links (WP115 S8). The checks are tests/page-jolt/check.js.
+  if (!selects("page-jolt")) {
+    return
+  }
+  const cxx = WASI_SYSROOT && fs.existsSync(path.join(WASI_SYSROOT, "lib/wasm32-wasi/libc++.a"))
+  if (!HAS_CLANG || !cxx || !has("wasm-ld")) {
+    skip(
+      "skipped: page-jolt needs clang, wasm-ld and a WASI sysroot with libc++ (set WASI_SYSROOT) to build Jolt"
+    )
+    return
+  }
+  const out = path.join(buildDir, "page-jolt")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
 }

@@ -320,7 +320,7 @@ class UiNode
 | `selfStretch(): UiNode` | As the parent's `itemsStretch`, for this node alone. |
 | `shown(): string` | The text the node shows. |
 | `shrink(v: f64): UiNode` | Sets how much of what a line lacks the node gives up. A node starts with 1. |
-| `states(): NodeStates` | Answers what the pointer and the keyboard do to the node, as signals to bind to. They are made by the first call, so a node nobody asks has none. A node that has them takes a press, so `pressed` tells of one without a handler, unless a node around it has a click or pointer handler: the press is then that node's. |
+| `states(): NodeStates` | Answers what the pointer and the keyboard do to the node, as signals to bind to. They are made by the first call, so a node nobody asks has none, and they are the tree's: an effect that asks can run again without ending them. A computed cannot make them. When the first call is in one, `error` is `NoStates` and the signals never change, so ask once outside it. A node that has them takes a press, so `pressed` tells of one without a handler, unless a node around it has a click or pointer handler: the press is then that node's. |
 | `tabIndex(n: i32): UiNode` | Lets the node take the focus without a click or key handler, and says when Tab reaches it. |
 | `text(s: string): UiNode` | Sets the text. |
 | `top(v: i32): UiNode` | Sets how far an `absolute` node is from the top edge of its parent, inside the border. A node in the flow ignores it. |

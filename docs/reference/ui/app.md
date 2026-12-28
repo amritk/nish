@@ -77,7 +77,7 @@ class UiApp
 | --- | --- |
 | `new UiApp(ui: Ui)` | Connects a tree to the loop, by setting its `dirty.requestRedraw`. |
 | `height: i32` | The frame's height in pixels, the unit of an event's `y`. It is read with `width`. |
-| `readonly input: Input` | Brings the events to the nodes, after `onEvent` had each. The app reads events for it once a node has a handler, `states` or a `tabIndex`. |
+| `readonly input: Input` | Brings the events to the nodes, after `onEvent` had each. The app reads events for it once a node has a handler, `states` or a `tabIndex`. In a window larger than `Ui.viewport`, it gives the pointer where it is on the stretched picture. |
 | `onEvent: OnEvent \| null` | Given each event before the frame it caused is laid out. Leave it `null` in a game that calls `gfxReadInput()` itself, and give its nodes no handler, `states` or `tabIndex`: an event is read once, so the two would each see some of them. |
 | `readonly paint: Paint` | What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. |
 | `painter: Painter \| null` | Draws the tree in place of `paint`. `null` for the picture that `paint` describes. |

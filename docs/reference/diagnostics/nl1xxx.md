@@ -2,7 +2,7 @@
 
 # NL1xxx\: forbidden syntax
 
-The 68 codes of band 1. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 69 codes of band 1. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL1001
 
@@ -730,4 +730,12 @@ The message of an error contains:
 
 ```log
 An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first
+```
+
+## NL1069
+
+The message of an error contains:
+
+```log
+A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` where the jump leaves it, or, for `continue outer`, put the inner loop in a function that returns whether to go on
 ```

@@ -16,6 +16,99 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-28
+
+### Breaking changes
+
+- runtime: BufferPool.give and giveSecret answer false for a misused give ([#3996](https://github.com/amritk/nish/pull/3996))
+- checker: Refuse a handle that outlives the handle it was opened from ([#4182](https://github.com/amritk/nish/pull/4182))
+- checker: A `switch` case that runs into the next one is an error (WP110 S1) ([#4249](https://github.com/amritk/nish/pull/4249))
+- checker: WP110 S2 — an assignment is a statement, not a value ([#4313](https://github.com/amritk/nish/pull/4313))
+
+### Added
+
+- runtime: Warn of an OpenID Connect RSA key with the ROCA weakness ([#4199](https://github.com/amritk/nish/pull/4199))
+- runtime: WP113 S4 — basic shapes ([#4187](https://github.com/amritk/nish/pull/4187))
+- runtime: WP112 S3 — the 3D mixer ([#4178](https://github.com/amritk/nish/pull/4178))
+- runtime: WP113 S2 — images that stay smooth at a distance ([#4203](https://github.com/amritk/nish/pull/4203))
+- runtime: The TLS 1.2 PRF and AEAD record protection ([#4189](https://github.com/amritk/nish/pull/4189))
+- checker: Nish/json-schema validates draft 2020-12 schemas at run time (WP69 S1) ([#4143](https://github.com/amritk/nish/pull/4143))
+- runtime: WP76 S3 — concurrent async fetches share one pooled h2 connection ([#4188](https://github.com/amritk/nish/pull/4188))
+- runtime: WP113 S6 — bloom in two calls ([#4241](https://github.com/amritk/nish/pull/4241))
+- checker: Enum ordinals, an enum value's dense index and an enum's member count ([#4224](https://github.com/amritk/nish/pull/4224))
+- runtime: C sources and wasm libraries in a page link ([#4248](https://github.com/amritk/nish/pull/4248))
+- interop: Bind callback parameters and C array globals in c-import ([#4227](https://github.com/amritk/nish/pull/4227))
+- runtime: WP115 S5 — nish/host/device, vibrate and share ([#4255](https://github.com/amritk/nish/pull/4255))
+- runtime: WP115 S3 — when a touch really happened ([#4258](https://github.com/amritk/nish/pull/4258))
+- runtime: Nish/fsm, a table-driven state machine over three enums ([#4260](https://github.com/amritk/nish/pull/4260))
+- checker: WP110 S5 — importing a memory function from nish:unsafe warns ([#4259](https://github.com/amritk/nish/pull/4259))
+- checker: Array `reduce` with a start value and `find` ([#4225](https://github.com/amritk/nish/pull/4225))
+- runtime: Client certificates in the TLS 1.3 client and both fetch clients ([#4197](https://github.com/amritk/nish/pull/4197))
+- interop: WP99 S15 — the C header writes enums, handle classes and declare class structs ([#4261](https://github.com/amritk/nish/pull/4261))
+- runtime: FsmTrace and the Mermaid and DOT export in nish/fsm ([#4276](https://github.com/amritk/nish/pull/4276))
+- runtime: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation ([#4278](https://github.com/amritk/nish/pull/4278))
+- std: SQL functions written in Nish, for nish/sqlite ([#4268](https://github.com/amritk/nish/pull/4268))
+- runtime: WP113 S7 — the courtyard demo ([#4250](https://github.com/amritk/nish/pull/4250))
+- interop: WP115 S2 — call C from a page's module ([#4265](https://github.com/amritk/nish/pull/4265))
+- runtime: Nish/png, a PNG decoder ([#4304](https://github.com/amritk/nish/pull/4304))
+- interop: WP99 S19 — c-import reads a C++ header through a generated extern C shim ([#4269](https://github.com/amritk/nish/pull/4269))
+- runtime: The macOS Keychain's trusted roots in pkiLoadSystemRoots ([#4201](https://github.com/amritk/nish/pull/4201))
+- runtime: Load a picture file into an image layer with nish/gfx/picture ([#4324](https://github.com/amritk/nish/pull/4324))
+- runtime: The opt-in TLS 1.2 client handshake and HttpOptions.minTlsVersion ([#4306](https://github.com/amritk/nish/pull/4306))
+
+### Fixed
+
+- runtime: Answer 500 when a response field is refused, not a panic ([#4207](https://github.com/amritk/nish/pull/4207))
+- runtime: Refuse a percent-encoded octet in an IPvFuture address in isUri and isIri ([#4208](https://github.com/amritk/nish/pull/4208))
+- checker: An element reference counts a second name for its array ([#4166](https://github.com/amritk/nish/pull/4166))
+- runtime: Refuse a hostname label IDNA reserves and run every format test of the suite ([#4243](https://github.com/amritk/nish/pull/4243))
+- runtime: Keep a gRPC server's memory flat over any number of calls ([#4246](https://github.com/amritk/nish/pull/4246))
+- runtime: Give propertyNames a longest member name, documented and tested ([#4263](https://github.com/amritk/nish/pull/4263))
+- runtime: Unsent response bytes wait in shared blocks ([#4264](https://github.com/amritk/nish/pull/4264))
+- runtime: Finish a response without its trailers on HTTP/1.1 and HTTP/3, not a panic ([#4262](https://github.com/amritk/nish/pull/4262))
+- codegen: Compile a `?.` chain that ends in an array callback method ([#4299](https://github.com/amritk/nish/pull/4299))
+- runtime: Finish an empty HTTP/2 response without its trailers, not a panic ([#4283](https://github.com/amritk/nish/pull/4283))
+
+### Performance
+
+- codegen: Test a string argument for NUL once a loop, and fill a returned string in place ([#4242](https://github.com/amritk/nish/pull/4242))
+- runtime: Spend less time per body in HTTP_ENCODER_SMALL ([#4267](https://github.com/amritk/nish/pull/4267))
+- runtime: Carry 32 streams in a QUIC packet, and find a TLS record's padding eight bytes at a time ([#4266](https://github.com/amritk/nish/pull/4266))
+- runtime: Keep one server turn to about 256 requests ([#4275](https://github.com/amritk/nish/pull/4275))
+- runtime: Serve HTTP/3 with fewer walks over a connection's streams ([#4277](https://github.com/amritk/nish/pull/4277))
+
+### Changed
+
+- std: Share one hex decoder from std/atoms/hex.ts ([#3763](https://github.com/amritk/nish/pull/3763))
+
+### Documentation
+
+- Merge main into a pull request only when it shares goldens with it ([#4195](https://github.com/amritk/nish/pull/4195))
+- runtime: WP103 S1 — the design note and the enum spike ([#4198](https://github.com/amritk/nish/pull/4198))
+- runtime: Ring view floor — memcpy-Ir column, A-vs-A band and floor sweep ([#3527](https://github.com/amritk/nish/pull/3527))
+- interop: Put C++ and Rust first in the WP99 plan ([#4226](https://github.com/amritk/nish/pull/4226))
+- interop: Record the issue of WP99 S26 in the plan ([#4254](https://github.com/amritk/nish/pull/4254))
+- plans: Add WP115, phone games and C libraries in web pages ([#4219](https://github.com/amritk/nish/pull/4219))
+- plans: Add WP116, a Nish code editor for phones and computers ([#4298](https://github.com/amritk/nish/pull/4298))
+
+### Tests
+
+- spec: Hold the json-format time, URI, IRI, UUID and template checks to their RFCs (VSPEC S10a) ([#4163](https://github.com/amritk/nish/pull/4163))
+- spec: Hold std/compress to RFC 1950, 1951 and 1952 (VSPEC S12) ([#4186](https://github.com/amritk/nish/pull/4186))
+- self: Run a link program under its `ulimit` file in the Nish runner ([#4332](https://github.com/amritk/nish/pull/4332))
+- codegen: Five Benchmarks Game programs against Blood ([#4333](https://github.com/amritk/nish/pull/4333))
+
+### Build
+
+- deps-dev: Bump knip from 6.56.0 to 6.57.0 in the npm group ([#4169](https://github.com/amritk/nish/pull/4169))
+
+### CI
+
+- Let Cloudflare build and deploy the playground from main ([#4209](https://github.com/amritk/nish/pull/4209))
+- Bump the actions group with 3 updates ([#4168](https://github.com/amritk/nish/pull/4168))
+- Remove the local CI run and its receipts ([#4251](https://github.com/amritk/nish/pull/4251))
+
+
 ## [0.76.0] - 2026-12-26
 
 ### Breaking changes
@@ -3743,3 +3836,4 @@ file per release, and each release's notes and downloads are on the
 [0.74.0]: https://github.com/amritk/nish/releases/tag/v0.74.0
 [0.75.0]: https://github.com/amritk/nish/releases/tag/v0.75.0
 [0.76.0]: https://github.com/amritk/nish/releases/tag/v0.76.0
+[0.77.0]: https://github.com/amritk/nish/releases/tag/v0.77.0

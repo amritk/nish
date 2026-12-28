@@ -109,7 +109,8 @@ copies out what it wants to keep. Nothing here allocates for an event.
 
 ### Input
 
-Brings events to the nodes of one `Ui`.
+Brings events to the nodes of one `Ui`. A point is in device pixels of `Ui.viewport`:
+when the window is larger, `UiApp` works out where on the picture it is.
 
 ```ts
 class Input
@@ -129,7 +130,7 @@ class Input
 | `press(px: f64, py: f64): void` | Presses the left button. |
 | `release(px: f64, py: f64): void` | Lets the left button go. |
 | `take(e: TermEvent): void` | Gives the tree an event that `gfxReadInput` answered. One that is not of a key, a mouse or the window's focus does nothing. |
-| `wheel(dx: f64, dy: f64): void` | Turns the wheel where the pointer was last. |
+| `wheel(dx: f64, dy: f64): void` | Turns the wheel where the pointer was last, over what the last frame put there. |
 
 ### NodeStates
 

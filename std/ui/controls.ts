@@ -240,8 +240,9 @@ const steer = (c: Control): void => {
   }
 }
 
-// A slider takes its own click, or the end of a drag would click a node around it.
-const ignore = (_c: Control): void => {}
+const ignore = (_c: Control): void => {
+  // A slider takes its own click, or the end of a drag would click a node around it.
+}
 
 /** Makes the controls of one `Ui`. Get it from `makeControls`. */
 export class Controls {
