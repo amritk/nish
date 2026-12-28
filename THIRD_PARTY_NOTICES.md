@@ -279,6 +279,18 @@ section 4(b) asks.
 Ported to Nish from Goose (https://github.com/aardappel/goose). Licensed under the Apache License, Version 2.0; see bench/goose/LICENSE.
 ```
 
+### `bench/blood/LICENSE`
+
+[Blood's benchmark suite](https://github.com/anomalyco/blood-benchmarks),
+Copyright (c) 2026 Anomaly, under the MIT License. The five programs of its
+`benches/clbg-kernels/` at commit `0e90979`, ported to Nish. They are programs
+of the Computer Language Benchmarks Game, so each port also carries that
+project's notice, whose licence is `bench/LICENSE-benchmarksgame.md` above.
+
+```notice
+Ported to Nish from Blood's benchmark suite (https://github.com/anomalyco/blood-benchmarks). Copyright (c) 2026 Anomaly. Used under the MIT License; see bench/blood/LICENSE.
+```
+
 ### `bench/awfy/LICENSE.md`
 
 The [Are We Fast Yet](https://github.com/smarr/are-we-fast-yet) benchmarks.
@@ -879,6 +891,16 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/goose/records.ts` | Goose at `3a0aa2e`, `records_var.goose`: the event mix, its sizes and the replay; the column layout is not derived from it | Apache-2.0 | `bench/goose/LICENSE` |
 | `bench/goose/strlist.ts` | Goose at `3a0aa2e`, `strlist.goose`: the word generator, split and scan | Apache-2.0 | `bench/goose/LICENSE` |
 | `bench/goose/words.ts` | Goose at `3a0aa2e`, `words.goose`: the vocabulary, the skewed draw and the open-addressed count; the hash is FNV-1a, not Goose's | Apache-2.0 | `bench/goose/LICENSE` |
+| `bench/blood/nbody.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/nbody/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/spectral-norm.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/spectral-norm/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/fannkuch-redux.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/fannkuch-redux/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/mandelbrot.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/mandelbrot/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/binary-trees.ts` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/binary-trees/main.blood` | MIT | `bench/blood/LICENSE` |
+| `bench/blood/nbody.ts` | Benchmarks Game nbody, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/spectral-norm.ts` | Benchmarks Game spectral-norm, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/fannkuch-redux.ts` | Benchmarks Game fannkuch-redux, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/mandelbrot.ts` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/blood/binary-trees.ts` | Benchmarks Game binary-trees, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `std/math.ts` | fdlibm (FreeBSD msun) `k_tan.c` `__kernel_tan`, `k_sin.c` `__kernel_sin`, `k_cos.c` `__kernel_cos`, `s_tan.c` `tan`, `s_sin.c` `sin`, `s_cos.c` `cos`, `e_rem_pio2.c`'s Cody-Waite reduction (its refinement thresholds widened to 2^-15 and 2^-48 of the argument), `e_atan2.c` `__ieee754_atan2`, `s_atan.c` `atan`, `e_hypot.c` `__ieee754_hypot`, `e_exp.c` `__ieee754_exp`, `e_log.c` `__ieee754_log`, `e_pow.c` `__ieee754_pow` (with JavaScript's NaN cases), `e_fmod.c`'s shift-and-subtract and `k_rem_pio2.c`'s `ipio2` table; the integer Payne-Hanek reduction `trigLarge`, the double-double quotient in `atan2` and the rescale in `hypot` are not derived from it | fdlibm | `std/LICENSE-fdlibm` |
 | `std/crypto/aes.ts` | BearSSL `src/hash/ghash_ctmul64.c` `bmul64()`, narrowed to 32-bit operands as `ghashMul32`; the rest of the module is not derived from it | MIT | `std/crypto/LICENSE-bearssl` |
 | `tests/cases/ct_asm_aes.ts` | the same, through `std/crypto/aes.ts` (a verbatim copy of `ghashMul32` for the disassembly check) | MIT | `std/crypto/LICENSE-bearssl` |

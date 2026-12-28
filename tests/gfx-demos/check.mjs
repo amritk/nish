@@ -826,19 +826,33 @@ if (adapter) {
   // size changed between two reads changes the pixels with no touch at all. So
   // `performance.now` is this check's too: every read of it is a second after
   // the one before, every frame is over its budget, and the size is at its
-  // least after the first few and stays there. `drawn` keeps the size of every
-  // pass of each frame, and the checks below ask that from the first read on
-  // every frame's sizes were the same.
+  // least after the first few and stays there. `drawn` has an entry for each
+  // frame, which opens at its first pass and keeps the size of every one, and
+  // the checks below ask that from the frame of the first read on every
+  // frame's sizes were the same.
+  //
+  // The sign's picture comes over the network, on no clock of this check's, so
+  // the first read waits for the upload of it: a sign that came between two
+  // reads would be pixels no touch changed.
   const STILL_CLOCK = `const clock = { t: 1000, step: 0, reads: 0 };
+  let pictures = 0;
+  const realUpload = GPUQueue.prototype.copyExternalImageToTexture;
+  GPUQueue.prototype.copyExternalImageToTexture = function (...args) {
+    pictures += 1;
+    return realUpload.apply(this, args);
+  };
   performance.now = () => (clock.reads += 1) * 1000;
   const drawn = [];
+  let opened = false;
   const realViewport = GPURenderPassEncoder.prototype.setViewport;
   GPURenderPassEncoder.prototype.setViewport = function (x, y, width, height, ...rest) {
-    drawn[frame.presents] = (drawn[frame.presents] ?? "") + width + "x" + height + " ";
+    if (!opened) drawn.push("");
+    opened = true;
+    drawn[drawn.length - 1] += width + "x" + height + " ";
     return realViewport.call(this, x, y, width, height, ...rest);
   };
   const realRequest = globalThis.requestAnimationFrame.bind(globalThis);
-  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; f(clock.t); });`
+  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; opened = false; f(clock.t); });`
   // Both points are from the canvas's middle, in canvas heights, which is what
   // the camera's angle spans: a sphere's middle at the first pose, as
   // courtyard.ts --held prints it, and the floor between two spheres.
@@ -876,7 +890,11 @@ if (adapter) {
     for (let i = 0; i < a.length; i += 4) if (apart(a, b, i) > 12) n += 1;
     return n / (a.length / 4);
   };
-  const from = frame.presents + 1;
+  await wait(() => pictures > 0 || document.body.dataset.state === "error", 60000);
+  await presented(3);
+  const from = drawn.length - 1;
+  const shown = frame.presents;
+  const arrived = pictures;
   const first = await read();
   const beside = await tap(${JSON.stringify(YARD_BESIDE)});
   const lit = await tap(${JSON.stringify(YARD_SPHERE)});
@@ -898,7 +916,11 @@ if (adapter) {
   finger("pointerup", 21, [-0.2, 0]);
   finger("pointerup", 22, [0.2, 0]);
   extra = {
-    sizes: [...new Set(drawn.slice(from, -1))],
+    // The sign was there before the first read, and nothing came after it.
+    arrived: arrived === 1 && pictures === 1,
+    // One entry a frame, the first read's and the last's among them.
+    counted: drawn.length - from === frame.presents - shown + 1,
+    sizes: [...new Set(drawn.slice(from))],
     beside: [onSphere(first, beside), moved(first, beside)],
     lit: [onSphere(beside, lit), moved(beside, lit)],
     turned: moved(lit, turned),
@@ -912,7 +934,7 @@ if (adapter) {
     chromium,
   })
   const yarded = yard.value?.extra ?? {}
-  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1
+  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1 && yarded.counted === true && yarded.arrived === true
   const yardDetail = JSON.stringify({ ...yard, value: { ...yard.value, pixels: yard.value?.pixels?.length } })
   check(
     "gfx-demos: a tap on a sphere of the page's courtyard changes that sphere's pixels, and a tap on the floor beside it changes none",
@@ -1112,7 +1134,8 @@ if (chromium !== null) {
  * gallery: each path Pages serves (every file in demos/ but _headers, and /)
  * needs COOP same-origin and COEP require-corp to be isolated, takes at most
  * one Cache-Control (Pages joins two rules' values), and the page and its
- * manifest are revalidated on every load.
+ * manifest are revalidated on every load. A .wasm, .mjs, .jpg or .png is
+ * kept for a while, so each needs a max-age.
  */
 const headerFaults = (text) => {
   let rules
@@ -1147,13 +1170,16 @@ const headerFaults = (text) => {
     if ((page || pathname === "/manifest.json") && one("cache-control") !== "no-cache") {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
     }
+    if (/\.(wasm|mjs|jpg|png)$/.test(pathname) && !/\bmax-age=[1-9]/.test(one("cache-control"))) {
+      faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, no max-age`)
+    }
   }
   return faults
 }
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every .wasm, .mjs, .jpg and .png a max-age",
   faults.length === 0,
   faults.join("; ")
 )
@@ -1165,10 +1191,15 @@ const brokenHeaders = headersText
 const brokenFaults = headerFaults(brokenHeaders)
 // And a _headers that forgets a demo's address leaves its page cached.
 const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
+// Nor does a picture beside the page fall under another rule.
+const unkept = headerFaults(headersText.replace(/^\/courtyard-sign\.png\n\s+Cache-Control:.*\n/m, ""))
 check(
-  "gfx-demos: a _headers with no rule for /nave is refused, naming the page it leaves cached",
-  unrouted.some((f) => f.startsWith("/nave: Cache-Control")) && unrouted.length === 1,
-  unrouted.join("; ")
+  "gfx-demos: a _headers with no rule for /nave, or none for /courtyard-sign.png, is refused, naming that one path",
+  unrouted.length === 1 &&
+    unrouted[0].startsWith("/nave: Cache-Control") &&
+    unkept.length === 1 &&
+    unkept[0].startsWith("/courtyard-sign.png: Cache-Control"),
+  [...unrouted, ...unkept].join("; ")
 )
 check(
   "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",
