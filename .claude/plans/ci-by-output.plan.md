@@ -1,6 +1,6 @@
 ---
 name: Pull requests test only what they changed
-overview: CI builds and runs a program only when its compiled output, its runtime or its test changed, instead of whenever a file it might read changed. Tests that do run share programs and reuse compiled C. The same plan removes the shared files parallel runs keep colliding on, and measures whether that is enough for ten times as many agents.
+overview: CI builds and runs a program only when its compiled output, its runtime or its test changed, instead of whenever a file it might read changed. Tests that do run share programs, and the SQLite test programs are built without optimisation. The same plan removes the shared files parallel runs keep colliding on, and measures whether that is enough for ten times as many agents.
 priority: 420
 stages:
   - id: o1-unread-files
@@ -111,25 +111,19 @@ stages:
       - id: o6-summary
         content: Print how many programs were skipped and why in the job summary — see Run only the link programs that moved
         status: pending
-  - id: o7-build-cache
-    title: Keep compiled C between pull requests
-    goal: A pull request compiles only the C it changed in the two sections that spend their time on C
-    verification: node tests/run.js build-cache && node tests/run.js ci-scope
+  - id: o7-sqlite-helpers
+    title: Build the SQLite test programs without optimisation
+    goal: The ten test programs that each compile all of SQLite build in a fraction of the time and still catch what they catch today
+    verification: node tests/run.js --sections sqliteObjects
     todos:
-      - id: o7-room
-        content: Read how much of the repository cache allowance is in use and set the size limit from it — see Keep compiled C between pull requests
+      - id: o7-level
+        content: Build the ten programs in tests/suite/sqlite.js at -O0 through one named constant with its reason — see Build the SQLite test programs without optimisation
         status: pending
-      - id: o7-stale
-        content: Add the build-cache section, which changes each input alone and requires a rebuild — see Keep compiled C between pull requests
+      - id: o7-planted
+        content: Plant one bug per program, show the section fails on each, and list them in the pull request — see Build the SQLite test programs without optimisation
         status: pending
-      - id: o7-restore
-        content: Restore the cache in ci.yml for the two sections and upload what the run added — see Keep compiled C between pull requests
-        status: pending
-      - id: o7-harvest
-        content: Add .github/workflows/build-cache.yml, which adds a merged pull request's entries to the store on main and saves the whole store — see Keep compiled C between pull requests
-        status: pending
-      - id: o7-never
-        content: Keep forks, the Release PR and every release workflow away from it, with a case for each — see Keep compiled C between pull requests
+      - id: o7-measure
+        content: Record the section's CPU time before and after in docs/ci-by-output.md — see Build the SQLite test programs without optimisation
         status: pending
   - id: o8-time-budget
     title: A time budget for the suite
@@ -261,14 +255,14 @@ The replay ignored the checkout's path, which the compiler puts in some module f
 
 The present cache of link results, [tests/link-results.js](../../tests/link-results.js), keys on the compiler's own bytes. It reused 0 of 9,502 programs across 45 sampled shard summaries.
 
-A program that does have to run can also cost less. Two trials on 28 December measured that: many tests sharing one program (o5), and keeping compiled C between runs (o7). A full suite is about 8,200 s of recorded test time. Sharing would save about 6 minutes of CPU in it, and the cache about 11. Both help, and both are small beside running fewer tests and failing sooner (o1, o2, o4 and o6).
+A program that does have to run can also cost less. Trials on 28 December measured three ways: many tests sharing one program (o5), building the SQLite test programs without optimisation (o7), and keeping compiled C between runs, which did not earn its place (see Decisions). A full suite is about 8,200 s of recorded test time. Sharing would save about 6 minutes of CPU in it, and o7 about 5. Both are small beside running fewer tests and failing sooner (o1, o2, o4 and o6).
 
 Parallel runs also collide on files. 46% of pairs of pull requests open together shared a file, and [docs/security/README.md](../../docs/security/README.md) is one of the files most often in the way, mostly for its running totals.
 
 ## Approach
 
 - **Compile everything, run what moved.** Over 66 random link programs in the profile the suite uses, writing the LLVM output took 20% of the time, building the program from it 37% and running it 42%. The run time is nearly all in a few network tests: the medians are 34, 182 and 1 ms. Comparing the output skips the other 80%.
-- **Then make what runs cheaper.** Tests that must run only because the runtime moved share programs, and C that did not change is not compiled again.
+- **Then make what runs cheaper.** Tests that must run only because the runtime moved share programs, and test programs that compile all of SQLite skip the optimiser.
 - **The base commit is the reference.** Once o6 is in, every move is run on the pull request that makes it. A move merged before o6 is covered by the Release PR's full run. Two pull requests that are each fine and break together are not caught, exactly as today; the Release PR's full run is what catches them.
 - **When in doubt, run.** A missing base, an unreadable list or an unknown file means the program runs.
 - **Prove it before relying on it.** o3 replays real past failures and is not finished while one would have been missed.
@@ -278,11 +272,13 @@ Order, with at most four stages at once:
 
 ```mermaid
 flowchart LR
-  o1 --> o2 --> o4 --> o6 --> o7 --> o9 --> o14
+  o1 --> o2 --> o4 --> o6 --> o9 --> o14
   o5 --> o4
   o3 --> o6
-  o11 --> o7
-  o7 --> o8 --> o14
+  o6 --> o8 --> o14
+  o7 --> o8
+  o7 --> o9
+  o11 --> o14
   o10 --> o14
   o12 --> o14
   o13 --> o14
@@ -290,7 +286,7 @@ flowchart LR
 
 **Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `KEYED_SECTIONS` in `tests/suite/sections.js`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. The first stage to need `docs/ci-by-output.md` creates it. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
 
-**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, so do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6, o7 or o9. Pull requests open on 28 December touch these files too: #4257, #4279, #4351 and #4352 `scripts/ci-scope.mjs` (#4351 also `ci.yml`, #4352 also `tests/suite/link.js`), #4350 `tests/suite/harness.js`, and #4331 `tests/suite/runtime.js`. None blocks a stage: whichever merges second merges `main` and runs its section again.
+**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, so do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6 or o9. Pull requests open on 28 December touch these files too: #4257, #4279, #4351 and #4352 `scripts/ci-scope.mjs` (#4351 also `ci.yml`, #4352 also `tests/suite/link.js`), #4350 `tests/suite/harness.js`, and #4331 `tests/suite/runtime.js`. None blocks a stage: whichever merges second merges `main` and runs its section again.
 
 **Waiting for the owner.** A pull request that needs the owner's yes and has not had it at the 24-hour deadline stays open with its checks green. The run closes out, names it in its report, and a later run resumes from it. Stages that depend on it wait; the others do not. A stage closed by its own stop rule counts as done, and the stages after it go ahead.
 
@@ -428,37 +424,35 @@ This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull re
 - The summary prints programs run, skipped for the base, skipped for an earlier run, and given no key.
 - If compiling both sides pushes `quick` past 8 minutes, move the comparison and the dealing to their own job beside `quick`, and have `test` need both.
 
-## Keep compiled C between pull requests
+## Build the SQLite test programs without optimisation
 
-**Depends on:** o6-run-moved-programs, o11-security-index.
+**Depends on:** nothing.
 
-**Owns:** `.github/workflows/ci.yml`, `.github/workflows/build-cache.yml` (new), `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/suite/build-cache.js` (new), `tests/suite/clang-cache.js` (new), `tests/suite/sqlite.js`, `tests/suite/runtime.js`, `docs/security/supply-chain.md`
+**Owns:** `tests/suite/sqlite.js`
 
-This stage's workflow and `ci-scope.mjs` edits wait for the owner on the pull request, unless a `**Pre-approved:**` line here says otherwise.
+**Registered in:** `docs/ci-by-output.md`, its own heading.
 
-Two sections spend almost all their time compiling C, mostly C the pull request did not change. A trial on 28 December ran four commits in a row with a cache keyed by content:
+`sqliteObjects` is the dearest section in `tests/shard-costs.json`. Ten small test programs in it each compile all of SQLite with `-O1`, so most of the section is the optimiser. No comment or document gives a reason for that level. A trial on 28 December changed only the level:
 
-| Section | First commit, CPU | Next three commits, CPU |
+| | `-O1` | `-O0` |
 | --- | --- | --- |
-| `sqliteObjects` | 492 s | 50, 56 and 52 s |
-| `runtimeChecks` | 203 s | 35, 39 and 37 s |
+| The whole section, CPU | 528 s | 223 s |
+| Building the ten programs, CPU | 396 s | 54 s |
+| Running them, CPU | 13 s | 35 s |
+| Checks passed | 68 of 68 | 68 of 68 |
 
-Those times are from a small cache written for the trial, with other work on the machine. The hit counts are exact: 773 of the C compiles in `runtimeChecks` and 150 in `sqliteObjects` were reused.
+The ten are `pcache-park`, `huge-pages`, `huge-pages-asan`, `rowid-cache`, `moved-row`, `seek-cold`, `leaf-seek`, `corrupt-record`, `cursor-reuse` and `feed-fetches`.
 
-- **Use `ccache`,** installed through `.github/actions/apt-install`. `NISH_TEST_CLANG_CACHE=<directory>` turns it on. `tests/suite/clang-cache.js` then puts links named `clang`, `clang++` and `clang-18` in front of `PATH` when one of these two sections starts, and takes them off when it ends. Sections run one after another, so no other section sees them; a case holds that. Other sections gained a quarter or less, and `cliChecks` checks how the compiler calls clang, so none of them use it.
-- **What makes an entry stale.** `ccache` keys on the preprocessed source, the flags and, with `CCACHE_COMPILERCHECK=content`, the compiler's own bytes. The cache's name also carries the runner image and the installed clang and libc package versions. The `build-cache` section changes each of these alone and requires a rebuild: a source, a header, a header in a directory named with `#`, `$` and a blank, one named with a backslash, a flag and the compiler. The home-made cache in the trial gave a stale answer for such a directory, which is why this stage does not write its own.
-- **How a pull request gets it.** GitHub lets a pull request read caches saved by its own branch or by `main`. So a pull request restores from `main` and saves nothing there or in its own scope. Its run uploads the entries it added as an artifact. On a push to `main` the new workflow finds the merged pull request's last green run on its final commit, restores the newest store from `main`, copies the new entries in, trims it to the cap and saves the whole store under a new name. A saved cache cannot be changed and only one is restored, so each must be complete. It checks out, builds and tests nothing. It needs `actions: read`, `pull-requests: read` and `contents: read`, on that job alone. With no artifact, or nothing new in it, it saves nothing. Merges are run one at a time, so two close together do not lose each other's entries.
-- **Who may add to it.** Only a branch in this repository whose pull request merged. A fork's run uploads nothing, and the workflow checks the run's head repository again. It copies only regular files whose names have the form `ccache` writes, and refuses links and anything over the cap.
-- **The risk that is left.** `ccache` does not check a stored object against its source. Code on a branch in this repository could therefore store a wrong object, which two test sections of later pull requests would link. It cannot reach anything that ships or the Release PR's verdict, because those never read the cache. Record it as an accepted finding if the owner approves this stage.
-- **Who never reads it.** The Release PR, the `ci:full` label, `release.yml` and `rebuild.yml` compile everything. Each has a case that fails without it.
-- **Room.** The repository's caches share 10 GB, and GitHub drops the least recently used. Read the present use first. Cap the store at 300 MB. Nothing deletes an old store: GitHub drops it. If the cap does not fit, halve it once; if that does not fit either, close the stage with the numbers.
-- `docs/security/supply-chain.md` gets the new workflow in its scope, and a finding row for who can write to this cache.
+- Put the level in one constant beside the section, with a comment that says why: these programs check what the code does, not how fast it is. Use it at all ten calls and change nothing else in them.
+- **What must not be lost.** The trial planted 17 bugs in `runtime/sqlite/nish-sqlite.c`. Both levels gave the same exit code every time: 14 caught, 3 missed. Every program had at least one that both caught. Plant one bug per program again, one at a time in a scratch copy, and list each with the check that failed. If one is caught at `-O1` and missed at `-O0`, that program keeps `-O1`.
+- The programs that ship SQLite are not affected: `scripts/build.sh` compiles it as before, and the link programs test that build.
+- Do not merge the ten into one program. They need different SQLite settings, and at `-O0` a plain one builds in under 2 s.
+- If the section's CPU time does not fall by at least a third in CI, close the stage with the numbers.
 
-Afterwards, compare both sections' CI time over ten runs before and after. Remove the cache if they do not at least halve.
 
 ## A time budget for the suite
 
-**Depends on:** o7-build-cache.
+**Depends on:** o6-run-moved-programs, o7-sqlite-helpers.
 
 **Owns:** `tests/suite-budget.js` (new), `tests/suite/suite-budget.js` (new), `tests/suite/harness.js`, `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `.claude/testing.md`
 
@@ -471,13 +465,13 @@ Minutes per shard rose from 16.0 to 19.7 in a week.
 
 ## Two shards on one machine
 
-**Depends on:** o7-build-cache.
+**Depends on:** o6-run-moved-programs, o7-sqlite-helpers.
 
 **Owns:** `tests/beside.js` (new), `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`
 
 This is issue #3978. Its file list is older than the split of `tests/run.js`, so use the one here.
 
-Measure on the suite as it is after o7, with three runs of each kind. Build it only if total machine time falls by at least 15% and the longest job stays within 20 minutes. Otherwise close the stage with the numbers. If it is built, its `ci.yml` edits wait for the owner on the pull request.
+Measure on the suite as it is after o6 and o7, with three runs of each kind. Build it only if total machine time falls by at least 15% and the longest job stays within 20 minutes. Otherwise close the stage with the numbers. If it is built, its `ci.yml` edits wait for the owner on the pull request.
 
 ## A report of what CI costs
 
@@ -545,12 +539,13 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 
 ## Decisions
 
-- **Full suite on `main`:** only on the Release PR. No scheduled run. The new job on `main` (o7) saves a cache and runs no tests. Issue #4329 stays the owner's.
+- **Full suite on `main`:** only on the Release PR. No scheduled run. Issue #4329 stays the owner's.
 - **Merge queue and organization:** decided after CI is cheaper, in o14.
 - **Security totals:** taken off the page.
 - **Agent rules:** a separate plan in `amritk/ai`.
 - **Quick checks:** the shards and `nish-cmp` wait for them, with a limit of about 8 minutes.
-- **Shared test programs and a build cache:** the owner asked for both to be tried. Both were measured, and are built as o5 and o7.
+- **Shared test programs:** the owner asked for this to be tried. It was measured and is built as o5.
+- **Keeping compiled C between runs:** tried and dropped. With a warm `ccache`, `runtimeChecks` fell from 239 s to 174 s, `sqliteObjects` from 475 s to 432 s, and `stdPanics` rose from 191 s to 199 s, because half or more of their clang calls are ones `ccache` cannot store. A small home-made cache saved more but gave stale answers for some directory names. A cache would also need a job on `main` and a security finding. o7 gets more from `sqliteObjects` with neither.
 - **Two shards per machine:** measured first, with the bar above.
 - **CI edits merged without a further yes:** only those on the `**Pre-approved:**` lines, and only after a separate reviewer confirms the diff holds nothing else.
 - **Time budget:** fails unless the same pull request raises it. No approval needed.
@@ -563,7 +558,7 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 - A documentation-only pull request, and one that adds only a link program, start no shard they do not need.
 - A pull request that changes `std/` or `runtime/` builds and runs only the link programs that moved, plus those with no key.
 - A pull request that changes `src/` runs every link program it moved, where today it runs almost none.
-- A pull request that changes one runtime C file compiles that file and what includes it in `sqliteObjects` and `runtimeChecks`, not all of it.
+- `sqliteObjects` takes at most half the CPU time it does today, with every check still there.
 - A pull request is never red because of output an earlier merge moved.
 - The replay in `docs/ci-by-output.md` shows no past failure that the new selection would have missed.
 - The median machine time per merge is recorded beside the 12-hour baseline. The target is 2 hours; missing it is reported, not hidden.
@@ -571,7 +566,7 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 ## Out of scope
 
 - Running CI on an agent's own machine. The owner removed that on 27 December.
-- Skipping whole suite sections by comparing output. The build cache gets most of that for the two dearest C sections, with less to go wrong.
+- Skipping whole suite sections by comparing output. Building the SQLite test programs without optimisation (o7) gets much of it for the dearest C section, with less to go wrong.
 - Sharing a program between the tests inside other sections, such as `stdPanics`. It has not been tried.
 - Deleting tests, or lowering any coverage or lint bar.
 - Changes to the workflow skills, which are in `amritk/ai`.
