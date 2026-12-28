@@ -97,6 +97,7 @@ const checkMatches = (t: Suite): void => {
   check(t, 'the case counts', 'Counter counter\nCo^', 'Counter')
   check(t, 'a small letter is not a capital', 'getCount\ngc^', '')
   check(t, 'a later part', 'getAllCounts\ngC^', 'getAllCounts')
+  check(t, 'a part with no first letter', 'getAllCounts\nAC^', '')
   check(t, 'more of that part', 'getAllCounts getAllCats\ngCou^', 'getAllCounts')
   check(t, 'two parts', 'getAllCounts getAll\ngAC^', 'getAllCounts')
   check(t, 'parts out of order', 'getAllCounts\ngCA^', '')

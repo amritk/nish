@@ -27,6 +27,13 @@ PASS  one after this
 PASS  one after a step
 PASS  one after a name that is there
 PASS  one with no end
+PASS  one that the class of another hid
+PASS  one before a bracket
+PASS  one behind many with no end
+PASS  many with no end are read once
+PASS  and many with no bracket
+PASS  and soon
+PASS  one that only a class ends
 PASS  a line that ends a value
 PASS  is divided by the next
 PASS  one that does not
@@ -80,4 +87,4 @@ PASS  has no kind
 PASS  a part of the bytes
 PASS  is of its own kind
 PASS  a line out of the bytes is what they have
-ui editor tokens: 82 passed, 0 failed, 0 skipped
+ui editor tokens: 89 passed, 0 failed, 0 skipped

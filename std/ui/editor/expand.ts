@@ -154,6 +154,7 @@ export class Expander {
   private start: i32 = 0
   private end: i32 = 0
   private isFound: boolean = false
+  private closer: i32 = -1
 
   /**
    * Selects in a text by the tokens a highlighter read of it.
@@ -281,7 +282,7 @@ export class Expander {
       this.wordIn(start, end)
     }
     if (kind === TokenKind.String || kind === TokenKind.Template) {
-      this.textIn(start, end)
+      this.textIn(start, end, kind === TokenKind.Template)
     }
     this.offer(start, end)
   }
@@ -303,13 +304,18 @@ export class Expander {
     this.offer(left, right)
   }
 
-  private textIn(start: i32, end: i32): void {
+  // The text between the quotes. A quote of another kind at an end is part of the text.
+  private textIn(start: i32, end: i32, isTemplate: boolean): void {
     const { buffer } = this
     const first = buffer.byteAt(start)
     const last = buffer.byteAt(bufferMinus(end, 1))
-    const isQuoted = first === DOUBLE_QUOTE || first === SINGLE_QUOTE || first === BACKTICK
+    const isQuoted = isTemplate ? first === BACKTICK : first === DOUBLE_QUOTE || first === SINGLE_QUOTE
     const from = isQuoted ? bufferPlus(start, 1) : start
-    const isClosed = last === DOUBLE_QUOTE || last === SINGLE_QUOTE || last === BACKTICK
+    // A string that an earlier line started does not show its quote here.
+    const isClosed =
+      isTemplate || isQuoted
+        ? last === (isTemplate ? BACKTICK : first)
+        : last === DOUBLE_QUOTE || last === SINGLE_QUOTE
     const to = isClosed && bufferMinus(end, 1) >= from ? bufferMinus(end, 1) : end
     if (from < to) {
       this.offer(from, to)
@@ -481,7 +487,7 @@ export class Expander {
       }
       const isDone = edge === Edge.Whole || edge === Edge.Tail
       // A step that is behind the operand still to come says nothing of its own.
-      const isBehind = role === Role.Step && (!isDone || (edge === Edge.Tail && this.isBehind()))
+      const isBehind = role === Role.Step && (!isDone || (edge === Edge.Tail && this.touchesOperand()))
       if (isOperand) {
         if (edge === Edge.Whole || (edge === Edge.Tail && walk.line !== line) || !this.skipBack(role)) {
           return start
@@ -530,29 +536,22 @@ export class Expander {
   }
 
   // Whether what is directly before the token is not a space or an operator.
-  private isBehind(): boolean {
+  private touchesOperand(): boolean {
     const c = this.buffer.byteAt(bufferMinus(this.walk.start, 1))
     return isNameByte(c) || isCloser(c)
   }
 
   // Goes from an opening bracket to the one that closes it.
   private skipAhead(c: i32): boolean {
-    const { walk } = this
-    const family = bracketFamily(c)
-    let open: i32 = 1
-    while (open > 0) {
-      if (!walk.next()) {
-        return false
-      }
-      open = this.count(open, family, false)
-    }
-    return true
+    const { buffer, highlighter, walk } = this
+    const closer = highlighter.closerAfter(buffer, walk.end, bracketFamily(c))
+    return closer >= 0 && walk.after(closer)
   }
 
   // Goes from the end of an operand to its start. A brace that is not one of a template
   // string is a block's more often than an object's, so there is no way past it.
   private skipBack(role: Role): boolean {
-    const { buffer, walk } = this
+    const { buffer, highlighter, walk } = this
     if (role === Role.Angle) {
       return this.skipTypesBack()
     }
@@ -560,24 +559,8 @@ export class Expander {
       return true
     }
     const family = bracketFamily(buffer.byteAt(walk.start))
-    let open: i32 = 1
-    while (open > 0) {
-      if (!walk.previous()) {
-        return false
-      }
-      open = this.count(open, family, true)
-    }
-    return buffer.byteAt(walk.start) !== OPEN_BRACE
-  }
-
-  // How many brackets of a family are open past the token that the walk is at.
-  private count(open: i32, family: i32, isBack: boolean): i32 {
-    const { buffer, walk } = this
-    const c = buffer.byteAt(walk.start)
-    if (walk.kind !== TokenKind.Punctuation || bracketFamily(c) !== family) {
-      return open
-    }
-    return isCloser(c) === isBack ? bufferPlus(open, 1) : bufferMinus(open, 1)
+    const opener = highlighter.openerBefore(buffer, walk.start, family)
+    return opener >= 0 && buffer.byteAt(opener) !== OPEN_BRACE && walk.after(opener)
   }
 
   // Goes from the `<` of type arguments to their `>`.
@@ -645,17 +628,16 @@ export class Expander {
 
   // What is between the nearest brackets that are round the selection, and those brackets.
   private brackets(): void {
-    const { buffer } = this
     let start: i32 = -1
-    let end: i32 = 0
+    let end: i32 = -1
     for (let family: i32 = 0; family < NO_BRACKET; family++) {
       const opener = this.openerRound(family)
-      if (opener >= 0 && opener >= start) {
+      if (opener > start) {
         start = opener
-        end = this.highlighter.closerAfter(buffer, this.behind(opener), family)
+        end = this.closer
       }
     }
-    if (start >= 0 && end >= 0) {
+    if (start >= 0) {
       this.contents(start, end)
       this.offer(start, bufferPlus(end, 1))
     }
@@ -666,7 +648,8 @@ export class Expander {
     return bufferPlus(opener, this.buffer.byteAt(opener) === DOLLAR ? 2 : 1)
   }
 
-  // The nearest bracket of a family that opens before the selection and closes after it.
+  // The nearest bracket of a family that opens before the selection and closes after it. It
+  // leaves the one that closes it in `closer`.
   private openerRound(family: i32): i32 {
     const { buffer, highlighter } = this
     let offset: i32 = this.from
@@ -677,6 +660,7 @@ export class Expander {
       }
       const closer = highlighter.closerAfter(buffer, this.behind(offset), family)
       if (closer >= this.to) {
+        this.closer = closer
         return offset
       }
     }
@@ -708,6 +692,10 @@ export class Expander {
     let start: i32 = buffer.lineStart(buffer.lineOf(this.from))
     let end: i32 = buffer.lineEnd(buffer.lineOf(this.to))
     this.offer(start, end)
+    if (this.isFound && bufferMinus(this.end, this.start) <= bufferMinus(end, start)) {
+      // The blocks only add to the lines, so none of them is smaller.
+      return
+    }
     for (let round: i32 = 0; round < BLOCK_ROUNDS; round++) {
       const first = start
       const last = end

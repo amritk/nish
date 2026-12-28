@@ -4585,7 +4585,7 @@ export const selfHostingSections = async () => {
     }
 
     // The editor's lexer (`std/ui/editor/tokens.ts`) against the compiler's, over every
-    // program that is in this repository, the refused ones too. The counts of what the
+    // program that is in this repository, the refused ones too. The files with what the
     // comparison lets through are pinned, because a division that the editor coloured as a
     // regular expression would be let through as one.
     const differ = path.join(buildDir, "self", "editor_lexer_diff")

@@ -156,10 +156,12 @@ const byteIn = (bytes: u8[], at: i32, end: i32): i32 =>
   at >= 0 && at < end && at < toI32(bytes.length) ? toI32(bytes[at]) : -1
 
 const isDigit = (c: i32): boolean => c >= ZERO && c <= 57
-const isCapital = (c: i32): boolean => c >= 65 && c <= 90
+/** @internal Whether a byte is a capital letter. */
+export const isCapital = (c: i32): boolean => c >= 65 && c <= 90
 const isSmall = (c: i32): boolean => c >= 97 && c <= 122
 /** @internal Whether a byte is white space. */
 export const isBlank = (c: i32): boolean => c === SPACE || (c >= TAB && c <= CARRIAGE_RETURN)
+
 const isNameStart = (c: i32): boolean =>
   isSmall(c) || isCapital(c) || c === UNDERSCORE || c === DOLLAR || c > 127
 
@@ -252,12 +254,8 @@ const isListed = (bytes: u8[], start: i32, end: i32, list: string): boolean => {
       isSame = false
     }
   }
-  return isSame && at === end && start < end && toI32(list.length) > 0
+  return isSame && at === end && start < end
 }
-
-// Whether the bytes at a place are exactly a word.
-const isWord = (bytes: u8[], start: i32, end: i32, word: string): boolean =>
-  bufferMinus(end, start) === toI32(word.length) && isListed(bytes, start, end, word)
 
 /** @internal Which family a bracket is of, 0 to 2, or `NO_BRACKET`. A `$` is a `${`. */
 export const bracketFamily = (c: i32): i32 => {
@@ -361,19 +359,15 @@ const skipName = (bytes: u8[], from: i32, end: i32): i32 => {
   return at
 }
 
+const isDigitOrGap = (c: i32): boolean => isDigit(c) || c === UNDERSCORE
+
 const skipDigits = (bytes: u8[], from: i32, end: i32): i32 => {
   let at: i32 = from
-  while (at < end) {
-    const c = byteIn(bytes, at, end)
-    if (!isDigit(c) && c !== UNDERSCORE) {
-      return at
-    }
+  while (at < end && isDigitOrGap(byteIn(bytes, at, end))) {
     at += 1
   }
   return at
 }
-
-const isDigitOrGap = (c: i32): boolean => isDigit(c) || c === UNDERSCORE
 
 // Where the number that starts at a place ends.
 const skipNumber = (bytes: u8[], from: i32, end: i32): i32 => {
@@ -404,29 +398,6 @@ const skipNumber = (bytes: u8[], from: i32, end: i32): i32 => {
   return byteIn(bytes, at, end) === SMALL_N ? bufferPlus(at, 1) : at
 }
 
-// Where the regular expression whose `/` is at a place ends, or -1 when its line does first.
-const skipRegExp = (bytes: u8[], from: i32, end: i32): i32 => {
-  let isInClass = false
-  let at: i32 = bufferPlus(from, 1)
-  while (at < end) {
-    const c = byteIn(bytes, at, end)
-    if (c === CARRIAGE_RETURN) {
-      return -1
-    }
-    if (c === BACKSLASH) {
-      at = bufferPlus(at, 1)
-    } else if (c === OPEN_BRACKET) {
-      isInClass = true
-    } else if (c === CLOSE_BRACKET) {
-      isInClass = false
-    } else if (c === SLASH && !isInClass) {
-      return skipName(bytes, bufferPlus(at, 1), end)
-    }
-    at = bufferPlus(at, 1)
-  }
-  return -1
-}
-
 /** @internal The tokens of one line, one after the other, which keeps none of them. */
 export class LineLexer {
   // The braces open in each `${`, the outermost first.
@@ -441,6 +412,10 @@ export class LineLexer {
   private lineEnd: i32 = 0
   private mode: i32 = 0
   private levels: i32 = 0
+  // How far a `/` that starts no regular expression was read, and the place that no `/`
+  // before it starts one either.
+  private readTo: i32 = 0
+  private noneTo: i32 = 0
   // Whether the last token ends an expression, so a `/` after it divides.
   private isEnded: boolean = false
   // Whether the last token is the dot before a member.
@@ -456,6 +431,8 @@ export class LineLexer {
     this.levels = (word >> 3) & 7
     this.isEnded = (word & 64) !== 0
     this.isMember = false
+    this.readTo = start
+    this.noneTo = start
     let rest: i32 = word >> 7
     for (let i: i32 = 0; i < STATE_LEVELS; i++) {
       putElement(braces, i, rest & 7)
@@ -634,10 +611,48 @@ export class LineLexer {
     return this.operator(bytes, at, c)
   }
 
+  // Where the regular expression whose `/` is at a place ends, or -1 when its line does first.
+  //
+  // A line of `/` that start none would be read to its end from each, so what one of them
+  // read is not read again. A later `/` steps over the same escapes. It can only differ in
+  // whether it is in a `[`, and the next bracket makes that the same too. So it ends before
+  // that bracket or not at all.
+  private regExpEnd(bytes: u8[], from: i32): i32 {
+    const { lineEnd } = this
+    if (from < this.noneTo) {
+      return -1
+    }
+    const isRead = from < this.readTo
+    let isInClass = false
+    let bracket: i32 = -1
+    let at: i32 = bufferPlus(from, 1)
+    while (at < lineEnd && !(isRead && bracket >= 0)) {
+      const c = byteIn(bytes, at, lineEnd)
+      if (c === CARRIAGE_RETURN) {
+        break
+      }
+      if (c === SLASH && !isInClass) {
+        return skipName(bytes, bufferPlus(at, 1), lineEnd)
+      }
+      if (c === BACKSLASH) {
+        at = bufferPlus(at, 1)
+      } else if (c === OPEN_BRACKET || c === CLOSE_BRACKET) {
+        isInClass = c === OPEN_BRACKET
+        bracket = bracket < 0 ? at : bracket
+      }
+      at = bufferPlus(at, 1)
+    }
+    this.noneTo = bracket < 0 ? at : bracket
+    if (!isRead) {
+      this.readTo = at
+    }
+    return -1
+  }
+
   private operator(bytes: u8[], at: i32, c: i32): boolean {
     const { braces, levels, lineEnd } = this
     if (c === SLASH && !this.isEnded) {
-      const end = skipRegExp(bytes, at, lineEnd)
+      const end = this.regExpEnd(bytes, at)
       if (end >= 0) {
         this.isEnded = true
         return this.token(TokenKind.RegExp, at, end)
@@ -737,13 +752,13 @@ export class LineLexer {
     ) {
       return false
     }
-    if (isWord(bytes, at, end, "from")) {
+    if (isListed(bytes, at, end, "from")) {
       return after === DOUBLE_QUOTE || after === SINGLE_QUOTE
     }
-    if (isWord(bytes, at, end, "of") || isWord(bytes, at, end, "as")) {
+    if (isListed(bytes, at, end, "of as")) {
       return wasEnded || after === OPEN_BRACE
     }
-    if (isWord(bytes, at, end, "type")) {
+    if (isListed(bytes, at, end, "type")) {
       return isNameStart(after) || after === OPEN_BRACE
     }
     return true
@@ -1182,10 +1197,9 @@ export class Highlighter {
     let kept: i32 = 0
     while (kept < bufferMinus(fewer, first)) {
       const line = bufferMinus(count, bufferPlus(kept, 1))
-      const fromEnd = bufferMinus(length, buffer.lineStart(line))
-      const at = bufferMinus(oldLength, fromEnd)
+      const at = bufferMinus(oldLength, bufferMinus(length, buffer.lineStart(line)))
       const isLineStart = at > 0 && byteIn(old, at - 1, oldLength) === 10
-      if (fromEnd >= oldLength || !isLineStart || !this.isKept(buffer, line, count, at)) {
+      if (!isLineStart || !this.isKept(buffer, line, count, at)) {
         break
       }
       kept += 1
@@ -1202,10 +1216,8 @@ export class Highlighter {
     const wasDone = this.ready >= oldLines
     const settled =
       wasDone || this.settled <= oldEnd ? end : bufferPlus(end, bufferMinus(this.settled, oldEnd))
-    this.settled = Math.max(settled, Math.max(end, bufferPlus(first, 1)))
-    if (wasDone || first < this.ready) {
-      this.ready = first
-    }
+    this.settled = Math.max(settled, bufferPlus(first, 1))
+    this.ready = Math.min(this.ready, first)
     this.keep(buffer, first, count)
   }
 

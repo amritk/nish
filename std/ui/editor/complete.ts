@@ -36,8 +36,9 @@
  * here allocates after the constructor but `text`: `ui_editor_tokens_names` compares
  * `Arena.mark()` before and after.
  */
+import { equalBytes } from "../../bytes"
 import { bufferMinus, bufferPlus, TextBuffer } from "./buffer"
-import { Highlighter, keywordsFrom, TokenKind, TokenWalk, typesFrom } from "./tokens"
+import { Highlighter, isCapital, keywordsFrom, TokenKind, TokenWalk, typesFrom } from "./tokens"
 
 /** The most names that one `Completer.complete` offers. */
 export const MAX_NAMES: i32 = 20
@@ -47,8 +48,6 @@ export const NAME_BYTES: i32 = 128
 
 const SPACE: i32 = 32
 const DOT: i32 = 46
-
-const isCapital = (c: i32): boolean => c >= 65 && c <= 90
 
 // Whether a token is a word, and not a number, a text or a sign.
 const isWord = (kind: TokenKind): boolean =>
@@ -258,16 +257,15 @@ export class Completer {
 
   // Whether the name after the last one is the word under the cursor, or was found before.
   private isKnown(length: i32): boolean {
-    const { buffer, count, from } = this
+    const { buffer, count, from, names } = this
     let isWhole = length === bufferMinus(this.to, from)
     for (let i: i32 = 0; isWhole && i < length; i++) {
       isWhole = this.nameByte(count, i) === buffer.byteAt(bufferPlus(from, i))
     }
     for (let index: i32 = 0; !isWhole && index < count; index++) {
-      isWhole = this.length(index) === length
-      for (let i: i32 = 0; isWhole && i < length; i++) {
-        isWhole = this.nameByte(index, i) === this.nameByte(count, i)
-      }
+      isWhole =
+        this.length(index) === length &&
+        equalBytes(names, placeOf(index, 0), names, placeOf(count, 0), length)
     }
     return isWhole
   }

@@ -99,6 +99,19 @@ const checkWords = (t: Suite): void => {
   t.eqStr('a loop', alone('for (const of of from)'), 'keyword:for ( keyword:const name:of keyword:of name:from )')
 }
 
+// How many tokens are kept of a long line of `/` that start no regular expression.
+const manyRegExps = (part: string): i32 => {
+  const parts: string[] = []
+  for (let i: i32 = 0; i < 100000; i++) {
+    parts.push(part)
+  }
+  const reader = new Reader()
+  reader.state = 0
+  const bytes = utf8Bytes(parts.join(''))
+  lexLine(bytes, 0, toI32(bytes.length), reader.state, reader.tokens)
+  return reader.tokens.count
+}
+
 const checkRegExps = (t: Suite): void => {
   t.eqStr('a regular expression', alone('a = /[/]\\/b/gi'), 'name:a = regexp:/[/]\\/b/gi')
   t.eqStr('one after a word', alone('return /a/'), 'keyword:return regexp:/a/')
@@ -109,6 +122,15 @@ const checkRegExps = (t: Suite): void => {
   t.eqStr('one after a step', alone('a++ / b / c'), 'name:a ++ / name:b / name:c')
   t.eqStr('one after a name that is there', alone('a! / b / c'), 'name:a ! / name:b / name:c')
   t.eqStr('one with no end', alone('= /a'), '= / name:a')
+  t.eqStr('one that the class of another hid', alone('(/[(/a/'), '( / [ ( regexp:/a/')
+  t.eqStr('one before a bracket', alone('(/[(/a/['), '( / [ ( regexp:/a/ [')
+  t.eqStr('one behind many with no end', alone('(/[(/[(/[(/a/'), '( / [ ( / [ ( / [ ( regexp:/a/')
+  // Reading the line to its end from each `/` takes many seconds here, and reading it once 10 ms.
+  const from = Date.now()
+  t.eqI32('many with no end are read once', manyRegExps('(/['), LINE_TOKENS)
+  t.eqI32('and many with no bracket', manyRegExps('/\\'), LINE_TOKENS)
+  t.ok('and soon', toF64(Date.now() - from) < 4000)
+  t.eqStr('one that only a class ends', alone('(/[(/[/]'), '( / [ ( / [ / ]')
   const reader = new Reader()
   t.eqStr('a line that ends a value', reader.line('a'), 'name:a')
   t.eqStr('is divided by the next', reader.line('/ b / c'), '/ name:b / name:c')

@@ -96,6 +96,8 @@ PASS  a small letter is not a capital: the count
 PASS  a small letter is not a capital
 PASS  a later part: the count
 PASS  a later part
+PASS  a part with no first letter: the count
+PASS  a part with no first letter
 PASS  more of that part: the count
 PASS  more of that part
 PASS  two parts: the count
@@ -150,4 +152,4 @@ PASS  what is typed is longer: the count
 PASS  what is typed is longer
 PASS  it finds names all over
 PASS  a completion allocates nothing
-ui editor tokens names: 152 passed, 0 failed, 0 skipped
+ui editor tokens names: 154 passed, 0 failed, 0 skipped

@@ -14,8 +14,8 @@
 //   - The compiler's lexer reads a regular expression only when its parser asks for one.
 //   - The compiler splits a literal with a mistake in it, and the editor colours it whole.
 //
-// The last line counts the files that use the last two, and the suite pins the counts: a
-// division coloured as a regular expression would be one more.
+// The two lines before the last name the files that use the last two, and the suite pins the
+// names: a division coloured as a regular expression would add one.
 
 import { FIRST_STATE, LineTokens, lexLine, TokenKind } from "../../std/ui/editor/tokens"
 import { Lexer } from "../../src/syntax/lexer"
@@ -44,15 +44,14 @@ class Colours {
 
   /** Where a token is, for a message. An enum's member has no name when a program runs. */
   place(at: i32): string {
-    return `${this.starts[at]}-${this.ends[at]}`
+    return at < this.starts.length ? `${this.starts[at]}-${this.ends[at]}` : "nothing"
   }
 
-  read(source: string): void {
+  read(source: string, line: LineTokens): void {
     const bytes: u8[] = []
     for (let i: i32 = 0; i < source.length; i++) {
       bytes.push(toU8(source.charCodeAt(i)))
     }
-    const line = new LineTokens()
     let state: u32 = FIRST_STATE
     let start: i32 = 0
     while (start <= bytes.length) {
@@ -112,9 +111,12 @@ const isSame = (kind: i32, ours: TokenKind): boolean => {
   return ours === (kind === TOK_ERROR ? TokenKind.Unknown : TokenKind.Punctuation)
 }
 
-const compare = (source: string): Outcome => {
+const describe = (lexer: Lexer, start: i32, end: i32, found: string): string =>
+  `${tokenName(lexer.kind)} ${start}-${end}, and the editor has ${found}`
+
+const compare = (source: string, line: LineTokens): Outcome => {
   const ours = new Colours()
-  ours.read(source)
+  ours.read(source, line)
   const { kinds, starts, ends } = ours
   const out = new Outcome()
   const lexer = new Lexer(source)
@@ -122,16 +124,14 @@ const compare = (source: string): Outcome => {
   lexer.next()
   while (lexer.kind !== TOK_END) {
     const { kind, start, end } = lexer
-    const found = at < kinds.length ? ours.place(at) : "nothing"
-    const problem = `${tokenName(kind)} ${start}-${end}, and the editor has ${found}`
     if (at >= kinds.length || starts[at] !== start) {
-      out.problem = problem
+      out.problem = describe(lexer, start, end, ours.place(at))
       return out
     }
     if ((kind === TOK_SLASH || kind === TOK_SLASH_ASSIGN) && kinds[at] === TokenKind.RegExp) {
       out.hasRegExp = true
       if (lexer.scanRegex(start) !== ends[at]) {
-        out.problem = problem
+        out.problem = describe(lexer, start, end, ours.place(at))
         return out
       }
     } else if (kind === TOK_ERROR && kinds[at] !== TokenKind.Unknown) {
@@ -156,12 +156,12 @@ const compare = (source: string): Outcome => {
         at += 1
       }
       if (!isBreaks(source, reached, end)) {
-        out.problem = problem
+        out.problem = describe(lexer, start, end, ours.place(at))
         return out
       }
       at -= 1
     } else if (ends[at] !== end || !isSame(kind, kinds[at])) {
-      out.problem = problem
+      out.problem = describe(lexer, start, end, ours.place(at))
       return out
     }
     out.count += 1
@@ -177,6 +177,7 @@ const compare = (source: string): Outcome => {
 export const main = (): number => {
   let problems = 0
   let tokens = 0
+  const line = new LineTokens()
   const regExps: string[] = []
   const mistakes: string[] = []
   for (let i = 1; i < process.argv.length; i++) {
@@ -186,7 +187,7 @@ export const main = (): number => {
       console.error(`${path}: cannot be read`)
       return 2
     }
-    const outcome = compare(read.value)
+    const outcome = compare(read.value, line)
     tokens += outcome.count
     if (outcome.problem !== "") {
       console.log(`${path}: ${outcome.problem}`)

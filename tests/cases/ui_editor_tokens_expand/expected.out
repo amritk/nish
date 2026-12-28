@@ -30,6 +30,12 @@ PASS  a blank in a string
 PASS  a blank in a string: and back
 PASS  a string that is not closed
 PASS  a string that is not closed: and back
+PASS  a quote of another kind in one
+PASS  a quote of another kind in one: and back
+PASS  a string that ends in another quote
+PASS  a string that ends in another quote: and back
+PASS  a string from the line before
+PASS  a string from the line before: and back
 PASS  an empty string
 PASS  an empty string: and back
 PASS  a word in a comment
@@ -176,6 +182,8 @@ PASS  and the whole of it
 PASS  and the whole of it: and back
 PASS  an expression that starts a line
 PASS  an expression that starts a line: and back
+PASS  quotes in one
+PASS  quotes in one: and back
 PASS  the last line of one
 PASS  the last line of one: and back
 PASS  a member of one with text at its end
@@ -210,6 +218,8 @@ PASS  lines with a block that starts in them
 PASS  lines with a block that starts in them: and back
 PASS  lines with a block that ends in them
 PASS  lines with a block that ends in them: and back
+PASS  lines with a block in another
+PASS  lines with a block in another: and back
 PASS  lines with a block and its else
 PASS  lines with a block and its else: and back
 PASS  an else
@@ -229,4 +239,4 @@ PASS  each step in a random text is larger
 PASS  the last is the text
 PASS  and they go back to the cursor
 PASS  there are many
-ui editor tokens expand: 231 passed, 0 failed, 0 skipped
+ui editor tokens expand: 241 passed, 0 failed, 0 skipped
