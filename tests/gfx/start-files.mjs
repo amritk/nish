@@ -79,7 +79,7 @@ if (wanted.passes) {
   }
 }
 if (wanted.mesh) {
-  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_TABLE", "GFX_MESH_ATTRIBUTES"]
+  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_ATTRIBUTES"]
   names.forEach((name, i) => {
     module.layout[name] = { at: 16384 + i * 512, length: 64 }
     module.storage[name] = new Float32Array(64)

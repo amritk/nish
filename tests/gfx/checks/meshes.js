@@ -1042,6 +1042,19 @@ const SHIM_MUTANTS = [
   ["size > shelf->size - shelf->used", "0", "a full buffer took another mesh"],
   ["mesh >= 0 && mesh < mesh_count", "mesh < mesh_count", null],
   ["mesh >= 0 && mesh < mesh_count", "mesh >= 0", null],
+  ["data == NULL || n == 0 ||", "n == 0 ||", null],
+  ["n == 0 || n > MESH_WINDOW_MAX", "n > MESH_WINDOW_MAX", "a window of no vertices was not refused"],
+  [" || n > MESH_WINDOW_MAX", "", "a window past 65,536 vertices was not refused"],
+  [
+    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (to != m->sent_floats",
+    "mesh_written(mesh, data, n);\n  if (to != m->sent_floats",
+    null,
+  ],
+  [
+    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (to != m->sent_indices",
+    "mesh_written(mesh, data, n);\n  if (to != m->sent_indices",
+    null,
+  ],
   ["to != m->sent_floats || ", "", "vertices out of turn were not refused"],
   [" || n > m->floats - to", "", "vertices past the mesh were not refused"],
   ["to != m->sent_indices || ", "", "indices out of turn were not refused"],
@@ -1065,18 +1078,6 @@ const SHIM_MUTANTS = [
     "",
     "the instances outlived their lend",
   ],
-]
-
-/**
- * The guard the two writes open with, its first copy the vertices' and its
- * second the indices', without each of its parts in turn.
- */
-const WRITE_GUARD = "if (m == NULL || data == NULL || n == 0 || n > MESH_WINDOW_MAX) return 0;"
-const WRITE_PARTS = [
-  ["m == NULL || ", () => null],
-  ["data == NULL || ", () => null],
-  ["n == 0 || ", (what) => `a window of no ${what} was not refused`],
-  [" || n > MESH_WINDOW_MAX", (what) => `a window past 65,536 ${what} was not refused`],
 ]
 
 const shimChecks = ({ check, skip, shown, buildDir, root }) => {
@@ -1121,28 +1122,10 @@ const shimChecks = ({ check, skip, shown, buildDir, root }) => {
     ran.status === 0 && ran.stdout === "every guard held\n",
     shown(ran)
   )
-  const first = source.indexOf(WRITE_GUARD)
-  const second = source.indexOf(WRITE_GUARD, first + 1)
-  const mutants = [
-    ...SHIM_MUTANTS.map(([was, to, fails]) => ({ was, to, fails, at: source.indexOf(was) })),
-    ...WRITE_PARTS.flatMap(([part, fails]) =>
-      [
-        ["vertices", first],
-        ["indices", second],
-      ].map(([what, guard]) => ({
-        was: part,
-        to: "",
-        fails: fails(what),
-        at: guard === -1 ? -1 : source.indexOf(part, guard),
-        what,
-      }))
-    ),
-  ]
-  mutants.forEach(({ was, to, fails, at, what }, i) => {
-    const mutant =
-      at === -1 ? null : run(`mutant-${i}`, source.slice(0, at) + to + source.slice(at + was.length))
+  SHIM_MUTANTS.forEach(([was, to, fails], i) => {
+    const mutant = source.includes(was) ? run(`mutant-${i}`, source.replace(was, () => to)) : null
     check(
-      `gfx meshes: natively, a shim ${what === undefined ? "" : `whose ${what} are written `}with ${to === "" ? "no" : `"${to}" for`} "${was.trim()}" ${fails === null ? "reads memory that is not there" : `fails "${fails}"`}`,
+      `gfx meshes: natively, a shim with ${to === "" ? "no" : `"${to}" for`} "${was.trim()}" ${fails === null ? "reads memory that is not there" : `fails "${fails}"`}`,
       mutant?.linked === true &&
         (fails === null ? mutant.ran.signal === "SIGSEGV" : mutant.ran.stderr === `${fails}\n`),
       mutant === null ? "not in the shim" : shown(mutant.ran)

@@ -5246,12 +5246,12 @@ class GfxPassRun {
  * What a frame draws `nish/gfx/mesh`'s meshes with: their instances, and the
  * block binding 7 holds. The meshes are nish-gfx.c's, from the moment
  * `gfxMesh` declares them, and so is the buffer their instances go to, which
- * the first frame that draws one makes.
+ * the first frame that writes any makes.
  */
 class GfxPassMeshes {
   /**
    * `GFX_MESH_INSTANCES` is copied here to be written: module storage does not
-   * lend. Empty until a frame draws a mesh.
+   * lend. Empty until a frame writes instances.
    */
   private staged: f32[]
   /** The block binding 7 holds, so that a frame that changes none of it writes none. */

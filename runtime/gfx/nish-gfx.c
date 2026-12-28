@@ -2921,8 +2921,8 @@ static int32_t mesh_count = 0;
 static uint32_t mesh_floats = 0, mesh_words = 0;
 static NishGfxMeshShelf mesh_vertices = {NULL, 0, MESH_VERTEX_BUFFER, WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst};
 static NishGfxMeshShelf mesh_indices = {NULL, 0, MESH_INDEX_BUFFER, WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst};
-/* The frame's instances. The first frame that draws a mesh makes it, whichever
- * frame declared the mesh, so a program that draws none has none. */
+/* The frame's instances. The first frame that writes any makes the buffer,
+ * whichever frame declared the mesh, so a program that writes none has none. */
 static WGPUBuffer mesh_instances = NULL;
 /* A window's indices at the GPU's 16 bits. */
 static uint16_t mesh_packed[MESH_WINDOW_MAX];
@@ -2976,7 +2976,7 @@ void nishgfx_meshes_unbind(void *lend) {
     wgpuBufferRelease(meshes[i].vertex.buffer);
     wgpuBufferRelease(meshes[i].index.buffer);
   }
-  memset(meshes, 0, sizeof meshes);
+  memset(meshes, 0, (size_t)mesh_count * sizeof *meshes);
   mesh_shelf_clear(&mesh_vertices);
   mesh_shelf_clear(&mesh_indices);
   if (mesh_instances != NULL) wgpuBufferRelease(mesh_instances);
@@ -3012,9 +3012,14 @@ static NishGfxMesh *mesh_named(int32_t mesh) {
   return mesh >= 0 && mesh < mesh_count ? &meshes[mesh] : NULL;
 }
 
+/* The mesh a window of `n` elements at `data` goes to, or NULL. */
+static NishGfxMesh *mesh_written(int32_t mesh, const void *data, uint32_t n) {
+  return data == NULL || n == 0 || n > MESH_WINDOW_MAX ? NULL : mesh_named(mesh);
+}
+
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n) {
-  NishGfxMesh *m = mesh_named(mesh);
-  if (m == NULL || data == NULL || n == 0 || n > MESH_WINDOW_MAX) return 0;
+  NishGfxMesh *m = mesh_written(mesh, data, n);
+  if (m == NULL) return 0;
   if (to != m->sent_floats || n > m->floats - to) return 0;
   wgpuQueueWriteBuffer(mesh_device->queue, m->vertex.buffer, (uint64_t)m->vertex.offset + (uint64_t)to * 4, data + at,
                        (size_t)n * 4);
@@ -3025,8 +3030,8 @@ int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, ui
 /* A write to a buffer is a multiple of 4 bytes, so only a mesh's last window
  * may be odd: a 0 follows it. */
 int32_t nishPageGfxMeshIndices(int32_t mesh, uint32_t to, const int32_t *data, uint32_t at, uint32_t n) {
-  NishGfxMesh *m = mesh_named(mesh);
-  if (m == NULL || data == NULL || n == 0 || n > MESH_WINDOW_MAX) return 0;
+  NishGfxMesh *m = mesh_written(mesh, data, n);
+  if (m == NULL) return 0;
   if (to != m->sent_indices || n > m->indices - to) return 0;
   if (n % 2 != 0 && n != m->indices - to) return 0;
   uint32_t largest = m->largest;

@@ -143,7 +143,7 @@ export const GFX_MESH_INSTANCES = new Float32Array(65536)
 export const GFX_MESH_FRAME = new Float32Array(256)
 
 /**
- * For a runner: what each mesh is. Its number of floats, its number of
+ * What each mesh is, for `gfxDrawMesh`. Its number of floats, its number of
  * indices, its largest index, and 1 once the GPU holds all of it.
  */
 export const GFX_MESH_TABLE = new Int32Array(1024 * 4)
