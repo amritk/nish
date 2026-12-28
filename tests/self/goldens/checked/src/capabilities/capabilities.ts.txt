@@ -100,6 +100,6 @@ function windowsRefusedModule(name: string): string -> @windowsRefusedModule [ex
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 function freestandingWasmRefusal(name: string, imported: string): string -> @freestandingWasmRefusal [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_eq
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
   stackSites=0 stackLocals=0
