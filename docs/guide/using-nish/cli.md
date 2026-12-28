@@ -1038,7 +1038,7 @@ or a `[...]` annotation. See
 TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
 `--number-mode f64` makes it, and its features (`nullish`,
 `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
-`overloads`) admit forms the strict dialect refuses.
+`overloads`, `date`, `labels`) admit forms the strict dialect refuses.
 `--compat=<feature>,...` allows only the features it names, and a
 name that is no feature is a usage error (exit 2). `"compat"` in your
 `package.json`'s `"nish"` field selects the dialect without the flag.

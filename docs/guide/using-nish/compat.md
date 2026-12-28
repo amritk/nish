@@ -6,10 +6,10 @@ a time, for code that was written for Node and is being moved over. You ask
 for it by name, a build that does not ask is unchanged, and the compiled
 program says which one it was built in.
 
-The dialect changes the number a bare `number` is, and it has seven features:
+The dialect changes the number a bare `number` is, and it has eight features:
 `optional-chaining`, `nullish`, `string-switch`, `for-of-string`,
-`optional-params`, `overloads` and `date`. Each admits a form of TypeScript the strict
-dialect refuses, with the meaning Node gives it.
+`optional-params`, `overloads`, `date` and `labels`. Each admits a form of
+TypeScript the strict dialect refuses, with the meaning Node gives it.
 
 The rules are in the reference, under
 [The compatibility dialect](../../reference/language/semantics-decisions/the-compatibility-dialect.md).
@@ -85,7 +85,7 @@ export const main = (): void => {
 ```
 
 ```log
-package.json:5:16: error: `asnyc` is no feature of the compatibility dialect: `nish.compat` is `true` or an array of feature names, and the ones this compiler has built are `nullish`, `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`, `overloads`, `date`
+package.json:5:16: error: `asnyc` is no feature of the compatibility dialect: `nish.compat` is `true` or an array of feature names, and the ones this compiler has built are `nullish`, `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`, `overloads`, `date`, `labels`
 ```
 
 ## Numbers are doubles
@@ -332,12 +332,12 @@ export const main = (): void => {
 ```
 
 That prints `[n][é][😀]`. Each character is a new `string`, which lives
-until the function around the loop returns (or the loop around it ends a
-pass), so keeping one after the loop is safe; a walk of a long string holds
-one small string per character until then. `break`, `continue` and labels
-work as they do over an array. A destructuring head, `for (const [c] of s)`,
-stays refused, and so does a walk of a `string | null`, with the strict
-refusal: check it for `null` first.
+until the function around the loop returns (or the loop around it ends a pass),
+so keeping one after the loop is safe; a walk of a long string holds one small
+string per character until then. `break` and `continue` work as they do over an
+array. A destructuring head, `for (const [c] of s)`, stays refused, and so does
+a walk of a `string | null`, with the strict refusal: check it for `null`
+first.
 
 A string that is not valid UTF-8, such as one built with
 `String.fromCharCode(200)`, is walked byte by byte where its bytes do not
@@ -488,6 +488,68 @@ as local time), `new Date(string)` and `Date.parse`. Use the `getUTC*` method or
 `Date.UTC` instead. A `Date` is not a string or a number, so it is not printed
 or put in a template as itself: print `d.toISOString()` or `d.getTime()`.
 
+## Labels
+
+With `labels`, a loop, a block or a `switch` may have a label, and `break` and
+`continue` may name it: `break outer` leaves the statement named `outer`, and
+`continue outer` starts the next turn of the loop named `outer`.
+
+<!-- nish:ok -->
+```json package.json
+{
+  "name": "ported",
+  "private": true,
+  "nish": {
+    "compat": ["labels"]
+  }
+}
+```
+
+<!-- nish:ok -->
+```ts main.ts
+const firstPair = (limit: number, target: number): number => {
+  let found = -1
+  outer: for (let i = 0; i < limit; i++) {
+    for (let j = 0; j < limit; j++) {
+      if (j > i) {
+        continue outer
+      }
+      if (i * j === target) {
+        found = i * 100 + j
+        break outer
+      }
+    }
+  }
+  return found
+}
+
+const sign = (n: number): string => {
+  let out = "positive"
+  check: {
+    if (n < 0) {
+      out = "negative"
+      break check
+    }
+    if (n === 0) {
+      out = "zero"
+    }
+  }
+  return out
+}
+
+export const main = (): void => {
+  console.log(`${firstPair(10, 12)} ${sign(-3)} ${sign(0)}`)
+}
+```
+
+That prints `403 negative zero`. Each jump compiles to a plain branch, with no
+flag. A label on any other statement is refused, `continue` must name a loop,
+and a jump cannot leave an arrow function for a label outside it.
+
+The strict dialect refuses a label (`NL1069`). To move off the feature, put the
+labelled statement in a function and `return` where the jump leaves it
+([Leaving an inner loop](../language/control-flow.md#leaving-an-inner-loop)).
+
 ## Dependencies follow the root package
 
 A program is compiled in one dialect: the one its root package asks for, the
@@ -511,12 +573,12 @@ the number mode and the features:
 
 ```llvm
 !nish.compat = !{!0}
-!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date"}
+!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date", !"labels"}
 ```
 
 A strict build has no such line, so you can tell from a `.ll` file which
 dialect its source was written in. `--emit-checked` opens with the same facts
-(`compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`).
+(`compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date,labels]`).
 
 ## What it does not change
 

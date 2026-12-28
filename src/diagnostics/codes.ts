@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1153
+export const RULE_COUNT: i32 = 1154
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -197,6 +197,8 @@ const diagnosticRules = (): string[] => [
   "NL2866",
   "`arena()` must be the initialiser of a `using` declaration, `using a = arena()`: the arena releases what was allocated after it when the block that declares it ends, and an `arena()` written anywhere else has no block to end",
   "NL2416",
+  "A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` where the jump leaves it, or, for `continue outer`, put the inner loop in a function that returns whether to go on",
+  "NL1069",
   ": under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking",
   "NL2481",
   "--emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type",

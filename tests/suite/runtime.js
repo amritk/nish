@@ -10345,7 +10345,9 @@ export const main = (): i32 => {
 `
       )
       const exe = path.join(dir, "frees")
-      const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
+      // `labels` only where the body has one: the rest is held in the strict dialect.
+      const dialect = what.includes("labelled") ? ["--compat=labels", "--number-mode", "i32"] : []
+      const built = spawnNish([source, ...dialect, "--link", exe, "-o", `${exe}.ll`], {
         cwd: root,
         encoding: "utf8",
         timeout: 60000,

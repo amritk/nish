@@ -111,7 +111,10 @@ const GOLDEN_FLAGS = [
  * feature says so.
  *
  * A positive case whose `.args` name the dialect and that the strict dialect
- * refuses is held to the same, the feature read from its refusal.
+ * refuses is held to the same, its features read from its refusals: one that
+ * needs two (a `for...of` over a string, left by a label) names the second once
+ * the first is on. A case that exports `test` and no `main` prints what `test`
+ * answers, from a driver written beside its build.
  *
  * A reject case not listed whose refusal names a feature makes a second
  * refusal behind the first: with the feature the first gives way and the
@@ -123,6 +126,7 @@ const ADMITTED = new Map([
   ["reject_os_date_new", "date"],
   ["reject_os_date_utc", "date"],
   ["reject_ffi_handle_walk_optional_param", "optional-params"],
+  ["reject_label_strict", "labels"],
   ["reject_nullish", "nullish"],
   ["reject_nullish_nullable", "nullish"],
   ["reject_optional_chain_element_inner", "optional-chaining"],
@@ -226,9 +230,15 @@ const numberModeOf = (args) => {
  * instead: this runner shares a build tree with `tests/run.js`, and writes
  * nothing another section reads. `WORK` at the head of an extra flag's value
  * is that directory too. `perModule` writes one `.ll` per module into it, for
- * an admitted case whose feature binds a standard module.
+ * an admitted case whose feature binds a standard module, and `source` is what
+ * is compiled when it is not the case itself.
  */
-const compile = async (name, extra, perModule = false) => {
+const compile = async (
+  name,
+  extra,
+  perModule = false,
+  source = path.join("tests", "cases", `${name}.ts`)
+) => {
   const work = path.join(outDir, name)
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true })
@@ -241,7 +251,6 @@ const compile = async (name, extra, perModule = false) => {
     return moved
   })
   const placed = extra.map((arg) => (arg.startsWith(WORK) ? path.join(work, arg.slice(WORK.length)) : arg))
-  const source = path.join("tests", "cases", `${name}.ts`)
   // A compile that hangs is killed, and its signal is then part of its answer.
   const r = await run(
     compiler,
@@ -393,30 +402,107 @@ const runAnswer = (r) =>
   )
 
 /**
- * A case a feature admits: refused without the flag with a note naming
- * `feature`, compiled under `--compat=<feature>`, linked, and run beside the
- * same source under Node. A string saying what failed, or `null`; `difference`
- * is set when the two runs part ways.
+ * Whether this Node parses `using`, which Node 22 does not. A case that has one
+ * is then held to the `.out` its native run is pinned by, not to a Node run.
  */
-const admit = async (name, feature, strict, result) => {
-  if (strict.status !== 1 || FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1] !== feature) {
+const NODE_PARSES_USING = (() => {
+  try {
+    new Function("{ using held = null }")
+    return true
+  } catch {
+    return false
+  }
+})()
+
+/** A `using` declaration, at the start of a line as every case writes one. */
+const USING = /^\s*using \w+ =/m
+
+/** A `main` a program is run through, however it is spelled. */
+const MAIN = /^export (?:const main =|(?:async )?function main\b)/m
+
+/**
+ * What an admitted case is linked and run from: the case itself, or, for one
+ * that exports `test` and no `main`, a module that prints what `test` answers.
+ * Its directory is beside the case's build, which every compile empties.
+ */
+const entryOf = (name) => {
+  const source = path.join(casesDir, `${name}.ts`)
+  if (MAIN.test(fs.readFileSync(source, "utf8"))) {
+    return source
+  }
+  const dir = path.join(outDir, `${name}.driver`)
+  fs.mkdirSync(dir, { recursive: true })
+  const driver = path.join(dir, `${name}_driver.ts`)
+  const from = path.relative(dir, source).split(path.sep).join("/")
+  fs.writeFileSync(
+    driver,
+    `import { test } from "${from}"\n\nexport const main = (): void => {\n  console.log(\`\${test()}\`)\n}\n`
+  )
+  return driver
+}
+
+/**
+ * The features that admit a case, each one named by the refusal it makes with
+ * the ones before it on. It stops at a refusal that names none, or one already
+ * on, which {@link admit} then reports.
+ */
+const featuresOf = async (name, strict, number) => {
+  const features = []
+  let refusal = strict
+  while (refusal.status !== 0) {
+    const named = FEATURE_NOTE.exec(refusal.stderr.toString("utf8"))?.[1]
+    if (named === undefined || features.includes(named)) {
+      break
+    }
+    features.push(named)
+    refusal = await compile(name, [`${FLAG}=${features.join(",")}`, ...number])
+  }
+  return features
+}
+
+/**
+ * A case its features admit: refused without the flag with a note naming
+ * the first of them, compiled under `--compat=<features>`, linked, and run
+ * beside the same source under Node. A string saying what failed, or `null`;
+ * `difference` is set when the two runs part ways.
+ */
+const admit = async (name, listed, strict, result) => {
+  // A reject case was written for the strict dialect's number, and keeps it;
+  // a case written for the dialect keeps the one its `.args` pin, or the dialect's.
+  const pinned = result.reject || caseArgs(name).includes(NUMBER_MODE)
+  const number = pinned ? [NUMBER_MODE, numberModeOf(caseArgs(name))] : []
+  const features = listed === undefined ? await featuresOf(name, strict, number) : [listed]
+  const feature = features.join(",")
+  if (strict.status !== 1 || FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1] !== features[0]) {
     return (
       `${name}: \`${feature}\` admits it, but the strict refusal does not name the feature` +
       ` (exit ${strict.status})\n${strict.stderr.toString("utf8")}`
     )
   }
-  const work = path.join(outDir, name)
-  const exe = path.join(work, name)
-  // A reject case was written for the strict dialect's number, and keeps it;
-  // a case written for the dialect keeps the dialect's.
-  const number = result.reject ? [NUMBER_MODE, numberModeOf(caseArgs(name))] : []
+  const exe = path.join(outDir, name, name)
+  const entry = entryOf(name)
   // One `.ll` per module: a feature may bind a standard module (`date` binds `std/date.ts`).
-  const linked = await compile(name, [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`], true)
+  const linked = await compile(
+    name,
+    [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`],
+    true,
+    path.relative(root, entry)
+  )
   if (linked.status !== 0) {
     return `${name}: \`${FLAG}=${feature}\` does not compile it (exit ${linked.status})\n${linked.stderr.toString("utf8")}`
   }
   const native = await run(exe, [], { cwd: root, timeout: COMPILE_TIMEOUT_MS })
-  const entry = path.join(casesDir, `${name}.ts`)
+  const pinnedOut = path.join(casesDir, `${name}.out`)
+  const unparsed =
+    !NODE_PARSES_USING && USING.test(fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8"))
+  if (unparsed && fs.existsSync(pinnedOut)) {
+    const wanted = fs.readFileSync(pinnedOut, "utf8").trim()
+    if (native.status !== 0 || native.stdout.toString("utf8").trim() !== wanted) {
+      return `${name}: \`${FLAG}=${feature}\` admits it, but it does not print its .out (exit ${native.status})`
+    }
+    result.admitted = feature
+    return null
+  }
   const node = await run(
     process.execPath,
     [
@@ -482,9 +568,9 @@ const erase = async (name) => {
   const listed = ADMITTED.get(name)
   if (listed !== undefined || (!reject && dialectArgs(name).length > 0)) {
     const strict = await compile(name, [])
-    const feature = listed ?? FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1]
-    if (listed !== undefined || (strict.status === 1 && feature !== undefined)) {
-      result.broken = (await admit(name, feature, strict, result)) ?? ""
+    const named = FEATURE_NOTE.test(strict.stderr.toString("utf8"))
+    if (listed !== undefined || (strict.status === 1 && named)) {
+      result.broken = (await admit(name, listed, strict, result)) ?? ""
       stopped = stopped || result.broken.length > 0
       return result
     }
