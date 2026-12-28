@@ -1,0 +1,440 @@
+PASS  a letter
+PASS  a letter: its answer
+PASS  a letter: one undo step
+PASS  a letter: undone
+PASS  a text over a selection
+PASS  a text over a selection: its answer
+PASS  a text over a selection: one undo step
+PASS  a text over a selection: undone
+PASS  nothing
+PASS  nothing: its answer
+PASS  nothing: no undo step
+PASS  nothing over a selection
+PASS  nothing over a selection: its answer
+PASS  nothing over a selection: one undo step
+PASS  nothing over a selection: undone
+PASS  a paste of lines
+PASS  a paste of lines: its answer
+PASS  a paste of lines: one undo step
+PASS  a paste of lines: undone
+PASS  a bracket at the end
+PASS  a bracket at the end: its answer
+PASS  a bracket at the end: one undo step
+PASS  a bracket at the end: undone
+PASS  a square one before a blank
+PASS  a square one before a blank: its answer
+PASS  a square one before a blank: one undo step
+PASS  a square one before a blank: undone
+PASS  a curly one before a line break
+PASS  a curly one before a line break: its answer
+PASS  a curly one before a line break: one undo step
+PASS  a curly one before a line break: undone
+PASS  one before a closing one
+PASS  one before a closing one: its answer
+PASS  one before a closing one: one undo step
+PASS  one before a closing one: undone
+PASS  one before a word
+PASS  one before a word: its answer
+PASS  one before a word: one undo step
+PASS  one before a word: undone
+PASS  a closing bracket over its own
+PASS  a closing bracket over its own: its answer
+PASS  a closing bracket over its own: no undo step
+PASS  a curly one over its own
+PASS  a curly one over its own: its answer
+PASS  a curly one over its own: no undo step
+PASS  a square one over its own
+PASS  a square one over its own: its answer
+PASS  a square one over its own: no undo step
+PASS  a closing bracket alone
+PASS  a closing bracket alone: its answer
+PASS  a closing bracket alone: one undo step
+PASS  a closing bracket alone: undone
+PASS  a quote
+PASS  a quote: its answer
+PASS  a quote: one undo step
+PASS  a quote: undone
+PASS  a single quote
+PASS  a single quote: its answer
+PASS  a single quote: one undo step
+PASS  a single quote: undone
+PASS  a back quote
+PASS  a back quote: its answer
+PASS  a back quote: one undo step
+PASS  a back quote: undone
+PASS  a quote after a word
+PASS  a quote after a word: its answer
+PASS  a quote after a word: one undo step
+PASS  a quote after a word: undone
+PASS  a quote after an escape
+PASS  a quote after an escape: its answer
+PASS  a quote after an escape: one undo step
+PASS  a quote after an escape: undone
+PASS  a quote after a quote
+PASS  a quote after a quote: its answer
+PASS  a quote after a quote: one undo step
+PASS  a quote after a quote: undone
+PASS  a quote over its own
+PASS  a quote over its own: its answer
+PASS  a quote over its own: no undo step
+PASS  a round pair around a selection
+PASS  a round pair around a selection: its answer
+PASS  a round pair around a selection: one undo step
+PASS  a round pair around a selection: undone
+PASS  a square one from its end
+PASS  a square one from its end: its answer
+PASS  a square one from its end: one undo step
+PASS  a square one from its end: undone
+PASS  a curly one
+PASS  a curly one: its answer
+PASS  a curly one: one undo step
+PASS  a curly one: undone
+PASS  quotes around a selection
+PASS  quotes around a selection: its answer
+PASS  quotes around a selection: one undo step
+PASS  quotes around a selection: undone
+PASS  a closing bracket over a selection
+PASS  a closing bracket over a selection: its answer
+PASS  a closing bracket over a selection: one undo step
+PASS  a closing bracket over a selection: undone
+PASS  back over a character
+PASS  back over a character: its answer
+PASS  back over a character: one undo step
+PASS  back over a character: undone
+PASS  back over a pair
+PASS  back over a pair: its answer
+PASS  back over a pair: one undo step
+PASS  back over a pair: undone
+PASS  back over a square one
+PASS  back over a square one: its answer
+PASS  back over a square one: one undo step
+PASS  back over a square one: undone
+PASS  back over a curly one
+PASS  back over a curly one: its answer
+PASS  back over a curly one: one undo step
+PASS  back over a curly one: undone
+PASS  back over quotes
+PASS  back over quotes: its answer
+PASS  back over quotes: one undo step
+PASS  back over quotes: undone
+PASS  back over half a pair
+PASS  back over half a pair: its answer
+PASS  back over half a pair: one undo step
+PASS  back over half a pair: undone
+PASS  back over a closing bracket
+PASS  back over a closing bracket: its answer
+PASS  back over a closing bracket: one undo step
+PASS  back over a closing bracket: undone
+PASS  back over CRLF
+PASS  back over CRLF: its answer
+PASS  back over CRLF: one undo step
+PASS  back over CRLF: undone
+PASS  back at the start
+PASS  back at the start: its answer
+PASS  back at the start: no undo step
+PASS  back over a selection
+PASS  back over a selection: its answer
+PASS  back over a selection: one undo step
+PASS  back over a selection: undone
+PASS  ahead over a character
+PASS  ahead over a character: its answer
+PASS  ahead over a character: one undo step
+PASS  ahead over a character: undone
+PASS  ahead leaves a pair
+PASS  ahead leaves a pair: its answer
+PASS  ahead leaves a pair: one undo step
+PASS  ahead leaves a pair: undone
+PASS  ahead over CRLF
+PASS  ahead over CRLF: its answer
+PASS  ahead over CRLF: one undo step
+PASS  ahead over CRLF: undone
+PASS  ahead at the end
+PASS  ahead at the end: its answer
+PASS  ahead at the end: no undo step
+PASS  ahead over a selection
+PASS  ahead over a selection: its answer
+PASS  ahead over a selection: one undo step
+PASS  ahead over a selection: undone
+PASS  a new line
+PASS  a new line: its answer
+PASS  a new line: one undo step
+PASS  a new line: undone
+PASS  it keeps the indent
+PASS  it keeps the indent: its answer
+PASS  it keeps the indent: one undo step
+PASS  it keeps the indent: undone
+PASS  from inside the indent it keeps that much
+PASS  from inside the indent it keeps that much: its answer
+PASS  from inside the indent it keeps that much: one undo step
+PASS  from inside the indent it keeps that much: undone
+PASS  it steps in after {
+PASS  it steps in after {: its answer
+PASS  it steps in after {: one undo step
+PASS  it steps in after {: undone
+PASS  with blanks after the {
+PASS  with blanks after the {: its answer
+PASS  with blanks after the {: one undo step
+PASS  with blanks after the {: undone
+PASS  between { and }
+PASS  between { and }: its answer
+PASS  between { and }: one undo step
+PASS  between { and }: undone
+PASS  between them with CRLF
+PASS  between them with CRLF: its answer
+PASS  between them with CRLF: one undo step
+PASS  between them with CRLF: undone
+PASS  before } alone
+PASS  before } alone: its answer
+PASS  before } alone: one undo step
+PASS  before } alone: undone
+PASS  the last line breaks as the one before it
+PASS  the last line breaks as the one before it: its answer
+PASS  the last line breaks as the one before it: one undo step
+PASS  the last line breaks as the one before it: undone
+PASS  in place of a selection
+PASS  in place of a selection: its answer
+PASS  in place of a selection: one undo step
+PASS  in place of a selection: undone
+PASS  a { of the line before is not counted
+PASS  a { of the line before is not counted: its answer
+PASS  a { of the line before is not counted: one undo step
+PASS  a { of the line before is not counted: undone
+PASS  a step that is no indent
+PASS  a step that is no indent: its answer
+PASS  a step that is no indent: one undo step
+PASS  a step that is no indent: undone
+PASS  or is too long
+PASS  or is too long: its answer
+PASS  or is too long: one undo step
+PASS  or is too long: undone
+PASS  indent a line
+PASS  indent a line: its answer
+PASS  indent a line: one undo step
+PASS  indent a line: undone
+PASS  an empty line alone
+PASS  an empty line alone: its answer
+PASS  an empty line alone: one undo step
+PASS  an empty line alone: undone
+PASS  indent lines but the empty
+PASS  indent lines but the empty: its answer
+PASS  indent lines but the empty: one undo step
+PASS  indent lines but the empty: undone
+PASS  not one the selection only reaches
+PASS  not one the selection only reaches: its answer
+PASS  not one the selection only reaches: one undo step
+PASS  not one the selection only reaches: undone
+PASS  only empty lines
+PASS  only empty lines: its answer
+PASS  only empty lines: no undo step
+PASS  by a step that is none
+PASS  by a step that is none: its answer
+PASS  by a step that is none: no undo step
+PASS  unindent a line
+PASS  unindent a line: its answer
+PASS  unindent a line: one undo step
+PASS  unindent a line: undone
+PASS  by a tab
+PASS  by a tab: its answer
+PASS  by a tab: one undo step
+PASS  by a tab: undone
+PASS  a tab and no space after it
+PASS  a tab and no space after it: its answer
+PASS  a tab and no space after it: one undo step
+PASS  a tab and no space after it: undone
+PASS  by what there is
+PASS  by what there is: its answer
+PASS  by what there is: one undo step
+PASS  by what there is: undone
+PASS  with the cursor in the indent
+PASS  with the cursor in the indent: its answer
+PASS  with the cursor in the indent: one undo step
+PASS  with the cursor in the indent: undone
+PASS  lines with and without
+PASS  lines with and without: its answer
+PASS  lines with and without: one undo step
+PASS  lines with and without: undone
+PASS  nothing to take
+PASS  nothing to take: its answer
+PASS  nothing to take: no undo step
+PASS  comment a line
+PASS  comment a line: its answer
+PASS  comment a line: one undo step
+PASS  comment a line: undone
+PASS  uncomment it
+PASS  uncomment it: its answer
+PASS  uncomment it: one undo step
+PASS  uncomment it: undone
+PASS  with no space after it
+PASS  with no space after it: its answer
+PASS  with no space after it: one undo step
+PASS  with no space after it: undone
+PASS  and one of two
+PASS  and one of two: its answer
+PASS  and one of two: one undo step
+PASS  and one of two: undone
+PASS  lines at the least indent
+PASS  lines at the least indent: its answer
+PASS  lines at the least indent: one undo step
+PASS  lines at the least indent: undone
+PASS  one of them a comment
+PASS  one of them a comment: its answer
+PASS  one of them a comment: one undo step
+PASS  one of them a comment: undone
+PASS  all of them comments
+PASS  all of them comments: its answer
+PASS  all of them comments: one undo step
+PASS  all of them comments: undone
+PASS  a slash is not a comment
+PASS  a slash is not a comment: its answer
+PASS  a slash is not a comment: one undo step
+PASS  a slash is not a comment: undone
+PASS  a blank line
+PASS  a blank line: its answer
+PASS  a blank line: no undo step
+PASS  down
+PASS  down: its answer
+PASS  down: one undo step
+PASS  down: undone
+PASS  down to the end
+PASS  down to the end: its answer
+PASS  down to the end: one undo step
+PASS  down to the end: undone
+PASS  down from the end
+PASS  down from the end: its answer
+PASS  down from the end: no undo step
+PASS  down, whole lines
+PASS  down, whole lines: its answer
+PASS  down, whole lines: one undo step
+PASS  down, whole lines: undone
+PASS  down, whole lines, to the end
+PASS  down, whole lines, to the end: its answer
+PASS  down, whole lines, to the end: one undo step
+PASS  down, whole lines, to the end: undone
+PASS  down, CRLF
+PASS  down, CRLF: its answer
+PASS  down, CRLF: one undo step
+PASS  down, CRLF: undone
+PASS  down past an empty line
+PASS  down past an empty line: its answer
+PASS  down past an empty line: one undo step
+PASS  down past an empty line: undone
+PASS  up
+PASS  up: its answer
+PASS  up: one undo step
+PASS  up: undone
+PASS  up from the start
+PASS  up from the start: its answer
+PASS  up from the start: no undo step
+PASS  up from the end
+PASS  up from the end: its answer
+PASS  up from the end: one undo step
+PASS  up from the end: undone
+PASS  up, whole lines
+PASS  up, whole lines: its answer
+PASS  up, whole lines: one undo step
+PASS  up, whole lines: undone
+PASS  up, CRLF
+PASS  up, CRLF: its answer
+PASS  up, CRLF: one undo step
+PASS  up, CRLF: undone
+PASS  duplicate a line
+PASS  duplicate a line: its answer
+PASS  duplicate a line: one undo step
+PASS  duplicate a line: undone
+PASS  the only line
+PASS  the only line: its answer
+PASS  the only line: one undo step
+PASS  the only line: undone
+PASS  the last line of CRLF
+PASS  the last line of CRLF: its answer
+PASS  the last line of CRLF: one undo step
+PASS  the last line of CRLF: undone
+PASS  a line of CRLF
+PASS  a line of CRLF: its answer
+PASS  a line of CRLF: one undo step
+PASS  a line of CRLF: undone
+PASS  lines
+PASS  lines: its answer
+PASS  lines: one undo step
+PASS  lines: undone
+PASS  whole lines
+PASS  whole lines: its answer
+PASS  whole lines: one undo step
+PASS  whole lines: undone
+PASS  delete a line
+PASS  delete a line: its answer
+PASS  delete a line: one undo step
+PASS  delete a line: undone
+PASS  the last line
+PASS  the last line: its answer
+PASS  the last line: one undo step
+PASS  the last line: undone
+PASS  the only one
+PASS  the only one: its answer
+PASS  the only one: one undo step
+PASS  the only one: undone
+PASS  an empty text
+PASS  an empty text: its answer
+PASS  an empty text: no undo step
+PASS  an empty last line
+PASS  an empty last line: its answer
+PASS  an empty last line: one undo step
+PASS  an empty last line: undone
+PASS  delete lines
+PASS  delete lines: its answer
+PASS  delete lines: one undo step
+PASS  delete lines: undone
+PASS  delete whole lines
+PASS  delete whole lines: its answer
+PASS  delete whole lines: one undo step
+PASS  delete whole lines: undone
+PASS  delete all lines
+PASS  delete all lines: its answer
+PASS  delete all lines: one undo step
+PASS  delete all lines: undone
+PASS  no room to type
+PASS  no room to type: nothing changes
+PASS  no room for a pair
+PASS  no room for a pair: nothing changes
+PASS  no room for a new line
+PASS  no room for a new line: nothing changes
+PASS  no room for an indent
+PASS  no room for an indent: nothing changes
+PASS  no room for a comment
+PASS  no room for a comment: nothing changes
+PASS  no room to move a line
+PASS  no room to move a line: nothing changes
+PASS  no room for a copy
+PASS  no room for a copy: nothing changes
+PASS  no more lines to type
+PASS  no more lines to type: nothing changes
+PASS  no more lines to break
+PASS  no more lines to break: nothing changes
+PASS  no more lines to copy
+PASS  no more lines to copy: nothing changes
+PASS  no more lines to move
+PASS  no more lines to move: nothing changes
+PASS  not UTF-8
+PASS  not UTF-8: nothing changes
+PASS  typing past the end
+PASS  typing past the end: nothing changes
+PASS  typing inside a character
+PASS  typing inside a character: nothing changes
+PASS  a pair from inside one
+PASS  a pair from inside one: nothing changes
+PASS  a pair to past the end
+PASS  a pair to past the end: nothing changes
+PASS  a new line past the end
+PASS  a new line past the end: nothing changes
+PASS  a new line inside a character
+PASS  a new line inside a character: nothing changes
+PASS  erasing past the end
+PASS  erasing past the end: nothing changes
+PASS  erasing from before the start
+PASS  erasing from before the start: nothing changes
+PASS  a line break in place of two bytes
+PASS  leaves one byte of room
+PASS  every command from every place is made
+PASS  and allocates nothing
+PASS  and undone
+ui editor text commands: 439 passed, 0 failed, 0 skipped

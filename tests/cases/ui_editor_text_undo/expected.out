@@ -1,0 +1,67 @@
+PASS  the steps allocate nothing but their generator
+PASS  there are thousands of steps
+PASS  each is undone
+PASS  undo allocates nothing
+PASS  the first text is back
+PASS  with its lines
+PASS  and its selection
+PASS  with the cursor at its end
+PASS  there is no more to undo
+PASS  each is made again
+PASS  redo allocates nothing
+PASS  the last text is back
+PASS  with its lines
+PASS  and its selection
+PASS  there is no more to redo
+PASS  typing with pauses of 500 ms is one step
+PASS  and there is nothing before it
+PASS  a redo makes all of it
+PASS  with the cursor after it
+PASS  typing after a redo is a new step
+PASS  an edit after an undo ends what could be redone
+PASS  a longer pause ends a run
+PASS  a clock that went back ends one
+PASS  the cursor moved, and the text is typed there
+PASS  a cursor move ends a run
+PASS  the cursor is where it was moved to
+PASS  endRun ends a run
+PASS  two characters are erased
+PASS  erasing ends typing, and is one step
+PASS  with the cursor after them
+PASS  the typing is the step before it
+PASS  a line break ends a run
+PASS  and is a step of its own
+PASS  after the run before it
+PASS  a line break erased ends a run too
+PASS  and is a step of its own too
+PASS  after the erasing before it
+PASS  typing with a break in it is taken
+PASS  nothing joins a run that has a break
+PASS  and the break is of the run
+PASS  erasing with a break in it is taken
+PASS  nor one that cut a break
+PASS  which is of the run too
+PASS  the character alone comes back
+PASS  and the typing goes in a step of its own
+PASS  a step that changed nothing is no step
+PASS  and leaves what can be redone
+PASS  three places change
+PASS  in one command
+PASS  which one undo takes back
+PASS  with the selection before it
+PASS  and one redo makes
+PASS  with the cursor after it
+PASS  a replace alone is a step
+PASS  whose undo selects the part
+PASS  five edits of a quarter of the history
+PASS  leave four to undo
+PASS  and the text of the first
+PASS  which are all made again
+PASS  in full
+PASS  an edit larger than the history is taken
+PASS  and empties it
+PASS  one as large as it is kept
+PASS  and undone
+PASS  of 20,000 small steps the last 16,384 are kept
+PASS  and the rest are in the text
+ui editor text undo: 66 passed, 0 failed, 0 skipped

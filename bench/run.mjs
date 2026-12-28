@@ -1316,6 +1316,10 @@ const STD_COUNTED = [
     fixture: fontFile,
   },
   {
+    name: "std-ui-editor-text",
+    what: "50,000 lines over nish/ui/editor: characters typed, one erased, a line commented and all of it undone, at the first line, the middle one and the last in turn",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },

@@ -363,7 +363,7 @@ export const indentLines = (buffer: TextBuffer, selection: Selection, unit: stri
     }
   }
   buffer.commit(selection)
-  return Ok(count > 0)
+  return Ok(count > 0 && step !== "")
 }
 
 /**

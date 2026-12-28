@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 57 modules.
+Drawing into a frame of pixels and making short sounds: 60 modules.
 
 </scalar-card>
 
@@ -237,6 +237,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/atlas`](ui/atlas.md) | The glyphs of one font at one size, drawn once and kept side by side in one bitmap. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
 | [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
+| [`nish/ui/editor/buffer`](ui/editor/buffer.md) | A program's text, held so that an edit anywhere in it is cheap, with its lines and its undo. |
+| [`nish/ui/editor/commands`](ui/editor/commands.md) | What the keys of a code editor do to a `nish/ui/editor/buffer`: typing with its pairs, erasing, a new line, and moving, copying, indenting and commenting whole lines. |
+| [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
