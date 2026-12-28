@@ -36,9 +36,9 @@
  *
  * `gfxMesh` sends a mesh to the GPU before it returns and keeps nothing of
  * it, so build a large one in a function of its own and its arrays are freed
- * when that returns. Small meshes share their buffers. A triangle whose corners run counter-clockwise on the target faces the
- * viewer; `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only
- * them.
+ * when that returns. Small meshes share their buffers. A triangle whose
+ * corners run counter-clockwise on the target faces the viewer;
+ * `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only them.
  */
 // @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/features/module-storage/page.ts): no file for tsc.
 import { nishPageGfxMeshIndices, nishPageGfxMeshNew, nishPageGfxMeshVertices } from "nish/gfx/page"
@@ -590,7 +590,7 @@ export const gfxFrameUniform = (index: i32, value: f64): boolean => {
  * @param first the first instance's record, counted in the shader's `instanceStride`
  * @param count the instances, at least 1
  * @returns false, and the frame is not ready, for each other refusal of
- * `gfxDraw`, a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
+ * `gfxDraw`, a shader with no vertex stride, a mesh `gfxMesh` did not declare, a mesh
  * with an index past its vertices at the shader's stride, or instances past
  * `GFX_MESH_INSTANCES`
  */
