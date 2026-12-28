@@ -244,7 +244,7 @@ const hex = (s: string): string => {
   let out: string = ""
   for (let i: i32 = 0; i < s.length; i += 1) {
     const code = s.charCodeAt(i)
-    out += DIGITS.substring(code >> 4, (code >> 4) + 1) + DIGITS.substring(code & 15, (code & 15) + 1)
+    out = out + DIGITS.substring(code >> 4, (code >> 4) + 1) + DIGITS.substring(code & 15, (code & 15) + 1)
   }
   return out
 }
