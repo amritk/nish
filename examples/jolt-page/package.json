@@ -1,0 +1,19 @@
+{
+  "name": "jolt-page",
+  "private": true,
+  "nish": {
+    "link": {
+      "sources": [
+        "build/jolt.c"
+      ],
+      "includeDirs": [
+        "build/joltc/include"
+      ],
+      "staticLibraries": [
+        "build/lib/libjolt.a",
+        "build/lib/libc++.a",
+        "build/lib/libc++abi.a"
+      ]
+    }
+  }
+}

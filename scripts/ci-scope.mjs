@@ -1330,6 +1330,7 @@ export const RUNTIME_AREAS = [
   // Linked by nothing but its own programs, so its rows are its readers.
   { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
+  { files: ["examples/jolt-page/**"], sections: ["pageJolt"], links: [] },
   {
     files: ["runtime/sqlite/*"],
     sections: ["sqliteObjects", "sqliteWalFull"],

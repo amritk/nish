@@ -114,6 +114,7 @@ export const KEYED_SECTIONS = [
   "netHttp2TlsClock",
   "tiers",
   "pageC",
+  "pageJolt",
 ]
 
 /**
