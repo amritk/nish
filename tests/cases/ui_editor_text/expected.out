@@ -1,0 +1,75 @@
+PASS  10,000 edits are all taken
+PASS  each answers where its text ends
+PASS  the text is the string after each
+PASS  the lines are those of the string after each
+PASS  text is all of it
+PASS  edits, copies and lines read allocate nothing after makeBuffer
+PASS  a range that starts before the text
+PASS  a range that ends after it
+PASS  a range that is backwards
+PASS  a start inside a character
+PASS  an end inside a character
+PASS  a copy to within its part
+PASS  a copy to outside the text
+PASS  a copy of a part of a character
+PASS  none of them changed it
+PASS  nor made an undo step
+PASS  a byte before the text
+PASS  a byte after it
+PASS  the boundary in a character is its start
+PASS  the boundary after the text is its end
+PASS  the boundary before it is its start
+PASS  a slice from inside a character
+PASS  a copy to before its part ends after it
+PASS  it is there
+PASS  with its lines
+PASS  a copy to after its part
+PASS  it is there too
+PASS  a copy to the start of its part
+PASS  and there
+PASS  its lines
+PASS  a line without its CRLF
+PASS  its bytes
+PASS  a line longer than the array is cut between characters
+PASS  its first character
+PASS  an empty line
+PASS  a line there is not
+PASS  a line before the first
+PASS  an edit
+PASS  a line with the gap in it
+PASS  its bytes from both sides
+PASS  a continuation byte alone
+PASS  a character cut short by the end
+PASS  a character cut short by another
+PASS  two bytes for an ASCII one
+PASS  three bytes for a two byte one
+PASS  four bytes for a three byte one
+PASS  a surrogate
+PASS  a code point past the last
+PASS  a byte that starts nothing
+PASS  none of them changed it
+PASS  the last code point is taken
+PASS  and the one before the surrogates
+PASS  and the first of three bytes
+PASS  and the first of four
+PASS  a text past MAX_BYTES
+PASS  one of MAX_BYTES opens
+PASS  one more byte does not fit
+PASS  nor a copy of one
+PASS  nor has room for one
+PASS  one byte for another does
+PASS  it is as long
+PASS  and has the byte
+PASS  a text past MAX_LINES
+PASS  one of MAX_LINES opens
+PASS  one more line does not fit
+PASS  nor a copy of one
+PASS  nor has room for one
+PASS  one line for another does
+PASS  the last line starts one on
+PASS  load refuses as makeBuffer does
+PASS  and leaves the text
+PASS  load answers the lines
+PASS  it is all of the text
+PASS  and there is no undo to the one before
+ui editor text: 74 passed, 0 failed, 0 skipped

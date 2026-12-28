@@ -6486,7 +6486,7 @@ function stretchOf(asked: i32, scale: f64, window: i32): f64 -> @nish.stretchOf
   calls: nish.sidePixels
   stackSites=0 stackLocals=0
   callee +0:22 sidePixels -> @nish.sidePixels
-function pixelAt(p: i32, stretch: f64): f64 -> @nish.pixelAt
+function windowToPicture(p: i32, stretch: f64): f64 -> @nish.windowToPicture
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_floor
   stackSites=0 stackLocals=0
@@ -6546,7 +6546,7 @@ function UiApp.route(this: UiApp, events: TermEvent[], at: i32): void -> @nish.U
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.leave
   escaping: at
-  calls: nish.Input.leave nish.Input.pointer nish.Input.take nish.UiApp.stretchX nish.UiApp.stretchY nish.isCut nish.pixelAt
+  calls: nish.Input.leave nish.Input.pointer nish.Input.take nish.UiApp.stretchX nish.UiApp.stretchY nish.isCut nish.windowToPicture
   pointer this: size=72 writesThrough=false captured=false passedTo=nish.UiApp.stretchX#0 nish.UiApp.stretchY#0
   pointer events: size=0 writesThrough=false captured=false passedTo=nish.isCut#0
   stackSites=0 stackLocals=0
@@ -6554,11 +6554,11 @@ function UiApp.route(this: UiApp, events: TermEvent[], at: i32): void -> @nish.U
   callee +1:9 isCut -> @nish.isCut
   callee +2:7 Input.leave -> @nish.Input.leave
   local +4:13 x: f64 (const)
-  callee +4:17 pixelAt -> @nish.pixelAt
-  callee +4:31 UiApp.stretchX -> @nish.UiApp.stretchX
+  callee +4:17 windowToPicture -> @nish.windowToPicture
+  callee +4:39 UiApp.stretchX -> @nish.UiApp.stretchX
   local +5:13 y: f64 (const)
-  callee +5:17 pixelAt -> @nish.pixelAt
-  callee +5:31 UiApp.stretchY -> @nish.UiApp.stretchY
+  callee +5:17 windowToPicture -> @nish.windowToPicture
+  callee +5:39 UiApp.stretchY -> @nish.UiApp.stretchY
   callee +6:7 Input.pointer -> @nish.Input.pointer
   callee +8:7 Input.take -> @nish.Input.take
 function UiApp.stretchX(this: UiApp): f64 -> @nish.UiApp.stretchX [exported method]
