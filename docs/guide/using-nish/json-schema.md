@@ -373,10 +373,12 @@ relative reference is looked for beside the file it is written in, or where that
 file's `$id` says. An absolute `file:` URI works too. A reference with another
 scheme, such as `https:`, is an error unless you
 [added that document](#from-anywhere-else) yourself, by the URI the reference
-uses.
+uses, or the schema has already led to a file with that URI as its `$id`.
 
 A file whose name ends in `.json` must hold JSON. Any other file is read as JSON
-if it is JSON, and as one YAML document if it is not.
+if it is JSON, and as one YAML document if it is not. A `.json` file is refused
+when it has a string over 1,048,576 bytes, a number over 256, or more than 128
+levels.
 
 **Set a root when the schemas are not your own.** Without `setRoot`, a schema
 can name any file your program can read. With it, a file is read only if it is
@@ -390,9 +392,9 @@ under the root could swap a file for a link between the two. Where that matters,
 build the program with [`--sandbox --allow fs.read=<root>`](sandbox.md).
 
 One `compileFile` reads at most 256 files, and at most 16,777,216 bytes over all
-of them. Set `files.maxFiles` and `files.maxBytes` to change that. A chain of
-files, each found only through the one before, costs the square of its length in
-time and memory, so raise `maxFiles` for schemas you trust.
+of them. Set `files.maxFiles` and `files.maxBytes` to change that. The limits a
+compiler has for one schema, such as 128 distinct patterns, hold over all the
+files together.
 
 A file that a reference led to stays in the compiler and is not read again, so a
 later change to it is not seen. Make a new `SchemaCompiler` and loader to read
@@ -400,7 +402,9 @@ it again. The file you give `compileFile` is read at each call.
 
 The loader needs the capability `fs.read`.
 [`nish run --capabilities`](cli.md) also shows `unsafe` for a program that uses
-it, which the YAML reader brings. Paths use `/`.
+it, which the YAML reader brings. Paths use `/` and are UTF-8. A path on a
+Windows drive, such as `C:/schemas`, is refused: `setRoot` answers `false`, and
+`compileFile` an error.
 
 ### From anywhere else
 
@@ -464,7 +468,9 @@ schema. When you do not trust the schema, decide which of them you are willing t
 load.
 
 A document you add stays in the compiler for every later `compile`. It is read
-only by a schema that reaches it.
+only by a schema that reaches it. Each `compile` starts again from the beginning
+and keeps the memory of the one before, so limit how many times you go round, and
+how much you load, when you do not trust the schema.
 
 ## Limits
 

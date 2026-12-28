@@ -130,7 +130,7 @@ Nothing here opens a file or a connection. A reference
 to a document the compiler does not hold is an error of `compile`, and
 `missing()` then lists the absolute URI of each one. Load them by any means,
 give each to `addResource`, and compile again, because what was added may
-name more:
+name more. The compiler keeps the documents, so each needs one of its own:
 
 <scalar-code-group>
 
@@ -138,6 +138,7 @@ name more:
 let compiled = compiler.compile(doc, root)
 while (compiled.isErr() && compiler.missing().length > 0) {
   for (const uri of compiler.missing()) {
+    const other = new JsonDocument(new JsonLimits())
     if (!compiler.addResource(uri, other, load(uri, other))) {   // `load` is yours
       return 1                            // it could not be loaded, so the schema cannot be used
     }
