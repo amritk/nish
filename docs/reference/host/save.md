@@ -77,7 +77,9 @@ answer `false` and `""`, and `saveState()` says why.
 
 `saveOpen` reads the file. The first write makes
 the folders that are missing, for this user only, and uses those already
-there as they are. A save that is there and cannot be read turns saving off
+there as they are. It makes the folder a variable names, but not one above
+it: where `$XDG_DATA_HOME` is `/data/ada` and there is no `/data`, every
+write is refused. A save that is there and cannot be read turns saving off
 for the run, so that no write replaces it. Windows gives a network share or
 a drive that cannot be reached the same error as a missing file, so a save
 there reads as none, and a later write replaces it if the share is back.
@@ -88,8 +90,9 @@ there reads as none, and a later write replaces it if the share is back.
 
 The text goes to a temporary file beside the
 save, which then takes the save's name, so a crash leaves the old save or
-the new one. It may leave the temporary file too, and nothing removes that.
-Nothing asks the disk to flush, so a power cut can lose the last save.
+the new one. It may leave the temporary file too, and no later run removes
+that. Nothing asks the disk to flush, so a power cut soon after a write can
+lose that save and the one it replaced.
 
 </scalar-detail>
 
@@ -178,7 +181,8 @@ const saveWrite: (text: string) => boolean
 
 <scalar-field name="text" type="string" required>
 
-what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
+what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8. Text
+  that is not valid UTF-8 is kept as it is here, and is not kept on a page
 
 </scalar-field>
 

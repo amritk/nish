@@ -911,8 +911,8 @@ only.
 | HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
 | HV-2 | Low | `runtime/page-device.mjs` (`ask`, `onTap`) | No real share sheet was opened and no phone was vibrated: a stand-in pins the page half in CI, and a tap was run by hand in Chromium alone | — |
-| SV-3 | Low | `std/host/save.ts` (`storeSave`) | A save is not flushed to the disk, so a power cut can lose the last one, and a crash halfway through a write leaves one temporary file behind | — |
-| SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | No save was written on macOS or on Windows itself: the macOS folder is pinned as text alone, and the Windows half runs under Wine in CI | — |
+| SV-3 | Low | `std/host/save.ts` (`storeSave`) | A save is not flushed to the disk, so a power cut soon after a write can lose it and the one it replaced, and a crash halfway through a write leaves one temporary file behind | — |
+| SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | No save was written on macOS: its folder is pinned as text alone. On Windows itself CI runs a few writes, and not the rest of the desktop checks | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

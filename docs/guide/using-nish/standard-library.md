@@ -3433,8 +3433,9 @@ step that made it, so ask `saveState()` on a later step.
 [Saving progress](browser-games.md#saving-progress) shows a game that does all
 of this.
 
-**On the desktop** the first write makes the folder, and the state is right as
-soon as `saveWrite` returns:
+**On the desktop** the first write makes the folder, but none above the one that
+`$XDG_DATA_HOME`, `$HOME` or `%APPDATA%` names, and the state is right as soon
+as `saveWrite` returns:
 
 | System | File |
 | --- | --- |
@@ -3444,13 +3445,14 @@ soon as `saveWrite` returns:
 
 A write goes to a file beside the save, which then takes its place, so a program
 that stops halfway leaves the old text whole. It is not flushed to the disk: a
-power cut can lose the last write. Importing the module gives a desktop program
+power cut soon after a write can lose that text and the one it replaced.
+Importing the module gives a desktop program
 the `entropy`, `env`, `fs.read` and `fs.write`
 [capabilities](../../reference/language/builtins.md#capabilities).
 
 A save is not a secret and not proof of anything: the player can read and change
 it, so check what you read. Save text, not bytes: a page does not keep a string
-that is not valid UTF-8. Two copies of a program, or two tabs, share one save,
+that is not valid UTF-8, though the desktop does. Two copies of a program, or two tabs, share one save,
 and the last write wins. The security record is
 [docs/security/host-save.md](../../security/host-save.md).
 

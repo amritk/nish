@@ -84,7 +84,8 @@ const nested = (base: string, slash: string, names: readonly string[]): string[]
 /**
  * The folders that lead to the save `name`, outermost first, from the folder
  * an environment variable names down to the save's own, which is the last. The
- * file inside it is `save.txt`.
+ * file inside it is `save.txt`. The folders above the one the variable names
+ * are not among them, and `nish/host/save` does not make those.
  *
  * | `system` | The save's folder |
  * | --- | --- |

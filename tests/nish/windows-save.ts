@@ -6,7 +6,7 @@
 // The answer is the exit status: 0, or the number of the first check that
 // failed, with a line on stderr naming it.
 
-import { readBytesSync, unlinkSync } from "nish:fs"
+import { readBytesSync, readdirSync, unlinkSync } from "nish:fs"
 import { getenv } from "nish:process"
 import { SAVE_READY, saveOpen, saveRead, saveState, saveWrite } from "nish/host/save"
 
@@ -37,12 +37,24 @@ const holds = (path: string, text: string): boolean => {
   return true;
 };
 
+/** How many temporary files are in `folder`; none when it is not there. */
+const leftovers = (folder: string): number => {
+  const listed = readdirSync(folder);
+  if (!listed.isOk()) {
+    return 0;
+  }
+  return listed.value.filter((name: string): boolean => name.endsWith(".tmp")).length;
+};
+
 export const main = (): number => {
   const data: string | null = getenv("APPDATA");
   if (data === null) {
     return fail(1, "APPDATA is not set");
   }
-  const file: string = `${data}\\nish\\${NAME}\\save.txt`;
+  const folder: string = `${data}\\nish\\${NAME}`;
+  const file: string = `${folder}\\save.txt`;
+  // An earlier run that was stopped may have left some.
+  const before: number = leftovers(folder);
   // A run that failed half way may have left one.
   if (unlinkSync(file).isOk()) {
     console.log("removed the save of an earlier run");
@@ -65,8 +77,12 @@ export const main = (): number => {
   if (!holds(file, "level 22") || saveRead() !== "level 22") {
     return fail(7, `${file} does not hold the second text`);
   }
+  const listed = readdirSync(folder);
+  if (!listed.isOk() || listed.value.indexOf("save.txt") < 0 || leftovers(folder) !== before) {
+    return fail(8, `${folder} does not hold the save with no temporary file beside it`);
+  }
   if (!unlinkSync(file).isOk()) {
-    return fail(8, `${file} could not be removed`);
+    return fail(9, `${file} could not be removed`);
   }
   console.log("saved under %APPDATA%");
   return 0;

@@ -7316,7 +7316,36 @@ export const main = (): void => {}
         { cwd: root, encoding: "utf8" }
       )
       if (check("host-save: the desktop half links as a program", native.status === 0, shown(native))) {
-        relayDatagram("host-save", script("desktop.mjs"), [exe], "the desktop checks ran to the end", 40)
+        // Three checks read what only Linux has, and eight preload a library that makes the
+        // disk refuse part of a write.
+        const linux = process.platform === "linux"
+        const refuse = path.join(dir, "refuse.so")
+        let args = [exe]
+        if (linux && HAS_CLANG) {
+          const so = spawnSync(
+            "clang",
+            [
+              "-shared",
+              "-fPIC",
+              "-O2",
+              "-Wall",
+              "-Werror",
+              path.join(root, "tests/host-save/refuse.c"),
+              "-o",
+              refuse,
+              "-ldl",
+            ],
+            { encoding: "utf8", timeout: 60_000 }
+          )
+          check("host-save: the library that refuses part of a write builds", so.status === 0, shown(so))
+          args = [exe, refuse]
+        } else {
+          skip(
+            "host-save: a disk that refuses part of a write: an LD_PRELOAD library, on Linux with clang only"
+          )
+        }
+        const most = (linux ? 40 : 37) + (args.length > 1 ? 8 : 0)
+        relayDatagram("host-save", script("desktop.mjs"), args, "the desktop checks ran to the end", most)
       }
     }
 

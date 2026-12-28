@@ -62,8 +62,8 @@ user's own environment variables are trusted.
 | --- | --- | --- | --- | --- |
 | SV-1 | Low | `std/host/save.wasm32.ts` (the module declares no capability) | A capability report on a `wasm32` build does not show that a game keeps a save, because the page does the storing and the module only writes its own storage. | **Decided**, as HS-1 in [host-socket.md](host-socket.md#findings) was: capabilities do not govern what a page does. The page has to turn the save on with an option, and names it. The desktop build does report entropy, env, fs.read and fs.write (`tests/link/std_host_save/expected.caps.json`). |
 | SV-2 | Low | `std/host/save.ts`, `runtime/page-save.mjs` | The save is plain text with no signature. The player, any script of the same site and any program of the same user can read it and change it. | **Decided.** A key to sign it with would have to be in the program, where the same people can read it. The module comments and the guide say to read the text as input from a stranger and to keep no secret in it. |
-| SV-3 | Low | `std/host/save.ts` (`storeSave`) | Nothing asks the disk to flush, so a power cut can lose the last save. A crash between the create and the rename leaves one `save.txt.<token>.tmp`, and nothing removes it later. | **Open.** `nish:fs` has no flush. The leftover is at most 16 KiB, and is for this user only. |
-| SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | The save was never written on macOS or on a real Windows. Windows is run under Wine, in CI; for macOS only the path is checked. | **Open.** The three systems' paths are checked on every system ("link/std_host_save: exits with 0 and stdout matches expected.out"). |
+| SV-3 | Low | `std/host/save.ts` (`storeSave`) | Nothing asks the disk to flush, before the rename or after it, so a power cut soon after a write can lose that save and the one it replaced. A crash between the create and the rename leaves one `save.txt.<token>.tmp`, and no later run removes it. A run whose rename and removal both fail leaves the same file, and its own next write removes it. | **Open.** `nish:fs` has no flush. A run leaves at most one such file, of at most 16 KiB and for this user only. |
+| SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | The save was never written on macOS: only its path is checked. On Windows itself CI runs the writes of `tests/nish/windows-save.ts`, and not the rest of what `tests/host-save/desktop.mjs` checks on Linux. | **Open.** The three systems' paths are checked on every system ("link/std_host_save: exits with 0 and stdout matches expected.out"). |
 
 ## Properties verified
 
@@ -73,7 +73,7 @@ what they pin removed, and every CI run repeats it: on 25 mutants of
 with one guard or one step taken out or changed. The list names the check that
 fails first for each.
 
-The Nish halves were mutated once by hand and not in CI: 34 mutants of
+The Nish halves were mutated once by hand and not in CI: 35 mutants of
 `std/host/save.ts` and `std/host/save-place.ts`, and 8 of
 `std/host/save.wasm32.ts`. Each was seen to fail `tests/link/std_host_save`,
 `tests/host-save/desktop.mjs` or `tests/host-save/check.mjs`.
@@ -83,7 +83,7 @@ The Nish halves were mutated once by hand and not in CI: 34 mutants of
 - A name is 1 to 64 lowercase letters, digits and `-`, starting with a letter or
   a digit, and is not one Windows keeps for a device. So it holds no dot, slash,
   backslash, colon or zero byte. The two halves give one answer ("attach: both
-  halves refuse the name "../a"" and the 25 checks beside it).
+  halves refuse the name "../a"" and the 24 checks beside it).
 - On the desktop a refused name touches nothing ("desktop: a name that leaves
   its folder is refused", "desktop: and touches nothing"). `saveFolders` tests
   the name again, so a caller that skips `saveNameOk` gets no path.
@@ -134,6 +134,14 @@ The Nish halves were mutated once by hand and not in CI: 34 mutants of
 - A write that fails removes its temporary file ("desktop: which leaves no
   temporary file"), and is told in the state ("desktop: a write that cannot be
   made is refused, and still read back").
+- When that removal fails too, the next write removes the file, so one refusal
+  does not refuse every later write of the run ("desktop: a temporary file left
+  behind does not refuse the next write", "desktop: nor does one left half
+  written"). While it cannot be removed, writes are refused and there is one
+  such file, not one a write ("desktop: and there is only ever one").
+- **Limit:** a write makes the folder that `XDG_DATA_HOME`, `HOME` or `APPDATA`
+  names and those below it, not one above it. With that one missing every write
+  is refused, and the state says so.
 - A link in the save's place is read through, and a write replaces the link and
   not what it names ("desktop: a link is read through", "desktop: and a write
   replaces it, not what it names").
@@ -200,12 +208,13 @@ needs a browser.
 - `host-save`: the module's calls and the page's `attachSave` under Node, with a
   stand-in for the browser's storage (`tests/host-save/check.mjs`); the same
   check under each mutant (`tests/host-save/mutants.mjs`); and the desktop
-  program over a planted data folder (`tests/host-save/desktop.mjs`).
+  program over a planted data folder (`tests/host-save/desktop.mjs`), and on
+  Linux over a disk that refuses part of a write (`tests/host-save/refuse.c`).
 - `host-save-size`: a program with the import and one without it.
 - `host-save-scope`: `scripts/security-scope.mjs` refuses each of the four code
   files when no record's scope names it.
 - `node tests/run.js "gfx checks"`: Chromium saves, reloads and reads the text
   back, under `startGame` and `startGfx` (`tests/gfx/checks/save.js`).
 - `node tests/run.js std_host_save`: the two link cases.
-- `tests/nish/windows-save.ts`: a save under Wine's `%APPDATA%`, in CI's Windows
-  rows.
+- `tests/nish/windows-save.ts`: a save under `%APPDATA%`, and no temporary file
+  left beside it, in CI under Wine and on Windows itself.

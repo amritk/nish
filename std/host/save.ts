@@ -21,15 +21,18 @@
  *
  * **Reading makes nothing.** `saveOpen` reads the file. The first write makes
  * the folders that are missing, for this user only, and uses those already
- * there as they are. A save that is there and cannot be read turns saving off
+ * there as they are. It makes the folder a variable names, but not one above
+ * it: where `$XDG_DATA_HOME` is `/data/ada` and there is no `/data`, every
+ * write is refused. A save that is there and cannot be read turns saving off
  * for the run, so that no write replaces it. Windows gives a network share or
  * a drive that cannot be reached the same error as a missing file, so a save
  * there reads as none, and a later write replaces it if the share is back.
  *
  * **A write is whole or absent.** The text goes to a temporary file beside the
  * save, which then takes the save's name, so a crash leaves the old save or
- * the new one. It may leave the temporary file too, and nothing removes that.
- * Nothing asks the disk to flush, so a power cut can lose the last save.
+ * the new one. It may leave the temporary file too, and no later run removes
+ * that. Nothing asks the disk to flush, so a power cut soon after a write can
+ * lose that save and the one it replaced.
  *
  * **Two copies running at once** share the file, and the last write wins.
  *
@@ -214,7 +217,11 @@ const tokenText = (): string => {
   return out.join("")
 }
 
-/** Creates `path` holding `text`, making the folders that lead to it when they are missing. */
+/**
+ * Creates `path` holding `text`. When that fails, it makes the folders that
+ * lead there, removes the file an earlier write may have left under the same
+ * name, and tries once more.
+ */
 const createIn = (folders: readonly string[], path: string, text: string): boolean => {
   if (createFileSync(path, text, 0o600).isOk()) {
     return true
@@ -224,6 +231,9 @@ const createIn = (folders: readonly string[], path: string, text: string): boole
     // in the create below.
     mkdirSyncMode(folder, 0o700).isOk()
   }
+  // The name is this run's own, so a file there is one that a refused write
+  // could not remove. Left there, it would refuse every write after it.
+  unlinkSync(path).isOk()
   return createFileSync(path, text, 0o600).isOk()
 }
 
@@ -243,7 +253,7 @@ const storeSave = (text: string): boolean => {
   if (renameSync(temp, `${folder}save.txt`).isOk()) {
     return true
   }
-  // What is left to do when this fails too is nothing: the save is refused either way.
+  // When this fails too the file stays, and the next write removes it.
   unlinkSync(temp).isOk()
   return false
 }
@@ -294,7 +304,8 @@ export const saveRead = (): string => {
  * changed, not every frame: each call writes a file. Whether it was kept is
  * `saveState()`'s to say, at once here and after the step on a page.
  *
- * @param text - what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
+ * @param text - what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8. Text
+ *   that is not valid UTF-8 is kept as it is here, and is not kept on a page
  * @returns true when the text was taken; false, with the old text still there,
  *   when it is too long, no save is open, there is nowhere to keep one or the
  *   save there could not be read

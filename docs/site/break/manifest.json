@@ -13,7 +13,7 @@
     "runtime/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
     "runtime/page-game.mjs": "df7ec55c230b57c3bfc3bec2079e762df6e4e3bd32dff10032c95c588c6777bd",
     "runtime/page-parts.mjs": "267f6d721d8a4b6e3235ea61b96860e483268923682a8b2456dc90fa28d6c8e4",
-    "runtime/page-save.mjs": "2bdf175a69229fe1bb535220c44bdcc136b6f9a3addb586abdd77659a8486c6e",
+    "runtime/page-save.mjs": "29fd83ba89e0a1eb94240a85570a315b708f919b8e654cd663464756f64dc37a",
     "runtime/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-wasm.c": "366d83698bdeb2cfe57d757adbb103fe9bc0588ea31694169db4756b5170dcee",
@@ -50,7 +50,7 @@
     "nish/page-datagram.mjs": "d17b6a2a28761298c9ec30a6b6f3ab4cf6598021f696582f498b2c7f21a1365b",
     "nish/page-fetch.mjs": "1b3a12edf672896fb8f221457d176cfc2911a7c9bcdafa64c67ec0dfa3efd4b7",
     "nish/page-device.mjs": "dec1f79776639e4f4666f464b233afe09cf5a6ec2d566a67356dbd780ee6f45d",
-    "nish/page-save.mjs": "2bdf175a69229fe1bb535220c44bdcc136b6f9a3addb586abdd77659a8486c6e",
+    "nish/page-save.mjs": "29fd83ba89e0a1eb94240a85570a315b708f919b8e654cd663464756f64dc37a",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd"
   }
 }

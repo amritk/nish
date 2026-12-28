@@ -203,7 +203,9 @@ const saveWrite: (text: string) => boolean
 
 <scalar-field name="text" type="string" required>
 
-what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
+what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8. Text
+  that is not valid UTF-8 is taken, but the page does not keep it and the
+  state becomes `SAVE_REFUSED`; the desktop keeps it
 
 </scalar-field>
 

@@ -145,7 +145,9 @@ export const saveRead = (): string => {
  * kept is `saveState()`'s to say from the next step on, and at once on the
  * desktop.
  *
- * @param text - what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
+ * @param text - what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8. Text
+ *   that is not valid UTF-8 is taken, but the page does not keep it and the
+ *   state becomes `SAVE_REFUSED`; the desktop keeps it
  * @returns true when the text was taken; false, with the old text still there,
  *   when it is too long, no save is open, there is nowhere to keep one or the
  *   save there could not be read

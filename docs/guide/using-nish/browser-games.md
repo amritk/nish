@@ -896,8 +896,12 @@ export const draw = (alpha: f64, frameMs: f64): void => {
   next one tries again.
 - **The page's name for the save is the one that counts.** It is 1 to 64
   lowercase letters, digits and `-`, starting with a letter or a digit, and not
-  a name Windows keeps for a device, such as `con`. The browser keeps the save under `nish:` and that name. Every page of one site
-  shares its storage, so give each game its own name.
+  a name Windows keeps for a device, such as `con`: another name rejects the
+  start. The browser keeps the save under `nish:` and that name. Every page of
+  one site shares its storage, so give each game its own name.
+- **Save text, not bytes.** The page does not keep a string that is not valid
+  UTF-8: the state is `SAVE_REFUSED` on a later step, and the old save stays. A
+  desktop build keeps one.
 - **Two tabs share one save**, and the last write wins. Nothing tells the other.
 
 The same calls keep a file when the program is built for Linux, macOS or

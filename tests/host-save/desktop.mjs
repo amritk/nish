@@ -4,6 +4,8 @@
 // on the disk. The program's arguments are the save's name and then steps, which
 // its own header lists. Prints `ok <name>` or `not ok <name>\t<detail>` per check
 // and `checks: <n>` at the end; tests/run.js's `host-save` section pins the count.
+// A second argument, refuse.c built as a library, adds the checks of a disk that
+// refuses part of a write.
 //
 // No check here needs a user who is not root: what cannot be written is a file
 // where a folder should be, which stops root too.
@@ -13,6 +15,8 @@ import os from "node:os";
 import path from "node:path";
 
 const program = path.resolve(process.argv[2]);
+/** refuse.c built as a library to preload, or undefined where it cannot be. */
+const refuse = process.argv[3];
 const MOST = 16384;
 
 let count = 0;
@@ -107,7 +111,7 @@ try {
     const place = path.join(one.home, ".local", "share", "nish", "my-game", "save.txt");
     const cwd = path.join(one.home, "cwd");
     fs.mkdirSync(cwd);
-    const res = spawnSync(program, ["my-game", "write=level 3"], { cwd, env: { HOME: one.home, XDG_DATA_HOME: "data" }, encoding: "utf8" });
+    const res = spawnSync(program, ["my-game", "write=level 3"], { cwd, env: { HOME: one.home, XDG_DATA_HOME: "data" }, encoding: "utf8", timeout: 20000 });
     eq("desktop: a data folder that is not absolute is not used", [res.status, fs.readFileSync(place, "utf8"), under(cwd)], [0, "level 3", []]);
   }
   {
@@ -159,7 +163,7 @@ try {
   {
     const one = user();
     fs.mkdirSync(one.folder, { recursive: true });
-    spawnSync("mkfifo", [one.file]);
+    spawnSync("mkfifo", [one.file], { timeout: 20000 });
     eq("desktop: a pipe reads as no save, and does not wait for one", [fs.lstatSync(one.file).isFIFO(), run(one.env, "my-game", "read")], [
       true,
       ["true", "[]"],
@@ -185,6 +189,46 @@ try {
     const one = user();
     eq("desktop: a name that leaves its folder is refused", run(one.env, "../my-game", "state", "write=a"), ["false", "0", "false 0"]);
     eq("desktop: and touches nothing", under(one.home), []);
+  }
+
+  // ------------------------------------------------ a disk that refuses part of a write
+  if (refuse !== undefined) {
+    /** A user with a save, whose disk then refuses the first calls `refusals` counts. */
+    const refusing = (refusals) => {
+      const one = user();
+      plant(one, "old");
+      return { ...one, env: { ...one.env, LD_PRELOAD: refuse, ...refusals } };
+    };
+    const left = (one) => [fs.readFileSync(one.file, "utf8"), fs.readdirSync(one.folder).length];
+    {
+      const one = refusing({ NISH_SAVE_RENAMES: "1" });
+      eq("desktop: a write that cannot take the save's name is refused", run(one.env, "my-game", "write=a"), ["true", "true 3"]);
+      eq("desktop: and leaves the old save, with nothing beside it", left(one), ["old", 1]);
+    }
+    {
+      const one = refusing({ NISH_SAVE_RENAMES: "1", NISH_SAVE_UNLINKS: "1" });
+      eq("desktop: a temporary file left behind does not refuse the next write", run(one.env, "my-game", "write=a", "write=b"), [
+        "true",
+        "true 3",
+        "true 2",
+      ]);
+      eq("desktop: which clears it away", left(one), ["b", 1]);
+    }
+    {
+      const one = refusing({ NISH_SAVE_RENAMES: "1", NISH_SAVE_UNLINKS: "9" });
+      eq("desktop: while it cannot be removed, writes are refused", run(one.env, "my-game", "write=a", "write=b", "write=c"), [
+        "true",
+        "true 3",
+        "true 3",
+        "true 3",
+      ]);
+      eq("desktop: and there is only ever one", left(one), ["old", 2]);
+    }
+    {
+      const one = refusing({ NISH_SAVE_WRITES: "1", NISH_SAVE_UNLINKS: "1" });
+      eq("desktop: nor does one left half written", run(one.env, "my-game", "write=a"), ["true", "true 2"]);
+      eq("desktop: which is cleared away too", left(one), ["a", 1]);
+    }
   }
 
   // -------------------------------------------------------------- two copies at once

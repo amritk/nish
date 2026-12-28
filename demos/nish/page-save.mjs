@@ -6,7 +6,8 @@
 //
 // The save's key is the page's to name, never the module's. What is read from
 // the module's memory is untrusted: the length is bounded by the storage, and
-// bytes that are not UTF-8 are not stored. What is read from the browser is
+// bytes that are not UTF-8 are refused, where the desktop half keeps them: the
+// browser stores text, which could not give them back. What is read from the browser is
 // untrusted too: a player can edit it, so a value that does not fit is no save.
 
 // The control words (`SAVE_CTRL`), as std/host/save.wasm32.ts names them.
