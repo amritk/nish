@@ -1,7 +1,7 @@
 # Security record: `nish c-import`
 
 The record of `nish c-import` (issue #1793, stage S2): the subcommand that
-runs clang on a C header, reads clang's JSON AST and macro answers, applies an
+runs clang on a C or C++ header, reads clang's JSON AST and macro answers, applies an
 overrides file, and writes a Nish module of `declare` functions, `declare`
 classes, out classes and `export const`s. It says what the command trusts,
 what an attacker who wrote the header, the overrides file or a path on the
@@ -11,13 +11,13 @@ It names functions rather than lines, so it holds at any commit that has them.
 
 **Result.** clang is started from an argument vector, never through a shell,
 and only to preprocess (`-E -dD`), to check and dump the AST
-(`-fsyntax-only`), or to compile the companion C file's text to LLVM IR it
-discards, so nothing in the header is compiled to an object or run,
+(`-fsyntax-only`), to check the C++ shim's text (`-fsyntax-only`),
+or to compile the companion C file's text to LLVM IR it discards, so nothing in the header is compiled to an object or run,
 and neither is the module: the command writes it, and the companion C file
-when the module needs one, and exits. What the command keeps of clang's
-output is capped (16 MiB unless `--max-ast-bytes` says otherwise, at most
-1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
-times that or 256 MiB, whichever is more, and each declaration's JSON at 64
+or C++ shim when the module needs one, and exits. What the command keeps of clang's
+output is capped (16 MiB, or 64 MiB for a C++ header, unless
+`--max-ast-bytes` says otherwise, at most 1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
+times that or 256 MiB (1 GiB for a C++ header), whichever is more, and each declaration's JSON at 64
 levels deep and 4,194,304 values; past any of them the import is refused with
 exit 1 and nothing is written. Every path the
 command is given is refused when it holds a double or single quote, a
@@ -38,9 +38,9 @@ One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
-and CI-10, both Low). Five more
+and CI-10, both Low). Six more
 properties of the threat model, each Low, are recorded as accepted under
-[Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9) and are not counted in
+[Accepted limits](#accepted-limits) (CI-A1 to CI-A4, CI-A9 and CI-A10) and are not counted in
 the index row; three of a C callback (CI-A5 to CI-A7) are under
 [A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
 host (CI-A8) is under
@@ -63,8 +63,10 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
-| `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `isHandleScalar`, `indented`, `unusedLocal`, `localNames`, `methodParams`, `isGuarded`, `needsMisuse`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
-| `src/tools/c-import/companion.ts` | `companionHead`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
+| `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `isHandleScalar`, `indented`, `underscored`, `unusedLocal`, `localNames`, `methodParams`, `isGuarded`, `needsMisuse`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
+| `src/tools/c-import/companion.ts` | `companionHead`, `defineLines`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
+| `src/tools/c-import/cpp-import.ts` | `CppImporter`: what of a C++ header is bound, and the module and shim it writes |
+| `src/tools/c-import/cpp.ts` | `CppType`, `spellCpp`, `crossing`, `suffixOf`, `cppPrefix`, `shimHead`, `shimWrapper`, `shimDelete` and `SHIM_STATE`: the C++ types that cross, and the text of the shim |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
 | `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882, NL2941); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
@@ -84,7 +86,7 @@ The attacker may control:
   from a package or a vendored tree, imported without being read first.
 - **The overrides file**, which ships beside the header.
 - **A path or value on the command line**: the header, the overrides file,
-  `-o`, or what `-I`, `--include`, `-D`, `--std` and `--max-ast-bytes` take,
+  `-o`, or what `-I`, `--include`, `-D`, `--lang`, `--std` and `--max-ast-bytes` take,
   as a build script in someone else's repository spells them.
 
 Out of scope: a header that declares a function with another prototype than
@@ -98,7 +100,7 @@ wrong; the C library itself, which the module only names; and a user who sets
 
 `runClang` starts clang through `spawnSyncTo` with an argument vector:
 `$CC` (else `clang`), `--target=<triple>`, the caller's `-I`, `-D` and `--std`
-(`clangArgs`), fixed flags, `-x c`, and the
+(`clangArgs`), fixed flags, `-x c` or `-x c++`, and the
 header's absolute path or the probe's. No shell reads it, so no path or flag
 can add a command. A caller's value cannot become a clang flag of its own
 either. `-I` and `-D` are each followed by their value as the next argument,
@@ -106,20 +108,20 @@ which clang takes as that flag's value whatever it holds: `-I`'s is the real,
 absolute path of a file or directory that exists (`takeSource`), and `-D`'s
 starts with a C identifier that ends the value or is followed by `=`
 (`takeFlag`). `--std`'s is joined to its flag (`-std=<value>`) and holds only
-digits, lower-case letters and `:` (`isStdName`); a name of that shape that
+digits, lower-case letters, `+` and `:` (`isStdName`); a name of that shape that
 clang does not know is refused by clang, with exit 1 (`c-import: "--std zzz"
 is refused`). The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs
-six ways, none of which produces an object: `-Xclang -ast-dump=json
+seven ways, none of which produces an object: `-Xclang -ast-dump=json
 -fsyntax-only` over the header (its declarations), `-E -dD` over the header
 (the preprocessed text with its `#define` lines, for the list of macros),
 `-fsyntax-only` over the probe (which of its lines clang refuses), and
 `-Xclang -ast-dump=json -fsyntax-only` over the probe (the values, and the
 types of a macro signature the overrides file gives), `-Xclang -ast-dump
 -fsyntax-only` over a header that has ownership attributes (`readOwnership`),
-and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
+`-fsyntax-only` over the C++ shim's text (`CppImporter.compile`), and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
 clang checks a call's target features only while it generates code). Each path follows a
 `--`, so a path that begins with `-` is not read as a flag. The macro probe (`probeText`) writes, for each object-like
 macro, one `enum` line that names the macro and asks clang for its value, its
@@ -143,10 +145,11 @@ and `c-import: a C file c-import did not write is kept, and the import refused`.
 
 ### A header too large or too deep to read
 
-The cap is 16 MiB, or what `--max-ast-bytes` says, from 1 byte to 1 GiB
-(`byteLimit`). The preprocessed text, clang's errors and the
+The cap is what `--max-ast-bytes` says, from 1 byte to 1 GiB (`byteLimit`), for
+a C and a C++ header alike. Without the flag it is 16 MiB, or 64 MiB with
+`--lang c++` (`AST_BYTES_CXX`). The preprocessed text, clang's errors and the
 text of the bound headers together (`bindFile`) are refused past it, or past
-16 MiB when it is less (`textCap`), which `readCapped` checks from the file's
+that default when it is less (`textCap`), which `readCapped` checks from the file's
 size before it reads the file. An AST is not read whole: `AstStream`
 reads it 64 KiB at a time and holds one top-level declaration, bound or not,
 which is refused past the cap;
@@ -155,8 +158,9 @@ the cap (`readHeader`); and a dump of more than 16 times the cap is refused
 from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
 included header cannot make the command read without end. Each macro probe's
 AST (`readProbe`) is read the same way with `textCap` in the cap's place: a
-declaration of it is refused past the cap or 16 MiB, whichever is more, and
-the whole dump past 16 times that, so 256 MiB unless the flag raises it.
+declaration of it is refused past the cap or 16 MiB (64 MiB for a C++ header),
+whichever is more, and the whole dump past 16 times that, so 256 MiB (1 GiB)
+unless the flag raises it.
 `parseItem` refuses
 a declaration whose JSON is more than 64 levels deep or of more than
 4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`), and
@@ -170,7 +174,8 @@ always ends: a typedef declared again is the type it already names, so
 before it (CI-1).
 
 Tests: `c-import: a header whose AST is more than 16 MiB is refused` (sixty
-thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is refused`
+thousand enumerators), `c-import: a C++ header with an item of more than 64 MiB of AST is refused`,
+`c-import: a C++ header is held to a small --max-ast-bytes`, `c-import: a header whose AST is deeper than 64 levels is refused`
 (forty nested parentheses), `c-import: a large header that is included and not bound does not count against --max-ast-bytes`,
 `c-import: the declarations --include binds are held to --max-ast-bytes together`,
 `c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
@@ -197,7 +202,7 @@ non-ASCII character (`unsafePath`): the header's path sits inside the probe's
 which a line break would end (CI-2). The `Regenerate:` line is a command a
 reader may paste into a shell, so `shellWord` puts a path holding anything
 outside `[0-9A-Za-z+,-./:=@_]` (a space, `$`, `;`) in single quotes, which the
-refusal of `'` keeps closed. The line repeats `-I`, `-D`, `--std`, `--include`
+refusal of `'` keeps closed. The line repeats `-I`, `-D`, `--lang`, `--std`, `--include`
 and `--max-ast-bytes` through the same `shellWord`, and `-D` is held to the
 same bytes as a path. An output path that resolves to the header itself is
 refused, and so is one that resolves to a file that is there and that an
@@ -385,6 +390,32 @@ it has one, and the refusals listed in `owned.refusals.json`,
 `c-import: a static function and a typed macro are called through the companion C file`,
 `c-import: the narrow integers keep their width and sign through a handle's methods and the companion`
 and `tests/link/c_import_zlib_wrappers`.
+
+### What the header can write into the C++ shim
+
+`--lang c++` writes two files from the header: the module and a C++ shim
+(`CppImporter`). The shim is code the build compiles, so what of the header
+reaches it decides what the header can add to it.
+
+| Property | Where | Check |
+| --- | --- | --- |
+| A name is written only when it is an ASCII identifier, and a type only as those names and C++'s own scalar words. A comment, an attribute's string or an `__asm__` label of the header is in neither file but as a comment line that passed the check of the C import's comments. | `CppImporter.word`'s checks through `parse` and `spellCpp`; `reportLine` for what is not bound | `cxx-hostile.hpp` of `c-import: every tests/c-import header writes its golden module`, which has `*/` in comments and attributes, bidirectional and Cyrillic characters, `$` names, a literal operator and an `__asm__` label |
+| A parameter is `nish_argN` in the shim, so its name in the header is not C++ there. | `shimWrapper`'s callers in `write` | the shim of `cxx-names.hpp`, the same check |
+| An exception thrown by a function, a method or a constructor becomes the `Err` of that call, and the next call does not see it. | `shimWrapper`, `SHIM_STATE` | `link/cpp_class`: a method, a constructor and a free function that throw a `std::exception`, a method that throws an `int` and one whose message is longer than the buffer |
+| A class whose destructor may throw is not bound. | `classWhy`; `shimDelete` states it again as a `static_assert` | `cxx-unbound.hpp`, the same golden check |
+| The shim replaces a file only when `nish c-import` wrote it. | `writeCompanion`, as for C | `c-import: a C file c-import did not write is kept, and the import refused` runs the shared code on a C import; no check runs it on a C++ one |
+
+Each wrapper is also `noexcept`, so an exception that got past the `catch`
+would end the program (`std::terminate`) and not unwind through Nish; that is
+stated from the code, and no test reaches it. clang checks the shim's text
+before it is written, and a wrapper it refuses is dropped and listed
+(`compile`, `search`).
+
+The checked-in module and shim of `link/cpp_class` are what their `Regenerate:`
+line writes (`c-import: tests/link/cpp_class's module and shim are what its
+Regenerate line writes`), and a C++ header read as C writes nothing
+(`c-import: a C++ header read as C is clang's refusal, and nothing is
+written`).
 
 ### A handle opened from another handle
 
@@ -610,9 +641,9 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   clang as `nish build` waits for its toolchain; the user stops it.
 - **CI-A3 (Low). The cap applies after clang has written.** `readCapped` and
   `openDump` check the size of each stream's file before reading it, so the
-  command never reads more than the cap (or 16 MiB when that is more) of a
+  command never reads more than the cap (or 16 MiB, 64 MiB for a C++ header, when that is more) of a
   stream it reads whole, 16 times the cap of the header's AST, or 16 times the
-  cap (or 256 MiB when that is more) of a macro probe's,
+  cap (or 256 MiB, 1 GiB for a C++ header, when that is more) of a macro probe's,
   but clang has already written the whole stream to the
   scratch directory, which `scratchBeside` removes afterwards. A header that
   expands to gigabytes fills the disk beside `-o` for the length of the run.
@@ -631,6 +662,14 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   wrong way, as a wrong prototype makes it call one the wrong way. The
   companion likewise compiles the header's macros and static functions, which
   then run when the program calls them, as the linked library's code does.
+- **CI-A10 (Low). A C++ header is trusted for what C++ does not say.** A
+  function that keeps the `const char *` or the reference it is given past the
+  call reads freed memory later, as it would from a C++ caller that let the
+  object go; the header has no word for it, so the function is bound. A
+  destructor, a constructor and the header's inline code run in the program,
+  as the linked library's code does. A program must not import two headers of
+  one file name: their shims define the same symbols (`cppPrefix`) and it does
+  not link.
 
 ## Findings
 
