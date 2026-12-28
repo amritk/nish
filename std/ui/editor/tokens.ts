@@ -157,7 +157,8 @@ const byteIn = (bytes: u8[], at: i32, end: i32): i32 =>
 const isDigit = (c: i32): boolean => c >= ZERO && c <= 57
 const isCapital = (c: i32): boolean => c >= 65 && c <= 90
 const isSmall = (c: i32): boolean => c >= 97 && c <= 122
-const isBlank = (c: i32): boolean => c === SPACE || (c >= TAB && c <= CARRIAGE_RETURN)
+/** @internal Whether a byte is white space. */
+export const isBlank = (c: i32): boolean => c === SPACE || (c >= TAB && c <= CARRIAGE_RETURN)
 const isNameStart = (c: i32): boolean =>
   isSmall(c) || isCapital(c) || c === UNDERSCORE || c === DOLLAR || c > 127
 
@@ -797,18 +798,23 @@ export class LineTokens {
    * @returns The token, or -1 where there is none.
    */
   indexAt(offset: i32): i32 {
+    const index = bufferMinus(this.startsBefore(bufferPlus(offset, 1)), 1)
+    return this.startOf(index) <= offset && offset <= this.endOf(index) && index < this.count ? index : -1
+  }
+
+  /** @internal How many tokens start before a place. */
+  startsBefore(offset: i32): i32 {
     let low: i32 = 0
     let high: i32 = this.count
-    // How many tokens start at or before the place.
     while (low < high) {
       const middle = bufferPlus(low, high) >> 1
-      if (this.startOf(middle) <= offset) {
+      if (this.startOf(middle) < offset) {
         low = bufferPlus(middle, 1)
       } else {
         high = middle
       }
     }
-    return low > 0 && offset <= this.endOf(low - 1) ? low - 1 : -1
+    return low
   }
 
   /** @internal Reads a line, as `lexLine` says. */
@@ -939,6 +945,11 @@ export class Highlighter {
    */
   stateOf(line: i32): u32 {
     return line <= 0 ? FIRST_STATE : toU32(elementAt(this.states, line) & 0xfffffff)
+  }
+
+  /** @internal Whether a line starts in the text of a template string. */
+  isInTemplate(line: i32): boolean {
+    return (this.stateOf(line) & 7) === toU32(MODE_TEMPLATE)
   }
 
   /**
@@ -1217,5 +1228,94 @@ export class Highlighter {
     }
     this.oldLength = length
     this.oldLines = count
+  }
+}
+
+/**
+ * @internal Goes from token to token in a text, over the line ends. A line with more tokens
+ * than `LINE_TOKENS` ends the walk, because the ones after those are not known.
+ */
+export class TokenWalk {
+  /** What the token it is at is. */
+  kind: TokenKind = TokenKind.Unknown
+  /** Where that starts in the text. */
+  start: i32 = 0
+  /** Where it ends. */
+  end: i32 = 0
+  /** The line it is on. */
+  line: i32 = 0
+  private readonly buffer: TextBuffer
+  private readonly highlighter: Highlighter
+  private readonly tokens: LineTokens = new LineTokens()
+  // How many tokens of the line come up to the one it is at, with that one.
+  private at: i32 = 0
+
+  constructor(buffer: TextBuffer, highlighter: Highlighter) {
+    this.buffer = buffer
+    this.highlighter = highlighter
+  }
+
+  /** Goes to the last token that starts before a place. Answers whether there is one. */
+  before(offset: i32): boolean {
+    const { buffer, tokens } = this
+    this.open(buffer.lineOf(offset))
+    this.at = bufferPlus(tokens.startsBefore(bufferMinus(offset, buffer.lineStart(this.line))), 1)
+    return this.previous()
+  }
+
+  /** Goes to the first token that ends after a place. Answers whether there is one. */
+  after(offset: i32): boolean {
+    const { buffer, tokens } = this
+    this.open(buffer.lineOf(offset))
+    const place = bufferMinus(offset, buffer.lineStart(this.line))
+    const started = tokens.startsBefore(bufferPlus(place, 1))
+    this.at = tokens.endOf(bufferMinus(started, 1)) > place ? bufferMinus(started, 1) : started
+    return this.next()
+  }
+
+  /** Goes to the next token. Answers whether there is one. */
+  next(): boolean {
+    const { buffer, tokens } = this
+    while (this.at >= tokens.count) {
+      if (tokens.isCut || bufferPlus(this.line, 1) >= buffer.lineCount()) {
+        return false
+      }
+      this.open(bufferPlus(this.line, 1))
+    }
+    this.take(bufferPlus(this.at, 1))
+    return true
+  }
+
+  /** Goes to the token before. Answers whether there is one. */
+  previous(): boolean {
+    const { tokens } = this
+    while (this.at <= 1) {
+      if (this.line <= 0) {
+        return false
+      }
+      this.open(bufferMinus(this.line, 1))
+      if (tokens.isCut) {
+        return false
+      }
+      this.at = bufferPlus(tokens.count, 1)
+    }
+    this.take(bufferMinus(this.at, 1))
+    return true
+  }
+
+  private open(line: i32): void {
+    this.line = line
+    this.at = 0
+    this.highlighter.tokens(this.buffer, line, this.tokens)
+  }
+
+  private take(at: i32): void {
+    const { tokens } = this
+    const from = this.buffer.lineStart(this.line)
+    const index = bufferMinus(at, 1)
+    this.at = at
+    this.kind = tokens.kindOf(index)
+    this.start = bufferPlus(from, tokens.startOf(index))
+    this.end = bufferPlus(from, tokens.endOf(index))
   }
 }

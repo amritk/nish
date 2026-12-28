@@ -159,6 +159,7 @@ declare void @nish.Highlighter.constructor(%struct.Highlighter* noundef nonnull 
 declare noundef zeroext i1 @nish.Highlighter.update(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.Highlighter.tokens(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare noundef i32 @nish.Highlighter.stateOf(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Highlighter.isInTemplate(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #3
 declare noundef i32 @nish.Highlighter.partnerOf(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
 declare noundef i32 @nish.Highlighter.openerBefore(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.Highlighter.closerAfter(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
@@ -176,6 +177,7 @@ declare noundef i32 @nish.LineTokens.startOf(%struct.LineTokens* noundef nonnull
 declare noundef i32 @nish.LineTokens.endOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
 declare noundef i32 @nish.LineTokens.kindOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
 declare noundef i32 @nish.LineTokens.indexAt(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #4
+declare noundef i32 @nish.LineTokens.startsBefore(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #4
 declare noundef i32 @nish.LineTokens.read(%struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.lexLine(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare void @nish.LineLexer.constructor(%struct.LineLexer* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #1

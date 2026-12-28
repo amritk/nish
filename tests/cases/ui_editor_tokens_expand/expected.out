@@ -1,0 +1,232 @@
+PASS  a word, its expression, the lines and the blocks
+PASS  a word, its expression, the lines and the blocks: and back
+PASS  arguments, their brackets and the call
+PASS  arguments, their brackets and the call: and back
+PASS  the example of the module
+PASS  the example of the module: and back
+PASS  a cursor before a word
+PASS  a cursor before a word: and back
+PASS  a cursor behind a word
+PASS  a cursor behind a word: and back
+PASS  a cursor between a word and an operator
+PASS  a cursor between a word and an operator: and back
+PASS  a cursor behind an operator takes the line
+PASS  a cursor behind an operator takes the line: and back
+PASS  a cursor in blanks takes the line
+PASS  a cursor in blanks takes the line: and back
+PASS  a cursor on an empty line takes the text
+PASS  a cursor on an empty line takes the text: and back
+PASS  part of a word
+PASS  part of a word: and back
+PASS  parts of two words
+PASS  parts of two words: and back
+PASS  two ends that are whole
+PASS  two ends that are whole: and back
+PASS  an operator takes the line
+PASS  an operator takes the line: and back
+PASS  a word in a string
+PASS  a word in a string: and back
+PASS  a blank in a string
+PASS  a blank in a string: and back
+PASS  a string that is not closed
+PASS  a string that is not closed: and back
+PASS  an empty string
+PASS  an empty string: and back
+PASS  a word in a comment
+PASS  a word in a comment: and back
+PASS  a word in a comment of two lines
+PASS  a word in a comment of two lines: and back
+PASS  a regular expression
+PASS  a regular expression: and back
+PASS  the whole text stays
+PASS  the whole text stays: and back
+PASS  an empty text stays
+PASS  an empty text stays: and back
+PASS  a member, a call and an index
+PASS  a member, a call and an index: and back
+PASS  a keyword after a dot
+PASS  a keyword after a dot: and back
+PASS  an optional one
+PASS  an optional one: and back
+PASS  a member that is not typed yet
+PASS  a member that is not typed yet: and back
+PASS  a call on the next line is another statement
+PASS  a call on the next line is another statement: and back
+PASS  and so is the one before
+PASS  and so is the one before: and back
+PASS  with a line before it
+PASS  with a line before it: and back
+PASS  a chain over lines
+PASS  a chain over lines: and back
+PASS  with a comment in it
+PASS  with a comment in it: and back
+PASS  words before an operand
+PASS  words before an operand: and back
+PASS  words between operands
+PASS  words between operands: and back
+PASS  a sign before
+PASS  a sign before: and back
+PASS  a sign between
+PASS  a sign between: and back
+PASS  a sign after a bracket
+PASS  a sign after a bracket: and back
+PASS  a step after
+PASS  a step after: and back
+PASS  a step before
+PASS  a step before: and back
+PASS  a step on the next line
+PASS  a step on the next line: and back
+PASS  not null
+PASS  not null: and back
+PASS  a not
+PASS  a not: and back
+PASS  a choice
+PASS  a choice: and back
+PASS  each assignment
+PASS  each assignment: and back
+PASS  one with an operator
+PASS  one with an operator: and back
+PASS  an arrow
+PASS  an arrow: and back
+PASS  a spread
+PASS  a spread: and back
+PASS  two operands in a row
+PASS  two operands in a row: and back
+PASS  a word that is no operand
+PASS  a word that is no operand: and back
+PASS  a comparison
+PASS  a comparison: and back
+PASS  and the one behind it
+PASS  and the one behind it: and back
+PASS  type arguments
+PASS  type arguments: and back
+PASS  two levels of them
+PASS  two levels of them: and back
+PASS  one of them
+PASS  one of them: and back
+PASS  with an arrow
+PASS  with an arrow: and back
+PASS  a sign that is none of them
+PASS  a sign that is none of them: and back
+PASS  and one that closes none
+PASS  and one that closes none: and back
+PASS  a block is not an operand
+PASS  a block is not an operand: and back
+PASS  a selection from an assignment
+PASS  a selection from an assignment: and back
+PASS  from an operator
+PASS  from an operator: and back
+PASS  from a dot
+PASS  from a dot: and back
+PASS  from a closing bracket
+PASS  from a closing bracket: and back
+PASS  from the end of type arguments
+PASS  from the end of type arguments: and back
+PASS  from a comment
+PASS  from a comment: and back
+PASS  with a blank before it
+PASS  with a blank before it: and back
+PASS  with a blank behind it
+PASS  with a blank behind it: and back
+PASS  up to a comma
+PASS  up to a comma: and back
+PASS  a keyword after a spread
+PASS  a keyword after a spread: and back
+PASS  a spread is no dot
+PASS  a spread is no dot: and back
+PASS  not equal
+PASS  not equal: and back
+PASS  a line that starts with a parenthesis
+PASS  a line that starts with a parenthesis: and back
+PASS  a block after an operand
+PASS  a block after an operand: and back
+PASS  a bracket after an operator
+PASS  a bracket after an operator: and back
+PASS  type arguments of nothing
+PASS  type arguments of nothing: and back
+PASS  a call of what is not null
+PASS  a call of what is not null: and back
+PASS  a not after a bracket
+PASS  a not after a bracket: and back
+PASS  two operators in a row
+PASS  two operators in a row: and back
+PASS  a sign that starts the text
+PASS  a sign that starts the text: and back
+PASS  a greater than with no blanks
+PASS  a greater than with no blanks: and back
+PASS  a semicolon in type arguments
+PASS  a semicolon in type arguments: and back
+PASS  and from behind them
+PASS  and from behind them: and back
+PASS  a byte that is no type
+PASS  a byte that is no type: and back
+PASS  the blank before a word in a string
+PASS  the blank before a word in a string: and back
+PASS  the blank behind one
+PASS  the blank behind one: and back
+PASS  a word where nothing is known
+PASS  a word where nothing is known: and back
+PASS  an expression in a template
+PASS  an expression in a template: and back
+PASS  two in one
+PASS  two in one: and back
+PASS  the text before it
+PASS  the text before it: and back
+PASS  and the whole of it
+PASS  and the whole of it: and back
+PASS  an expression that starts a line
+PASS  an expression that starts a line: and back
+PASS  the last line of one
+PASS  the last line of one: and back
+PASS  a member of one with text at its end
+PASS  a member of one with text at its end: and back
+PASS  of one that ends at the start of a line
+PASS  of one that ends at the start of a line: and back
+PASS  of one behind that
+PASS  of one behind that: and back
+PASS  a bracket in the text of one
+PASS  a bracket in the text of one: and back
+PASS  a tag
+PASS  a tag: and back
+PASS  a member of one
+PASS  a member of one: and back
+PASS  one over two lines
+PASS  one over two lines: and back
+PASS  the nearest of three kinds
+PASS  the nearest of three kinds: and back
+PASS  an object
+PASS  an object: and back
+PASS  empty brackets
+PASS  empty brackets: and back
+PASS  one that is not closed is looked past
+PASS  one that is not closed is looked past: and back
+PASS  one that closes too early is looked past
+PASS  one that closes too early is looked past: and back
+PASS  a line with one that is not closed
+PASS  a line with one that is not closed: and back
+PASS  and with one that closes nothing
+PASS  and with one that closes nothing: and back
+PASS  lines with a block that starts in them
+PASS  lines with a block that starts in them: and back
+PASS  lines with a block that ends in them
+PASS  lines with a block that ends in them: and back
+PASS  lines with a block and its else
+PASS  lines with a block and its else: and back
+PASS  an else
+PASS  an else: and back
+PASS  nothing to go back to
+PASS  a backward selection grows
+PASS  and goes back
+PASS  to a backward one
+PASS  not after the selection moved
+PASS  a step from there
+PASS  is all that it goes back
+PASS  a step for each bracket and one for the name
+PASS  it goes back as far as it says
+PASS  and forgets the oldest
+PASS  a step allocates nothing
+PASS  each step in a random text is larger
+PASS  the last is the text
+PASS  and they go back to the cursor
+PASS  there are many
+ui editor tokens expand: 231 passed, 0 failed, 0 skipped
