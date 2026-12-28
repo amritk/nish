@@ -220,44 +220,49 @@ some other name is taken, give the file another one.
 For an absent text or array, pass `std::nullopt` and not `nullptr`:
 under C++17 a `nullptr` for text compiles and then crashes.
 
-- **A handle object can be moved and not copied**, so one object closes it,
-  once. `get()` lends the C handle, `release()` gives it up, and `reset()`
-  closes it early. A moved-from, released or reset object is empty, and so is
-  one from a function that returned `null`: test it with `if (s)`. Passing an
-  empty object where a handle is needed ends the process with a message.
-  Where a Nish parameter is `Spool | null`, pass a pointer to the object, or
-  `nullptr`.
-- **The compiler does not order closes across handles.** Declare a parent
-  before its children, so that they close first, and let every object go before
-  `nish_reset_arena()`: the handle is in the arena. Do not keep a handle object
-  in a global or `static` variable: some panics
-  [run static destructors](#when-the-library-panics), and its destructor would
-  then call the library.
-- **Text needs no NUL at its end and may hold one inside.** Its length is what
-  crosses, both ways.
-- **What comes back is a view.** A returned `std::string_view` or `nish::span`,
-  one inside a result too, is valid until the arena is reset or released. A
-  function that returns an array you passed it may give a span over your own
-  elements, so do not count on it outliving them either. Copy it into a
-  `std::string` or `std::vector` to keep it.
-- **A span lends your elements, not your container.** Keep them alive for as
-  long as the library may hold the array. What the function writes to an
-  element is in your container afterwards, unless it changed the array's
-  length first: after a `push` or a `pop`, a write may land in your container
-  or in a copy. Your container's own size never changes. Each array you pass
-  takes a few bytes of the arena, so a host that calls in a loop needs to
-  [free it](#memory) as it goes.
-- **`nish::result` is `std::expected`, and `nish::span` is `std::span`, where
-  the C++ library has them**, which depends on the library as well as on
-  `-std=`. Otherwise they are small classes of the header's own. Both have
-  `has_value()`, `*`, `value()` and `error()`, and `value_or()` unless the
-  value is `void`. They differ when you ask for the arm that is not there. The
-  header's own class ends the process with a message, so it also works under
-  `-fno-exceptions`. With `std::expected`, `value()` throws, and `*` and
-  `error()` are undefined behaviour, so test the result first. Files
-  compiled for different standards link into one program, but one cannot hand
-  the other a `nish::result` or a handle object when the two standards give
-  different types.
+**A handle object can be moved and not copied**, so one object closes it,
+once. `get()` lends the C handle, `release()` gives it up, and `reset()`
+closes it early. A moved-from, released or reset object is empty, and so is
+one from a function that returned `null`: test it with `if (s)`. Passing an
+empty object where a handle is needed ends the process with a message.
+Where a Nish parameter is `Spool | null`, pass a pointer to the object, or
+`nullptr`.
+
+**The compiler does not order closes across handles.** Declare a parent
+before its children, so that they close first, and let every object go before
+`nish_reset_arena()`: the handle is in the arena. Do not keep a handle object
+in a global or `static` variable: some panics
+[run static destructors](#when-the-library-panics), and its destructor would
+then call the library.
+
+**Text needs no NUL at its end and may hold one inside.** Its length is what
+crosses, both ways.
+
+**What comes back is a view.** A returned `std::string_view` or `nish::span`,
+one inside a result too, is valid until the arena is reset or released. A
+function that returns an array you passed it may give a span over your own
+elements, so do not count on it outliving them either. Copy it into a
+`std::string` or `std::vector` to keep it.
+
+**A span lends your elements, not your container.** Keep them alive for as
+long as the library may hold the array. What the function writes to an
+element is in your container afterwards, unless it changed the array's
+length first: after a `push` or a `pop`, a write may land in your container
+or in a copy. Your container's own size never changes. Each array you pass
+takes a few bytes of the arena, so a host that calls in a loop needs to
+[free it](#memory) as it goes.
+
+**`nish::result` is `std::expected`, and `nish::span` is `std::span`, where
+the C++ library has them**, which depends on the library as well as on
+`-std=`. Otherwise they are small classes of the header's own. Both have
+`has_value()`, `*`, `value()` and `error()`, and `value_or()` unless the
+value is `void`. They differ when you ask for the arm that is not there. The
+header's own class ends the process with a message, so it also works under
+`-fno-exceptions`. With `std::expected`, `value()` throws, and `*` and
+`error()` are undefined behaviour, so test the result first. Files
+compiled for different standards link into one program, but one cannot hand
+the other a `nish::result` or a handle object when the two standards give
+different types.
 
 A function the C header names as "not declared" is named the same way here, in a
 comment with its signature, and so is a constructor: open a handle with an
