@@ -81,7 +81,7 @@ const PROPERTY_SEED: string = "seed."
 const PROPERTY_INDENT: string = "\n      "
 
 /** `a + b` for two counts, or the largest `i32` where the sum is past it. */
-const propertyAdd = (a: i32, b: i32): i32 => {
+const addCapped = (a: i32, b: i32): i32 => {
   const sum: f64 = toF64(a) + toF64(b)
   return sum >= 0.0 && sum <= 2147483647.0 ? toI32(sum) : PROPERTY_I32_MAX
 }
@@ -133,12 +133,11 @@ export class Tape {
   private choice(span: f64): u32 {
     let drawn: u32 = 0
     if (this.replaying) {
-      const at: i32 = this.at
-      const all = this.draws
-      if (at >= 0 && at < toI32(all.length)) {
-        drawn = all[at]
+      const { at, draws } = this
+      if (at >= 0 && at < toI32(draws.length)) {
+        drawn = draws[at]
       }
-      this.at = propertyAdd(at, 1)
+      this.at = addCapped(at, 1)
       return toF64(drawn) < span ? drawn : 0
     }
     const scaled: f64 = Math.floor(this.rng.nextF64() * span)
@@ -215,27 +214,15 @@ export class Tape {
 }
 
 /** `draws` without those from `from` up to `to`. */
-const propertyWithout = (draws: readonly u32[], from: i32, to: i32): u32[] => {
-  const out: u32[] = []
-  for (let i: i32 = 0; i < toI32(draws.length); i += 1) {
-    if (i < from || i >= to) {
-      out.push(draws[i])
-    }
-  }
-  return out
-}
+const without = (draws: readonly u32[], from: i32, to: i32): u32[] =>
+  draws.filter((_draw: u32, i: number): boolean => toI32(i) < from || toI32(i) >= to)
 
 /** `draws` with the one at `at` replaced by `value`. */
-const propertyWith = (draws: readonly u32[], at: i32, value: u32): u32[] => {
-  const out: u32[] = []
-  for (let i: i32 = 0; i < toI32(draws.length); i += 1) {
-    out.push(i === at ? value : draws[i])
-  }
-  return out
-}
+const withDraw = (draws: readonly u32[], at: i32, value: u32): u32[] =>
+  draws.map((draw: u32, i: number): u32 => (toI32(i) === at ? value : draw))
 
 /** Whether `prop` fails on the case these draws are. */
-const propertyFails = (draws: u32[], prop: (t: Tape) => boolean): boolean =>
+const fails = (draws: u32[], prop: (t: Tape) => boolean): boolean =>
   !prop(new Tape(0, draws, true, [], false))
 
 /**
@@ -246,7 +233,7 @@ const propertyFails = (draws: u32[], prop: (t: Tape) => boolean): boolean =>
  * draws unread, a length being the usual case, so the two repeat until neither
  * finds anything.
  */
-const propertyShrink = (failing: u32[], prop: (t: Tape) => boolean): u32[] => {
+const shrink = (failing: u32[], prop: (t: Tape) => boolean): u32[] => {
   let best: u32[] = failing
   let tried: i32 = 0
   let moved = true
@@ -257,10 +244,10 @@ const propertyShrink = (failing: u32[], prop: (t: Tape) => boolean): u32[] => {
     while (run > 0 && tried < PROPERTY_SHRINK_CASES) {
       let from: i32 = 0
       while (from < toI32(best.length) && tried < PROPERTY_SHRINK_CASES) {
-        const to: i32 = propertyAdd(from, run)
-        const shorter = propertyWithout(best, from, to)
+        const to: i32 = addCapped(from, run)
+        const shorter = without(best, from, to)
         tried += 1
-        if (propertyFails(shorter, prop)) {
+        if (fails(shorter, prop)) {
           best = shorter
           moved = true
         } else {
@@ -275,9 +262,9 @@ const propertyShrink = (failing: u32[], prop: (t: Tape) => boolean): u32[] => {
       while (lo < hi && tried < PROPERTY_SHRINK_CASES) {
         // A shift, not a division: under Node a `u32` halved by `/ 2` keeps its fraction.
         const mid: u32 = lo + ((hi - lo) >>> 1)
-        const lower = propertyWith(best, k, mid)
+        const lower = withDraw(best, k, mid)
         tried += 1
-        if (propertyFails(lower, prop)) {
+        if (fails(lower, prop)) {
           hi = mid
           best = lower
           moved = true
@@ -291,7 +278,7 @@ const propertyShrink = (failing: u32[], prop: (t: Tape) => boolean): u32[] => {
 }
 
 /** The number `text` spells in decimal digits alone, or -1 when it is anything else. */
-const propertyDecimal = (text: string): f64 => {
+const parseDecimal = (text: string): f64 => {
   const length: i32 = toI32(text.length)
   // Ten digits hold every u32, and a sum of ten digits is exact in f64.
   if (length < 1 || length > 10) {
@@ -309,8 +296,8 @@ const propertyDecimal = (text: string): f64 => {
 }
 
 /** Adds the draw `text` spells to `draws`, or answers false when it is not a `u32`. */
-const propertyReadDraw = (text: string, draws: u32[]): boolean => {
-  const value: f64 = propertyDecimal(text)
+const readDraw = (text: string, draws: u32[]): boolean => {
+  const value: f64 = parseDecimal(text)
   if (value < 0.0 || value >= PROPERTY_TWO_32) {
     return false
   }
@@ -319,7 +306,7 @@ const propertyReadDraw = (text: string, draws: u32[]): boolean => {
 }
 
 /** Adds the draws `text` lists to `draws`, or answers false when one is not a `u32`. */
-const propertyReadDraws = (text: string, draws: u32[]): boolean => {
+const readDraws = (text: string, draws: u32[]): boolean => {
   // The tape of a property that fails whatever it reads.
   if (text === "") {
     return true
@@ -328,17 +315,17 @@ const propertyReadDraws = (text: string, draws: u32[]): boolean => {
   for (let i: i32 = 0; i < toI32(text.length); i += 1) {
     if (toI32(text.charCodeAt(i)) === 46) {
       // `from` is always inside the text; the test is what proves it.
-      if (!(from >= 0 && from <= toI32(text.length) && propertyReadDraw(text.substring(from, i), draws))) {
+      if (!(from >= 0 && from <= toI32(text.length) && readDraw(text.substring(from, i), draws))) {
         return false
       }
-      from = propertyAdd(i, 1)
+      from = addCapped(i, 1)
     }
   }
-  return propertyReadDraw(text.substring(from), draws)
+  return readDraw(text.substring(from), draws)
 }
 
 /** Where `text` holds its last `=`, or -1: a name may hold one, and a tape cannot. */
-const propertySplit = (text: string): i32 => {
+const lastEquals = (text: string): i32 => {
   let found: i32 = -1
   for (let i: i32 = 0; i < toI32(text.length); i += 1) {
     if (toI32(text.charCodeAt(i)) === 61) {
@@ -349,16 +336,10 @@ const propertySplit = (text: string): i32 => {
 }
 
 /** The draws as a replay spells them, `3.51.51.51`. */
-const propertyTape = (draws: readonly u32[]): string => {
-  const texts: string[] = []
-  for (const draw of draws) {
-    texts.push(`${draw}`)
-  }
-  return texts.join(".")
-}
+const tapeText = (draws: readonly u32[]): string => draws.map((draw: u32): string => `${draw}`).join(".")
 
 /** `n draws`, or `1 draw`. */
-const propertyCount = (n: i32): string => (n === 1 ? "1 draw" : `${n} draws`)
+const countDraws = (n: i32): string => (n === 1 ? "1 draw" : `${n} draws`)
 
 /**
  * Runs the case `draws` are once more to learn its values, and reports it.
@@ -366,7 +347,7 @@ const propertyCount = (n: i32): string => (n === 1 ? "1 draw" : `${n} draws`)
  * something the tape does not hold, and saying so saves its author from
  * chasing values that are not the cause.
  */
-const propertyReport = (
+const report = (
   suite: Suite,
   name: string,
   how: string,
@@ -380,12 +361,12 @@ const propertyReport = (
   if (passed) {
     lines.push("it passed when run again, so it depends on more than its tape")
   }
-  lines.push(`replay ${name}=${propertyTape(draws)}`)
+  lines.push(`replay ${name}=${tapeText(draws)}`)
   return suite.fail(name, lines.join(PROPERTY_INDENT))
 }
 
 /** Runs the case of one seed, and reduces and reports it when it fails. */
-const propertySeed = (
+const runSeed = (
   suite: Suite,
   name: string,
   seed: i32,
@@ -402,13 +383,13 @@ const propertySeed = (
   if (tracing) {
     console.error(`${PROPERTY_TRACE}shrinking ${seed}`)
   }
-  const best = propertyShrink(draws, prop)
-  const how = `seed ${seed}, ${propertyCount(toI32(draws.length))} shrunk to ${toI32(best.length)}`
-  return propertyReport(suite, name, how, best, prop)
+  const best = shrink(draws, prop)
+  const how = `seed ${seed}, ${countDraws(toI32(draws.length))} shrunk to ${toI32(best.length)}`
+  return report(suite, name, how, best, prop)
 }
 
 /** Runs the one case `token` spells: `seed.<n>`, or the draws of a reported failure. */
-const propertyReplay = (
+const runReplay = (
   suite: Suite,
   name: string,
   token: string,
@@ -417,24 +398,24 @@ const propertyReplay = (
 ): boolean => {
   console.error(`${PROPERTY_TRACE}replayed ${name}`)
   if (token.startsWith(PROPERTY_SEED)) {
-    const seed: f64 = propertyDecimal(token.substring(toI32(PROPERTY_SEED.length)))
+    const seed: f64 = parseDecimal(token.substring(toI32(PROPERTY_SEED.length)))
     if (seed < 0.0 || seed > 2147483647.0) {
       return suite.fail(name, `NISH_PROPERTY_REPLAY names a bad seed: ${token}`)
     }
-    return propertySeed(suite, name, toI32(seed), tracing, prop) && suite.pass(name)
+    return runSeed(suite, name, toI32(seed), tracing, prop) && suite.pass(name)
   }
   const draws: u32[] = []
-  if (!propertyReadDraws(token, draws)) {
+  if (!readDraws(token, draws)) {
     return suite.fail(name, `NISH_PROPERTY_REPLAY has a draw that is not a u32: ${token}`)
   }
-  if (!propertyFails(draws, prop)) {
+  if (!fails(draws, prop)) {
     return suite.pass(name)
   }
-  return propertyReport(suite, name, `${propertyCount(toI32(draws.length))} replayed`, draws, prop)
+  return report(suite, name, `${countDraws(toI32(draws.length))} replayed`, draws, prop)
 }
 
 /** `checkProperty` less the first and last lines of its trace. */
-const propertyRun = (
+const runProperty = (
   suite: Suite,
   name: string,
   runs: i32,
@@ -444,7 +425,7 @@ const propertyRun = (
   let cases: i32 = runs
   const seeds: string | null = getenv("NISH_PROPERTY_SEEDS")
   if (seeds !== null) {
-    const asked: f64 = propertyDecimal(seeds)
+    const asked: f64 = parseDecimal(seeds)
     if (asked < 1.0 || asked > PROPERTY_SEEDS_MAX) {
       return suite.fail(name, `NISH_PROPERTY_SEEDS is not a number from 1 to 100000: ${seeds}`)
     }
@@ -452,7 +433,7 @@ const propertyRun = (
   }
   const replay: string | null = getenv("NISH_PROPERTY_REPLAY")
   if (replay !== null) {
-    const split: i32 = propertySplit(replay)
+    const split: i32 = lastEquals(replay)
     if (split < 0) {
       return suite.fail(name, `NISH_PROPERTY_REPLAY is not <name>=<draws>: ${replay}`)
     }
@@ -460,13 +441,13 @@ const propertyRun = (
       suite.skip(name, "NISH_PROPERTY_REPLAY names another property")
       return true
     }
-    return propertyReplay(suite, name, replay.substring(propertyAdd(split, 1)), tracing, prop)
+    return runReplay(suite, name, replay.substring(addCapped(split, 1)), tracing, prop)
   }
   if (cases < 1) {
     return suite.fail(name, `asked for ${cases} cases, and a property that ran none has shown nothing`)
   }
   for (let seed: i32 = 0; seed < cases; seed += 1) {
-    if (!propertySeed(suite, name, seed, tracing, prop)) {
+    if (!runSeed(suite, name, seed, tracing, prop)) {
       return false
     }
   }
@@ -498,7 +479,7 @@ export const checkProperty = (suite: Suite, name: string, runs: i32, prop: (t: T
   if (tracing) {
     console.error(`${PROPERTY_TRACE}${name}`)
   }
-  const held: boolean = propertyRun(suite, name, runs, tracing, prop)
+  const held: boolean = runProperty(suite, name, runs, tracing, prop)
   if (tracing) {
     console.error(`${PROPERTY_TRACE}done`)
   }
