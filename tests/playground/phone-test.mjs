@@ -1243,6 +1243,8 @@ const browserChecks = async (record, browser, url, head) => {
     const swipe = async () => {
       const late = await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
       const coasting = await state()
+      // Time for the coasting to show: the touch could else land before the next step.
+      await wait(50)
       await touch("touchStart", [200, 200])
       await wait(100)
       const stopped = await state()
