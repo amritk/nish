@@ -3932,8 +3932,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     // What the frame pushed is scheduled now, not a frame later.
     sound: audio.after,
     after: look.after,
-    // Now, since under GFX_RUN_WAIT_EVENTS no later frame may come.
-    load: () => passes?.pictures?.take(),
+    // Now, since under GFX_RUN_WAIT_EVENTS no later frame may come. It is
+    // `take` itself: an arrow over it cost every game 64 bytes a frame.
+    load: passes?.pictures?.take,
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the

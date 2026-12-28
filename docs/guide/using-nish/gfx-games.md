@@ -784,12 +784,13 @@ hold several pairs of entries.
 location used twice, or a format or cull mode it does not know. `gfxMesh`
 answers -1 for an index below 0, past 65,535 or not below the number of floats
 in the vertices, for a mesh with no vertices or no indices, for one past the
-limits above, and when there is no GPU to send it to. It does not know the
-stride the mesh will be drawn with, so an index past the last vertex is
-`gfxDrawMesh`'s to refuse: it answers false, and the frame is not ready, for a mesh with fewer
-vertices at the shader's stride than its indices name, for a shader with no
-vertex layout or that did not compile, and for instances past
-`GFX_MESH_INSTANCES`.
+limits above, and when there is no GPU to send it to.
+
+`gfxMesh` does not know the stride the mesh will be drawn with, so an index past
+the last vertex is `gfxDrawMesh`'s to refuse. It answers false, and the frame is
+not ready, for a mesh with fewer vertices at the shader's stride than its indices
+name, for a shader with no vertex layout or that did not compile, and for
+instances past `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and

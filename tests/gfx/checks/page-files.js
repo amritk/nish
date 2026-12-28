@@ -299,7 +299,7 @@ const MUTANTS = [
   },
   {
     guard: "asks for a frame's pictures a frame late",
-    was: "load: () => passes?.pictures?.take(),",
+    was: "load: passes?.pictures?.take,",
     to: "",
     script: PICTURES,
     scenario: "pictures",
