@@ -275,8 +275,8 @@ if (results.length > 0) {
 const report = `${lines.join("\n")}\n`
 if (lines.length > 0) {
   process.stdout.write(report)
-}
-if (opts.out !== null) {
-  fs.writeFileSync(opts.out, report)
+  if (opts.out !== null) {
+    fs.writeFileSync(opts.out, report)
+  }
 }
 process.exit(failed ? 1 : 0)

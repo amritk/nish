@@ -67,6 +67,10 @@ order as its Blood program. They differ in these places:
 - **`spectral-norm.ts`** indexes with `i32`, where Blood uses a 64-bit integer.
   The matrix denominator is still worked out in 64 bits. The index type is what
   lets Nish prove every index in the hot loops and drop the bounds checks.
+- **`nbody.ts`, `mandelbrot.ts` and `binary-trees.ts`** also count in `i32` where
+  Blood uses `u64`. The width does not explain the first two results: with `i64`
+  counters they took 224 and 796 ms, against 228 and 799 ms as they stand and 234
+  and 800 ms for a byte-identical copy (medians of 11 interleaved rounds).
 - **`binary-trees.ts`** never frees a node. Each tree is built and counted in one
   function, so Nish gives the whole tree back when that function returns.
 
