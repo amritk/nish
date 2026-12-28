@@ -145,6 +145,46 @@ const reads = (isClick: boolean): boolean => {
   return tally.clicks + tally.ups === 1
 }
 
+// A viewport smaller than its window: the picture is stretched, each side by its own amount.
+const stretched = (t: Suite): void => {
+  const rt = new Rt()
+  const store = new Store<Tally>(rt, rt.addStore(update))
+  STORE[0] = store
+  const ui = makeUi(rt)
+  const app = new UiApp(ui)
+  ui.viewport(200, 100, 2)
+  const tally = new Tally(ui, signal(rt, toI32(0)))
+  const far = ui.row().absolute().left(180).top(80).width(20).height(20)
+  far.onPointerUp(store.handler(tally, up)).onWheel(store.handler(tally, wheel))
+  ui.row().width(200).height(100).child(far)
+  app.draw()
+  // 400 by 200 device pixels over 1600 by 400: 4 to one across, 2 to one down.
+  gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 1600, 400)
+  mouse(ACTION_PRESS, 1440, 320)
+  mouse(ACTION_RELEASE, 1440, 320)
+  app.draw()
+  t.ok('the first pixel of a node on a stretched picture is its own', tally.ups === 1)
+  t.eqStr('and a handler reads the pixels of the layout', `${ui.event.x},${ui.event.y}`, '180,80')
+  mouse(ACTION_PRESS, 1439, 320)
+  mouse(ACTION_RELEASE, 1439, 320)
+  mouse(ACTION_PRESS, 360, 160)
+  mouse(ACTION_RELEASE, 360, 160)
+  app.draw()
+  t.ok('the pixel before it is not', tally.ups === 1)
+  mouse(ACTION_PRESS, 1599, 399)
+  mouse(ACTION_RELEASE, 1599, 399)
+  gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 80 * GFX_WHEEL_FIXED, 80 * GFX_WHEEL_FIXED)
+  app.draw()
+  t.ok('the last pixel of the window is the last of the picture', tally.ups === 2)
+  t.eqStr('the wheel turns as far as the picture moves', `${tally.wheelX},${tally.wheelY}`, '10,20')
+  app.painter = drawn
+  mouse(ACTION_PRESS, 370, 170)
+  mouse(ACTION_RELEASE, 370, 170)
+  app.draw()
+  t.ok('a painter draws on the window, where nothing is stretched', tally.ups === 3)
+  gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 400, 400)
+}
+
 export const main = (): i32 => {
   const t = new Suite('ui_input_app')
   const rt = new Rt()
@@ -242,5 +282,6 @@ export const main = (): i32 => {
   followed(t, app, tally, node)
   t.ok('a click handler alone makes an app read its input', reads(true))
   t.ok('and so does any other handler', reads(false))
+  stretched(t)
   return t.done()
 }

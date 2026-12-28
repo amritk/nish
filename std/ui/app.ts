@@ -42,7 +42,7 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_RELEASE, EVENT_FOCUS, TermEvent } from "../term"
+import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
 import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
 import { Ui, UiNode } from "./node"
@@ -130,6 +130,15 @@ const shrinkFor = (across: i32, down: i32): f64 => {
 // Rounded down, so that the two sides together are never past what the runner takes.
 const shrunk = (side: i32, shrink: f64): i32 => toI32(Math.floor(toF64(side) * shrink))
 
+// How many pixels of the picture one of the window is, along one side. Below 1 the
+// runner stretches the picture over a window that is larger than the viewport.
+const stretchOf = (asked: i32, scale: f64, window: i32): f64 =>
+  window > 0 ? toF64(sidePixels(asked, scale, window)) / toF64(window) : 1
+
+// The pixel of the picture that is drawn at one of the window: a whole one, so that the
+// last of the window is the last of the picture and not past it.
+const pixelAt = (p: i32, stretch: f64): f64 => Math.floor((toF64(p) + 0.5) * stretch)
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
@@ -139,7 +148,8 @@ export class UiApp {
   private readonly pixels: CpuPainter = new CpuPainter()
   /**
    * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
-   * once a node has a handler, `states` or a `tabIndex`.
+   * once a node has a handler, `states` or a `tabIndex`. In a window larger than
+   * `Ui.viewport`, it gives the pointer where it is on the stretched picture.
    */
   readonly input: Input
   /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
@@ -213,7 +223,7 @@ export class UiApp {
         this.route(events, i)
       }
       if (input.wheelX !== 0 || input.wheelY !== 0) {
-        this.input.wheel(input.wheelX, input.wheelY)
+        this.input.wheel(input.wheelX * this.stretchX(), input.wheelY * this.stretchY())
       }
     }
     dirty.frame()
@@ -254,11 +264,25 @@ export class UiApp {
     if (!this.ui.routing.isUsed || at < 0 || at >= toI32(events.length)) {
       return
     }
+    const e = events[at]
     if (isCut(events, at)) {
       this.input.leave()
+    } else if (e.type === EVENT_MOUSE) {
+      const x = pixelAt(e.px, this.stretchX())
+      const y = pixelAt(e.py, this.stretchY())
+      this.input.pointer(x, y, e.button, e.modifiers, e.action)
     } else {
-      this.input.take(events[at])
+      this.input.take(e)
     }
+  }
+
+  // A `painter` draws on the window itself, so nothing is stretched.
+  private stretchX(): f64 {
+    return this.painter === null ? stretchOf(this.ui.windowW, this.ui.scale, this.width) : 1
+  }
+
+  private stretchY(): f64 {
+    return this.painter === null ? stretchOf(this.ui.windowH, this.ui.scale, this.height) : 1
   }
 
   /**

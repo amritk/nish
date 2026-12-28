@@ -17,7 +17,7 @@ import {
 } from 'nish/term'
 import { Suite } from 'nish/testing'
 import { Input, NodeStates, UiEvent } from 'nish/ui/events'
-import { makeUi, Ui, UiNode } from 'nish/ui/node'
+import { makeUi, Ui, UiError, UiNode } from 'nish/ui/node'
 
 const SUITE = new Array<Suite | null>(1)
 
@@ -325,11 +325,76 @@ const checkOwners = (): void => {
   const scope = new Scope(rt)
   const alone = ui.column().width(10).height(10)
   expect('a scope', scope.enter())
-  const gone = alone.states()
+  const kept = alone.states()
   scope.leave()
-  expect('states live while their scope does', alone.states() === gone)
   scope.dispose()
-  expect('and are made again after it', alone.states() !== gone && alone.states().hovered.ref.live())
+  expect('states outlive the scope that asked first', alone.states() === kept && kept.hovered.ref.live())
+
+  // A tree whose own scope is gone has no better owner for them than who asks.
+  const other = new Rt()
+  const short = new Scope(other)
+  expect('another scope', short.enter())
+  const orphan = makeUi(other)
+  short.leave()
+  short.dispose()
+  const late = orphan.column()
+  expect('a tree made in a scope that is gone still has states', late.states().hovered.ref.live())
+}
+
+// What asks for the states of a node, and what it binds to them.
+class Asker {
+  readonly node: UiNode
+  readonly again: Signal<i32>
+  runs: f64 = 0
+
+  constructor(rt: Rt, node: UiNode) {
+    this.node = node
+    this.again = signal(rt, toI32(0))
+  }
+}
+
+const ASKERS = new Array<Store<Asker> | null>(1)
+
+const updateAskers = (_rt: Rt, n: i32): boolean => ASKERS[0]?.update(n) ?? false
+
+const colourOf = (c: Asker): i32 => (c.node.states().hovered.get() ? 1 : 2)
+
+const ask = (c: Asker): void => {
+  c.again.get()
+  c.runs += 1
+  c.node.states()
+}
+
+// Whoever asks first, the states are the tree's: a computed cannot make them, and an effect
+// that runs again must not take them away from what is bound to them.
+const checkFirstAsk = (): void => {
+  const w = new World()
+  const { input, rt, ui } = w
+  const askers = new Store<Asker>(rt, rt.addStore(updateAskers))
+  ASKERS[0] = askers
+  const early = ui.column().absolute().left(10).top(10).width(40).height(20)
+  const late = ui.column().absolute().left(100).top(10).width(40).height(20)
+  ui.column().width(200).height(100).child(early).child(late)
+  const c = new Asker(rt, early)
+  const d = new Asker(rt, late)
+  askers.effect(c, ask)
+  early.bindBackground(askers.computedI32(c, colourOf))
+  const first = early.states()
+  c.again.set(1)
+  same('an effect that asked first ran again', `${c.runs}`, '2')
+  expect('and the states are the same ones', early.states() === first && first.hovered.ref.live())
+  ui.dirty.frame()
+  input.move(15, 15)
+  ui.dirty.frame()
+  same('what is bound to them follows the pointer', `${early.fill} ${early.error === UiError.None}`, '1 true')
+  input.move(150, 80)
+  ui.dirty.frame()
+  same('both ways', `${early.fill}`, '2')
+
+  late.bindBackground(askers.computedI32(d, colourOf))
+  ui.dirty.frame()
+  expect('a computed that asks first is an error', late.error === UiError.NoStates && late.fill === 2)
+  expect('and asking outside it makes them', late.states().hovered.ref.live())
 }
 
 // A node without a handler leaves the event to the nearest node around it that has one.
@@ -352,6 +417,19 @@ const checkAround = (): void => {
   input.wheel(0, 3)
   same('nor one that gave up the pointer since', flush(log), '')
   outer.pointerEvents(true)
+  const above = ui.column().absolute().left(0).top(0).width(20).height(20)
+  above.onWheel(store.handler(w.seen('above'), onWheel))
+  outer.child(above)
+  ui.dirty.frame()
+  input.wheel(0, 3)
+  same('the wheel goes to what a frame put under a pointer that is still', flush(log), 'above:wheel0,3')
+  above.left(100)
+  ui.dirty.frame()
+  input.wheel(0, 3)
+  same('and back when it moves away', flush(log), 'outer:wheel0,3')
+  input.leave()
+  input.wheel(0, 3)
+  same('and nowhere once the pointer has left', flush(log), '')
 
   input.press(5, 5)
   same('states made during a press say so', `${inner.states().pressed.peek()} ${outer.states().pressed.peek()}`, 'false true')
@@ -481,6 +559,7 @@ export const main = (): i32 => {
   checkScale()
   checkStates()
   checkOwners()
+  checkFirstAsk()
   checkAtOnce()
   checkAround()
   checkTrees()

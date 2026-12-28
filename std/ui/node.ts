@@ -37,7 +37,7 @@
  * reason in `UiNode.error`.
  */
 
-import { Effect, Handler, Ref, Rt, Store, TextBuf } from "../signals"
+import { Effect, Handler, Ref, Rt, Scope, Store, TextBuf } from "../signals"
 import { Dirty, empty, Mark } from "./dirty"
 import { Picture, Shape } from "./display-list"
 import { holds, isNode, NodeInput, NodeStates, Routing, UiEvent } from "./events"
@@ -100,6 +100,8 @@ export enum UiError {
   BadChild = 3,
   /** A bound choice was not one of the numbers it can be. */
   BadChoice = 4,
+  /** `states` was first asked for while a computed was running, which can make none, or its graph was closed. */
+  NoStates = 5,
 }
 
 /** What an image does in a node of another shape. */
@@ -1466,7 +1468,10 @@ export class UiNode {
 
   /**
    * Answers what the pointer and the keyboard do to the node, as signals to bind to.
-   * They are made by the first call, so a node nobody asks has none. A node that has
+   * They are made by the first call, so a node nobody asks has none, and they are the
+   * tree's: an effect that asks can run again without ending them. A computed cannot make
+   * them. When the first call is in one, `error` is `NoStates` and the signals never
+   * change, so ask once outside it. A node that has
    * them takes a press, so `pressed` tells of one without a handler, unless a node around
    * it has a click or pointer handler: the press is then that node's.
    *
@@ -1478,13 +1483,21 @@ export class UiNode {
     if (had !== null && had.focused.ref.live()) {
       return had
     }
-    const { routing, rt } = this.ui
+    const { owner, routing, rt } = this.ui
+    if (!rt.canChange()) {
+      this.refuse(UiError.NoStates)
+    }
+    // False when what `makeUi` ran in is gone. The states are then the caller's.
+    const isOwned = owner.enter()
     const made = new NodeStates(
       rt,
       holds(this, routing.over),
       holds(this, routing.held),
       isNode(routing.focused, this)
     )
+    if (isOwned) {
+      owner.leave()
+    }
     input.states = made
     return made
   }
@@ -2524,6 +2537,10 @@ export class Ui {
   // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
   private readonly stale: UiNode[] = []
 
+  // Owns the states of the nodes, which would otherwise end with the effect that asked first.
+  /** @internal */
+  readonly owner: Scope
+
   /** @internal */
   before: Ui | null
 
@@ -2531,6 +2548,7 @@ export class Ui {
   constructor(rt: Rt, before: Ui | null) {
     this.rt = rt
     this.before = before
+    this.owner = new Scope(rt)
     this.dirty = new Dirty(this.layout)
     this.i32s = new Store<Binding<i32>>(rt, rt.addStore(updateI32s))
     this.f64s = new Store<Binding<f64>>(rt, rt.addStore(updateF64s))

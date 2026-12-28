@@ -444,6 +444,7 @@ the node as usual, and the node keeps the first reason in `error`:
 | the `Ref` was disposed, belongs to another `Rt`, or `rt.close()` ran | `UiError.DeadRef` |
 | a bound choice is none of its constants | `UiError.BadChoice` |
 | a bind setter ran inside a computed | `UiError.NoBinding` |
+| `states()` was first asked for inside a computed | `UiError.NoStates` |
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
 A number outside its range is brought into it: a negative gap, padding, border,
@@ -539,11 +540,11 @@ again, so copy what you want to keep.
   `onPointerDown`, `onPointerUp` or `onPointerMove` holds it as one with `onClick` does,
   so a button with such a node inside it does not click when the press starts there and
   ends on the rest of the button.
-- **In a browser the pointer stops at the edge of the canvas.** A drag past the edge
-  reads as a pointer on it, so letting go out there clicks a button that touches that
-  edge.
+- **In a browser the pointer stops at the edge of the canvas.** A drag past the
+  edge reads as one on it.
 - **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
-  bind a colour to.
+  bind a colour to. Ask once before a computed does: a computed cannot make them, and
+  `node.error` is then `UiError.NoStates`.
 
 ### The keyboard
 

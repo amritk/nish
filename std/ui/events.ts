@@ -309,7 +309,10 @@ const pressedAt = (over: UiNode | null): UiNode | null => {
   return shown
 }
 
-/** Brings events to the nodes of one `Ui`. */
+/**
+ * Brings events to the nodes of one `Ui`. A point is in device pixels of `Ui.viewport`:
+ * when the window is larger, `UiApp` works out where on the picture it is.
+ */
 export class Input {
   /** The tree. */
   readonly ui: Ui
@@ -319,6 +322,10 @@ export class Input {
   readonly focus: Focus
   private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
+  // Where the pointer was last, unless it has left.
+  private lastX: f64 = 0
+  private lastY: f64 = 0
+  private isIn: boolean = false
 
   /**
    * Starts with the pointer over nothing and the focus nowhere. Make one for each `Ui`.
@@ -425,6 +432,9 @@ export class Input {
     event.start(action)
     event.modifiers = modifiers
     const over = this.hit(px, py)
+    this.lastX = px
+    this.lastY = py
+    this.isIn = true
     this.hover(over)
     if (button >= MOUSE_WHEEL_UP && button <= MOUSE_WHEEL_RIGHT) {
       return
@@ -460,7 +470,7 @@ export class Input {
   }
 
   /**
-   * Turns the wheel where the pointer was last.
+   * Turns the wheel where the pointer was last, over what the last frame put there.
    *
    * @param dx - how far to the right, in device pixels.
    * @param dy - how far down, in device pixels.
@@ -470,9 +480,9 @@ export class Input {
     event.start(0)
     event.wheelX = dx / ui.scale
     event.wheelY = dy / ui.scale
-    const { over } = ui.routing
-    if (over !== null && isDrawn(over) && !isThrough(over)) {
-      fire(over, On.Wheel)
+    if (this.isIn) {
+      this.hover(this.hit(this.lastX, this.lastY))
+      fire(ui.routing.over, On.Wheel)
     }
   }
 
@@ -524,6 +534,7 @@ export class Input {
 
   /** Ends a press without a click, and takes the pointer off every node, as when the window loses the focus. */
   leave(): void {
+    this.isIn = false
     this.hold(null)
     this.hover(null)
   }
