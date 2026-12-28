@@ -200,7 +200,7 @@ const jsuMalformed = (t: Suite): void => {
   jsuRefused(t, '{"format":1}', "#/format: must be a string");
   jsuRefused(t, '{"$ref":"#/a"}', '#/$ref: "#/a" leads nowhere in this document');
   jsuRefused(t, '{"$ref":"#a"}', '#/$ref: "#a" leads nowhere in this document');
-  jsuRefused(t, '{"$ref":"other.json"}', '#/$ref: "other.json" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"other.json"}', '#/$ref: "other.json" names json-schema:///other.json, which is not loaded');
   jsuRefused(t, '{"$ref":"http://[a"}', '#/$ref: "http://[a" leads nowhere in this document');
   jsuRefused(t, '{"$ref":"#/minimum","minimum":1}', "#/minimum: a schema must be an object, true or false");
   jsuRefused(t, '{"maxLength":2.0,"maxItems":1e1}', "compiles");

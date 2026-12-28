@@ -1153,6 +1153,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-datagram.mjs",
       "runtime/page-fetch.mjs",
       "runtime/page-device.mjs",
+      "runtime/page-save.mjs",
     ].filter((f) => on([f]).lanes.gfx_macos !== true)
     // The Windows row's own paths: the shim's std side, the link and fetch
     // scripts, and the two files its readback runs from.
@@ -3516,6 +3517,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
           "runtime/page-device.mjs",
+          "runtime/page-save.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -3548,6 +3550,7 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/screen-native.ts",
           "tests/gfx/screen-files.mjs",
           "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
           "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
@@ -3609,6 +3612,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
           "runtime/page-device.mjs",
+          "runtime/page-save.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -3641,6 +3645,7 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/screen-native.ts",
           "tests/gfx/screen-files.mjs",
           "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
           "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.

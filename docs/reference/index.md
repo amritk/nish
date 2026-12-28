@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 20 modules.
+Strings, regular expressions, JSON and YAML: 21 modules.
 
 </scalar-card>
 
@@ -50,7 +50,7 @@ Drawing into a frame of pixels and making short sounds: 57 modules.
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 14 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 17 modules.
 
 </scalar-card>
 
@@ -156,6 +156,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
+| [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
 | [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
@@ -256,6 +257,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
+| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. |
+| [`nish/host/save`](host/save.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
+| [`nish/host/save.wasm32`](host/save.wasm32.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
 | [`nish/host/socket.wasm32`](host/socket.wasm32.md) | One WebSocket for a game built for `wasm32`, pumped by the page that runs it. |
 | [`nish/host/text`](host/text.md) | Text in module storage, for a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §7). |

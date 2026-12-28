@@ -1009,6 +1009,39 @@ export const diagnosticsSections = async () => {
       collOff.stderr
     )
 
+    // A search of the same array on every pass (NL9033). The quiet functions of
+    // the program are the shapes a `Set` could not stand in for.
+    const incl = compile("perf_includes_loop", "perf_includes.ll")
+    const inclLines = summaries(incl.stderr)
+    check(
+      "performance: an array `includes` on every pass of a loop warns, and only where a `Set` could answer",
+      incl.status === 0 && positions(inclLines) === "9:9,19:10,30:10,99:34,107:12",
+      incl.stderr
+    )
+    check(
+      "performance: the `includes` warning names the array and the `Set` to build",
+      inclLines.length === 5 &&
+        /`xs\.includes` searches `xs` from its first element on every pass of this loop: build a `Set`/.test(
+          inclLines[0]
+        ) &&
+        /`seen\.includes` searches `seen` .*with an `add` beside each `push`/.test(inclLines[1]) &&
+        /`xs\.includes` searches `xs`/.test(inclLines[2]),
+      incl.stderr
+    )
+    const inclJson = compile("perf_includes_loop", "perf_includes_json.ll", ["--json"])
+    const inclCodes = diagnosticsOf(inclJson.stdout).map((d) => d.code)
+    check(
+      "performance: --json gives NL9033 for every search",
+      inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033,NL9033,NL9033,NL9033",
+      inclJson.stdout + inclJson.stderr
+    )
+    const inclOff = compile("perf_includes_loop", "perf_includes_off.ll", ["--no-warn-performance"])
+    check(
+      "performance: --no-warn-performance silences the `includes` warning",
+      inclOff.status === 0 && summaries(inclOff.stderr).length === 0,
+      inclOff.stderr
+    )
+
     // Memory that is allocated and then dropped. The function loses its arena
     // scope as well, so both the dropped value and everything else the body
     // allocated live until the program exits.
@@ -1557,7 +1590,8 @@ export const diagnosticsSections = async () => {
       "perf_padding_suffix_quiet",
       // #2857: a search over a Set, one `get` tested with `!== undefined`, a
       // counting loop, a Set cleared per pass or kept past it, a copy the pass
-      // mutates, a sort after the loop, a sort of an array the loop assigns, a
+      // mutates, a copy of a captured array the pass takes from, a sort after the
+      // loop, a sort of an array the loop assigns, a
       // `has` and `get` with a write of the key's receiver, a call to another
       // function or to a method that reaches the table through `this`, a `set`
       // or a `get` first between them, a filtered array kept in a local,

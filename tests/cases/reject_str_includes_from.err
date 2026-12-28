@@ -1,0 +1,1 @@
+`includes` takes what to look for and no index to start from: write `s.indexOf(sub, from) >= 0`, where `from` is a byte offset

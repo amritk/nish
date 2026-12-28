@@ -8,8 +8,8 @@
 // The surface is `std/net/**/*.ts`, `std/crypto/*.ts`, `runtime/*.c`,
 // `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx*.mjs`,
 // whose host functions read a wasm module's memory at offsets the module chose,
-// `std/host/{socket,datagram,fetch,device}*.ts`, `runtime/page-parts.mjs` and
-// `runtime/page-{socket,datagram,fetch,device}.mjs`, which carry what a server sends into a
+// `std/host/{socket,datagram,fetch,device,save}*.ts`, `runtime/page-parts.mjs` and
+// `runtime/page-{socket,datagram,fetch,device,save}.mjs`, which carry what a server sends into a
 // module's memory (the rest of `std/host` is not walked: a module there that
 // reads the network is added here by hand, with its page half),
 // `std/temporal-tz*.ts`, which reads zone files and ids a program may take
@@ -63,10 +63,10 @@ const surface = [
     .filter((n) => n.startsWith("page-gfx") && n.endsWith(".mjs"))
     .map((n) => `runtime/${n}`),
   ...(fs.existsSync(path.join(root, "runtime", "page-parts.mjs")) ? ["runtime/page-parts.mjs"] : []),
-  ...["page-socket.mjs", "page-datagram.mjs", "page-fetch.mjs", "page-device.mjs"]
+  ...["page-socket.mjs", "page-datagram.mjs", "page-fetch.mjs", "page-device.mjs", "page-save.mjs"]
     .map((n) => `runtime/${n}`)
     .filter((file) => fs.existsSync(path.join(root, file))),
-  ...walk("std/host", (n) => /^(socket|datagram|fetch|device).*\.ts$/.test(n)),
+  ...walk("std/host", (n) => /^(socket|datagram|fetch|device|save).*\.ts$/.test(n)),
   ...fs
     .readdirSync(path.join(root, "std"))
     .filter((n) => n.startsWith("temporal-tz") && n.endsWith(".ts"))

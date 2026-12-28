@@ -119,6 +119,7 @@ const PAGE = [
   "page-datagram.mjs",
   "page-fetch.mjs",
   "page-device.mjs",
+  "page-save.mjs",
   "page-parts.mjs",
   "page-socket.mjs",
   "page.mjs",
