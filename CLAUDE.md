@@ -54,6 +54,10 @@ and say so in the PR body.
 and the link check fails when a renamed heading breaks an anchor in a file you
 never opened; `npm run lint` passes both.
 
+**A new `std/*.ts` module is compiled in both number modes before it is
+pushed**: `build/nish std/<module>.ts --number-mode f64 -o build/f64/` exits 0,
+and so does the same command with `i32`.
+
 **A wrap is spelled, never cast.** Nish code here (`std/`, `src/`,
 `examples/`) never makes `i32` or `i64` arithmetic wrap by casting it through
 `u32` or `u64` (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an
@@ -99,6 +103,9 @@ code, an install step, a diagnostic a guide page shows — updates its
 `docs/guide/` page in the same PR (a new topic gets a page and a route in
 `scalar.config.json`). Internal changes do not. Page rules:
 [`docs/README.md`](docs/README.md#writing-a-guide-page).
+Any change under `docs/guide/` runs `node tests/run.js guide` and
+`npm run lint` before it is pushed: they hold the length limits of paragraphs
+(120 words) and list items (100).
 
 **A condition in a guide is tried before it is written.** A `docs/guide/` page
 or a public doc comment that says when something holds ("only when", "does
