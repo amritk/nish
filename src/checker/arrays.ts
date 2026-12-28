@@ -49,8 +49,10 @@ import {
   CheckedProgram,
   inlineElementStruct,
   Instantiation,
+  PAR_FROM,
+  PAR_MAP_NEW,
+  PAR_SPAWN,
   StructInfo,
-  ParallelKind,
 } from "./program"
 import {
   arrayMethodLocal,
@@ -73,7 +75,7 @@ import {
   SORT_LOCAL,
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
-import { Local, Scope, sourceLocal, Storage } from "./symbols"
+import { Local, Scope, sourceLocal, STORAGE_PARAM } from "./symbols"
 import { isNumeric, T_ERROR, T_F64, T_I32, T_I64, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** The method set, in the order the "supported:" message lists them. */
@@ -1999,7 +2001,7 @@ class ArrayNames {
     }
     const local = sourceLocal(bound)
     const read = this.program.nodeTypes[name.id]
-    if (local === null || local.storage !== Storage.Param || read < 0) {
+    if (local === null || local.storage !== STORAGE_PARAM || read < 0) {
       return
     }
     if (this.passed.some((known) => known === local)) {
@@ -2069,7 +2071,7 @@ class ArrayNames {
   parameterRead(node: Node, name: string): Local | null {
     if (node.kind === NodeKind.Ident && node.text === name) {
       const local = sourceLocal(this.program.nodeLocals[node.id])
-      if (local !== null && local.storage === Storage.Param) {
+      if (local !== null && local.storage === STORAGE_PARAM) {
         return local
       }
     }
@@ -2441,7 +2443,7 @@ class RefWalk {
     const callee = this.program.nodeCallees[node.id]
     const instance: Instantiation | null = callee?.instance ?? null
     const member = node.children[0]
-    if (instance === null || instance.parallel !== ParallelKind.Spawn || member.kind !== NodeKind.Member) {
+    if (instance === null || instance.parallel !== PAR_SPAWN || member.kind !== NodeKind.Member) {
       return
     }
     const receiver = unwrapParens(member.children[0])
@@ -3085,5 +3087,5 @@ const fillsEverySlot = (ctx: CheckContext, elem: i32): boolean => {
     return false
   }
   const role = parallelRole(template)
-  return role === ParallelKind.MapNew || role === ParallelKind.From
+  return role === PAR_MAP_NEW || role === PAR_FROM
 }

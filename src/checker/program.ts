@@ -37,20 +37,15 @@ import {
   isSecretModule,
 } from "./std-modules"
 import { Local } from "./symbols"
-import { T_F32, T_F64, T_U64, TypeTable, CallAbi } from "./types"
+import { ABI_HOST, T_F32, T_F64, T_U64, TypeTable } from "./types"
 
 /** What a `FunctionSig` is: a free function, a method, or a constructor. */
-export enum FunctionRole {
-  Free = 0,
-  Method = 1,
-  Constructor = 2,
-}
+export const ROLE_FUNCTION: i32 = 0
+export const ROLE_METHOD: i32 = 1
+export const ROLE_CONSTRUCTOR: i32 = 2
 
-/** What a `StructInfo` was declared as. */
-export enum StructKind {
-  Class = 0,
-  Interface = 1,
-}
+export const STRUCT_CLASS: i32 = 0
+export const STRUCT_INTERFACE: i32 = 1
 
 /** One `await` in a function's body: the async function it awaits, and the expression that does. */
 export class AwaitEdge {
@@ -90,7 +85,7 @@ export class FunctionSig {
   /** The module that declares it, so pass 2 skips the ones it only imported. */
   origin: SourceFile | null
   exported: boolean
-  role: FunctionRole
+  role: i32
   /** The class this is a member of, or `null` for a free function. */
   owner: StructInfo | null
   /** A statement of the body was rejected: no IR is emitted for this program. */
@@ -382,8 +377,8 @@ export class FunctionSig {
    * The `Result` ABI its calls use (`TypeTable.resultAbi`): a C function's is
    * the host's, whatever its visibility, since C wrote the other side.
    */
-  resultAbi(table: TypeTable): CallAbi {
-    return this.foreign() ? CallAbi.Host : table.resultAbi(this.visibleOutside(), this.described)
+  resultAbi(table: TypeTable): i32 {
+    return this.foreign() ? ABI_HOST : table.resultAbi(this.visibleOutside(), this.described)
   }
 
   /**
@@ -456,7 +451,7 @@ export class FunctionSig {
     this.decl = decl
     this.origin = null
     this.exported = false
-    this.role = FunctionRole.Free
+    this.role = ROLE_FUNCTION
     this.owner = null
     this.poisoned = false
     this.instance = null
@@ -505,38 +500,32 @@ export class FunctionSig {
   }
 }
 
-/** What `CheckedProgram.switchCoverage` records of a `switch`. */
-export enum SwitchCover {
-  /** Not a `switch`, or one the checker has not reached. */
-  None = 0,
-  /** Every instantiation's labels name each tag its union discriminant can hold, and there is no `default`. */
-  Covered = 1,
-  /** Some instantiation's labels leave a value of the discriminant unnamed, or the switch has a `default`. */
-  Open = 2,
-}
+// What `CheckedProgram.switchCoverage` records of a `switch`.
 
-/**
- * WP29 P1: what an instantiation is to the data-parallel lowering
- * (`src/features/parallel/parallel.ts` decides, `src/features/parallel/emit.ts` reads).
- */
-export enum ParallelKind {
-  /** An ordinary instantiation, lowered as its body is written. */
-  None = 0,
-  /** `parallelMapInto` from `nish/threads`: its call to `mapRange` becomes a region. */
-  Map = 1,
-  /** `parallelReduce` from `nish/threads`: its call to `reduceBlocks` becomes a region. */
-  Reduce = 2,
-  /** `mapRange`, `fromRange` or `reduceBlocks`: the loop one thread runs over its share of a region. */
-  Chunk = 3,
-  /** `ThreadScope.spawn` from `nish/threads` (WP29 P2): its call to `runTask` becomes a task on the scope. */
-  Spawn = 4,
-  /** `runTask`: what one task computes on its thread, and the store its scope makes at the join. */
-  Task = 5,
-  /** `parallelMap` from `nish/threads`: judged at its call like a map, and lowered as its body is written. */
-  MapNew = 6,
-  /** `parallelFrom` from `nish/threads`: its call to `fromRange` becomes a region. */
-  From = 7,
-}
+/** Every instantiation's labels name each tag its union discriminant can hold, and there is no `default`. */
+export const SWITCH_COVERED: i32 = 1
+/** Some instantiation's labels leave a value of the discriminant unnamed, or the switch has a `default`. */
+export const SWITCH_OPEN: i32 = 2
+
+// WP29 P1: what an instantiation is to the data-parallel lowering
+// (`src/features/parallel/parallel.ts` decides, `src/features/parallel/emit.ts` reads).
+
+/** An ordinary instantiation, lowered as its body is written. */
+export const PAR_NONE: i32 = 0
+/** `parallelMapInto` from `nish/threads`: its call to `mapRange` becomes a region. */
+export const PAR_MAP: i32 = 1
+/** `parallelReduce` from `nish/threads`: its call to `reduceBlocks` becomes a region. */
+export const PAR_REDUCE: i32 = 2
+/** `mapRange`, `fromRange` or `reduceBlocks`: the loop one thread runs over its share of a region. */
+export const PAR_CHUNK: i32 = 3
+/** `ThreadScope.spawn` from `nish/threads` (WP29 P2): its call to `runTask` becomes a task on the scope. */
+export const PAR_SPAWN: i32 = 4
+/** `runTask`: what one task computes on its thread, and the store its scope makes at the join. */
+export const PAR_TASK: i32 = 5
+/** `parallelMap` from `nish/threads`: judged at its call like a map, and lowered as its body is written. */
+export const PAR_MAP_NEW: i32 = 6
+/** `parallelFrom` from `nish/threads`: its call to `fromRange` becomes a region. */
+export const PAR_FROM: i32 = 7
 
 /**
  * WP32: what an instantiation is to the emitter's `Map` lowering
@@ -557,57 +546,42 @@ export enum MapCall {
   StoredKey = 5,
 }
 
+// Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
+// the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
+// `src/features/json/emit.ts` lowers every call in place from the class's fields).
+
+/** An ordinary instantiation. */
+export const JSON_NONE: i32 = 0
+/** `jsonDecode<T>`: every call decodes an object into a `T`, with code written from `T`'s fields. */
+export const JSON_DECODE: i32 = 1
+/** `jsonEncode<T>`: every call writes a `T` as an object, with code written from `T`'s fields. */
+export const JSON_ENCODE: i32 = 2
 /**
- * Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
- * the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
- * `src/features/json/emit.ts` lowers every call in place from the class's fields).
+ * `jsonDecodeUnion<T>`: every call decodes an object into a tagged union `T`,
+ * picking the variant by the object's tag, with code written from the
+ * variants' fields.
  */
-export enum JsonCall {
-  /** An ordinary instantiation. */
-  None = 0,
-  /** `jsonDecode<T>`: every call decodes an object into a `T`, with code written from `T`'s fields. */
-  Decode = 1,
-  /** `jsonEncode<T>`: every call writes a `T` as an object, with code written from `T`'s fields. */
-  Encode = 2,
-  /**
-   * `jsonDecodeUnion<T>`: every call decodes an object into a tagged union `T`,
-   * picking the variant by the object's tag, with code written from the
-   * variants' fields.
-   */
-  DecodeUnion = 3,
-}
+export const JSON_DECODE_UNION: i32 = 3
+
+// WP32 S5: what a call is to a fused lookup (docs/wp32-map.md §9.1). The
+// checker decides (`src/features/collections/fusion.ts`), and the attribute pass and the emitter
+// read (`fusedCalleesOf` and `emitFusedCall` in `src/features/collections/emit.ts`).
+
+/** An ordinary call. */
+export const FUSE_NONE: i32 = 0
+/** `m.has(k)`, the condition of a guarded write: the probe, whose answer the write reuses. */
+export const FUSE_PROBE: i32 = 1
+/** `m.get(k)` or `m.has(k)` inside an update's value: read from the update's probe, not a probe of its own. */
+export const FUSE_USE: i32 = 2
+/** `m.set(k, E)` whose `E` reads `k`: the probe, then `E`, then a write through the probe's answer. */
+export const FUSE_UPDATE: i32 = 3
+/** `m.set(k, E)` first in `if (m.has(k))`: the key is there, so it is `setValueAt`. */
+export const FUSE_WRITE_FOUND: i32 = 4
+/** `m.set(k, E)` first in `if (!m.has(k))`, or `s.add(x)` first in `if (!s.has(x))`: it is not, so it is `insertAt`. */
+export const FUSE_WRITE_ABSENT: i32 = 5
 
 /**
- * What a node is to a `FusionTable`. WP32 S5: a call of a fused lookup
- * (docs/wp32-map.md §9.1), which `src/features/collections/fusion.ts` decides and
- * the attribute pass and the emitter read (`fusedCalleesOf` and `emitFusedCall`
- * in `src/features/collections/emit.ts`). The `Accumulate` members: a part of a
- * self-recursive checked sum emitted as a loop
- * (`src/features/accumulate/check.ts` records, `src/features/accumulate/emit.ts` lowers).
- */
-export enum FuseRole {
-  /** An ordinary call. */
-  None = 0,
-  /** `m.has(k)`, the condition of a guarded write: the probe, whose answer the write reuses. */
-  Probe = 1,
-  /** `m.get(k)` or `m.has(k)` inside an update's value: read from the update's probe, not a probe of its own. */
-  Use = 2,
-  /** `m.set(k, E)` whose `E` reads `k`: the probe, then `E`, then a write through the probe's answer. */
-  Update = 3,
-  /** `m.set(k, E)` first in `if (m.has(k))`: the key is there, so it is `setValueAt`. */
-  WriteFound = 4,
-  /** `m.set(k, E)` first in `if (!m.has(k))`, or `s.add(x)` first in `if (!s.has(x))`: it is not, so it is `insertAt`. */
-  WriteAbsent = 5,
-  /** The declaration of a function whose recursive returns are all folded into one loop. */
-  AccumulateFunction = 6,
-  /** `X + self(args)`, or `self(args) + Y`, in tail position: one turn of the loop. Its partner is the call. */
-  AccumulateStep = 7,
-  /** A `c ? A : B` in tail position with a step in an arm: each arm is a tail of its own. */
-  AccumulateSplit = 8,
-}
-
-/**
- * The fused calls of one body, by node id: each one's `FuseRole`, and the
+ * The fused calls of one body, by node id: each one's `FUSE_*` role, and the
  * id of the call whose probe it reads (its own, for a probe or an update).
  * Kept per instantiation, as every side table is, and as three short parallel
  * lists searched in order rather than a slot per node: a body has a handful
@@ -615,7 +589,7 @@ export enum FuseRole {
  */
 export class FusionTable {
   ids: i32[]
-  roles: FuseRole[]
+  roles: i32[]
   partners: i32[]
 
   constructor() {
@@ -634,7 +608,7 @@ export class FusionTable {
     return -1
   }
 
-  record(id: i32, role: FuseRole, partner: i32): void {
+  record(id: i32, role: i32, partner: i32): void {
     const at = this.find(id)
     if (at >= 0 && at < this.roles.length && at < this.partners.length) {
       this.roles[at] = role
@@ -646,9 +620,9 @@ export class FusionTable {
     this.partners.push(partner)
   }
 
-  roleOf(id: i32): FuseRole {
+  roleOf(id: i32): i32 {
     const at = this.find(id)
-    return at >= 0 && at < this.roles.length ? this.roles[at] : FuseRole.None
+    return at >= 0 && at < this.roles.length ? this.roles[at] : FUSE_NONE
   }
 
   partnerOf(id: i32): i32 {
@@ -656,6 +630,16 @@ export class FusionTable {
     return at >= 0 && at < this.partners.length ? this.partners[at] : -1
   }
 }
+
+// What a node is to a self-recursive checked sum emitted as a loop (`src/features/accumulate/check.ts`
+// records, `src/features/accumulate/emit.ts` lowers). Kept in a `FusionTable` keyed by node id.
+
+/** The declaration of a function whose recursive returns are all folded into one loop. */
+export const ACC_FUNCTION: i32 = 1
+/** `X + self(args)`, or `self(args) + Y`, in tail position: one turn of the loop. Its partner is the call. */
+export const ACC_STEP: i32 = 2
+/** A `c ? A : B` in tail position with a step in an arm: each arm is a tail of its own. */
+export const ACC_SPLIT: i32 = 3
 
 /**
  * One call of `parallelMapInto` or `parallelReduce`, recorded where it was
@@ -885,8 +869,8 @@ export class StructTemplateInfo {
   symbol: string
   /** Whether another module declares a class or interface of this name (WP57 S3d). */
   clashes: boolean
-  /** `StructKind.Class` or `StructKind.Interface`; an instantiation inherits it. */
-  kind: StructKind
+  /** `STRUCT_CLASS` or `STRUCT_INTERFACE`; an instantiation inherits it. */
+  kind: i32
   /** `<T, U>` in declaration order; an instantiation's tuple has the same order. */
   typeParams: string[]
   /** Each parameter's constraint (WP18 G6); see `ConstraintList`. */
@@ -908,7 +892,7 @@ export class StructTemplateInfo {
   /** The module that declares it; `TemplateInfo.home` one level up (WP18 G7). */
   home: CheckContext
 
-  constructor(sourceName: string, kind: StructKind, decl: Node, origin: SourceFile, home: CheckContext) {
+  constructor(sourceName: string, kind: i32, decl: Node, origin: SourceFile, home: CheckContext) {
     this.sourceName = sourceName
     this.symbol = sourceName
     this.clashes = false
@@ -1054,12 +1038,12 @@ export class Instantiation {
   functionArgs: FunctionSig[]
   /** WP29: the same, by parameter name, as the body sees them. */
   functionBindings: FunctionBindings
-  /** WP29 P1: the `ParallelKind` role; `ParallelKind.None` for everything but `nish/threads`'s four templates. */
-  parallel: ParallelKind
+  /** WP29 P1: one of the `PAR_*` roles; `PAR_NONE` for everything but `nish/threads`'s four templates. */
+  parallel: i32
   /** WP32: the `MapCall` role; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
   mapIntrinsic: MapCall
-  /** The `JsonCall` role; `JsonCall.None` for everything but `nish/json-typed`'s two templates. */
-  jsonRoute: JsonCall
+  /** One of the `JSON_*` roles; `JSON_NONE` for everything but `nish/json-typed`'s two templates. */
+  jsonRoute: i32
   /**
    * WP29 P3: on a `spawn` instance, where each channel its task may send on is
    * in the task's argument — `""` for the argument itself, or the name of its
@@ -1093,9 +1077,9 @@ export class Instantiation {
     this.owner = null
     this.functionArgs = []
     this.functionBindings = new FunctionBindings()
-    this.parallel = ParallelKind.None
+    this.parallel = PAR_NONE
     this.mapIntrinsic = MapCall.None
-    this.jsonRoute = JsonCall.None
+    this.jsonRoute = JSON_NONE
     this.channelSenders = []
     this.refSlots = []
     this.refStandIns = []
@@ -1447,7 +1431,7 @@ export class StructInfo {
    * (WP57 S3d), so a member named after it takes no second prefix.
    */
   qualified: boolean
-  kind: StructKind
+  kind: i32
   /** The `TypeTable` id of `%struct.<symbol>*`. */
   type: i32
   fields: FieldInfo[]
@@ -1613,7 +1597,7 @@ export class StructInfo {
    */
   wide: boolean
 
-  constructor(name: string, kind: StructKind, type: i32, decl: Node, origin: SourceFile) {
+  constructor(name: string, kind: i32, type: i32, decl: Node, origin: SourceFile) {
     this.name = name
     this.symbol = name
     this.layout = false
@@ -2689,13 +2673,13 @@ export class CheckedProgram {
   nodeNullTests: boolean[]
   /**
    * A `switch` statement's node id -> whether its labels name every tag its
-   * union discriminant can hold, with no `default` (`SwitchCover.Covered`), or not
-   * (`SwitchCover.Open`), or `SwitchCover.None` before the checker reaches it. A generic's body is
+   * union discriminant can hold, with no `default` (`SWITCH_COVERED`), or not
+   * (`SWITCH_OPEN`), or `0` before the checker reaches it. A generic's body is
    * checked once per instantiation, and one that leaves a tag out marks the
    * switch open for every instantiation: the emitter's `unreachable` default
    * is written only where no instantiation can reach it.
    */
-  switchCoverage: SwitchCover[]
+  switchCoverage: i32[]
   /**
    * A `substring` bound node id -> the same analysis placed it in
    * `[0, s.length]`. Keyed by the bound rather than by the call, because one
@@ -2909,7 +2893,7 @@ export class CheckedProgram {
     this.nodeEnumValues = new Array<i32>(nodeCount)
     this.nodeProvenIndex = new Array<boolean>(nodeCount)
     this.nodeNullTests = new Array<boolean>(nodeCount)
-    this.switchCoverage = new Array<SwitchCover>(nodeCount)
+    this.switchCoverage = new Array<i32>(nodeCount)
     this.nodeProvenClamp = new Array<boolean>(nodeCount)
     this.nodeProvenRange = new Array<boolean>(nodeCount)
     this.nodeProvenNoOverflow = new Array<boolean>(nodeCount)
@@ -2936,7 +2920,7 @@ export class CheckedProgram {
       this.nodeTypes[i] = -1
       this.nodeCoercions[i] = -1
       this.memberSets[i] = -1
-      this.switchCoverage[i] = SwitchCover.None
+      this.switchCoverage[i] = 0
       // `new Array<string>(n)` is refused — it would zero-fill with null
       // strings — so the empty name every node starts at is pushed instead.
       this.nodeBuiltins.push("")
@@ -2982,7 +2966,7 @@ export class CheckedProgram {
       this.nodeEnumValues.push(0)
       this.nodeProvenIndex.push(false)
       this.nodeNullTests.push(false)
-      this.switchCoverage.push(SwitchCover.None)
+      this.switchCoverage.push(0)
       this.nodeProvenClamp.push(false)
       this.nodeProvenRange.push(false)
       this.nodeProvenNoOverflow.push(false)
@@ -3581,7 +3565,7 @@ export const inlineElementStruct = (
     return null
   }
   const info = program.structByType(elem)
-  if (info === null || info.kind !== StructKind.Interface || info.implemented) {
+  if (info === null || info.kind !== STRUCT_INTERFACE || info.implemented) {
     return null
   }
   return info

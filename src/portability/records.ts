@@ -49,7 +49,7 @@ import {
   capturedReads,
   FunctionSig,
   inlineElementStruct,
-  FunctionRole,
+  ROLE_FUNCTION,
 } from "../checker/program"
 import { Local, sourceLocal } from "../checker/symbols"
 import { TypeTable } from "../checker/types"
@@ -947,7 +947,7 @@ class CalleeEffects {
     if (sig === null) {
       return EFFECT_ANY
     }
-    return this.parameter(sig, sig.role === FunctionRole.Free ? j : j + 1)
+    return this.parameter(sig, sig.role === ROLE_FUNCTION ? j : j + 1)
   }
 
   /** What `sig` may do with its parameter `k`. */

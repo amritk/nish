@@ -157,7 +157,14 @@ import {
 import { CheckContext } from "../checker/context"
 import { Diagnostic } from "../diagnostics/diagnostics"
 import { Node, NodeKind } from "../syntax/nodes"
-import { CheckedProgram, FunctionSig, Instantiation, FunctionRole } from "../checker/program"
+import {
+  CheckedProgram,
+  FunctionSig,
+  Instantiation,
+  ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
+  ROLE_METHOD,
+} from "../checker/program"
 import { isShmWindowIntrinsic } from "../features/shm-window/window"
 import { Local } from "../checker/symbols"
 import { T_I32, T_I64 } from "../checker/types"
@@ -280,7 +287,7 @@ const RETURN_MOVES: i32 = 16
  * method may be dispatched to another body, and a constructor returns nothing.
  */
 const returnsRange = (ctx: CheckContext, sig: FunctionSig): boolean => {
-  if (sig.role !== FunctionRole.Free) {
+  if (sig.role !== ROLE_FUNCTION) {
     return false
   }
   const table = ctx.table
@@ -438,8 +445,7 @@ const isBlankCode = (code: i32): boolean => code === 32 || code === 9 || code ==
 const takesExitFacts = (body: RangeBody): boolean => {
   const sig = body.sig
   const role =
-    (sig.role === FunctionRole.Free && !sig.exported) ||
-    (sig.role === FunctionRole.Method && isPrivateMethod(sig))
+    (sig.role === ROLE_FUNCTION && !sig.exported) || (sig.role === ROLE_METHOD && isPrivateMethod(sig))
   return (
     role &&
     body.callers.length > 0 &&
@@ -509,7 +515,7 @@ const keepExit = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bound
 const takesEntryFacts = (sig: FunctionSig, mode: BuildMode, isEntry: boolean): boolean =>
   !hostVisible(mode, sig.exported, isEntry) &&
   !sig.hidden &&
-  sig.role !== FunctionRole.Constructor &&
+  sig.role !== ROLE_CONSTRUCTOR &&
   sig.compileTime.length === 0 &&
   !sig.foreign()
 

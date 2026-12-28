@@ -14,7 +14,7 @@
 import { CheckContext } from "./context"
 import { StringSet } from "../support/map"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FieldInfo, StructInfo, StructKind } from "./program"
+import { FieldInfo, STRUCT_CLASS, StructInfo } from "./program"
 
 /**
  * The set of fields assigned so far, and whether the path ended. A terminated
@@ -266,7 +266,7 @@ const walkLoop = (
  * none is read before it is. Runs after the layouts are known.
  */
 export const checkDefiniteAssignment = (ctx: CheckContext, cls: StructInfo): void => {
-  if (cls.kind !== StructKind.Class || cls.layout) {
+  if (cls.kind !== STRUCT_CLASS || cls.layout) {
     return
   }
   const assigned = new Assigned(false)

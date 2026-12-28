@@ -43,14 +43,12 @@ import { StringBuilder } from "../../support/strings"
 import { roundUpTo } from "../../checker/structs"
 import { Local } from "../../checker/symbols"
 import { HARDENING_ATTRS } from "../../codegen/target"
-import { T_STRING, CallAbi } from "../../checker/types"
+import { T_STRING } from "../../checker/types"
 
 /** How `emitCall` lowers a call to a suspending function: awaited, spawned, or one of an `awaitAll`. */
-export enum AsyncCall {
-  Await = 0,
-  Spawn = 1,
-  All = 2,
-}
+export const ASYNC_AWAIT: i32 = 0
+const ASYNC_SPAWN: i32 = 1
+const ASYNC_ALL: i32 = 2
 
 /** The bytes of a spawned task's node ahead of its frame: runtime-async.c's `nish_task` (`NISH_ASYNC_HEADER`). */
 const NODE_HEADER: i32 = 32
@@ -296,7 +294,7 @@ const loadAnswer = (
   head: string,
   operandCount: i32,
   site: Node,
-  calleeAbi: CallAbi
+  calleeAbi: i32
 ): string => {
   const answer = emitter.llvmAbi(sig.returnType, calleeAbi)
   if (answer === "void") {
@@ -324,15 +322,15 @@ export const emitAsyncCall = (
   sig: FunctionSig,
   operandTypes: string[],
   operandValues: string[],
-  calleeAbi: CallAbi,
-  mode: AsyncCall
+  calleeAbi: i32,
+  mode: i32
 ): string => {
   const registry = emitter.asyncRegistry
   const fn = emitter.fn
   const id = registry.idOf(sig.name)
   const head = frameHead(operandTypes, emitter.llvmAbi(sig.returnType, calleeAbi))
   declareResume(emitter, sig)
-  if (mode === AsyncCall.All) {
+  if (mode === ASYNC_ALL) {
     const base = kidBase(emitter, emitter.asyncGroup, emitter.asyncMember)
     storeHead(emitter, base, head, operandTypes, operandValues)
     // Each member starts here, in argument order as Node starts them, in the
@@ -368,7 +366,7 @@ export const emitAsyncCall = (
     emitter.asyncAbis.push(calleeAbi)
     return ""
   }
-  if (mode === AsyncCall.Spawn) {
+  if (mode === ASYNC_SPAWN) {
     emitSpawnedFrame(emitter, sig, id, head, operandTypes, operandValues)
     return "void"
   }
@@ -534,7 +532,7 @@ export const emitTaskCall = (emitter: Emitter, expr: Node, builtin: string): str
 export const emitSpawn = (emitter: Emitter, expr: Node): string => {
   const call = unwrapParens(expr.children[1].children[0])
   if (suspends(emitter.program.nodeCallees[call.id])) {
-    emitter.asyncMode = AsyncCall.Spawn
+    emitter.asyncMode = ASYNC_SPAWN
   }
   emitter.emitExpression(call)
   return "void"
@@ -588,7 +586,7 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
   let member = 0
   for (const call of calls) {
     if (suspends(emitter.program.nodeCallees[call.id])) {
-      emitter.asyncMode = AsyncCall.All
+      emitter.asyncMode = ASYNC_ALL
       emitter.asyncGroup = group
       emitter.asyncMember = member
       member = member + 1

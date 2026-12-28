@@ -72,6 +72,10 @@ import {
   rasterTextWidth,
 } from "../../std/raster"
 import {
+  BRICK_EXPLOSIVE,
+  BRICK_MYSTERY,
+  BRICK_NONE,
+  BRICK_STEEL,
   BREAK_LEVELS,
   LEVEL_COLS,
   LEVEL_MAX_ROWS,
@@ -83,40 +87,41 @@ import {
   levelName,
   levelRows,
   levelTuning,
-  Brick,
 } from "./levels"
 
 // ---- What a step answers ----------------------------------------------------
 
-/** What a step of the game answers. */
-export enum GameStatus {
-  /** The game goes on: every phase inside it, the intro and the pause included. */
-  Playing = 0,
-  /** The game-over screen was dismissed. */
-  Over = 1,
-  /** The victory screen was dismissed. */
-  Won = 2,
-  /** The player quit from the pause screen with q or Esc. */
-  Quit = 3,
-}
+/** The game goes on: every phase inside it, the intro and the pause included. */
+export const GAME_PLAYING: i32 = 0
+
+/** The game-over screen was dismissed. */
+export const GAME_OVER: i32 = 1
+
+/** The victory screen was dismissed. */
+export const GAME_WON: i32 = 2
+
+/** The player quit from the pause screen with q or Esc. */
+export const GAME_QUIT: i32 = 3
 
 // ---- Phases -----------------------------------------------------------------
 
-/** Where the game stands, which says what a step moves and what a frame draws. */
-export enum GamePhase {
-  /** The wall drops in, the paddle rises and the banner names the level; any key skips it. */
-  Intro = 0,
-  /** Play, with the serve banner up until a ball is launched. */
-  Play = 1,
-  /** Frozen under the controls; p, Space or Enter resumes, q or Esc quits. */
-  Pause = 2,
-  /** The wall is down: the bonuses tally into the score, then the next level. */
-  Clear = 3,
-  /** The last ball of the last life is gone. */
-  Over = 4,
-  /** The last level is clear: fireworks. */
-  Won = 5,
-}
+/** The wall drops in, the paddle rises and the banner names the level; any key skips it. */
+export const PHASE_INTRO: i32 = 0
+
+/** Play, with the serve banner up until a ball is launched. */
+export const PHASE_PLAY: i32 = 1
+
+/** Frozen under the controls; p, Space or Enter resumes, q or Esc quits. */
+export const PHASE_PAUSE: i32 = 2
+
+/** The wall is down: the bonuses tally into the score, then the next level. */
+export const PHASE_CLEAR: i32 = 3
+
+/** The last ball of the last life is gone. */
+export const PHASE_OVER: i32 = 4
+
+/** The last level is clear: fireworks. */
+export const PHASE_WON: i32 = 5
 
 /** Steps the intro lasts: a second and a half. */
 export const INTRO_STEPS: i32 = 180
@@ -182,21 +187,23 @@ const MAX_STEP_SOUNDS: i32 = 6
 
 // ---- Power-ups --------------------------------------------------------------
 
-/** What a falling capsule gives when the paddle catches it. */
-export enum CapsuleKind {
-  /** Capsule W: a paddle half as wide again, for 15 s. */
-  Wide = 0,
-  /** Capsule M: two more balls, split from one in flight. */
-  Multi = 1,
-  /** Capsule S: a slower ball, for 10 s. */
-  Slow = 2,
-  /** Capsule C: the ball sticks to the paddle until Space, for 15 s. */
-  Catch = 3,
-  /** Capsule F: the ball passes through every brick, steel included, breaking what breaks, for 8 s. */
-  Fire = 4,
-  /** Capsule L: an extra life. */
-  Life = 5,
-}
+/** Capsule W: a paddle half as wide again, for 15 s. */
+export const CAPSULE_WIDE: i32 = 0
+
+/** Capsule M: two more balls, split from one in flight. */
+export const CAPSULE_MULTI: i32 = 1
+
+/** Capsule S: a slower ball, for 10 s. */
+export const CAPSULE_SLOW: i32 = 2
+
+/** Capsule C: the ball sticks to the paddle until Space, for 15 s. */
+export const CAPSULE_CATCH: i32 = 3
+
+/** Capsule F: the ball passes through every brick, steel included, breaking what breaks, for 8 s. */
+export const CAPSULE_FIRE: i32 = 4
+
+/** Capsule L: an extra life. */
+export const CAPSULE_LIFE: i32 = 5
 
 /** Steps each timed power-up lasts, by kind. */
 export const WIDE_STEPS: i32 = 15 * 120
@@ -376,8 +383,8 @@ export class Capsule {
   y: f64
   /** Its centre's y a step ago. */
   prevY: f64
-  /** What it grants. */
-  kind: CapsuleKind
+  /** A `CAPSULE_*`. */
+  kind: i32
   /** Whether the slot is falling. */
   live: boolean
 
@@ -386,7 +393,7 @@ export class Capsule {
     this.x = 0.0
     this.y = 0.0
     this.prevY = 0.0
-    this.kind = CapsuleKind.Wide
+    this.kind = 0
     this.live = false
   }
 }
@@ -436,8 +443,8 @@ export class BreakGame {
   view: View
   /** The `SOUND_*` the last step asked for, each once; the director plays them or not. */
   sounds: i32[]
-  /** Each cell's `Brick`, row by row, `LEVEL_COLS` wide. */
-  kinds: Brick[]
+  /** Each cell's `BRICK_*`, row by row, `LEVEL_COLS` wide. */
+  kinds: i32[]
   /** Each cell's hits left. */
   hits: i32[]
   /** Each cell's hits when the level began, which picks its colour and its points. */
@@ -480,12 +487,12 @@ export class BreakGame {
   lives: i32
   /** Bricks broken since the ball last touched the paddle, counted to 1000. */
   combo: integer<0, 1000>
-  /** Where play stands. */
-  phase: GamePhase
+  /** A `PHASE_*`. */
+  phase: i32
   /** Steps since the phase began. */
   phaseTime: i32
   /** The phase a pause returns to. */
-  pausedFrom: GamePhase
+  pausedFrom: i32
   /** Steps the level has been in play with a ball launched, for the time bonus. */
   playSteps: i32
   /** Steps left on each timed power-up. */
@@ -499,8 +506,8 @@ export class BreakGame {
   timeBonus: i32
   livesBonus: i32
   scoreBefore: i32
-  /** What the game answers once a last screen is dismissed or the player quits; `GameStatus.Playing` until then. */
-  result: GameStatus
+  /** What the game answers once a last screen is dismissed or the player quits; `GAME_PLAYING` until then. */
+  result: i32
   /** Steps since the game began, which drives the idle animations. */
   ticks: i32
   /** The collision sweep's last slab normal. */
@@ -530,8 +537,8 @@ export class BreakGame {
     this.view = new View()
     this.sounds = []
     const cells: i32 = LEVEL_COLS * LEVEL_MAX_ROWS
-    // `new Array` zeroes its cells, and zero is `Brick.None`; `fill` takes numbers only.
-    this.kinds = new Array<Brick>(cells)
+    this.kinds = new Array<i32>(cells)
+    this.kinds.fill(0)
     this.hits = new Array<i32>(cells)
     this.hits.fill(0)
     this.fullHits = new Array<integer<0, 3>>(cells)
@@ -561,9 +568,9 @@ export class BreakGame {
     this.score = 0
     this.lives = 3
     this.combo = 0
-    this.phase = GamePhase.Intro
+    this.phase = PHASE_INTRO
     this.phaseTime = 0
-    this.pausedFrom = GamePhase.Play
+    this.pausedFrom = PHASE_PLAY
     this.playSteps = 0
     this.wideSteps = 0
     this.slowSteps = 0
@@ -573,7 +580,7 @@ export class BreakGame {
     this.timeBonus = 0
     this.livesBonus = 0
     this.scoreBefore = 0
-    this.result = GameStatus.Playing
+    this.result = GAME_PLAYING
     this.ticks = 0
     this.hitNx = 0
     this.hitNy = 0
@@ -600,9 +607,7 @@ export const loadLevel = (game: BreakGame, level: i32): void => {
   game.tuning = levelTuning(n)
   game.rows = Math.min(levelRows(n), LEVEL_MAX_ROWS)
   const map: string = levelMap(n)
-  for (let i: i32 = 0; i < game.kinds.length; i++) {
-    game.kinds[i] = Brick.None
-  }
+  game.kinds.fill(BRICK_NONE)
   game.hits.fill(0)
   game.fullHits.fill(0)
   game.flashes.fill(0.0)
@@ -640,11 +645,11 @@ export const loadLevel = (game: BreakGame, level: i32): void => {
   game.prevPaddleX = 160.0
   game.paddleV = 0.0
   serve(game)
-  enterPhase(game, GamePhase.Intro)
+  enterPhase(game, PHASE_INTRO)
 }
 
 /** Whether a brick of `kind` counts toward clearing the level. */
-const breakable = (kind: Brick): boolean => kind !== Brick.None && kind !== Brick.Steel
+const breakable = (kind: i32): boolean => kind !== BRICK_NONE && kind !== BRICK_STEEL
 
 /** Every timed power-up off, the paddle back to its width. */
 const clearPowers = (game: BreakGame): void => {
@@ -686,7 +691,7 @@ const queueSound = (game: BreakGame, id: i32): void => {
   game.sounds.push(id)
 }
 
-const enterPhase = (game: BreakGame, phase: GamePhase): void => {
+const enterPhase = (game: BreakGame, phase: i32): void => {
   game.phase = phase
   game.phaseTime = 0
 }
@@ -708,14 +713,14 @@ export const liveBalls = (game: BreakGame): i32 => {
   return n
 }
 
-/** The kind of the brick at `col`, `row`, or `Brick.None` off the wall. */
-export const brickAt = (game: BreakGame, col: i32, row: i32): Brick => {
+/** The kind of the brick at `col`, `row`, or `BRICK_NONE` off the wall. */
+export const brickAt = (game: BreakGame, col: i32, row: i32): i32 => {
   if (col < 0 || col >= LEVEL_COLS || row < 0 || row >= game.rows || row >= LEVEL_MAX_ROWS) {
-    return Brick.None
+    return BRICK_NONE
   }
   const i: i32 = row * LEVEL_COLS + col
   if (i >= toI32(game.kinds.length)) {
-    return Brick.None
+    return BRICK_NONE
   }
   return game.kinds[i]
 }
@@ -782,17 +787,17 @@ const heldDirection = (input: StepInput): i32 => {
 
 /**
  * Advance `game` one step, 1/`STEPS_PER_SECOND` of a second, with this step's
- * `input`, and answer how it stands: `GameStatus.Playing` until the last screen is
+ * `input`, and answer a `GAME_*`: `GAME_PLAYING` until the last screen is
  * dismissed or the player quits, and that answer from then on.
  */
-export const stepBreakGame = (game: BreakGame, input: StepInput): GameStatus => {
+export const stepBreakGame = (game: BreakGame, input: StepInput): i32 => {
   if (game.sounds.length > 0) {
     game.sounds = []
   }
-  if (game.result !== GameStatus.Playing) {
+  if (game.result !== GAME_PLAYING) {
     return game.result
   }
-  if (game.phase === GamePhase.Pause) {
+  if (game.phase === PHASE_PAUSE) {
     // Nothing moves while paused, so where it was is where it is: a draw at
     // any alpha then shows the same still frame.
     remember(game)
@@ -802,13 +807,13 @@ export const stepBreakGame = (game: BreakGame, input: StepInput): GameStatus => 
   game.ticks = countUp(game.ticks)
   game.phaseTime = countUp(game.phaseTime)
   remember(game)
-  if (game.phase === GamePhase.Intro) {
+  if (game.phase === PHASE_INTRO) {
     if (anyPress(input) || game.phaseTime >= INTRO_STEPS) {
-      enterPhase(game, GamePhase.Play)
+      enterPhase(game, PHASE_PLAY)
     }
-  } else if (game.phase === GamePhase.Play) {
+  } else if (game.phase === PHASE_PLAY) {
     stepPlay(game, input)
-  } else if (game.phase === GamePhase.Clear) {
+  } else if (game.phase === PHASE_CLEAR) {
     stepClear(game, input)
   } else {
     stepLastScreen(game, input)
@@ -850,7 +855,7 @@ const remember = (game: BreakGame): void => {
 
 const stepPause = (game: BreakGame, input: StepInput): void => {
   if (pressed(input, KEY_ESCAPE, 0) || pressed(input, KEY_CHAR, 113)) {
-    game.result = GameStatus.Quit
+    game.result = GAME_QUIT
   } else if (pressed(input, KEY_CHAR, 112) || confirmPressed(input)) {
     game.phase = game.pausedFrom
   }
@@ -858,8 +863,8 @@ const stepPause = (game: BreakGame, input: StepInput): void => {
 
 const stepPlay = (game: BreakGame, input: StepInput): void => {
   if (pressed(input, KEY_CHAR, 112) || pressed(input, KEY_ESCAPE, 0) || pressed(input, KEY_CHAR, 113)) {
-    game.pausedFrom = GamePhase.Play
-    game.phase = GamePhase.Pause
+    game.pausedFrom = PHASE_PLAY
+    game.phase = PHASE_PAUSE
     return
   }
   const dir: i32 = heldDirection(input)
@@ -882,7 +887,7 @@ const stepPlay = (game: BreakGame, input: StepInput): void => {
     game.playSteps = countUp(game.playSteps)
   }
   stepWall(game)
-  if (game.phase !== GamePhase.Play) {
+  if (game.phase !== PHASE_PLAY) {
     return
   }
   if (game.bricksLeft <= 0) {
@@ -1056,7 +1061,7 @@ const stepBall = (game: BreakGame, b: Ball): void => {
     for (let row: i32 = r0; row <= r1; row++) {
       for (let col: i32 = c0; col <= c1; col++) {
         const i: i32 = row * LEVEL_COLS + col
-        if (i === last || brickAt(game, col, row) === Brick.None) {
+        if (i === last || brickAt(game, col, row) === BRICK_NONE) {
           continue
         }
         const x0: f64 = brickX(col)
@@ -1265,11 +1270,11 @@ const paddleBounce = (game: BreakGame, b: Ball): boolean => {
 
 /** The points brick `i` is worth before the combo: 10 a hit it took, 25 explosive, 15 mystery. */
 const brickPoints = (game: BreakGame, i: i32): i32 => {
-  const kind: Brick = game.kinds[i]
-  if (kind === Brick.Explosive) {
+  const kind: i32 = game.kinds[i]
+  if (kind === BRICK_EXPLOSIVE) {
     return 25
   }
-  if (kind === Brick.Mystery) {
+  if (kind === BRICK_MYSTERY) {
     return 15
   }
   const full = game.fullHits[i]
@@ -1342,7 +1347,7 @@ const breakBrick = (game: BreakGame, i: i32): void => {
   ) {
     return
   }
-  const kind: Brick = game.kinds[i]
+  const kind: i32 = game.kinds[i]
   if (!breakable(kind)) {
     return
   }
@@ -1363,15 +1368,15 @@ const breakBrick = (game: BreakGame, i: i32): void => {
   }
   const points: i32 = brickPoints(game, i) * comboMultiplier(game.combo)
   game.score = capped(capped(game.score) + capped(points))
-  game.kinds[i] = Brick.None
+  game.kinds[i] = BRICK_NONE
   game.hits[i] = 0
   game.bricksLeft = countDown(game.bricksLeft)
   queueSound(game, breakSound(game.combo))
   floatScore(game, cx, cy, points, game.combo >= 2 ? rasterRgb(255, 220, 90) : rasterRgb(235, 235, 245))
-  if (kind === Brick.Mystery || game.rng.nextF64() < game.tuning.dropChance) {
+  if (kind === BRICK_MYSTERY || game.rng.nextF64() < game.tuning.dropChance) {
     dropCapsule(game, cx, cy)
   }
-  if (kind === Brick.Explosive) {
+  if (kind === BRICK_EXPLOSIVE) {
     queueSound(game, SOUND_EXPLODE)
     burst(game, cx, cy, 36, rasterRgb(255, 150, 40))
     burst(game, cx, cy, 12, rasterRgb(255, 240, 180))
@@ -1394,17 +1399,17 @@ const breakBrick = (game: BreakGame, i: i32): void => {
 /** A capsule of a random kind falls from `x`, `y`: W, M and S three parts in fourteen, C and F two, L one. */
 const dropCapsule = (game: BreakGame, x: f64, y: f64): void => {
   const roll: i32 = capsuleRoll(game.rng)
-  let kind: CapsuleKind = CapsuleKind.Life
+  let kind: i32 = CAPSULE_LIFE
   if (roll < 3) {
-    kind = CapsuleKind.Wide
+    kind = CAPSULE_WIDE
   } else if (roll < 6) {
-    kind = CapsuleKind.Multi
+    kind = CAPSULE_MULTI
   } else if (roll < 9) {
-    kind = CapsuleKind.Slow
+    kind = CAPSULE_SLOW
   } else if (roll < 11) {
-    kind = CapsuleKind.Catch
+    kind = CAPSULE_CATCH
   } else if (roll < 13) {
-    kind = CapsuleKind.Fire
+    kind = CAPSULE_FIRE
   }
   spawnCapsule(game, x, y, kind)
 }
@@ -1433,7 +1438,7 @@ export const capsuleRoll = (rng: Rng): i32 => {
 }
 
 /** A capsule of `kind` falling from `x`, `y`, in a free slot; with none free it is lost. */
-export const spawnCapsule = (game: BreakGame, x: f64, y: f64, kind: CapsuleKind): void => {
+export const spawnCapsule = (game: BreakGame, x: f64, y: f64, kind: i32): void => {
   for (const c of game.capsules) {
     if (!c.live) {
       c.live = true
@@ -1472,16 +1477,16 @@ const stepCapsules = (game: BreakGame): void => {
 }
 
 /** What catching a capsule of `kind` does. */
-export const applyPower = (game: BreakGame, kind: CapsuleKind): void => {
-  if (kind === CapsuleKind.Wide) {
+export const applyPower = (game: BreakGame, kind: i32): void => {
+  if (kind === CAPSULE_WIDE) {
     game.wideSteps = WIDE_STEPS
-  } else if (kind === CapsuleKind.Multi) {
+  } else if (kind === CAPSULE_MULTI) {
     multiball(game)
-  } else if (kind === CapsuleKind.Slow) {
+  } else if (kind === CAPSULE_SLOW) {
     game.slowSteps = SLOW_STEPS
-  } else if (kind === CapsuleKind.Catch) {
+  } else if (kind === CAPSULE_CATCH) {
     game.catchSteps = CATCH_STEPS
-  } else if (kind === CapsuleKind.Fire) {
+  } else if (kind === CAPSULE_FIRE) {
     game.fireSteps = FIRE_STEPS
   } else {
     const was: i32 = game.lives
@@ -1554,7 +1559,7 @@ const stepWall = (game: BreakGame): void => {
     game.lives = 0
     game.shake = 6.0
     queueSound(game, SOUND_OVER)
-    enterPhase(game, GamePhase.Over)
+    enterPhase(game, PHASE_OVER)
   }
 }
 
@@ -1564,7 +1569,7 @@ export const wallBottom = (game: BreakGame): f64 => {
   // the tallest wall's bottom row.
   for (let row: i32 = LEVEL_MAX_ROWS - 1; row >= 0; row--) {
     for (let col: i32 = 0; col < LEVEL_COLS; col++) {
-      if (brickAt(game, col, row) !== Brick.None) {
+      if (brickAt(game, col, row) !== BRICK_NONE) {
         return brickY(game, row) + BRICK_H
       }
     }
@@ -1588,7 +1593,7 @@ const loseLife = (game: BreakGame): void => {
   }
   if (game.lives === 0) {
     queueSound(game, SOUND_OVER)
-    enterPhase(game, GamePhase.Over)
+    enterPhase(game, PHASE_OVER)
     return
   }
   queueSound(game, SOUND_LOSE)
@@ -1620,7 +1625,7 @@ const enterClear = (game: BreakGame): void => {
   }
   burst(game, 160.0, 90.0, 60, rasterRgb(255, 230, 120))
   queueSound(game, SOUND_CLEAR)
-  enterPhase(game, GamePhase.Clear)
+  enterPhase(game, PHASE_CLEAR)
 }
 
 /** The bonus counted so far on the clear screen. */
@@ -1643,7 +1648,7 @@ const stepClear = (game: BreakGame, input: StepInput): void => {
   }
   const level: i32 = game.level
   if (level >= BREAK_LEVELS) {
-    enterPhase(game, GamePhase.Won)
+    enterPhase(game, PHASE_WON)
   } else {
     loadLevel(game, level + 1)
   }
@@ -1651,14 +1656,14 @@ const stepClear = (game: BreakGame, input: StepInput): void => {
 
 /** Game over or victory: fireworks for a win, and after `DISMISS_STEPS` Space or Enter answers. */
 const stepLastScreen = (game: BreakGame, input: StepInput): void => {
-  if (game.phase === GamePhase.Won && game.phaseTime % 30 === 1) {
+  if (game.phase === PHASE_WON && game.phaseTime % 30 === 1) {
     const x: f64 = game.fxRng.nextF64() * 240.0 + 40.0
     const y: f64 = game.fxRng.nextF64() * 70.0 + 30.0
     firework(game, x, y, rasterHue(game.fxRng.nextF64()))
     queueSound(game, SOUND_FIREWORK)
   }
   if (game.phaseTime >= DISMISS_STEPS && confirmPressed(input)) {
-    game.result = game.phase === GamePhase.Won ? GameStatus.Won : GameStatus.Over
+    game.result = game.phase === PHASE_WON ? GAME_WON : GAME_OVER
   }
 }
 
@@ -1771,40 +1776,40 @@ export const drawnBallY = (game: BreakGame, i: i32, alpha: f64): f64 => {
 const levelHue = (level: i32): f64 => (toF64(level) - 1.0) * 0.13 + 0.55
 
 /** The colour of capsule `kind`. */
-const capsuleColour = (kind: CapsuleKind): i32 => {
-  if (kind === CapsuleKind.Wide) {
+const capsuleColour = (kind: i32): i32 => {
+  if (kind === CAPSULE_WIDE) {
     return rasterRgb(70, 140, 255)
   }
-  if (kind === CapsuleKind.Multi) {
+  if (kind === CAPSULE_MULTI) {
     return rasterRgb(80, 220, 120)
   }
-  if (kind === CapsuleKind.Slow) {
+  if (kind === CAPSULE_SLOW) {
     return rasterRgb(240, 200, 60)
   }
-  if (kind === CapsuleKind.Catch) {
+  if (kind === CAPSULE_CATCH) {
     return rasterRgb(190, 110, 255)
   }
-  if (kind === CapsuleKind.Fire) {
+  if (kind === CAPSULE_FIRE) {
     return rasterRgb(255, 100, 40)
   }
   return rasterRgb(255, 90, 150)
 }
 
 /** The letter on capsule `kind`. */
-const capsuleLetter = (kind: CapsuleKind): string => {
-  if (kind === CapsuleKind.Wide) {
+const capsuleLetter = (kind: i32): string => {
+  if (kind === CAPSULE_WIDE) {
     return "W"
   }
-  if (kind === CapsuleKind.Multi) {
+  if (kind === CAPSULE_MULTI) {
     return "M"
   }
-  if (kind === CapsuleKind.Slow) {
+  if (kind === CAPSULE_SLOW) {
     return "S"
   }
-  if (kind === CapsuleKind.Catch) {
+  if (kind === CAPSULE_CATCH) {
     return "C"
   }
-  if (kind === CapsuleKind.Fire) {
+  if (kind === CAPSULE_FIRE) {
     return "F"
   }
   return "L"
@@ -1815,15 +1820,15 @@ const brickColour = (game: BreakGame, i: i32): i32 => {
   if (i < 0 || i >= toI32(game.kinds.length) || i >= toI32(game.fullHits.length)) {
     return 0
   }
-  const kind: Brick = game.kinds[i]
+  const kind: i32 = game.kinds[i]
   const t: f64 = toF64(game.ticks) / toF64(STEPS_PER_SECOND)
-  if (kind === Brick.Steel) {
+  if (kind === BRICK_STEEL) {
     return rasterRgb(150, 156, 172)
   }
-  if (kind === Brick.Explosive) {
+  if (kind === BRICK_EXPLOSIVE) {
     return rasterMix(rasterRgb(190, 40, 20), rasterRgb(255, 170, 40), Math.sin(t * 7.0) * 0.5 + 0.5)
   }
-  if (kind === Brick.Mystery) {
+  if (kind === BRICK_MYSTERY) {
     return rasterHue(t * 0.4 + toF64(i % LEVEL_COLS) * 0.05)
   }
   const row: i32 = i / LEVEL_COLS
@@ -2009,7 +2014,7 @@ const fontScale = (view: View, size: f64): i32 => Math.max(fontScaleFor(view, si
 /** The bricks; in the intro each row drops in, bottom row first, landing with a bounce. */
 const drawWall = (game: BreakGame, view: View, alpha: f64): void => {
   const wall: f64 = lerp(game.prevWallOffset, game.wallOffset, alpha)
-  const intro: boolean = game.phase === GamePhase.Intro
+  const intro: boolean = game.phase === PHASE_INTRO
   const t: f64 = phaseSeconds(game, alpha)
   const glyph: i32 = fontScaleFor(view, BRICK_H - 2.0)
   // No row past the tallest wall holds a brick to draw.
@@ -2022,8 +2027,8 @@ const drawWall = (game: BreakGame, view: View, alpha: f64): void => {
     }
     for (let col: i32 = 0; col < LEVEL_COLS; col++) {
       const i: i32 = row * LEVEL_COLS + col
-      const kind: Brick = brickAt(game, col, row)
-      if (kind === Brick.None || i >= toI32(game.flashes.length) || i >= toI32(game.hits.length)) {
+      const kind: i32 = brickAt(game, col, row)
+      if (kind === BRICK_NONE || i >= toI32(game.flashes.length) || i >= toI32(game.hits.length)) {
         continue
       }
       const x: f64 = brickX(col)
@@ -2032,17 +2037,17 @@ const drawWall = (game: BreakGame, view: View, alpha: f64): void => {
         face = rasterMix(face, rasterRgb(255, 255, 255), game.flashes[i] / 0.15)
       }
       bevelBrick(view, x + 1.0, y + 1.0, BRICK_W - 2.0, BRICK_H - 2.0, face)
-      if (kind === Brick.Steel) {
+      if (kind === BRICK_STEEL) {
         disc(view, x + 4.0, y + BRICK_H / 2.0, 1.0, rasterRgb(90, 94, 110))
         disc(view, x + BRICK_W - 4.0, y + BRICK_H / 2.0, 1.0, rasterRgb(90, 94, 110))
-      } else if (kind === Brick.Explosive || kind === Brick.Mystery) {
+      } else if (kind === BRICK_EXPLOSIVE || kind === BRICK_MYSTERY) {
         if (glyph >= 1) {
           drawTextCentred(
             view,
             x + BRICK_W / 2.0,
             y + 1.0,
             glyph,
-            kind === Brick.Mystery ? "?" : "*",
+            kind === BRICK_MYSTERY ? "?" : "*",
             rasterRgb(30, 20, 30),
             NO_SHADOW
           )
@@ -2098,7 +2103,7 @@ const drawPaddle = (game: BreakGame, view: View, alpha: f64): void => {
   const x: f64 = lerp(game.prevPaddleX, game.paddleX, alpha)
   const w: f64 = game.tuning.paddleWidth * lerp(game.prevWidthScale, game.widthScale, alpha)
   let y: f64 = PADDLE_Y
-  if (game.phase === GamePhase.Intro) {
+  if (game.phase === PHASE_INTRO) {
     y = y + (1.0 - outCubic(clamp(phaseSeconds(game, alpha) / 0.8, 0.0, 1.0))) * 24.0
   }
   let colour: i32 = rasterRgb(205, 214, 235)
@@ -2169,10 +2174,10 @@ const drawHud = (game: BreakGame, view: View): void => {
     disc(view, FIELD_RIGHT - 3.0 - toF64(i) * 8.0, 6.0, 2.5, rasterRgb(255, 255, 255))
   }
   let x: f64 = FIELD_RIGHT - 12.0 - toF64(game.lives) * 8.0
-  x = drawPower(view, x, game.fireSteps, FIRE_STEPS, CapsuleKind.Fire, compact, scale)
-  x = drawPower(view, x, game.catchSteps, CATCH_STEPS, CapsuleKind.Catch, compact, scale)
-  x = drawPower(view, x, game.slowSteps, SLOW_STEPS, CapsuleKind.Slow, compact, scale)
-  x = drawPower(view, x, game.wideSteps, WIDE_STEPS, CapsuleKind.Wide, compact, scale)
+  x = drawPower(view, x, game.fireSteps, FIRE_STEPS, CAPSULE_FIRE, compact, scale)
+  x = drawPower(view, x, game.catchSteps, CATCH_STEPS, CAPSULE_CATCH, compact, scale)
+  x = drawPower(view, x, game.slowSteps, SLOW_STEPS, CAPSULE_SLOW, compact, scale)
+  x = drawPower(view, x, game.wideSteps, WIDE_STEPS, CAPSULE_WIDE, compact, scale)
   if (compact) {
     return
   }
@@ -2202,7 +2207,7 @@ const drawPower = (
   x: f64,
   left: i32,
   full: i32,
-  kind: CapsuleKind,
+  kind: i32,
   compact: boolean,
   scale: i32
 ): f64 => {
@@ -2240,22 +2245,22 @@ const drawScreen = (game: BreakGame, view: View, alpha: f64): void => {
     drawCompactScreen(game, view, t, big, small)
     return
   }
-  if (game.phase === GamePhase.Intro) {
+  if (game.phase === PHASE_INTRO) {
     const y: f64 = lerp(-24.0, 92.0, outBack(clamp(t / 0.6, 0.0, 1.0)))
     drawTextCentred(view, 160.0, y, big, levelLabel(game.level), white, shadow)
     drawTextCentred(view, 160.0, y + 20.0, small, levelName(game.level), gold, shadow)
-  } else if (game.phase === GamePhase.Play) {
+  } else if (game.phase === PHASE_PLAY) {
     if (!game.launched && game.ticks % 70 < 48) {
       drawTextCentred(view, 160.0, 120.0, small, "PRESS SPACE", white, shadow)
     }
-  } else if (game.phase === GamePhase.Pause) {
+  } else if (game.phase === PHASE_PAUSE) {
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.6)
     drawTextCentred(view, 160.0, 46.0, big, "PAUSED", white, shadow)
     drawTextCentred(view, 160.0, 76.0, small, "ARROWS MOVE", rasterDim(white, 0.8), shadow)
     drawTextCentred(view, 160.0, 88.0, small, "SPACE LAUNCH", rasterDim(white, 0.8), shadow)
     drawTextCentred(view, 160.0, 100.0, small, "P RESUME", rasterDim(white, 0.8), shadow)
     drawTextCentred(view, 160.0, 112.0, small, "Q QUIT", rasterDim(white, 0.8), shadow)
-  } else if (game.phase === GamePhase.Clear) {
+  } else if (game.phase === PHASE_CLEAR) {
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.35 * clamp(t * 3.0, 0.0, 1.0))
     const y: f64 = lerp(-24.0, 50.0, outBack(clamp(t / 0.5, 0.0, 1.0)))
     drawTextCentred(view, 160.0, y, big, "LEVEL CLEAR", gold, shadow)
@@ -2268,7 +2273,7 @@ const drawScreen = (game: BreakGame, view: View, alpha: f64): void => {
     drawTextCentred(view, 120.0, 116.0, small, "SCORE", gold, shadow)
     drawNumberCentred(view, 200.0, 116.0, small, game.score, gold, shadow)
   } else {
-    const won: boolean = game.phase === GamePhase.Won
+    const won: boolean = game.phase === PHASE_WON
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.5 * clamp(t * 2.0, 0.0, 1.0))
     const y: f64 = lerp(-24.0, 56.0, outBounce(clamp(t / 0.9, 0.0, 1.0)))
     drawTextCentred(
@@ -2299,29 +2304,29 @@ const drawCompactScreen = (game: BreakGame, view: View, t: f64, big: i32, small:
   const gold: i32 = rasterRgb(255, 214, 90)
   const bigLine: f64 = lineHeight(view, big)
   const smallLine: f64 = lineHeight(view, small)
-  if (game.phase === GamePhase.Intro) {
+  if (game.phase === PHASE_INTRO) {
     const top: f64 = (WORLD_H - bigLine - smallLine) / 2.0
     const y: f64 = lerp(-bigLine - smallLine, top, outBack(clamp(t / 0.6, 0.0, 1.0)))
     drawTextCentred(view, 160.0, y, big, levelLabel(game.level), white, shadow)
     drawTextCentred(view, 160.0, y + bigLine, small, levelName(game.level), gold, shadow)
-  } else if (game.phase === GamePhase.Play) {
+  } else if (game.phase === PHASE_PLAY) {
     if (!game.launched && game.ticks % 70 < 48) {
       drawTextCentred(view, 160.0, (WORLD_H - smallLine) / 2.0, small, "PRESS SPACE", white, shadow)
     }
-  } else if (game.phase === GamePhase.Pause) {
+  } else if (game.phase === PHASE_PAUSE) {
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.6)
     const top: f64 = (WORLD_H - bigLine - 2.0 * smallLine) / 2.0
     drawTextCentred(view, 160.0, top, big, "PAUSED", white, shadow)
     drawTextCentred(view, 160.0, top + bigLine, small, "P RESUME", rasterDim(white, 0.8), shadow)
     drawTextCentred(view, 160.0, top + bigLine + smallLine, small, "Q QUIT", rasterDim(white, 0.8), shadow)
-  } else if (game.phase === GamePhase.Clear) {
+  } else if (game.phase === PHASE_CLEAR) {
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.35 * clamp(t * 3.0, 0.0, 1.0))
     const top: f64 = (WORLD_H - bigLine - smallLine) / 2.0
     const y: f64 = lerp(-bigLine, top, outBack(clamp(t / 0.5, 0.0, 1.0)))
     drawTextCentred(view, 160.0, y, big, "LEVEL CLEAR", gold, shadow)
     drawNumberCentred(view, 160.0, y + bigLine, small, game.score, gold, shadow)
   } else {
-    const won: boolean = game.phase === GamePhase.Won
+    const won: boolean = game.phase === PHASE_WON
     blendRect(view, 0.0, 0.0, 320.0, WORLD_H, rasterRgb(0, 0, 0), 0.5 * clamp(t * 2.0, 0.0, 1.0))
     const top: f64 = (WORLD_H - 2.0 * bigLine - smallLine) / 2.0
     const y: f64 = lerp(-bigLine, top, outBounce(clamp(t / 0.9, 0.0, 1.0)))

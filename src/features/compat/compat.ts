@@ -12,7 +12,7 @@
 // object, UTC only, from `std/date.ts`: `src/features/compat/date.ts`). A feature a
 // build does not allow leaves the dialect accepting what strict accepts.
 
-import { NumberMode } from "../../checker/context"
+import { NUMBER_MODE_F64 } from "../../checker/context"
 import { Options } from "../../driver/options"
 
 /** Every feature this compiler has built, in the order `--compat` lists them. */
@@ -49,7 +49,7 @@ export const compatKnownText = (): string => {
 }
 
 /** How the artifact spells the number mode a build settled on. */
-const numberModeName = (opts: Options): string => (opts.numberMode === NumberMode.F64 ? "f64" : "i32")
+const numberModeName = (opts: Options): string => (opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32")
 
 /**
  * The `!nish.compat` operand list of a compat build: the number mode, then

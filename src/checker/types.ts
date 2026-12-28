@@ -295,20 +295,18 @@ export const RESULT_WIDE_ARMS: string = "{ i1, i64, i64 }"
 
 /**
  * Who may call a function, as the `Result` ABI reads it (`TypeTable.resultAbi`).
- * Only this module's own functions call a `CallAbi.Private` one.
+ * Only this module's own functions call an `ABI_PRIVATE` one.
  */
-export enum CallAbi {
-  Private = 0,
-  /** Other modules of this program call it too, all of them Nish: a by-value `Result` takes its arms, as for `CallAbi.Private`. */
-  Module = 1,
-  /**
-   * A host may call it: a `--no-strict-exports` build, or an export of a build
-   * that describes its exports to a host (a sidecar, or a wasm module). A
-   * packable `Result` is the packed word there and a wide one keeps its arena
-   * pointer, which is what the header says.
-   */
-  Host = 2,
-}
+export const ABI_PRIVATE: i32 = 0
+/** Other modules of this program call it too, all of them Nish: a by-value `Result` takes its arms, as for `ABI_PRIVATE`. */
+const ABI_MODULE: i32 = 1
+/**
+ * A host may call it: a `--no-strict-exports` build, or an export of a build
+ * that describes its exports to a host (a sidecar, or a wasm module). A
+ * packable `Result` is the packed word there and a wide one keeps its arena
+ * pointer, which is what the header says.
+ */
+export const ABI_HOST: i32 = 2
 
 /**
  * The one type every discriminated union is: a pointer to the `i32` tag every
@@ -1749,14 +1747,14 @@ export class TypeTable {
    * The LLVM type at a call boundary — a parameter or a return slot. It
    * differs from `llvmType` for exactly one shape, a `Result` that travels
    * by value: a packable one as its arms, or as the packed `i64` where a host
-   * may call (`CallAbi.Host`), and an all-scalar one as its wide arms where no
+   * may call (`ABI_HOST`), and an all-scalar one as its wide arms where no
    * host may. Neither is a pointer to arena memory.
    */
-  llvmAbiType(type: i32, abi: CallAbi): string {
+  llvmAbiType(type: i32, abi: i32): string {
     if (this.resultByValue(type)) {
-      return abi === CallAbi.Host ? "i64" : RESULT_ARMS
+      return abi === ABI_HOST ? "i64" : RESULT_ARMS
     }
-    if (abi !== CallAbi.Host && this.resultAllScalar(type)) {
+    if (abi !== ABI_HOST && this.resultAllScalar(type)) {
       return RESULT_WIDE_ARMS
     }
     return this.llvmType(type)
@@ -1770,14 +1768,14 @@ export class TypeTable {
    * `FunctionSig.described`); everywhere else every caller is a Nish function
    * this compilation emits.
    */
-  resultAbi(visibleOutside: boolean, described: boolean): CallAbi {
+  resultAbi(visibleOutside: boolean, described: boolean): i32 {
     if (this.hostCallsAll) {
-      return CallAbi.Host
+      return ABI_HOST
     }
     if (!visibleOutside) {
-      return CallAbi.Private
+      return ABI_PRIVATE
     }
-    return this.hostCallsExports && described ? CallAbi.Host : CallAbi.Module
+    return this.hostCallsExports && described ? ABI_HOST : ABI_MODULE
   }
 
   /**
@@ -1786,8 +1784,8 @@ export class TypeTable {
    * word or the arms), an all-scalar one everywhere a host cannot call. The
    * caller materialises what it receives, so the callee allocates nothing.
    */
-  passesResultByValue(type: i32, abi: CallAbi): boolean {
-    return this.resultByValue(type) || (abi !== CallAbi.Host && this.resultAllScalar(type))
+  passesResultByValue(type: i32, abi: i32): boolean {
+    return this.resultByValue(type) || (abi !== ABI_HOST && this.resultAllScalar(type))
   }
 
   /**
@@ -1795,8 +1793,8 @@ export class TypeTable {
    * (`RESULT_ARMS` or `RESULT_WIDE_ARMS`), whose dead slot is `undef`, rather
    * than as the packed word or a pointer.
    */
-  travelsAsArms(type: i32, abi: CallAbi): boolean {
-    return abi !== CallAbi.Host && this.passesResultByValue(type, abi)
+  travelsAsArms(type: i32, abi: i32): boolean {
+    return abi !== ABI_HOST && this.passesResultByValue(type, abi)
   }
 
   /** The LLVM type of a `Dyn<iface>`: a set of one is its member's pointer, untagged (§2.3). */

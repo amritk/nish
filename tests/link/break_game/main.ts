@@ -27,6 +27,11 @@ import {
   rasterRgb,
 } from "../../../std/raster"
 import {
+  BRICK_EXPLOSIVE,
+  BRICK_MYSTERY,
+  BRICK_NONE,
+  BRICK_NORMAL,
+  BRICK_STEEL,
   BREAK_LEVELS,
   LEVEL_COLS,
   brickHits,
@@ -34,8 +39,7 @@ import {
   clampLevel,
   levelName,
   levelRows,
-  levelTuning,
-  Brick,
+  levelTuning
 } from "../../../src/break/levels"
 import {
   BALL_R,
@@ -43,6 +47,12 @@ import {
   BRICK_TOP,
   BRICK_W,
   BreakGame,
+  CAPSULE_CATCH,
+  CAPSULE_FIRE,
+  CAPSULE_LIFE,
+  CAPSULE_MULTI,
+  CAPSULE_SLOW,
+  CAPSULE_WIDE,
   CATCH_STEPS,
   CLEAR_HOLD_STEPS,
   DISMISS_STEPS,
@@ -50,11 +60,21 @@ import {
   FIELD_RIGHT,
   FIELD_TOP,
   FIRE_STEPS,
+  GAME_OVER,
+  GAME_PLAYING,
+  GAME_QUIT,
+  GAME_WON,
   INTRO_STEPS,
   MAX_BOUNCE,
   MAX_COMBO,
   MAX_LIVES,
   PADDLE_Y,
+  PHASE_CLEAR,
+  PHASE_INTRO,
+  PHASE_OVER,
+  PHASE_PAUSE,
+  PHASE_PLAY,
+  PHASE_WON,
   SLOW_STEPS,
   SOUND_ADVANCE,
   SOUND_BREAK,
@@ -90,10 +110,7 @@ import {
   stepBreakGame,
   tallied,
   timeBonusFor,
-  wallBottom,
-  CapsuleKind,
-  GameStatus,
-  GamePhase,
+  wallBottom
 } from "../../../src/break/game"
 import { Rng } from "../../../std/random"
 
@@ -118,13 +135,13 @@ const keyEvent = (key: i32, code: i32, action: i32): TermEvent => {
 }
 
 /** A step with no input. */
-const idle = (game: BreakGame, input: StepInput): GameStatus => {
+const idle = (game: BreakGame, input: StepInput): i32 => {
   input.events = []
   return stepBreakGame(game, input)
 }
 
 /** A step with one key pressed, as a fresh press: it never reaches the held keys, so a second tap is not a repeat. */
-const tap = (game: BreakGame, input: StepInput, key: i32, code: i32): GameStatus => {
+const tap = (game: BreakGame, input: StepInput, key: i32, code: i32): i32 => {
   input.events = [keyEvent(key, code, ACTION_PRESS)]
   return stepBreakGame(game, input)
 }
@@ -182,9 +199,7 @@ const liveParticles = (game: BreakGame): i32 => {
 
 /** Every brick of the wall gone, so the next play step clears the level. */
 const emptyWall = (game: BreakGame): void => {
-  for (let i: i32 = 0; i < game.kinds.length; i++) {
-    game.kinds[i] = Brick.None
-  }
+  game.kinds.fill(BRICK_NONE)
   game.hits.fill(0)
   game.bricksLeft = 0
 }
@@ -225,11 +240,11 @@ const testLevels = (t: Suite): void => {
   t.eqStr("level 6 is NISH", levelName(6), "NISH")
   t.eqI32("level 1 has 4 rows", levelRows(1), 4)
   t.eqI32("level 5 has 8 rows", levelRows(5), 8)
-  t.ok("'3' is a normal brick", brickKind(51) === Brick.Normal)
+  t.eqI32("'3' is a normal brick", brickKind(51), BRICK_NORMAL)
   t.eqI32("'3' takes three hits", brickHits(51), 3)
-  t.ok("'S' is steel", brickKind(83) === Brick.Steel)
-  t.ok("'X' is explosive", brickKind(88) === Brick.Explosive)
-  t.ok("'?' is a mystery", brickKind(63) === Brick.Mystery)
+  t.eqI32("'S' is steel", brickKind(83), BRICK_STEEL)
+  t.eqI32("'X' is explosive", brickKind(88), BRICK_EXPLOSIVE)
+  t.eqI32("'?' is a mystery", brickKind(63), BRICK_MYSTERY)
   t.eqI32("'.' is empty and takes no hits", brickHits(46), 0)
   let rising: boolean = true
   let formulas: boolean = true
@@ -263,9 +278,9 @@ const testLevels = (t: Suite): void => {
   eqF(t, "the game takes its level's paddle", paddleWidth(game), 48.0)
   const gate = newBreakGame(3, toI64(1))
   t.eqI32("steel does not count toward a clear", gate.bricksLeft, 58)
-  t.ok("level 3 row 5 is steel", brickAt(gate, 0, 5) === Brick.Steel)
+  t.eqI32("level 3 row 5 is steel", brickAt(gate, 0, 5), BRICK_STEEL)
   t.eqI32("a two takes two hits", hitsAt(gate, 2, 0), 2)
-  t.ok("off the grid is empty", brickAt(gate, LEVEL_COLS, 0) === Brick.None)
+  t.eqI32("off the grid is empty", brickAt(gate, LEVEL_COLS, 0), BRICK_NONE)
   t.eqI32("off the grid takes no hits", hitsAt(gate, -1, 0), 0)
 }
 
@@ -274,15 +289,15 @@ const testLevels = (t: Suite): void => {
 const testIntro = (t: Suite): void => {
   const input = newInput()
   const game = newBreakGame(1, toI64(7))
-  t.ok("a new game starts in its intro", game.phase === GamePhase.Intro)
+  t.eqI32("a new game starts in its intro", game.phase, PHASE_INTRO)
   t.eqI32("a new game has three lives", game.lives, 3)
   idleFor(game, input, INTRO_STEPS - 1)
-  t.ok("the intro lasts its steps", game.phase === GamePhase.Intro)
-  t.ok("the intro answers playing", idle(game, input) === GameStatus.Playing)
-  t.ok("the intro ends on its own", game.phase === GamePhase.Play)
+  t.eqI32("the intro lasts its steps", game.phase, PHASE_INTRO)
+  t.eqI32("the intro answers playing", idle(game, input), GAME_PLAYING)
+  t.eqI32("the intro ends on its own", game.phase, PHASE_PLAY)
   const skipped = newBreakGame(1, toI64(7))
   tap(skipped, input, KEY_CHAR, 120)
-  t.ok("a key skips the intro", skipped.phase === GamePhase.Play)
+  t.eqI32("a key skips the intro", skipped.phase, PHASE_PLAY)
   t.ok("the ball waits on the paddle", skipped.balls[0].stuck)
   t.eqI32("one ball is served", liveBalls(skipped), 1)
 
@@ -349,8 +364,8 @@ const testPhysics = (t: Suite): void => {
   fly(brick, colCentre(5), 70.0, 0.0, -1.0)
   idleFor(brick, input, 12)
   t.ok("a brick turns the ball down", brick.balls[0].dy > 0.0)
-  t.ok("the brick hit breaks", brickAt(brick, 5, 3) === Brick.None)
-  t.ok("the brick above it stands", brickAt(brick, 5, 2) === Brick.Normal)
+  t.eqI32("the brick hit breaks", brickAt(brick, 5, 3), BRICK_NONE)
+  t.eqI32("the brick above it stands", brickAt(brick, 5, 2), BRICK_NORMAL)
   t.eqI32("one brick fewer to clear", brick.bricksLeft, before - 1)
   t.eqI32("a one-hit brick scores 10", brick.score, 10)
   t.eqI32("a break starts the combo", brick.combo, 1)
@@ -421,17 +436,17 @@ const testBricks = (t: Suite): void => {
   // A line of explosives across row 3: hitting the last one breaks the rest, and their neighbours.
   const keg = playing(1, input)
   for (let col: i32 = 3; col <= 6; col++) {
-    keg.kinds[3 * LEVEL_COLS + col] = Brick.Explosive
+    keg.kinds[3 * LEVEL_COLS + col] = BRICK_EXPLOSIVE
   }
   const before: i32 = keg.bricksLeft
   fly(keg, colCentre(6), 70.0, 0.0, -1.0)
   idleFor(keg, input, 12)
-  t.ok("the explosive hit breaks", brickAt(keg, 6, 3) === Brick.None)
-  t.ok("an explosion breaks its neighbour above", brickAt(keg, 6, 2) === Brick.None)
-  t.ok("an explosion chains to the next explosive", brickAt(keg, 3, 3) === Brick.None)
-  t.ok("the chain reaches the far explosive's neighbour", brickAt(keg, 2, 2) === Brick.None)
-  t.ok("the chain stops where the explosives end", brickAt(keg, 1, 3) === Brick.Normal)
-  t.ok("the chain stops two rows up", brickAt(keg, 4, 1) === Brick.Normal)
+  t.eqI32("the explosive hit breaks", brickAt(keg, 6, 3), BRICK_NONE)
+  t.eqI32("an explosion breaks its neighbour above", brickAt(keg, 6, 2), BRICK_NONE)
+  t.eqI32("an explosion chains to the next explosive", brickAt(keg, 3, 3), BRICK_NONE)
+  t.eqI32("the chain reaches the far explosive's neighbour", brickAt(keg, 2, 2), BRICK_NONE)
+  t.eqI32("the chain stops where the explosives end", brickAt(keg, 1, 3), BRICK_NORMAL)
+  t.eqI32("the chain stops two rows up", brickAt(keg, 4, 1), BRICK_NORMAL)
   t.eqI32("twelve bricks break in one hit", keg.bricksLeft, before - 12)
   t.eqI32("each break in a chain grows the combo", keg.combo, 12)
   t.ok("an explosion shakes the screen", keg.shake > 0.0)
@@ -456,7 +471,7 @@ const testBricks = (t: Suite): void => {
   t.eqI32("a dent scores nothing", two.score, 0)
 
   const mystery = playing(1, input)
-  mystery.kinds[3 * LEVEL_COLS + 5] = Brick.Mystery
+  mystery.kinds[3 * LEVEL_COLS + 5] = BRICK_MYSTERY
   fly(mystery, colCentre(5), 70.0, 0.0, -1.0)
   idleFor(mystery, input, 12)
   t.eqI32("a mystery brick scores 15", mystery.score, 15)
@@ -465,7 +480,7 @@ const testBricks = (t: Suite): void => {
   const steel = playing(3, input)
   fly(steel, colCentre(0), 120.0, 0.0, -1.0)
   idleFor(steel, input, 40)
-  t.ok("steel never breaks", brickAt(steel, 0, 5) === Brick.Steel)
+  t.eqI32("steel never breaks", brickAt(steel, 0, 5), BRICK_STEEL)
   t.ok("steel turns the ball", steel.balls[0].dy > 0.0)
 }
 
@@ -473,7 +488,7 @@ const testPowers = (t: Suite): void => {
   const input = newInput()
 
   const wide = playing(1, input)
-  applyPower(wide, CapsuleKind.Wide)
+  applyPower(wide, CAPSULE_WIDE)
   t.eqI32("wide lasts 15 s", wide.wideSteps, WIDE_STEPS)
   idleFor(wide, input, 120)
   nearF(t, "wide grows the paddle half again", paddleWidth(wide), 72.0, 1.0e-3)
@@ -483,27 +498,27 @@ const testPowers = (t: Suite): void => {
   nearF(t, "the paddle shrinks back when wide runs out", paddleWidth(wide), 48.0, 1.0e-3)
 
   const multi = playing(1, input)
-  applyPower(multi, CapsuleKind.Multi)
+  applyPower(multi, CAPSULE_MULTI)
   t.eqI32("multi makes three balls", liveBalls(multi), 3)
   t.ok("multi launches a waiting ball", multi.launched && !multi.balls[0].stuck)
   t.ok("multi splits the balls apart", multi.balls[1].dx > 0.0 && multi.balls[2].dx < 0.0)
   for (let i: i32 = 0; i < 4; i++) {
-    applyPower(multi, CapsuleKind.Multi)
+    applyPower(multi, CAPSULE_MULTI)
   }
   t.eqI32("multi stops at the pool's eight balls", liveBalls(multi), 8)
 
   const slow = playing(1, input)
-  applyPower(slow, CapsuleKind.Slow)
+  applyPower(slow, CAPSULE_SLOW)
   t.eqI32("slow lasts 10 s", slow.slowSteps, SLOW_STEPS)
   idleFor(slow, input, 400)
   nearF(t, "slow eases the ball to 0.6 of its speed", ballSpeed(slow), 54.0, 1.0e-3)
   const slow6 = playing(6, input)
-  applyPower(slow6, CapsuleKind.Slow)
+  applyPower(slow6, CAPSULE_SLOW)
   idleFor(slow6, input, 400)
   nearF(t, "slow eases level 6's ball only to 0.85", ballSpeed(slow6), slow6.speed * 0.85, 1.0e-3)
 
   const sticky = playing(1, input)
-  applyPower(sticky, CapsuleKind.Catch)
+  applyPower(sticky, CAPSULE_CATCH)
   t.eqI32("catch lasts 15 s", sticky.catchSteps, CATCH_STEPS)
   const off: f64 = 10.0
   fly(sticky, sticky.paddleX + off, PADDLE_Y - 10.0, 0.0, 1.0)
@@ -516,45 +531,45 @@ const testPowers = (t: Suite): void => {
 
   // A fireball goes up column 5 through all four rows of level 1 and on to the ceiling.
   const fire = playing(1, input)
-  applyPower(fire, CapsuleKind.Fire)
+  applyPower(fire, CAPSULE_FIRE)
   t.eqI32("fire lasts 8 s", fire.fireSteps, FIRE_STEPS)
   fly(fire, colCentre(5), 70.0, 0.0, -1.0)
   idleFor(fire, input, 64)
   let column: boolean = true
   for (let row: i32 = 0; row < 4; row++) {
-    column = column && brickAt(fire, 5, row) === Brick.None
+    column = column && brickAt(fire, 5, row) === BRICK_NONE
   }
   t.ok("a fireball breaks every brick in its path", column)
   t.ok("a fireball carries on through", fire.balls[0].dy < 0.0)
   t.ok("a fireball reaches past the wall", fire.balls[0].y < BRICK_TOP)
   const fireSteel = playing(3, input)
-  applyPower(fireSteel, CapsuleKind.Fire)
+  applyPower(fireSteel, CAPSULE_FIRE)
   fly(fireSteel, colCentre(0), 120.0, 0.0, -1.0)
   idleFor(fireSteel, input, 80)
-  t.ok("a fireball leaves steel standing", brickAt(fireSteel, 0, 5) === Brick.Steel)
+  t.eqI32("a fireball leaves steel standing", brickAt(fireSteel, 0, 5), BRICK_STEEL)
   t.ok("a fireball passes through steel", fireSteel.balls[0].dy < 0.0 && fireSteel.balls[0].y < brickY(fireSteel, 5))
 
   const life = playing(1, input)
-  applyPower(life, CapsuleKind.Life)
+  applyPower(life, CAPSULE_LIFE)
   t.eqI32("a life capsule adds a life", life.lives, 4)
   for (let i: i32 = 0; i < 10; i++) {
-    applyPower(life, CapsuleKind.Life)
+    applyPower(life, CAPSULE_LIFE)
   }
   t.eqI32("lives stop at 9", life.lives, MAX_LIVES)
 
   const caught = playing(1, input)
-  spawnCapsule(caught, caught.paddleX, PADDLE_Y - 20.0, CapsuleKind.Life)
+  spawnCapsule(caught, caught.paddleX, PADDLE_Y - 20.0, CAPSULE_LIFE)
   idleFor(caught, input, 60)
   t.eqI32("a caught capsule takes effect", caught.lives, 4)
   t.eqI32("a caught capsule scores 50", caught.score, 50)
   t.eqI32("a caught capsule is gone", liveCapsules(caught), 0)
   const missed = playing(1, input)
-  spawnCapsule(missed, 20.0, PADDLE_Y - 20.0, CapsuleKind.Life)
+  spawnCapsule(missed, 20.0, PADDLE_Y - 20.0, CAPSULE_LIFE)
   idleFor(missed, input, 120)
   t.eqI32("a missed capsule does nothing", missed.lives, 3)
   t.eqI32("a missed capsule falls away", liveCapsules(missed), 0)
   for (let i: i32 = 0; i < 12; i++) {
-    spawnCapsule(missed, 20.0, 40.0, CapsuleKind.Wide)
+    spawnCapsule(missed, 20.0, 40.0, CAPSULE_WIDE)
   }
   t.eqI32("capsules stop at the pool's eight", liveCapsules(missed), 8)
 }
@@ -565,16 +580,16 @@ const testLives = (t: Suite): void => {
   const input = newInput()
   const game = playing(1, input)
   game.combo = 4
-  applyPower(game, CapsuleKind.Wide)
+  applyPower(game, CAPSULE_WIDE)
   fly(game, 20.0, 150.0, 0.0, 1.0)
   idleFor(game, input, 60)
   t.eqI32("a lost ball costs a life", game.lives, 2)
   t.ok("a lost life serves a new ball on the paddle", game.balls[0].live && game.balls[0].stuck)
   t.eqI32("a lost life ends the combo", game.combo, 0)
   t.eqI32("a lost life ends the powers", game.wideSteps, 0)
-  t.ok("a lost life keeps playing", game.phase === GamePhase.Play)
+  t.eqI32("a lost life keeps playing", game.phase, PHASE_PLAY)
 
-  applyPower(game, CapsuleKind.Multi)
+  applyPower(game, CAPSULE_MULTI)
   game.balls[1].live = false
   game.balls[2].x = 20.0
   game.balls[2].y = 150.0
@@ -589,16 +604,16 @@ const testLives = (t: Suite): void => {
   }
   fly(game, 20.0, 150.0, 0.0, 1.0)
   let steps: i32 = 0
-  while (game.phase === GamePhase.Play && steps < 100) {
+  while (game.phase === PHASE_PLAY && steps < 100) {
     idle(game, input)
     steps++
   }
-  t.ok("the last life lost is game over", game.phase === GamePhase.Over)
+  t.eqI32("the last life lost is game over", game.phase, PHASE_OVER)
   t.eqI32("game over leaves no lives", game.lives, 0)
   idleFor(game, input, DISMISS_STEPS - 2)
-  t.ok("confirm before the dismiss delay is ignored", tap(game, input, KEY_ENTER, 0) === GameStatus.Playing)
-  t.ok("confirm after the delay answers game over", tap(game, input, KEY_ENTER, 0) === GameStatus.Over)
-  t.ok("the answer sticks", idle(game, input) === GameStatus.Over)
+  t.eqI32("confirm before the dismiss delay is ignored", tap(game, input, KEY_ENTER, 0), GAME_PLAYING)
+  t.eqI32("confirm after the delay answers game over", tap(game, input, KEY_ENTER, 0), GAME_OVER)
+  t.eqI32("the answer sticks", idle(game, input), GAME_OVER)
   const ticks: i32 = game.ticks
   tap(game, input, KEY_SPACE, 0)
   t.eqI32("a finished game no longer steps", game.ticks, ticks)
@@ -616,7 +631,7 @@ const testClear = (t: Suite): void => {
   game.playSteps = 30 * 120
   emptyWall(game)
   idle(game, input)
-  t.ok("the last brick clears the level", game.phase === GamePhase.Clear)
+  t.eqI32("the last brick clears the level", game.phase, PHASE_CLEAR)
   t.eqI32("the clear scores the time bonus", game.timeBonus, 500)
   t.eqI32("the clear scores the lives bonus", game.livesBonus, 750)
   t.eqI32("the clear takes the balls off", liveBalls(game), 0)
@@ -626,10 +641,10 @@ const testClear = (t: Suite): void => {
   idleFor(game, input, TALLY_STEPS / 2)
   t.eqI32("the tally lands on the total", game.score, 2250)
   idleFor(game, input, CLEAR_HOLD_STEPS - 1)
-  t.ok("the clear holds after the tally", game.phase === GamePhase.Clear)
+  t.eqI32("the clear holds after the tally", game.phase, PHASE_CLEAR)
   idle(game, input)
   t.eqI32("the clear moves on to the next level", game.level, 2)
-  t.ok("the next level opens on its intro", game.phase === GamePhase.Intro)
+  t.eqI32("the next level opens on its intro", game.phase, PHASE_INTRO)
   t.eqI32("the score carries over", game.score, 2250)
   t.eqI32("the lives carry over", game.lives, 3)
   eqF(t, "the next level serves faster", ballSpeed(game), 112.5)
@@ -648,13 +663,13 @@ const testClear = (t: Suite): void => {
   emptyWall(last)
   idle(last, input)
   tap(last, input, KEY_SPACE, 0)
-  t.ok("clearing level 6 wins", last.phase === GamePhase.Won)
+  t.eqI32("clearing level 6 wins", last.phase, PHASE_WON)
   idle(last, input)
   t.ok("the win sets off fireworks", liveParticles(last) > 0)
   idleFor(last, input, DISMISS_STEPS - 3)
-  t.ok("confirm before the win's delay is ignored", tap(last, input, KEY_SPACE, 0) === GameStatus.Playing)
-  t.ok("confirm after the delay answers won", tap(last, input, KEY_SPACE, 0) === GameStatus.Won)
-  t.ok("the win sticks", tap(last, input, KEY_ESCAPE, 0) === GameStatus.Won)
+  t.eqI32("confirm before the win's delay is ignored", tap(last, input, KEY_SPACE, 0), GAME_PLAYING)
+  t.eqI32("confirm after the delay answers won", tap(last, input, KEY_SPACE, 0), GAME_WON)
+  t.eqI32("the win sticks", tap(last, input, KEY_ESCAPE, 0), GAME_WON)
 }
 
 const testWall = (t: Suite): void => {
@@ -675,11 +690,11 @@ const testWall = (t: Suite): void => {
   nearF(t, "the bricks come with it", brickY(game, 0), BRICK_TOP + BRICK_H, 1.0e-3)
   game.wallTarget = 200.0
   let steps: i32 = 0
-  while (game.phase === GamePhase.Play && steps < 1000) {
+  while (game.phase === PHASE_PLAY && steps < 1000) {
     idle(game, input)
     steps++
   }
-  t.ok("the wall reaching the paddle is game over", game.phase === GamePhase.Over)
+  t.eqI32("the wall reaching the paddle is game over", game.phase, PHASE_OVER)
   t.eqI32("the wall takes every life", game.lives, 0)
 
   const still = playing(5, input)
@@ -693,27 +708,27 @@ const testPause = (t: Suite): void => {
   const game = playing(1, input)
   fly(game, 100.0, 100.0, 0.6, -0.8)
   tap(game, input, KEY_CHAR, 112)
-  t.ok("p pauses", game.phase === GamePhase.Pause)
+  t.eqI32("p pauses", game.phase, PHASE_PAUSE)
   const x: f64 = game.balls[0].x
   const ticks: i32 = game.ticks
   idleFor(game, input, 100)
   eqF(t, "a paused ball stays put", game.balls[0].x, x)
   t.eqI32("a pause stops the clock", game.ticks, ticks)
-  t.ok("a pause answers playing", tap(game, input, KEY_CHAR, 120) === GameStatus.Playing)
-  t.ok("another key leaves the pause on", game.phase === GamePhase.Pause)
+  t.eqI32("a pause answers playing", tap(game, input, KEY_CHAR, 120), GAME_PLAYING)
+  t.eqI32("another key leaves the pause on", game.phase, PHASE_PAUSE)
   tap(game, input, KEY_CHAR, 112)
-  t.ok("p again resumes", game.phase === GamePhase.Play)
+  t.eqI32("p again resumes", game.phase, PHASE_PLAY)
   tap(game, input, KEY_ESCAPE, 0)
-  t.ok("escape pauses", game.phase === GamePhase.Pause)
+  t.eqI32("escape pauses", game.phase, PHASE_PAUSE)
   tap(game, input, KEY_SPACE, 0)
-  t.ok("space resumes", game.phase === GamePhase.Play)
+  t.eqI32("space resumes", game.phase, PHASE_PLAY)
   tap(game, input, KEY_CHAR, 81)
-  t.ok("Q pauses too", game.phase === GamePhase.Pause)
-  t.ok("q from the pause quits", tap(game, input, KEY_CHAR, 113) === GameStatus.Quit)
-  t.ok("quit sticks", tap(game, input, KEY_CHAR, 112) === GameStatus.Quit)
+  t.eqI32("Q pauses too", game.phase, PHASE_PAUSE)
+  t.eqI32("q from the pause quits", tap(game, input, KEY_CHAR, 113), GAME_QUIT)
+  t.eqI32("quit sticks", tap(game, input, KEY_CHAR, 112), GAME_QUIT)
   const esc = playing(1, input)
   tap(esc, input, KEY_ESCAPE, 0)
-  t.ok("escape from the pause quits", tap(esc, input, KEY_ESCAPE, 0) === GameStatus.Quit)
+  t.eqI32("escape from the pause quits", tap(esc, input, KEY_ESCAPE, 0), GAME_QUIT)
 
   // Paused the step after a break, with sparks, shake and a floating score in
   // flight: every draw shows the same still frame, whatever its alpha.
@@ -814,9 +829,9 @@ const testDraw = (t: Suite): void => {
     if (scene === 1) {
       tap(scenes, input, KEY_CHAR, 122)
       tap(scenes, input, KEY_SPACE, 0)
-      applyPower(scenes, CapsuleKind.Multi)
-      applyPower(scenes, CapsuleKind.Fire)
-      spawnCapsule(scenes, 100.0, 100.0, CapsuleKind.Slow)
+      applyPower(scenes, CAPSULE_MULTI)
+      applyPower(scenes, CAPSULE_FIRE)
+      spawnCapsule(scenes, 100.0, 100.0, CAPSULE_SLOW)
       idleFor(scenes, input, 30)
     } else if (scene === 2) {
       tap(scenes, input, KEY_CHAR, 112)
@@ -832,7 +847,7 @@ const testDraw = (t: Suite): void => {
       tap(scenes, input, KEY_SPACE, 0)
       idleFor(scenes, input, 40)
     } else if (scene === 5) {
-      scenes.phase = GamePhase.Over
+      scenes.phase = PHASE_OVER
       scenes.phaseTime = 0
       idleFor(scenes, input, 10)
     }
@@ -899,12 +914,12 @@ const testCompact = (t: Suite): void => {
   const clear = playing(1, input)
   emptyWall(clear)
   idleFor(clear, input, 60)
-  t.ok("the tally is up", clear.phase === GamePhase.Clear)
+  t.eqI32("the tally is up", clear.phase, PHASE_CLEAR)
   drawBreakGame(clear, fb, 0.5)
   t.eqI32("the compact tally is two lines apart", textRows(fb, [gold]), 200 + RASTER_GLYPH_H)
 
   const over = playing(1, input)
-  over.phase = GamePhase.Over
+  over.phase = PHASE_OVER
   over.phaseTime = 0
   idleFor(over, input, DISMISS_STEPS + 2)
   while (over.ticks % 70 >= 48) {
@@ -941,9 +956,9 @@ const testSoak = (t: Suite): void => {
   let steps: i32 = 0
   let pools: boolean = true
   let clearedOne: i32 = -1
-  while (game.phase !== GamePhase.Won && game.phase !== GamePhase.Over && steps < 120 * 3600) {
+  while (game.phase !== PHASE_WON && game.phase !== PHASE_OVER && steps < 120 * 3600) {
     autopilot(game)
-    if (game.phase === GamePhase.Intro || (game.phase === GamePhase.Play && game.balls[0].stuck)) {
+    if (game.phase === PHASE_INTRO || (game.phase === PHASE_PLAY && game.balls[0].stuck)) {
       tap(game, input, KEY_SPACE, 0)
     } else {
       idle(game, input)
@@ -960,7 +975,7 @@ const testSoak = (t: Suite): void => {
       game.particles.capacity() === 600
   }
   t.ok("a perfect player clears level 1", clearedOne > 0)
-  t.ok("a perfect player wins", game.phase === GamePhase.Won)
+  t.eqI32("a perfect player wins", game.phase, PHASE_WON)
   t.ok("the pools never grow", pools)
 }
 
@@ -988,7 +1003,7 @@ const testSounds = (t: Suite): void => {
   // Twelve breaks in one step: each sound asked for once, and six at most.
   const keg = playing(1, input)
   for (let col: i32 = 3; col <= 6; col++) {
-    keg.kinds[3 * LEVEL_COLS + col] = Brick.Explosive
+    keg.kinds[3 * LEVEL_COLS + col] = BRICK_EXPLOSIVE
   }
   fly(keg, colCentre(6), 70.0, 0.0, -1.0)
   let exploded: boolean = false
@@ -1015,7 +1030,7 @@ const testSounds = (t: Suite): void => {
   t.ok("a rail asks for the wall sound", heard(rail, input, SOUND_WALL, 8))
 
   const caught = playing(1, input)
-  spawnCapsule(caught, caught.paddleX, PADDLE_Y - 20.0, CapsuleKind.Life)
+  spawnCapsule(caught, caught.paddleX, PADDLE_Y - 20.0, CAPSULE_LIFE)
   t.ok("a caught capsule asks for its chime", heard(caught, input, SOUND_CAPSULE, 120))
 
   const lost = playing(1, input)

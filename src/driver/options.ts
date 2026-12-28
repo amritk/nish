@@ -7,10 +7,10 @@
 // `target` is the empty string rather than `undefined` when the module is
 // target-neutral, which is the same distinction with one fewer type.
 //
-// `numberMode` is the `NumberMode` of `src/checker/context.ts`, so one value
+// `numberMode` is the `NUMBER_MODE_*` of `src/checker/context.ts`, so one value
 // serves the checker and the emitter.
 
-import { NumberMode } from "../checker/context"
+import { NUMBER_MODE_I32 } from "../checker/context"
 
 /**
  * The flag that relaxes the no-panic check, spelled once: the help row
@@ -32,8 +32,8 @@ export const ALLOW_PANICS_FLAG: string = "--allow-panics"
 export const DENY_MISUSE_FLAG: string = "--deny-misuse"
 
 export class Options {
-  /** How the `number` keyword is lowered: `NumberMode.I32` or `NumberMode.F64`. */
-  numberMode: NumberMode
+  /** How the `number` keyword is lowered: `NUMBER_MODE_I32` or `NUMBER_MODE_F64`. */
+  numberMode: i32
   /**
    * Emit the LLVM performance attributes (nounwind, readnone, noalias, ...)
    * and explicit alignment on memory operations. Off is `--plain`, the bare
@@ -409,7 +409,7 @@ export class Options {
   numberModeFlag: boolean
 
   constructor() {
-    this.numberMode = NumberMode.I32
+    this.numberMode = NUMBER_MODE_I32
     this.optimizeAttributes = true
     this.runtimeDecls = false
     this.stackAlloc = true

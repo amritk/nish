@@ -10,7 +10,7 @@ import { Node } from "../../syntax/nodes"
 import { unwrapParens } from "../../codegen/util"
 import { CaptureSlot, capturesOf } from "../parallel/parallel"
 import { FunctionSig } from "../../checker/program"
-import { T_VOID, CallAbi } from "../../checker/types"
+import { ABI_HOST, T_VOID } from "../../checker/types"
 import { isWasmBuild } from "../../checker/visibility"
 
 /** The message a debug build panics with when a tag is outside its dispatcher's set. */
@@ -296,7 +296,7 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
     const inner = emitter.llvmAbi(sig.paramTypes[i], abi)
     // Not `foreignExtended`: a call to it leaves its string behind on every
     // pass of this loop, and `abiExtension` answers a literal.
-    const host = emitter.llvmAbi(sig.paramTypes[i], CallAbi.Host)
+    const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
     const extension = emitter.cExtends ? abiExtension(host, sig.paramTypes[i]) : ""
     params.push(`${host}${extension} %p${i}`)
     args.push(`${inner} %p${i}`)
@@ -308,7 +308,7 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
   const call = `tail call ${result} @${name}(${args.join(", ")})`
   const answer = sig.returnType === T_VOID ? `  ${call}\n  ret void` : `  %r = ${call}\n  ret ${result} %r`
   const lines: string[] = [
-    `define linkonce_odr hidden ${foreignExtended(emitter.llvmAbi(sig.returnType, CallAbi.Host), sig.returnType, true)} @${name}.cb.entry(${params.join(", ")}) {`,
+    `define linkonce_odr hidden ${foreignExtended(emitter.llvmAbi(sig.returnType, ABI_HOST), sig.returnType, true)} @${name}.cb.entry(${params.join(", ")}) {`,
     "entry:",
     `  %depth = load i32, i32* @${name}.cb.depth, align 4`,
     "  %inside = icmp ne i32 %depth, 0",

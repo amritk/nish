@@ -30,8 +30,8 @@ import { isAsciiText } from "../support/strings"
 import { FLAG_PREFIX, Node, NodeKind } from "../syntax/nodes"
 import { PortabilityFinding, PortabilityWalk } from "./portability"
 import { isMapEntry, parallelBodyOf, parallelRoleOf } from "../features/parallel/parallel"
-import { FunctionSig, ParallelKind } from "../checker/program"
-import { Local, sourceLocal, Storage } from "../checker/symbols"
+import { FunctionSig, PAR_FROM, PAR_MAP, PAR_MAP_NEW, PAR_NONE, PAR_REDUCE } from "../checker/program"
+import { Local, sourceLocal, STORAGE_PARAM } from "../checker/symbols"
 import { isFloat, isNumeric, T_BOOL, T_STRING } from "../checker/types"
 
 const NL8001: string = "counts UTF-8 bytes here, and UTF-16 units in TypeScript"
@@ -410,7 +410,7 @@ const parameterIndex = (walk: PortabilityWalk, expr: Node): i32 => {
   const e = unwrapParens(expr)
   const local: Local | null = e.kind === NodeKind.Ident ? walk.program.nodeLocals[e.id] : null
   const writes: Node[] = []
-  if (local === null || local.storage !== Storage.Param || local.captureOf !== null) {
+  if (local === null || local.storage !== STORAGE_PARAM || local.captureOf !== null) {
     return -1
   }
   writesOf(walk, walk.body, local, writes)
@@ -586,11 +586,11 @@ const followIntoCall = (trail: Trail, call: Node, arg: Node, value: Node, holder
   }
   const role = parallelRoleOf(sig)
   const index = argumentIndex(call.children[1], arg)
-  if (role === ParallelKind.From && index === 0) {
+  if (role === PAR_FROM && index === 0) {
     trail.report(value, holder, "and it counts the elements `parallelFrom` makes")
-  } else if (role === ParallelKind.Reduce && index === 2) {
+  } else if (role === PAR_REDUCE && index === 2) {
     followFrom(trail, value, call, holder)
-  } else if (role === ParallelKind.None) {
+  } else if (role === PAR_NONE) {
     followIntoParameter(trail, call, arg, value, holder)
   }
 }
@@ -661,7 +661,7 @@ const parameterLocal = (walk: PortabilityWalk, node: Node, name: string): Local 
     const local = walk.program.nodeLocals[node.id]
     if (
       local !== null &&
-      local.storage === Storage.Param &&
+      local.storage === STORAGE_PARAM &&
       local.captureOf === null &&
       local.name === name
     ) {
@@ -753,7 +753,7 @@ const callsOf = (walk: PortabilityWalk, node: Node, calls: Node[]): void => {
 /** Whether `form` is a data-parallel form whose body is `sig`. */
 const runsAsBody = (form: FunctionSig, sig: FunctionSig): boolean => {
   const body = parallelBodyOf(form)
-  return parallelRoleOf(form) !== ParallelKind.None && body !== null && body === sig
+  return parallelRoleOf(form) !== PAR_NONE && body !== null && body === sig
 }
 
 /** One call `followIntoCallers` found, in `there`, the walk of the function that makes it. */
@@ -766,8 +766,8 @@ const followIntoCaller = (
 ): void => {
   const args = call.children[1].children
   const callee = there.program.nodeCallees[call.id]
-  const role = callee === null ? ParallelKind.None : parallelRoleOf(callee)
-  if (role === ParallelKind.None) {
+  const role = callee === null ? PAR_NONE : parallelRoleOf(callee)
+  if (role === PAR_NONE) {
     const arg: Node | null = trail.param >= 0 && trail.param < args.length ? args[trail.param] : null
     if (arg !== null && isProvablyAscii(there, arg, [])) {
       return
@@ -776,11 +776,11 @@ const followIntoCaller = (
     followValue(trail.derive(there, call, "answers", param), call, null)
     return
   }
-  const at: i32 = role === ParallelKind.Map ? 2 : 1
+  const at: i32 = role === PAR_MAP ? 2 : 1
   const body = args[at]
-  if (role === ParallelKind.Reduce) {
+  if (role === PAR_REDUCE) {
     followValue(trail.derive(there, call.children[0], "folds in", -1), call, null)
-  } else if (role !== ParallelKind.Map && role !== ParallelKind.MapNew && role !== ParallelKind.From) {
+  } else if (role !== PAR_MAP && role !== PAR_MAP_NEW && role !== PAR_FROM) {
     return
   } else if (body === trail.walk.sig.decl) {
     trail.report(value, holder, "and it is stored in an array")
@@ -1036,7 +1036,7 @@ const followOutOfArrow = (trail: Trail, arrow: Node, value: Node, holder: Local 
     return
   }
   const sig = walk.program.nodeCallees[call.id]
-  if (sig !== null && parallelRoleOf(sig) === ParallelKind.Reduce) {
+  if (sig !== null && parallelRoleOf(sig) === PAR_REDUCE) {
     followFrom(trail, value, call, holder)
   } else if (sig !== null && isMapEntry(sig)) {
     trail.report(value, holder, "and it is stored in an array")

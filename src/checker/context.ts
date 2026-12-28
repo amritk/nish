@@ -21,23 +21,17 @@ import {
   StructInstantiation,
   TemplateInfo,
 } from "./program"
-import { Local, Scope, Storage } from "./symbols"
+import { Local, STORAGE_PARAM, Scope } from "./symbols"
 import { T_ERROR, T_F64, T_I32, TypeTable } from "./types"
-import { CaptureRule } from "../features/parallel/parallel"
 
 /** `number` is `i32` by default and `f64` under `--number-mode f64`. */
-export enum NumberMode {
-  I32 = 0,
-  F64 = 1,
-}
+export const NUMBER_MODE_I32: i32 = 0
+export const NUMBER_MODE_F64: i32 = 1
 
-/** What a `break` or a `continue` may leave. */
-export enum LoopKind {
-  Iteration = 0,
-  Switch = 1,
-  /** A labelled block: a target of `break` with its label only. */
-  Block = 2,
-}
+export const LOOP_ITERATION: i32 = 0
+export const LOOP_SWITCH: i32 = 1
+/** A labelled block: a target of `break` with its label only. */
+export const LOOP_BLOCK: i32 = 2
 
 /**
  * A `switch` being checked: the variables a clause assigns, read before the
@@ -174,7 +168,7 @@ export class CheckContext {
   program: CheckedProgram
   sink: DiagnosticSink
   source: SourceFile
-  numberMode: NumberMode
+  numberMode: i32
   /**
    * How many annotations resolved here went through `number`, which is i32
    * or f64 as `--number-mode` says. A reader that must not depend on the
@@ -346,7 +340,7 @@ export class CheckContext {
   /**
    * WP29: parallel to `arrowOuterScopes`, each arrow being checked, its own
    * parameter scope, and what it may read of its function's names, one of the
-   * `CaptureRule` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
+   * `CAPTURE_*` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
    * to `expose` or `exposeWith` may read the `const` locals and the parameters
    * (`captureOuter` in `src/checker/generics.ts`), each one it reads becoming a
    * parameter declared in that scope, and the mode says whose rules hold of
@@ -354,7 +348,7 @@ export class CheckContext {
    */
   arrowFns: FunctionSig[]
   arrowScopes: Scope[]
-  arrowModes: CaptureRule[]
+  arrowModes: i32[]
   /** The instantiation whose body is being checked, so a request from it records its parent. */
   currentInstance: Instantiation | null
   /**
@@ -404,7 +398,7 @@ export class CheckContext {
    * label names; `continue` needs a real loop, because a `switch` on the stack
    * is a `break` target only, as it is in JavaScript.
    */
-  loopKinds: LoopKind[]
+  loopKinds: i32[]
   loopBreaks: boolean[]
   loopLabels: string[]
   /** Each one's frame in `switchFrames`, or -1 for a loop, which has none. */
@@ -452,7 +446,7 @@ export class CheckContext {
     table: TypeTable,
     program: CheckedProgram,
     sink: DiagnosticSink,
-    numberMode: NumberMode,
+    numberMode: i32,
     strictExports: boolean
   ) {
     this.table = table
@@ -505,7 +499,7 @@ export class CheckContext {
     this.pathRoots = []
     this.pathKeys = []
     this.pathNodes = []
-    this.thisRoot = new Local("this", T_ERROR, false, Storage.Param)
+    this.thisRoot = new Local("this", T_ERROR, false, STORAGE_PARAM)
     this.pathIndexCount = 0
     this.arrowFns = []
     this.arrowScopes = []
@@ -831,10 +825,10 @@ export class CheckContext {
     return null
   }
 
-  /** The `CaptureRule` of the innermost arrow being checked, or `CaptureRule.None` (0) outside any. */
-  arrowMode(): CaptureRule {
+  /** The `CAPTURE_*` mode of the innermost arrow being checked, or `CAPTURE_NONE` (0) outside any. */
+  arrowMode(): i32 {
     const depth = this.arrowModes.length
-    return depth === 0 ? CaptureRule.None : this.arrowModes[depth - 1]
+    return depth === 0 ? 0 : this.arrowModes[depth - 1]
   }
 
   /** Report and answer the sentinel type, for the many callers that want both. */
@@ -865,7 +859,7 @@ export class CheckContext {
 
   /** `number` as this compilation lowers it. */
   numberType(): i32 {
-    return this.numberMode === NumberMode.I32 ? T_I32 : T_F64
+    return this.numberMode === NUMBER_MODE_I32 ? T_I32 : T_F64
   }
 
   /** The function called `name` in this module, or `null`. */
@@ -885,12 +879,12 @@ export class CheckContext {
     this.program.functions.push(sig)
   }
 
-  /** Enter a loop (`LoopKind.Iteration`), a `switch` (`LoopKind.Switch`) or a labelled block (`LoopKind.Block`). */
-  pushLoop(kind: LoopKind, label: string): void {
+  /** Enter a loop (`LOOP_ITERATION`), a `switch` (`LOOP_SWITCH`) or a labelled block (`LOOP_BLOCK`). */
+  pushLoop(kind: i32, label: string): void {
     this.loopKinds.push(kind)
     this.loopBreaks.push(false)
     this.loopLabels.push(label)
-    this.loopFrames.push(kind === LoopKind.Iteration ? -1 : this.switchFrames.length - 1)
+    this.loopFrames.push(kind === LOOP_ITERATION ? -1 : this.switchFrames.length - 1)
   }
 
   /** Leave it, answering whether a `break` targeted it. */

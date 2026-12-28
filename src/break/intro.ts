@@ -59,15 +59,14 @@ import { BREAK_PITCHES, SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } 
 
 // ---- The interface the director reads ---------------------------------------
 
-/** What `stepBreakIntro` answers. */
-export enum IntroStep {
-  /** `stepBreakIntro`'s answer while the intro goes on. */
-  Playing = 0,
-  /** `stepBreakIntro`'s answer once the title card is all that is left, or a key skipped to it. */
-  Done = 1,
-  /** `stepBreakIntro`'s answer when the player pressed q or Esc. */
-  Quit = -1,
-}
+/** `stepBreakIntro`'s answer while the intro goes on. */
+export const INTRO_PLAYING: i32 = 0
+
+/** `stepBreakIntro`'s answer once the title card is all that is left, or a key skipped to it. */
+export const INTRO_DONE: i32 = 1
+
+/** `stepBreakIntro`'s answer when the player pressed q or Esc. */
+export const INTRO_QUIT: i32 = -1
 
 // ---- The timeline -----------------------------------------------------------
 
@@ -287,11 +286,11 @@ const introRandom = (intro: BreakIntro, lo: integer<-100, 100>, hi: integer<-100
 /**
  * One step of the intro: the keys, then the next moment of the timeline.
  *
- * Answers `IntroStep.Quit` on a press of q or Esc, `IntroStep.Done` at the end or on
- * any other press, and `IntroStep.Playing` otherwise. The sounds it asks for are
+ * Answers `INTRO_QUIT` on a press of q or Esc, `INTRO_DONE` at the end or on
+ * any other press, and `INTRO_PLAYING` otherwise. The sounds it asks for are
  * in `intro.sounds` until the next step.
  */
-export const stepBreakIntro = (intro: BreakIntro, input: StepInput): IntroStep => {
+export const stepBreakIntro = (intro: BreakIntro, input: StepInput): i32 => {
   intro.sounds = []
   for (const e of input.events) {
     if (e.type !== EVENT_KEY || e.action !== ACTION_PRESS) {
@@ -299,14 +298,14 @@ export const stepBreakIntro = (intro: BreakIntro, input: StepInput): IntroStep =
     }
     // 113 and 81 are q and Q.
     if (e.key === KEY_ESCAPE || (e.key === KEY_CHAR && (e.code === 113 || e.code === 81))) {
-      return IntroStep.Quit
+      return INTRO_QUIT
     }
-    return IntroStep.Done
+    return INTRO_DONE
   }
   const last: i32 = intro.tick
   // The clock stops at the end, so a host that steps on past it holds the last frame.
   if (last < 0 || last >= INTRO_STEPS) {
-    return IntroStep.Done
+    return INTRO_DONE
   }
   const t: i32 = last + 1
   intro.tick = t
@@ -321,9 +320,9 @@ export const stepBreakIntro = (intro: BreakIntro, input: StepInput): IntroStep =
   }
   if (t >= INTRO_STEPS) {
     intro.sounds.push(SOUND_CLEAR)
-    return IntroStep.Done
+    return INTRO_DONE
   }
-  return IntroStep.Playing
+  return INTRO_PLAYING
 }
 
 /** Leave only the title's wall, so the end is the title's first frame whatever the seed did. */

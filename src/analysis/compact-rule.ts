@@ -68,7 +68,7 @@ import { isLoopKind } from "./escape"
 import { StringMap } from "../support/map"
 import { Node, NodeKind } from "../syntax/nodes"
 import { Options } from "../driver/options"
-import { CheckedProgram, FunctionSig, StructInfo, StructKind } from "../checker/program"
+import { CheckedProgram, FunctionSig, STRUCT_CLASS, StructInfo } from "../checker/program"
 import { StringBuilder } from "../support/strings"
 import { isLinkTo, narrowedSize } from "../checker/structs"
 import { TypeTable } from "../checker/types"
@@ -380,7 +380,7 @@ const buildGraph = (modules: LayoutModule[]): CallGraph => {
 }
 
 /** Whether `info` is a class a report line is about: a class, laid out whole. */
-const reportable = (info: StructInfo): boolean => info.kind === StructKind.Class && !info.poisoned
+const reportable = (info: StructInfo): boolean => info.kind === STRUCT_CLASS && !info.poisoned
 
 /**
  * Every generic class instantiation any of `modules` holds, once each by its

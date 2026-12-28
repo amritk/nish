@@ -35,15 +35,12 @@ import { StringBuilder, addJsonQuoted } from "../support/strings"
 import { TypeTable } from "../checker/types"
 import { buildersJson } from "../features/builder/report" // WP56
 
-/** The innermost scope around a node that releases what the node allocates. */
-enum ScopeKind {
-  /** No scope of the walk encloses the node: the function's own placement decides. */
-  None = 0,
-  /** The node is inside the body of a loop whose every pass is released (`LoopScope.scoped`). */
-  Pass = 1,
-  /** The node follows a `using a = arena()` in its block, which releases it when the block ends. */
-  Block = 2,
-}
+/** No scope of the walk encloses the node: the function's own placement decides. */
+const SCOPE_NONE: i32 = 0
+/** The node is inside the body of a loop whose every pass is released (`LoopScope.scoped`). */
+const SCOPE_PASS: i32 = 1
+/** The node follows a `using a = arena()` in its block, which releases it when the block ends. */
+const SCOPE_BLOCK: i32 = 2
 
 /** One allocation site, in the order the walk meets it, which is source order. */
 class ArenaSite {
@@ -259,11 +256,11 @@ const framePlacement = (walk: ArenaWalk, flow: i32, escapes: boolean): string =>
 }
 
 /** The placement of a site at `node` whose memory is not a stack slot. */
-const placementAt = (walk: ArenaWalk, scope: ScopeKind, flow: i32, escapes: boolean): string => {
-  if (scope === ScopeKind.Pass) {
+const placementAt = (walk: ArenaWalk, scope: i32, flow: i32, escapes: boolean): string => {
+  if (scope === SCOPE_PASS) {
     return "pass"
   }
-  if (scope === ScopeKind.Block) {
+  if (scope === SCOPE_BLOCK) {
     return "block"
   }
   return framePlacement(walk, flow, escapes)
@@ -319,7 +316,7 @@ const builtinName = (program: CheckedProgram, node: Node): string => {
  * memory piles up until the placement's release; a stack slot is reused every
  * pass, so it never does.
  */
-const visitSite = (walk: ArenaWalk, node: Node, scope: ScopeKind, around: Around): void => {
+const visitSite = (walk: ArenaWalk, node: Node, scope: i32, around: Around): void => {
   if (node.id >= walk.f.stackSites.length || node.id >= walk.arenaFlow.length) {
     return
   }
@@ -397,13 +394,7 @@ const isGarbage = (placement: string): boolean =>
  * body takes; a `for` initialiser and a `for...of` iterable run once, before
  * it. A lifted arrow is a function of its own and is listed as one.
  */
-const walkNode = (
-  walk: ArenaWalk,
-  program: CheckedProgram,
-  node: Node,
-  scope: ScopeKind,
-  around: Around
-): void => {
+const walkNode = (walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i32, around: Around): void => {
   if (node.kind === NodeKind.Arrow) {
     return
   }
@@ -417,7 +408,7 @@ const walkNode = (
   while (i < node.children.length) {
     const child = node.children[i]
     if (node.kind === NodeKind.Block && isArenaUsing(program, child)) {
-      inner = ScopeKind.Block
+      inner = SCOPE_BLOCK
       innerAround = new Around(around.pass, child, null, null, [])
     }
     // A `for` initialiser and a `for...of` iterable run once, before the first pass.
@@ -431,7 +422,7 @@ const walkNode = (
         node.kind === NodeKind.Block ? innerAround : around
       )
     } else if (loop !== null && child === loop.body && loop.scoped) {
-      walkNode(walk, program, child, ScopeKind.Pass, new Around(loop, around.block, null, null, []))
+      walkNode(walk, program, child, SCOPE_PASS, new Around(loop, around.block, null, null, []))
     } else {
       // The body of a loop whose pass nothing releases, or the head of any
       // loop: an enclosing scope still releases it, but only once this loop
@@ -724,7 +715,7 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable, table: TypeT
         program.enterInstance(instance)
       }
       const walk = new ArenaWalk(unit, facts, sig, f, null, drops)
-      walkNode(walk, program, body, ScopeKind.None, outsideLoops())
+      walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
       const builders = buildersJson(program, table, facts, f, sig.decl, body)
       if (instance !== null) {
         program.leaveInstance()
@@ -1474,7 +1465,7 @@ export const unboundedPassFindings = (
       program.enterInstance(instance)
     }
     const walk = new ArenaWalk(unit, facts, sig, f, table, drops)
-    walkNode(walk, program, body, ScopeKind.None, outsideLoops())
+    walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
     if (instance !== null) {
       program.leaveInstance()
     }

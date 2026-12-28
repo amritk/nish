@@ -22,11 +22,11 @@ import { isCReservedSymbol } from "../../capabilities/c-symbols"
 import { builtinTypeName } from "../../checker/annotations"
 import { StringMap, StringSet } from "../../support/map"
 import { StringBuilder, splitByte } from "../../support/strings"
-import { AstNext, AstStream } from "./ast-stream"
+import { AST_ITEM, AstStream } from "./ast-stream"
 import {
+  WordKind,
   CImportArgs,
   Importer,
-  WordKind,
   clangText,
   isClassReserved,
   isIdent,
@@ -36,9 +36,15 @@ import {
 } from "./c-import"
 import { closingParen } from "./companion"
 import {
-  CppKind,
-  CppReference,
+  CPP_CHAR,
+  CPP_CLASS,
+  CPP_REFUSED,
+  CPP_SCALAR,
+  CPP_VOID,
   CppType,
+  REF_LVALUE,
+  REF_NONE,
+  REF_RVALUE,
   cppPrefix,
   crossing,
   errorSymbol,
@@ -59,13 +65,10 @@ import { CHAR_SIGN_LINE, charSignOf } from "./model"
 /** How far an alias may lead to another: past any header, and short of the stack. */
 const MAX_ALIASES: i32 = 64
 
-/** What a name stands for. */
-enum CppNameKind {
-  Alias = 0,
-  Class = 1,
-  Enum = 2,
-  Unknown = 3,
-}
+const NAME_ALIAS: i32 = 0
+const NAME_CLASS: i32 = 1
+const NAME_ENUM: i32 = 2
+const NAME_UNKNOWN: i32 = 3
 
 /** `lookup`'s answers besides an index: no such name in this scope, and a name that cannot be told. */
 const NOT_HERE: i32 = -1
@@ -82,11 +85,11 @@ class CppName {
   /** The type an alias stands for, as its declaration spells it, and the scope that was read in. */
   spelling: string = ""
   scope: string = ""
-  kind: CppNameKind
+  kind: i32
   /** The class or the enum it names, for those kinds. */
   index: i32 = -1
 
-  constructor(kind: CppNameKind, qualified: string) {
+  constructor(kind: i32, qualified: string) {
     this.kind = kind
     this.qualified = qualified
   }
@@ -334,7 +337,7 @@ const signatureKey = (f: CppFunc, signature: CppSignature, scope: string): strin
   for (let i = 0; i < signature.params.length && i < f.paramTypes.length; i++) {
     const type = signature.params[i]
     out.add(i === 0 ? "(" : ", ")
-    out.add(type.kind === CppKind.Refused ? f.paramTypes[i] : spellCpp(type, true))
+    out.add(type.kind === CPP_REFUSED ? f.paramTypes[i] : spellCpp(type, true))
   }
   if (signature.isMoved) {
     out.add(" &&")
@@ -475,7 +478,7 @@ export class CppImporter {
     c.bindFile(c.headerAbs)
     let bound: i64 = 0
     let answer = ast.next()
-    while (answer === AstNext.Item) {
+    while (answer === AST_ITEM) {
       const node = c.parseItem(ast, c.headerAbs)
       if (node < 0) {
         break
@@ -650,7 +653,7 @@ export class CppImporter {
       if (tag.length > 0 && owned < 0) {
         this.note(qualified, "a class with no name but its `typedef`")
       }
-      const alias = new CppName(CppNameKind.Alias, qualified)
+      const alias = new CppName(NAME_ALIAS, qualified)
       alias.spelling = c.qualType(node)
       alias.scope = scope
       this.typeIds.set(c.text(node, "id"), this.addName(alias))
@@ -677,10 +680,7 @@ export class CppImporter {
     if (isTypeDecl(c, target)) {
       const at = this.typeIds.get(c.text(target, "id"), -1)
       const known = at >= 0 && at < this.types.length
-      const name = new CppName(
-        known ? CppNameKind.Alias : CppNameKind.Unknown,
-        scoped(scope, c.text(target, "name"))
-      )
+      const name = new CppName(known ? NAME_ALIAS : NAME_UNKNOWN, scoped(scope, c.text(target, "name")))
       if (at >= 0 && at < this.types.length) {
         name.spelling = `::${this.types[at].qualified}`
       }
@@ -721,7 +721,7 @@ export class CppImporter {
       this.types[seen].index = index
       return
     }
-    const entry = new CppName(CppNameKind.Enum, qualified)
+    const entry = new CppName(NAME_ENUM, qualified)
     entry.index = index
     if (name.length > 0) {
       this.typeIds.set(c.text(node, "id"), this.addName(entry))
@@ -739,8 +739,8 @@ export class CppImporter {
       return
     }
     let at = this.declaredBefore(node, scoped(scope, name))
-    if (at < 0 || at >= this.types.length || this.types[at].kind !== CppNameKind.Class) {
-      const entry = new CppName(CppNameKind.Class, scoped(scope, name))
+    if (at < 0 || at >= this.types.length || this.types[at].kind !== NAME_CLASS) {
+      const entry = new CppName(NAME_CLASS, scoped(scope, name))
       entry.index = this.classes.length
       this.classes.push(new CppClass(entry.qualified))
       at = this.addName(entry)
@@ -782,7 +782,7 @@ export class CppImporter {
       const base = c.doc.at(bases, i)
       const spelling = c.qualType(base)
       const type = this.parse(spelling, scopeOf(owner.qualified), this.types.length, 0)
-      const at = type.kind === CppKind.Class ? this.classAt(type.name) : -1
+      const at = type.kind === CPP_CLASS ? this.classAt(type.name) : -1
       if (c.flag(base, "isVirtual")) {
         owner.why = "a class with virtual inheritance"
       }
@@ -913,7 +913,7 @@ export class CppImporter {
     const base = this.lookup(scopeOf(name), owner.qualified, this.types.length)
     const last = lastName(name)
     const from =
-      base >= 0 && base < this.types.length && this.types[base].kind === CppNameKind.Class
+      base >= 0 && base < this.types.length && this.types[base].kind === NAME_CLASS
         ? this.types[base].index
         : -1
     let bound = 0
@@ -1035,9 +1035,7 @@ export class CppImporter {
   /** The index in `classes` of the class named `qualified`, or -1. */
   classAt(qualified: string): i32 {
     const at = this.typeNames.get(qualified, -1)
-    return at >= 0 && at < this.types.length && this.types[at].kind === CppNameKind.Class
-      ? this.types[at].index
-      : -1
+    return at >= 0 && at < this.types.length && this.types[at].kind === NAME_CLASS ? this.types[at].index : -1
   }
 
   /** `qualified` without the inline namespaces it names, as `typeNames` has it. */
@@ -1148,10 +1146,10 @@ export class CppImporter {
       }
     }
     const type = this.parseWords(words, scope, before, aliases)
-    if (type.kind === CppKind.Refused) {
+    if (type.kind === CPP_REFUSED) {
       return type
     }
-    if (isConst && type.reference === CppReference.None) {
+    if (isConst && type.reference === REF_NONE) {
       if (type.pointers.length > 0) {
         type.pointers[type.pointers.length - 1] = true
       } else {
@@ -1171,28 +1169,23 @@ export class CppImporter {
     if (words.length > 1 || isBuiltinWord(name)) {
       type.spelled = words.join(" ")
       if (type.spelled === "void") {
-        type.kind = CppKind.Void
+        type.kind = CPP_VOID
         return type
       }
       const scalar = this.c.valueType(this.c.resolve(type.spelled))
       if (scalar.startsWith("!")) {
         return refusedCpp(isIdent(name) ? `the type \`${type.spelled}\`` : "a type c-import cannot read")
       }
-      type.kind = type.spelled === "char" ? CppKind.Char : CppKind.Scalar
+      type.kind = type.spelled === "char" ? CPP_CHAR : CPP_SCALAR
       type.scalar = scalar
       return type
     }
     const at = this.lookup(name, scope, before)
-    if (
-      at < 0 ||
-      at >= this.types.length ||
-      this.types[at].kind === CppNameKind.Unknown ||
-      aliases > MAX_ALIASES
-    ) {
+    if (at < 0 || at >= this.types.length || this.types[at].kind === NAME_UNKNOWN || aliases > MAX_ALIASES) {
       return refusedCpp(isIdent(lastName(name)) ? `the type \`${name}\`` : "a type c-import cannot read")
     }
     const entry = this.types[at]
-    if (entry.kind === CppNameKind.Alias) {
+    if (entry.kind === NAME_ALIAS) {
       return this.parse(
         entry.spelling,
         entry.scope,
@@ -1201,8 +1194,8 @@ export class CppImporter {
       )
     }
     type.spelled = `::${entry.qualified}`
-    if (entry.kind === CppNameKind.Class) {
-      type.kind = CppKind.Class
+    if (entry.kind === NAME_CLASS) {
+      type.kind = CPP_CLASS
       type.name = entry.qualified
       return type
     }
@@ -1213,7 +1206,7 @@ export class CppImporter {
     if (scalar.startsWith("!")) {
       return refusedCpp(`the enum \`${entry.qualified}\``)
     }
-    type.kind = CppKind.Scalar
+    type.kind = CPP_SCALAR
     type.scalar = scalar
     return type
   }
@@ -1231,8 +1224,7 @@ export class CppImporter {
       } else if (c === 38) {
         const isRvalue = at + 1 < tail.length && tail.charCodeAt(at + 1) === 38
         // `T & &&` is `T &`: a reference to an alias of a reference.
-        type.reference =
-          isRvalue && type.reference !== CppReference.Lvalue ? CppReference.Rvalue : CppReference.Lvalue
+        type.reference = isRvalue && type.reference !== REF_LVALUE ? REF_RVALUE : REF_LVALUE
         at += isRvalue ? 2 : 1
       } else {
         let end = at
@@ -1308,61 +1300,58 @@ export class CppImporter {
 
   /** Why an argument of type `type` cannot be passed, or empty. */
   paramWhy(type: CppType): string {
-    if (type.kind === CppKind.Refused) {
+    if (type.kind === CPP_REFUSED) {
       return type.why
     }
     const depth = type.pointers.length
-    if (type.kind === CppKind.Class) {
+    if (type.kind === CPP_CLASS) {
       if (!this.hasHandle(type.name)) {
         return `the class \`${type.name}\`, which is not bound`
       }
-      if (depth === 0 && type.reference === CppReference.None) {
+      if (depth === 0 && type.reference === REF_NONE) {
         return "a class passed by value"
       }
-      if (depth === 0 && type.reference === CppReference.Rvalue) {
+      if (depth === 0 && type.reference === REF_RVALUE) {
         return "a reference that moves out of its argument"
       }
-      if (depth === 1 && type.reference === CppReference.None) {
+      if (depth === 1 && type.reference === REF_NONE) {
         return type.isConst ? "" : "a pointer the function may keep or free"
       }
       return depth === 0 ? "" : "a pointer to a pointer"
     }
     // A `T &` that is not const is written to, and Nish passes a value.
-    const isWritten = type.reference === CppReference.Lvalue && !(depth > 0 ? isTopConst(type) : type.isConst)
+    const isWritten = type.reference === REF_LVALUE && !(depth > 0 ? isTopConst(type) : type.isConst)
     if (isWritten) {
       return "a reference the function may write through"
     }
     if (depth > 0) {
-      return type.kind === CppKind.Char && type.isConst && depth === 1 ? "" : "a raw pointer"
+      return type.kind === CPP_CHAR && type.isConst && depth === 1 ? "" : "a raw pointer"
     }
-    return type.kind === CppKind.Void || crossing(type.scalar).length === 0
-      ? "a type with no Nish scalar"
-      : ""
+    return type.kind === CPP_VOID || crossing(type.scalar).length === 0 ? "a type with no Nish scalar" : ""
   }
 
   /** Why the result of `f`, of type `type`, cannot be given back, or empty. `self` is the class it is called on. */
   resultWhy(f: CppFunc, type: CppType, self: i32): string {
-    if (type.kind === CppKind.Refused) {
+    if (type.kind === CPP_REFUSED) {
       return type.why
     }
     if (this.givesItself(f, type, self)) {
       return ""
     }
     const depth = type.pointers.length
-    if (type.kind === CppKind.Class) {
-      return depth === 0 && type.reference === CppReference.None
+    if (type.kind === CPP_CLASS) {
+      return depth === 0 && type.reference === REF_NONE
         ? "a class returned by value"
         : "a class, and nothing says who frees it"
     }
     if (depth > 0) {
-      const isText =
-        type.kind === CppKind.Char && type.isConst && depth === 1 && type.reference === CppReference.None
+      const isText = type.kind === CPP_CHAR && type.isConst && depth === 1 && type.reference === REF_NONE
       return isText ? "" : "a raw pointer"
     }
-    if (type.reference !== CppReference.None && !type.isConst) {
+    if (type.reference !== REF_NONE && !type.isConst) {
       return "a reference the caller may write through"
     }
-    return type.kind === CppKind.Void || crossing(type.scalar).length > 0 ? "" : "a type with no Nish scalar"
+    return type.kind === CPP_VOID || crossing(type.scalar).length > 0 ? "" : "a type with no Nish scalar"
   }
 
   /**
@@ -1375,9 +1364,9 @@ export class CppImporter {
     return (
       self >= 0 &&
       self < this.classes.length &&
-      type.kind === CppKind.Class &&
+      type.kind === CPP_CLASS &&
       type.pointers.length === 0 &&
-      type.reference === CppReference.Lvalue &&
+      type.reference === REF_LVALUE &&
       !type.isConst &&
       !this.signatureOf(f).isConst &&
       (type.name === this.classes[self].qualified || type.name === f.scope)
@@ -1571,7 +1560,7 @@ export class CppImporter {
     for (const f of this.operators) {
       const signature = this.signatureOf(f)
       const params = signature.params
-      const isHeld = params.length > 0 && params[0].kind === CppKind.Class && this.hasHandle(params[0].name)
+      const isHeld = params.length > 0 && params[0].kind === CPP_CLASS && this.hasHandle(params[0].name)
       if (isHeld && this.compares(f, this.classAt(params[0].name))) {
         continue
       }
@@ -1606,10 +1595,10 @@ export class CppImporter {
     const params = this.signatureOf(f).params
     return (
       params.length === 2 &&
-      params[0].kind === CppKind.Class &&
+      params[0].kind === CPP_CLASS &&
       this.classAt(params[0].name) === index &&
       params[0].pointers.length === 0 &&
-      params[0].reference === CppReference.Lvalue
+      params[0].reference === REF_LVALUE
     )
   }
 
@@ -1780,7 +1769,7 @@ export class CppImporter {
     const isMethod = call.self >= 0
     const isMaker = call.makes >= 0
     const isChained = !isMaker && this.givesItself(f, result, call.self)
-    const isEmpty = isMaker || isChained || (result.kind === CppKind.Void && result.pointers.length === 0)
+    const isEmpty = isMaker || isChained || (result.kind === CPP_VOID && result.pointers.length === 0)
     const isText = !isEmpty && result.pointers.length > 0
     const taken = new StringSet()
     taken.add("Ok")
@@ -1820,7 +1809,7 @@ export class CppImporter {
       let nishType = type.scalar
       let rawType = type.scalar
       let given = name
-      if (type.kind === CppKind.Class) {
+      if (type.kind === CPP_CLASS) {
         const at = this.classAt(type.name)
         nishType = at >= 0 && at < classNames.length ? classNames[at] : ""
         isLent = true
@@ -1844,25 +1833,21 @@ export class CppImporter {
         // The argument is a name C++ may write through, which an overload that
         // takes a `const char *&` would be chosen for.
         shimArgs.push(
-          type.reference === CppReference.None
-            ? argument
-            : `static_cast<${spellCpp(type, true)}>(${argument})`
+          type.reference === REF_NONE ? argument : `static_cast<${spellCpp(type, true)}>(${argument})`
         )
       } else {
-        this.plainChar = this.plainChar || type.kind === CppKind.Char
+        this.plainChar = this.plainChar || type.kind === CPP_CHAR
         shimParams.push(`${crossing(type.scalar)} ${argument}`)
         const cast = `static_cast<${type.spelled}>(${argument})`
         // A cast to the type alone is a temporary, which an overload that takes
         // a `T &&` is chosen for before the one that takes a `const T &`.
-        shimArgs.push(
-          type.reference === CppReference.Lvalue ? `static_cast<${spellCpp(type, true)}>(${cast})` : cast
-        )
+        shimArgs.push(type.reference === REF_LVALUE ? `static_cast<${spellCpp(type, true)}>(${cast})` : cast)
       }
       nishParams.push(`${name}: ${nishType}`)
       rawParams.push(`${name}: ${rawType}`)
       passed.push(given)
     }
-    this.plainChar = this.plainChar || (!isEmpty && !isText && result.kind === CppKind.Char)
+    this.plainChar = this.plainChar || (!isEmpty && !isText && result.kind === CPP_CHAR)
 
     const expression = `${call.open}${shimArgs.join(", ")}${call.close}`
     // How the result crosses the C ABI: no result, text or a scalar.

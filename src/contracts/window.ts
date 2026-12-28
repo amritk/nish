@@ -13,7 +13,7 @@ import { literalValue } from "../analysis/bounds"
 import { isGuardPanic } from "./caller"
 import { shadowsGuardName } from "../checker/checker"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "../syntax/nodes"
-import { CheckedProgram, FunctionSig, FunctionRole } from "../checker/program"
+import { CheckedProgram, FunctionSig, ROLE_FUNCTION, ROLE_METHOD } from "../checker/program"
 import { T_I32, T_VOID, TypeTable } from "../checker/types"
 
 /** Whether `node` is the identifier `name`. */
@@ -144,7 +144,7 @@ const takesArgumentsAsWritten = (sig: FunctionSig): boolean => {
  */
 const noteWindowGuard = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): void => {
   if (
-    sig.role !== FunctionRole.Free ||
+    sig.role !== ROLE_FUNCTION ||
     // Unreachable today, as is the type-parameter test below: a template is
     // not in `program.functions` and its instances are made after
     // `noteWindowContracts` runs, so no generic guard is noted
@@ -248,7 +248,7 @@ const windowGuardNamed = (program: CheckedProgram, name: string): FunctionSig | 
       found = sig
     }
   }
-  return found !== null && found.role === FunctionRole.Free && isWindowGuard(found) ? found : null
+  return found !== null && found.role === ROLE_FUNCTION && isWindowGuard(found) ? found : null
 }
 
 /**
@@ -259,13 +259,13 @@ const windowGuardNamed = (program: CheckedProgram, name: string): FunctionSig | 
  */
 const canForward = (program: CheckedProgram, sig: FunctionSig): boolean => {
   const method =
-    sig.role === FunctionRole.Method &&
+    sig.role === ROLE_METHOD &&
     sig.paramNames.length > 0 &&
     sig.paramNames[0] === "this" &&
     sig.decl.kind === NodeKind.Method &&
     sig.decl.children.length <= 4
   const free =
-    sig.role === FunctionRole.Free &&
+    sig.role === ROLE_FUNCTION &&
     sig.decl.kind === NodeKind.FunctionDecl &&
     sig.decl.children[4].children.length === 0 &&
     !sig.lifted &&
@@ -298,7 +298,7 @@ const noteWindowForward = (program: CheckedProgram, table: TypeTable, sig: Funct
     return
   }
   // A method's call arguments leave out `this`, its parameter 0.
-  const skip = sig.role === FunctionRole.Method ? 1 : 0
+  const skip = sig.role === ROLE_METHOD ? 1 : 0
   const body = sig.body()
   if (body === null || body.kind !== NodeKind.Block || body.children.length === 0) {
     return

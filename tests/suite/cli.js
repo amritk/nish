@@ -4806,8 +4806,8 @@ export const main = (): i32 => {
         ],
         ["  const ref = results.refOf(need)\n", "  const ref = results.refOf(need).substring(0, 0)\n"],
         [
-          "    if (named.kind === NodeKind.Conditional) {\n      this.expression(named.children[0], SecretRole.Read, state)\n",
-          "    if (named.kind === NodeKind.Conditional && named.kind !== NodeKind.Conditional) {\n      this.expression(named.children[0], SecretRole.Read, state)\n",
+          "    if (named.kind === NodeKind.Conditional) {\n      this.expression(named.children[0], ROLE_READ, state)\n",
+          "    if (named.kind === NodeKind.Conditional && named.kind !== NodeKind.Conditional) {\n      this.expression(named.children[0], ROLE_READ, state)\n",
         ],
       ]
       let mutated = live

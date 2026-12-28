@@ -7,7 +7,7 @@
 //
 // The bytes come from clang, but the header they describe may be hostile, so
 // nothing here trusts them: a file that ends inside a value or whose root holds
-// no `inner` array is `AstNext.Bad`, and both the file and each declaration have a
+// no `inner` array is `AST_BAD`, and both the file and each declaration have a
 // limit. Whether one declaration is JSON is `cjson.ts`'s to say.
 
 import { isJsonBlank } from "./cjson"
@@ -15,17 +15,14 @@ import { isJsonBlank } from "./cjson"
 /** How many bytes one read of the dump asks for. */
 const AST_CHUNK: i32 = 65536
 
-/** What `AstStream.next` answers. */
-export enum AstNext {
-  /** There is another declaration, in `element`. */
-  Item = 0,
-  /** The dump ended where it should. */
-  End = 1,
-  /** The dump is not one JSON object with one `inner` array. */
-  Bad = 2,
-  /** One declaration is past the limit given to `open`. */
-  Big = 3,
-}
+/** `AstStream.next`: there is another declaration, in `element`. */
+export const AST_ITEM: i32 = 0
+/** `AstStream.next`: the dump ended where it should. */
+const AST_END: i32 = 1
+/** `AstStream.next`: the dump is not one JSON object with one `inner` array. */
+export const AST_BAD: i32 = 2
+/** `AstStream.next`: one declaration is past the limit given to `open`. */
+export const AST_BIG: i32 = 3
 
 /** The top-level declarations of one dump file, in order. */
 export class AstStream {
@@ -126,31 +123,31 @@ export class AstStream {
     return false
   }
 
-  /** Moves to the next declaration: an `AstNext`. */
-  next(): AstNext {
+  /** Moves to the next declaration: one of the `AST_` answers. */
+  next(): i32 {
     const first = !this.entered
     if (first) {
       this.entered = true
       if (!this.enter()) {
-        return AstNext.Bad
+        return AST_BAD
       }
     }
     let c = this.solid()
     if (c === 93) {
       // The array is the root's last member, and the root is the whole file.
-      return this.solid() === 125 && this.solid() === -1 ? AstNext.End : AstNext.Bad
+      return this.solid() === 125 && this.solid() === -1 ? AST_END : AST_BAD
     }
     if (!first) {
       if (c !== 44) {
-        return AstNext.Bad
+        return AST_BAD
       }
       c = this.solid()
     }
-    return c === 123 ? this.fill() : AstNext.Bad
+    return c === 123 ? this.fill() : AST_BAD
   }
 
   /** Copies one object, whose `{` was just read, into `element`. */
-  fill(): AstNext {
+  fill(): i32 {
     this.size = 0
     this.put(123)
     let depth = 1
@@ -159,10 +156,10 @@ export class AstStream {
     while (depth > 0) {
       const c = this.byte()
       if (c < 0) {
-        return AstNext.Bad
+        return AST_BAD
       }
       if (toI64(this.size) >= this.limit) {
-        return AstNext.Big
+        return AST_BIG
       }
       this.put(c)
       if (escaped) {
@@ -181,7 +178,7 @@ export class AstStream {
         depth--
       }
     }
-    return AstNext.Item
+    return AST_ITEM
   }
 
   put(c: i32): void {

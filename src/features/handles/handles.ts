@@ -32,8 +32,9 @@ import {
   FieldInfo,
   FunctionSig,
   OwnedField,
+  ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
   StructInfo,
-  FunctionRole,
 } from "../../checker/program"
 import { DISPOSE_METHOD } from "../parallel/parallel"
 import { Local, sourceLocal } from "../../checker/symbols"
@@ -354,7 +355,7 @@ const disposeSteps = (body: Node): DisposeStep[] | null => {
 /** The module function called `name`, or `null`. */
 const functionNamed = (program: CheckedProgram, name: string): FunctionSig | null => {
   for (const sig of program.functions) {
-    if (sig.role === FunctionRole.Free && sig.instance === null && sig.sourceName === name) {
+    if (sig.role === ROLE_FUNCTION && sig.instance === null && sig.sourceName === name) {
       return sig
     }
   }
@@ -1237,7 +1238,7 @@ const namedAdmitted = (walk: HandleWalk, node: Node, type: i32, depth: i32): boo
     return false
   }
   const at = indexIn(parent, arg)
-  const index = at + (sig.role === FunctionRole.Free ? 0 : 1)
+  const index = at + (sig.role === ROLE_FUNCTION ? 0 : 1)
   return at >= 0 && index < sig.paramTypes.length && sig.paramTypes[index] === type
 }
 
@@ -1482,7 +1483,7 @@ export const handleFindings = (program: CheckedProgram, table: TypeTable): Handl
     const walk = new HandleWalk(program, table, closes, closeOwners, found)
     const owner = sig.owner
     walk.cls = owner !== null && owner.handle ? owner : null
-    walk.ctor = sig.role === FunctionRole.Constructor
+    walk.ctor = sig.role === ROLE_CONSTRUCTOR
     walk.member = owner !== null
     walk.ctorBody = walk.ctor ? body : null
     walkValues(walk, body, 0)

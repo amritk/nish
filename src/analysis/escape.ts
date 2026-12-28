@@ -39,8 +39,11 @@ import {
   ParamUse,
   pushedOnto,
   takesArray,
+  USE_ARGUMENT,
+  USE_NONE,
+  USE_READ,
+  USE_WRITE,
   yieldsInteriorPointer,
-  RefUse,
 } from "./attributes"
 import {
   answersMaybe,
@@ -74,9 +77,16 @@ import {
   isMapEntry,
   isSpawnEntry,
 } from "../features/parallel/parallel"
-import { CheckedProgram, elementStride, FunctionSig, StructInfo, FunctionRole } from "../checker/program"
+import {
+  CheckedProgram,
+  elementStride,
+  FunctionSig,
+  ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
+  StructInfo,
+} from "../checker/program"
 import { isFindCall } from "../checker/arrays"
-import { Local, Storage } from "../checker/symbols"
+import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
 import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
@@ -499,7 +509,7 @@ class EscapeAnalysis {
     let i = 0
     while (i < this.refLocals.length) {
       const v = this.refLocals[i]
-      if (v.storage === Storage.Param && v.name === name) {
+      if (v.storage === STORAGE_PARAM && v.name === name) {
         return v
       }
       i = i + 1
@@ -575,8 +585,8 @@ class EscapeAnalysis {
       // walked like a local's: the same alias chain decides alloca or arena.
       if (
         local !== null &&
-        (local.storage === Storage.Local ||
-          (local.storage === Storage.Param &&
+        (local.storage === STORAGE_LOCAL ||
+          (local.storage === STORAGE_PARAM &&
             this.table.passesResultByValue(local.type, this.sig.resultAbi(this.table))))
       ) {
         this.addRef(local, node)
@@ -1000,7 +1010,7 @@ class EscapeAnalysis {
         return null
       }
       const target = this.unit.program.nodeLocals[parent.children[0].id]
-      if (target === null || target.storage !== Storage.Local) {
+      if (target === null || target.storage !== STORAGE_LOCAL) {
         return null
       }
       return target
@@ -1009,15 +1019,14 @@ class EscapeAnalysis {
 
   useOutcome(expr: Node, visiting: Local[]): Outcome {
     const found = classifyUse(this.unit, this.table, expr)
-    const handsOn =
-      found.kind === RefUse.Argument || found.kind === RefUse.Read || found.kind === RefUse.Write
+    const handsOn = found.kind === USE_ARGUMENT || found.kind === USE_READ || found.kind === USE_WRITE
     if (this.listing && handsOn && this.handsOutElements(expr) && !this.passesToFreeElements(found)) {
       return new Outcome(FLOW_LEAKS, true, true)
     }
-    if (found.kind === RefUse.None || found.kind === RefUse.Read || found.kind === RefUse.Write) {
+    if (found.kind === USE_NONE || found.kind === USE_READ || found.kind === USE_WRITE) {
       return new Outcome(FLOW_LOCAL, true, false)
     }
-    if (found.kind === RefUse.Argument) {
+    if (found.kind === USE_ARGUMENT) {
       const kept = this.argumentOutcome(found.callee, found.index)
       return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
     }
@@ -1212,7 +1221,7 @@ class EscapeAnalysis {
     const v = pushedOnto(this.unit, this.table, expr)
     if (
       v === null ||
-      v.storage !== Storage.Local ||
+      v.storage !== STORAGE_LOCAL ||
       !isJoinedParts(this.unit, this.table, v, this.declarationOf(v), this.refsOf(v))
     ) {
       return false
@@ -1324,7 +1333,7 @@ class EscapeAnalysis {
       at >= this.sig.paramNames.length ||
       at >= this.sig.paramTypes.length ||
       v === null ||
-      v.storage !== Storage.Param ||
+      v.storage !== STORAGE_PARAM ||
       v.name !== this.sig.paramNames[at] ||
       this.table.stripNull(this.table.refOf(this.sig.paramTypes[at])) !== T_STRING
     ) {
@@ -1354,7 +1363,7 @@ class EscapeAnalysis {
       const args = call.children[1]
       if (
         callee === null ||
-        callee.role !== FunctionRole.Free ||
+        callee.role !== ROLE_FUNCTION ||
         g === null ||
         g.fillsParam < 0 ||
         g.fillsParam >= args.children.length
@@ -1364,7 +1373,7 @@ class EscapeAnalysis {
       }
       const arg = unwrapParens(args.children[g.fillsParam])
       const v: Local | null = arg.kind === NodeKind.Ident ? program.nodeLocals[arg.id] : null
-      if (v !== null && v.storage === Storage.Param && this.forwardsFill(v)) {
+      if (v !== null && v.storage === STORAGE_PARAM && this.forwardsFill(v)) {
         const at = this.sig.paramNames.indexOf(v.name)
         if (at >= 0 && (this.result.fillsParam < 0 || this.result.fillsParam === at)) {
           this.result.fillsParam = at
@@ -1425,7 +1434,7 @@ class EscapeAnalysis {
    */
   forwardsFill(v: Local): boolean {
     const body = this.sig.body()
-    if (this.sig.lifted || this.sig.role !== FunctionRole.Free || body === null) {
+    if (this.sig.lifted || this.sig.role !== ROLE_FUNCTION || body === null) {
       return false
     }
     const refs: Node[] = []
@@ -1484,7 +1493,7 @@ class EscapeAnalysis {
         // A compound store reads the element it replaces.
         return above.text === "="
       }
-      return classifyUse(this.unit, this.table, access).kind === RefUse.None
+      return classifyUse(this.unit, this.table, access).kind === USE_NONE
     }
     if (access.kind === NodeKind.Member && access.children[0] === ref) {
       const above = this.unit.parents.parentOf(access)
@@ -1545,7 +1554,7 @@ class EscapeAnalysis {
    */
   passesToFreeElements(found: ParamUse): boolean {
     const callee = found.callee
-    return found.kind === RefUse.Argument && callee !== null && this.elementsFreeAt(callee, found.index)
+    return found.kind === USE_ARGUMENT && callee !== null && this.elementsFreeAt(callee, found.index)
   }
 
   /** Whether `callee` proved it keeps no element of its parameter `index` (`elementsFree`). */
@@ -1939,7 +1948,7 @@ class EscapeAnalysis {
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
       let escapes = true
-      if (v !== null && v.storage === Storage.Local && this.ownsSite(v)) {
+      if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
         const visiting: Local[] = []
         const outcome = this.localOutcome(v, visiting)
         owned = outcome.flow === FLOW_LOCAL
@@ -1987,7 +1996,7 @@ class EscapeAnalysis {
       return false
     }
     const alias = this.unit.program.nodeLocals[init.id]
-    return alias !== null && alias.storage === Storage.Local && alias !== v && this.ownsSite(alias)
+    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
   }
 
   declarationOf(v: Local): Node | null {
@@ -2207,7 +2216,7 @@ const identRefs = (program: CheckedProgram, node: Node, local: Local, out: Node[
 const paramRefs = (program: CheckedProgram, node: Node, name: string, out: Node[]): void => {
   if (node.kind === NodeKind.Ident) {
     const local = program.nodeLocals[node.id]
-    if (local !== null && local.storage === Storage.Param && local.name === name) {
+    if (local !== null && local.storage === STORAGE_PARAM && local.name === name) {
       out.push(node)
     }
   }
@@ -2252,7 +2261,7 @@ export const analyzeEscapes = (
   // (`emitConstructorPrologue`), and the walk above sees only the body. One
   // that allocates is `this.f = []` written first: stored into the object the
   // caller holds, so it leaks and escapes.
-  const owner: StructInfo | null = sig.role === FunctionRole.Constructor ? sig.owner : null
+  const owner: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
   const initializer: Node | null = owner?.allocatingInitializer() ?? null
   if (initializer !== null) {
     analysis.result.allocLeaks = true
@@ -3352,7 +3361,7 @@ export const arenaLoopFindings = (unit: AnalysisUnit, facts: FactsTable): ArenaF
       body === null ||
       f.arenaScope ||
       f.managesArena ||
-      calleeWhere(facts, f, CalleeLook.Garbage) === null
+      calleeWhere(facts, f, CALLEE_GARBAGE) === null
     ) {
       continue
     }
@@ -3498,7 +3507,7 @@ const noScopeReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
     if (site !== null) {
       return `the allocation on line ${unit.program.source.lineOf(site.start)} is stored into memory, where this analysis stops following it`
     }
-    const leaky = calleeWhere(facts, f, CalleeLook.Escapes)
+    const leaky = calleeWhere(facts, f, CALLEE_ESCAPES)
     if (leaky !== null) {
       return `it calls \`${leaky.sourceName}\`, which stores an allocation into memory, where this analysis stops following it`
     }
@@ -3507,22 +3516,20 @@ const noScopeReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
 }
 
 /** What `calleeWhere` looks for. */
-enum CalleeLook {
-  Escapes = 0,
-  Garbage = 1,
-}
+const CALLEE_ESCAPES: i32 = 0
+const CALLEE_GARBAGE: i32 = 1
 
 /** A callee's allocations are garbage once its result is: it leaves memory behind and lets none of it escape. */
 const leavesGarbage = (g: FunctionFacts): boolean => g.netAllocates && g.contained
 
 /** The first callee that lets an allocation escape or leaves garbage, by `mode`. */
-const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: CalleeLook): FunctionFacts | null => {
+const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFacts | null => {
   let c = 0
   while (c < f.callees.size()) {
     const g = facts.get(f.callees.at(c))
     if (
       g !== null &&
-      ((mode === CalleeLook.Escapes && g.allocEscapes) || (mode === CalleeLook.Garbage && leavesGarbage(g)))
+      ((mode === CALLEE_ESCAPES && g.allocEscapes) || (mode === CALLEE_GARBAGE && leavesGarbage(g)))
     ) {
       return g
     }
@@ -3641,7 +3648,7 @@ const handedOn = (unit: AnalysisUnit | null, table: TypeTable, node: Node): bool
     parent = unit.parents.parentOf(value)
   }
   const found = classifyUse(unit, table, value).kind
-  if (found === RefUse.Argument || (value !== node && (found === RefUse.None || found === RefUse.Read))) {
+  if (found === USE_ARGUMENT || (value !== node && (found === USE_NONE || found === USE_READ))) {
     return true
   }
   const call: Node | null = parent === null ? null : unit.parents.parentOf(parent)
@@ -3823,7 +3830,7 @@ const keptOwnAllocation = (
   body: Node
 ): Node | null => {
   if (
-    sig.role === FunctionRole.Constructor ||
+    sig.role === ROLE_CONSTRUCTOR ||
     f.arenaScope ||
     !f.leaksItself ||
     f.managesArena ||
@@ -3947,7 +3954,7 @@ const explainFunction = (
   // scope of its own still keeps nothing when every allocation it leaves is
   // inside a scoped pass or a `using a = arena()` block. A constructor
   // answers the object it builds.
-  if (f.returnsScalar && sig.role !== FunctionRole.Constructor && (f.arenaScope || f.netAllocates)) {
+  if (f.returnsScalar && sig.role !== ROLE_CONSTRUCTOR && (f.arenaScope || f.netAllocates)) {
     out.functions = out.functions + 1
     const kept: Node | null = f.arenaScope ? null : keptAllocation(unit, table, facts, f, body)
     if (kept !== null) {

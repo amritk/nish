@@ -41,14 +41,14 @@ import {
   FunctionSig,
   Instantiation,
   ParallelCall,
+  ROLE_CONSTRUCTOR,
   SecretNeed,
+  STRUCT_CLASS,
   StructInfo,
   StructTemplateInfo,
+  SWITCH_COVERED,
   TemplateInfo,
   capturedReads,
-  StructKind,
-  SwitchCover,
-  FunctionRole,
 } from "../../checker/program"
 import { capturesOf } from "../parallel/parallel"
 import { RuntimeTable } from "../../codegen/runtime"
@@ -56,7 +56,7 @@ import { isResultConstructorCall, resultMethodName } from "../../codegen/result"
 import { isRandomFill, methodReceiver } from "../../codegen/util"
 import { isSecretModule } from "../../checker/std-modules"
 import { StringBuilder } from "../../support/strings"
-import { Local, Scope, sourceLocal, Storage } from "../../checker/symbols"
+import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "../../checker/symbols"
 import { isInteger, T_CPTR, T_ERROR, T_VOID, TypeTable } from "../../checker/types"
 
 /** The class `nish:secret` declares. */
@@ -209,7 +209,7 @@ export const admitsSecretField = (
 ): boolean =>
   readonly &&
   ctx.table.secretInner(type) >= 0 &&
-  owner.kind === StructKind.Class &&
+  owner.kind === STRUCT_CLASS &&
   owner.instance === null &&
   !isSecretSource(ctx.program)
 
@@ -473,23 +473,21 @@ const unmovableMessage = (): string =>
   "not a parameter, a field or an element, whose owner would keep the plain bytes"
 
 /** A role an expression is walked in: what its value is being used for. */
-enum SecretRole {
-  Read = 0,
-  /** An argument of a call: the callee borrows it. */
-  Borrow = 1,
-  /** The argument of `wipe`. */
-  Wipe = 2,
-  /** The value of a `return`, or a concise body. */
-  Return = 3,
-  /** A declaration's initialiser, or the right of an assignment to a local. */
-  Init = 4,
-  /** An operand of `=== null` / `!== null`. */
-  NullTest = 5,
-  /** An arm of a ternary in a place a new secret may stand: a call may be one, a name may not. */
-  Arm = 6,
-  /** The `secret(v)` a constructor stores in a holder's `Secret` field, which owns it from there. */
-  FieldInit = 7,
-}
+const ROLE_READ: i32 = 0
+/** An argument of a call: the callee borrows it. */
+const ROLE_BORROW: i32 = 1
+/** The argument of `wipe`. */
+const ROLE_WIPE: i32 = 2
+/** The value of a `return`, or a concise body. */
+const ROLE_RETURN: i32 = 3
+/** A declaration's initialiser, or the right of an assignment to a local. */
+const ROLE_INIT: i32 = 4
+/** An operand of `=== null` / `!== null`. */
+const ROLE_NULL_TEST: i32 = 5
+/** An arm of a ternary in a place a new secret may stand: a call may be one, a name may not. */
+const ROLE_ARM: i32 = 6
+/** The `secret(v)` a constructor stores in a holder's `Secret` field, which owns it from there. */
+const ROLE_FIELD_INIT: i32 = 7
 
 /** What one path knows: per tracked variable, may it hold an unhandled secret, may it be wiped, moved. */
 class FlowState {
@@ -806,7 +804,7 @@ class SecretFlow {
         if (stmt.children[0].kind === NodeKind.Binary && stmt.children[0].text === "=") {
           this.assignment(stmt.children[0], state, true)
         } else {
-          this.expression(stmt.children[0], SecretRole.Read, state)
+          this.expression(stmt.children[0], ROLE_READ, state)
         }
         if (terminatesControlFlow(this.ctx, stmt.children[0])) {
           state.reachable = false // the process ends, and the key with it
@@ -816,7 +814,7 @@ class SecretFlow {
         this.returnValue(stmt, stmt.children[0], state)
         return
       case NodeKind.Throw:
-        this.expression(stmt.children[0], SecretRole.Read, state)
+        this.expression(stmt.children[0], ROLE_READ, state)
         state.reachable = false
         return
       case NodeKind.If:
@@ -832,7 +830,7 @@ class SecretFlow {
         this.forStatement(stmt, state, block)
         return
       case NodeKind.ForOf:
-        this.expression(stmt.children[1], SecretRole.Read, state)
+        this.expression(stmt.children[1], ROLE_READ, state)
         this.loop(stmt, null, stmt.children[2], null, false, state, block)
         return
       case NodeKind.Switch:
@@ -859,7 +857,7 @@ class SecretFlow {
       }
       const init = decl.children[2]
       if (init.kind !== NodeKind.Empty) {
-        this.expression(init, SecretRole.Init, state)
+        this.expression(init, ROLE_INIT, state)
       }
       const local = this.ctx.program.nodeLocals[decl.id]
       const at = this.varIndex(local)
@@ -881,14 +879,14 @@ class SecretFlow {
     if (value.kind !== NodeKind.Empty) {
       const named = unwrapSecretNode(value)
       keep = named.kind === NodeKind.Ident ? this.varIndex(this.ctx.program.nodeLocals[named.id]) : -1
-      this.expression(value, SecretRole.Return, state)
+      this.expression(value, ROLE_RETURN, state)
     }
     this.checkExit(state, at, -1, keep)
     state.reachable = false
   }
 
   ifStatement(stmt: Node, state: FlowState, block: Node): void {
-    this.expression(stmt.children[0], SecretRole.Read, state)
+    this.expression(stmt.children[0], ROLE_READ, state)
     const whenTrue = copyState(state)
     const whenFalse = copyState(state)
     this.narrowNull(stmt.children[0], whenTrue, whenFalse)
@@ -954,7 +952,7 @@ class SecretFlow {
     if (init.kind === NodeKind.Var) {
       this.declarations(init, state, stmt)
     } else if (init.kind !== NodeKind.Empty) {
-      this.expression(init, SecretRole.Read, state)
+      this.expression(init, ROLE_READ, state)
     }
     const cond = stmt.children[1]
     this.loop(
@@ -1026,7 +1024,7 @@ class SecretFlow {
     exits.reachable = false
     const state = head
     if (!once && cond !== null) {
-      this.expression(cond, SecretRole.Read, state)
+      this.expression(cond, ROLE_READ, state)
       if (!isLiteralTrue(cond)) {
         mergeInto(exits, state)
       }
@@ -1040,10 +1038,10 @@ class SecretFlow {
     mergeInto(state, target.continues)
     if (state.reachable) {
       if (step !== null && step.kind !== NodeKind.Empty) {
-        this.expression(step, SecretRole.Read, state)
+        this.expression(step, ROLE_READ, state)
       }
       if (once && cond !== null) {
-        this.expression(cond, SecretRole.Read, state)
+        this.expression(cond, ROLE_READ, state)
         if (!isLiteralTrue(cond)) {
           mergeInto(exits, state)
         }
@@ -1059,7 +1057,7 @@ class SecretFlow {
     // it before its condition, so nothing walked there can see it.
     const label = this.label
     this.label = ""
-    this.expression(stmt.children[0], SecretRole.Read, state)
+    this.expression(stmt.children[0], ROLE_READ, state)
     const target = new SecretExitTarget(true, this.targets.length, this.vars.length, this.movable.length)
     target.label = label
     this.targets.push(target)
@@ -1074,7 +1072,7 @@ class SecretFlow {
       const here = copyState(entry)
       mergeInto(here, fall)
       if (clause.kind === NodeKind.Case) {
-        this.expression(clause.children[0], SecretRole.Read, here)
+        this.expression(clause.children[0], ROLE_READ, here)
       }
       const body = clause.kind === NodeKind.Case ? clause.children[1] : clause.children[0]
       if (clause.kind === NodeKind.Case || clause.kind === NodeKind.Default) {
@@ -1088,7 +1086,7 @@ class SecretFlow {
     mergeInto(out, fall)
     // A value no label names goes past every clause, unless the checker found
     // the labels name every tag of a union discriminant (`switchCoverage`).
-    if (!hasDefault && this.ctx.program.switchCoverage[stmt.id] !== SwitchCover.Covered) {
+    if (!hasDefault && this.ctx.program.switchCoverage[stmt.id] !== SWITCH_COVERED) {
       mergeInto(out, entry)
     }
     assign(state, out)
@@ -1131,7 +1129,7 @@ class SecretFlow {
 
   // ---- Expressions ----
 
-  expression(node: Node, role: SecretRole, state: FlowState): void {
+  expression(node: Node, role: i32, state: FlowState): void {
     const program = this.ctx.program
     switch (node.kind) {
       case NodeKind.Paren:
@@ -1146,16 +1144,13 @@ class SecretFlow {
         const reads: Node[] = []
         capturedReads(program, node, reads)
         for (const read of reads) {
-          this.name(read, SecretRole.Read, state)
+          this.name(read, ROLE_READ, state)
         }
         return
       }
       case NodeKind.Conditional: {
-        this.expression(node.children[0], SecretRole.Read, state)
-        const arm =
-          role === SecretRole.Return || role === SecretRole.Init || role === SecretRole.Arm
-            ? SecretRole.Arm
-            : SecretRole.Read
+        this.expression(node.children[0], ROLE_READ, state)
+        const arm = role === ROLE_RETURN || role === ROLE_INIT || role === ROLE_ARM ? ROLE_ARM : ROLE_READ
         const whenTrue = copyState(state)
         const whenFalse = copyState(state)
         this.expression(node.children[1], arm, whenTrue)
@@ -1172,7 +1167,7 @@ class SecretFlow {
         return
       case NodeKind.New:
         for (const arg of node.children[2].children) {
-          this.expression(arg, isBorrowable(arg) ? SecretRole.Borrow : SecretRole.Read, state)
+          this.expression(arg, isBorrowable(arg) ? ROLE_BORROW : ROLE_READ, state)
         }
         this.produced(node, role)
         return
@@ -1186,7 +1181,7 @@ class SecretFlow {
         break
     }
     for (const child of node.children) {
-      this.expression(child, SecretRole.Read, state)
+      this.expression(child, ROLE_READ, state)
     }
     if (node.kind !== NodeKind.Empty && program.nodeTypes[node.id] >= 0) {
       this.produced(node, role)
@@ -1194,7 +1189,7 @@ class SecretFlow {
   }
 
   /** A `Secret` made by `node` (a call or a `new`) in a place nobody will own it. */
-  produced(node: Node, role: SecretRole): void {
+  produced(node: Node, role: i32): void {
     const type = this.ctx.program.nodeTypes[node.id]
     if (
       type < 0 ||
@@ -1205,11 +1200,11 @@ class SecretFlow {
       return
     }
     if (
-      role === SecretRole.Init ||
-      role === SecretRole.Return ||
-      role === SecretRole.Wipe ||
-      role === SecretRole.Arm ||
-      role === SecretRole.FieldInit
+      role === ROLE_INIT ||
+      role === ROLE_RETURN ||
+      role === ROLE_WIPE ||
+      role === ROLE_ARM ||
+      role === ROLE_FIELD_INIT
     ) {
       return
     }
@@ -1222,9 +1217,9 @@ class SecretFlow {
    * `wipe()` ends, so it is refused rather than tracked, and a field read
    * never makes a secret for `produced` to ask about.
    */
-  fieldRead(node: Node, role: SecretRole, state: FlowState): void {
-    this.expression(node.children[0], SecretRole.Read, state)
-    const lent = role === SecretRole.Borrow || role === SecretRole.Wipe || role === SecretRole.NullTest
+  fieldRead(node: Node, role: i32, state: FlowState): void {
+    this.expression(node.children[0], ROLE_READ, state)
+    const lent = role === ROLE_BORROW || role === ROLE_WIPE || role === ROLE_NULL_TEST
     if (!lent || (node.flags & FLAG_OPTIONAL) !== 0) {
       this.error(node, fieldReadMessage(node.text))
       return
@@ -1233,14 +1228,14 @@ class SecretFlow {
     // A field ends in its holder's own `wipe()`, the one body whose slots are
     // owned: wiped in a constructor, a method or through another name, the
     // holder would go on reading, and wiping, the zeros.
-    if (role === SecretRole.Wipe && (at < 0 || this.building)) {
+    if (role === ROLE_WIPE && (at < 0 || this.building)) {
       this.error(node, fieldWipeMessage(node.text))
       return
     }
     if (at < 0) {
       return
     }
-    if (role === SecretRole.Wipe) {
+    if (role === ROLE_WIPE) {
       state.live[at] = false
       state.wiped[at] = true
     } else if (state.wiped[at]) {
@@ -1261,7 +1256,7 @@ class SecretFlow {
   fieldStore(target: Node, value: Node, state: FlowState, statement: boolean): void {
     const at = this.building ? this.slotIndex(target) : -1
     if (at < 0) {
-      this.expression(value, SecretRole.Read, state)
+      this.expression(value, ROLE_READ, state)
       return
     }
     const made = unwrapSecretNode(value)
@@ -1269,7 +1264,7 @@ class SecretFlow {
       made.kind === NodeKind.Call &&
       secretRoleOf(this.ctx.program.nodeCallees[made.id]) === SecretCall.Make
     ) {
-      this.call(made, SecretRole.FieldInit, state)
+      this.call(made, ROLE_FIELD_INIT, state)
       if (state.live[at]) {
         this.error(target, refillMessage(this.vars[at].name))
       }
@@ -1282,7 +1277,7 @@ class SecretFlow {
     }
     if (made.kind === NodeKind.Binary && made.text === "=") {
       // `this.k = this.j = secret(v)`: `this.j` is set, and then read.
-      this.expression(made, SecretRole.Read, state)
+      this.expression(made, ROLE_READ, state)
       this.error(made, fieldReadMessage(unwrapSecretNode(made.children[0]).text))
       return
     }
@@ -1297,7 +1292,7 @@ class SecretFlow {
     this.error(value, fieldSourceMessage(this.vars[at].name))
   }
 
-  name(node: Node, role: SecretRole, state: FlowState): void {
+  name(node: Node, role: i32, state: FlowState): void {
     const local = sourceLocal(this.ctx.program.nodeLocals[node.id])
     const moved = this.movableIndex(local)
     if (moved >= 0 && state.moved[moved] && local !== null) {
@@ -1313,7 +1308,7 @@ class SecretFlow {
     if (at < 0 || local === null) {
       return
     }
-    if (role === SecretRole.Wipe) {
+    if (role === ROLE_WIPE) {
       // A parameter is borrowed, and its caller goes on reading it and wipes
       // it itself.
       if (!this.owned[at] && this.slots[at] === "") {
@@ -1323,17 +1318,17 @@ class SecretFlow {
       state.wiped[at] = true
       return
     }
-    if (role === SecretRole.NullTest) {
+    if (role === ROLE_NULL_TEST) {
       return
     }
     if (state.wiped[at]) {
       this.error(node, wipedMessage(local.name))
       return
     }
-    if (role === SecretRole.Borrow) {
+    if (role === ROLE_BORROW) {
       return
     }
-    if (role === SecretRole.Return) {
+    if (role === ROLE_RETURN) {
       // A parameter is borrowed: returning it hands the caller a second name
       // for a key it already owns.
       if (!this.owned[at] && this.slots[at] === "") {
@@ -1344,7 +1339,7 @@ class SecretFlow {
     }
     // `const j = k` and `k = next` move an owned secret: the new name owns it,
     // and the old one is not read again (`movable`).
-    if (role === SecretRole.Init && this.owned[at] && moved >= 0) {
+    if (role === ROLE_INIT && this.owned[at] && moved >= 0) {
       state.live[at] = false
       state.moved[moved] = true
       return
@@ -1364,12 +1359,12 @@ class SecretFlow {
         unwrapSecretNode(node.children[0]).kind === NodeKind.Null ||
         unwrapSecretNode(node.children[1]).kind === NodeKind.Null
       for (const side of node.children) {
-        this.expression(side, nullTest ? SecretRole.NullTest : SecretRole.Borrow, state)
+        this.expression(side, nullTest ? ROLE_NULL_TEST : ROLE_BORROW, state)
       }
       return
     }
     for (const side of node.children) {
-      this.expression(side, SecretRole.Read, state)
+      this.expression(side, ROLE_READ, state)
     }
   }
 
@@ -1411,13 +1406,13 @@ class SecretFlow {
     }
     if (target.kind !== NodeKind.Ident) {
       for (const side of node.children) {
-        this.expression(side, SecretRole.Read, state)
+        this.expression(side, ROLE_READ, state)
       }
       return
     }
     const local = this.ctx.program.nodeLocals[target.id]
     const at = this.varIndex(local)
-    this.expression(value, at >= 0 ? SecretRole.Init : SecretRole.Read, state)
+    this.expression(value, at >= 0 ? ROLE_INIT : ROLE_READ, state)
     if (at >= 0 && local !== null) {
       if (state.live[at]) {
         this.error(target, overwriteMessage(local.name))
@@ -1431,26 +1426,26 @@ class SecretFlow {
     }
   }
 
-  call(node: Node, role: SecretRole, state: FlowState): void {
+  call(node: Node, role: i32, state: FlowState): void {
     const program = this.ctx.program
     const callee = node.children[0]
     const args = node.children[1].children
     const sig = program.nodeCallees[node.id]
     const calleeRole = secretRoleOf(sig)
     if (callee.kind === NodeKind.Member) {
-      this.expression(callee.children[0], SecretRole.Read, state)
+      this.expression(callee.children[0], ROLE_READ, state)
     }
     let i = 0
     while (i < args.length) {
       const arg = args[i]
       if (calleeRole === SecretCall.Wipe && i === 0) {
-        this.expression(arg, SecretRole.Wipe, state)
+        this.expression(arg, ROLE_WIPE, state)
       } else if (calleeRole === SecretCall.Make && i === 0) {
         this.move(arg, state)
       } else if (isBorrowable(arg)) {
-        this.expression(arg, SecretRole.Borrow, state)
+        this.expression(arg, ROLE_BORROW, state)
       } else {
-        this.expression(arg, SecretRole.Read, state)
+        this.expression(arg, ROLE_READ, state)
       }
       i = i + 1
     }
@@ -1472,7 +1467,7 @@ class SecretFlow {
   move(arg: Node, state: FlowState): void {
     const named = unwrapSecretNode(arg)
     if (named.kind === NodeKind.Conditional) {
-      this.expression(named.children[0], SecretRole.Read, state)
+      this.expression(named.children[0], ROLE_READ, state)
       const whenTrue = copyState(state)
       const whenFalse = copyState(state)
       this.move(named.children[1], whenTrue)
@@ -1483,7 +1478,7 @@ class SecretFlow {
     }
     if (named.kind === NodeKind.Ident) {
       const local = this.ctx.program.nodeLocals[named.id]
-      if (local !== null && local.storage === Storage.Param) {
+      if (local !== null && local.storage === STORAGE_PARAM) {
         this.error(named, unmovableMessage())
         return
       }
@@ -1500,7 +1495,7 @@ class SecretFlow {
       this.error(named, unmovableMessage())
       return
     }
-    this.expression(arg, SecretRole.Read, state)
+    this.expression(arg, ROLE_READ, state)
   }
 }
 
@@ -1580,7 +1575,7 @@ const collectFlow = (flow: SecretFlow, node: Node): void => {
     const local = program.nodeLocals[node.id]
     if (
       local !== null &&
-      local.storage === Storage.Param &&
+      local.storage === STORAGE_PARAM &&
       table.isSecret(local.type) &&
       flow.varIndex(local) < 0
     ) {
@@ -1604,7 +1599,7 @@ const collectFlow = (flow: SecretFlow, node: Node): void => {
     const local: Local | null = named.kind === NodeKind.Ident ? program.nodeLocals[named.id] : null
     if (
       local !== null &&
-      local.storage !== Storage.Param &&
+      local.storage !== STORAGE_PARAM &&
       table.isSecret(local.type) &&
       flow.movableIndex(local) < 0
     ) {
@@ -1635,7 +1630,7 @@ const collectMoved = (flow: SecretFlow, arg: Node): void => {
     return
   }
   const local = flow.ctx.program.nodeLocals[named.id]
-  if (local !== null && local.storage !== Storage.Param && flow.movableIndex(local) < 0) {
+  if (local !== null && local.storage !== STORAGE_PARAM && flow.movableIndex(local) < 0) {
     flow.movable.push(local)
   }
 }
@@ -1689,14 +1684,14 @@ const collectSlots = (flow: SecretFlow, body: Node): boolean => {
     return false
   }
   const wipe = owner.method("wipe")
-  const releaser = sig.role !== FunctionRole.Constructor && wipe !== null && sig === wipe
-  flow.building = sig.role === FunctionRole.Constructor
+  const releaser = sig.role !== ROLE_CONSTRUCTOR && wipe !== null && sig === wipe
+  flow.building = sig.role === ROLE_CONSTRUCTOR
   if (!releaser && !flow.building) {
     return false
   }
   for (const field of owner.fields) {
     if (flow.ctx.table.isSecret(field.type)) {
-      flow.vars.push(new Local(`this.${field.name}`, field.type, false, Storage.Local))
+      flow.vars.push(new Local(`this.${field.name}`, field.type, false, STORAGE_LOCAL))
       flow.owned.push(releaser)
       // `wipe`'s own name, where the end of its body is reported.
       flow.declNodes.push(sig.decl)
@@ -2301,7 +2296,7 @@ class FreshJudge {
   }
 
   localVerdict(local: Local, at: Node): boolean {
-    if (local.storage === Storage.Param) {
+    if (local.storage === STORAGE_PARAM) {
       return this.fail(`${this.quote(at)} is a parameter, which the caller still holds`)
     }
     const scan = new ReferenceScan(this, local, at)

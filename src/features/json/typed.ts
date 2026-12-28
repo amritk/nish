@@ -29,12 +29,15 @@ import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
+  JSON_DECODE,
+  JSON_DECODE_UNION,
+  JSON_ENCODE,
+  JSON_NONE,
   JsonConstraint,
+  STRUCT_CLASS,
   StructInfo,
   StructInstantiation,
   TemplateInfo,
-  JsonCall,
-  StructKind,
 } from "../../checker/program"
 import { StringMap, StringSet } from "../../support/map"
 import { CheckContext } from "../../checker/context"
@@ -55,29 +58,26 @@ import {
 } from "../../syntax/nodes"
 import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, TypeTable } from "../../checker/types"
 
-/** What a class's field holds, which says how it is read and written. */
-export enum JsonFieldKind {
-  /** A value that is one scalar: an integer, an `f64`, a `boolean` or a `string`. */
-  Scalar = 1,
-  /** An object of a class. */
-  Class = 2,
-  /** An array of scalars or strings. */
-  Array = 3,
-  /** An array of objects of a class. */
-  ClassArray = 4,
-  /** A value of a numeric `enum`: its number, and only a member's. */
-  Enum = 5,
-  /** An array of values of a numeric `enum`. */
-  EnumArray = 6,
-  /** A `Map<string, V>`: a JSON object whose keys are the map's and whose values are each a `V`. */
-  Map = 7,
-  /** A tagged union of classes: an object whose tag picks the variant. */
-  Union = 8,
-  /** An array of a tagged union's values. */
-  UnionArray = 9,
-  /** A variant's tag, an enum member type: its string on the wire, and only its own. */
-  Tag = 10,
-}
+/** A value that is one scalar: an integer, an `f64`, a `boolean` or a `string`. */
+export const JSON_FIELD_SCALAR: i32 = 1
+/** An object of a class. */
+export const JSON_FIELD_CLASS: i32 = 2
+/** An array of scalars or strings. */
+export const JSON_FIELD_ARRAY: i32 = 3
+/** An array of objects of a class. */
+export const JSON_FIELD_CLASS_ARRAY: i32 = 4
+/** A value of a numeric `enum`: its number, and only a member's. */
+export const JSON_FIELD_ENUM: i32 = 5
+/** An array of values of a numeric `enum`. */
+export const JSON_FIELD_ENUM_ARRAY: i32 = 6
+/** A `Map<string, V>`: a JSON object whose keys are the map's and whose values are each a `V`. */
+export const JSON_FIELD_MAP: i32 = 7
+/** A tagged union of classes: an object whose tag picks the variant. */
+export const JSON_FIELD_UNION: i32 = 8
+/** An array of a tagged union's values. */
+export const JSON_FIELD_UNION_ARRAY: i32 = 9
+/** A variant's tag, an enum member type: its string on the wire, and only its own. */
+export const JSON_FIELD_TAG: i32 = 10
 
 /**
  * One value as the written code reads and writes it: a field of a class, or
@@ -98,8 +98,8 @@ export class JsonField {
   variants: StructInfo[]
   /** The value's type, `| null` included. */
   type: i32
-  /** How the field is decoded. */
-  kind: JsonFieldKind
+  /** One of the `JSON_FIELD_*` kinds. */
+  kind: i32
   /** The scalar type of a scalar or of an array's element; `0` otherwise. */
   scalar: i32
   /** The enum of an enum value or of an array's element; `0` otherwise. */
@@ -109,7 +109,7 @@ export class JsonField {
   /** Whether the type is `| null`. */
   nullable: boolean
 
-  constructor(field: FieldInfo | null, type: i32, kind: JsonFieldKind, nullable: boolean) {
+  constructor(field: FieldInfo | null, type: i32, kind: i32, nullable: boolean) {
     this.field = field
     this.type = type
     this.kind = kind
@@ -523,7 +523,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
     }
   }
   if (
-    cls.kind !== StructKind.Class ||
+    cls.kind !== STRUCT_CLASS ||
     cls.instance !== null ||
     cls.handle ||
     cls.layout ||
@@ -940,23 +940,23 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
   // a `Map` of one and `U[] | null` have no repair for a value no variant reads.
   const value = f.value
   const mapUnion = value !== null && value.union >= 0
-  if ((f.union >= 0 || mapUnion) && !(f.kind === JsonFieldKind.Union && f.nullable)) {
-    return f.kind === JsonFieldKind.Union
+  if ((f.union >= 0 || mapUnion) && !(f.kind === JSON_FIELD_UNION && f.nullable)) {
+    return f.kind === JSON_FIELD_UNION
       ? `\`${info.name}.${field.name}\` is a union that is not \`| null\``
       : `\`${info.name}.${field.name}\` holds a union not as a \`| null\` field of its own`
   }
-  if (f.nullable || f.kind === JsonFieldKind.Tag || f.map !== null) {
+  if (f.nullable || f.kind === JSON_FIELD_TAG || f.map !== null) {
     return ""
   }
   const init = field.initializer
   const literal = init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New
-  if (f.kind === JsonFieldKind.Scalar || f.kind === JsonFieldKind.Enum) {
+  if (f.kind === JSON_FIELD_SCALAR || f.kind === JSON_FIELD_ENUM) {
     return literal
       ? ""
       : `\`${info.name}.${field.name}\` is \`${ctx.table.typeName(field.type)}\` with no initializer`
   }
   const cls = f.cls
-  if (f.kind === JsonFieldKind.Class && cls !== null) {
+  if (f.kind === JSON_FIELD_CLASS && cls !== null) {
     const path: string[] = [info.name]
     const problem = jsonResetProblem(ctx, cls, path)
     return problem === ""
@@ -1085,64 +1085,62 @@ const jsonKeywordOf = (name: string): i32 => {
 }
 
 /* What a constrained field holds, as far as which keywords apply to it. */
-enum JsonHolds {
-  None = 0,
-  Integer = 1,
-  F64 = 2,
-  Number = 3,
-  String = 4,
-  Array = 5,
-  Map = 6,
-}
+const JSON_HOLDS_NONE: i32 = 0
+const JSON_HOLDS_INTEGER: i32 = 1
+const JSON_HOLDS_F64: i32 = 2
+const JSON_HOLDS_NUMBER: i32 = 3
+const JSON_HOLDS_STRING: i32 = 4
+const JSON_HOLDS_ARRAY: i32 = 5
+const JSON_HOLDS_MAP: i32 = 6
 
-/** What `field` holds, for the keywords that apply to it; `JsonHolds.None` for a field no keyword applies to. */
-const jsonHoldsOf = (ctx: CheckContext, field: FieldInfo): JsonHolds => {
+/** What `field` holds, for the keywords that apply to it; `JSON_HOLDS_NONE` for a field no keyword applies to. */
+const jsonHoldsOf = (ctx: CheckContext, field: FieldInfo): i32 => {
   const f = jsonFieldOf(ctx.program, ctx.table, field)
   if (f === null) {
-    return JsonHolds.None
+    return JSON_HOLDS_NONE
   }
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     if (f.scalar === T_STRING) {
-      return JsonHolds.String
+      return JSON_HOLDS_STRING
     }
     if (f.scalar === T_F64) {
-      return JsonHolds.F64
+      return JSON_HOLDS_F64
     }
-    return f.scalar === T_BOOL ? JsonHolds.None : JsonHolds.Integer
+    return f.scalar === T_BOOL ? JSON_HOLDS_NONE : JSON_HOLDS_INTEGER
   }
   if (
-    f.kind === JsonFieldKind.Array ||
-    f.kind === JsonFieldKind.ClassArray ||
-    f.kind === JsonFieldKind.EnumArray ||
-    f.kind === JsonFieldKind.UnionArray
+    f.kind === JSON_FIELD_ARRAY ||
+    f.kind === JSON_FIELD_CLASS_ARRAY ||
+    f.kind === JSON_FIELD_ENUM_ARRAY ||
+    f.kind === JSON_FIELD_UNION_ARRAY
   ) {
-    return JsonHolds.Array
+    return JSON_HOLDS_ARRAY
   }
-  if (f.kind === JsonFieldKind.Map) {
-    return JsonHolds.Map
+  if (f.kind === JSON_FIELD_MAP) {
+    return JSON_HOLDS_MAP
   }
   const cls = f.cls
-  if (f.kind === JsonFieldKind.Class && cls !== null && cls.jsonNumber) {
-    return JsonHolds.Number
+  if (f.kind === JSON_FIELD_CLASS && cls !== null && cls.jsonNumber) {
+    return JSON_HOLDS_NUMBER
   }
-  return JsonHolds.None
+  return JSON_HOLDS_NONE
 }
 
 /** Whether `keyword` applies to a field that holds `holds`; `uniqueItems` is narrowed further by its element. */
-const jsonKeywordFits = (keyword: i32, holds: JsonHolds): boolean => {
+const jsonKeywordFits = (keyword: i32, holds: i32): boolean => {
   if (keyword <= JSON_KEYWORD_MULTIPLE_OF) {
-    return holds === JsonHolds.Integer || holds === JsonHolds.F64 || holds === JsonHolds.Number
+    return holds === JSON_HOLDS_INTEGER || holds === JSON_HOLDS_F64 || holds === JSON_HOLDS_NUMBER
   }
   if (keyword <= JSON_KEYWORD_FORMAT) {
-    return holds === JsonHolds.String
+    return holds === JSON_HOLDS_STRING
   }
   if (keyword <= JSON_KEYWORD_CONST) {
-    return holds === JsonHolds.String || holds === JsonHolds.Integer
+    return holds === JSON_HOLDS_STRING || holds === JSON_HOLDS_INTEGER
   }
   if (keyword <= JSON_KEYWORD_UNIQUE_ITEMS) {
-    return holds === JsonHolds.Array
+    return holds === JSON_HOLDS_ARRAY
   }
-  return holds === JsonHolds.Map
+  return holds === JSON_HOLDS_MAP
 }
 
 /** A number literal's text without `_`, its `-` included; "" when `node` is not one. */
@@ -1447,10 +1445,10 @@ const jsonEnumText = (
   info: StructInfo,
   node: Node,
   field: FieldInfo,
-  holds: JsonHolds,
+  holds: i32,
   keyword: string
 ): string | null => {
-  if (holds === JsonHolds.String) {
+  if (holds === JSON_HOLDS_STRING) {
     if (jsonIsStringLiteral(node)) {
       return jsonStringLiteral(node)
     }
@@ -1470,7 +1468,7 @@ const jsonReadConstraint = (
   ctx: CheckContext,
   info: StructInfo,
   field: FieldInfo,
-  holds: JsonHolds,
+  holds: i32,
   prop: Node
 ): void => {
   const name = prop.text
@@ -1490,7 +1488,7 @@ const jsonReadConstraint = (
   let fits = jsonKeywordFits(keyword, holds)
   if (fits && keyword === JSON_KEYWORD_UNIQUE_ITEMS) {
     const f = jsonFieldOf(ctx.program, ctx.table, field)
-    fits = f !== null && f.kind === JsonFieldKind.Array && f.scalar !== T_F64
+    fits = f !== null && f.kind === JSON_FIELD_ARRAY && f.scalar !== T_F64
   }
   if (!fits) {
     // The words after the type are NL2895's.
@@ -1515,7 +1513,7 @@ const jsonReadConstraint = (
       return
     }
     let bound = text
-    if (holds === JsonHolds.Integer) {
+    if (holds === JSON_HOLDS_INTEGER) {
       bound = jsonIntegerBound(type, text)
       if (bound.length === 0) {
         jsonConstraintValue(
@@ -1529,7 +1527,7 @@ const jsonReadConstraint = (
         )
         return
       }
-    } else if (holds === JsonHolds.F64 && keyword !== JSON_KEYWORD_MULTIPLE_OF && !decimal.exactF64()) {
+    } else if (holds === JSON_HOLDS_F64 && keyword !== JSON_KEYWORD_MULTIPLE_OF && !decimal.exactF64()) {
       jsonConstraintValue(
         ctx,
         info,
@@ -1671,7 +1669,7 @@ const jsonCheckRange = (
  * holds `holds` (an array's elements `scalar`s), or "" for a check the decoder
  * writes inline: an integer's or an `f64`'s bound, and `enum` and `const`.
  */
-const jsonCheckName = (keyword: i32, holds: JsonHolds, scalar: i32): string => {
+const jsonCheckName = (keyword: i32, holds: i32, scalar: i32): string => {
   if (keyword === JSON_KEYWORD_MIN_LENGTH || keyword === JSON_KEYWORD_MAX_LENGTH) {
     return "jsonCheckLength"
   }
@@ -1703,10 +1701,10 @@ const jsonCheckName = (keyword: i32, holds: JsonHolds, scalar: i32): string => {
     }
     return scalar === T_U32 ? "jsonUniqueU32" : "jsonUniqueI32"
   }
-  if (keyword === JSON_KEYWORD_MULTIPLE_OF && (holds === JsonHolds.Number || holds === JsonHolds.F64)) {
+  if (keyword === JSON_KEYWORD_MULTIPLE_OF && (holds === JSON_HOLDS_NUMBER || holds === JSON_HOLDS_F64)) {
     return "jsonCheckMultipleOf"
   }
-  if (keyword <= JSON_KEYWORD_MULTIPLE_OF && holds === JsonHolds.Number) {
+  if (keyword <= JSON_KEYWORD_MULTIPLE_OF && holds === JSON_HOLDS_NUMBER) {
     return "jsonCheckNumber"
   }
   return ""
@@ -1717,7 +1715,7 @@ const jsonCheckName = (keyword: i32, holds: JsonHolds, scalar: i32): string => {
  * that checks it, imported into the class's module by the checker's
  * `importJsonConstraints`; the decoder that reads the field calls it.
  */
-const jsonBindChecks = (ctx: CheckContext, field: FieldInfo, holds: JsonHolds): void => {
+const jsonBindChecks = (ctx: CheckContext, field: FieldInfo, holds: i32): void => {
   const f = jsonFieldOf(ctx.program, ctx.table, field)
   const scalar = f === null ? T_I32 : f.scalar
   for (const c of field.jsonConstraints) {
@@ -2013,7 +2011,7 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
 }
 
 /**
- * The entry point a `coerce` class is decoded through. It is a `JsonCall.Decode`
+ * The entry point a `coerce` class is decoded through. It is a `JSON_DECODE`
  * route whose receiver is `JsonCoerceDecoder`, which holds the repair state so
  * that `JsonDecoder`, and a strict class's decode, carry none of it.
  */
@@ -2026,27 +2024,27 @@ export const JSON_HELD_PATTERNS_READ: string = "heldPatterns"
 /** `JsonDecoder`'s method that keeps the patterns a check compiled. */
 export const JSON_HELD_PATTERNS_KEEP: string = "holdPatterns"
 
-/** The `JsonCall` role of an instantiation of `template`. */
-export const jsonRouteRole = (template: TemplateInfo): JsonCall => {
+/** The `JSON_*` role of an instantiation of `template`. */
+export const jsonRouteRole = (template: TemplateInfo): i32 => {
   if (template.owner !== null || !template.home.program.isJsonTyped()) {
-    return JsonCall.None
+    return JSON_NONE
   }
   if (template.sourceName === "jsonDecode" || template.sourceName === JSON_DECODE_COERCE) {
-    return JsonCall.Decode
+    return JSON_DECODE
   }
   if (template.sourceName === "jsonDecodeUnion") {
-    return JsonCall.DecodeUnion
+    return JSON_DECODE_UNION
   }
-  return template.sourceName === "jsonEncode" ? JsonCall.Encode : JsonCall.None
+  return template.sourceName === "jsonEncode" ? JSON_ENCODE : JSON_NONE
 }
 
-/** The `JsonCall` role of `sig`, `JsonCall.None` for anything but an instantiation of the two. */
-export const jsonRouteOf = (sig: FunctionSig | null): JsonCall => {
+/** The `JSON_*` role of `sig`, `JSON_NONE` for anything but an instantiation of the two. */
+export const jsonRouteOf = (sig: FunctionSig | null): i32 => {
   if (sig === null) {
-    return JsonCall.None
+    return JSON_NONE
   }
   const instance = sig.instance
-  return instance === null ? JsonCall.None : instance.jsonRoute
+  return instance === null ? JSON_NONE : instance.jsonRoute
 }
 
 /** The type a value of the field is read as, when it is one: `i32`, `u32`, `i64`, `u64`, `f64`, `boolean` or `string`. */
@@ -2072,7 +2070,7 @@ const jsonClassOf = (program: CheckedProgram, table: TypeTable, type: i32): Stru
   }
   const info = program.structByType(type)
   // WP27 S4.1: a `declare class` is C's memory, filled by C, not by a decoder.
-  if (info === null || info.kind !== StructKind.Class || info.instance !== null || info.layout) {
+  if (info === null || info.kind !== STRUCT_CLASS || info.instance !== null || info.layout) {
     return null
   }
   return info
@@ -2190,7 +2188,7 @@ const jsonValueOf = (
   const scalar = jsonScalar(base)
   if (scalar !== 0) {
     // Of these only a `string` can be `| null`: a number has no `null` to hold.
-    const f = new JsonField(field, type, JsonFieldKind.Scalar, nullable)
+    const f = new JsonField(field, type, JSON_FIELD_SCALAR, nullable)
     f.scalar = scalar
     return f
   }
@@ -2201,7 +2199,7 @@ const jsonValueOf = (
     if (nullable || !jsonIsUnionTag(table, base)) {
       return null
     }
-    const f = new JsonField(field, type, JsonFieldKind.Tag, false)
+    const f = new JsonField(field, type, JSON_FIELD_TAG, false)
     f.enumType = base
     return f
   }
@@ -2210,7 +2208,7 @@ const jsonValueOf = (
     if (variants === null) {
       return null
     }
-    const f = new JsonField(field, type, JsonFieldKind.Union, nullable)
+    const f = new JsonField(field, type, JSON_FIELD_UNION, nullable)
     f.union = base
     f.variants = variants
     return f
@@ -2221,7 +2219,7 @@ const jsonValueOf = (
     if (nullable) {
       return null
     }
-    const f = new JsonField(field, type, JsonFieldKind.Enum, nullable)
+    const f = new JsonField(field, type, JSON_FIELD_ENUM, nullable)
     f.enumType = base
     return f
   }
@@ -2232,12 +2230,12 @@ const jsonValueOf = (
     const elem = table.refOf(base)
     const inner = jsonScalar(elem)
     if (inner !== 0) {
-      const f = new JsonField(field, type, JsonFieldKind.Array, nullable)
+      const f = new JsonField(field, type, JSON_FIELD_ARRAY, nullable)
       f.scalar = inner
       return f
     }
     if (table.isEnum(elem)) {
-      const f = new JsonField(field, type, JsonFieldKind.EnumArray, nullable)
+      const f = new JsonField(field, type, JSON_FIELD_ENUM_ARRAY, nullable)
       f.enumType = elem
       return f
     }
@@ -2246,7 +2244,7 @@ const jsonValueOf = (
       if (variants === null) {
         return null
       }
-      const f = new JsonField(field, type, JsonFieldKind.UnionArray, nullable)
+      const f = new JsonField(field, type, JSON_FIELD_UNION_ARRAY, nullable)
       f.union = elem
       f.variants = variants
       return f
@@ -2255,7 +2253,7 @@ const jsonValueOf = (
     if (cls === null) {
       return null
     }
-    const f = new JsonField(field, type, JsonFieldKind.ClassArray, nullable)
+    const f = new JsonField(field, type, JSON_FIELD_CLASS_ARRAY, nullable)
     f.cls = cls
     return f
   }
@@ -2267,7 +2265,7 @@ const jsonValueOf = (
     if (held === null) {
       return null
     }
-    const f = new JsonField(field, type, JsonFieldKind.Map, nullable)
+    const f = new JsonField(field, type, JSON_FIELD_MAP, nullable)
     f.map = map
     f.value = held
     return f
@@ -2276,7 +2274,7 @@ const jsonValueOf = (
   if (cls === null) {
     return null
   }
-  const f = new JsonField(field, type, JsonFieldKind.Class, nullable)
+  const f = new JsonField(field, type, JSON_FIELD_CLASS, nullable)
   f.cls = cls
   return f
 }
@@ -2404,7 +2402,7 @@ const jsonMadeClasses = (
   }
   for (const f of jsonValues(program, table, roots)) {
     const cls = f.cls
-    if (cls !== null && (f.kind === JsonFieldKind.ClassArray || jsonMakes(f)) && made.add(cls.symbol)) {
+    if (cls !== null && (f.kind === JSON_FIELD_CLASS_ARRAY || jsonMakes(f)) && made.add(cls.symbol)) {
       out.push(cls)
     }
     for (const variant of f.variants) {
@@ -2513,28 +2511,28 @@ const jsonUnwrapKindAt = (program: CheckedProgram, table: TypeTable, info: Struc
   if (f === null || f.nullable) {
     return 0
   }
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     if (f.scalar === T_STRING) {
       return JSON_KIND_STRING
     }
     return f.scalar === T_BOOL ? JSON_KIND_BOOLEAN : JSON_KIND_NUMBER
   }
-  if (f.kind === JsonFieldKind.Enum) {
+  if (f.kind === JSON_FIELD_ENUM) {
     return table.enumStrings(f.enumType) !== null ? JSON_KIND_STRING : JSON_KIND_NUMBER
   }
   if (
-    f.kind === JsonFieldKind.Array ||
-    f.kind === JsonFieldKind.ClassArray ||
-    f.kind === JsonFieldKind.EnumArray ||
-    f.kind === JsonFieldKind.UnionArray
+    f.kind === JSON_FIELD_ARRAY ||
+    f.kind === JSON_FIELD_CLASS_ARRAY ||
+    f.kind === JSON_FIELD_ENUM_ARRAY ||
+    f.kind === JSON_FIELD_UNION_ARRAY
   ) {
     return JSON_KIND_ARRAY
   }
-  if (f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_MAP) {
     return JSON_KIND_OBJECT
   }
   const cls = f.cls
-  if (f.kind !== JsonFieldKind.Class || cls === null || cls.jsonRaw) {
+  if (f.kind !== JSON_FIELD_CLASS || cls === null || cls.jsonRaw) {
     return 0
   }
   if (cls.jsonUnwrap !== "") {
@@ -2650,12 +2648,12 @@ export const jsonRefusal = (
   program: CheckedProgram,
   table: TypeTable,
   name: string,
-  role: JsonCall,
+  role: i32,
   type: i32
 ): string => {
   const base = table.stripNull(type)
   const union = table.isUnion(base)
-  if (role === JsonCall.Decode && union) {
+  if (role === JSON_DECODE && union) {
     // The words after the type are NL2719's in `src/diagnostics/codes.ts`.
     return (
       `\`${name}\`'s value is \`${table.typeName(type)}\`, a tagged union: ` +
@@ -2663,7 +2661,7 @@ export const jsonRefusal = (
       "so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into"
     )
   }
-  if (role === JsonCall.DecodeUnion && !union) {
+  if (role === JSON_DECODE_UNION && !union) {
     // The words after the type are NL2723's in `src/diagnostics/codes.ts`.
     return (
       `\`${name}\`'s value is \`${table.typeName(type)}\`, which is not a tagged union: ` +
@@ -2679,7 +2677,7 @@ export const jsonRefusal = (
   }
   // Only `jsonDecodeUnion`'s value may be `| null`: the object it decodes into when there is one.
   const none: StructInfo[] = []
-  const roots = type !== base && role !== JsonCall.DecodeUnion ? none : jsonRootsOf(program, table, type)
+  const roots = type !== base && role !== JSON_DECODE_UNION ? none : jsonRootsOf(program, table, type)
   const declared: StructInfo | null = table.isStruct(base) ? program.structByType(base) : null
   if (roots.length === 0 && declared !== null && declared.layout) {
     // WP27 S4.1: a `declare class` is C's memory, filled by C, not by a decoder.
@@ -2697,7 +2695,7 @@ export const jsonRefusal = (
       return why
     }
   }
-  const decode = role !== JsonCall.Encode
+  const decode = role !== JSON_ENCODE
   const classes = jsonClasses(program, table, roots)
   if (decode) {
     const why = jsonCoerceRefusal(name, role, classes)
@@ -2750,17 +2748,17 @@ export const jsonRefusal = (
         }
         v = v.value
       }
-      if (decode && field.readonly && f.kind !== JsonFieldKind.Tag) {
+      if (decode && field.readonly && f.kind !== JSON_FIELD_TAG) {
         // The words after the field are NL2487's in `src/diagnostics/codes.ts`.
         return (
           `\`${info.name}.${field.name}\` is \`readonly\`, and \`jsonDecode\` assigns every field of the class it decodes into` +
-          (role === JsonCall.DecodeUnion ? ", as `jsonDecodeUnion` does every field but a variant's tag" : "")
+          (role === JSON_DECODE_UNION ? ", as `jsonDecodeUnion` does every field but a variant's tag" : "")
         )
       }
     }
   }
   if (decode) {
-    for (const info of jsonMadeClasses(program, table, roots, role === JsonCall.DecodeUnion)) {
+    for (const info of jsonMadeClasses(program, table, roots, role === JSON_DECODE_UNION)) {
       const ctor = info.ctor
       // A constructor's first parameter is `this`.
       if (ctor !== null && ctor.paramTypes.length > 1) {
@@ -2785,7 +2783,7 @@ export const jsonRefusal = (
  * `JsonCoerceDecoder` and a strict decode's `JsonDecoder` holds none of it.
  * `JsonNumber` and `JsonRaw` are read whole and take no part.
  */
-const jsonCoerceRefusal = (name: string, role: JsonCall, classes: StructInfo[]): string => {
+const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): string => {
   let coerced: StructInfo | null = null
   let strict: StructInfo | null = null
   for (const info of classes) {
@@ -2803,7 +2801,7 @@ const jsonCoerceRefusal = (name: string, role: JsonCall, classes: StructInfo[]):
     detail = `\`${strict.name}\`, which is not a \`coerce\` class, through \`JsonCoerceDecoder\``
   } else if (coerced === null) {
     return ""
-  } else if (role === JsonCall.DecodeUnion) {
+  } else if (role === JSON_DECODE_UNION) {
     detail = `\`${coerced.name}\`, a \`coerce\` class, with \`jsonDecodeUnion\`, which does not coerce in this version`
   } else if (strict !== null) {
     detail = `\`${coerced.name}\`, a \`coerce\` class, and \`${strict.name}\`, which is not one`
@@ -2843,7 +2841,7 @@ export const jsonScalarMethod = (type: i32): string => {
 /** The `JsonDecoder` method a scalar or a scalar array is read with: `i32`, or `i32Array` / `i32ArrayOrNull`. */
 export const jsonDecodeMethod = (f: JsonField): string => {
   const scalar = jsonScalarMethod(f.scalar)
-  if (f.kind !== JsonFieldKind.Array) {
+  if (f.kind !== JSON_FIELD_ARRAY) {
     return scalar
   }
   return f.nullable ? `${scalar}ArrayOrNull` : `${scalar}Array`
@@ -2875,13 +2873,13 @@ const jsonHelperPart = (type: i32): string => {
  * strings. `""` for every other value.
  */
 export const jsonEncodeHelper = (f: JsonField): string => {
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     if (f.scalar === T_U64) {
       return "jsonEncodeU64"
     }
     return f.nullable ? "jsonEncodeStringOrNull" : ""
   }
-  if (f.kind !== JsonFieldKind.Array) {
+  if (f.kind !== JSON_FIELD_ARRAY) {
     return ""
   }
   return f.nullable
@@ -2890,8 +2888,8 @@ export const jsonEncodeHelper = (f: JsonField): string => {
 }
 
 /** The `Map` methods the code written for a map calls: to fill one, and to walk one. */
-const jsonMapMethods = (role: JsonCall): string[] =>
-  role === JsonCall.Encode ? ["walkNext", "keyAt", "valueAt"] : ["clear", "has", "set"]
+const jsonMapMethods = (role: i32): string[] =>
+  role === JSON_ENCODE ? ["walkNext", "keyAt", "valueAt"] : ["clear", "has", "set"]
 
 /**
  * Adds to `names` the `JsonDecoder` methods the code written for a union's
@@ -2949,12 +2947,12 @@ const jsonResetsNumber = (program: CheckedProgram, info: StructInfo): boolean =>
 const jsonRouteNames = (
   program: CheckedProgram,
   table: TypeTable,
-  role: JsonCall,
+  role: i32,
   roots: StructInfo[],
   union: boolean
 ): StringSet => {
   const names = new StringSet()
-  const decode = role !== JsonCall.Encode
+  const decode = role !== JSON_ENCODE
   if (decode && union) {
     jsonAddUnionMethods(names, roots)
   }
@@ -3021,18 +3019,15 @@ const jsonRouteNames = (
     for (const variant of f.variants) {
       jsonAddLeafMethod(names, decode, variant)
     }
-    const isUnion = f.kind === JsonFieldKind.Union || f.kind === JsonFieldKind.UnionArray
+    const isUnion = f.kind === JSON_FIELD_UNION || f.kind === JSON_FIELD_UNION_ARRAY
     const holdsObject =
-      f.kind === JsonFieldKind.Class ||
-      f.kind === JsonFieldKind.ClassArray ||
-      f.kind === JsonFieldKind.Map ||
-      isUnion
-    const isEnum = f.kind === JsonFieldKind.Enum || f.kind === JsonFieldKind.EnumArray
+      f.kind === JSON_FIELD_CLASS || f.kind === JSON_FIELD_CLASS_ARRAY || f.kind === JSON_FIELD_MAP || isUnion
+    const isEnum = f.kind === JSON_FIELD_ENUM || f.kind === JSON_FIELD_ENUM_ARRAY
     const isArray =
-      f.kind === JsonFieldKind.ClassArray ||
-      f.kind === JsonFieldKind.EnumArray ||
-      f.kind === JsonFieldKind.UnionArray
-    if (f.kind === JsonFieldKind.Tag) {
+      f.kind === JSON_FIELD_CLASS_ARRAY ||
+      f.kind === JSON_FIELD_ENUM_ARRAY ||
+      f.kind === JSON_FIELD_UNION_ARRAY
+    if (f.kind === JSON_FIELD_TAG) {
       // A tag is checked against its wire string, and written as one.
       names.add(decode ? "tagValue" : "string")
       continue
@@ -3066,7 +3061,7 @@ const jsonRouteNames = (
         names.add("beginArray")
         names.add("nextElement")
       }
-      if (f.kind === JsonFieldKind.Map) {
+      if (f.kind === JSON_FIELD_MAP) {
         names.add("mapRoom")
         names.add("key")
       }
@@ -3173,7 +3168,7 @@ export const jsonRouteCallees = (
       out.push(fn)
     }
   }
-  const decode = instance.jsonRoute !== JsonCall.Encode
+  const decode = instance.jsonRoute !== JSON_ENCODE
   const methods = jsonMapMethods(instance.jsonRoute)
   for (const map of jsonMaps(program, table, roots, false)) {
     for (const name of methods) {

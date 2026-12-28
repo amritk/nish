@@ -45,7 +45,7 @@
 import { shadowsGuardName } from "../checker/checker"
 import { StringSet } from "../support/map"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "../syntax/nodes"
-import { CheckedProgram, FunctionSig, FunctionRole } from "../checker/program"
+import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "../checker/program"
 import { T_I32, T_STRING, TypeTable } from "../checker/types"
 
 /** `p < 0`. */
@@ -501,18 +501,15 @@ const mayHoldContract = (program: CheckedProgram, sig: FunctionSig): boolean => 
   ) {
     return false
   }
-  if (sig.role === FunctionRole.Free) {
+  if (sig.role === ROLE_FUNCTION) {
     return sig.decl.kind === NodeKind.FunctionDecl && sig.decl.children[4].children.length === 0
   }
   const receives = sig.paramNames.length > 0 && sig.paramNames[0] === "this"
-  if (sig.role === FunctionRole.Constructor) {
+  if (sig.role === ROLE_CONSTRUCTOR) {
     return sig.decl.kind === NodeKind.Constructor && receives
   }
   return (
-    sig.role === FunctionRole.Method &&
-    sig.decl.kind === NodeKind.Method &&
-    sig.decl.children.length <= 4 &&
-    receives
+    sig.role === ROLE_METHOD && sig.decl.kind === NodeKind.Method && sig.decl.children.length <= 4 && receives
   )
 }
 
@@ -598,7 +595,7 @@ const functionNamed = (program: CheckedProgram, name: string): FunctionSig | nul
       found = sig
     }
   }
-  return found !== null && found.role === FunctionRole.Free ? found : null
+  return found !== null && found.role === ROLE_FUNCTION ? found : null
 }
 
 /** The call of a forward, `g(...)` alone or as a `const`'s initializer, or null. */

@@ -92,6 +92,17 @@ import { internalErrorFor } from "../../support/ice"
 import { IRBlock, IRFunction, IRParam } from "../../codegen/ir"
 import { NodeKind } from "../../syntax/nodes"
 import {
+  JsonUnknown,
+  JSON_FIELD_ARRAY,
+  JSON_FIELD_CLASS,
+  JSON_FIELD_CLASS_ARRAY,
+  JSON_FIELD_ENUM,
+  JSON_FIELD_ENUM_ARRAY,
+  JSON_FIELD_MAP,
+  JSON_FIELD_SCALAR,
+  JSON_FIELD_TAG,
+  JSON_FIELD_UNION,
+  JSON_FIELD_UNION_ARRAY,
   JsonField,
   jsonDecodeMethod,
   jsonEncodeHelper,
@@ -121,18 +132,17 @@ import {
   JSON_COERCE_DECODER,
   JSON_HELD_PATTERNS_KEEP,
   JSON_HELD_PATTERNS_READ,
-  JsonFieldKind,
-  JsonUnknown,
 } from "./typed"
 import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
+  JSON_DECODE,
   JsonConstraint,
+  JSON_DECODE_UNION,
+  MapCall,
   StructInfo,
   TemplateInfo,
-  JsonCall,
-  MapCall,
 } from "../../checker/program"
 import { StringSet } from "../../support/map"
 import { ARRAY_TYPE } from "../../codegen/runtime"
@@ -141,30 +151,26 @@ import { T_F64, T_I32, T_STRING, T_VOID, UNION_TYPE, isUnsigned } from "../../ch
 import { numericConstant } from "../../codegen/ops"
 
 /** What one written function is for. */
-enum JsonPartKind {
-  /** Writes nothing: the caller's own receiver, or no part found. */
-  None = 0,
-  Decode = 1,
-  DecodeArray = 2,
-  New = 3,
-  Encode = 4,
-  EncodeArray = 5,
-  DecodeMap = 6,
-  EncodeMap = 7,
-  /** A union's object: its tag read, then its variant's fields; answers the object decoded into. */
-  DecodeUnion = 8,
-  /** A union's object: a `switch` on its tag to its variant's encoding. */
-  EncodeUnion = 9,
-  /** A variant's fields, read after its union's tag: a class's decoding, its object already open. */
-  DecodeIn = 10,
-}
+const PART_DECODE: i32 = 1
+const PART_DECODE_ARRAY: i32 = 2
+const PART_NEW: i32 = 3
+const PART_ENCODE: i32 = 4
+const PART_ENCODE_ARRAY: i32 = 5
+const PART_DECODE_MAP: i32 = 6
+const PART_ENCODE_MAP: i32 = 7
+/** A union's object: its tag read, then its variant's fields; answers the object decoded into. */
+const PART_DECODE_UNION: i32 = 8
+/** A union's object: a `switch` on its tag to its variant's encoding. */
+const PART_ENCODE_UNION: i32 = 9
+/** A variant's fields, read after its union's tag: a class's decoding, its object already open. */
+const PART_DECODE_IN: i32 = 10
 
 /** The array header's LLVM type, as a value. */
 const ARRAY_PTR: string = "%struct.nish_array*"
 
 /** One function this module writes, queued until the module's own are emitted. */
 export class JsonPart {
-  kind: JsonPartKind
+  kind: i32
   /** The class an object part reads or writes, or the `Map` a map part does; `null` for an array of enums. */
   info: StructInfo | null
   /** The value an array part's elements are, or a map part's values; `null` for an object part. */
@@ -179,7 +185,7 @@ export class JsonPart {
   tag: string = ""
 
   constructor(
-    kind: JsonPartKind,
+    kind: i32,
     info: StructInfo | null,
     value: JsonField | null,
     receiver: StructInfo,
@@ -204,38 +210,38 @@ export class JsonPart {
  * variant's, since a class may be a variant of two unions with different
  * tags. No declared name holds a `.`, so no two subjects are spelled alike.
  */
-const jsonPartName = (kind: JsonPartKind, subject: string): string => {
-  if (kind === JsonPartKind.Decode) {
+const jsonPartName = (kind: i32, subject: string): string => {
+  if (kind === PART_DECODE) {
     return `.json.decode.${subject}`
   }
-  if (kind === JsonPartKind.DecodeArray) {
+  if (kind === PART_DECODE_ARRAY) {
     return `.json.decode.array.${subject}`
   }
-  if (kind === JsonPartKind.New) {
+  if (kind === PART_NEW) {
     return `.json.new.${subject}`
   }
-  if (kind === JsonPartKind.DecodeMap) {
+  if (kind === PART_DECODE_MAP) {
     return `.json.decode.map.${subject}`
   }
-  if (kind === JsonPartKind.EncodeMap) {
+  if (kind === PART_ENCODE_MAP) {
     return `.json.encode.map.${subject}`
   }
-  if (kind === JsonPartKind.DecodeUnion) {
+  if (kind === PART_DECODE_UNION) {
     return `.json.decode.union.${subject}`
   }
-  if (kind === JsonPartKind.EncodeUnion) {
+  if (kind === PART_ENCODE_UNION) {
     return `.json.encode.union.${subject}`
   }
-  if (kind === JsonPartKind.DecodeIn) {
+  if (kind === PART_DECODE_IN) {
     return `.json.decode.in.${subject}`
   }
-  return kind === JsonPartKind.Encode ? `.json.encode.${subject}` : `.json.encode.array.${subject}`
+  return kind === PART_ENCODE ? `.json.encode.${subject}` : `.json.encode.array.${subject}`
 }
 
 /** The symbol of the function for `kind` and `info` or `value`, queued the first time it is asked for. */
 const jsonRequestPart = (
   emitter: Emitter,
-  kind: JsonPartKind,
+  kind: i32,
   info: StructInfo | null,
   value: JsonField | null,
   from: JsonPart
@@ -265,7 +271,7 @@ const jsonUnionSubject = (f: JsonField): string => {
 /** The symbol `name`, its part queued the first time it is asked for. */
 const jsonQueuePart = (
   emitter: Emitter,
-  kind: JsonPartKind,
+  kind: i32,
   info: StructInfo | null,
   value: JsonField | null,
   from: JsonPart,
@@ -287,11 +293,11 @@ const jsonQueuePart = (
 const jsonRequestIn = (emitter: Emitter, info: StructInfo, tag: string, from: JsonPart): string =>
   jsonQueuePart(
     emitter,
-    JsonPartKind.DecodeIn,
+    PART_DECODE_IN,
     info,
     null,
     from,
-    jsonPartName(JsonPartKind.DecodeIn, `${info.symbol}.${tag}`),
+    jsonPartName(PART_DECODE_IN, `${info.symbol}.${tag}`),
     tag
   )
 
@@ -537,41 +543,39 @@ export const emitJsonRoute = (emitter: Emitter, sig: FunctionSig, values: string
   const type = instance.typeArgs[0]
   const base = emitter.table.stripNull(type)
   if (emitter.table.isUnion(base)) {
-    const f = new JsonField(null, type, JsonFieldKind.Union, emitter.table.isNullable(type))
+    const f = new JsonField(null, type, JSON_FIELD_UNION, emitter.table.isNullable(type))
     f.union = base
     f.variants = jsonRootsOf(emitter.program, emitter.table, base)
-    const at = new JsonPart(JsonPartKind.None, null, null, receiver, template.home.program, "")
+    const at = new JsonPart(0, null, null, receiver, template.home.program, "")
     const self = `${jsonObjectType(receiver)} ${values[0]}`
     // Only `jsonDecodeUnion`'s value may be `| null`, which its part takes.
-    if (instance.jsonRoute !== JsonCall.DecodeUnion) {
-      const callee = jsonRequestPart(emitter, JsonPartKind.EncodeUnion, null, f, at)
+    if (instance.jsonRoute !== JSON_DECODE_UNION) {
+      const callee = jsonRequestPart(emitter, PART_ENCODE_UNION, null, f, at)
       emitter.fn.emit(`call void @${callee}(${self}, ${UNION_TYPE} ${values[1]})`)
       return "void"
     }
-    const callee = jsonRequestPart(emitter, JsonPartKind.DecodeUnion, null, f, at)
+    const callee = jsonRequestPart(emitter, PART_DECODE_UNION, null, f, at)
     const got = emitter.fn.emitValue(`call ${UNION_TYPE} @${callee}(${self}, ${UNION_TYPE} ${values[1]})`)
     const code = jsonCallMethod(emitter, receiver, "finish", values[0], [])
     const ok = emitter.fn.emitValue(`icmp eq i32 ${code}, 0`)
     return emitter.fn.emitValue(`select i1 ${ok}, ${UNION_TYPE} ${got}, ${UNION_TYPE} ${values[1]}`)
   }
   const info = structInfoOf(emitter, type)
-  const root = new JsonPart(JsonPartKind.None, info, null, receiver, template.home.program, "")
+  const root = new JsonPart(0, info, null, receiver, template.home.program, "")
   const self = `${jsonObjectType(receiver)} ${values[0]}`
   const object = `${jsonObjectType(info)} ${values[1]}`
-  if (instance.jsonRoute === JsonCall.Decode) {
+  if (instance.jsonRoute === JSON_DECODE) {
     // A coerce class's decoding starts the repair log and ends with the
     // epilogue that answers OK whatever the input held.
     if (info.jsonCoerce) {
       jsonCallMethod(emitter, receiver, "coerceBegin", values[0], [])
     }
     emitter.fn.emit(
-      `call void @${jsonRequestPart(emitter, JsonPartKind.Decode, info, null, root)}(${self}, ${object})`
+      `call void @${jsonRequestPart(emitter, PART_DECODE, info, null, root)}(${self}, ${object})`
     )
     return jsonCallMethod(emitter, receiver, info.jsonCoerce ? "coerceFinish" : "finish", values[0], [])
   }
-  emitter.fn.emit(
-    `call void @${jsonRequestPart(emitter, JsonPartKind.Encode, info, null, root)}(${self}, ${object})`
-  )
+  emitter.fn.emit(`call void @${jsonRequestPart(emitter, PART_ENCODE, info, null, root)}(${self}, ${object})`)
   return "void"
 }
 
@@ -612,9 +616,9 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
       continue
     }
     let names: string[] = []
-    if (part.kind === JsonPartKind.DecodeMap) {
+    if (part.kind === PART_DECODE_MAP) {
       names = ["clear", "has", "set"]
-    } else if (part.kind === JsonPartKind.EncodeMap) {
+    } else if (part.kind === PART_ENCODE_MAP) {
       names = ["walkNext", "keyAt", "valueAt"]
     }
     for (const name of names) {
@@ -624,7 +628,7 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
       }
     }
     const ctor = info.ctor
-    if (part.kind === JsonPartKind.New && ctor !== null) {
+    if (part.kind === PART_NEW && ctor !== null) {
       out.push(ctor)
     }
   }
@@ -686,10 +690,10 @@ const emitJsonDefault = (emitter: Emitter, part: JsonPart, info: StructInfo, fie
 
 /** The names of the rest field's `Map` methods one written function calls. */
 const jsonRestMethodNames = (part: JsonPart): string[] => {
-  if (part.kind === JsonPartKind.Decode || part.kind === JsonPartKind.DecodeIn) {
+  if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
     return ["clear", "has", "set"]
   }
-  if (part.kind === JsonPartKind.Encode) {
+  if (part.kind === PART_ENCODE) {
     return ["walkNext", "keyAt", "valueAt"]
   }
   return []
@@ -778,17 +782,17 @@ const jsonPartValue = (emitter: Emitter, part: JsonPart): JsonField => {
   const value = part.value
   if (value === null) {
     jsonFail(emitter, `\`${part.name}\` is for no value`)
-    return new JsonField(null, T_I32, JsonFieldKind.Scalar, false)
+    return new JsonField(null, T_I32, JSON_FIELD_SCALAR, false)
   }
   return value
 }
 
 const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
   const params: IRParam[] = []
-  const isArray = part.kind === JsonPartKind.DecodeArray || part.kind === JsonPartKind.EncodeArray
-  const isUnion = part.kind === JsonPartKind.DecodeUnion || part.kind === JsonPartKind.EncodeUnion
+  const isArray = part.kind === PART_DECODE_ARRAY || part.kind === PART_ENCODE_ARRAY
+  const isUnion = part.kind === PART_DECODE_UNION || part.kind === PART_ENCODE_UNION
   let ret = "void"
-  if (part.kind === JsonPartKind.New) {
+  if (part.kind === PART_NEW) {
     ret = jsonObjectType(jsonPartInfo(emitter, part))
   } else {
     let value = ARRAY_PTR
@@ -799,12 +803,12 @@ const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
     }
     params.push(new IRParam("r", jsonObjectType(part.receiver), []))
     params.push(new IRParam("v", value, []))
-    if (part.kind === JsonPartKind.DecodeIn) {
+    if (part.kind === PART_DECODE_IN) {
       params.push(new IRParam("first", "i1", []))
     }
-    if (part.kind === JsonPartKind.DecodeArray) {
+    if (part.kind === PART_DECODE_ARRAY) {
       ret = ARRAY_PTR
-    } else if (part.kind === JsonPartKind.DecodeUnion) {
+    } else if (part.kind === PART_DECODE_UNION) {
       ret = UNION_TYPE
     }
   }
@@ -814,27 +818,27 @@ const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
     emitter.declareType(ARRAY_TYPE)
   }
   const subject = part.info
-  const whole = part.kind === JsonPartKind.Decode || part.kind === JsonPartKind.Encode
+  const whole = part.kind === PART_DECODE || part.kind === PART_ENCODE
   if (subject !== null && (subject.jsonNumber || subject.jsonRaw) && whole) {
     emitJsonNumberBody(emitter, part)
   } else if (subject !== null && subject.jsonUnwrap.length > 0 && whole) {
     emitJsonUnwrapBody(emitter, part)
-  } else if (part.kind === JsonPartKind.Decode || part.kind === JsonPartKind.DecodeIn) {
+  } else if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
     emitJsonDecodeBody(emitter, part)
-  } else if (part.kind === JsonPartKind.DecodeUnion) {
+  } else if (part.kind === PART_DECODE_UNION) {
     emitJsonDecodeUnionBody(emitter, part)
-  } else if (part.kind === JsonPartKind.EncodeUnion) {
+  } else if (part.kind === PART_ENCODE_UNION) {
     emitJsonEncodeUnionBody(emitter, part)
-  } else if (part.kind === JsonPartKind.DecodeArray) {
+  } else if (part.kind === PART_DECODE_ARRAY) {
     emitJsonDecodeArrayBody(emitter, part)
-  } else if (part.kind === JsonPartKind.DecodeMap) {
+  } else if (part.kind === PART_DECODE_MAP) {
     emitJsonDecodeMapBody(emitter, part)
-  } else if (part.kind === JsonPartKind.New) {
+  } else if (part.kind === PART_NEW) {
     const info = jsonPartInfo(emitter, part)
     emitter.fn.emit(`ret ${ret} ${emitNewWithoutArguments(emitter, info, info.decl)}`)
-  } else if (part.kind === JsonPartKind.Encode) {
+  } else if (part.kind === PART_ENCODE) {
     emitJsonEncodeBody(emitter, part)
-  } else if (part.kind === JsonPartKind.EncodeMap) {
+  } else if (part.kind === PART_ENCODE_MAP) {
     emitJsonEncodeMapBody(emitter, part)
   } else {
     emitJsonEncodeArrayBody(emitter, part)
@@ -852,7 +856,7 @@ const emitJsonNumberBody = (emitter: Emitter, part: JsonPart): void => {
   const info = jsonPartInfo(emitter, part)
   const self = `${jsonObjectType(part.receiver)} %r`
   const value = `${jsonObjectType(info)} %v`
-  if (part.kind === JsonPartKind.Decode) {
+  if (part.kind === PART_DECODE) {
     jsonCallMethod(emitter, part.receiver, info.jsonRaw ? "raw" : "number", "%r", [value])
   } else {
     jsonCallSig(emitter, jsonHelper(emitter, part, info.jsonRaw ? "jsonEncodeRaw" : "jsonEncodeNumber"), [
@@ -879,7 +883,7 @@ const emitJsonUnwrapBody = (emitter: Emitter, part: JsonPart): void => {
     emitter.fn.emit("ret void")
     return
   }
-  if (part.kind === JsonPartKind.Decode) {
+  if (part.kind === PART_DECODE) {
     emitJsonDecodeField(emitter, part, f, new JsonPlace(info, "%v", field, "", field.type))
   } else {
     emitJsonStopIfFailed(emitter, part)
@@ -1101,7 +1105,7 @@ const emitJsonDispatch = (emitter: Emitter, part: JsonPart, d: JsonDispatch): vo
 
 /**
  * A class's object, decoded into `%v`. A variant's fields read after its
- * union's tag (`JsonPartKind.DecodeIn`) are the same but for the start: the object
+ * union's tag (`PART_DECODE_IN`) are the same but for the start: the object
  * is open already, and the tag counts as given when `%first` says it was read
  * before the fields, so a second one is a duplicate.
  */
@@ -1134,7 +1138,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     jsonCallMethod(emitter, restMap, "clear", rest, [])
   }
   const coerce = info.jsonCoerce
-  if (part.kind === JsonPartKind.DecodeIn) {
+  if (part.kind === PART_DECODE_IN) {
     fn.emit(`br label %${loop.label}`)
   } else if (coerce) {
     // A value that is no object is one repair: it is stepped over, and every
@@ -1386,7 +1390,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
   // An array's or a map's count and `uniqueItems` name its `[` or `{`, which
   // the read has passed by the time the checks run.
   let at = ""
-  if (f.kind === JsonFieldKind.Map || jsonIsArrayField(f)) {
+  if (f.kind === JSON_FIELD_MAP || jsonIsArrayField(f)) {
     at = jsonCallMethod(emitter, part.receiver, "valueAt", "%r", [])
   }
   emitJsonDecodeValue(emitter, part, f, place)
@@ -1448,10 +1452,10 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       } else {
         emitJsonCheckIntegerIn(emitter, part, type, value, c)
       }
-    } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JsonFieldKind.Class || type === T_F64)) {
+    } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JSON_FIELD_CLASS || type === T_F64)) {
       // A `JsonNumber` or an `f64`: divided exactly on the decimal text.
       jsonCallCheck(emitter, part, c, [`i8* ${emitter.stringConstant(c.text)}`])
-    } else if (f.kind === JsonFieldKind.Class) {
+    } else if (f.kind === JSON_FIELD_CLASS) {
       // A `JsonNumber`: compared exactly on its text.
       jsonCallCheck(emitter, part, c, [
         `${ty} ${value}`,
@@ -1475,10 +1479,10 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
 
 /** Whether `f` is read as an array, of any element. */
 const jsonIsArrayField = (f: JsonField): boolean =>
-  f.kind === JsonFieldKind.Array ||
-  f.kind === JsonFieldKind.ClassArray ||
-  f.kind === JsonFieldKind.EnumArray ||
-  f.kind === JsonFieldKind.UnionArray
+  f.kind === JSON_FIELD_ARRAY ||
+  f.kind === JSON_FIELD_CLASS_ARRAY ||
+  f.kind === JSON_FIELD_ENUM_ARRAY ||
+  f.kind === JSON_FIELD_UNION_ARRAY
 
 /** A length, item or property bound of `field`'s, or `-1` for none. */
 const jsonCountBound = (field: FieldInfo, keyword: i32): i32 => {
@@ -1688,11 +1692,11 @@ const emitJsonCheckStringIn = (emitter: Emitter, part: JsonPart, value: string, 
  */
 const emitJsonDecodeValue = (emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void => {
   const fn = emitter.fn
-  if (f.kind === JsonFieldKind.Scalar && f.scalar !== T_STRING) {
+  if (f.kind === JSON_FIELD_SCALAR && f.scalar !== T_STRING) {
     jsonStore(emitter, place, jsonCallMethod(emitter, part.receiver, jsonScalarMethod(f.scalar), "%r", []))
     return
   }
-  if (f.kind === JsonFieldKind.Enum) {
+  if (f.kind === JSON_FIELD_ENUM) {
     const member = fn.newBlock("json.member")
     const other = fn.newBlock("json.other")
     const join = fn.newBlock("json.stored")
@@ -1705,7 +1709,7 @@ const emitJsonDecodeValue = (emitter: Emitter, part: JsonPart, f: JsonField, pla
     fn.placeBlock(join)
     return
   }
-  if (f.kind === JsonFieldKind.Tag) {
+  if (f.kind === JSON_FIELD_TAG) {
     // A tag is checked, not stored: the field holds its one member already.
     const info = place.info
     const field = place.field
@@ -1713,12 +1717,12 @@ const emitJsonDecodeValue = (emitter: Emitter, part: JsonPart, f: JsonField, pla
     jsonCallMethod(emitter, part.receiver, "tagValue", "%r", [`i8* ${emitter.stringConstant(wire)}`])
     return
   }
-  if (f.kind === JsonFieldKind.Union) {
+  if (f.kind === JSON_FIELD_UNION) {
     emitJsonDecodeUnionValue(emitter, part, f, place)
     return
   }
   let cur = jsonLoad(emitter, place)
-  if (f.kind === JsonFieldKind.Array) {
+  if (f.kind === JSON_FIELD_ARRAY) {
     const read = jsonCallMethod(emitter, part.receiver, jsonDecodeMethod(f), "%r", [
       `${emitter.llvm(f.type)} ${cur}`,
     ])
@@ -1744,7 +1748,7 @@ const emitJsonDecodeValue = (emitter: Emitter, part: JsonPart, f: JsonField, pla
   cur = emitJsonSomething(emitter, part, f, cur, value.label)
   emitJsonDecodeInto(emitter, part, f, cur, place)
   // The object or map decoded into may be the one just made, which the place does not hold yet.
-  if (f.kind === JsonFieldKind.Class || f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_CLASS || f.kind === JSON_FIELD_MAP) {
     jsonStore(emitter, place, cur)
   }
   fn.emit(`br label %${join.label}`)
@@ -1778,7 +1782,7 @@ const emitJsonDecodeUnionValue = (emitter: Emitter, part: JsonPart, f: JsonField
 
 /** The union's part called on what `place` holds, and what it answers stored back. */
 const emitJsonDecodeUnionInto = (emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void => {
-  const callee = jsonRequestPart(emitter, JsonPartKind.DecodeUnion, null, f, part)
+  const callee = jsonRequestPart(emitter, PART_DECODE_UNION, null, f, part)
   const cur = jsonLoad(emitter, place)
   const got = emitter.fn.emitValue(
     `call ${UNION_TYPE} @${callee}(${jsonObjectType(part.receiver)} %r, ${UNION_TYPE} ${cur})`
@@ -1791,9 +1795,9 @@ const emitJsonDecodeUnionInto = (emitter: Emitter, part: JsonPart, f: JsonField,
  * part that runs its constructor, as `new C()` does.
  */
 const emitJsonNew = (emitter: Emitter, part: JsonPart, f: JsonField): string => {
-  const info = f.kind === JsonFieldKind.Map ? jsonValueMap(emitter, f) : jsonValueClass(emitter, f)
+  const info = f.kind === JSON_FIELD_MAP ? jsonValueMap(emitter, f) : jsonValueClass(emitter, f)
   return emitter.fn.emitValue(
-    `call ${jsonObjectType(info)} @${jsonRequestPart(emitter, JsonPartKind.New, info, null, part)}()`
+    `call ${jsonObjectType(info)} @${jsonRequestPart(emitter, PART_NEW, info, null, part)}()`
   )
 }
 
@@ -1812,7 +1816,7 @@ const emitJsonSomething = (
   const fn = emitter.fn
   const valueType = emitter.llvm(f.type)
   const absent = fn.emitValue(`icmp eq ${valueType} ${cur}, null`)
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     return fn.emitValue(`select i1 ${absent}, i8* ${emitter.stringConstant("")}, i8* ${cur}`)
   }
   const make = fn.newBlock("json.make")
@@ -1820,7 +1824,7 @@ const emitJsonSomething = (
   jsonBranch(emitter, absent, make.label, into.label)
   fn.placeBlock(make)
   let made = ""
-  if (f.kind === JsonFieldKind.Class || f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_CLASS || f.kind === JSON_FIELD_MAP) {
     made = emitJsonNew(emitter, part, f)
   } else {
     made = emitEmptyArray(emitter)
@@ -1846,19 +1850,19 @@ const emitJsonDecodeInto = (
 ): void => {
   const valueType = emitter.llvm(f.type)
   const self = `${jsonObjectType(part.receiver)} %r`
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     jsonStore(emitter, place, jsonCallMethod(emitter, part.receiver, "string", "%r", [`i8* ${target}`]))
     return
   }
-  if (f.kind === JsonFieldKind.Class) {
-    const callee = jsonRequestPart(emitter, JsonPartKind.Decode, jsonValueClass(emitter, f), null, part)
+  if (f.kind === JSON_FIELD_CLASS) {
+    const callee = jsonRequestPart(emitter, PART_DECODE, jsonValueClass(emitter, f), null, part)
     emitter.fn.emit(`call void @${callee}(${self}, ${valueType} ${target})`)
     return
   }
-  if (f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_MAP) {
     const callee = jsonRequestPart(
       emitter,
-      JsonPartKind.DecodeMap,
+      PART_DECODE_MAP,
       jsonValueMap(emitter, f),
       jsonMapValue(emitter, f),
       part
@@ -1866,8 +1870,8 @@ const emitJsonDecodeInto = (
     emitter.fn.emit(`call void @${callee}(${self}, ${valueType} ${target})`)
     return
   }
-  const elem: StructInfo | null = f.kind === JsonFieldKind.ClassArray ? jsonValueClass(emitter, f) : null
-  const callee = jsonRequestPart(emitter, JsonPartKind.DecodeArray, elem, f, part)
+  const elem: StructInfo | null = f.kind === JSON_FIELD_CLASS_ARRAY ? jsonValueClass(emitter, f) : null
+  const callee = jsonRequestPart(emitter, PART_DECODE_ARRAY, elem, f, part)
   const got = emitter.fn.emitValue(`call ${ARRAY_PTR} @${callee}(${self}, ${ARRAY_PTR} ${target})`)
   jsonStore(emitter, place, got)
 }
@@ -1882,7 +1886,7 @@ const emitJsonDecodeInto = (
 const emitJsonDecodeArrayBody = (emitter: Emitter, part: JsonPart): void => {
   if (part.info === null) {
     const f = jsonPartValue(emitter, part)
-    if (f.kind === JsonFieldKind.UnionArray) {
+    if (f.kind === JSON_FIELD_UNION_ARRAY) {
       emitJsonDecodeUnionArrayBody(emitter, part, f)
     } else {
       emitJsonDecodeEnumArrayBody(emitter, part, f)
@@ -1919,7 +1923,7 @@ const emitJsonDecodeArrayBody = (emitter: Emitter, part: JsonPart): void => {
   fn.emit(`br label %${decode.label}`)
   fn.placeBlock(grow)
   const made = fn.emitValue(
-    `call ${jsonObjectType(info)} @${jsonRequestPart(emitter, JsonPartKind.New, info, null, part)}()`
+    `call ${jsonObjectType(info)} @${jsonRequestPart(emitter, PART_NEW, info, null, part)}()`
   )
   emitPushValue(emitter, "%v", elem, made)
   const growEdge = fn.currentBlock().label
@@ -1928,7 +1932,7 @@ const emitJsonDecodeArrayBody = (emitter: Emitter, part: JsonPart): void => {
   const target = fn.emitValue(
     `phi ${jsonObjectType(info)} [ ${old}, %${reuseEdge} ], [ ${made}, %${growEdge} ]`
   )
-  const callee = jsonRequestPart(emitter, JsonPartKind.Decode, info, null, part)
+  const callee = jsonRequestPart(emitter, PART_DECODE, info, null, part)
   fn.emit(`call void @${callee}(${jsonObjectType(part.receiver)} %r, ${jsonObjectType(info)} ${target})`)
   const next = fn.emitValue(`add i64 ${at}, 1`)
   fn.emit(`store i64 ${next}, i64* ${counter}, align 8`)
@@ -1957,7 +1961,7 @@ const emitJsonDecodeArrayBody = (emitter: Emitter, part: JsonPart): void => {
  */
 const emitJsonDecodeUnionArrayBody = (emitter: Emitter, part: JsonPart, f: JsonField): void => {
   const fn = emitter.fn
-  const callee = jsonRequestPart(emitter, JsonPartKind.DecodeUnion, null, f, part)
+  const callee = jsonRequestPart(emitter, PART_DECODE_UNION, null, f, part)
   const self = `${jsonObjectType(part.receiver)} %r`
   const counter = fn.emitAlloca("at", "i64", 8)
   fn.emit(`store i64 0, i64* ${counter}, align 8`)
@@ -2093,9 +2097,7 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
     const old = fn.emitValue(`bitcast ${UNION_TYPE} %v to ${object}`)
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(make)
-    const made = fn.emitValue(
-      `call ${object} @${jsonRequestPart(emitter, JsonPartKind.New, info, null, part)}()`
-    )
+    const made = fn.emitValue(`call ${object} @${jsonRequestPart(emitter, PART_NEW, info, null, part)}()`)
     const madeEdge = fn.currentBlock().label
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(into)
@@ -2170,15 +2172,13 @@ const emitJsonDecodeKindUnionBody = (emitter: Emitter, part: JsonPart, f: JsonFi
     const old = fn.emitValue(`bitcast ${UNION_TYPE} %v to ${object}`)
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(make)
-    const made = fn.emitValue(
-      `call ${object} @${jsonRequestPart(emitter, JsonPartKind.New, info, null, part)}()`
-    )
+    const made = fn.emitValue(`call ${object} @${jsonRequestPart(emitter, PART_NEW, info, null, part)}()`)
     const madeEdge = fn.currentBlock().label
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(into)
     const target = fn.emitValue(`phi ${object} [ ${old}, %${reuse.label} ], [ ${made}, %${madeEdge} ]`)
     fn.emit(
-      `call void @${jsonRequestPart(emitter, JsonPartKind.Decode, info, null, part)}(${self}, ${object} ${target})`
+      `call void @${jsonRequestPart(emitter, PART_DECODE, info, null, part)}(${self}, ${object} ${target})`
     )
     fn.emit(`ret ${UNION_TYPE} ${fn.emitValue(`bitcast ${object} ${target} to ${UNION_TYPE}`)}`)
   }
@@ -2231,22 +2231,22 @@ const emitJsonFresh = (emitter: Emitter, part: JsonPart, f: JsonField): string =
   if (f.nullable) {
     return "null"
   }
-  if (f.kind === JsonFieldKind.Class || f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_CLASS || f.kind === JSON_FIELD_MAP) {
     return emitJsonNew(emitter, part, f)
   }
   if (
-    f.kind === JsonFieldKind.Array ||
-    f.kind === JsonFieldKind.ClassArray ||
-    f.kind === JsonFieldKind.EnumArray ||
-    f.kind === JsonFieldKind.UnionArray
+    f.kind === JSON_FIELD_ARRAY ||
+    f.kind === JSON_FIELD_CLASS_ARRAY ||
+    f.kind === JSON_FIELD_ENUM_ARRAY ||
+    f.kind === JSON_FIELD_UNION_ARRAY
   ) {
     return emitEmptyArray(emitter)
   }
-  if (f.kind === JsonFieldKind.Union) {
+  if (f.kind === JSON_FIELD_UNION) {
     // The union's part makes the variant the input's tag names.
     return "null"
   }
-  if (f.kind === JsonFieldKind.Enum) {
+  if (f.kind === JSON_FIELD_ENUM) {
     const values = jsonEnumValues(emitter, f)
     return values.length > 0 ? `${values[0]}` : "0"
   }
@@ -2384,7 +2384,7 @@ const emitJsonEncodeBody = (emitter: Emitter, part: JsonPart): void => {
   jsonCallMethod(emitter, part.receiver, "beginObject", "%r", [])
   for (const f of fields) {
     const field = f.field
-    if (field !== null && f.kind === JsonFieldKind.Tag) {
+    if (field !== null && f.kind === JSON_FIELD_TAG) {
       emitJsonFieldKey(emitter, part, field.wireName)
       const wire = emitter.stringConstant(jsonWireTag(emitter.table, info, field))
       jsonCallMethod(emitter, part.receiver, "string", "%r", [`i8* ${wire}`])
@@ -2392,7 +2392,7 @@ const emitJsonEncodeBody = (emitter: Emitter, part: JsonPart): void => {
   }
   for (const f of fields) {
     const field = f.field
-    if (field !== null && f.kind !== JsonFieldKind.Tag) {
+    if (field !== null && f.kind !== JSON_FIELD_TAG) {
       emitJsonFieldKey(emitter, part, field.wireName)
       emitJsonEncodeValue(emitter, part, f, loadField(emitter, info, "%v", field))
     }
@@ -2440,31 +2440,31 @@ const emitJsonEncodeValue = (emitter: Emitter, part: JsonPart, f: JsonField, val
     jsonCallSig(emitter, jsonHelper(emitter, part, helper), [self, `${valueType} ${value}`])
     return
   }
-  if (f.kind === JsonFieldKind.Scalar) {
+  if (f.kind === JSON_FIELD_SCALAR) {
     jsonCallMethod(emitter, part.receiver, jsonScalarMethod(f.scalar), "%r", [`${valueType} ${value}`])
     return
   }
-  if (f.kind === JsonFieldKind.Enum) {
+  if (f.kind === JSON_FIELD_ENUM) {
     emitJsonEncodeEnum(emitter, part, f.enumType, value)
     return
   }
   let write = ""
-  if (f.kind === JsonFieldKind.Union) {
-    write = `call void @${jsonRequestPart(emitter, JsonPartKind.EncodeUnion, null, f, part)}(${self}, ${valueType} ${value})`
-  } else if (f.kind === JsonFieldKind.Class) {
-    write = `call void @${jsonRequestPart(emitter, JsonPartKind.Encode, jsonValueClass(emitter, f), null, part)}(${self}, ${valueType} ${value})`
-  } else if (f.kind === JsonFieldKind.Map) {
+  if (f.kind === JSON_FIELD_UNION) {
+    write = `call void @${jsonRequestPart(emitter, PART_ENCODE_UNION, null, f, part)}(${self}, ${valueType} ${value})`
+  } else if (f.kind === JSON_FIELD_CLASS) {
+    write = `call void @${jsonRequestPart(emitter, PART_ENCODE, jsonValueClass(emitter, f), null, part)}(${self}, ${valueType} ${value})`
+  } else if (f.kind === JSON_FIELD_MAP) {
     const callee = jsonRequestPart(
       emitter,
-      JsonPartKind.EncodeMap,
+      PART_ENCODE_MAP,
       jsonValueMap(emitter, f),
       jsonMapValue(emitter, f),
       part
     )
     write = `call void @${callee}(${self}, ${valueType} ${value})`
   } else {
-    const elem: StructInfo | null = f.kind === JsonFieldKind.ClassArray ? jsonValueClass(emitter, f) : null
-    write = `call void @${jsonRequestPart(emitter, JsonPartKind.EncodeArray, elem, f, part)}(${self}, ${valueType} ${value})`
+    const elem: StructInfo | null = f.kind === JSON_FIELD_CLASS_ARRAY ? jsonValueClass(emitter, f) : null
+    write = `call void @${jsonRequestPart(emitter, PART_ENCODE_ARRAY, elem, f, part)}(${self}, ${valueType} ${value})`
   }
   if (!f.nullable) {
     fn.emit(write)
@@ -2501,15 +2501,15 @@ const emitJsonEncodeArrayBody = (emitter: Emitter, part: JsonPart): void => {
   jsonBranch(emitter, more, body.label, end.label)
   fn.placeBlock(body)
   const f = jsonPartValue(emitter, part)
-  if (info === null && f.kind === JsonFieldKind.UnionArray) {
+  if (info === null && f.kind === JSON_FIELD_UNION_ARRAY) {
     const element = emitElementAt(emitter, "%v", f.union, at)
-    const callee = jsonRequestPart(emitter, JsonPartKind.EncodeUnion, null, f, part)
+    const callee = jsonRequestPart(emitter, PART_ENCODE_UNION, null, f, part)
     fn.emit(`call void @${callee}(${jsonObjectType(part.receiver)} %r, ${UNION_TYPE} ${element})`)
   } else if (info === null) {
     emitJsonEncodeEnum(emitter, part, f.enumType, emitElementAt(emitter, "%v", f.enumType, at))
   } else {
     const element = emitElementAt(emitter, "%v", info.type, at)
-    const callee = jsonRequestPart(emitter, JsonPartKind.Encode, info, null, part)
+    const callee = jsonRequestPart(emitter, PART_ENCODE, info, null, part)
     fn.emit(`call void @${callee}(${jsonObjectType(part.receiver)} %r, ${jsonObjectType(info)} ${element})`)
   }
   fn.emit(`store i64 ${fn.emitValue(`add i64 ${at}, 1`)}, i64* ${counter}, align 8`)
@@ -2558,7 +2558,7 @@ const emitJsonEncodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
     fn.placeBlock(block)
     const value = fn.emitValue(`bitcast ${UNION_TYPE} %v to ${object}`)
     fn.emit(
-      `call void @${jsonRequestPart(emitter, JsonPartKind.Encode, info, null, part)}(${self}, ${object} ${value})`
+      `call void @${jsonRequestPart(emitter, PART_ENCODE, info, null, part)}(${self}, ${object} ${value})`
     )
     fn.emit("ret void")
   }

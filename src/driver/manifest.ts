@@ -1475,48 +1475,46 @@ const manifestTarget = (raw: string): string | null => {
   return text
 }
 
-/** What `nishExportEntry` found. */
-export enum ManifestAnswer {
-  /** `nishExportEntry` found a file: `target` names it. */
-  Found = 0,
-  /**
-   * No file, for a reason none of the codes below names: no `exports`, no key
-   * for the subpath, or a value this reader does not follow (an array of
-   * targets, a nested condition object, an escaped or climbing path).
-   */
-  NoFile = 1,
-  /** The subpath's conditions offer only the *other* number mode's condition. */
-  OtherMode = 2,
-  /**
-   * The subpath's entry offers no Nish condition in any spelling: a JavaScript
-   * package, which is §6's `lodash` case.
-   */
-  NotNish = 3,
-}
+/** `nishExportEntry` found a file: `target` names it. */
+export const MANIFEST_FOUND: i32 = 0
+
+/**
+ * No file, for a reason none of the codes below names: no `exports`, no key
+ * for the subpath, or a value this reader does not follow (an array of
+ * targets, a nested condition object, an escaped or climbing path).
+ */
+const MANIFEST_NO_FILE: i32 = 1
+
+/** The subpath's conditions offer only the *other* number mode's condition. */
+export const MANIFEST_OTHER_MODE: i32 = 2
+
+/**
+ * The subpath's entry offers no Nish condition in any spelling: a JavaScript
+ * package, which is §6's `lodash` case.
+ */
+export const MANIFEST_NOT_NISH: i32 = 3
 
 /**
  * What `nishExportEntry` came away with: a status above, and the target when
- * the status is `ManifestAnswer.Found` (`""` otherwise). A class rather than a
+ * the status is `MANIFEST_FOUND` (`""` otherwise). A class rather than a
  * nullable string because the failure has four shapes and each is its own
  * diagnostic.
  */
 export class ManifestEntry {
-  status: ManifestAnswer = ManifestAnswer.Found
+  status: i32 = 0
   target: string = ""
 
-  constructor(status: ManifestAnswer, target: string) {
+  constructor(status: i32, target: string) {
     this.status = status
     this.target = target
   }
 }
 
-/** What `manifestHasKeyOrValue` looks for. */
-enum ManifestScan {
-  /** `manifestHasKeyOrValue` asks for a key that begins with `.`. */
-  SubpathKey = 0,
-  /** `manifestHasKeyOrValue` asks for a value that is an object or an array. */
-  NestedValue = 1,
-}
+/** `manifestHasKeyOrValue` asks for a key that begins with `.`. */
+const SCAN_SUBPATH_KEY: i32 = 0
+
+/** `manifestHasKeyOrValue` asks for a value that is an object or an array. */
+const SCAN_NESTED_VALUE: i32 = 1
 
 /**
  * Whether `object` has a key or a value of the kind `scan` names. A `.` key
@@ -1524,7 +1522,7 @@ enum ManifestScan {
  * condition this reader does not follow, so a map that has one cannot be said
  * to declare no Nish condition — the `nish` row may be inside it.
  */
-const manifestHasKeyOrValue = (object: string, scan: ManifestScan): boolean => {
+const manifestHasKeyOrValue = (object: string, scan: i32): boolean => {
   let i = manifestSkipBlank(object, 0)
   if (i < 0 || i >= object.length || object.charCodeAt(i) !== OPEN_BRACE) {
     return false
@@ -1535,7 +1533,7 @@ const manifestHasKeyOrValue = (object: string, scan: ManifestScan): boolean => {
     if (keyEnd < 0) {
       return false
     }
-    if (scan === ManifestScan.SubpathKey && object.substring(i + 1, keyEnd - 1).startsWith(".")) {
+    if (scan === SCAN_SUBPATH_KEY && object.substring(i + 1, keyEnd - 1).startsWith(".")) {
       return true
     }
     i = manifestSkipBlank(object, keyEnd)
@@ -1543,7 +1541,7 @@ const manifestHasKeyOrValue = (object: string, scan: ManifestScan): boolean => {
       return false
     }
     const valueAt = manifestSkipBlank(object, i + 1)
-    if (scan === ManifestScan.NestedValue && valueAt >= 0 && valueAt < object.length) {
+    if (scan === SCAN_NESTED_VALUE && valueAt >= 0 && valueAt < object.length) {
       const first = object.charCodeAt(valueAt)
       if (first === OPEN_BRACE || first === OPEN_BRACKET) {
         return true
@@ -1602,7 +1600,7 @@ export const nishExportEntry = (
 ): ManifestEntry => {
   const exports = manifestField(manifest, "exports")
   if (exports.length === 0) {
-    return new ManifestEntry(ManifestAnswer.NoFile, "")
+    return new ManifestEntry(MANIFEST_NO_FILE, "")
   }
   const forSubpath = manifestField(exports, subpath)
   // Node reads an `exports` object with no `.`-prefixed key as the condition
@@ -1618,7 +1616,7 @@ export const nishExportEntry = (
     conditions = exports
   }
   if (conditions.length === 0) {
-    return new ManifestEntry(ManifestAnswer.NoFile, "")
+    return new ManifestEntry(MANIFEST_NO_FILE, "")
   }
   let selected = targeted.length > 0 ? manifestField(conditions, targeted) : ""
   if (selected.length === 0) {
@@ -1630,11 +1628,11 @@ export const nishExportEntry = (
   if (selected.length > 0) {
     const target = manifestTarget(selected)
     return target === null
-      ? new ManifestEntry(ManifestAnswer.NoFile, "")
-      : new ManifestEntry(ManifestAnswer.Found, target)
+      ? new ManifestEntry(MANIFEST_NO_FILE, "")
+      : new ManifestEntry(MANIFEST_FOUND, target)
   }
-  if (forSubpath.length === 0 && manifestHasKeyOrValue(exports, ManifestScan.SubpathKey)) {
-    return new ManifestEntry(ManifestAnswer.NoFile, "")
+  if (forSubpath.length === 0 && manifestHasKeyOrValue(exports, SCAN_SUBPATH_KEY)) {
+    return new ManifestEntry(MANIFEST_NO_FILE, "")
   }
   // A string where the conditions would be is a target with no condition on
   // it at all — `".": "./index.js"` — which is as JavaScript as a map of
@@ -1642,21 +1640,21 @@ export const nishExportEntry = (
   // not follow, and stays the general answer.
   const first = conditions.charCodeAt(manifestSkipBlank(conditions, 0))
   if (first === QUOTE) {
-    return new ManifestEntry(ManifestAnswer.NotNish, "")
+    return new ManifestEntry(MANIFEST_NOT_NISH, "")
   }
   if (first !== OPEN_BRACE) {
-    return new ManifestEntry(ManifestAnswer.NoFile, "")
+    return new ManifestEntry(MANIFEST_NO_FILE, "")
   }
   if (manifestField(conditions, other).length > 0) {
-    return new ManifestEntry(ManifestAnswer.OtherMode, "")
+    return new ManifestEntry(MANIFEST_OTHER_MODE, "")
   }
   // `{"node": {"nish": "./x.ts"}}` may well declare the condition, one level
   // down where this reader does not look, so it is not a claim that the
   // package has none.
-  if (manifestHasKeyOrValue(conditions, ManifestScan.NestedValue)) {
-    return new ManifestEntry(ManifestAnswer.NoFile, "")
+  if (manifestHasKeyOrValue(conditions, SCAN_NESTED_VALUE)) {
+    return new ManifestEntry(MANIFEST_NO_FILE, "")
   }
-  return new ManifestEntry(ManifestAnswer.NotNish, "")
+  return new ManifestEntry(MANIFEST_NOT_NISH, "")
 }
 
 /**
@@ -1670,7 +1668,7 @@ export const nishExportTarget = (
   fallback: string
 ): string | null => {
   const entry = nishExportEntry(manifest, subpath, "", primary, fallback, "")
-  return entry.status === ManifestAnswer.Found ? entry.target : null
+  return entry.status === MANIFEST_FOUND ? entry.target : null
 }
 
 /** Nesting deeper than this is refused as unreadable, so a hostile manifest cannot exhaust the stack. */

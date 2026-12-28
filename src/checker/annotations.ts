@@ -19,8 +19,15 @@ import { simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/
 import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
-import { CheckContext, ExportedLayoutUse, NumberMode } from "./context"
-import { AliasInfo, CheckedProgram, ExportedLayout, StructInfo, StructKind } from "./program"
+import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
+import {
+  AliasInfo,
+  CheckedProgram,
+  ExportedLayout,
+  STRUCT_CLASS,
+  STRUCT_INTERFACE,
+  StructInfo,
+} from "./program"
 import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
@@ -90,9 +97,9 @@ export const typedArrayElement = (name: string): i32 => {
  * integer-only by design (docs/wp14-selfhost.md §5) and string equality
  * compares the lengths first anyway.
  */
-const scalarNamed = (name: string, numberMode: NumberMode): i32 => {
+const scalarNamed = (name: string, numberMode: i32): i32 => {
   if (name === "number") {
-    return numberMode === NumberMode.I32 ? T_I32 : T_F64
+    return numberMode === NUMBER_MODE_I32 ? T_I32 : T_F64
   }
   if (name === "boolean") {
     return T_BOOL
@@ -825,7 +832,7 @@ const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 =
 const refuseUndispatchable = (node: Node, iface: i32, ctx: CheckContext): boolean => {
   const info: StructInfo | null =
     ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.structByType(iface) : null
-  const isInterface = info !== null && info.kind === StructKind.Interface
+  const isInterface = info !== null && info.kind === STRUCT_INTERFACE
   if (info === null || !isInterface || !declaresMethod(info.decl)) {
     ctx.error(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
     return true
@@ -1170,7 +1177,7 @@ const reportTagClash = (ctx: CheckContext, node: Node, other: i32, variant: i32,
  * its `extends` and `implements` clauses, an interface straight after its name.
  */
 const declaredMembers = (info: StructInfo): Node[] =>
-  info.kind === StructKind.Class ? info.decl.children[3].children : info.decl.children[1].children
+  info.kind === STRUCT_CLASS ? info.decl.children[3].children : info.decl.children[1].children
 
 /** A variant's first instance field, as declared; `null` when it declares none. */
 const firstField = (info: StructInfo): Node | null => {
@@ -1294,7 +1301,7 @@ export const nullableOfChecked = (ctx: CheckContext, node: Node, inner: i32): i3
  * type (ranged integers, WP31), so that it is never taken in the meantime.
  */
 export const builtinTypeName = (name: string): boolean => {
-  if (scalarNamed(name, NumberMode.I32) >= 0) {
+  if (scalarNamed(name, NUMBER_MODE_I32) >= 0) {
     return true
   }
   if (typedArrayElement(name) >= 0) {

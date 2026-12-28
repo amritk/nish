@@ -51,13 +51,23 @@ import {
 } from "../../codegen/util"
 import { StringSet } from "../../support/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../../syntax/nodes"
-import { CheckedProgram, FunctionSig, FuseRole, MapCall, StructInfo } from "../../checker/program"
+import {
+  CheckedProgram,
+  FUSE_NONE,
+  FUSE_PROBE,
+  FUSE_UPDATE,
+  FUSE_USE,
+  FUSE_WRITE_FOUND,
+  FunctionSig,
+  MapCall,
+  StructInfo,
+} from "../../checker/program"
 import { declareResultTypes, loadSlot, packResultObject, unpackReturnedResult } from "../../codegen/result"
 import { resultLayout } from "../../checker/result"
 import { isFindCall } from "../../checker/arrays"
 import { referenceTag } from "../fnrefs/emit"
 import { isMapOwner } from "../../checker/generics"
-import { Local, Storage } from "../../checker/symbols"
+import { Local, STORAGE_PARAM } from "../../checker/symbols"
 import { isUndefined } from "../../checker/validator"
 import { HASH_KEY_GLOBAL } from "../../codegen/runtime"
 import { isWasmBuild } from "../../checker/visibility"
@@ -129,7 +139,7 @@ export const emitStoredKey = (emitter: Emitter, sig: FunctionSig, arg: Node): st
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` is not a key intrinsic`, emitter.opts.json))
   }
   const local: Local | null = arg.kind === NodeKind.Ident ? emitter.program.nodeLocals[arg.id] : null
-  if (local === null || local.storage !== Storage.Param || emitter.program.nodeCoercions[arg.id] >= 0) {
+  if (local === null || local.storage !== STORAGE_PARAM || emitter.program.nodeCoercions[arg.id] >= 0) {
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` takes a parameter`, emitter.opts.json))
   }
   const key = instance.typeArgs[0]
@@ -678,7 +688,7 @@ const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
   }
   // WP32 S5: the `get` of a fused update reads the update's probe.
   const fusion = emitter.program.fusion
-  if (fusion.roleOf(expr.id) === FuseRole.Use) {
+  if (fusion.roleOf(expr.id) === FUSE_USE) {
     const probe = fusedProbeOf(emitter, fusion.partnerOf(expr.id))
     return new MaybeParts(
       probe.found,
@@ -1238,19 +1248,19 @@ export const emitFusedCall = (emitter: Emitter, call: Node): string => {
   const fusion = emitter.program.fusion
   const role = fusion.roleOf(call.id)
   const args = call.children[1].children
-  if (role === FuseRole.Use) {
+  if (role === FUSE_USE) {
     return fusedProbeOf(emitter, fusion.partnerOf(call.id)).found
   }
-  if (role === FuseRole.Probe || role === FuseRole.Update) {
+  if (role === FUSE_PROBE || role === FUSE_UPDATE) {
     const probe = emitFusedProbe(emitter, call)
-    if (role === FuseRole.Probe) {
+    if (role === FUSE_PROBE) {
       return probe.found
     }
     emitFoundOrInsert(emitter, probe, emitter.emitExpression(args[1]))
     return probe.receiver
   }
   const probe = fusedProbeOf(emitter, fusion.partnerOf(call.id))
-  if (role === FuseRole.WriteFound) {
+  if (role === FUSE_WRITE_FOUND) {
     emitSetValueAt(emitter, probe, emitter.emitExpression(args[1]))
   } else if (isMapOwner(probe.owner)) {
     emitInsertAt(emitter, probe, emitter.emitExpression(args[1]))
@@ -1438,13 +1448,13 @@ export const fusedCalleesOf = (
   }
   const role = program.fusion.roleOf(call.id)
   const owner = sig.owner
-  if (role === FuseRole.None || owner === null) {
+  if (role === FUSE_NONE || owner === null) {
     return null
   }
-  if (role === FuseRole.Probe) {
+  if (role === FUSE_PROBE) {
     return methodsNamed(owner, ["probe"])
   }
-  if (role === FuseRole.Use) {
+  if (role === FUSE_USE) {
     // A `get` is a maybe, and reads its value only where it was found; a `has` reads nothing.
     const read: FunctionSig | null = table.isMaybe(program.nodeTypes[call.id]) ? valueReaderOf(sig) : null
     const out: FunctionSig[] = []
@@ -1453,10 +1463,10 @@ export const fusedCalleesOf = (
     }
     return out
   }
-  if (role === FuseRole.Update) {
+  if (role === FUSE_UPDATE) {
     return methodsNamed(owner, ["probe", "setValueAt", "insertAt"])
   }
-  return methodsNamed(owner, [role === FuseRole.WriteFound ? "setValueAt" : "insertAt"])
+  return methodsNamed(owner, [role === FUSE_WRITE_FOUND ? "setValueAt" : "insertAt"])
 }
 
 /** Whether `sig` is an instance of `nish/map`'s `reserve` or `getOrInsert`, lowered at every call. */

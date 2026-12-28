@@ -38,10 +38,11 @@ import {
   banner,
   ExternalFunction,
   jsExportName,
+  POS_PARAM,
+  POS_RETURN,
   pushAll,
   structsHoldingVectors,
   tsSignatureLine,
-  AbiPosition,
   withoutHandles,
 } from "./abi"
 import {
@@ -170,13 +171,13 @@ export const generateDts = (
     const params: string[] = []
     let i = 0
     while (i < fn.sig.paramNames.length) {
-      params.push(`${fn.sig.paramNames[i]}: ${wasmType(table, fn.sig.paramTypes[i], AbiPosition.Param)}`)
+      params.push(`${fn.sig.paramNames[i]}: ${wasmType(table, fn.sig.paramTypes[i], POS_PARAM)}`)
       i = i + 1
     }
     count = count + 1
     lines.push(docComment(table, fn))
     lines.push(
-      `  ${jsExportName(fn.sig)}(${params.join(", ")}): ${wasmType(table, fn.sig.returnType, AbiPosition.Return)};`
+      `  ${jsExportName(fn.sig)}(${params.join(", ")}): ${wasmType(table, fn.sig.returnType, POS_RETURN)};`
     )
   }
   if (count === 0) {

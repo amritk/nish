@@ -34,9 +34,10 @@ import {
   CheckedProgram,
   ConstInfo,
   FunctionSig,
+  ROLE_CONSTRUCTOR,
+  ROLE_METHOD,
+  STRUCT_CLASS,
   StructInfo,
-  StructKind,
-  FunctionRole,
 } from "../checker/program"
 import { T_BOOL, T_F32, T_F64, T_STRING, TypeTable } from "../checker/types"
 
@@ -179,7 +180,7 @@ const signatureLine = (table: TypeTable, sig: FunctionSig, before: string, after
 }
 
 const structText = (table: TypeTable, info: StructInfo, out: string[]): void => {
-  const kind = info.kind === StructKind.Class ? "class" : "interface"
+  const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
   const exported = info.exported ? " exported" : ""
   out.push(`struct ${table.typeName(info.type)} (${kind}) size=${info.size} align=${info.align}${exported}`)
   if (info.implementsInfos.length > 0) {
@@ -358,7 +359,7 @@ const dumpModule = (unit: ModuleUnit, table: TypeTable, facts: FactsTable, out: 
       // `define` per distinct type-argument tuple, in the module that declares
       // it, so what the dump can name is the template rather than a name the
       // linker will see.
-      const kindWord = structTemplate.kind === StructKind.Class ? "class" : "interface"
+      const kindWord = structTemplate.kind === STRUCT_CLASS ? "class" : "interface"
       what = `generic ${kindWord} ${structTemplate.sourceName}`
     } else if (template !== null) {
       what = `generic function ${template.sourceName}`
@@ -402,9 +403,9 @@ const dumpModule = (unit: ModuleUnit, table: TypeTable, facts: FactsTable, out: 
     if (sig.exported) {
       tags.push("exported")
     }
-    if (sig.role === FunctionRole.Method) {
+    if (sig.role === ROLE_METHOD) {
       tags.push("method")
-    } else if (sig.role === FunctionRole.Constructor) {
+    } else if (sig.role === ROLE_CONSTRUCTOR) {
       tags.push("constructor")
     }
     if (entry !== null && entry === sig) {

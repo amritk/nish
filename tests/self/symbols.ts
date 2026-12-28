@@ -8,7 +8,7 @@
 // pointer the checker promised was not null, so the two implementations are
 // driven through it step for step and their answers diffed.
 
-import { Local, Scope, Storage } from "../../src/checker/symbols"
+import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM } from "../../src/checker/symbols"
 import { T_F64, T_I32, T_STRING, TypeTable } from "../../src/checker/types"
 
 /** `name -> declared type -> what it reads as here`, or that it is not in scope. */
@@ -29,13 +29,13 @@ export const main = (): number => {
   const out: string[] = []
 
   const root = new Scope(null)
-  const a = new Local("a", T_I32, true, Storage.Local)
-  const b = new Local("b", nullableString, false, Storage.Param)
-  const c = new Local("c", nullableNode, true, Storage.Local)
+  const a = new Local("a", T_I32, true, STORAGE_LOCAL)
+  const b = new Local("b", nullableString, false, STORAGE_PARAM)
+  const c = new Local("c", nullableNode, true, STORAGE_LOCAL)
   out.push(`declare a ${root.declare(a) ? 1 : 0}`)
   out.push(`declare b ${root.declare(b) ? 1 : 0}`)
   out.push(`declare c ${root.declare(c) ? 1 : 0}`)
-  out.push(`declare a again ${root.declare(new Local("a", T_F64, true, Storage.Local)) ? 1 : 0}`)
+  out.push(`declare a again ${root.declare(new Local("a", T_F64, true, STORAGE_LOCAL)) ? 1 : 0}`)
   report(out, table, root, "root", "a")
   report(out, table, root, "root", "b")
   report(out, table, root, "root", "c")
@@ -43,11 +43,11 @@ export const main = (): number => {
 
   // A block shadows: the inner `a` is a different variable of a different type.
   const inner = root.child()
-  const shadow = new Local("a", T_F64, false, Storage.Local)
+  const shadow = new Local("a", T_F64, false, STORAGE_LOCAL)
   out.push(`shadow ${inner.declare(shadow) ? 1 : 0}`)
   report(out, table, inner, "inner", "a")
   report(out, table, inner, "inner", "b")
-  out.push(`storage ${a.storage === Storage.Local ? 1 : 0} ${b.storage === Storage.Param ? 1 : 0}`)
+  out.push(`storage ${a.storage === STORAGE_LOCAL ? 1 : 0} ${b.storage === STORAGE_PARAM ? 1 : 0}`)
   out.push(`mutable ${a.mutable ? 1 : 0} ${shadow.mutable ? 1 : 0}`)
   out.push(`declares here ${inner.declaresHere("a") ? 1 : 0} ${inner.declaresHere("b") ? 1 : 0}`)
 

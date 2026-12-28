@@ -118,95 +118,26 @@ the families S4 converted, so a constant that brings one back is counted.
 
 ```text
 src/analysis/arena-report.ts REST_
-src/analysis/arena-report.ts SCOPE_
-src/analysis/attributes.ts COMPOSE_CTOR
-src/analysis/attributes.ts COMPOSE_METHOD
-src/analysis/attributes.ts COMPOSE_NONE
-src/analysis/attributes.ts DIRT_
 src/analysis/attributes.ts PAST_
-src/analysis/attributes.ts ROOT_
-src/analysis/attributes.ts USE_
-src/analysis/attributes.ts WALK_
-src/analysis/bounds.ts FACT_
 src/analysis/escape.ts BLOCK_
-src/analysis/escape.ts CALLEE_
 src/analysis/escape.ts LOOP_
-src/break/director.ts SCENE_
-src/break/game.ts CAPSULE_
-src/break/game.ts GAME_
-src/break/game.ts PHASE_
-src/break/intro.ts INTRO_DONE
-src/break/intro.ts INTRO_PLAYING
-src/break/intro.ts INTRO_QUIT
-src/break/levels.ts BRICK_
-src/break/menu.ts ACT_
-src/break/menu.ts SCREEN_
-src/checker/context.ts LOOP_
-src/checker/context.ts NUMBER_
-src/checker/program.ts ACC_
-src/checker/program.ts FUSE_
-src/checker/program.ts JSON_
 src/checker/program.ts MAP_
-src/checker/program.ts PAR_
-src/checker/program.ts ROLE_
-src/checker/program.ts STRUCT_
-src/checker/program.ts SWITCH_
-src/checker/symbols.ts STORAGE_
-src/checker/types.ts ABI_
-src/codegen/runtime.ts WRITES_
-src/contracts/fault-eval.ts FV_
-src/contracts/fault-eval.ts S_
 src/driver/manifest.ts ENGINE_
-src/driver/manifest.ts MANIFEST_FOUND
-src/driver/manifest.ts MANIFEST_NOT_NISH
-src/driver/manifest.ts MANIFEST_NO_FILE
-src/driver/manifest.ts MANIFEST_OTHER_MODE
-src/driver/manifest.ts SCAN_
 src/driver/upgrade.ts CHANNEL_
 src/emit-ts/records.ts COPY_
-src/features/async/emit.ts ASYNC_
 src/features/builder/check.ts BUILDER_
 src/features/failure/failure.ts ERROR_
 src/features/failure/seams.ts FAILURE_
-src/features/json/emit.ts PART_
-src/features/json/typed.ts JSON_FIELD_
-src/features/json/typed.ts JSON_HOLDS_
 src/features/json/typed.ts JSON_UNKNOWN_
 src/features/module-storage/storage.ts FAULT_
-src/features/parallel/parallel.ts CAPTURE_
-src/features/parallel/parallel.ts REF_
-src/features/region/rules.ts ORIGIN_
 src/features/secret/secret.ts FRESH_
-src/features/secret/secret.ts ROLE_
 src/features/secret/secret.ts SECRET_
 src/features/shm-window/window.ts SHM_
 src/features/shm-window/window.ts SQLITE_
 src/features/simd/kernels.ts AES_
 src/features/simd/kernels.ts BYTES_
-src/interop/abi.ts POS_
-src/interop/napi.ts BOX_
-src/interop/napi.ts FAIL_
-src/interop/napi.ts READ_
 src/portability/records.ts SEEN_
-src/tools/c-import/ast-stream.ts AST_BAD
-src/tools/c-import/ast-stream.ts AST_BIG
-src/tools/c-import/ast-stream.ts AST_END
-src/tools/c-import/ast-stream.ts AST_ITEM
 src/tools/c-import/c-import.ts AS_
-src/tools/c-import/c-import.ts BASE_
-src/tools/c-import/c-import.ts CHAR_
-src/tools/c-import/c-import.ts FIT_
-src/tools/c-import/c-import.ts RETURN_
-src/tools/c-import/cjson.ts CJ_ARRAY
-src/tools/c-import/cjson.ts CJ_BOOLEAN
-src/tools/c-import/cjson.ts CJ_NULL
-src/tools/c-import/cjson.ts CJ_NUMBER
-src/tools/c-import/cjson.ts CJ_OBJECT
-src/tools/c-import/cjson.ts CJ_STRING
-src/tools/c-import/cpp-import.ts NAME_
-src/tools/c-import/cpp.ts CPP_
-src/tools/c-import/cpp.ts REF_
-src/tools/c-import/handles.ts HANDLE_
 std/credential.ts PATH_
 std/crypto/bcrypt-batch.ts BCRYPT_BATCH_HASH
 std/crypto/bcrypt-batch.ts BCRYPT_BATCH_VERIFY
@@ -725,6 +656,18 @@ keeps its constants. The `std/` files with an enum below did not load before
 S4 either, because they import a `nish:` module Node does not have or held an
 enum already.
 
+"Kept, cost" marks a closed family of `src/` whose enum raised the self-compile.
+The IR of each file is the same with the enum, but `Kind.A` is three syntax
+nodes where the constant was one, so the compiler does more work on its own
+source. The plan lets no figure rise, so such a family keeps its constants. The
+three figures after the enum's name are what that one enum did to the
+self-compile: instructions, peak heap bytes and bytes allocated, measured on
+683875afc with every other enum of `src/` reverted. The peak and the total move
+in steps, so the costs of two enums do not add up. For that reason the enums
+that stay were measured together, on b21815a26: 256,413 instructions, 652,376
+bytes of peak heap and 894,408 bytes allocated below the same source without
+them, with `.text` unchanged.
+
 The converted families are on the list `kind-consts` reads, above. A family is
 listed by its prefix, or by each constant's full name where a kept constant of
 the same file has the same prefix.
@@ -733,87 +676,87 @@ the same file has the same prefix.
 
 | File | Prefix | Constants | Verdict |
 | --- | --- | ---: | --- |
-| `src/analysis/arena-report.ts` | `SCOPE_` | 3 | enum `ScopeKind` |
+| `src/analysis/arena-report.ts` | `SCOPE_` | 3 | kept, cost: `ScopeKind` +77,989 / +130,960 / +262,208 |
 | `src/analysis/arena-report.ts` | `DROPS_` | 4 | kept, sentinel: negative codes that share an `i32` with real ids |
 | `src/analysis/arena-report.ts` | `REST_` | 3 | enum `RestOf` |
-| `src/analysis/attributes.ts` | `ROOT_` | 4 | enum `PathRoot` |
-| `src/analysis/attributes.ts` | `DIRT_` | 4 | enum `DirtKind` |
-| `src/analysis/attributes.ts` | `COMPOSE_` | 4 | enum `Compose`; kept: `COMPOSE_DEPTH` is a limit |
-| `src/analysis/attributes.ts` | `WALK_` | 3 | enum `WalkAnswer` |
-| `src/analysis/attributes.ts` | `USE_` | 5 | enum `RefUse` |
+| `src/analysis/attributes.ts` | `ROOT_` | 4 | kept, cost: `PathRoot` +899,460 / +136,416 / -643,344 |
+| `src/analysis/attributes.ts` | `DIRT_` | 4 | kept, cost: `DirtKind` +399,624 / +131,152 / -653,480 |
+| `src/analysis/attributes.ts` | `COMPOSE_` | 4 | kept, cost: `Compose` +388,759 / +131,080 / -459,752; kept: `COMPOSE_DEPTH` is a limit |
+| `src/analysis/attributes.ts` | `WALK_` | 3 | kept, cost: `WalkAnswer` +343,414 / +67,344 / -453,232 |
+| `src/analysis/attributes.ts` | `USE_` | 5 | kept, cost: `RefUse` +1,130,156 / +138,080 / -709,416 |
 | `src/analysis/attributes.ts` | `ANSWER_` | 3 | kept, ordered: joined with `Math.max` |
 | `src/analysis/attributes.ts` | `STANCE_` | 7 | kept, ordered, and printed |
 | `src/analysis/attributes.ts` | `PAST_` | 3 | enum `PastWrite` |
-| `src/analysis/bounds.ts` | `FACT_` | 10 | enum `FactKind` |
+| `src/analysis/bounds.ts` | `FACT_` | 10 | kept, cost: `FactKind` +655,535 / +71,536 / -316,368 |
 | `src/analysis/escape.ts` | `FLOW_` | 3 | kept, ordered: tested with `>=` and `<` |
 | `src/analysis/escape.ts` | `LOOP_` | 8 | enum `ScopeBar` |
 | `src/analysis/escape.ts` | `BLOCK_` | 3 | enum `ScopeBar` |
-| `src/analysis/escape.ts` | `CALLEE_` | 2 | enum `CalleeLook` |
+| `src/analysis/escape.ts` | `CALLEE_` | 2 | kept, cost: `CalleeLook` +83,532 / +65,488 / -393,024 |
 | `src/analysis/panics.ts` | `PANIC_` | 26 | kept, wire: `--emit-panics` prints them, and a site tests `>= 0` |
 | `src/break/break.ts` | `WALL_` | 2 | kept, sizes |
 | `src/break/director.ts` | `DIRECTOR_` | 4 | kept, step counts, rows and sizes |
-| `src/break/director.ts` | `SCENE_` | 3 | enum `Scene` |
-| `src/break/game.ts` | `GAME_` | 4 | enum `GameStatus` |
-| `src/break/game.ts` | `PHASE_` | 6 | enum `GamePhase` |
+| `src/break/director.ts` | `SCENE_` | 3 | kept, cost: `Scene` +389,238 / +131,128 / -65,384 |
+| `src/break/game.ts` | `GAME_` | 4 | kept, cost: `GameStatus` +402,213 / +130,736 / -458,864 |
+| `src/break/game.ts` | `PHASE_` | 6 | kept, cost: `GamePhase` +617,149 / +131,704 / -326,504 |
 | `src/break/game.ts` | `SOUND_` | 14 | kept, arithmetic: an index into the sound counts |
 | `src/break/game.ts` | `MAX_` | 8 | kept, limits |
-| `src/break/game.ts` | `CAPSULE_` | 6 | enum `CapsuleKind` |
+| `src/break/game.ts` | `CAPSULE_` | 6 | kept, cost: `CapsuleKind` +496,861 / +131,544 / -129,976 |
 | `src/break/game.ts` | `HIT_` | 5 | kept, sentinel: codes that share an `i32` with brick indexes |
-| `src/break/intro.ts` | `INTRO_` | 4 | enum `IntroStep`; kept: `INTRO_STEPS` is a step count |
+| `src/break/intro.ts` | `INTRO_` | 4 | kept, cost: `IntroStep` +344,897 / +131,128 / -130,936; kept: `INTRO_STEPS` is a step count |
 | `src/break/intro.ts` | `SPEED_` | 2 | kept, step counts |
 | `src/break/intro.ts` | `SPLIT_` | 3 | kept, step counts |
 | `src/break/intro.ts` | `RING_` | 2 | kept, a step count and a colour |
 | `src/break/intro.ts` | `TRAIL_` | 2 | kept, colours |
 | `src/break/levels.ts` | `LEVEL_` | 2 | kept, sizes |
-| `src/break/levels.ts` | `BRICK_` | 5 | enum `Brick` |
+| `src/break/levels.ts` | `BRICK_` | 5 | kept, cost: `Brick` +370,726 / -66,808 / +195,896 |
 | `src/break/menu.ts` | `MENU_` | 5 | kept, sentinel: codes that share an `i32` with level numbers; the rest are counts |
-| `src/break/menu.ts` | `SCREEN_` | 4 | enum `MenuScreen` |
+| `src/break/menu.ts` | `SCREEN_` | 4 | kept, cost: `MenuScreen` +514,611 / +131,352 / -196,264 |
 | `src/break/menu.ts` | `ITEM_` | 5 | kept, arithmetic: a cursor wrapped by `ITEM_COUNT` |
 | `src/break/menu.ts` | `ROW_` | 9 | kept, arithmetic: a cursor wrapped by `ROW_COUNT` |
 | `src/break/menu.ts` | `WALL_` | 2 | kept, sizes |
 | `src/break/menu.ts` | `BG_` | 3 | kept, colours |
-| `src/break/menu.ts` | `ACT_` | 8 | enum `MenuAct` |
+| `src/break/menu.ts` | `ACT_` | 8 | kept, cost: `MenuAct` +571,363 / +66,808 / -719,672 |
 | `src/capabilities/capabilities.ts` | `CAP_` | 14 | kept, flag: each is a bit position in a mask, and an index into the names |
 | `src/capabilities/lock.ts` | `DIGIT_` | 2 | kept, character codes |
 | `src/capabilities/lock.ts` | `OPEN_` | 2 | kept, character codes |
 | `src/capabilities/lock.ts` | `CLOSE_` | 2 | kept, character codes |
 | `src/capabilities/lock.ts` | `LOWER_` | 6 | kept, character codes |
-| `src/checker/context.ts` | `NUMBER_` | 2 | enum `NumberMode` |
-| `src/checker/context.ts` | `LOOP_` | 3 | enum `LoopKind` |
+| `src/checker/context.ts` | `NUMBER_` | 2 | kept, cost: `NumberMode` +732,379 / +262,728 / -196,088 |
+| `src/checker/context.ts` | `LOOP_` | 3 | kept, cost: `LoopKind` +455,198 / +65,864 / -851,712 |
 | `src/checker/expressions.ts` | `WANT_` | 3 | kept, sentinel: negative codes that share an `i32` with type ids, tested `< 0` |
 | `src/checker/generics.ts` | `MAX_` | 2 | kept, limits |
 | `src/checker/loop-flow.ts` | `FLOW_` | 3 | kept, packing constants and a limit |
 | `src/checker/nish-modules.ts` | `NET_` | 8 | kept, character codes |
-| `src/checker/program.ts` | `ROLE_` | 3 | enum `FunctionRole` |
-| `src/checker/program.ts` | `STRUCT_` | 2 | enum `StructKind` |
-| `src/checker/program.ts` | `SWITCH_` | 2 | enum `SwitchCover` |
-| `src/checker/program.ts` | `PAR_` | 8 | enum `ParallelKind` |
+| `src/checker/program.ts` | `ROLE_` | 3 | kept, cost: `FunctionRole` +670,931 / +197,896 / -524,272 |
+| `src/checker/program.ts` | `STRUCT_` | 2 | kept, cost: `StructKind` +747,591 / +265,088 / +141,824 |
+| `src/checker/program.ts` | `SWITCH_` | 2 | kept, cost: `SwitchCover` +463,026 / +196,360 / -501,688 |
+| `src/checker/program.ts` | `PAR_` | 8 | kept, cost: `ParallelKind` +259,713 / +131,968 / -108,760 |
 | `src/checker/program.ts` | `MAP_` | 6 | enum `MapCall` |
-| `src/checker/program.ts` | `JSON_` | 4 | enum `JsonCall` |
-| `src/checker/program.ts` | `FUSE_` | 6 | enum `FuseRole` |
-| `src/checker/program.ts` | `ACC_` | 3 | enum `FuseRole` |
-| `src/checker/symbols.ts` | `STORAGE_` | 2 | enum `Storage` |
+| `src/checker/program.ts` | `JSON_` | 4 | kept, cost: `JsonCall` not measured apart from `FuseRole` |
+| `src/checker/program.ts` | `FUSE_` | 6 | kept, cost: `FuseRole` +485,104 / +63,280 / -466,056 |
+| `src/checker/program.ts` | `ACC_` | 3 | kept, cost: `FuseRole` +485,104 / +63,280 / -466,056 |
+| `src/checker/symbols.ts` | `STORAGE_` | 2 | kept, cost: `Storage` +587,102 / +199,640 / +1,115,048 |
 | `src/checker/types.ts` | `T_` | 16 | kept, arithmetic: ids into the type table, range-tested |
 | `src/checker/types.ts` | `K_` | 15 | kept, arithmetic: range-tested, and printed into the intern key |
 | `src/checker/types.ts` | `R_` | 3 | kept, printed into the intern key, and held in a column shared with ids |
-| `src/checker/types.ts` | `ABI_` | 3 | enum `CallAbi` |
+| `src/checker/types.ts` | `ABI_` | 3 | kept, cost: `CallAbi` +352,895 / +66,512 / -517,448 |
 | `src/codegen/ops.ts` | `OVERFLOW_` | 4 | kept, printed into the emitted names |
 | `src/codegen/runtime.ts` | `EFFECT_` | 3 | kept, ordered |
-| `src/codegen/runtime.ts` | `WRITES_` | 4 | enum `Writes` |
+| `src/codegen/runtime.ts` | `WRITES_` | 4 | kept, cost: `Writes` +200,122 / +131,144 / -327,384 |
 | `src/compile.ts` | `PROFILE_` | 2 | kept, wire: what the runtime answers |
 | `src/compile.ts` | `DISTRUST_` | 5 | kept, wire: what the runtime answers |
 | `src/contracts/caller.ts` | `ATOM_` | 13 | kept, packed: opcodes held as words beside their operands in one `i32[]` |
-| `src/contracts/fault-eval.ts` | `FV_` | 4 | enum `FaultValueKind` |
+| `src/contracts/fault-eval.ts` | `FV_` | 4 | kept, cost: `FaultValueKind` +410,627 / +131,128 / -262,040 |
 | `src/contracts/fault-eval.ts` | `FAULT_` | 3 | kept, limits |
-| `src/contracts/fault-eval.ts` | `S_` | 5 | enum `FaultFlow` |
+| `src/contracts/fault-eval.ts` | `S_` | 5 | kept, cost: `FaultFlow` +209,220 / +131,128 / +65,720 |
 | `src/contracts/violation.ts` | `ATOM_` | 2 | kept, packed: the opcodes of `src/contracts/caller.ts` |
 | `src/diagnostics/diagnostics.ts` | `CH_` | 4 | kept, character codes |
 | `src/driver/manifest.ts` | `UPPER_` | 2 | kept, character codes |
 | `src/driver/manifest.ts` | `LOWER_` | 8 | kept, character codes |
-| `src/driver/manifest.ts` | `MANIFEST_` | 6 | enum `ManifestAnswer`; the `_LIMIT` members are limits |
+| `src/driver/manifest.ts` | `MANIFEST_` | 6 | kept, cost: `ManifestAnswer` +201,598 / +196,704 / +65,840; the `_LIMIT` members are limits |
 | `src/driver/manifest.ts` | `OPEN_` | 2 | kept, character codes |
 | `src/driver/manifest.ts` | `CLOSE_` | 2 | kept, character codes |
-| `src/driver/manifest.ts` | `SCAN_` | 2 | enum `ManifestScan` |
+| `src/driver/manifest.ts` | `SCAN_` | 2 | kept, cost: `ManifestScan` +102,793 / +131,152 / +432 |
 | `src/driver/manifest.ts` | `ENGINE_` | 3 | enum `EngineFloor` |
 | `src/driver/packages.ts` | `DIGIT_` | 2 | kept, character codes |
 | `src/driver/packages.ts` | `UPPER_` | 2 | kept, character codes |
@@ -823,52 +766,53 @@ the same file has the same prefix.
 | `src/emit-ts/records.ts` | `COPY_` | 3 | enum `CopyKind` |
 | `src/features/accumulate/check.ts` | `TAIL_` | 3 | kept, flag |
 | `src/features/async/check.ts` | `AWAIT_` | 2 | kept, limits |
-| `src/features/async/emit.ts` | `ASYNC_` | 3 | enum `AsyncCall` |
+| `src/features/async/emit.ts` | `ASYNC_` | 3 | kept, cost: `AsyncCall` +125,087 / +65,440 / +131,968 |
 | `src/features/builder/check.ts` | `BUILDER_` | 8 | enum `BuilderCall` |
 | `src/features/failure/failure.ts` | `ERROR_` | 3 | enum `ErrorKind` |
 | `src/features/failure/seams.ts` | `FAILURE_` | 5 | enum `FailureSeam` |
-| `src/features/json/emit.ts` | `PART_` | 10 | enum `JsonPartKind` |
+| `src/features/json/emit.ts` | `PART_` | 10 | kept, cost: `JsonPartKind` +502,846 / +199,520 / +331,312 |
 | `src/features/json/emit.ts` | `JSON_` | 2 | kept, thresholds |
-| `src/features/json/typed.ts` | `JSON_` | 41 | enum `JsonFieldKind`, `JsonUnknown`, `JsonHolds`; kept: `JSON_KEYWORD_` and `JSON_KIND_` are arithmetic: shifted, indexed and printed |
+| `src/features/json/typed.ts` | `JSON_` | 41 | enum `JsonUnknown`; kept, cost: `JsonFieldKind` +821,312 / +199,216 / +723,888, `JsonHolds` -46,800 / -192 / +130,224; kept: `JSON_KEYWORD_` and `JSON_KIND_` are arithmetic: shifted, indexed and printed |
 | `src/features/module-storage/root.ts` | `KIND_` | 4 | kept, printed into the emitted tracer record |
 | `src/features/module-storage/root.ts` | `ELEMS_` | 3 | kept, sentinel: codes that share an `i32` with counts, printed into the IR |
 | `src/features/module-storage/storage.ts` | `STORAGE_` | 2 | kept, limits |
 | `src/features/module-storage/storage.ts` | `FAULT_` | 5 | enum `StorageFault` |
 | `src/features/module-storage/twins.ts` | `TWIN_` | 4 | kept, character codes |
-| `src/features/parallel/parallel.ts` | `CAPTURE_` | 6 | enum `CaptureRule` |
-| `src/features/parallel/parallel.ts` | `REF_` | 3 | enum `ChannelRefKind` |
+| `src/features/parallel/parallel.ts` | `CAPTURE_` | 6 | kept, cost: `CaptureRule` +542,349 / +130,520 / +1,004,872 |
+| `src/features/parallel/parallel.ts` | `REF_` | 3 | kept, cost: `ChannelRefKind` +123,869 / +131,240 / -193,800 |
 | `src/features/region/check.ts` | `REGION_` | 14 | kept, ordered: range-tested |
-| `src/features/region/rules.ts` | `ORIGIN_` | 10 | enum `Origin` |
+| `src/features/region/rules.ts` | `ORIGIN_` | 10 | kept, cost: `Origin` +757,681 / +69,624 / +70,280 |
 | `src/features/secret/secret.ts` | `SECRET_` | 5 | enum `SecretCall` |
-| `src/features/secret/secret.ts` | `ROLE_` | 8 | enum `SecretRole` |
+| `src/features/secret/secret.ts` | `ROLE_` | 8 | kept, cost: `SecretRole` +294,339 / +67,232 / -452,984 |
 | `src/features/secret/secret.ts` | `FRESH_` | 2 | enum `FreshUse` |
 | `src/features/shm-window/window.ts` | `SHM_` | 3 | enum `WindowCall` |
 | `src/features/shm-window/window.ts` | `SQLITE_` | 2 | enum `WindowCall` |
 | `src/features/simd/kernels.ts` | `AES_` | 5 | enum `AesSeam` |
 | `src/features/simd/kernels.ts` | `BYTES_` | 6 | enum `BytesWalk` |
-| `src/interop/abi.ts` | `POS_` | 2 | enum `AbiPosition` |
+| `src/interop/abi.ts` | `POS_` | 2 | kept, cost: `AbiPosition` +217,707 / +197,056 / +197,712 |
 | `src/interop/abi.ts` | `CHAR_` | 10 | kept, character codes |
-| `src/interop/napi.ts` | `READ_` | 4 | enum `NapiRead` |
-| `src/interop/napi.ts` | `FAIL_` | 3 | enum `NapiFail` |
-| `src/interop/napi.ts` | `BOX_` | 4 | enum `NapiBox` |
+| `src/interop/napi.ts` | `READ_` | 4 | kept, cost: `NapiRead` +162,067 / +196,680 / +262,376 |
+| `src/interop/napi.ts` | `FAIL_` | 3 | kept, cost: `NapiFail` +125,953 / +131,128 / +262,376 |
+| `src/interop/napi.ts` | `BOX_` | 4 | kept, cost: `NapiBox` +185,176 / +196,680 / +131,272 |
 | `src/portability/records.ts` | `SEEN_` | 4 | enum `SeenBy` |
 | `src/portability/records.ts` | `EFFECT_` | 5 | kept, flag |
+| `src/portability/strings.ts` | `NOT_A_SOURCE`, `OFFSET`, `CODE_UNIT` | 3 | kept, no shared prefix: outside this table's rule, and private to one walk |
 | `src/syntax/lexer.ts` | `CH_` | 61 | kept, character codes |
 | `src/syntax/nodes.ts` | `FLAG_` | 34 | kept, flag |
 | `src/syntax/parser.ts` | `CH_` | 2 | kept, character codes |
 | `src/syntax/tokens.ts` | `TOK_` | 97 | kept, ordered: range-tested |
-| `src/tools/c-import/ast-stream.ts` | `AST_` | 5 | enum `AstNext`; kept: `AST_CHUNK` is a size |
+| `src/tools/c-import/ast-stream.ts` | `AST_` | 5 | kept, cost: `AstNext` +207,350 / +196,848 / -196,312; kept: `AST_CHUNK` is a size |
 | `src/tools/c-import/c-import.ts` | `PROBE_` | 2 | kept, sizes |
-| `src/tools/c-import/c-import.ts` | `BASE_` | 8 | enum `CBase` |
-| `src/tools/c-import/c-import.ts` | `CHAR_` | 3 | enum `CharSign` |
-| `src/tools/c-import/c-import.ts` | `RETURN_` | 4 | enum `ReturnRule` |
-| `src/tools/c-import/c-import.ts` | `FIT_` | 4 | enum `Fit` |
+| `src/tools/c-import/c-import.ts` | `BASE_` | 8 | kept, cost: `CBase` +818,592 / +199,400 / +2,888 |
+| `src/tools/c-import/c-import.ts` | `CHAR_` | 3 | kept, cost: `CharSign` +192,581 / +196,648 / +131,288 |
+| `src/tools/c-import/c-import.ts` | `RETURN_` | 4 | kept, cost: `ReturnRule` +226,680 / +196,880 / +131,552 |
+| `src/tools/c-import/c-import.ts` | `FIT_` | 4 | kept, cost: `Fit` +168,926 / +196,320 / -272 |
 | `src/tools/c-import/c-import.ts` | `AS_` | 4 | enum `WordKind` |
-| `src/tools/c-import/cjson.ts` | `CJ_` | 8 | enum `CJsonKind`; kept: the `CJ_MAX_` members are limits |
-| `src/tools/c-import/cpp-import.ts` | `NAME_` | 4 | enum `CppNameKind` |
-| `src/tools/c-import/cpp.ts` | `CPP_` | 5 | enum `CppKind` |
-| `src/tools/c-import/cpp.ts` | `REF_` | 3 | enum `CppReference` |
-| `src/tools/c-import/handles.ts` | `HANDLE_` | 6 | enum `ParamRole` |
+| `src/tools/c-import/cjson.ts` | `CJ_` | 8 | kept, cost: `CJsonKind` +317,455 / +197,736 / +1,416; kept: the `CJ_MAX_` members are limits |
+| `src/tools/c-import/cpp-import.ts` | `NAME_` | 4 | kept, cost: `CppNameKind` +191,600 / +196,728 / -196,280 |
+| `src/tools/c-import/cpp.ts` | `CPP_` | 5 | kept, cost: `CppKind` +309,262 / +197,576 / -195,536 |
+| `src/tools/c-import/cpp.ts` | `REF_` | 3 | kept, cost: `CppReference` +260,808 / +197,472 / -64,416 |
+| `src/tools/c-import/handles.ts` | `HANDLE_` | 6 | kept, cost: `ParamRole` +287,975 / +196,288 / -197,024 |
 | `src/tools/proto/parse.ts` | `MAX_` | 2 | kept, limits |
 
 #### In `std/`

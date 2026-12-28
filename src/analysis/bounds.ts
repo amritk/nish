@@ -162,10 +162,11 @@ import { StringMap } from "../support/map"
 import {
   CheckedProgram,
   FunctionSig,
+  PAR_MAP,
+  ROLE_FUNCTION,
+  ROLE_METHOD,
   inlineElementStruct,
   isArraySliceInstance,
-  FunctionRole,
-  ParallelKind,
 } from "../checker/program"
 import { Options } from "../driver/options"
 import { isAsciiText } from "../support/strings"
@@ -184,7 +185,7 @@ import {
   isVoidSpawn,
   parallelRoleOf,
 } from "../features/parallel/parallel"
-import { Local, Storage } from "../checker/symbols"
+import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
 import {
   DeclaredRange,
   T_BOOL,
@@ -206,19 +207,16 @@ import {
 /** The largest bound the fold carries; a literal past it is answered "not a bound". */
 const I32_MAX: i64 = 2147483647
 
-/** What a fact says of a variable: that it is never negative, or how it stands to a bound. */
-enum FactKind {
-  NonNegative = 0,
-  Below = 1,
-  AtMost = 2,
-  MaxIndex = 3,
-  MinLength = 4,
-  MinValue = 5,
-  Excludes = 6,
-  Ordered = 7,
-  Product = 8,
-  Window = 9,
-}
+const FACT_NON_NEGATIVE: i32 = 0
+const FACT_BELOW: i32 = 1
+const FACT_AT_MOST: i32 = 2
+const FACT_MAX_INDEX: i32 = 3
+const FACT_MIN_LENGTH: i32 = 4
+const FACT_MIN_VALUE: i32 = 5
+const FACT_EXCLUDES: i32 = 6
+const FACT_ORDERED: i32 = 7
+const FACT_PRODUCT: i32 = 8
+const FACT_WINDOW: i32 = 9
 
 /**
  * One fact. `v` is the index variable for every kind but `minLength`, whose `v`
@@ -235,13 +233,13 @@ enum FactKind {
  * index locals (`windowFact`); `u` is null for every other kind.
  */
 class Fact {
-  kind: FactKind
+  kind: i32
   v: Local
   w: Local | null
   n: i32
   u: Local | null
 
-  constructor(kind: FactKind, v: Local, w: Local | null, n: i32) {
+  constructor(kind: i32, v: Local, w: Local | null, n: i32) {
     this.kind = kind
     this.v = v
     this.w = w
@@ -252,7 +250,7 @@ class Fact {
 
 /** `off + len <= w.length`, a `window` fact. */
 const windowFact = (off: Local, len: Local, w: Local): Fact => {
-  const fact = new Fact(FactKind.Window, len, w, 0)
+  const fact = new Fact(FACT_WINDOW, len, w, 0)
   fact.u = off
   return fact
 }
@@ -638,7 +636,7 @@ const knownExcludes = (state: State, v: Local, n: i32): boolean => {
   return false
 }
 
-/** `low <= high`: the one local, or a fact the state holds (`FactKind.Ordered`). */
+/** `low <= high`: the one local, or a fact the state holds (`FACT_ORDERED`). */
 const knownOrdered = (state: State, low: Local, high: Local): boolean => {
   if (low === high) {
     return true
@@ -723,7 +721,7 @@ const forgetRange = (state: State, v: Local): void => {
 }
 
 const addFact = (state: State, fact: Fact): void => {
-  if (fact.kind === FactKind.Window) {
+  if (fact.kind === FACT_WINDOW) {
     const off = fact.u
     const w = fact.w
     if (off !== null && w !== null && !knownWindow(state, off, fact.v, w)) {
@@ -733,7 +731,7 @@ const addFact = (state: State, fact: Fact): void => {
     }
     return
   }
-  if (fact.kind === FactKind.Product) {
+  if (fact.kind === FACT_PRODUCT) {
     const right = fact.w
     if (right !== null) {
       const known = knownProductCap(state, fact.v, right)
@@ -745,7 +743,7 @@ const addFact = (state: State, fact: Fact): void => {
     }
     return
   }
-  if (fact.kind === FactKind.Ordered) {
+  if (fact.kind === FACT_ORDERED) {
     const high = fact.w
     if (high !== null && !knownOrdered(state, fact.v, high)) {
       state.orderedLow.push(fact.v)
@@ -753,14 +751,14 @@ const addFact = (state: State, fact: Fact): void => {
     }
     return
   }
-  if (fact.kind === FactKind.Excludes) {
+  if (fact.kind === FACT_EXCLUDES) {
     if (!knownExcludes(state, fact.v, fact.n)) {
       state.excludedVar.push(fact.v)
       state.excludedValue.push(fact.n)
     }
     return
   }
-  if (fact.kind === FactKind.NonNegative) {
+  if (fact.kind === FACT_NON_NEGATIVE) {
     for (const x of state.nonNegative) {
       if (x === fact.v) {
         return
@@ -769,7 +767,7 @@ const addFact = (state: State, fact: Fact): void => {
     state.nonNegative.push(fact.v)
     return
   }
-  if (fact.kind === FactKind.Below) {
+  if (fact.kind === FACT_BELOW) {
     // A shorter reach than one already recorded changes no answer.
     const w = fact.w
     if (w !== null && belowReach(state, fact.v, w) < fact.n) {
@@ -779,7 +777,7 @@ const addFact = (state: State, fact: Fact): void => {
     }
     return
   }
-  if (fact.kind === FactKind.AtMost) {
+  if (fact.kind === FACT_AT_MOST) {
     const above = fact.w
     if (above !== null && !knownAtMost(state, fact.v, above)) {
       state.atMostIndex.push(fact.v)
@@ -787,15 +785,15 @@ const addFact = (state: State, fact: Fact): void => {
     }
     return
   }
-  if (fact.kind === FactKind.MaxIndex) {
+  if (fact.kind === FACT_MAX_INDEX) {
     state.maxIndexVar.push(fact.v)
     state.maxIndexValue.push(fact.n)
     return
   }
-  if (fact.kind === FactKind.MinValue) {
+  if (fact.kind === FACT_MIN_VALUE) {
     // A floor of 1 or more is a lower bound of 0 as well, and recording both
     // keeps every reader of `nonNegative` unaware of this family.
-    addFact(state, new Fact(FactKind.NonNegative, fact.v, null, 0))
+    addFact(state, new Fact(FACT_NON_NEGATIVE, fact.v, null, 0))
     if (fact.n > 0 && minValueOf(state, fact.v) < fact.n) {
       state.minValueVar.push(fact.v)
       state.minValueValue.push(fact.n)
@@ -1429,7 +1427,7 @@ const internHolder = (walk: BoundsWalk, root: Local, fields: string[], links: i3
     }
   }
   const name = `${root.name}.${fields.join(".")}`
-  const holder = new Local(name, type, false, Storage.Local)
+  const holder = new Local(name, type, false, STORAGE_LOCAL)
   walk.paths.push(new PathHolder(root, fields, links, holder))
   return holder
 }
@@ -2066,7 +2064,7 @@ const rangeExcludes = (range: DeclaredRange | null, n: i64): boolean =>
  * the dividend is not negative. Each half comes from what the expression is —
  * a literal, a constant, a declared range, which is how an unsigned divisor
  * is never `-1` — or from a guard on a local: `d > 0`, or `d !== 0` and
- * `d !== -1` (`FactKind.Excludes`).
+ * `d !== -1` (`FACT_EXCLUDES`).
  */
 const provesDivisor = (walk: BoundsWalk, state: State, dividend: Node, divisor: Node): boolean => {
   const ctx = walk.ctx
@@ -2266,7 +2264,7 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
 
   // `i < w.length`: the fact the whole analysis is built around.
   if (loVar !== null && hiLength !== null && strict) {
-    out.push(new Fact(FactKind.Below, loVar, hiLength, 0))
+    out.push(new Fact(FACT_BELOW, loVar, hiLength, 0))
   }
   // `i + c < w.length`, `i + c < n` with `n` a hoisted length, and `i + c < N`
   // for a literal `N`: the guard of a loop that reads `c + 1` elements a pass.
@@ -2277,20 +2275,18 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   if (loOffset !== null) {
     const reach = strict ? loOffset.c : loOffset.c - 1
     if (hiLength !== null) {
-      out.push(new Fact(FactKind.Below, loOffset.v, hiLength, reach))
+      out.push(new Fact(FACT_BELOW, loOffset.v, hiLength, reach))
     }
     if (hiVar !== null) {
       // `n <= w.length` passes the reach on as it is, and `n < w.length` one further.
       for (const above of holdersAbove(state, hiVar)) {
-        out.push(
-          new Fact(FactKind.Below, loOffset.v, above, knownBelow(state, hiVar, above) ? reach + 1 : reach)
-        )
+        out.push(new Fact(FACT_BELOW, loOffset.v, above, knownBelow(state, hiVar, above) ? reach + 1 : reach))
       }
     }
     if (hiConst >= 0) {
       const bound = (strict ? hiConst : hiConst + 1) - loOffset.c
       if (bound >= 1) {
-        out.push(new Fact(FactKind.MaxIndex, loOffset.v, null, bound))
+        out.push(new Fact(FACT_MAX_INDEX, loOffset.v, null, bound))
       }
     }
   }
@@ -2303,12 +2299,12 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
     const reach = strict ? hiMinus.c : hiMinus.c - 1
     const length = lengthOf(walk, hiMinus.base)
     if (length !== null) {
-      out.push(new Fact(FactKind.Below, loVar, length, reach))
+      out.push(new Fact(FACT_BELOW, loVar, length, reach))
     }
     const n = indexLocal(ctx, hiMinus.base)
     if (n !== null) {
       for (const above of holdersAbove(state, n)) {
-        out.push(new Fact(FactKind.Below, loVar, above, knownBelow(state, n, above) ? reach + 1 : reach))
+        out.push(new Fact(FACT_BELOW, loVar, above, knownBelow(state, n, above) ? reach + 1 : reach))
       }
     }
   }
@@ -2342,22 +2338,22 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   const unsignedVar = unsignedIndexOf(ctx, lo)
   const unsignedLength = unsignedLengthOf(walk, hi)
   if (unsignedVar !== null && unsignedLength !== null && strict) {
-    out.push(new Fact(FactKind.Below, unsignedVar, unsignedLength, 0))
+    out.push(new Fact(FACT_BELOW, unsignedVar, unsignedLength, 0))
   }
   // `a < b` / `a <= b` between two index locals of one base: `a <= b`, what a
   // range check with both ends locals needs between them (`provesRange`).
   if (loVar !== null && hiVar !== null && loVar !== hiVar && sameBase(ctx, loVar, hiVar)) {
-    out.push(new Fact(FactKind.Ordered, loVar, hiVar, 0))
+    out.push(new Fact(FACT_ORDERED, loVar, hiVar, 0))
   }
   // `toI64(a) * toI64(b) <= C` for two index locals and a literal cap.
   const factors = productFactors(walk, lo)
   const cap = productCapOf(walk, hi)
   if (factors !== null && cap >= 0 && (!strict || cap >= 1)) {
-    out.push(new Fact(FactKind.Product, factors[0], factors[1], strict ? cap - 1 : cap))
+    out.push(new Fact(FACT_PRODUCT, factors[0], factors[1], strict ? cap - 1 : cap))
   }
   // `i < n` / `i <= n`.
   if (loVar !== null && hiConst >= 0) {
-    out.push(new Fact(FactKind.MaxIndex, loVar, null, strict ? hiConst : hiConst + 1))
+    out.push(new Fact(FACT_MAX_INDEX, loVar, null, strict ? hiConst : hiConst + 1))
   }
   // `i < e` for any `e` at all: an `i32` that is less than another `i32` is at
   // most `INT_MAX - 1`, which is `maxIndex(i, INT_MAX)`. No access is proved
@@ -2366,22 +2362,22 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   // `i32`, the one width whose top fits the family; an `i64` `i < n` says
   // nothing it can hold.
   if (loVar !== null && strict && hiConst < 0 && ctx.table.baseOf(loVar.type) === T_I32) {
-    out.push(new Fact(FactKind.MaxIndex, loVar, null, toI32(I32_MAX)))
+    out.push(new Fact(FACT_MAX_INDEX, loVar, null, toI32(I32_MAX)))
   }
   // `n < i` / `n <= i`: a lower bound. Zero is the one an access needs, and a
   // floor above it is what lets `i - 1` keep one.
   if (hiVar !== null && loConst >= 0) {
-    out.push(new Fact(FactKind.NonNegative, hiVar, null, 0))
-    out.push(new Fact(FactKind.MinValue, hiVar, null, strict ? loConst + 1 : loConst))
+    out.push(new Fact(FACT_NON_NEGATIVE, hiVar, null, 0))
+    out.push(new Fact(FACT_MIN_VALUE, hiVar, null, strict ? loConst + 1 : loConst))
   }
   // `n < w.length` / `n <= w.length`: §2.2's length guard.
   if (loConst >= 0 && hiLength !== null) {
-    out.push(new Fact(FactKind.MinLength, hiLength, null, strict ? loConst + 1 : loConst))
+    out.push(new Fact(FACT_MIN_LENGTH, hiLength, null, strict ? loConst + 1 : loConst))
   }
   // `i <= w.length`, which is not a proof on its own but is what a later
   // `k < i` needs to become `k < w.length`.
   if (loVar !== null && hiLength !== null && !strict) {
-    out.push(new Fact(FactKind.AtMost, loVar, hiLength, 0))
+    out.push(new Fact(FACT_AT_MOST, loVar, hiLength, 0))
   }
   // `src.length <= dst.length` (or `<`) between two holders, strings or
   // arrays: what a `parallelMapInto(src, dst, f)` call needs
@@ -2396,7 +2392,7 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
     loHolder !== hiLength &&
     (loHolder.type === T_STRING || ctx.table.isArray(loHolder.type))
   ) {
-    out.push(new Fact(FactKind.AtMost, loHolder, hiLength, 0))
+    out.push(new Fact(FACT_AT_MOST, loHolder, hiLength, 0))
   }
   // `i * i <= n` with `n` below a literal: `|i|` is at most the square root.
   // The product was checked or proven where the condition ran, so it is the
@@ -2410,7 +2406,7 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
     }
     if (ceiling >= 1) {
       // `i * i < ceiling` (or `<= ceiling - 1`), so `i <= isqrt(ceiling - 1)`.
-      out.push(new Fact(FactKind.MaxIndex, root, null, squareRootFloor(ceiling - 1) + 1))
+      out.push(new Fact(FACT_MAX_INDEX, root, null, squareRootFloor(ceiling - 1) + 1))
     }
   }
   // `i < n` / `i <= n` where `n` is below a literal: `i` is below it too, one
@@ -2420,7 +2416,7 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
     const bound = maxIndexOf(state, hiVar)
     const below = strict ? bound - 1 : bound
     if (bound >= 0 && below >= 1) {
-      out.push(new Fact(FactKind.MaxIndex, loVar, null, below))
+      out.push(new Fact(FACT_MAX_INDEX, loVar, null, below))
     }
   }
   // `i < n` where `n` is itself bounded by a length: the hoisted-length loop.
@@ -2429,7 +2425,7 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   // everything that invalidates a `below`.
   if (loVar !== null && hiVar !== null && strict) {
     for (const above of holdersAbove(state, hiVar)) {
-      out.push(new Fact(FactKind.Below, loVar, above, 0))
+      out.push(new Fact(FACT_BELOW, loVar, above, 0))
     }
   }
   // A `w.length` on the low side bounds the length from *above*, which proves
@@ -2452,12 +2448,12 @@ const addEqualityFacts = (walk: BoundsWalk, out: Fact[], value: Node, other: Nod
   }
   const v = indexLocal(walk.ctx, value)
   if (v !== null) {
-    out.push(new Fact(FactKind.MinValue, v, null, n))
-    out.push(new Fact(FactKind.MaxIndex, v, null, n + 1))
+    out.push(new Fact(FACT_MIN_VALUE, v, null, n))
+    out.push(new Fact(FACT_MAX_INDEX, v, null, n + 1))
   }
   const holder = lengthOf(walk, value)
   if (holder !== null) {
-    out.push(new Fact(FactKind.MinLength, holder, null, n))
+    out.push(new Fact(FACT_MIN_LENGTH, holder, null, n))
   }
 }
 
@@ -2480,7 +2476,7 @@ const addDisequalityFacts = (walk: BoundsWalk, state: State, out: Fact[], value:
   // `xs.length === 0 ? none : xs[0]` reads in bounds on its false side.
   const holder: Local | null = n === 0 ? lengthOf(walk, value) : null
   if (holder !== null) {
-    out.push(new Fact(FactKind.MinLength, holder, null, 1))
+    out.push(new Fact(FACT_MIN_LENGTH, holder, null, 1))
   }
   const v = indexLocal(walk.ctx, value)
   if (v === null) {
@@ -2489,16 +2485,16 @@ const addDisequalityFacts = (walk: BoundsWalk, state: State, out: Fact[], value:
   // `d !== 0` and `d !== -1` are what a divisor needs (`provesDivisor`), and
   // neither is a bound, so they are kept apart from the families above.
   if (n === 0 || isMinusOne(other)) {
-    out.push(new Fact(FactKind.Excludes, v, null, n === 0 ? 0 : -1))
+    out.push(new Fact(FACT_EXCLUDES, v, null, n === 0 ? 0 : -1))
   }
   if (n < 0) {
     return
   }
   if (minValueOf(state, v) === n) {
-    out.push(new Fact(FactKind.MinValue, v, null, n + 1))
+    out.push(new Fact(FACT_MIN_VALUE, v, null, n + 1))
   }
   if (n > 0 && maxIndexOf(state, v) === n + 1) {
-    out.push(new Fact(FactKind.MaxIndex, v, null, n))
+    out.push(new Fact(FACT_MAX_INDEX, v, null, n))
   }
 }
 
@@ -2577,7 +2573,7 @@ const conditionFacts = (walk: BoundsWalk, state: State, cond: Node): ConditionFa
 
 /**
  * `s.indexOf("\u0000") < 0` with `s` a string local: `s` holds no NUL code
- * unit, recorded as `FactKind.Excludes` of 0 on the string (#2298), which no
+ * unit, recorded as `FACT_EXCLUDES` of 0 on the string (#2298), which no
  * integer reader of that family can meet. An assignment to `s` forgets it like
  * any fact; a string's bytes never change under it. `search` is the left
  * operand and `bound` the right one; anything else proves nothing.
@@ -2587,7 +2583,7 @@ const nulFreeFacts = (walk: BoundsWalk, search: Node, bound: Node): Fact[] => {
   if (s === null || literalValue(bound) !== 0) {
     return []
   }
-  return [new Fact(FactKind.Excludes, s, null, 0)]
+  return [new Fact(FACT_EXCLUDES, s, null, 0)]
 }
 
 /**
@@ -2617,46 +2613,46 @@ const survivingFacts = (walk: BoundsWalk, facts: Fact[], later: Node): Fact[] =>
 const factsOf = (state: State): Fact[] => {
   const out: Fact[] = []
   for (const v of state.nonNegative) {
-    out.push(new Fact(FactKind.NonNegative, v, null, 0))
+    out.push(new Fact(FACT_NON_NEGATIVE, v, null, 0))
   }
   let k = 0
   while (k < state.belowIndex.length) {
-    out.push(new Fact(FactKind.Below, state.belowIndex[k], state.belowHolder[k], state.belowOffset[k]))
+    out.push(new Fact(FACT_BELOW, state.belowIndex[k], state.belowHolder[k], state.belowOffset[k]))
     k = k + 1
   }
   k = 0
   while (k < state.atMostIndex.length) {
-    out.push(new Fact(FactKind.AtMost, state.atMostIndex[k], state.atMostHolder[k], 0))
+    out.push(new Fact(FACT_AT_MOST, state.atMostIndex[k], state.atMostHolder[k], 0))
     k = k + 1
   }
   k = 0
   while (k < state.maxIndexVar.length) {
-    out.push(new Fact(FactKind.MaxIndex, state.maxIndexVar[k], null, state.maxIndexValue[k]))
+    out.push(new Fact(FACT_MAX_INDEX, state.maxIndexVar[k], null, state.maxIndexValue[k]))
     k = k + 1
   }
   k = 0
   while (k < state.minLengthVar.length) {
-    out.push(new Fact(FactKind.MinLength, state.minLengthVar[k], null, state.minLengthValue[k]))
+    out.push(new Fact(FACT_MIN_LENGTH, state.minLengthVar[k], null, state.minLengthValue[k]))
     k = k + 1
   }
   k = 0
   while (k < state.minValueVar.length) {
-    out.push(new Fact(FactKind.MinValue, state.minValueVar[k], null, state.minValueValue[k]))
+    out.push(new Fact(FACT_MIN_VALUE, state.minValueVar[k], null, state.minValueValue[k]))
     k = k + 1
   }
   k = 0
   while (k < state.excludedVar.length) {
-    out.push(new Fact(FactKind.Excludes, state.excludedVar[k], null, state.excludedValue[k]))
+    out.push(new Fact(FACT_EXCLUDES, state.excludedVar[k], null, state.excludedValue[k]))
     k = k + 1
   }
   k = 0
   while (k < state.orderedLow.length) {
-    out.push(new Fact(FactKind.Ordered, state.orderedLow[k], state.orderedHigh[k], 0))
+    out.push(new Fact(FACT_ORDERED, state.orderedLow[k], state.orderedHigh[k], 0))
     k = k + 1
   }
   k = 0
   while (k < state.productLeft.length) {
-    out.push(new Fact(FactKind.Product, state.productLeft[k], state.productRight[k], state.productCap[k]))
+    out.push(new Fact(FACT_PRODUCT, state.productLeft[k], state.productRight[k], state.productCap[k]))
     k = k + 1
   }
   k = 0
@@ -2733,27 +2729,27 @@ const keepsUpperBound = (ctx: CheckContext, v: Local): boolean =>
 const differenceFacts = (walk: BoundsWalk, state: State, v: Local, w: Local, c: i32, out: Fact[]): void => {
   const floor = minValueOf(state, w)
   if (floor >= c) {
-    out.push(new Fact(FactKind.MinValue, v, null, floor - c))
+    out.push(new Fact(FACT_MIN_VALUE, v, null, floor - c))
   }
   if (c > 0 && !keepsUpperBound(walk.ctx, w)) {
     return
   }
   const max = maxIndexOf(state, w)
   if (max >= 0 && max - c >= 1) {
-    out.push(new Fact(FactKind.MaxIndex, v, null, max - c))
+    out.push(new Fact(FACT_MAX_INDEX, v, null, max - c))
   }
   for (const above of holdersAbove(state, w)) {
     if (c >= 1 || knownBelow(state, w, above)) {
-      out.push(new Fact(FactKind.Below, v, above, 0))
+      out.push(new Fact(FACT_BELOW, v, above, 0))
     } else {
-      out.push(new Fact(FactKind.AtMost, v, above, 0))
+      out.push(new Fact(FACT_AT_MOST, v, above, 0))
     }
   }
   // `v = w - c` is at most `w`, and a copy is also at least it.
   if (v !== w) {
-    out.push(new Fact(FactKind.Ordered, v, w, 0))
+    out.push(new Fact(FACT_ORDERED, v, w, 0))
     if (c === 0) {
-      out.push(new Fact(FactKind.Ordered, w, v, 0))
+      out.push(new Fact(FACT_ORDERED, w, v, 0))
     }
   }
 }
@@ -2804,22 +2800,22 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
   // `const name = "conn-" + id`: the local is as NUL-free as its value, the
   // fact `nulFreeFacts` records for a guard (#2298).
   if (v.type === T_STRING && nulFreeText(walk, state, e)) {
-    out.push(new Fact(FactKind.Excludes, v, null, 0))
+    out.push(new Fact(FACT_EXCLUDES, v, null, 0))
   }
   if (isIndexType(ctx.table, v.type) && impliesNonNegative(walk, state, e)) {
-    out.push(new Fact(FactKind.NonNegative, v, null, 0))
+    out.push(new Fact(FACT_NON_NEGATIVE, v, null, 0))
   }
   const n = literalValue(e)
   if (n >= 0 && isIndexType(ctx.table, v.type)) {
-    out.push(new Fact(FactKind.MinValue, v, null, n))
-    out.push(new Fact(FactKind.MaxIndex, v, null, n + 1))
+    out.push(new Fact(FACT_MIN_VALUE, v, null, n))
+    out.push(new Fact(FACT_MAX_INDEX, v, null, n + 1))
     return out
   }
   const holder = lengthOf(walk, e)
   if (holder !== null && isIndexType(ctx.table, v.type)) {
     // `const n = xs.length` is the hoist everybody is told to write, and this
     // is the fact that keeps it as fast as the loop that re-reads the length.
-    out.push(new Fact(FactKind.AtMost, v, holder, 0))
+    out.push(new Fact(FACT_AT_MOST, v, holder, 0))
     return out
   }
   // `const k = toI32(b)` on a `u8` is below 256 for the reason `b` is: the
@@ -2827,7 +2823,7 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
   const converted = convertedRange(walk, e)
   if (converted !== null && isIndexType(ctx.table, v.type)) {
     if (converted.hi >= toI64(-1) && converted.hi < I32_MAX) {
-      out.push(new Fact(FactKind.MaxIndex, v, null, toI32(converted.hi) + 1))
+      out.push(new Fact(FACT_MAX_INDEX, v, null, toI32(converted.hi) + 1))
     }
     return out
   }
@@ -2836,7 +2832,7 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
     if (ctx.table.isArray(v.type) && e.kind === NodeKind.New && e.children[2].children.length === 1) {
       const sized = exactArrayLengthOf(walk, e.children[2].children[0])
       if (sized !== null && sized !== v) {
-        out.push(new Fact(FactKind.AtMost, sized, v, 0))
+        out.push(new Fact(FACT_AT_MOST, sized, v, 0))
       }
     }
     return initialiserArrayFacts(ctx, v, e, out)
@@ -2853,7 +2849,7 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
   // `const j = i + c` is at least `i`: the sum is exact (`offsetIndex`).
   const sum = offsetIndex(ctx, e)
   if (sum !== null && sum.v !== v && sameBase(ctx, sum.v, v)) {
-    out.push(new Fact(FactKind.Ordered, sum.v, v, 0))
+    out.push(new Fact(FACT_ORDERED, sum.v, v, 0))
   }
   if (e.kind === NodeKind.Binary && e.text === "-") {
     const c = literalValue(e.children[1])
@@ -2866,7 +2862,7 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
     // length is never negative, so the subtraction cannot wrap.
     const above = lengthOf(walk, e.children[0])
     if (c >= 1 && above !== null) {
-      out.push(new Fact(FactKind.Below, v, above, 0))
+      out.push(new Fact(FACT_BELOW, v, above, 0))
     }
   }
   return out
@@ -2895,10 +2891,10 @@ const rangeFacts = (walk: BoundsWalk, state: State, v: Local, e: Node, out: Fact
   }
   const range = valueRange(walk, state, e, base)
   if (range.lo >= toI64(0) && range.lo < I32_MAX) {
-    out.push(new Fact(FactKind.MinValue, v, null, toI32(range.lo)))
+    out.push(new Fact(FACT_MIN_VALUE, v, null, toI32(range.lo)))
   }
   if (range.hi >= toI64(0) && range.hi < I32_MAX - toI64(1)) {
-    out.push(new Fact(FactKind.MaxIndex, v, null, toI32(range.hi) + 1))
+    out.push(new Fact(FACT_MAX_INDEX, v, null, toI32(range.hi) + 1))
   }
 }
 
@@ -2915,19 +2911,19 @@ const writtenSize = (program: CheckedProgram, n: Node): i32 => {
  */
 const initialiserArrayFacts = (ctx: CheckContext, v: Local, e: Node, out: Fact[]): Fact[] => {
   if (ctx.table.isArray(v.type) && e.kind === NodeKind.Array) {
-    out.push(new Fact(FactKind.MinLength, v, null, e.children.length))
+    out.push(new Fact(FACT_MIN_LENGTH, v, null, e.children.length))
     return out
   }
   if (ctx.table.isArray(v.type) && e.kind === NodeKind.New && e.children[2].children.length === 1) {
     const size = writtenSize(ctx.program, e.children[2].children[0])
     if (size >= 0) {
-      out.push(new Fact(FactKind.MinLength, v, null, size))
+      out.push(new Fact(FACT_MIN_LENGTH, v, null, size))
     }
   }
   if (ctx.table.isArray(v.type) && e.kind === NodeKind.Call) {
     const returned = returnedLength(ctx, e)
     if (returned >= 0) {
-      out.push(new Fact(FactKind.MinLength, v, null, returned))
+      out.push(new Fact(FACT_MIN_LENGTH, v, null, returned))
     }
   }
   return out
@@ -3043,7 +3039,7 @@ const holdsAcrossCountedLoop = (program: CheckedProgram, e: Node, loop: Node, ty
     return true
   }
   const local = localOf(program, e)
-  if (local === null || (local.storage !== Storage.Local && local.storage !== Storage.Param)) {
+  if (local === null || (local.storage !== STORAGE_LOCAL && local.storage !== STORAGE_PARAM)) {
     return false
   }
   return !writesName(loop, e.text) && declarationsOf(loop, e.text) === 0
@@ -3284,7 +3280,7 @@ const passesKeepingLength = (scan: KeepScan, callee: string, k: i32): boolean =>
  */
 const keepsParameter = (ctx: CheckContext, sig: FunctionSig, k: i32, trail: KeepTrail): boolean => {
   const home = sig.origin
-  if (home === null || home !== ctx.source || sig.role !== FunctionRole.Free || sig.instance !== null) {
+  if (home === null || home !== ctx.source || sig.role !== ROLE_FUNCTION || sig.instance !== null) {
     return false
   }
   if (sig.compileTimeOnly() || k >= sig.paramNames.length || !ctx.table.isArray(sig.paramTypes[k])) {
@@ -3459,7 +3455,7 @@ const returnedLength = (ctx: CheckContext, value: Node): i32 => {
     return -1
   }
   const sig = ctx.program.nodeCallees[call.id]
-  if (sig === null || sig.role !== FunctionRole.Free || sig.instance !== null || sig.lifted) {
+  if (sig === null || sig.role !== ROLE_FUNCTION || sig.instance !== null || sig.lifted) {
     return -1
   }
   const body = sig.body()
@@ -3815,7 +3811,7 @@ const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void =
     // `localOf` answers `null` for a `+` or a template, which names no local.
     const local = localOf(ctx.program, inner)
     if (local !== null && !host) {
-      addFact(state, new Fact(FactKind.Excludes, local, null, 0))
+      addFact(state, new Fact(FACT_EXCLUDES, local, null, 0))
     }
   }
 }
@@ -3853,9 +3849,7 @@ const isSlotSpawn = (ctx: CheckContext, call: Node): boolean => {
  */
 const isParallelMapInto = (ctx: CheckContext, call: Node): boolean => {
   const target = ctx.program.nodeCallees[call.id]
-  return (
-    target !== null && parallelRoleOf(target) === ParallelKind.Map && call.children[1].children.length === 3
-  )
+  return target !== null && parallelRoleOf(target) === PAR_MAP && call.children[1].children.length === 3
 }
 
 /**
@@ -4092,7 +4086,7 @@ const provesCount = (walk: BoundsWalk, state: State, w: Local, off: Node, count:
  * `[off, off + len)` a buffer call checks (`emitNetCall`): `off` is 0 and
  * `len` within the length, `len` is a literal `off` reaches that far below
  * the length, `len` is a local a guard left `len <= w.length - off`
- * (`FactKind.Window`), or `len` is `end - off` for an `end` the range `[off, end)`
+ * (`FACT_WINDOW`), or `len` is `end - off` for an `end` the range `[off, end)`
  * of `w` holds (`provesRange`), the rest of the buffer `w.length - off`
  * among them.
  */
@@ -4175,7 +4169,7 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
     const shape = atoms[k]
     if (shape === ATOM_PRODUCT_OVER) {
       // Both factors constants whose product is at most the cap, held in the
-      // `b` slot, or two locals a guard bounded the product of (`FactKind.Product`).
+      // `b` slot, or two locals a guard bounded the product of (`FACT_PRODUCT`).
       const a = p === null ? -1 : constantValue(walk, p)
       const c = q === null ? -1 : constantValue(walk, q)
       const constants = a >= 0 && c >= 0 && toI64(a) * toI64(c) <= toI64(atoms[k + 3])
@@ -4351,16 +4345,16 @@ const noteGuardedWindow = (walk: BoundsWalk, state: State, expr: Node): void => 
   if (w === null || off === null) {
     return
   }
-  addFact(state, new Fact(FactKind.NonNegative, off, null, 0))
+  addFact(state, new Fact(FACT_NON_NEGATIVE, off, null, 0))
   const count = constantValue(walk, args[at[2]])
   if (count > 0) {
-    addFact(state, new Fact(FactKind.Below, off, w, count - 1))
+    addFact(state, new Fact(FACT_BELOW, off, w, count - 1))
     return
   }
-  addFact(state, new Fact(FactKind.AtMost, off, w, 0))
+  addFact(state, new Fact(FACT_AT_MOST, off, w, 0))
   const len = indexLocal(ctx, args[at[2]])
   if (len !== null) {
-    addFact(state, new Fact(FactKind.AtMost, len, w, 0))
+    addFact(state, new Fact(FACT_AT_MOST, len, w, 0))
   }
 }
 
@@ -4582,7 +4576,7 @@ const judgeVectorAccess = (walk: BoundsWalk, state: State, call: Node, lanes: i3
     if (knownMinLength(state, holder, constant + lanes)) {
       noteProof(walk, call)
     }
-    addFact(state, new Fact(FactKind.MinLength, holder, null, constant + lanes))
+    addFact(state, new Fact(FACT_MIN_LENGTH, holder, null, constant + lanes))
     return
   }
   // A passed `w[i + c]` says nothing about `i >= 0`, as in `recordPassedCheck`.
@@ -4594,7 +4588,7 @@ const judgeVectorAccess = (walk: BoundsWalk, state: State, call: Node, lanes: i3
     if (knownNonNegative(state, offset.v) && belowReach(state, offset.v, holder) >= offset.c + last) {
       noteProof(walk, call)
     }
-    addFact(state, new Fact(FactKind.Below, offset.v, holder, offset.c + last))
+    addFact(state, new Fact(FACT_BELOW, offset.v, holder, offset.c + last))
     return
   }
   const i = indexLocal(walk.ctx, index)
@@ -4604,8 +4598,8 @@ const judgeVectorAccess = (walk: BoundsWalk, state: State, call: Node, lanes: i3
   if (knownNonNegative(state, i) && belowReach(state, i, holder) >= last) {
     noteProof(walk, call)
   }
-  addFact(state, new Fact(FactKind.NonNegative, i, null, 0))
-  addFact(state, new Fact(FactKind.Below, i, holder, last))
+  addFact(state, new Fact(FACT_NON_NEGATIVE, i, null, 0))
+  addFact(state, new Fact(FACT_BELOW, i, holder, last))
 }
 
 /**
@@ -4647,22 +4641,22 @@ const isUncheckedElementCall = (program: CheckedProgram, call: Node): boolean =>
 const recordPassedCheck = (walk: BoundsWalk, state: State, holder: Local, index: Node): void => {
   const constant = literalValue(index)
   if (constant >= 0) {
-    addFact(state, new Fact(FactKind.MinLength, holder, null, constant + 1))
+    addFact(state, new Fact(FACT_MIN_LENGTH, holder, null, constant + 1))
     return
   }
   // A passed `w[i + c]` leaves `i + c < w.length` behind, and nothing about
   // `i >= 0`: the sum can be in range while `i` is not.
   const offset = offsetIndex(walk.ctx, index)
   if (offset !== null) {
-    addFact(state, new Fact(FactKind.Below, offset.v, holder, offset.c))
+    addFact(state, new Fact(FACT_BELOW, offset.v, holder, offset.c))
     return
   }
   const i = indexLocal(walk.ctx, index)
   if (i === null) {
     return
   }
-  addFact(state, new Fact(FactKind.NonNegative, i, null, 0))
-  addFact(state, new Fact(FactKind.Below, i, holder, 0))
+  addFact(state, new Fact(FACT_NON_NEGATIVE, i, null, 0))
+  addFact(state, new Fact(FACT_BELOW, i, holder, 0))
 }
 
 /**
@@ -5201,7 +5195,7 @@ const walkArgument = (
   }
   // Only the argument's own entry goes; one inside it (a nested call's) stands.
   // A method's or a constructor's `this` is parameter 0 and no argument.
-  const param = callee.role === FunctionRole.Free ? index : index + 1
+  const param = callee.role === ROLE_FUNCTION ? index : index + 1
   const ctx = walk.ctx
   const inPrologue =
     param < callee.paramTypes.length &&
@@ -5537,7 +5531,7 @@ const applyAssignment = (
   if (steps && knownNonNegative(state, v)) {
     forgetUpperBounds(state, v)
     forgetWrappedFloor(state, v)
-    addFact(state, new Fact(FactKind.NonNegative, v, null, 0))
+    addFact(state, new Fact(FACT_NON_NEGATIVE, v, null, 0))
     return
   }
   // The value is computed before the store, so what it proves is read from the
@@ -5564,7 +5558,7 @@ const applyDecrement = (walk: BoundsWalk, state: State, v: Local, c: i32): void 
   }
   forgetLowerBounds(state, v)
   if (floor >= c) {
-    addFact(state, new Fact(FactKind.MinValue, v, null, floor - c))
+    addFact(state, new Fact(FACT_MIN_VALUE, v, null, floor - c))
   }
 }
 
@@ -5839,7 +5833,7 @@ const walkBinary = (walk: BoundsWalk, state: State, expr: Node): void => {
     if (size >= 0) {
       const holder = pathHolder(walk, target)
       if (holder !== null) {
-        addFact(state, new Fact(FactKind.MinLength, holder, null, size))
+        addFact(state, new Fact(FACT_MIN_LENGTH, holder, null, size))
       }
     }
     return
@@ -5922,8 +5916,8 @@ const forgetAcross = (walk: BoundsWalk, state: State, root: Node): void => {
     const v = kept[k]
     const top = keptTops[k]
     if (top < toI32(I32_MAX) - 1) {
-      addFact(state, new Fact(FactKind.NonNegative, v, null, 0))
-      addFact(state, new Fact(FactKind.MaxIndex, v, null, top + 1))
+      addFact(state, new Fact(FACT_NON_NEGATIVE, v, null, 0))
+      addFact(state, new Fact(FACT_MAX_INDEX, v, null, top + 1))
     }
     k = k + 1
   }
@@ -7031,7 +7025,7 @@ const payloadParameter = (walk: BoundsWalk, e: Node): i32 => {
   const receiver = unwrapBoundsParens(e.children[0])
   const local: Local | null =
     receiver.kind === NodeKind.Ident ? walk.ctx.program.nodeLocals[receiver.id] : null
-  if (local === null || local.storage !== Storage.Param || !walk.ctx.table.isResult(local.type)) {
+  if (local === null || local.storage !== STORAGE_PARAM || !walk.ctx.table.isResult(local.type)) {
     return -1
   }
   let k = 0
@@ -7128,7 +7122,7 @@ const summaryOfCall = (walk: BoundsWalk, call: Node): ReturnSummary | null => {
   if (!walk.callRanges || tables === null || callee === null) {
     return null
   }
-  if (callee.role !== FunctionRole.Free || callee.instance !== null) {
+  if (callee.role !== ROLE_FUNCTION || callee.instance !== null) {
     return null
   }
   return tables.returnOf(tables.at(walk.callees, call, callee))
@@ -7593,11 +7587,11 @@ const accumulatedRange = (state: State, a: Accumulator, passes: i64, out: Fact[]
   const lo = localLow(state, a.v, T_I32) + a.down * passes
   const hi = localHigh(state, a.v, T_I32) + a.up * passes
   if (lo >= toI64(0) && lo < I32_MAX) {
-    out.push(new Fact(FactKind.MinValue, a.v, null, toI32(lo)))
+    out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
   }
   // `hi + 1` must fit an `i32`: a local at most `I32_MAX - 1` is below `I32_MAX`.
   if (hi >= toI64(0) && hi < I32_MAX) {
-    out.push(new Fact(FactKind.MaxIndex, a.v, null, toI32(hi) + 1))
+    out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
   }
 }
 
@@ -8021,8 +8015,8 @@ const applyCallEffects = (walk: BoundsWalk, state: State, call: Node): void => {
  * (`p >= floor`, -1 for none) and a `maxIndex` (`p < n`, -1 for none); then
  * a list of length facts, each about a holder named by a parameter and the
  * fields read off it (`fields`, empty for the parameter itself):
- * `FactKind.MinLength` with its `values`, or
- * `FactKind.Below` / `FactKind.AtMost` with the parameter that is the index.
+ * `FACT_MIN_LENGTH` with its `values`, or
+ * `FACT_BELOW` / `FACT_AT_MOST` with the parameter that is the index.
  */
 /**
  * What a function's returns are known to be, for a call site to read
@@ -8234,7 +8228,7 @@ const exitFactsAt = (walk: BoundsWalk, call: Node, facts: EntryFacts | null): Fa
   }
   const args: Node[] = []
   const target = unwrapBoundsParens(call.children[0])
-  if (callee.role === FunctionRole.Method) {
+  if (callee.role === ROLE_METHOD) {
     if (target.kind !== NodeKind.Member) {
       return out
     }
@@ -8268,10 +8262,10 @@ const exitFactsAt = (walk: BoundsWalk, call: Node, facts: EntryFacts | null): Fa
     const v = locals[k]
     if (v !== null && isIndexType(ctx.table, v.type)) {
       if (facts.floor[k] >= 0) {
-        out.push(new Fact(FactKind.MinValue, v, null, facts.floor[k]))
+        out.push(new Fact(FACT_MIN_VALUE, v, null, facts.floor[k]))
       }
       if (facts.maxIndex[k] >= 0) {
-        out.push(new Fact(FactKind.MaxIndex, v, null, facts.maxIndex[k]))
+        out.push(new Fact(FACT_MAX_INDEX, v, null, facts.maxIndex[k]))
       }
     }
     k = k + 1
@@ -8285,8 +8279,8 @@ const exitFactsAt = (walk: BoundsWalk, call: Node, facts: EntryFacts | null): Fa
     } else if (root !== null && !isIndexType(ctx.table, root.type)) {
       holder = internPath(walk, root, facts.fields[k])
     }
-    if (holder !== null && facts.kinds[k] === FactKind.MinLength) {
-      out.push(new Fact(FactKind.MinLength, holder, null, facts.values[k]))
+    if (holder !== null && facts.kinds[k] === FACT_MIN_LENGTH) {
+      out.push(new Fact(FACT_MIN_LENGTH, holder, null, facts.values[k]))
     } else if (holder !== null && facts.index[k] >= 0) {
       const i = locals[facts.index[k]]
       if (i !== null && isIndexType(ctx.table, i.type)) {
@@ -8319,7 +8313,7 @@ const joinReturn = (summary: ReturnSummary, range: Interval): void => {
 export class EntryFacts {
   floor: i32[]
   maxIndex: i32[]
-  kinds: FactKind[]
+  kinds: i32[]
   index: i32[]
   roots: i32[]
   fields: string[][]
@@ -8341,7 +8335,7 @@ export class EntryFacts {
     this.values = []
   }
 
-  addLength(kind: FactKind, index: i32, root: i32, fields: string[], value: i32): void {
+  addLength(kind: i32, index: i32, root: i32, fields: string[], value: i32): void {
     if (this.find(kind, index, root, fields) >= 0) {
       return
     }
@@ -8352,7 +8346,7 @@ export class EntryFacts {
     this.values.push(value)
   }
 
-  find(kind: FactKind, index: i32, root: i32, fields: string[]): i32 {
+  find(kind: i32, index: i32, root: i32, fields: string[]): i32 {
     let k = 0
     while (k < this.kinds.length) {
       if (
@@ -8536,7 +8530,7 @@ const siteFacts = (walk: BoundsWalk, state: State, call: Node, callee: FunctionS
   const out = new EntryFacts(count)
   const args: Node[] = []
   const target = unwrapBoundsParens(call.children[0])
-  if (callee.role === FunctionRole.Method) {
+  if (callee.role === ROLE_METHOD) {
     if (target.kind !== NodeKind.Member) {
       return out
     }
@@ -8760,15 +8754,15 @@ const mapOneHolder = (
 ): void => {
   const length = minLengthOf(state, holder)
   if (length > 0) {
-    out.addLength(FactKind.MinLength, -1, r, rest, length)
+    out.addLength(FACT_MIN_LENGTH, -1, r, rest, length)
   }
   let k = 0
   while (k < indexVars.length) {
     const v = indexVars[k]
     if (v !== null && knownBelow(state, v, holder)) {
-      out.addLength(FactKind.Below, k, r, rest, 0)
+      out.addLength(FACT_BELOW, k, r, rest, 0)
     } else if (v !== null && knownAtMost(state, v, holder)) {
-      out.addLength(FactKind.AtMost, k, r, rest, 0)
+      out.addLength(FACT_AT_MOST, k, r, rest, 0)
     }
     k = k + 1
   }
@@ -8808,7 +8802,7 @@ const findParameters = (
   let empty = left
   if (node.kind === NodeKind.Ident || node.kind === NodeKind.This) {
     const local = program.nodeLocals[node.id]
-    if (local !== null && local.storage === Storage.Param) {
+    if (local !== null && local.storage === STORAGE_PARAM) {
       const k = names.indexOf(local.name)
       if (k >= 0 && k < out.length && out[k] === null) {
         out[k] = local
@@ -8832,10 +8826,10 @@ const seedEntry = (walk: BoundsWalk, state: State, params: (Local | null)[], ent
     const p = params[k]
     if (p !== null && isIndexType(walk.ctx.table, p.type)) {
       if (entering.floor[k] >= 0) {
-        addFact(state, new Fact(FactKind.MinValue, p, null, entering.floor[k]))
+        addFact(state, new Fact(FACT_MIN_VALUE, p, null, entering.floor[k]))
       }
       if (entering.maxIndex[k] >= 0) {
-        addFact(state, new Fact(FactKind.MaxIndex, p, null, entering.maxIndex[k]))
+        addFact(state, new Fact(FACT_MAX_INDEX, p, null, entering.maxIndex[k]))
       }
     }
     k = k + 1
@@ -8849,8 +8843,8 @@ const seedEntry = (walk: BoundsWalk, state: State, params: (Local | null)[], ent
     } else if (root !== null) {
       holder = internPath(walk, root, entering.fields[k])
     }
-    if (holder !== null && entering.kinds[k] === FactKind.MinLength) {
-      addFact(state, new Fact(FactKind.MinLength, holder, null, entering.values[k]))
+    if (holder !== null && entering.kinds[k] === FACT_MIN_LENGTH) {
+      addFact(state, new Fact(FACT_MIN_LENGTH, holder, null, entering.values[k]))
     } else if (holder !== null && entering.index[k] >= 0) {
       const i = params[entering.index[k]]
       if (i !== null && isIndexType(walk.ctx.table, i.type)) {

@@ -38,10 +38,11 @@ import {
   ConstInfo,
   FunctionSig,
   Instantiation,
+  STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
   elementStride,
   inlineElementStruct,
-  StructKind,
 } from "../../checker/program"
 import { isWithRecordTemplate } from "../shm-window/window"
 import { rewrittenArrayMethod } from "../../checker/std-modules"
@@ -300,7 +301,7 @@ const rootClass = (program: CheckedProgram | null, table: TypeTable, elem: i32):
     return null
   }
   const info = program.structByType(inner)
-  return info !== null && info.kind === StructKind.Class ? info : null
+  return info !== null && info.kind === STRUCT_CLASS ? info : null
 }
 
 /**
@@ -395,7 +396,7 @@ const rootFault = (
     isCollectionStruct(struct) ||
     struct.handle ||
     struct.layout ||
-    (struct.kind === StructKind.Interface && struct.implemented)
+    (struct.kind === STRUCT_INTERFACE && struct.implemented)
   ) {
     return spelled
   }

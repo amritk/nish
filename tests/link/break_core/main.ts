@@ -29,14 +29,16 @@ import { TermStats } from "nish/term-rate"
 import { BreakSettings } from "../../../src/break/menu"
 import {
   BreakDirector,
+  SCENE_GAME,
+  SCENE_INTRO,
+  SCENE_MENU,
   adaptBreakResolution,
   clockPassed,
   drawBreakDirector,
   keptSettings,
   sayBreakSound,
   sizeBreakFramebuffer,
-  stepBreakDirector,
-  Scene,
+  stepBreakDirector
 } from "../../../src/break/director"
 
 /** The clock every key event is applied at: held keys never time out. */
@@ -155,7 +157,7 @@ const checkHotkeys = (t: Suite): void => {
   t.eqBool("a later toast in the step takes the sound toast's place", d.soundToastWanted, false)
   t.eqStr("and is the one shown", d.toast, "stats off")
   step(d, input, [keyEvent(KEY_F3, 0, ACTION_RELEASE)])
-  t.ok("still in the intro", d.scene === Scene.Intro)
+  t.eqI32("still in the intro", d.scene, SCENE_INTRO)
 }
 
 /** An override of the sound, as NISH_BREAK_SOUND makes, is never kept; the player's own choice is. */
@@ -210,7 +212,7 @@ const checkSmall = (t: Suite): void => {
   const input = freshInput()
   d.small = true
   t.ok("a small room keeps going", tap(d, input, KEY_SPACE))
-  t.ok("and holds the intro", d.scene === Scene.Intro)
+  t.eqI32("and holds the intro", d.scene, SCENE_INTRO)
   t.ok("q quits it", !step(d, input, [keyEvent(KEY_CHAR, 113, ACTION_PRESS)]))
   d.small = false
   t.ok("a room big enough again goes on", idle(d, input, 2))
@@ -287,7 +289,7 @@ const checkNoTerminal = (t: Suite): void => {
   t.eqStr("no toast", d.toast, "")
 
   tap(d, input, KEY_SPACE)
-  t.ok("to the menu", d.scene === Scene.Menu)
+  t.eqI32("to the menu", d.scene, SCENE_MENU)
   t.eqBool("the menu knows there is no terminal", d.menu.terminal, false)
   for (let i: i32 = 0; i < 3; i++) {
     tap(d, input, KEY_DOWN)
@@ -345,15 +347,12 @@ const hashPixels = (fb: Framebuffer): u32 => {
   return h
 }
 
-/** The number `expected.out` prints for `scene`: an enum value has no text of its own. */
-const sceneNumber = (scene: Scene): i32 => (scene === Scene.Menu ? 0 : scene === Scene.Game ? 1 : 2)
-
 /** Size, draw and hash the director's frame, and print it under `name`. */
 const frame = (d: BreakDirector, fb: Framebuffer, stats: TermStats, name: string): u32 => {
   sizeBreakFramebuffer(d, fb, 640, 360)
   drawBreakDirector(d, fb, WHOLE, stats)
   const h: u32 = hashPixels(fb)
-  console.log(`${name}: scene ${sceneNumber(d.scene)}, ${fb.pixelWidth()}x${fb.pixelHeight()}, hash ${h}`)
+  console.log(`${name}: scene ${d.scene}, ${fb.pixelWidth()}x${fb.pixelHeight()}, hash ${h}`)
   return h
 }
 
@@ -367,14 +366,14 @@ export const main = (): number => {
   const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()
 
-  t.ok("starts in the intro", d.scene === Scene.Intro)
+  t.eqI32("starts in the intro", d.scene, SCENE_INTRO)
   t.ok("the intro steps", idle(d, input, 40))
   const intro: u32 = frame(d, fb, stats, "intro")
   t.ok("a frame is 16:9 at the chosen lines", fb.pixelWidth() === 480 && fb.pixelHeight() === 270)
 
   t.ok("a key skips the intro", step(d, input, [keyEvent(KEY_SPACE, 0, ACTION_PRESS)]))
   step(d, input, [keyEvent(KEY_SPACE, 0, ACTION_RELEASE)])
-  t.ok("to the menu", d.scene === Scene.Menu)
+  t.eqI32("to the menu", d.scene, SCENE_MENU)
   t.ok("the menu steps", idle(d, input, 30))
   const menu: u32 = frame(d, fb, stats, "menu")
   t.ok("the menu draws other pixels than the intro", menu !== intro)
@@ -383,12 +382,12 @@ export const main = (): number => {
   step(d, input, [keyEvent(KEY_ENTER, 0, ACTION_RELEASE)])
   // The menu plays its outro before the level starts.
   let outro: i32 = 0
-  while (d.scene === Scene.Menu && outro < 600) {
+  while (d.scene === SCENE_MENU && outro < 600) {
     step(d, input, [])
     outro++
   }
   console.log(`outro: ${outro} steps`)
-  t.ok("Enter on the menu starts a level", d.scene === Scene.Game)
+  t.eqI32("Enter on the menu starts a level", d.scene, SCENE_GAME)
   t.ok("the game steps", idle(d, input, 60))
   const level: u32 = frame(d, fb, stats, "level")
 
@@ -397,7 +396,7 @@ export const main = (): number => {
   step(d, input, [keyEvent(KEY_LEFT, 0, ACTION_RELEASE)])
   const moved: u32 = frame(d, fb, stats, "paddle left")
   t.ok("holding left changes the frame", moved !== level)
-  t.ok("still playing", d.scene === Scene.Game)
+  t.eqI32("still playing", d.scene, SCENE_GAME)
 
   checkHotkeys(t)
   checkKept(t)

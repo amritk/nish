@@ -41,6 +41,7 @@ import {
   HeaderRecord,
   headerLayouts,
   holdsLink,
+  POS_RETURN,
   pushAll,
   resultDefinitions,
   spaceAfter,
@@ -48,9 +49,8 @@ import {
   structsHoldingVectors,
   tsKeyword,
   tsSignatureLine,
-  AbiPosition,
 } from "./abi"
-import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, StructKind } from "../checker/program"
+import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
 import { isCollectionStruct } from "../checker/generics"
 import { handleFreeSymbol } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
@@ -107,7 +107,7 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
     const opaque = holdsLink(inline) ? ", opaque: each holds a compact link" : ""
     return `struct ${cStructName(inline.symbol)} elements, inline${opaque}`
   }
-  const c = cType(table, elem, AbiPosition.Return, false)
+  const c = cType(table, elem, POS_RETURN, false)
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
 }
 
@@ -303,7 +303,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
     const info = structs[i]
     const file = files[i]
     const ifaces = clauses[i]
-    const kind = info.kind === StructKind.Class ? "class" : "interface"
+    const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     const cName = cStructName(info.symbol)
     lines.push("")
     // WP32 (docs/wp32-map.md §8): a `Map` or `Set` is opaque. A C host may hold

@@ -41,7 +41,7 @@ import { ROOT_PACKAGE } from "../driver/packages"
 import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
-import { EnumInfo, FieldInfo, FunctionSig, StructInfo, StructKind, TemplateInfo } from "../checker/program"
+import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
 import { StringBuilder } from "../support/strings"
 import {
   K_ARRAY,
@@ -66,10 +66,8 @@ import {
 } from "../checker/types"
 
 /** Where a type is spelled: a parameter may be `const`-qualified, a return is not. */
-export enum AbiPosition {
-  Param = 0,
-  Return = 1,
-}
+export const POS_PARAM: i32 = 0
+export const POS_RETURN: i32 = 1
 
 const CHAR_DOT: i32 = 46
 const CHAR_DOLLAR: i32 = 36
@@ -610,7 +608,7 @@ export const holdsVector = (table: TypeTable, t: i32, held: StringSet): boolean 
  * equivalent. `written` marks an array parameter the callee stores through
  * (`ExternalFunction.writtenParams`); every other array parameter is `const`.
  */
-export const cType = (table: TypeTable, t: i32, position: AbiPosition, written: boolean): string => {
+export const cType = (table: TypeTable, t: i32, position: i32, written: boolean): string => {
   // WP31 §5: a ranged integer is an `i32` at the ABI. The range is not a C
   // type, so the comment above the prototype is where a host reads it.
   if (table.isRanged(t)) {
@@ -645,7 +643,7 @@ export const cType = (table: TypeTable, t: i32, position: AbiPosition, written: 
     case T_STRING:
       // Strings are immutable, so a callee can promise not to write through
       // a parameter; a returned string is arena-owned and not const.
-      return position === AbiPosition.Param ? "const nish_str *" : "nish_str *"
+      return position === POS_PARAM ? "const nish_str *" : "nish_str *"
     case K_ARRAY:
       // One header type for every element type (the comment above the
       // prototype names it). `const` is the `readonly` proof from attributes.ts.
@@ -659,7 +657,7 @@ export const cType = (table: TypeTable, t: i32, position: AbiPosition, written: 
       if (table.isReadonlyArray(t)) {
         return "const nish_array *"
       }
-      return position === AbiPosition.Param && !written ? "const nish_array *" : "nish_array *"
+      return position === POS_PARAM && !written ? "const nish_array *" : "nish_array *"
     case T_VOID:
       return "void"
     case K_STRUCT:
@@ -1016,7 +1014,7 @@ export const cResultWord = (table: TypeTable, t: i32): string => `${cResultName(
  * C spelling of a struct field. Everything a field can hold has one: the
  * scalars, `nish_str *`, a pointer to another struct, `nish_array *` for
  * `T[]` (the header type from nish.h; the element type is a comment), and
- * `int32_t` for an enum's value or a function reference's tag.
+ * `int32_t` for a function reference's tag.
  */
 export const cFieldType = (table: TypeTable, t: i32): string => {
   if (table.kindOf(t) === K_ARRAY) {
@@ -1038,7 +1036,7 @@ export const cFieldType = (table: TypeTable, t: i32): string => {
   if (table.enumStrings(t) !== null) {
     return "int32_t"
   }
-  const c = cType(table, t, AbiPosition.Return, false)
+  const c = cType(table, t, POS_RETURN, false)
   return c.length > 0 ? c : "void *"
 }
 
@@ -1582,7 +1580,7 @@ export const acceptsSidecars = (
     }
     for (const template of program.structTemplateList) {
       if (template.origin === unit.source && template.exported && template.count === 0) {
-        const kind = template.kind === StructKind.Class ? "class" : "interface"
+        const kind = template.kind === STRUCT_CLASS ? "class" : "interface"
         reportUninstantiated(
           compilation,
           unit,
@@ -2145,14 +2143,14 @@ export const cPrototype = (table: TypeTable, fn: ExternalFunction): string => {
   }
   const sig = fn.sig
   const writtenParams = fn.writtenParams
-  const ret = cType(table, sig.returnType, AbiPosition.Return, false)
+  const ret = cType(table, sig.returnType, POS_RETURN, false)
   if (ret.length === 0) {
     return ""
   }
   const types: string[] = []
   let i = 0
   while (i < sig.paramNames.length && i < sig.paramTypes.length) {
-    const t = cType(table, sig.paramTypes[i], AbiPosition.Param, writtenParams.has(sig.paramNames[i]))
+    const t = cType(table, sig.paramTypes[i], POS_PARAM, writtenParams.has(sig.paramNames[i]))
     if (t.length === 0) {
       return ""
     }

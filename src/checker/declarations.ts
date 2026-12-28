@@ -43,7 +43,7 @@ import {
   Node,
   NodeKind,
 } from "../syntax/nodes"
-import { CGlobalInfo, FieldInfo, FunctionSig, ImportBinding, FunctionRole } from "./program"
+import { CGlobalInfo, FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
   CADDRESS_NAME,
@@ -110,9 +110,7 @@ export const collectParams = (
       // `Cursor.withRecord` in `nish/sqlite`, whose callee reads the lent
       // record; no other method of `nish/sqlite` may.
       const recordReader =
-        isSqliteSource(ctx.program) &&
-        sig.role === FunctionRole.Method &&
-        sig.decl.children[0].text === "withRecord"
+        isSqliteSource(ctx.program) && sig.role === ROLE_METHOD && sig.decl.children[0].text === "withRecord"
       if (owner >= 0 && !isThreadsSource(ctx.program) && !recordReader) {
         ctx.error(param.children[1], functionTypeHereMessage(name, "a method or a constructor"))
         continue
@@ -613,7 +611,7 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
   const sig = new FunctionSig(name, name, decl)
   sig.origin = ctx.source
   sig.exported = isExported(decl)
-  sig.role = FunctionRole.Free
+  sig.role = ROLE_FUNCTION
   if (name.startsWith("nish_")) {
     ctx.error(decl.children[0], "Function names starting with `nish_` are reserved for the runtime")
   }

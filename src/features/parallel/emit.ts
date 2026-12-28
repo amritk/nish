@@ -57,13 +57,17 @@ import {
 import {
   FieldInfo,
   FunctionSig,
+  PAR_CHUNK,
+  PAR_FROM,
+  PAR_MAP,
+  PAR_SPAWN,
+  PAR_TASK,
   StructInfo,
   TemplateInfo,
   elementStride,
-  ParallelKind,
 } from "../../checker/program"
 import { emitStatusResult, packResultObject, unpackReturnedResult } from "../../codegen/result"
-import { RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING, CallAbi } from "../../checker/types"
+import { ABI_HOST, ABI_PRIVATE, RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING } from "../../checker/types"
 
 /**
  * The grain the region in `caller` is divided at: for a map, the one its body
@@ -80,12 +84,12 @@ import { RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING, CallAbi } from "../../checker/
 const regionGrain = (caller: FunctionSig): i32 => {
   const body = parallelBodyOf(caller)
   const role = parallelRoleOf(caller)
-  return body === null || (role !== ParallelKind.Map && role !== ParallelKind.From) ? 1 : mapGrain(body)
+  return body === null || (role !== PAR_MAP && role !== PAR_FROM) ? 1 : mapGrain(body)
 }
 
 /** Whether the call from `caller` to `callee` is the one that becomes a region. */
 export const isParallelRegionCall = (caller: FunctionSig | null, callee: FunctionSig): boolean =>
-  caller !== null && isRegionEntry(caller) && parallelRoleOf(callee) === ParallelKind.Chunk
+  caller !== null && isRegionEntry(caller) && parallelRoleOf(callee) === PAR_CHUNK
 
 /**
  * The region in place of `chunk(args..., 0, hi)`: `types` and `values` are the
@@ -227,11 +231,7 @@ export const emitParallelRegion = (
 const regionKeepSize = (emitter: Emitter, caller: FunctionSig): i32 => {
   const role = parallelRoleOf(caller)
   const instance = caller.instance
-  if (
-    (role !== ParallelKind.Map && role !== ParallelKind.From) ||
-    instance === null ||
-    instance.typeArgs.length === 0
-  ) {
+  if ((role !== PAR_MAP && role !== PAR_FROM) || instance === null || instance.typeArgs.length === 0) {
     return -1
   }
   return crossingSize(emitter, instance.typeArgs[instance.typeArgs.length - 1])
@@ -351,9 +351,7 @@ const chunkTrampoline = (
 
 /** Whether the call from `caller` to `callee` is the one a `spawn` instance files as a task. */
 export const isSpawnTaskCall = (caller: FunctionSig | null, callee: FunctionSig): boolean =>
-  caller !== null &&
-  parallelRoleOf(caller) === ParallelKind.Spawn &&
-  parallelRoleOf(callee) === ParallelKind.Task
+  caller !== null && parallelRoleOf(caller) === PAR_SPAWN && parallelRoleOf(callee) === PAR_TASK
 
 /** `taskStoreOf`, or an internal error when the template no longer has the shape this file reads. */
 const storeOf = (emitter: Emitter, task: FunctionSig): FunctionSig => {
@@ -434,7 +432,7 @@ const entryOperands = (
               nish,
               value,
               false,
-              from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? CallAbi.Private : CallAbi.Host
+              from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
             )
       outTypes.push(emitter.llvmAbi(nish, abi))
       outValues.push(
@@ -640,12 +638,7 @@ export const elementKeepSize = (emitter: Emitter, caller: FunctionSig | null, ca
   }
   const body = parallelBodyOf(caller)
   const instance = caller.instance
-  if (
-    parallelRoleOf(caller) !== ParallelKind.Chunk ||
-    body === null ||
-    body !== callee ||
-    instance === null
-  ) {
+  if (parallelRoleOf(caller) !== PAR_CHUNK || body === null || body !== callee || instance === null) {
     return -1
   }
   const template = instance.template

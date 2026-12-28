@@ -11,25 +11,20 @@ import { basename } from "../../support/paths"
 import { StringBuilder } from "../../support/strings"
 import { defineLines } from "./companion"
 
-/** What is under a C++ type's pointers. */
-export enum CppKind {
-  /** The type is refused, and `why` says how. */
-  Refused = 0,
-  Void = 1,
-  /** A number, a `bool` or an enum, whose Nish type is `scalar`. */
-  Scalar = 2,
-  /** Plain `char`: a number by value, and text behind a pointer to a `const` one. */
-  Char = 3,
-  /** A class, whose qualified name is `name`. */
-  Class = 4,
-}
+/** The type is refused, and `why` says how. */
+export const CPP_REFUSED: i32 = 0
+export const CPP_VOID: i32 = 1
+/** A number, a `bool` or an enum, whose Nish type is `scalar`. */
+export const CPP_SCALAR: i32 = 2
+/** Plain `char`: a number by value, and text behind a pointer to a `const` one. */
+export const CPP_CHAR: i32 = 3
+/** A class, whose qualified name is `name`. */
+export const CPP_CLASS: i32 = 4
 
 /** No reference, `&`, and `&&`. */
-export enum CppReference {
-  None = 0,
-  Lvalue = 1,
-  Rvalue = 2,
-}
+export const REF_NONE: i32 = 0
+export const REF_LVALUE: i32 = 1
+export const REF_RVALUE: i32 = 2
 
 /** One C++ type: what is under its pointers, then the pointers, then the reference. */
 export class CppType {
@@ -37,14 +32,14 @@ export class CppType {
   why: string = ""
   /** The type under the pointers, as any scope spells it: `unsigned int`, `::app::Mode`. */
   spelled: string = ""
-  /** The Nish scalar of a `CppKind.Scalar` or `CppKind.Char`. */
+  /** The Nish scalar of a `CPP_SCALAR` or `CPP_CHAR`. */
   scalar: string = ""
-  /** The qualified name of a `CppKind.Class`, without the leading `::`. */
+  /** The qualified name of a `CPP_CLASS`, without the leading `::`. */
   name: string = ""
   /** Per pointer, the one nearest the base first, whether the pointer is itself `const`. */
   pointers: boolean[]
-  kind: CppKind = CppKind.Refused
-  reference: CppReference = CppReference.None
+  kind: i32 = CPP_REFUSED
+  reference: i32 = REF_NONE
   /** Whether what is under the pointers is `const`. */
   isConst: boolean = false
 
@@ -67,7 +62,7 @@ export const refusedCpp = (why: string): CppType => {
  */
 export const spellCpp = (type: CppType, isParameter: boolean): string => {
   const out = new StringBuilder()
-  const byValue = isParameter && type.reference === CppReference.None
+  const byValue = isParameter && type.reference === REF_NONE
   if (type.isConst && !(byValue && type.pointers.length === 0)) {
     out.add("const ")
   }
@@ -78,8 +73,8 @@ export const spellCpp = (type: CppType, isParameter: boolean): string => {
       out.add("const ")
     }
   }
-  if (type.reference !== CppReference.None) {
-    out.add(type.reference === CppReference.Lvalue ? " &" : " &&")
+  if (type.reference !== REF_NONE) {
+    out.add(type.reference === REF_LVALUE ? " &" : " &&")
   }
   return out.toText()
 }
@@ -119,15 +114,15 @@ const underscores = (text: string): string => {
 /** A parameter type as the part of an overload's name: `unsigned_int`, `const_char_ptr`, `Counter_ref`. */
 export const suffixOf = (type: CppType): string => {
   const out = new StringBuilder()
-  if (type.isConst && type.kind !== CppKind.Class && type.pointers.length > 0) {
+  if (type.isConst && type.kind !== CPP_CLASS && type.pointers.length > 0) {
     out.add("const_")
   }
   out.add(underscores(type.spelled.startsWith("::") ? lastName(type.spelled) : type.spelled))
   for (let i = 0; i < type.pointers.length; i++) {
     out.add("_ptr")
   }
-  if (type.reference !== CppReference.None) {
-    out.add(type.reference === CppReference.Lvalue ? "_ref" : "_rref")
+  if (type.reference !== REF_NONE) {
+    out.add(type.reference === REF_LVALUE ? "_ref" : "_rref")
   }
   return out.toText()
 }

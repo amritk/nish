@@ -66,6 +66,12 @@ import { isWithRecordTemplate } from "../features/shm-window/window"
 import { StringMap, StringSet } from "../support/map"
 import { moduleSymbolQualifier } from "../driver/packages"
 import {
+  CAPTURE_CALL,
+  CAPTURE_NONE,
+  CAPTURE_PARALLEL,
+  CAPTURE_TASK,
+  CAPTURE_REGION,
+  CAPTURE_VALUE,
   assignsName,
   capturesNothing,
   callLetCaptureMessage,
@@ -87,7 +93,6 @@ import {
   thisCaptureMessage,
   valueLetCaptureMessage,
   valueThisCaptureMessage,
-  CaptureRule,
 } from "../features/parallel/parallel"
 import { isRegionRunner, isRunnerRole, regionRoleOf } from "../features/region/check"
 import { recordRegionCall } from "../features/region/rules"
@@ -96,11 +101,11 @@ import {
   isSecretPayload,
   isSecretTemplate,
   recordExposeCall,
+  SecretCall,
   secretArgumentRefusal,
   secretArgumentShapeMessage,
   secretRoleOf,
   secretShapeMessage,
-  SecretCall,
 } from "../features/secret/secret"
 import {
   collectMethodSignature,
@@ -120,19 +125,25 @@ import {
   FunctionSig,
   ImportBinding,
   Instantiation,
+  JSON_NONE,
+  MapCall,
+  PAR_FROM,
+  PAR_MAP,
+  PAR_MAP_NEW,
+  PAR_NONE,
+  PAR_REDUCE,
+  PAR_SPAWN,
+  ROLE_FUNCTION,
+  STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
   StructInstantiation,
   StructTemplateInfo,
   TemplateInfo,
-  MapCall,
-  StructKind,
-  JsonCall,
-  ParallelKind,
-  FunctionRole,
 } from "./program"
 import { ParentTable } from "../syntax/parents"
 import { arrayMethodOfLocal, isArrayModule, rewrittenArrayMethod } from "./std-modules"
-import { Local, Scope, TypeOrigin, unknownOrigin, Storage } from "./symbols"
+import { Local, STORAGE_PARAM, Scope, TypeOrigin, unknownOrigin } from "./symbols"
 import {
   intBits,
   isNumeric,
@@ -214,7 +225,7 @@ const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
     return false
   }
   const info = ctx.program.structByType(type)
-  return info !== null && info.kind === StructKind.Class
+  return info !== null && info.kind === STRUCT_CLASS
 }
 
 /** Whether `type` is an interface: a record stored inline wherever it is held. */
@@ -223,7 +234,7 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
     return false
   }
   const info = ctx.program.structByType(type)
-  return info !== null && info.kind !== StructKind.Class
+  return info !== null && info.kind !== STRUCT_CLASS
 }
 
 /**
@@ -1452,7 +1463,7 @@ const instantiate = (
     sig !== null &&
     home !== ctx &&
     mapIntrinsicRole(template) === MapCall.None &&
-    jsonRouteRole(template) === JsonCall.None
+    jsonRouteRole(template) === JSON_NONE
   ) {
     useExternalInstance(ctx, sig)
   }
@@ -1884,7 +1895,7 @@ export const checkGenericCallBound = (
   // Typed JSON: the class the call binds is checked here, at the argument,
   // over every class the written code reaches (`src/features/json/typed.ts`).
   const route = jsonRouteOf(sig)
-  if (route !== JsonCall.None) {
+  if (route !== JSON_NONE) {
     const refusal = jsonRefusal(template.home.program, ctx.table, template.sourceName, route, tuple[0])
     if (refusal.length > 0) {
       return ctx.errorType(args.children[args.children.length - 1], refusal)
@@ -2389,7 +2400,7 @@ const resolveFunctionArgument = (
     }
     // A runner that checks the body it is handed takes no reference at all
     // (NL2734), whatever place the reference is read from.
-    const runsAtCall = captureMode(template) === CaptureRule.Call && !promisesAnswer(fnType)
+    const runsAtCall = captureMode(template) === CAPTURE_CALL && !promisesAnswer(fnType)
     if (!runsAtCall && ctx.table.isFnRef(ctx.table.stripNull(type))) {
       return referenceArgument(ctx, call, template, index, arg, written, type, names, bindings, scope)
     }
@@ -2569,7 +2580,7 @@ const referenceArgument = (
   const param = template.decl.children[1].children[index]
   const fnType = unwrapTypeParens(param.children[1])
   const shown = ctx.source.text.slice(written.start, written.end)
-  if (captureMode(template) !== CaptureRule.Call || promisesAnswer(fnType)) {
+  if (captureMode(template) !== CAPTURE_CALL || promisesAnswer(fnType)) {
     refuseOnce(
       ctx,
       arg,
@@ -2830,30 +2841,25 @@ const liftArrowArgument = (
 }
 
 /**
- * The `CaptureRule` of an arrow given to an instantiation of `template`. A
+ * The `CAPTURE_*` mode of an arrow given to an instantiation of `template`. A
  * data-parallel form's arrow and a scope's task capture by their own rules;
  * `expose` and `exposeWith` keep theirs capturing nothing, so a secret's
  * plaintext has no way out but the result (`docs/security/secret.md`), and so
  * do `nish/threads`'s own helpers, which only forward what a form was given.
  * Every other function runs the arrow, if at all, before its call returns.
  */
-const captureMode = (template: TemplateInfo): CaptureRule => {
+const captureMode = (template: TemplateInfo): i32 => {
   const role = parallelRole(template)
-  if (role === ParallelKind.Spawn) {
-    return CaptureRule.Task
+  if (role === PAR_SPAWN) {
+    return CAPTURE_TASK
   }
-  if (
-    role === ParallelKind.Map ||
-    role === ParallelKind.Reduce ||
-    role === ParallelKind.MapNew ||
-    role === ParallelKind.From
-  ) {
-    return CaptureRule.Parallel
+  if (role === PAR_MAP || role === PAR_REDUCE || role === PAR_MAP_NEW || role === PAR_FROM) {
+    return CAPTURE_PARALLEL
   }
   if (isRegionRunner(template)) {
-    return CaptureRule.Region
+    return CAPTURE_REGION
   }
-  return role !== ParallelKind.None || isExposeTemplate(template) ? CaptureRule.None : CaptureRule.Call
+  return role !== PAR_NONE || isExposeTemplate(template) ? CAPTURE_NONE : CAPTURE_CALL
 }
 
 /** The type parameter of `std/array.ts`'s `reduce` and `reduceIndexed` that is the accumulator. */
@@ -2948,7 +2954,7 @@ const liftArrow = (
   types: i32[],
   returnType: i32,
   outer: Scope,
-  mode: CaptureRule,
+  mode: i32,
   forEach: boolean
 ): FunctionSig | null => {
   // Checked twice in one body (a caller that re-checks an argument): the arrow
@@ -2965,7 +2971,7 @@ const liftArrow = (
   const fn = new FunctionSig(`${enclosing.name}$arrow${enclosing.arrowCount}`, arrowDisplayName(arrow), arrow)
   enclosing.arrowCount = enclosing.arrowCount + 1
   fn.origin = ctx.source
-  fn.role = FunctionRole.Free
+  fn.role = ROLE_FUNCTION
   fn.lifted = true
   fn.returnType = returnType < 0 ? T_ERROR : returnType
   fn.returnSpelling = annotationSpelling(ctx, true, arrow.children[2])
@@ -2974,7 +2980,7 @@ const liftArrow = (
   for (const param of arrow.children[1].children) {
     const name = param.children[0].text
     const type = k < types.length ? types[k] : T_ERROR
-    const local = new Local(name, type, false, Storage.Param)
+    const local = new Local(name, type, false, STORAGE_PARAM)
     // Inside an instantiation an arrow's parameter may be a `T`, and the rule
     // that a `T` has only its constraint's members has to see it; where it
     // came from is not followed through a lifted arrow, so it fails closed.
@@ -3013,7 +3019,7 @@ const liftArrow = (
   ctx.arrowScopes.push(scope)
   ctx.arrowModes.push(mode)
   fn.captureHost = enclosing
-  fn.capturesForCall = mode === CaptureRule.Call
+  fn.capturesForCall = mode === CAPTURE_CALL
   fn.forEachCallback = forEach
   ctx.functionBindings = new FunctionBindings()
   ctx.current = fn
@@ -3054,7 +3060,7 @@ const liftArrow = (
 
 /**
  * An arrow in a value position (WP51 stage 3), lifted capturing what a stored
- * arrow may (WP93 S4, `CaptureRule.Value`): the generated function a reference to
+ * arrow may (WP93 S4, `CAPTURE_VALUE`): the generated function a reference to
  * it names, or null after a refusal.
  *
  * @param ctx The checking context, inside the function the arrow is written in.
@@ -3070,7 +3076,7 @@ export const liftValueArrow = (
   types: i32[],
   returnType: i32,
   outer: Scope
-): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CaptureRule.Value, false)
+): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CAPTURE_VALUE, false)
 
 /**
  * Report a refusal about a function argument once per node (WP29). The call
@@ -3111,8 +3117,8 @@ const regionCapturedMessage = (name: string): string =>
   "as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md"
 
 /** The refusal for an arrow of mode `mode`, which captures nothing, reading `name`. */
-const noCaptureMessage = (mode: CaptureRule, name: string): string =>
-  mode === CaptureRule.Region ? regionCapturedMessage(name) : capturedMessage(name)
+const noCaptureMessage = (mode: i32, name: string): string =>
+  mode === CAPTURE_REGION ? regionCapturedMessage(name) : capturedMessage(name)
 
 /**
  * What an arrow given to one of the six region calls is told about `name`, a
@@ -3147,7 +3153,7 @@ const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, 
 
 /** What `name`, a function parameter of a function around the region arrow being checked, is bound to, or `null`. */
 export const regionOuterFunction = (ctx: CheckContext, name: string): FunctionSig | null =>
-  ctx.arrowMode() === CaptureRule.Region ? ctx.outerFunction(name) : null
+  ctx.arrowMode() === CAPTURE_REGION ? ctx.outerFunction(name) : null
 
 /** The refusal for an arrow that captures nothing using `name` of a function around it, other than to assign it. */
 const uncapturedMessage = (ctx: CheckContext, name: string, called: boolean): string => {
@@ -3163,18 +3169,18 @@ export const uncapturedWriteMessage = (ctx: CheckContext, name: string): string 
     ? regionFunctionMessage(name, "a function parameter cannot be assigned, inside the arrow or outside it")
     : noCaptureMessage(ctx.arrowMode(), name)
 
-/** The refusal for `this` in an arrow argument, by the arrow's `CaptureRule`. */
-export const thisCaptureMessageFor = (mode: CaptureRule): string => {
-  if (mode === CaptureRule.Task) {
+/** The refusal for `this` in an arrow argument, by the arrow's `CAPTURE_*` mode. */
+export const thisCaptureMessageFor = (mode: i32): string => {
+  if (mode === CAPTURE_TASK) {
     return taskThisCaptureMessage()
   }
-  if (mode === CaptureRule.Parallel) {
+  if (mode === CAPTURE_PARALLEL) {
     return thisCaptureMessage()
   }
-  if (mode === CaptureRule.Value) {
+  if (mode === CAPTURE_VALUE) {
     return valueThisCaptureMessage()
   }
-  return mode === CaptureRule.Call ? callThisCaptureMessage() : noCaptureMessage(mode, "this")
+  return mode === CAPTURE_CALL ? callThisCaptureMessage() : noCaptureMessage(mode, "this")
 }
 
 /**
@@ -3220,7 +3226,7 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
     return null
   }
   // A scope's task is told about itself: it runs when the scope joins.
-  const task = mode === CaptureRule.Task
+  const task = mode === CAPTURE_TASK
   if (name === "this") {
     refuseOnce(ctx, expr, thisCaptureMessageFor(mode))
     return null
@@ -3229,9 +3235,9 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
     let message = letCaptureMessage(name)
     if (task) {
       message = taskLetCaptureMessage(name)
-    } else if (mode === CaptureRule.Call) {
+    } else if (mode === CAPTURE_CALL) {
       message = callLetCaptureMessage(name)
-    } else if (mode === CaptureRule.Value) {
+    } else if (mode === CAPTURE_VALUE) {
       message = valueLetCaptureMessage(name)
     }
     // The fix binds the value to a `const`, which only a capture the rule then admits makes progress.
@@ -3257,7 +3263,7 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
     return null
   }
   const fn = ctx.arrowFns[depth - 1]
-  const inner = new Local(name, type, false, Storage.Param)
+  const inner = new Local(name, type, false, STORAGE_PARAM)
   inner.origin = outer.origin
   inner.typedArray = outer.typedArray
   inner.captureOf = outer
@@ -3723,7 +3729,7 @@ const checkConstraints = (
       // class can only `implements` an interface; so the fix names the class
       // rather than sending the reader after a clause they cannot write.
       const fix =
-        info !== null && info.kind === StructKind.Class
+        info !== null && info.kind === STRUCT_CLASS
           ? `pass \`${bound}\` itself, because a class constraint is satisfied by that class alone`
           : `pass a class or interface that declares \`implements ${bound}\``
       asker.error(
@@ -3765,7 +3771,7 @@ const reportMethodBearingSelf = (
  */
 const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
   const want = home.program.structByType(constraint)
-  if (want === null || want.kind !== StructKind.Interface || want.signatures.length === 0) {
+  if (want === null || want.kind !== STRUCT_INTERFACE || want.signatures.length === 0) {
     return false
   }
   const got = asker.program.structByType(arg)
@@ -4460,7 +4466,7 @@ export const refuseParameterMember = (
   if (found) {
     return false
   }
-  const kind = info.kind === StructKind.Class ? "class" : "interface"
+  const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
   ctx.errorOnce(
     member,
     at,

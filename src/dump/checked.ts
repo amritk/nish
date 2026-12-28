@@ -13,7 +13,7 @@
 // prints too: this file is only the command line the oracle spawns.
 
 import { Compilation } from "../driver/compilation"
-import { NumberMode } from "../checker/context"
+import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "../checker/context"
 import { checkedText } from "./dump"
 import { Options } from "../driver/options"
 
@@ -36,9 +36,9 @@ export const main = (): number => {
     if (value === "--number-mode") {
       arg = arg + 1
       if (arg < process.argv.length && process.argv[arg] === "f64") {
-        opts.numberMode = NumberMode.F64
+        opts.numberMode = NUMBER_MODE_F64
       } else {
-        opts.numberMode = NumberMode.I32
+        opts.numberMode = NUMBER_MODE_I32
       }
       opts.numberModeFlag = true
     } else if (value.startsWith("-")) {

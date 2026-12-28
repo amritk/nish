@@ -8,28 +8,24 @@
 import { StringSet } from "../../support/map"
 import { StringBuilder } from "../../support/strings"
 
-/** What a parameter is to the method that makes the call. */
-export enum ParamRole {
-  /** A value passed on as it is. */
-  None = 0,
-  /** A `string`, checked for a NUL first. */
-  String = 1,
-  /** A `string | null`, whose null is a call of its own. */
-  NullString = 2,
-  /** An array the C function reads or writes. */
-  Buffer = 3,
-  /** A buffer's length, which the method does not take. */
-  Count = 4,
-  /** The pointer the class owns. */
-  Self = 5,
-  /** Another handle, lent for the call. */
-  Lent = 6,
-}
+// What a parameter is to the method that makes the call; 0 is a value passed on as it is.
+/** A `string`, checked for a NUL first. */
+export const HANDLE_STRING: i32 = 1
+/** A `string | null`, whose null is a call of its own. */
+export const HANDLE_NULL_STRING: i32 = 2
+/** An array the C function reads or writes. */
+export const HANDLE_BUFFER: i32 = 3
+/** A buffer's length, which the method does not take. */
+export const HANDLE_COUNT: i32 = 4
+/** The pointer the class owns. */
+export const HANDLE_SELF: i32 = 5
+/** Another handle, lent for the call. */
+export const HANDLE_LENT: i32 = 6
 
 /** One parameter of a C function a handle class calls. */
 export class HandleParam {
   name: string = ""
-  kind: ParamRole = ParamRole.None
+  kind: i32 = 0
   /** The method's own parameter type; for a count, the scalar it is passed as. */
   type: string = ""
   /** For a count, the index of the buffer it counts. */
@@ -101,9 +97,9 @@ export const isHandleScalar = (type: string): boolean =>
 const isGuarded = (call: HandleCall): boolean =>
   call.params.some(
     (param) =>
-      param.kind === ParamRole.String ||
-      param.kind === ParamRole.NullString ||
-      ((param.kind === ParamRole.Self || param.kind === ParamRole.Lent) && param.nullable)
+      param.kind === HANDLE_STRING ||
+      param.kind === HANDLE_NULL_STRING ||
+      ((param.kind === HANDLE_SELF || param.kind === HANDLE_LENT) && param.nullable)
   )
 
 /** Whether the class of `handle` calls `misuse`, so that its module imports it. */
@@ -147,9 +143,7 @@ export const unusedLocal = (base: string, taken: StringSet): string => {
 /** The names a method gives a call's parameters: the call's own names stay in reach. */
 const localNames = (call: HandleCall, taken: StringSet): string[] =>
   call.params.map((param) =>
-    param.kind === ParamRole.Count || param.kind === ParamRole.Self
-      ? param.name
-      : unusedLocal(param.name, taken)
+    param.kind === HANDLE_COUNT || param.kind === HANDLE_SELF ? param.name : unusedLocal(param.name, taken)
   )
 
 /** The method's parameter list. */
@@ -158,7 +152,7 @@ const methodParams = (call: HandleCall, names: string[]): string => {
   for (let i = 0; i < call.params.length && i < names.length; i++) {
     const param = call.params[i]
     const name = names[i]
-    if (param.kind !== ParamRole.Count && param.kind !== ParamRole.Self) {
+    if (param.kind !== HANDLE_COUNT && param.kind !== HANDLE_SELF) {
       out.add(out.isEmpty() ? "" : ", ")
       out.add(`${name}: ${param.type}`)
     }
@@ -175,7 +169,7 @@ const argList = (call: HandleCall, names: string[], pointers: string[], nulled: 
     out.add(i > 0 ? ", " : "")
     if (i === nulled) {
       out.add("null")
-    } else if (param.kind === ParamRole.Count && param.buffer >= 0 && param.buffer < names.length) {
+    } else if (param.kind === HANDLE_COUNT && param.buffer >= 0 && param.buffer < names.length) {
       out.add(`${param.type === "u32" ? "toU32" : "toU64"}(${names[param.buffer]}.length)`)
     } else {
       out.add(passed)
@@ -205,9 +199,9 @@ const callBody = (
   for (let i = 0; i < call.params.length && i < names.length; i++) {
     const param = call.params[i]
     const name = names[i]
-    if (param.kind === ParamRole.Self || param.kind === ParamRole.Lent) {
+    if (param.kind === HANDLE_SELF || param.kind === HANDLE_LENT) {
       const local = unusedLocal("p", taken)
-      out.add(`    const ${local} = ${param.kind === ParamRole.Self ? "this" : name}.ptr\n`)
+      out.add(`    const ${local} = ${param.kind === HANDLE_SELF ? "this" : name}.ptr\n`)
       if (param.nullable) {
         empty.add(`${empty.isEmpty() ? "" : " || "}${local} === null`)
       }
@@ -221,9 +215,9 @@ const callBody = (
   }
   let nulled = -1
   for (let i = 0; i < call.params.length && i < names.length; i++) {
-    if (call.params[i].kind === ParamRole.String) {
+    if (call.params[i].kind === HANDLE_STRING) {
       out.add(nulGuard(call, names[i], call.params[i].name, misuse))
-    } else if (call.params[i].kind === ParamRole.NullString) {
+    } else if (call.params[i].kind === HANDLE_NULL_STRING) {
       nulled = i
     }
   }

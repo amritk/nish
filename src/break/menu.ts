@@ -234,17 +234,17 @@ export const parseBreakSettings = (text: string): BreakSettings => {
 
 // ---- Screens and layout -----------------------------------------------------
 
-/** The screen the menu shows. */
-export enum MenuScreen {
-  /** The title screen and its five items. */
-  Title = 0,
-  /** The how-to-play overlay. */
-  Howto = 1,
-  /** The Settings screen. */
-  Settings = 2,
-  /** The outro, after Play or Start level, until the wipe has cleared the screen. */
-  Outro = 3,
-}
+/** The title screen and its five items. */
+export const SCREEN_TITLE: i32 = 0
+
+/** The how-to-play overlay. */
+export const SCREEN_HOWTO: i32 = 1
+
+/** The Settings screen. */
+export const SCREEN_SETTINGS: i32 = 2
+
+/** The outro, after Play or Start level, until the wipe has cleared the screen. */
+export const SCREEN_OUTRO: i32 = 3
 
 /** The levels the game has; Start level cycles through 1 to this. */
 const MENU_LEVELS: i32 = 6
@@ -376,16 +376,14 @@ const BALL: i32 = 0xfff4d8
 // ---- Input ------------------------------------------------------------------
 
 /** What one key means to the menu. */
-enum MenuAct {
-  None = 0,
-  Up = 1,
-  Down = 2,
-  Left = 3,
-  Right = 4,
-  Pick = 5,
-  Back = 6,
-  Quit = 7,
-}
+const ACT_NONE: i32 = 0
+const ACT_UP: i32 = 1
+const ACT_DOWN: i32 = 2
+const ACT_LEFT: i32 = 3
+const ACT_RIGHT: i32 = 4
+const ACT_PICK: i32 = 5
+const ACT_BACK: i32 = 6
+const ACT_QUIT: i32 = 7
 
 /** The menu: what is on screen, what is selected, and the attract scene behind it. */
 export class BreakMenu {
@@ -427,8 +425,8 @@ export class BreakMenu {
   view: View
 
   // The 32-bit fields last, widest first above them, so the padding is at most the tail after them.
-  /** The screen shown. */
-  screen: MenuScreen
+  /** A `SCREEN_*`. */
+  screen: i32
   /** Steps since the menu was made: the clock every time-driven animation reads. */
   tick: i32
   /** The title item selected, 0 to 4. */
@@ -457,7 +455,7 @@ export class BreakMenu {
   /** A menu on the title screen; `newBreakMenu` is the way to make one. */
   constructor(level: i32, seed: i32, settings: BreakSettings) {
     this.settings = settings
-    this.screen = MenuScreen.Title
+    this.screen = SCREEN_TITLE
     this.tick = 0
     this.selected = ITEM_PLAY
     this.level = Math.min(Math.max(level, 1), MENU_LEVELS)
@@ -669,10 +667,10 @@ export const stepBreakMenu = (menu: BreakMenu, input: StepInput): i32 => {
   menu.prevHighlightY = menu.highlightY
   const tapped: boolean = menu.tapped
   menu.tapped = false
-  if (menu.screen === MenuScreen.Outro) {
+  if (menu.screen === SCREEN_OUTRO) {
     return stepOutro(menu, input)
   }
-  const entered: MenuScreen = menu.screen
+  const entered: i32 = menu.screen
   // A tap acts before the keys, and like a key it is the step's one screen change.
   let answer: i32 = tapped ? actOnTap(menu) : MENU_STAY
   for (const e of input.events) {
@@ -683,17 +681,16 @@ export const stepBreakMenu = (menu: BreakMenu, input: StepInput): i32 => {
     if (e.type !== EVENT_KEY || (e.action !== ACTION_PRESS && e.action !== ACTION_REPEAT)) {
       continue
     }
-    const act: MenuAct = actionOf(e)
+    const act: i32 = actionOf(e)
     // A held arrow keeps moving, but a held Esc or Enter acts once: its repeats
     // would otherwise close How to play and then quit, or open Settings and cycle it.
-    const moves: boolean =
-      act === MenuAct.Up || act === MenuAct.Down || act === MenuAct.Left || act === MenuAct.Right
+    const moves: boolean = act === ACT_UP || act === ACT_DOWN || act === ACT_LEFT || act === ACT_RIGHT
     if (e.action === ACTION_REPEAT && !moves) {
       continue
     }
-    if (menu.screen === MenuScreen.Title) {
+    if (menu.screen === SCREEN_TITLE) {
       answer = actOnTitle(menu, act)
-    } else if (menu.screen === MenuScreen.Howto) {
+    } else if (menu.screen === SCREEN_HOWTO) {
       answer = actOnHowTo(menu, act)
     } else {
       answer = actOnSettings(menu, act)
@@ -730,17 +727,17 @@ const lineAt = (y: f64, top: f64, gap: f64, count: i32): i32 => {
 const actOnTap = (menu: BreakMenu): i32 => {
   const x: f64 = menu.tapX
   const y: f64 = menu.tapY
-  if (menu.screen === MenuScreen.Howto) {
-    return actOnHowTo(menu, MenuAct.Back)
+  if (menu.screen === SCREEN_HOWTO) {
+    return actOnHowTo(menu, ACT_BACK)
   }
   // Compact, one line shows: a tap above it or below it moves, and on it acts.
   const compact: boolean = lineScale(menu.view) < 1
-  if (menu.screen === MenuScreen.Title) {
+  if (menu.screen === SCREEN_TITLE) {
     if (compact) {
       if (y < 110.0) {
-        return actOnTitle(menu, MenuAct.Up)
+        return actOnTitle(menu, ACT_UP)
       }
-      return actOnTitle(menu, y >= 122.0 ? MenuAct.Down : MenuAct.Pick)
+      return actOnTitle(menu, y >= 122.0 ? ACT_DOWN : ACT_PICK)
     }
     const item: i32 = lineAt(y, ITEM_TOP, ITEM_GAP, ITEM_COUNT)
     if (item < 0 || Math.abs(x - WORLD_W / 2.0) > 60.0) {
@@ -748,16 +745,16 @@ const actOnTap = (menu: BreakMenu): i32 => {
     }
     menu.selected = item
     const turn: i32 = item === ITEM_LEVEL ? levelArrowAt(menu, x) : 0
-    return turn === 0 ? pickTitle(menu) : actOnTitle(menu, turn < 0 ? MenuAct.Left : MenuAct.Right)
+    return turn === 0 ? pickTitle(menu) : actOnTitle(menu, turn < 0 ? ACT_LEFT : ACT_RIGHT)
   }
   if (compact) {
     if (y < 108.0) {
-      return actOnSettings(menu, MenuAct.Down)
+      return actOnSettings(menu, ACT_DOWN)
     }
     if (menu.row === ROW_BACK) {
-      return actOnSettings(menu, MenuAct.Pick)
+      return actOnSettings(menu, ACT_PICK)
     }
-    return actOnSettings(menu, x < WORLD_W / 2.0 ? MenuAct.Left : MenuAct.Right)
+    return actOnSettings(menu, x < WORLD_W / 2.0 ? ACT_LEFT : ACT_RIGHT)
   }
   const line: i32 = lineAt(y, ROW_TOP, ROW_GAP, rowLine(menu, ROW_COUNT))
   if (line < 0 || Math.abs(x - WORLD_W / 2.0) > 120.0) {
@@ -774,7 +771,7 @@ const actOnTap = (menu: BreakMenu): i32 => {
     return leaveSettings(menu)
   }
   // From just before `<` (x 196) to the middle of the value (x 234) steps back.
-  return actOnSettings(menu, x >= 190.0 && x < 234.0 ? MenuAct.Left : MenuAct.Right)
+  return actOnSettings(menu, x >= 190.0 && x < 234.0 ? ACT_LEFT : ACT_RIGHT)
 }
 
 /**
@@ -794,28 +791,28 @@ const levelArrowAt = (menu: BreakMenu, x: f64): i32 => {
   return x < left + 15.5 * cell ? -1 : 1
 }
 
-/** What key event `e` asks of the menu. */
-const actionOf = (e: TermEvent): MenuAct => {
+/** What key event `e` asks of the menu, as an `ACT_*`. */
+const actionOf = (e: TermEvent): i32 => {
   if (e.key === KEY_UP) {
-    return MenuAct.Up
+    return ACT_UP
   }
   if (e.key === KEY_DOWN) {
-    return MenuAct.Down
+    return ACT_DOWN
   }
   if (e.key === KEY_LEFT) {
-    return MenuAct.Left
+    return ACT_LEFT
   }
   if (e.key === KEY_RIGHT) {
-    return MenuAct.Right
+    return ACT_RIGHT
   }
   if (e.key === KEY_ENTER || e.key === KEY_SPACE) {
-    return MenuAct.Pick
+    return ACT_PICK
   }
   if (e.key === KEY_ESCAPE) {
-    return MenuAct.Back
+    return ACT_BACK
   }
   if (e.key !== KEY_CHAR) {
-    return MenuAct.None
+    return ACT_NONE
   }
   // Letters either case: W/S and A/D for one hand, k/j and h/l for vi.
   let c: i32 = e.code
@@ -823,18 +820,18 @@ const actionOf = (e: TermEvent): MenuAct => {
     c = c + 32
   }
   if (c === 119 || c === 107) {
-    return MenuAct.Up
+    return ACT_UP
   }
   if (c === 115 || c === 106) {
-    return MenuAct.Down
+    return ACT_DOWN
   }
   if (c === 97 || c === 104) {
-    return MenuAct.Left
+    return ACT_LEFT
   }
   if (c === 100 || c === 108) {
-    return MenuAct.Right
+    return ACT_RIGHT
   }
-  return c === 113 ? MenuAct.Quit : MenuAct.None
+  return c === 113 ? ACT_QUIT : ACT_NONE
 }
 
 /** `value` stepped by `by` within 0..`count`-1, wrapping round at either end. */
@@ -866,18 +863,18 @@ const wrap = (value: i32, by: i32, count: i32): integer<0, 15> => {
 }
 
 /** A title-screen action: arrows move or change the level, and only a pick or a quit leaves. */
-const actOnTitle = (menu: BreakMenu, act: MenuAct): i32 => {
-  if (act === MenuAct.Up || act === MenuAct.Down) {
-    menu.selected = wrap(menu.selected, act === MenuAct.Up ? -1 : 1, ITEM_COUNT)
-  } else if ((act === MenuAct.Left || act === MenuAct.Right) && menu.selected === ITEM_LEVEL) {
+const actOnTitle = (menu: BreakMenu, act: i32): i32 => {
+  if (act === ACT_UP || act === ACT_DOWN) {
+    menu.selected = wrap(menu.selected, act === ACT_UP ? -1 : 1, ITEM_COUNT)
+  } else if ((act === ACT_LEFT || act === ACT_RIGHT) && menu.selected === ITEM_LEVEL) {
     // The level is kept in 1..MENU_LEVELS; the test is what proves `level - 1` fits.
     const level: i32 = menu.level
     if (level >= 1) {
-      menu.level = wrap(level - 1, act === MenuAct.Left ? -1 : 1, MENU_LEVELS) + 1
+      menu.level = wrap(level - 1, act === ACT_LEFT ? -1 : 1, MENU_LEVELS) + 1
     }
-  } else if (act === MenuAct.Back || act === MenuAct.Quit) {
+  } else if (act === ACT_BACK || act === ACT_QUIT) {
     return MENU_QUIT
-  } else if (act === MenuAct.Pick) {
+  } else if (act === ACT_PICK) {
     return pickTitle(menu)
   }
   return MENU_STAY
@@ -888,9 +885,9 @@ const pickTitle = (menu: BreakMenu): i32 => {
   if (menu.selected === ITEM_PLAY || menu.selected === ITEM_LEVEL) {
     startOutro(menu)
   } else if (menu.selected === ITEM_HOWTO) {
-    menu.screen = MenuScreen.Howto
+    menu.screen = SCREEN_HOWTO
   } else if (menu.selected === ITEM_SETTINGS) {
-    menu.screen = MenuScreen.Settings
+    menu.screen = SCREEN_SETTINGS
     menu.row = menu.terminal ? ROW_FPS : ROW_RESOLUTION
     menu.entryFps = menu.settings.fps
     menu.entryGraphics = menu.settings.graphics
@@ -902,28 +899,28 @@ const pickTitle = (menu: BreakMenu): i32 => {
 }
 
 /** Act on the how-to-play overlay: Esc, Enter or Space close it, and q still quits. */
-const actOnHowTo = (menu: BreakMenu, act: MenuAct): i32 => {
-  if (act === MenuAct.Quit) {
+const actOnHowTo = (menu: BreakMenu, act: i32): i32 => {
+  if (act === ACT_QUIT) {
     return MENU_QUIT
   }
-  if (act === MenuAct.Back || act === MenuAct.Pick) {
-    menu.screen = MenuScreen.Title
+  if (act === ACT_BACK || act === ACT_PICK) {
+    menu.screen = SCREEN_TITLE
   }
   return MENU_STAY
 }
 
 /** A Settings action: Enter cycles like Right so one key works every row, except on Back, where it leaves. */
-const actOnSettings = (menu: BreakMenu, act: MenuAct): i32 => {
-  if (act === MenuAct.Quit) {
+const actOnSettings = (menu: BreakMenu, act: i32): i32 => {
+  if (act === ACT_QUIT) {
     return MENU_QUIT
   }
-  if (act === MenuAct.Up || act === MenuAct.Down) {
-    menu.row = nextRow(menu, act === MenuAct.Up ? -1 : 1)
-  } else if (act === MenuAct.Left || act === MenuAct.Right) {
-    cycleSetting(menu.settings, menu.row, act === MenuAct.Left ? -1 : 1)
-  } else if (act === MenuAct.Back || (act === MenuAct.Pick && menu.row === ROW_BACK)) {
+  if (act === ACT_UP || act === ACT_DOWN) {
+    menu.row = nextRow(menu, act === ACT_UP ? -1 : 1)
+  } else if (act === ACT_LEFT || act === ACT_RIGHT) {
+    cycleSetting(menu.settings, menu.row, act === ACT_LEFT ? -1 : 1)
+  } else if (act === ACT_BACK || (act === ACT_PICK && menu.row === ROW_BACK)) {
     return leaveSettings(menu)
-  } else if (act === MenuAct.Pick) {
+  } else if (act === ACT_PICK) {
     cycleSetting(menu.settings, menu.row, 1)
   }
   return MENU_STAY
@@ -957,7 +954,7 @@ const rowLine = (menu: BreakMenu, row: i32): i32 => {
 
 /** Back to the title, answering `MENU_APPLY` when the frame rate or graphics changed while Settings was open. */
 const leaveSettings = (menu: BreakMenu): i32 => {
-  menu.screen = MenuScreen.Title
+  menu.screen = SCREEN_TITLE
   snapHighlight(menu)
   const changed: boolean =
     menu.settings.fps !== menu.entryFps || menu.settings.graphics !== menu.entryGraphics
@@ -995,7 +992,7 @@ const graphicsAt = (slot: i32): i32 => (slot <= 0 || slot > 4 ? -1 : 4 - slot)
 
 /** The world y the highlight bar belongs at for the screen's selection. */
 const highlightTarget = (menu: BreakMenu): f64 =>
-  menu.screen === MenuScreen.Settings
+  menu.screen === SCREEN_SETTINGS
     ? ROW_TOP + toF64(rowLine(menu, menu.row)) * ROW_GAP
     : ITEM_TOP + toF64(menu.selected) * ITEM_GAP
 
@@ -1118,7 +1115,7 @@ const menuStepBall = (menu: BreakMenu): void => {
 
 /** Start the outro: every logo brick is set loose where it is drawn now and waits for its release step. */
 const startOutro = (menu: BreakMenu): void => {
-  menu.screen = MenuScreen.Outro
+  menu.screen = SCREEN_OUTRO
   menu.outroTick = 0
   menu.outroAnswered = false
   const time: f64 = toF64(menu.tick) - 1.0
@@ -1253,14 +1250,14 @@ export const drawBreakMenu = (menu: BreakMenu, fb: Framebuffer, alpha: f64): voi
   drawParticles(view, menu.sparks, a)
   drawLogo(menu, view, a, time)
   const fade: f64 = itemsFade(menu, time, a)
-  if (menu.screen === MenuScreen.Settings) {
+  if (menu.screen === SCREEN_SETTINGS) {
     drawSettings(menu, view, a, time)
-  } else if (menu.screen === MenuScreen.Howto) {
+  } else if (menu.screen === SCREEN_HOWTO) {
     drawHowTo(view, time)
   } else if (fade > 0.0) {
     drawTitle(menu, view, a, time, fade)
   }
-  if (menu.screen === MenuScreen.Outro) {
+  if (menu.screen === SCREEN_OUTRO) {
     drawWipe(view, toF64(menu.outroTick) - 1.0 + a, time)
   }
   fillLetterbox(view, LETTERBOX)
@@ -1269,7 +1266,7 @@ export const drawBreakMenu = (menu: BreakMenu, fb: Framebuffer, alpha: f64): voi
 /** How visible the title items are: they fade in after the logo lands and out as the outro starts. */
 const itemsFade = (menu: BreakMenu, time: f64, alpha: f64): f64 => {
   const fadeIn: f64 = clamp((time - 50.0) / 30.0, 0.0, 1.0)
-  if (menu.screen !== MenuScreen.Outro) {
+  if (menu.screen !== SCREEN_OUTRO) {
     return fadeIn
   }
   const out: f64 = clamp((toF64(menu.outroTick) - 1.0 + alpha) / toF64(FADE_STEPS), 0.0, 1.0)
@@ -1354,7 +1351,7 @@ const drawLogo = (menu: BreakMenu, view: View, alpha: f64, time: f64): void => {
     drawSmallTitle(view, time)
     return
   }
-  const outro: boolean = menu.screen === MenuScreen.Outro
+  const outro: boolean = menu.screen === SCREEN_OUTRO
   for (
     let i: i32 = 0;
     i < menu.xs.length &&

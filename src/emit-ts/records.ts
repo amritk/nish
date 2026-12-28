@@ -60,7 +60,7 @@ import {
   patternNamesStart,
   patternOf,
 } from "../syntax/nodes"
-import { CheckedProgram, FieldInfo, StructKind } from "../checker/program"
+import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "../checker/program"
 import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "../checker/types"
 import { STORAGE_NAMESPACE } from "./storage"
 import { jsonQuote } from "../support/strings"
@@ -73,7 +73,7 @@ const inlineRecord = (program: CheckedProgram, type: i32): boolean => {
   }
   for (const info of program.structList) {
     if (info.type === type) {
-      return info.kind === StructKind.Interface && !info.implemented
+      return info.kind === STRUCT_INTERFACE && !info.implemented
     }
   }
   return false
@@ -82,7 +82,7 @@ const inlineRecord = (program: CheckedProgram, type: i32): boolean => {
 /** Whether the program declares any record an array would hold inline. */
 const hasInlineRecords = (program: CheckedProgram): boolean => {
   for (const info of program.structList) {
-    if (info.kind === StructKind.Interface && !info.implemented) {
+    if (info.kind === STRUCT_INTERFACE && !info.implemented) {
       return true
     }
   }

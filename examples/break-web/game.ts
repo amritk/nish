@@ -25,16 +25,17 @@ import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
 import {
   BreakDirector,
+  SCENE_INTRO,
+  SCENE_MENU,
   adaptBreakResolution,
   aimBreakDirector,
   drawBreakDirector,
   sizeBreakFramebuffer,
   stepBreakDirector,
   tapBreakDirector,
-  Scene,
 } from "../../src/break/director"
 import { SOUND_COUNT } from "../../src/break/game"
-import { BreakSettings, MenuScreen } from "../../src/break/menu"
+import { BreakSettings, SCREEN_TITLE } from "../../src/break/menu"
 import { SAMPLE_RATE, SOUND_HELLO, voiceSamples } from "../../src/break/voices"
 
 /** A frame time to start from, until frames are timed: 60 Hz, in milliseconds. */
@@ -170,8 +171,8 @@ export const sound = (id: i32): i32 => {
  * Settings, How to play and a game, Escape is the director's as it is.
  */
 const escapeToTitle = (d: BreakDirector, input: StepInput): void => {
-  const intro: boolean = d.scene === Scene.Intro
-  if (!intro && !(d.scene === Scene.Menu && d.menu.screen === MenuScreen.Title)) {
+  const intro: boolean = d.scene === SCENE_INTRO
+  if (!intro && !(d.scene === SCENE_MENU && d.menu.screen === SCREEN_TITLE)) {
     return
   }
   const kept: TermEvent[] = []

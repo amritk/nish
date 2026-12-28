@@ -48,13 +48,13 @@ import {
 import { isMaybeAnnotation } from "./validator"
 import { syntaxKindName } from "./checker"
 import { awaitPatternMessage, checkAwaitAllDeclaration, isAwaitAllShape } from "../features/async/check"
-import { CheckContext, SwitchFrame, LoopKind } from "./context"
+import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } from "./context"
 import { ASYNC_RETURN_MESSAGE, refuseTypeForm, resolveType } from "./annotations"
 import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner, reduceStartHint } from "./generics"
 import { structOf, walkReaderOf } from "./members"
 import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
-import { FunctionSig, StructInfo, SwitchCover } from "./program"
+import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "../features/collections/fusion"
 import { isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { terminatesControlFlow } from "./builtins"
@@ -90,7 +90,7 @@ import {
 import { JSON_OPTIONS, jsonOptionsShapeMessage } from "../features/json/typed"
 import { caseValue, foldConstant } from "./constants"
 import { annotationSpelling, elementSpelling, isFreshArrayExpression, typedArraySpelling } from "./arrays"
-import { Local, Scope, TypeOrigin, Storage } from "./symbols"
+import { Local, STORAGE_LOCAL, Scope, TypeOrigin } from "./symbols"
 import { isInteger, T_ERROR, T_STRING, T_U64, T_VOID } from "./types"
 import {
   flowBegin,
@@ -168,7 +168,7 @@ const checkLabeled = (ctx: CheckContext, stmt: Node, scope: Scope): boolean => {
   localsAssignedIn(ctx, target, scope, assigned)
   const frame = new SwitchFrame(assigned, scope)
   ctx.switchFrames.push(frame)
-  ctx.pushLoop(LoopKind.Block, label)
+  ctx.pushLoop(LOOP_BLOCK, label)
   const inner = scope.child()
   const terminates = checkStatements(ctx, target.children, inner)
   const broke = ctx.popLoop()
@@ -668,7 +668,7 @@ const declareLocal = (
   mutable: boolean,
   origin: TypeOrigin | null
 ): void => {
-  const local = new Local(name, type, mutable, Storage.Local)
+  const local = new Local(name, type, mutable, STORAGE_LOCAL)
   local.origin = origin
   if (decl.kind === NodeKind.VarDecl && bindsHiddenReceiver(decl)) {
     ctx.program.nameHiddenReceiver(name, ctx.textOf(decl.children[3]))
@@ -822,7 +822,7 @@ const checkWhile = (ctx: CheckContext, stmt: Node, scope: Scope, label: string):
   checkCondition(ctx, stmt.children[0], scope)
   const body = scope.child()
   narrow(ctx, stmt.children[0], body, true)
-  ctx.pushLoop(LoopKind.Iteration, label)
+  ctx.pushLoop(LOOP_ITERATION, label)
   if (!checkStatement(ctx, stmt.children[1], body)) {
     flowNoteBack(ctx, body)
   }
@@ -840,7 +840,7 @@ const checkDo = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): bo
   clearNarrowingsAssignedIn(ctx, stmt, scope)
   scope.adopt(held)
   flowHead(ctx, flow, scope, scope)
-  ctx.pushLoop(LoopKind.Iteration, label)
+  ctx.pushLoop(LOOP_ITERATION, label)
   const inner = scope.child()
   if (!checkStatement(ctx, stmt.children[0], inner)) {
     flowNoteBack(ctx, inner)
@@ -892,7 +892,7 @@ const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
   // A body that is one statement, not a block, leaves `errored` set when it
   // is refused; the update is checked after it, but is no part of it.
   const headErrored = ctx.errored
-  ctx.pushLoop(LoopKind.Iteration, label)
+  ctx.pushLoop(LOOP_ITERATION, label)
   if (!checkStatement(ctx, stmt.children[3], body)) {
     flowNoteBack(ctx, body)
   }
@@ -1005,7 +1005,7 @@ const checkForOf = (ctx: CheckContext, stmt: Node, scope: Scope, label: string):
   }
   keySteadyVariables(ctx, list, [stmt.children[2]])
   flowHead(ctx, flow, scope, outer)
-  ctx.pushLoop(LoopKind.Iteration, label)
+  ctx.pushLoop(LOOP_ITERATION, label)
   const inner = outer.child()
   if (!checkStatement(ctx, stmt.children[2], inner)) {
     flowNoteBack(ctx, inner)
@@ -1627,7 +1627,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       if (tagged !== null || held !== null) {
         narrowClause(ctx, clauseScope, tagged, held, clauses, group, groupDefault)
       }
-      ctx.pushLoop(LoopKind.Switch, label)
+      ctx.pushLoop(LOOP_SWITCH, label)
       const errors = ctx.sink.count()
       const terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
@@ -1686,8 +1686,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
     }
   }
   const coverage = ctx.program.switchCoverage[stmt.id]
-  ctx.program.switchCoverage[stmt.id] =
-    covered && coverage !== SwitchCover.Open ? SwitchCover.Covered : SwitchCover.Open
+  ctx.program.switchCoverage[stmt.id] = covered && coverage !== SWITCH_OPEN ? SWITCH_COVERED : SWITCH_OPEN
   ctx.switchFrames.pop()
   if (tagged !== null || held !== null) {
     narrowAfterSwitch(ctx, scope, tagged, held, clauses, reaching, hasDefault ? defaultReaches : true)
@@ -2029,7 +2028,7 @@ const checkBreak = (ctx: CheckContext, stmt: Node, scope: Scope): boolean => {
   let at = ctx.loopKinds.length - 1
   while (
     at >= 0 &&
-    (stmt.text === "" ? ctx.loopKinds[at] === LoopKind.Block : ctx.loopLabels[at] !== stmt.text)
+    (stmt.text === "" ? ctx.loopKinds[at] === LOOP_BLOCK : ctx.loopLabels[at] !== stmt.text)
   ) {
     at = at - 1
   }
@@ -2038,7 +2037,7 @@ const checkBreak = (ctx: CheckContext, stmt: Node, scope: Scope): boolean => {
     return true
   }
   ctx.loopBreaks[at] = true
-  if (ctx.loopKinds[at] !== LoopKind.Iteration) {
+  if (ctx.loopKinds[at] !== LOOP_ITERATION) {
     snapshotExit(ctx, ctx.switchFrames[ctx.loopFrames[at]], scope)
   } else if (stmt.text === "") {
     flowNoteBreak(ctx, scope)
@@ -2126,7 +2125,7 @@ const checkContinue = (ctx: CheckContext, stmt: Node, scope: Scope): boolean => 
   let inLoop = false
   let at = 0
   while (at < ctx.loopKinds.length) {
-    if (ctx.loopKinds[at] === LoopKind.Iteration && (stmt.text === "" || ctx.loopLabels[at] === stmt.text)) {
+    if (ctx.loopKinds[at] === LOOP_ITERATION && (stmt.text === "" || ctx.loopLabels[at] === stmt.text)) {
       inLoop = true
     }
     at = at + 1

@@ -29,7 +29,7 @@ import { unwrapParens } from "./util"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock } from "./ir"
 import { Node, NodeKind } from "../syntax/nodes"
-import { SwitchCover } from "../checker/program"
+import { SWITCH_COVERED } from "../checker/program"
 import { isFloat, T_STRING } from "../checker/types"
 
 // ---- Branch helpers -----------------------------------------------------------
@@ -253,7 +253,7 @@ export const emitSwitch = (emitter: Emitter, stmt: Node): void => {
   // checker proved it (`switchCoverage`), so the edge goes to `unreachable`,
   // which lets the last clause end the function and the backend drop the
   // range check in front of a jump table.
-  const covered = defaultIndex < 0 && emitter.program.switchCoverage[stmt.id] === SwitchCover.Covered
+  const covered = defaultIndex < 0 && emitter.program.switchCoverage[stmt.id] === SWITCH_COVERED
   const unmatched = covered ? fn.newBlock("sw.unreachable") : endBlock
   const defaultBlock = defaultIndex < 0 ? unmatched : targetOf(bodies, endBlock, defaultIndex)
   if (strings) {

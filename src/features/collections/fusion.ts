@@ -37,7 +37,16 @@ import { CheckContext } from "../../checker/context"
 import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../../codegen/util"
 import { isCollectionStruct, isMapOwner } from "../../checker/generics"
 import { Node, NodeKind } from "../../syntax/nodes"
-import { CheckedProgram, FunctionSig, StructInfo, FuseRole } from "../../checker/program"
+import {
+  CheckedProgram,
+  FUSE_PROBE,
+  FUSE_UPDATE,
+  FUSE_USE,
+  FUSE_WRITE_ABSENT,
+  FUSE_WRITE_FOUND,
+  FunctionSig,
+  StructInfo,
+} from "../../checker/program"
 import { T_STRING } from "../../checker/types"
 
 /**
@@ -69,8 +78,8 @@ export const recordUpdateFusion = (ctx: CheckContext, call: Node): void => {
   if (!asks || !sameCallTarget(ctx.program, use, receiver, key)) {
     return
   }
-  ctx.program.fusion.record(call.id, FuseRole.Update, call.id)
-  ctx.program.fusion.record(use.id, FuseRole.Use, call.id)
+  ctx.program.fusion.record(call.id, FUSE_UPDATE, call.id)
+  ctx.program.fusion.record(use.id, FUSE_USE, call.id)
 }
 
 /**
@@ -115,8 +124,8 @@ export const recordGuardFusion = (ctx: CheckContext, stmt: Node): void => {
   } else if (!absent || collectionOwnerOf(ctx.program, write, "add") === null) {
     return
   }
-  ctx.program.fusion.record(condition.id, FuseRole.Probe, condition.id)
-  ctx.program.fusion.record(write.id, absent ? FuseRole.WriteAbsent : FuseRole.WriteFound, condition.id)
+  ctx.program.fusion.record(condition.id, FUSE_PROBE, condition.id)
+  ctx.program.fusion.record(write.id, absent ? FUSE_WRITE_ABSENT : FUSE_WRITE_FOUND, condition.id)
 }
 
 /**

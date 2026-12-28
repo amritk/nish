@@ -26,7 +26,7 @@ import { checkExpression } from "../../checker/expressions"
 import { refuseOnWasm } from "../../checker/builtins"
 import { checkGenericCall, checkGenericCallBound } from "../../checker/generics"
 import { Node, NodeKind } from "../../syntax/nodes"
-import { CheckedProgram, StructInfo, StructKind } from "../../checker/program"
+import { CheckedProgram, STRUCT_CLASS, StructInfo } from "../../checker/program"
 import { coercesTo } from "../../checker/structs"
 import {
   ERROR_NEW_LOCAL,
@@ -764,7 +764,7 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
   }
   const cls = ctx.table.stripNull(want)
   const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.structByType(cls) : null
-  if (info === null || info.kind !== StructKind.Class || errorKind(ctx, cls) !== ErrorKind.Object) {
+  if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ErrorKind.Object) {
     return ctx.errorType(
       expr,
       `\`${ctx.table.typeName(cls)}\` is not a class that implements \`Error\`; ${FIND_CAUSE_RULE}`

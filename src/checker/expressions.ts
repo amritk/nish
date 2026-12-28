@@ -56,12 +56,15 @@ import {
 } from "../features/async/check"
 import { CheckContext } from "./context"
 import {
+  CAPTURE_CALL,
+  CAPTURE_PARALLEL,
+  CAPTURE_TASK,
+  CAPTURE_VALUE,
   callCaptureWriteMessage,
   captureWriteMessage,
   captureWriteRemedy,
   taskCaptureWriteMessage,
   valueCaptureWriteMessage,
-  CaptureRule,
 } from "../features/parallel/parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
 import {
@@ -127,9 +130,9 @@ import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
+  STRUCT_INTERFACE,
   StructInfo,
   TemplateInfo,
-  StructKind,
 } from "./program"
 import { coercesTo } from "./structs"
 import { dynFromOther, dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
@@ -145,7 +148,7 @@ import {
   isRetargetable,
   retargetFailure,
 } from "../features/failure/failure"
-import { Local, NARROWED_NONE, Scope, sourceLocal, Storage } from "./symbols"
+import { Local, NARROWED_NONE, STORAGE_LOCAL, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
 import {
   intBits,
   isFloat,
@@ -408,7 +411,7 @@ const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32
   const shown = ctx.table.typeName(from)
   ctx.error(
     node,
-    source.kind === StructKind.Interface ? dynFromPlain(shown, iface) : dynNotImplemented(shown, iface)
+    source.kind === STRUCT_INTERFACE ? dynFromPlain(shown, iface) : dynNotImplemented(shown, iface)
   )
   ctx.program.nodeTypes[node.id] = want
   return true
@@ -1375,7 +1378,7 @@ const checkIdentifier = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
 /** WP29: whether `local` is a capture the arrow being checked has already made (`captureOuter`). */
 const isCapture = (ctx: CheckContext, local: Local | null): boolean => {
   const fn = ctx.current
-  if (fn === null || local === null || !fn.lifted || local.storage !== Storage.Param) {
+  if (fn === null || local === null || !fn.lifted || local.storage !== STORAGE_PARAM) {
     return false
   }
   let k = fn.writtenArity()
@@ -1398,13 +1401,13 @@ const refuseOuterWrite = (ctx: CheckContext, target: Node): i32 => {
   const mode = ctx.arrowMode()
   const arrow = ctx.current
   let message = uncapturedWriteMessage(ctx, target.text)
-  if (mode === CaptureRule.Task) {
+  if (mode === CAPTURE_TASK) {
     message = taskCaptureWriteMessage(target.text)
-  } else if (mode === CaptureRule.Parallel) {
+  } else if (mode === CAPTURE_PARALLEL) {
     message = captureWriteMessage(target.text, captureWriteRemedy(ctx.program, target))
-  } else if (mode === CaptureRule.Call) {
+  } else if (mode === CAPTURE_CALL) {
     message = callCaptureWriteMessage(target.text, arrow !== null && arrow.forEachCallback)
-  } else if (mode === CaptureRule.Value) {
+  } else if (mode === CAPTURE_VALUE) {
     message = valueCaptureWriteMessage(target.text)
   }
   refuseOnce(ctx, target, message)
@@ -1558,7 +1561,7 @@ const checkIncrement = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
       return info !== null && writeCGlobal(ctx, target, info) ? type : T_ERROR
     }
     if (!local.mutable) {
-      const what = local.storage === Storage.Param ? "parameter" : "const"
+      const what = local.storage === STORAGE_PARAM ? "parameter" : "const"
       return ctx.errorType(target, `Cannot assign to \`${local.name}\` because it is a ${what}`)
     }
     scope.clearNarrowing(local)
@@ -2848,7 +2851,7 @@ const pathVariable = (
   if (plain) {
     key = pathKey(ctx, read, scope)
   }
-  const local = new Local(key, type, true, Storage.Local)
+  const local = new Local(key, type, true, STORAGE_LOCAL)
   ctx.pathLocals.push(local)
   ctx.pathRoots.push(root)
   ctx.pathKeys.push(key)
@@ -4514,7 +4517,7 @@ const checkAssignment = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     return ctx.errorType(target, unknownIdentifier(ctx, target.text))
   }
   if (!local.mutable) {
-    const what = local.storage === Storage.Param ? "parameter" : "const"
+    const what = local.storage === STORAGE_PARAM ? "parameter" : "const"
     return ctx.errorType(target, `Cannot assign to \`${local.name}\` because it is a ${what}`)
   }
   ctx.program.nodeLocals[target.id] = local

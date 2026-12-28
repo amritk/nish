@@ -28,21 +28,18 @@
 import { appendTextFile } from "../driver/files"
 import { isFractional, parseIntegerLiteral } from "../checker/constants"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
-import { CheckedProgram, FunctionSig, StructInfo, FunctionRole } from "../checker/program"
+import { CheckedProgram, FunctionSig, ROLE_FUNCTION, StructInfo } from "../checker/program"
 import { jsonQuote } from "../support/strings"
 import { T_BOOL, T_I32, T_I64, T_STRING } from "../checker/types"
 
-/** What a value of the run is, which says the field that holds it. */
-enum FaultValueKind {
-  /** An integer; `width` says which. */
-  Int = 0,
-  /** `true` or `false`, in `int` as 1 or 0. */
-  Bool = 1,
-  /** A string, in `text`. */
-  String = 2,
-  /** An object: `names[i]` holds `fields[i]`, `null` for a field the run cannot read. */
-  Object = 3,
-}
+/** An integer; `width` says which. */
+const FV_INT: i32 = 0
+/** `true` or `false`, in `int` as 1 or 0. */
+const FV_BOOL: i32 = 1
+/** A string, in `text`. */
+const FV_STRING: i32 = 2
+/** An object: `names[i]` holds `fields[i]`, `null` for a field the run cannot read. */
+const FV_OBJECT: i32 = 3
 
 /** An untyped literal's width: an `i32` in range, which takes the other operand's width. */
 const W_LITERAL: i32 = 0
@@ -60,13 +57,13 @@ export class FaultValue {
   text: string
   names: string[]
   fields: (FaultValue | null)[]
-  kind: FaultValueKind
+  kind: i32
   /** 32 or 64 for an `i32` or `i64`, `W_LITERAL` for an untyped literal. */
   width: i32
   /** The literal a call's argument was read from, for `--emit-fault-evals`; `null` for a value the run computed. */
   literal: Node | null
 
-  constructor(kind: FaultValueKind) {
+  constructor(kind: i32) {
     this.kind = kind
     this.literal = null
     this.int = toI64(0)
@@ -79,7 +76,7 @@ export class FaultValue {
 
 /** The integer `value` of `width`. */
 const evalIntValue = (value: i64, width: i32): FaultValue => {
-  const out = new FaultValue(FaultValueKind.Int)
+  const out = new FaultValue(FV_INT)
   out.int = value
   out.width = width
   return out
@@ -87,14 +84,14 @@ const evalIntValue = (value: i64, width: i32): FaultValue => {
 
 /** The boolean `value`. */
 const evalBoolValue = (value: boolean): FaultValue => {
-  const out = new FaultValue(FaultValueKind.Bool)
+  const out = new FaultValue(FV_BOOL)
   out.int = value ? toI64(1) : toI64(0)
   return out
 }
 
 /** The string `text`. */
 const faultString = (text: string): FaultValue => {
-  const out = new FaultValue(FaultValueKind.String)
+  const out = new FaultValue(FV_STRING)
   out.text = text
   return out
 }
@@ -162,7 +159,7 @@ const literalValue = (node: Node, type: i32, struct: StructInfo | null): FaultVa
   if (node.kind !== NodeKind.Object || struct === null || struct.type !== type) {
     return null
   }
-  const out = new FaultValue(FaultValueKind.Object)
+  const out = new FaultValue(FV_OBJECT)
   for (const property of node.children) {
     if (property.kind !== NodeKind.Property || property.children.length !== 1) {
       return null
@@ -198,15 +195,12 @@ class FaultFrame {
 }
 
 /** How a statement ended. */
-enum FaultFlow {
-  /** It ran to its end: the next statement runs. */
-  Normal = 0,
-  Break = 1,
-  Continue = 2,
-  Return = 3,
-  /** The run cannot go on: the answer is unknown. */
-  Unknown = 4,
-}
+const S_NORMAL: i32 = 0
+const S_BREAK: i32 = 1
+const S_CONTINUE: i32 = 2
+const S_RETURN: i32 = 3
+/** The run cannot go on: the answer is unknown. */
+const S_UNKNOWN: i32 = 4
 
 /** One run's state: its budget, its depth and the value the last `return` gave. */
 class FaultRun {
@@ -235,7 +229,7 @@ class FaultRun {
 
   /** `value`, with a string it built counted against `FAULT_BYTES`: `null` once the run has built more. */
   charge(value: FaultValue | null): FaultValue | null {
-    if (value === null || value.kind !== FaultValueKind.String) {
+    if (value === null || value.kind !== FV_STRING) {
       return value
     }
     if (value.text.length > FAULT_BYTES - this.bytes) {
@@ -286,16 +280,16 @@ class FaultRun {
     this.depth = this.depth - 1
     const out = this.returned
     this.returned = null
-    return status === FaultFlow.Return ? out : null
+    return status === S_RETURN ? out : null
   }
 
   /** The statements of `block`, in a scope of their own. */
-  block(frame: FaultFrame, block: Node): FaultFlow {
+  block(frame: FaultFrame, block: Node): i32 {
     const mark = frame.names.length
-    let status = FaultFlow.Normal
+    let status = S_NORMAL
     for (const stmt of block.children) {
       status = this.run(frame, stmt)
-      if (status !== FaultFlow.Normal) {
+      if (status !== S_NORMAL) {
         break
       }
     }
@@ -304,35 +298,35 @@ class FaultRun {
   }
 
   /** Run one statement. */
-  run(frame: FaultFrame, stmt: Node): FaultFlow {
+  run(frame: FaultFrame, stmt: Node): i32 {
     if (!this.step()) {
-      return FaultFlow.Unknown
+      return S_UNKNOWN
     }
     switch (stmt.kind) {
       case NodeKind.Block:
         return this.block(frame, stmt)
       case NodeKind.Empty:
-        return FaultFlow.Normal
+        return S_NORMAL
       case NodeKind.ExprStmt:
-        return this.value(frame, stmt.children[0]) === null ? FaultFlow.Unknown : FaultFlow.Normal
+        return this.value(frame, stmt.children[0]) === null ? S_UNKNOWN : S_NORMAL
       case NodeKind.Var:
         for (const decl of stmt.children[0].children) {
           if (decl.children[0].kind !== NodeKind.Ident || decl.children[2].kind === NodeKind.Empty) {
-            return FaultFlow.Unknown
+            return S_UNKNOWN
           }
           const value = this.value(frame, decl.children[2])
           const typed: FaultValue | null = value === null ? null : declared(decl.children[1], value)
           if (typed === null) {
-            return FaultFlow.Unknown
+            return S_UNKNOWN
           }
           frame.names.push(decl.children[0].text)
           frame.values.push(typed)
         }
-        return FaultFlow.Normal
+        return S_NORMAL
       case NodeKind.If: {
         const test = this.test(frame, stmt.children[0])
         if (test < 0) {
-          return FaultFlow.Unknown
+          return S_UNKNOWN
         }
         return test === 1 ? this.scoped(frame, stmt.children[1]) : this.scoped(frame, stmt.children[2])
       }
@@ -342,41 +336,41 @@ class FaultRun {
         return this.loop(frame, stmt.children[1], stmt.children[0], null, true)
       case NodeKind.For: {
         const mark = frame.names.length
-        let status = FaultFlow.Normal
+        let status = S_NORMAL
         if (stmt.children[0].kind !== NodeKind.Empty) {
           status =
             stmt.children[0].kind === NodeKind.Var
               ? this.run(frame, stmt.children[0])
               : this.effect(frame, stmt.children[0])
         }
-        if (status === FaultFlow.Normal) {
+        if (status === S_NORMAL) {
           status = this.loop(frame, stmt.children[1], stmt.children[3], stmt.children[2], false)
         }
         leave(frame, mark)
         return status
       }
       case NodeKind.Break:
-        return stmt.text.length === 0 ? FaultFlow.Break : FaultFlow.Unknown
+        return stmt.text.length === 0 ? S_BREAK : S_UNKNOWN
       case NodeKind.Continue:
-        return stmt.text.length === 0 ? FaultFlow.Continue : FaultFlow.Unknown
+        return stmt.text.length === 0 ? S_CONTINUE : S_UNKNOWN
       case NodeKind.Return: {
         if (stmt.children.length === 0 || stmt.children[0].kind === NodeKind.Empty) {
-          return FaultFlow.Unknown
+          return S_UNKNOWN
         }
         const value = this.value(frame, stmt.children[0])
         if (value === null) {
-          return FaultFlow.Unknown
+          return S_UNKNOWN
         }
         this.returned = value
-        return FaultFlow.Return
+        return S_RETURN
       }
       default:
-        return FaultFlow.Unknown
+        return S_UNKNOWN
     }
   }
 
   /** `stmt` in a scope of its own: the body of an `if` or a loop. */
-  scoped(frame: FaultFrame, stmt: Node): FaultFlow {
+  scoped(frame: FaultFrame, stmt: Node): i32 {
     const mark = frame.names.length
     const status = this.run(frame, stmt)
     leave(frame, mark)
@@ -384,36 +378,36 @@ class FaultRun {
   }
 
   /** An expression run for its effect. */
-  effect(frame: FaultFrame, node: Node): FaultFlow {
-    return this.value(frame, node) === null ? FaultFlow.Unknown : FaultFlow.Normal
+  effect(frame: FaultFrame, node: Node): i32 {
+    return this.value(frame, node) === null ? S_UNKNOWN : S_NORMAL
   }
 
   /** A loop: `test` (none for an empty `for` test) before each pass, or after it for a `do`, and `next` after each. */
-  loop(frame: FaultFrame, test: Node, body: Node, next: Node | null, after: boolean): FaultFlow {
+  loop(frame: FaultFrame, test: Node, body: Node, next: Node | null, after: boolean): i32 {
     let first = after
     while (true) {
       if (!first && test.kind !== NodeKind.Empty) {
         const go = this.test(frame, test)
         if (go < 0) {
-          return FaultFlow.Unknown
+          return S_UNKNOWN
         }
         if (go === 0) {
-          return FaultFlow.Normal
+          return S_NORMAL
         }
       }
       first = false
       const status = this.scoped(frame, body)
-      if (status === FaultFlow.Break) {
-        return FaultFlow.Normal
+      if (status === S_BREAK) {
+        return S_NORMAL
       }
-      if (status === FaultFlow.Return || status === FaultFlow.Unknown) {
+      if (status === S_RETURN || status === S_UNKNOWN) {
         return status
       }
-      if (next !== null && next.kind !== NodeKind.Empty && this.effect(frame, next) !== FaultFlow.Normal) {
-        return FaultFlow.Unknown
+      if (next !== null && next.kind !== NodeKind.Empty && this.effect(frame, next) !== S_NORMAL) {
+        return S_UNKNOWN
       }
       if (!this.step()) {
-        return FaultFlow.Unknown
+        return S_UNKNOWN
       }
     }
   }
@@ -421,7 +415,7 @@ class FaultRun {
   /** A condition: 1 for true, 0 for false, -1 for unknown. */
   test(frame: FaultFrame, node: Node): i32 {
     const value = this.value(frame, node)
-    if (value === null || value.kind !== FaultValueKind.Bool) {
+    if (value === null || value.kind !== FV_BOOL) {
       return -1
     }
     return value.int === toI64(1) ? 1 : 0
@@ -524,9 +518,9 @@ class FaultRun {
         if (value === null) {
           return null
         }
-        if (value.kind === FaultValueKind.String) {
+        if (value.kind === FV_STRING) {
           piece = value.text
-        } else if (value.kind === FaultValueKind.Int && value.width !== W_LITERAL) {
+        } else if (value.kind === FV_INT && value.width !== W_LITERAL) {
           piece = `${value.int}`
         } else {
           // An untyped number is an `f64` under `--number-mode f64`, which prints otherwise.
@@ -549,10 +543,10 @@ class FaultRun {
     if (receiver === null) {
       return null
     }
-    if (receiver.kind === FaultValueKind.String) {
+    if (receiver.kind === FV_STRING) {
       return node.text === "length" ? evalIntValue(toI64(receiver.text.length), this.lengthWidth) : null
     }
-    if (receiver.kind !== FaultValueKind.Object) {
+    if (receiver.kind !== FV_OBJECT) {
       return null
     }
     let at = 0
@@ -570,7 +564,7 @@ class FaultRun {
     if (node.text === "++" || node.text === "--") {
       const target = node.children[0]
       const old: FaultValue | null = target.kind === NodeKind.Ident ? this.read(frame, target.text) : null
-      if (old === null || old.kind !== FaultValueKind.Int) {
+      if (old === null || old.kind !== FV_INT) {
         return null
       }
       const next = evalArithmetic(node.text === "++" ? "+" : "-", old, evalIntValue(toI64(1), W_LITERAL))
@@ -584,9 +578,9 @@ class FaultRun {
       return null
     }
     if (node.text === "!") {
-      return operand.kind === FaultValueKind.Bool ? evalBoolValue(operand.int === toI64(0)) : null
+      return operand.kind === FV_BOOL ? evalBoolValue(operand.int === toI64(0)) : null
     }
-    if (operand.kind !== FaultValueKind.Int) {
+    if (operand.kind !== FV_INT) {
       return null
     }
     if (node.text === "-") {
@@ -609,10 +603,8 @@ class FaultRun {
         }
         // The local keeps its declared width: an untyped literal stored in an `i32` is an `i32`.
         const stored =
-          value.kind === FaultValueKind.Int && value.width === W_LITERAL
-            ? ranged(value.int, old.width)
-            : value
-        if (stored === null || (value.kind === FaultValueKind.Int && stored.width !== old.width)) {
+          value.kind === FV_INT && value.width === W_LITERAL ? ranged(value.int, old.width) : value
+        if (stored === null || (value.kind === FV_INT && stored.width !== old.width)) {
           return false
         }
         frame.values[at] = stored
@@ -677,18 +669,14 @@ class FaultRun {
       const receiver = this.value(frame, callee.children[0])
       if (
         receiver === null ||
-        receiver.kind !== FaultValueKind.String ||
+        receiver.kind !== FV_STRING ||
         callee.text !== "charCodeAt" ||
         args.length !== 1
       ) {
         return null
       }
       const index = args[0]
-      if (
-        index.kind !== FaultValueKind.Int ||
-        index.int < toI64(0) ||
-        index.int >= toI64(receiver.text.length)
-      ) {
+      if (index.kind !== FV_INT || index.int < toI64(0) || index.int >= toI64(receiver.text.length)) {
         return null
       }
       return evalIntValue(toI64(receiver.text.charCodeAt(toI32(index.int))), this.lengthWidth)
@@ -699,7 +687,7 @@ class FaultRun {
     if ((callee.text === "toI32" || callee.text === "toI64") && args.length === 1) {
       // `isFaultPure` admitted the name as the builtin only where the module declares no other.
       const value = args[0]
-      return value.kind === FaultValueKind.Int ? ranged(value.int, callee.text === "toI32" ? 32 : 64) : null
+      return value.kind === FV_INT ? ranged(value.int, callee.text === "toI32" ? 32 : 64) : null
     }
     const program = this.program
     if (program === null) {
@@ -714,7 +702,7 @@ class FaultRun {
         found = sig
       }
     }
-    return found === null || found.role !== FunctionRole.Free ? null : this.call(found, args)
+    return found === null || found.role !== ROLE_FUNCTION ? null : this.call(found, args)
   }
 }
 
@@ -741,17 +729,17 @@ const evalIsCompound = (op: string): boolean =>
 
 /** `value` as a parameter of `type`, or `null` where they disagree. */
 const asType = (value: FaultValue, type: i32): FaultValue | null => {
-  if (value.kind === FaultValueKind.Int) {
+  if (value.kind === FV_INT) {
     const width = widthOf(type)
     if (width < 0 || (value.width !== W_LITERAL && value.width !== width)) {
       return null
     }
     return ranged(value.int, width)
   }
-  if (value.kind === FaultValueKind.String) {
+  if (value.kind === FV_STRING) {
     return type === T_STRING ? value : null
   }
-  if (value.kind === FaultValueKind.Bool) {
+  if (value.kind === FV_BOOL) {
     return type === T_BOOL ? value : null
   }
   return value
@@ -767,12 +755,12 @@ const declared = (type: Node, value: FaultValue): FaultValue | null => {
     return null
   }
   if (type.text === "string") {
-    return value.kind === FaultValueKind.String ? value : null
+    return value.kind === FV_STRING ? value : null
   }
   if (type.text === "boolean") {
-    return value.kind === FaultValueKind.Bool ? value : null
+    return value.kind === FV_BOOL ? value : null
   }
-  if (value.kind !== FaultValueKind.Int) {
+  if (value.kind !== FV_INT) {
     return null
   }
   if (type.text === "number") {
@@ -790,23 +778,23 @@ const combine = (op: string, left: FaultValue, right: FaultValue): FaultValue | 
   if (op === "===" || op === "!==") {
     if (
       left.kind !== right.kind ||
-      left.kind === FaultValueKind.Object ||
-      (left.kind === FaultValueKind.Int && sharedWidth(left, right) < 0)
+      left.kind === FV_OBJECT ||
+      (left.kind === FV_INT && sharedWidth(left, right) < 0)
     ) {
       return null
     }
-    const same = left.kind === FaultValueKind.String ? left.text === right.text : left.int === right.int
+    const same = left.kind === FV_STRING ? left.text === right.text : left.int === right.int
     return evalBoolValue(op === "===" ? same : !same)
   }
-  if (left.kind === FaultValueKind.String || right.kind === FaultValueKind.String) {
+  if (left.kind === FV_STRING || right.kind === FV_STRING) {
     return op === "+" &&
-      left.kind === FaultValueKind.String &&
-      right.kind === FaultValueKind.String &&
+      left.kind === FV_STRING &&
+      right.kind === FV_STRING &&
       left.text.length <= FAULT_BYTES - right.text.length
       ? faultString(left.text + right.text)
       : null
   }
-  if (left.kind !== FaultValueKind.Int || right.kind !== FaultValueKind.Int) {
+  if (left.kind !== FV_INT || right.kind !== FV_INT) {
     return null
   }
   if (op === "<" || op === "<=" || op === ">" || op === ">=") {
@@ -901,7 +889,7 @@ export const evaluateFault = (
   const run = new FaultRun(program, f64Mode)
   const out = run.call(f, [arg])
   let answer: string | null = null
-  if (out !== null && out.kind === FaultValueKind.String) {
+  if (out !== null && out.kind === FV_STRING) {
     answer = out.text
   }
   const length = FAULT_EVALS_FILE[0]

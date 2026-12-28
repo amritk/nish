@@ -67,14 +67,14 @@ import {
   FunctionSig,
   inlineElementStruct,
   Instantiation,
+  JSON_NONE,
   SpreadCopy,
+  STRUCT_CLASS,
   StructInfo,
-  StructKind,
-  JsonCall,
 } from "../checker/program"
 import { jsonClasses, jsonRootsOf } from "../features/json/typed"
 import { computeLayout } from "../checker/structs"
-import { Local, Storage } from "../checker/symbols"
+import { Local, STORAGE_PARAM } from "../checker/symbols"
 import { isFloat, TypeTable } from "../checker/types"
 import { BuildMode, hostVisible } from "../checker/visibility"
 
@@ -231,7 +231,7 @@ const mayInline = (
   field: FieldInfo
 ): boolean => {
   if (
-    info.kind !== StructKind.Class ||
+    info.kind !== STRUCT_CLASS ||
     info.implementsInfos.length > 0 ||
     info.instance !== null ||
     info.poisoned
@@ -289,7 +289,7 @@ const paramIndex = (program: CheckedProgram, sig: FunctionSig, expr: Node): i32 
     return -1
   }
   const local = program.nodeLocals[e.id]
-  if (local === null || local.storage !== Storage.Param) {
+  if (local === null || local.storage !== STORAGE_PARAM) {
     return -1
   }
   return sig.paramNames.indexOf(local.name)
@@ -426,7 +426,7 @@ const returnedOf = (
     return allocationOf(program, table, sig, e)
   }
   const local = program.nodeLocals[e.id]
-  if (local === null || local.mutable || local.storage === Storage.Param) {
+  if (local === null || local.mutable || local.storage === STORAGE_PARAM) {
     return null
   }
   const decl = declarationOf(program, body, local)
@@ -789,7 +789,7 @@ const visitInstance = (
 const spoilJsonRoutes = (walk: InlineWalk): void => {
   for (const ctx of walk.contexts) {
     for (const instance of ctx.program.instantiationList) {
-      if (instance.jsonRoute === JsonCall.None || instance.typeArgs.length !== 1) {
+      if (instance.jsonRoute === JSON_NONE || instance.typeArgs.length !== 1) {
         continue
       }
       const roots = jsonRootsOf(ctx.program, walk.table, instance.typeArgs[0])
