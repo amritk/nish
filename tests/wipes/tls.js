@@ -278,6 +278,13 @@ export const wipeChecks = [
   // and `tls12KeysInto` 5 (the key block once it is split). HMAC's own wipes
   // are outside these modules.
   //
+  // `TlsClient` holds the key pairs both versions use, and wipes them itself:
+  // `startTls12` 1 (`tlsZeroHeld` on the ML-KEM seed, once the ServerHello has
+  // picked TLS 1.2, which has no hybrid exchange) and `answerTls12` 15
+  // (`secondFlight` 7, `wipeKeys` inlined, 3, once the exchange has used the
+  // private keys, and `clientFinished` 5). Without its wipe, each is 0 and
+  // 12.
+  //
   // `Tls12RecordProtection`: `clear` 6 (the IV and the ChaCha20 key, 1 each,
   // and both AES schedules, 2 each), `install` 12 (`clear` first, then the
   // schedule's expansion, 6), `seal` 14 and `open` 16 (the nonce, 1, and the
@@ -287,6 +294,8 @@ export const wipeChecks = [
     program: "tests/link/net_tls_client_record/main.ts",
     modules: TLS_MODULES,
     roots: [
+      ["nish.TlsClient.startTls12", 1],
+      ["nish.TlsClient.answerTls12", 15],
       ["nish.Tls12ClientHandshake.secondFlight", 7],
       ["nish.Tls12ClientHandshake.clientFinished", 5],
       ["nish.Tls12ClientHandshake.finished", 7],

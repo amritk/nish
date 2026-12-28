@@ -44,7 +44,8 @@
  * a direction ends at its record limit: `write` closes the connection with
  * the last sequence number the client may use. A HelloRequest after the
  * handshake is dropped and counts against `TLS_RECORD_IDLE_LIMIT`, so no
- * second handshake starts; any other handshake message is
+ * second handshake starts (`nish/net/tls/client12` counts those before it);
+ * any other handshake message is
  * `unexpected_message`.
  *
  * **Authentication is the caller's.** At `TlsClient`'s `WAIT_AUTH` the

@@ -43,6 +43,7 @@ import {
   Server12,
   changeCipherSpec,
   message,
+  record,
 } from "../net_tls12_client/server";
 
 const none = (): u8[] => [];
@@ -349,6 +350,39 @@ const checkOrder = (t: Suite): void => {
   t.eqI32("a certificate that does not parse", garbage.accept(), TLS_ALERT_BAD_CERTIFICATE);
 };
 
+/** Messages a byte too long or too short for what they hold, and good ones cut across records. */
+const checkFraming = (t: Suite): void => {
+  const names: string[] = ["ServerHello", "Certificate", "ServerKeyExchange"];
+  for (let k: i32 = 0; k < toI32(names.length); k++) {
+    for (let change: i32 = 0; change < 2; change++) {
+      const s: Session = new Session(optedIn(), new Server12());
+      const flight: u8[][] = s.server.flight(s.hello);
+      const good: u8[] = flight[k];
+      const body: u8[] = change === 0 ? cat([good.slice(4), [toU8(0)]]) : good.slice(4, toI32(good.length) - 1);
+      const name: string = change === 0 ? "a byte more" : "a byte less";
+      flight[k] = message(toI32(good[0]), body);
+      const alert: i32 = s.feed(s.server.send(flight));
+      t.eqI32(`a ${names[k]} with ${name}`, s.asksVerdict() ? s.accept() : alert, TLS_ALERT_DECODE_ERROR);
+    }
+  }
+
+  const split: Session = new Session(optedIn(), new Server12());
+  let alert: i32 = 0;
+  for (const one of split.server.flight(split.hello)) {
+    // Inside the header, then inside the body; a ServerHelloDone has none, and is cut once.
+    const inBody: i32 = 4 + ((toI32(one.length) - 4) >> 1);
+    const pieces: u8[][] = [one.slice(0, 2), one.slice(2, inBody), one.slice(inBody)];
+    for (const piece of pieces) {
+      if (alert === 0 && toI32(piece.length) > 0) {
+        alert = split.feed(record(RECORD_HANDSHAKE, piece));
+      }
+    }
+  }
+  t.eqI32("a flight whose every message is cut across records", alert, 0);
+  t.ok("asks for its verdict", split.asksVerdict());
+  t.eqI32("and is accepted", split.accept(), 0);
+};
+
 /** What a CertificateRequest may hold (RFC 5246 §7.4.4). */
 const checkCertificateRequest = (t: Suite): void => {
   const bodies: string[] = ["0140000204030000", "014000020403000400023000", "00000204030000", "014000000000", "014000030403080000", "01400002040300020000", "014000020403000000"];
@@ -388,6 +422,7 @@ export const tls12Refusals = (t: Suite): void => {
   checkServerHello(t);
   checkKeyExchange(t);
   checkOrder(t);
+  checkFraming(t);
   checkCertificateRequest(t);
   checkFinished(t);
 };

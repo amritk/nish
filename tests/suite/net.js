@@ -3444,25 +3444,40 @@ export const netTlsTcpSections = async () => {
         stream.respond({ ":status": 200 })
         stream.end(`${stream.session.socket.getProtocol()} h2 ${stream.session.nth}`)
       })
-      const killer = setTimeout(() => server.close(), 60000)
-      await new Promise((resolve) => server.listen(0, "localhost", resolve))
-      const url = `https://localhost:${server.address().port}/`
-      const shared = await ask("1.2", [url, url])
-      check(
-        "fetch-tls12: Node's HTTP/2 server at TLS 1.2 answers both clients, each on one connection",
-        shared.status === 0 &&
-          shared.out ===
-            ["sync", "sync", "async", "async"]
-              .map((how) => `${how} 200 TLSv1.2 h2 ${how === "sync" ? 0 : 1}\n`)
-              .join("") &&
-          faults.length === 0,
-        `exit ${shared.status}; ${JSON.stringify(faults)}\n${shared.out}\n${shared.err}`
-      )
-      for (const session of sessions) {
-        session.destroy()
+      // A listen or a close that never calls back fails its check instead of holding the suite.
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      const listening = await within((done) => server.listen(0, "localhost", done))
+      if (!listening) {
+        // One that listens after its deadline would keep this process alive.
+        server.once("listening", () => server.close())
       }
-      await new Promise((resolve) => server.close(resolve))
-      clearTimeout(killer)
+      check("fetch-tls12: Node's HTTP/2 server listens within ten seconds", listening, JSON.stringify(faults))
+      if (listening) {
+        const url = `https://localhost:${server.address().port}/`
+        const shared = await ask("1.2", [url, url])
+        check(
+          "fetch-tls12: Node's HTTP/2 server at TLS 1.2 answers both clients, each on one connection",
+          shared.status === 0 &&
+            shared.out ===
+              ["sync", "sync", "async", "async"]
+                .map((how) => `${how} 200 TLSv1.2 h2 ${how === "sync" ? 0 : 1}\n`)
+                .join("") &&
+            faults.length === 0,
+          `exit ${shared.status}; ${JSON.stringify(faults)}\n${shared.out}\n${shared.err}`
+        )
+        for (const session of sessions) {
+          session.destroy()
+        }
+        const closed = await within((done) => server.close(done))
+        check("fetch-tls12: Node's HTTP/2 server closes within ten seconds", closed)
+      }
     }
   }
 

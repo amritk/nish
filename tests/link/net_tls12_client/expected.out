@@ -163,6 +163,9 @@ PASS  and the connection goes on
 PASS  one where the server owes its Finished
 PASS  a flood of them ends the connection
 PASS  after a bounded number
+PASS  a flood in the server's flight, one a record
+PASS  each over two records
+PASS  a hundred in one record
 PASS  a second ServerHello
 PASS  a NewSessionTicket
 PASS  a HelloRequest over two records
@@ -190,4 +193,4 @@ PASS  and is gone once it verified
 PASS  the traffic keys are held
 PASS  until the connection is wiped
 PASS  a connection wiped inside its handshake has none either
-net/tls/client12: 192 passed, 0 failed, 0 skipped
+net/tls/client12: 195 passed, 0 failed, 0 skipped

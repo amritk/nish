@@ -243,6 +243,19 @@ const checkKeyChange = (t: Suite): void => {
   t.eqI32("bytes left behind the Finished", trailing.feed(trailing.server.seal(RECORD_HANDSHAKE, more)), TLS_ALERT_UNEXPECTED_MESSAGE);
 };
 
+/**
+ * The alert that ends a server's flight which stops at its ServerHello and goes
+ * on with records of `piece` alone: 0 when 100 of them have not ended it.
+ */
+const floodedFlight = (piece: u8[]): i32 => {
+  const s: Session = new Session(optedIn(), new Server12());
+  let alert: i32 = s.feed(record(RECORD_HANDSHAKE, s.server.flight(s.hello)[0]));
+  for (let k: i32 = 0; k < 100 && alert === 0; k++) {
+    alert = s.feed(record(RECORD_HANDSHAKE, piece));
+  }
+  return alert;
+};
+
 /** A server may ask for a new handshake, and is not answered. */
 const checkRenegotiation = (t: Suite): void => {
   const during: Session = new Session(optedIn(), new Server12());
@@ -276,6 +289,16 @@ const checkRenegotiation = (t: Suite): void => {
   }
   t.eqI32("a flood of them ends the connection", flood.client.alert, TLS_ALERT_UNEXPECTED_MESSAGE);
   t.ok("after a bounded number", taken > 0 && taken < 100);
+
+  t.eqI32("a flood in the server's flight, one a record", floodedFlight(helloRequest()), TLS_ALERT_UNEXPECTED_MESSAGE);
+  t.eqI32("each over two records", floodedFlight([toU8(0), toU8(0)]), TLS_ALERT_UNEXPECTED_MESSAGE);
+  const many: Session = new Session(optedIn(), new Server12());
+  many.feed(record(RECORD_HANDSHAKE, many.server.flight(many.hello)[0]));
+  const packed: u8[][] = [];
+  for (let k: i32 = 0; k < 100; k++) {
+    packed.push(helloRequest());
+  }
+  t.eqI32("a hundred in one record", many.feed(record(RECORD_HANDSHAKE, cat(packed))), TLS_ALERT_UNEXPECTED_MESSAGE);
 
   const again: Session = opened();
   const hello: u8[] = again.server.flight(again.hello)[0];

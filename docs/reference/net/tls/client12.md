@@ -62,8 +62,8 @@ signature and the chain.
 ServerHello without `extended_master_secret` or `renegotiation_info`, an
 echoed session id, compression, an exchange whose result is zero, and every
 message out of its place. A HelloRequest is ignored while the server's
-flight is being read and after the handshake; it is never hashed (RFC 5246
-§7.4.1.1).
+flight is being read, up to 16 of them, and after the handshake; it is never
+hashed (RFC 5246 §7.4.1.1).
 
 </scalar-callout>
 

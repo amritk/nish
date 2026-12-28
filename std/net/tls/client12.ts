@@ -27,8 +27,8 @@
  * ServerHello without `extended_master_secret` or `renegotiation_info`, an
  * echoed session id, compression, an exchange whose result is zero, and every
  * message out of its place. A HelloRequest is ignored while the server's
- * flight is being read and after the handshake; it is never hashed (RFC 5246
- * §7.4.1.1).
+ * flight is being read, up to 16 of them, and after the handshake; it is never
+ * hashed (RFC 5246 §7.4.1.1).
  *
  * **Secrets.** The pre-master secret lives for one call and the traffic keys
  * for another, each wiped before it returns. The master secret is a `Secret`
@@ -160,6 +160,14 @@ export const tls12OfferedSuites = (): i32[] => [
   TLS12_ECDHE_RSA_CHACHA20_POLY1305_SHA256,
 ]
 
+/**
+ * How many HelloRequests the server's flight may carry, as many as
+ * `TLS_RECORD_IDLE_LIMIT` lets through in a row once the handshake is over. An
+ * honest server sends none, and without a limit one that only sends them would
+ * hold a caller without a deadline for ever.
+ */
+const TLS12_HELLO_REQUEST_LIMIT: i32 = 16
+
 /** Whether `suite` is authenticated by an ECDSA certificate; the profile's others are by an RSA one. */
 const suiteIsEcdsa = (suite: i32): boolean =>
   suite === TLS12_ECDHE_ECDSA_AES_128_GCM_SHA256 ||
@@ -233,6 +241,8 @@ export class Tls12ClientHandshake {
   scheme: i32 = 0
   /** Whether the server asked for a certificate, which an empty one answers. */
   private requested: boolean = false
+  /** HelloRequests ignored in the server's flight, against `TLS12_HELLO_REQUEST_LIMIT`. */
+  private helloRequests: i32 = 0
 
   /**
    * A handshake for the ClientHello that carried `clientRandom` and `groups`.
@@ -377,12 +387,25 @@ export class Tls12ClientHandshake {
    * read and once the handshake is over. Between the client's Finished and
    * the server's it is refused, because the ChangeCipherSpec there is followed
    * by the Finished and by nothing else.
+   *
+   * Those in the flight are counted here, over the whole flight: the record
+   * layer sees records, and one may hold many of these or a part of one. After
+   * the handshake each counts against the record layer's idle limit instead.
    */
   private helloRequest(length: i32): i32 {
     if (this.step >= TLS12_STEP_AUTH && this.step !== TLS12_STEP_DONE) {
       return TLS_ALERT_UNEXPECTED_MESSAGE
     }
-    return length === 0 ? 0 : TLS_ALERT_DECODE_ERROR
+    if (length !== 0) {
+      return TLS_ALERT_DECODE_ERROR
+    }
+    if (this.step !== TLS12_STEP_DONE) {
+      if (this.helloRequests >= TLS12_HELLO_REQUEST_LIMIT) {
+        return TLS_ALERT_UNEXPECTED_MESSAGE
+      }
+      this.helloRequests = this.helloRequests + 1
+    }
+    return 0
   }
 
   private certificate(message: u8[], length: i32): i32 {

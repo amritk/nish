@@ -398,8 +398,10 @@ is `TLS_VERSION_1_3` by default, and a value that is neither of the two
 constants means TLS 1.3 only.
 
 On a client of your own, set `allowTls12` on the `TlsClientConfig`, for
-`TlsTcpClient` or `TlsRecordClient`. After the handshake, `tls.version()` is
-the version the server picked: 0x0303 is TLS 1.2 and 0x0304 is TLS 1.3.
+`TlsTcpClient` or `TlsRecordClient`. After the handshake,
+`client.conn.tls.version()` on a `TlsTcpClient`, or `conn.tls.version()` on a
+`TlsRecordClient`, is the version the server picked: 0x0303 is TLS 1.2 and
+0x0304 is TLS 1.3.
 
 **What the server must have.** Only the safe part of TLS 1.2 is spoken:
 

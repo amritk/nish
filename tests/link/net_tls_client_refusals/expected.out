@@ -453,6 +453,15 @@ PASS  a ServerHelloDone with a body
 PASS  a HelloRequest with a body
 PASS  a Certificate with no certificate
 PASS  a certificate that does not parse
+PASS  a ServerHello with a byte more
+PASS  a ServerHello with a byte less
+PASS  a Certificate with a byte more
+PASS  a Certificate with a byte less
+PASS  a ServerKeyExchange with a byte more
+PASS  a ServerKeyExchange with a byte less
+PASS  a flight whose every message is cut across records
+PASS  asks for its verdict
+PASS  and is accepted
 PASS  a CertificateRequest: a good one
 PASS  a CertificateRequest: one that names an authority
 PASS  a CertificateRequest: one with no certificate type
@@ -466,4 +475,4 @@ PASS  a Finished of 13 bytes
 PASS  a Finished of 32 bytes
 PASS  a Finished of other bytes
 PASS  the client's own Finished sent back
-tls client refusals: 468 passed, 0 failed, 0 skipped
+tls client refusals: 477 passed, 0 failed, 0 skipped
