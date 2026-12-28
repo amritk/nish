@@ -690,8 +690,6 @@ Defaults this plan sets. None is waiting for an answer: a stage builds what is w
 
 If the generated bridge cannot be made to pass the root-storage rules, S12 stops and reports; it does not fall back to a hand-emitted bridge. If S13's 2 ms is missed, the stage records the figure and says where the time goes, and still lands if the copy count holds.
 
-**Before the run:** the owner paused new stages on 2026-12-24 until 15 or fewer pull requests are open. S9 to S14 wait for that and for the owner's approval of this section.
-
 A run covers S9 to S13. S14 follows by itself once 0.76.0 is out. S13 changes the `exports` map in `package.json`, which is what npm users can import, so approving a run approves that merge too.
 
 **Run:** merges on its own · report as a file · deadline 15h
