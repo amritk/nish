@@ -1,6 +1,6 @@
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.UiApp = type { %struct.Ui*, %struct.Paint*, %struct.CpuPainter*, %struct.Input*, i32, i32, i32, i32, i1 }
+%struct.UiApp = type { %struct.Ui*, %struct.Paint*, %struct.CpuPainter*, %struct.Input*, i32, i32, i32, i32, i1, %struct.nish_array*, %struct.nish_array* }
 %struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.UiEvent*, %struct.Routing*, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Ui* }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Ref$i32 = type { %struct.Rt*, i32, i32, i32 }
@@ -163,10 +163,11 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
-declare void @nish.UiApp.constructor(%struct.UiApp* noundef nonnull noalias align 8 dereferenceable(56) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.UiApp.draw(%struct.UiApp* noundef nonnull align 8 dereferenceable(56) nocapture) #0
-declare void @nish.UiApp.route(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare void @nish.UiApp.present(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(56) nocapture) #0
+declare void @nish.UiApp.constructor(%struct.UiApp* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(128)) #0
+declare noundef zeroext i1 @nish.UiApp.draw(%struct.UiApp* noundef nonnull align 8 dereferenceable(72) nocapture) #0
+declare void @nish.UiApp.again(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare void @nish.UiApp.route(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
+declare void @nish.UiApp.present(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
 declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(128)) #0
@@ -465,6 +466,7 @@ declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNod
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.tabIndex(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), i32 noundef) #1
 declare noundef nonnull align 8 dereferenceable(24) %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.inputs(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.slots(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindJustify(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
@@ -1210,7 +1212,7 @@ entry:
   %row.addr = alloca %struct.UiNode*, align 8
   %0 = call %struct.Ui* @nish.makeUi(%struct.Rt* %rt)
   store %struct.Ui* %0, %struct.Ui** %ui.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 56)
+  %1 = call i8* @nish_alloc_struct(i64 72)
   %2 = bitcast i8* %1 to %struct.UiApp*
   %3 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   call void @nish.UiApp.constructor(%struct.UiApp* %2, %struct.Ui* %3)
@@ -1363,7 +1365,7 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !24 = !{!21, !15, i64 24}
 !25 = !{!"Signal$i32", !15, i64 0}
 !26 = !{!25, !15, i64 0}
-!27 = !{!"UiApp", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !16, i64 32, !16, i64 36, !16, i64 40, !16, i64 44, !20, i64 48}
+!27 = !{!"UiApp", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !16, i64 32, !16, i64 36, !16, i64 40, !16, i64 44, !20, i64 48, !15, i64 56, !15, i64 64}
 !28 = !{!27, !16, i64 32}
 !29 = !{!"UiNode", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !15, i64 64, !17, i64 72, !16, i64 80, !16, i64 84, !15, i64 88, !16, i64 96, !16, i64 100, !16, i64 104, !16, i64 108, !16, i64 112, !16, i64 116, !16, i64 120, !16, i64 124, !16, i64 128, !16, i64 132, !16, i64 136, !20, i64 140, !20, i64 141, !15, i64 144, !16, i64 152, !20, i64 156, !20, i64 157}
 !30 = !{!29, !16, i64 96}
