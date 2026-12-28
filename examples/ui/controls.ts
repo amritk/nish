@@ -16,11 +16,11 @@ import { UiApp } from "nish/ui/app"
 import { makeControls } from "nish/ui/controls"
 import { Fit, makeUi, Ui, UiNode } from "nish/ui/node"
 
-const WIDTH: i32 = 280
+const WIDTH: i32 = 320
 const HEIGHT: i32 = 320
 const PAD: i32 = 16
 const GAP: i32 = 16
-const LABEL_WIDE: i32 = 112
+const LABEL_WIDE: i32 = 144
 const ROW_HIGH: i32 = 28
 const PICTURE_SIDE: i32 = 32
 
