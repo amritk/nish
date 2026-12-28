@@ -1120,7 +1120,7 @@ take the schema from a peer too. `nish/json-schema-file` (#2029):
 `SchemaFileLoader`, which compiles a schema from a file and reads the files its
 references name.
 
-**Anchors.** Every `file:line` in this section is at `922f2ea7b` on
+**Anchors.** Every `file:line` in this section is at `e294b1dd5` on
 `feature/wp69-json-schema-runtime/s3-refs-file`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
@@ -1130,8 +1130,8 @@ each have a limit, and each limit has a case that fails without it. Two findings
 are open: JSON-32 (Medium), the memory a call takes and does not give back, and
 JSON-43 (Low), a link swapped between the check of a schema file's path and its
 opening.
-JSON-33, JSON-35, JSON-36, JSON-39, JSON-40, JSON-41 and JSON-44 (Medium) and
-JSON-34, JSON-37, JSON-38, JSON-42 and JSON-45 (Low) are fixed.
+JSON-33, JSON-35, JSON-36, JSON-39, JSON-40, JSON-41, JSON-44 and JSON-46
+(Medium) and JSON-34, JSON-37, JSON-38, JSON-42 and JSON-45 (Low) are fixed.
 
 ### Scope
 
@@ -1185,38 +1185,39 @@ from changing a file while it is read; what it read is what is compiled.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-32 | Medium | `std/json-schema.ts:2950` (`unique`), `:2742` (`equals`), `:3030` (`propertyNames`), `:2614` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A small value leaves memory too: `{"uniqueItems":true}` on `[{"a":1,"b":2},{"b":2,"a":1}]` leaves about 3.4 KB a call. Each `pattern` that fails leaves a copy of the pattern in its error: a pattern of 7,600 `\S` on `"ab"` leaves about 130 KB a call. The search tables of JSON-39 grow besides. The step limit bounds one call, not a server's sum of them. A long string takes far more, under common keywords. `minLength`, `maxLength`, `pattern` and `format` copy the string they check, and `additionalProperties`, `patternProperties` and `propertyNames` copy each member name, on every call. A thousand calls on one string or name of 100,000 units peak at 101 to 105 MB of resident memory, and at 202 MB under `propertyNames`; the same calls under `type`, `const`, `properties` or `required` peak at 13 MB, as under the schema `{}`. One call reaches 101 MB through an `allOf` of 1,000 `{"minLength":1}`. `compile` keeps what it took as well, also when it refuses the schema, and the compiler refuses it in an arena block too: one refused schema of 36 large patterns took a process to 403 MB, and three calls to 1,163 MB. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:2316`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller, and `JsonDocument` to read a string or a name without copying it. The guide page names the keywords, gives the figures for a long string and for the small value, and tells a program that compiles strangers' schemas to have a memory limit for its process. |
+| JSON-32 | Medium | `std/json-schema.ts:2978` (`unique`), `:2770` (`equals`), `:3058` (`propertyNames`), `:2642` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A small value leaves memory too: `{"uniqueItems":true}` on `[{"a":1,"b":2},{"b":2,"a":1}]` leaves about 3.4 KB a call. Each `pattern` that fails leaves a copy of the pattern in its error: a pattern of 7,600 `\S` on `"ab"` leaves about 130 KB a call. The search tables of JSON-39 grow besides. The step limit bounds one call, not a server's sum of them. A long string takes far more, under common keywords. `minLength`, `maxLength`, `pattern` and `format` copy the string they check, and `additionalProperties`, `patternProperties` and `propertyNames` copy each member name, on every call. A thousand calls on one string or name of 100,000 units peak at 101 to 105 MB of resident memory, and at 202 MB under `propertyNames`; the same calls under `type`, `const`, `properties` or `required` peak at 13 MB, as under the schema `{}`. One call reaches 101 MB through an `allOf` of 1,000 `{"minLength":1}`. `compile` keeps what it took as well, also when it refuses the schema, and the compiler refuses it in an arena block too: one refused schema of 36 large patterns took a process to 403 MB, and three calls to 1,163 MB. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:2344`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller, and `JsonDocument` to read a string or a name without copying it. The guide page names the keywords, gives the figures for a long string and for the small value, and tells a program that compiles strangers' schemas to have a memory limit for its process. |
 | JSON-33 | Medium | `std/json-schema.ts`: `type`, `equals`, `compare`, `divide`, `required`, `propertyNames`, `matches`, `format`, `unevaluated` | An error's details were built before anything asked if the error would be kept, and were not charged. Under `not` or `if`, where every error is dropped, each item of a value still cost the keyword's text or the member name it failed on. A `type`, `const` or `enum` error was worse: `JsonDocument.stringify` makes a buffer for the whole document, so each one took the size of the schema. With 4,004 units of unrelated text in the schema, one failing item left 4,512 bytes under `type`, 4,584 under `const` and 4,632 under `enum`; with a member name of 4,000 units, one item under `not` left 12,136 bytes by `required` and 28,600 by `dependentRequired`. A small value with many such items could take memory far past both documents. | **Fixed.** Under `not` and `if`, and in a branch of `anyOf` after one that passed, no details are built (`unseen`). Elsewhere they are built in a buffer the size of the value they quote, which `schemaText` charges before it builds and `report` after. An error in a branch of `anyOf` or `oneOf` or an item of `contains` is built and charged, then dropped when the keyword passes, since only the later branches tell: a valid value can still take memory for it, within the step budget (`setMaxWork`) and counted under JSON-32. The same items leave 392, 464, 504, 56 and 56 bytes. The checks named "unseen: …" and "text: …" failed before. |
 | JSON-34 | Low | `std/json-schema.ts`: `format`, the compiler's `pattern` and `constant` | Two costs were charged less than they take. A `\p{…}` in a regular expression is a table of hundreds of ranges, and was charged by its few characters, both in a schema's `pattern` and in a value under `format: "regex"`. A `const` or `enum` value was measured without a charge, and measured again by every `const` inside it that a reference leads to, so nested ones cost the depth times the size. | **Fixed.** A property class is charged to the compile budget (`propertyWork`; 1,024 steps then, 16,384 since JSON-40), and each measured value is charged to the compile budget. "charge: format regex by its property escapes", "compile work: 1030 property classes" (written then for 16,500) and "compile work: 60 consts, each in the last, around a long string" failed before. |
-| JSON-35 | Medium | `std/json-schema.ts:1465` (the compiler's `pattern`) | A compiled pattern has a table with a row for each instruction and a column for each capture slot, and the limit on patterns counted instructions only. A pattern of 1,000 `()` and one repeat took 33 MB, ten took 314 MB and forty took 1,261 MB, from a schema of about 80 KB. | **Fixed.** A limit of its own held the tables of one schema to about 64 MB. Since JSON-41 they count toward `JSON_SCHEMA_MAX_PATTERN_BYTES`, at 8 bytes a cell, before the pattern is compiled. "compile: patterns of many groups, too large together" failed before. |
+| JSON-35 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`) | A compiled pattern has a table with a row for each instruction and a column for each capture slot, and the limit on patterns counted instructions only. A pattern of 1,000 `()` and one repeat took 33 MB, ten took 314 MB and forty took 1,261 MB, from a schema of about 80 KB. | **Fixed.** A limit of its own held the tables of one schema to about 64 MB. Since JSON-41 they count toward `JSON_SCHEMA_MAX_PATTERN_BYTES`, at 8 bytes a cell, before the pattern is compiled. "compile: patterns of many groups, too large together" failed before. |
 | JSON-36 | Medium | `std/json-schema.ts`: `member`, `required`, the dependent keywords, and the compiler's search for a reference | Looking for a name among an object's members was charged by the count of members, not by the text each comparison reads. A schema of 2,114 bytes on an object of 1,000 names of 1,000 units each (1,005,001 bytes) ran for 37.5 s inside the default budget. | **Fixed.** `searchCost` charges each member with the text it can share with the name, and the same call stops at the default budget after about 0.6 s. "charge: required compares the names it looks among", "compile work: 100 $refs among 100 long names" and "compile work: 1200 $refs among 1200 long names" failed before. |
-| JSON-37 | Low | `std/json-schema.ts:2716` (`format`) | A value under `format: "regex"` was charged by the instructions of its pattern, not by the table of JSON-35. 400 strings of 1,000 `()` took 5.8 s for 902,001 steps. | **Fixed.** `regexWork` charges the table too. "charge: format regex by its groups" failed before. |
-| JSON-38 | Low | `std/json-schema.ts:2742` (`equals`), `:2950` (`unique`) | Two numbers whose exponents are past 10^15 were compared as different even when equal, so `{"not":{"const":1e2000000000000000}}` passed `10e1999999999999999`. `const`, `enum` and `uniqueItems` were wrong the same way. | **Fixed.** `isHuge` finds such a number in either value, and the answer is `SCHEMA_UNUSABLE`. The checks "first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999" and "first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]" failed before. |
-| JSON-39 | Medium | `std/json-schema.ts:1465` (the compiler's `pattern`) | `nish/regex` keeps for each compiled pattern a table its searches build as they meet new text, measured at up to 3 MB, and it stays as long as the `Schema`. No limit counted these tables, so they grew with the number of patterns and the values matched: a process reached 197 MB with 300 distinct patterns, 652 MB with 1,000 and 1,148 MB with 3,000, under `pattern` or `patternProperties`. | **Fixed.** A schema has at most 128 distinct patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), and a pattern written twice counts once. The search tables of 128 patterns took a process to 374 MB at most in what was tried. Since JSON-41 each pattern's search table counts as 3,000,000 bytes toward `JSON_SCHEMA_MAX_PATTERN_BYTES`. "compile: 129 distinct patterns" and "compile: 129 distinct patterns, one in patternProperties" failed before. |
+| JSON-37 | Low | `std/json-schema.ts:2744` (`format`) | A value under `format: "regex"` was charged by the instructions of its pattern, not by the table of JSON-35. 400 strings of 1,000 `()` took 5.8 s for 902,001 steps. | **Fixed.** `regexWork` charges the table too. "charge: format regex by its groups" failed before. |
+| JSON-38 | Low | `std/json-schema.ts:2770` (`equals`), `:2978` (`unique`) | Two numbers whose exponents are past 10^15 were compared as different even when equal, so `{"not":{"const":1e2000000000000000}}` passed `10e1999999999999999`. `const`, `enum` and `uniqueItems` were wrong the same way. | **Fixed.** `isHuge` finds such a number in either value, and the answer is `SCHEMA_UNUSABLE`. The checks "first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999" and "first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]" failed before. |
+| JSON-39 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`) | `nish/regex` keeps for each compiled pattern a table its searches build as they meet new text, measured at up to 3 MB, and it stays as long as the `Schema`. No limit counted these tables, so they grew with the number of patterns and the values matched: a process reached 197 MB with 300 distinct patterns, 652 MB with 1,000 and 1,148 MB with 3,000, under `pattern` or `patternProperties`. | **Fixed.** A schema has at most 128 distinct patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), and a pattern written twice counts once. The search tables of 128 patterns took a process to 374 MB at most in what was tried. Since JSON-41 each pattern's search table counts as 3,000,000 bytes toward `JSON_SCHEMA_MAX_PATTERN_BYTES`. "compile: 129 distinct patterns" and "compile: 129 distinct patterns, one in patternProperties" failed before. |
 | JSON-40 | Medium | `std/json-schema.ts`: `propertyWork` | Compiling a `\p{…}` takes about 48 KB, and JSON-34's 1,024 steps let one schema have 16,384 of them. A schema of 160 patterns, each of 100 classes, took a process to between 749 and 765 MB while it compiled. | **Fixed.** A property class is 16,384 steps, so a schema has at most 1,024. 1,000 of them take a process to 50 MB, and to 56 MB inside a `[…]`. "compile work: 1030 property classes" failed before. |
-| JSON-41 | Medium | `std/json-schema.ts:1465` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
-| JSON-42 | Low | `std/json-schema.ts:2716` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
+| JSON-41 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
+| JSON-42 | Low | `std/json-schema.ts:2744` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
 | JSON-43 | Low | `std/json-schema-file.ts:353` (`readFile`) | The root is checked against the path `realpathSync` answers (`:357` to `:359` of that file), and the file is then opened by that path (`:363`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
-| JSON-44 | Medium | `std/json-schema-file.ts:309` (`complete`) | The loader compiled the whole schema again for each file it added, and each compile kept its memory, so every limit of one compile held for a round and not for the call. A chain of files, each with one heavy pattern and each found only through the one before, took a process to 470 MB with 5 files, 1,719 MB with 10 and 3,249 MB with 20. A chain of 256 small files, inside the default `maxFiles`, took 2,632 MB and 2.18 s. | **Fixed.** The loader keeps one compile and goes on with it (`start` and `advance`, `std/json-schema.ts:3552` and `:3588`). The same files take 157, 314 and 407 MB, and the chain of 256 takes 38 MB and 0.03 s. "a chain of files keeps one compile, not one for every file" failed before. |
+| JSON-44 | Medium | `std/json-schema-file.ts:309` (`complete`) | The loader compiled the whole schema again for each file it added, and each compile kept its memory, so every limit of one compile held for a round and not for the call. A chain of files, each with one heavy pattern and each found only through the one before, took a process to 470 MB with 5 files, 1,719 MB with 10 and 3,249 MB with 20. A chain of 256 small files, inside the default `maxFiles`, took 2,632 MB and 2.18 s. | **Fixed.** The loader keeps one compile and goes on with it (`start` and `advance`, `std/json-schema.ts:3580` and `:3616`). The same files take 157, 314 and 407 MB, and the chain of 256 takes 38 MB and 0.03 s. "a chain of files keeps one compile, not one for every file" failed before. |
 | JSON-45 | Low | `std/json-schema-file.ts:208` (`schemaFilePrefix`) | A root whose resolved path does not start with `/`, as every path on a Windows drive, was kept without the `/` after it. A directory whose name starts with the root's, `C:/schemas-private` beside `C:/schemas`, would have passed the comparison. Read from the code; no Windows machine ran it. | **Fixed.** Such a path is no root, so `setRoot` answers `false` and nothing is read. "a path with a drive is no root" and "nor is the root of a drive" failed before. |
+| JSON-46 | Medium | `std/json-schema.ts:2141` (`resolve`), `:1993` (`lead`) | A reference that waits for a document was read again, its URI resolved and its pointer cut into names, each time a document was added, and each reading kept its memory. A chain of 128 files with 20 references each to a name the first file does not have took a process to 590 MB. With 256 files, or with 4,000 such references in the root file and a chain of 255, it took about 2 GB before the limit on work ended the compile. | **Fixed.** What a reference names is worked out once for each document and text and then kept (`leadOf`), and the list of those that wait is shortened in place. The same files take 13 MB, and the charge for work is unchanged. "is read once, not once for every document" failed before. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:269`
 to `:352`) answer a fixed value for an index out of range, and `addSizes`,
 `timesSizes` and `reachLabel` for a sum or product past `i32`. `propertyNames`
-(`:3030`) also stops when `newString` refuses the name, which it does for no name
+(`:3058`) also stops when `newString` refuses the name, which it does for no name
 within the longest length. In `restart`, emptying `todo` and setting `reach`
 change no answer.
 
 These are reached, but no case fails without them, because the call has given
 up by then and its answer stays `SCHEMA_UNUSABLE`:
 
-- the returns once a reason is set in `divide` (`:2670`), `comparable`
-  (`:2738`) and `collect` (`:3126`), and the loop in `additional` (`:3107`);
-- the cap `this.left()` on each `measure` (`:2514`, `:2755`, `:2956`), which
+- the returns once a reason is set in `divide` (`:2698`), `comparable`
+  (`:2766`) and `collect` (`:3154`), and the loop in `additional` (`:3135`);
+- the cap `this.left()` on each `measure` (`:2542`, `:2783`, `:2984`), which
   ends one pass over a value early.
 
-The highest budget `setMaxWork` keeps (`:3472`) has no case either: no call
+The highest budget `setMaxWork` keeps (`:3500`) has no case either: no call
 can spend it.
 
 ### Properties verified
@@ -1225,16 +1226,16 @@ Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
 (quoted), and those about files by `tests/link/std_json_schema_file`'s. A line said to fail was seen to fail with that check removed.
 
 **Nesting uses no stack, and is capped.** The walk keeps its frames in an
-array. `enter` (`:2398`) gives up at 4,096 open subschemas with
+array. `enter` (`:2426`) gives up at 4,096 open subschemas with
 `SCHEMA_UNUSABLE` ("depth: well below the cap", "depth: past the cap"). With
 the check removed, "depth: a $dynamicRef to itself" and "depth: past the cap"
 fail.
 
 **A reference loop that reaches no smaller value is refused by `compile`.**
-`cycle` (`:2196`) looks at every keyword that applies a subschema to the
+`cycle` (`:2224`) looks at every keyword that applies a subschema to the
 same value ("cycle: $ref to itself", "cycle: through allOf", and one line each
 for `anyOf`, `oneOf`, `not`, `if`, `then`, `else` and `dependentSchemas`); with
-the refusal in `build` (`:2242`) removed, these fail. A loop through a
+the refusal in `build` (`:2270`) removed, these fail. A loop through a
 member or an item is accepted, because the value gets smaller ("cycle: into a
 member is no cycle", "cycle: into an item is no cycle").
 
@@ -1243,30 +1244,30 @@ one is stopped by the depth cap ("depth: a $dynamicRef to itself") or by the
 budget ("work: a $dynamicRef to itself, on a smaller budget").
 
 **One `validate` spends a bounded number of steps.** Every operation and every
-subschema entered is a step, and `charge` (`:2333`) gives up past
+subschema entered is a step, and `charge` (`:2361`) gives up past
 `setMaxWork`'s limit, 16,777,216 unless the program sets another ("work: a
 schema that doubles", "work: the default budget", "work: a budget below zero is
 zero"). Work that grows with a size is charged by that size before it is done,
 except an error's text, which is charged as soon as it is built. Each such
 charge has a line that fails without it:
 
-- a `pattern` by the text times the pattern (`matches`, `:2614`):
+- a `pattern` by the text times the pattern (`matches`, `:2642`):
   "charge: pattern by the text and the pattern";
 - a member looked for by name, by the count of members and the text each can
   share with it (`searchCost`): "charge: required compares the names it looks
   among";
-- `multipleOf` by the steps of the division (`divide`, `:2657`):
+- `multipleOf` by the steps of the division (`divide`, `:2685`):
   "charge: multipleOf divides";
-- `uniqueItems` by all it reads (`unique`, `:2950`): "charge:
+- `uniqueItems` by all it reads (`unique`, `:2978`): "charge:
   uniqueItems reads the items", "charge: uniqueItems reads inside the items";
-- `const` and `enum` by both values (`equals`, `:2742`): "charge: enum
+- `const` and `enum` by both values (`equals`, `:2770`): "charge: enum
   reads a string it compares", "charge: enum reads a value it compares";
 - `format` by the text, or for `regex` by the program it compiles, its groups
-  and the memory its classes take (`format`, `:2716`): "charge: format reads a string",
+  and the memory its classes take (`format`, `:2744`): "charge: format reads a string",
   "charge: format regex by the pattern it names", "charge: format regex by its
   property escapes", "charge: format regex by its groups", "charge: format regex
   by the memory its classes take";
-- an error by its text (`report`, `:2547`): "charge: an error by the
+- an error by its text (`report`, `:2575`): "charge: an error by the
   text it holds", so a list of errors is bounded by the budget too. An error
   under `not` or `if` has no text; one that `anyOf`, `oneOf` or `contains`
   drops later is charged like one it keeps (JSON-33).
@@ -1281,22 +1282,22 @@ limits; `JsonRecoverReader`, the YAML loader and `set` do not. With the check
 removed, "name: past the cap" fails.
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
-`:1133`; "compile: 100001 subschemas"), 4,096 resources over all
-its documents (`identify`, `:1311`; "compile: 4097 resources"; `open`, `:1180`;
+`:1156`; "compile: 100001 subschemas"), 4,096 resources over all
+its documents (`identify`, `:1334`; "compile: 4097 resources"; `open`, `:1203`;
 "and one more in another"), 128 distinct patterns and patterns too
-large together (`pattern`, `:1465`; "compile: 129 distinct patterns", "compile:
+large together (`pattern`, `:1488`; "compile: 129 distinct patterns", "compile:
 patterns too large together", and the lines of JSON-35 and JSON-41) and 1,024
-rounds of the search for references (`resolve`, `:2114`;
+rounds of the search for references (`resolve`, `:2141`;
 "compile: 1025 references in a chain"). Each of those lines fails without its
 check.
 
 The bases, references, member searches, `const` and `enum` values and
-property classes are charged to a budget of their own (`:1111`; "compile: more
+property classes are charged to a budget of their own (`:1134`; "compile: more
 references than the work allows", "compile work: 4000 $ids on a long base",
 "compile work: 4000 $refs on a long base", and those of JSON-34 and JSON-40).
 
 **The limits on patterns measure what is compiled.** Under `setPatternSource`
-the text the function returns is what `pattern` (`:1465`) sizes and hands to
+the text the function returns is what `pattern` (`:1488`) sizes and hands to
 `regexCompile`, so a short pattern that becomes a huge one is refused like a huge
 one ("pattern: the limits measure the translation").
 
@@ -1327,7 +1328,7 @@ handle that names nothing", "results: the schema's document parsed again",
 "results: which is neither a pass nor a fail").
 
 **One call does not change the next.** The kept walk is put back to its
-beginning by `restart` (`:2316`) however the last call ended. Fourteen
+beginning by `restart` (`:2344`) however the last call ended. Fourteen
 values, each after each, get the answer, errors, handles and steps a newly
 compiled schema gives ("reuse: a kept schema answers as a new one, the first
 error" and "…, every error"); some of the calls stop part way ("reuse: some of
@@ -1386,9 +1387,12 @@ is an error and nothing waits. Only the directory has a case ("a directory").
 One call reads at most `maxFiles` files, 256 by default ("maxFiles files are
 read", "one more is not"). The compiler's own limits, on patterns, subschemas,
 resources and work, hold over all of a call's files together, because the loader
-goes on with one compile when a file has been added. The memory grows with the
-files and not with their square: "a chain of files keeps one compile, not one for
-every file" (JSON-44). A chain of 256 small files takes a process to 38 MB in
+goes on with one compile when a file has been added.
+
+The memory of a compile is kept once and not once for every file ("a chain of files keeps one
+compile, not one for every file", JSON-44), and so is the text of a reference that
+waits while the files it needs are read ("is read once, not once for every
+document", JSON-46). A chain of 256 small files takes a process to 38 MB in
 0.03 s, and the most seen with a heavy pattern in every file is 407 MB, where the
 limit on patterns refuses the schema.
 
