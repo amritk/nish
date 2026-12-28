@@ -1120,7 +1120,7 @@ take the schema from a peer too. `nish/json-schema-file` (#2029):
 `SchemaFileLoader`, which compiles a schema from a file and reads the files its
 references name.
 
-**Anchors.** Every `file:line` in this section is at `b5faccf7f` on
+**Anchors.** Every `file:line` in this section is at `39e30e0c3` on
 `feature/wp69-json-schema-runtime/s3-refs-file`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
