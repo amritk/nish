@@ -4279,12 +4279,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import WIPE_MEMSET from "../features/secret/emit" -> const WIPE_MEMSET
 import isDitToggle from "../features/simd/kernels" -> function @isDitToggle
 import isPureRuntime from "../features/secret/secret" -> function @isPureRuntime
-import SECRET_MAKE from "../features/secret/secret" -> const SECRET_MAKE
-import SECRET_WIPE from "../features/secret/secret" -> const SECRET_WIPE
 import secretRoleOf from "../features/secret/secret" -> function @secretRoleOf
-import BUILDER_CLEAR from "../features/builder/check" -> const BUILDER_CLEAR
-import BUILDER_OPEN from "../features/builder/check" -> const BUILDER_OPEN
-import BUILDER_TEXT_OF from "../features/builder/check" -> const BUILDER_TEXT_OF
 import builderRoleIn from "../features/builder/check" -> function @builderRoleIn
 import isAppendedTemplate from "../features/builder/check" -> function @isAppendedTemplate
 import isAppendOfText from "../features/builder/check" -> function @isAppendOfText
@@ -4390,7 +4385,6 @@ import isArraySliceInstance from "../checker/program" -> function @isArraySliceI
 import JSON_DECODE from "../checker/program" -> const JSON_DECODE
 import JSON_DECODE_UNION from "../checker/program" -> const JSON_DECODE_UNION
 import JSON_NONE from "../checker/program" -> const JSON_NONE
-import MAP_GET_OR_INSERT from "../checker/program" -> const MAP_GET_OR_INSERT
 import PAR_MAP from "../checker/program" -> const PAR_MAP
 import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
 import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
@@ -4506,9 +4500,6 @@ const STANCE_KEEPS_NONE: i32 = 0
 const STANCE_KEEPS_JOINED: i32 = 1
 const STANCE_KEEPS_PAST: i32 = 2
 const OWN_DEPTH: i32 = 32
-const PAST_NONE: i32 = 0
-const PAST_BELOW: i32 = 1
-const PAST_ELSEWHERE: i32 = 2
 const INT32_MAX: f64 = 2147483647
 struct ReachedTypes (class) size=16 align=8
   field types: i32[] index=0 offset=0
@@ -4567,7 +4558,7 @@ struct LoopScope (class) size=40 align=8 exported
   field body: Node index=1 offset=8
   field at: Node | null index=2 offset=16
   field name: string index=3 offset=24
-  field why: i32 index=4 offset=32
+  field why: ScopeBar index=4 offset=32
   field scoped: boolean index=5 offset=36
   field handsBack: boolean index=6 offset=37
   field allocates: boolean index=7 offset=38
@@ -7868,7 +7859,7 @@ function markRegionIntrinsic(facts: FunctionFacts): BodilessStance -> @markRegio
   local +7:9 each: ParamStance (const)
   callee +7:16 new ParamStance -> @ParamStance.constructor
   callee +8:10 new BodilessStance -> @BodilessStance.constructor
-function markBuilderIntrinsic(facts: FunctionFacts, role: i32): BodilessStance -> @markBuilderIntrinsic
+function markBuilderIntrinsic(facts: FunctionFacts, role: BuilderCall): BodilessStance -> @markBuilderIntrinsic
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
   calls: BodilessStance.constructor ParamStance.constructor nish_alloc_struct statesNothing
@@ -8964,7 +8955,7 @@ function markPastWrite(f: FunctionFacts, elsewhere: boolean): boolean -> @markPa
   sharedWrite: +0:3
   pointer f: size=520 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function pastBelow(f: FunctionFacts, edge: ArgEdge): i32 -> @pastBelow
+function pastBelow(f: FunctionFacts, edge: ArgEdge): PastWrite -> @pastBelow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ownEdgeWrites
   calls: FunctionFacts.pointerParamAt ownEdgeWrites
@@ -9043,17 +9034,17 @@ function composeArguments(f: FunctionFacts): boolean -> @composeArguments
   callee +12:19 callWrites -> @callWrites
   local +15:11 stores: boolean (const)
   callee +16:19 markStores -> @markStores
-  local +19:11 past: i32 (const)
+  local +19:11 past: PastWrite (const)
   callee +19:18 pastBelow -> @pastBelow
-  callee +20:31 markPastWrite -> @markPastWrite
+  callee +20:36 markPastWrite -> @markPastWrite
   local +24:14 store: ParamStore (const)
   callee +25:10 valueClean -> @valueClean
   callee +25:40 polluteName -> @polluteName
   local +29:14 edge: ArgEdge (const)
   callee +30:9 keepsOwn -> @keepsOwn
-  local +33:11 past: i32 (const)
+  local +33:11 past: PastWrite (const)
   callee +33:18 pastBelow -> @pastBelow
-  callee +34:31 markPastWrite -> @markPastWrite
+  callee +34:36 markPastWrite -> @markPastWrite
   local +38:14 edge: ArgEdge (const)
   local +40:11 g: FunctionFacts | null (const)
   local +41:11 target: PointerParamFacts | null (const)
