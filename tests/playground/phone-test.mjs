@@ -37,6 +37,13 @@ const N = {
   joined: "Backspace at the start of a line joins it to one longer than the box",
   mark: "a byte order mark in the text moves no place in the box",
   ahead: "the box is filled again when the cursor comes near its end",
+  typing: "typing into a text longer than the box writes nothing to the box until the keyboard rests",
+  lateWord: "a word that only the end of composing tells of arrives once",
+  overfull: "the box goes back under its cap after a long word is composed",
+  unchanged: "filling a box that holds the text already moves no cursor",
+  keys: "a keyboard's own keys reach the text",
+  paste: "the Paste button puts the clipboard at the cursor",
+  field: "the box asks the keyboard for no corrections, does not make the page zoom, and lies on the cursor's row",
   tooWide: "a selection in the box past the cap is put back",
   moved: "a word being composed ends when the page moves the cursor",
   left: "the box is filled again after it is left in the middle of a word",
@@ -59,6 +66,11 @@ const N = {
   meeting: "a handle dragged onto the other one leaves a character selected",
   resting: "a finger resting on a handle by the edge changes nothing",
   held: "a handle held at an edge scrolls, and the selection stops at its cap",
+  tapHandle: "a tap on a handle puts the cursor under the finger",
+  words: "a long press takes a letter's word up to the punctuation, and an emoji alone",
+  handleRoom: "a selection brought into sight leaves its handle clear of the edge that scrolls",
+  fastHold: "on a screen faster than the program's steps a held finger selects its word",
+  fastCoast: "on a screen faster than the program's steps the coasting ends, and the next tap moves the cursor",
   placed: "a place chosen while the text coasts ends the coasting",
   quick: "two taps inside one frame are two taps, and two fingers inside one are none",
   notTaps: "two fingers, a quick drag and a touch on coasting text do not open the keyboard",
@@ -277,16 +289,22 @@ const pageKit = () => {
 
   // Writes made by the page while a word is composed; `setRangeText` below is the
   // keyboard's own hand and is not one of them.
-  const writes = { composing: false, count: 0 }
+  const writes = { composing: false, count: 0, all: 0, cursor: 0 }
   const watchWrites = () => {
     const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")
     Object.defineProperty(box(), "value", {
       get: () => value.get.call(box()),
       set: (next) => {
         writes.count += writes.composing ? 1 : 0
+        writes.all++
         value.set.call(box(), next)
       },
     })
+    const place = HTMLTextAreaElement.prototype.setSelectionRange
+    box().setSelectionRange = (...range) => {
+      writes.cursor++
+      place.apply(box(), range)
+    }
     box().addEventListener("compositionstart", () => (writes.composing = true), { capture: true })
     box().addEventListener("compositionend", () => (writes.composing = false), { capture: true })
     box().addEventListener("blur", () => (writes.composing = false), { capture: true })
@@ -420,11 +438,27 @@ const pageKit = () => {
 const standInViewport = () => {
   const viewport = Object.assign(new EventTarget(), { width: innerWidth, height: innerHeight, offsetTop: 0, scale: 1 })
   Object.defineProperty(window, "visualViewport", { value: viewport })
-  globalThis.moveViewport = (change) => {
+  globalThis.moveViewport = (change, kinds = ["resize", "scroll"]) => {
     Object.assign(viewport, change)
-    viewport.dispatchEvent(new Event("resize"))
-    viewport.dispatchEvent(new Event("scroll"))
+    for (const kind of kinds) {
+      viewport.dispatchEvent(new Event(kind))
+    }
   }
+}
+
+/** A 144 Hz screen by its frames' times, whose frames are shorter than a step of the program. */
+const fastScreen = () => {
+  const real = globalThis.requestAnimationFrame.bind(globalThis)
+  let last = -1
+  let now = 0
+  globalThis.requestAnimationFrame = (callback) =>
+    real((time) => {
+      if (time !== last) {
+        last = time
+        now += 1000 / 144
+      }
+      callback(now)
+    })
 }
 
 // ---- The checks --------------------------------------------------------------------
@@ -557,6 +591,38 @@ const browserChecks = async (record, browser, url, head) => {
       compare(record, N.longWord, rows)
     }
 
+    {
+      const rows = []
+      // Each a text, the cell pressed, and what that selects.
+      for (const [what, cell, wanted] of [
+        ["a “naïve” word", 5, "naïve"],
+        ["wait…what", 6, "what"],
+        ["go👍🏽now", 2, "👍🏽"],
+        ["go👍🏽now", 1, "go"],
+        ["日本、東京", 0, "日本"],
+        ["cafe\u0301 bar", 1, "cafe\u0301"],
+      ]) {
+        await put(`|${what}`)
+        await tapAt(main, PAD + (cell + 0.5) * ADVANCE, PAD + 0.5 * ROW, 700)
+        const { anchor, head } = await state()
+        rows.push([`${what}, cell ${cell}`, Buffer.from(what).subarray(anchor, head).toString(), wanted])
+      }
+      compare(record, N.words, rows)
+    }
+
+    await put("|one two three four")
+    await tapAt(main, PAD + 5.5 * ADVANCE, PAD + 0.5 * ROW, 700)
+    {
+      const had = await state()
+      // Off the handle under the word's end, but within its reach.
+      await tapAt(main, PAD + 9 * ADVANCE, PAD + ROW + HANDLE)
+      const got = await state()
+      compare(record, N.tapHandle, [
+        ["the word", [had.anchor, had.head], [4, 7]],
+        ["the cursor", [got.anchor, got.head], [9, 9]],
+      ])
+    }
+
     await put("|one two three four")
     await tapAt(main, PAD + 5.5 * ADVANCE, PAD + 0.5 * ROW, 700)
     {
@@ -578,10 +644,10 @@ const browserChecks = async (record, browser, url, head) => {
       await tapAt(main, PAD + 6.5 * ADVANCE, PAD + (row + 0.5) * ROW, 700)
       const had = await state()
       const handle = [PAD + 10 * ADVANCE, PAD + (row + 1) * ROW + HANDLE]
-      await tapAt(main, ...handle, 300)
+      await tapAt(main, ...handle, 700)
       const got = await state()
       // The other handle, which becomes the one that would move.
-      await tapAt(main, PAD + 5 * ADVANCE, handle[1], 300)
+      await tapAt(main, PAD + 5 * ADVANCE, handle[1], 700)
       const other = await state()
       compare(record, N.resting, [
         ["the other: the selection", [other.anchor, other.head].sort(), [had.anchor, had.head].sort()],
@@ -744,6 +810,90 @@ const browserChecks = async (record, browser, url, head) => {
       ])
     }
 
+    {
+      const got = await page.evaluate(async () => {
+        const { box, composition, input, open, rest, settled, writes } = globalThis.kit
+        const size = () => new TextEncoder().encode(box().value).length
+        await open("say |")
+        composition("compositionstart", "")
+        input(0, "wor", "insertCompositionText")
+        // The browser's last change to the word, with no `input` to tell of it.
+        box().setRangeText("word", box().selectionEnd - 3, box().selectionEnd, "end")
+        composition("compositionend", "word")
+        const late = await settled()
+
+        await open(`${"line\n".repeat(600)}|${"line\n".repeat(600)}`)
+        composition("compositionstart", "")
+        input(0, "w".repeat(700), "insertCompositionText")
+        await rest(400)
+        const composing = size()
+        composition("compositionend", "")
+        const over = await settled()
+
+        await open("one two| three")
+        const had = writes.cursor
+        globalThis.phoneTest.mirror.refresh()
+        return { late, composing, over, moved: writes.cursor - had }
+      })
+      compare(record, N.lateWord, [
+        ["the text", got.late.text, "say word|"],
+        ["the box agrees", got.late.boxed, true],
+      ])
+      compare(record, N.overfull, [
+        ["past it while composing", got.composing > BOX_CAP, true],
+        ["under it after", got.over.size <= BOX_CAP, true],
+        ["the box agrees", got.over.boxed, true],
+      ])
+      compare(record, N.unchanged, [["cursors set", got.moved, 0]])
+    }
+
+    await put("one two|")
+    {
+      const { keyboard } = page
+      await keyboard.press("Backspace")
+      await keyboard.press("x")
+      await keyboard.press("Enter")
+      await keyboard.press("y")
+      await keyboard.press("ArrowLeft")
+      await keyboard.press("z")
+      const got = await settled()
+      compare(record, N.keys, [
+        ["the text", got.text, "one twx\nz|y"],
+        ["the box agrees", got.boxed, true],
+      ])
+    }
+
+    {
+      const pasted = "first\r\nsecond é\n".repeat(200)
+      await put("ab|cd")
+      await page.evaluate((text) => navigator.clipboard.writeText(text), pasted)
+      await page.click("#paste", { timeout: 10000 })
+      const got = await settled()
+      compare(record, N.paste, [
+        ["the text", got.text === `ab${pasted.replaceAll("\r", "")}|cd`, true],
+        ["the box agrees", got.boxed, true],
+      ])
+    }
+
+    await put(`${"row\n".repeat(5)}wo|rd`)
+    {
+      await settled()
+      const got = await page.evaluate(() => {
+        const field = globalThis.kit.box()
+        const names = ["autocapitalize", "autocomplete", "autocorrect", "spellcheck"]
+        return {
+          asked: names.map((name) => field.getAttribute(name)),
+          size: parseFloat(getComputedStyle(field).fontSize),
+          top: field.getBoundingClientRect().top - document.getElementById("text").getBoundingClientRect().top,
+        }
+      })
+      compare(record, N.field, [
+        ["corrections", got.asked, ["off", "off", "off", "false"]],
+        ["an iPhone zooms in on less than 16px", got.size >= 16, true],
+        ["its top", Math.round(got.top), PAD + 5 * ROW],
+      ])
+    }
+
     const lines = "0123456789abcde\n".repeat(400)
     const middle = `${lines.slice(0, 3200)}|${lines.slice(3200)}`
     await put(middle)
@@ -760,6 +910,32 @@ const browserChecks = async (record, browser, url, head) => {
       compare(record, N.ahead, [
         ["near its end", near, 100],
         ["more after it than that", after > 500, true],
+        ["the box agrees", (await settled()).boxed, true],
+      ])
+    }
+
+    await put(middle)
+    {
+      const got = await page.evaluate(async () => {
+        const { box, input, nextFrame, rest, writes } = globalThis.kit
+        const size = () => new TextEncoder().encode(box().value).length
+        // The first rest may still fill the box for the cursor's place.
+        await rest(400)
+        const had = writes.all
+        let largest = 0
+        for (let i = 0; i < 300; i++) {
+          input(0, "k", "insertText")
+          largest = Math.max(largest, size())
+          await nextFrame()
+        }
+        const during = writes.all - had
+        await rest(400)
+        return { during, largest, after: size() }
+      })
+      compare(record, N.typing, [
+        ["writes", got.during, 0],
+        ["it went past its cap", got.largest > BOX_CAP, true],
+        ["under it after", got.after <= BOX_CAP, true],
         ["the box agrees", (await settled()).boxed, true],
       ])
     }
@@ -935,7 +1111,14 @@ const browserChecks = async (record, browser, url, head) => {
     const commit = await page.textContent("#commit")
     const texts = async (names) => {
       const answers = names.map((name) => fetch(`${url}${name}`, { signal: AbortSignal.timeout(10000) }))
-      return Promise.all((await Promise.all(answers)).map((response) => response.text()))
+      return Promise.all(
+        (await Promise.all(answers)).map((response) => {
+          if (!response.ok) {
+            throw new Error(`${response.url} answered ${response.status}`)
+          }
+          return response.text()
+        })
+      )
     }
     const front = (await texts(["", "page.js", "licenses/"])).join("\n")
     compare(record, N.page, [
@@ -1358,12 +1541,14 @@ const browserChecks = async (record, browser, url, head) => {
     const { height } = await second.state()
     await tapAt(second, PAD + 3 * ADVANCE, height - 20)
     const before = await second.state()
-    const move = async (change) => {
-      await second.page.evaluate((to) => globalThis.moveViewport(to), change)
+    const move = async (change, ...kinds) => {
+      await second.page.evaluate(([to, sent]) => globalThis.moveViewport(to, sent), [change, kinds])
       await wait(400)
       return second.state()
     }
-    const opened = await move({ height: 300, offsetTop: 40 })
+    // Each event alone, since a phone need not send both.
+    const shorter = await move({ height: 300 }, "resize")
+    const opened = await move({ offsetTop: 40 }, "scroll")
     // iOS 26 can leave `offsetTop` as it was when the keyboard has gone.
     await second.page.evaluate(() => document.activeElement.blur())
     await wait(400)
@@ -1371,6 +1556,7 @@ const browserChecks = async (record, browser, url, head) => {
     compare(record, N.keyboard, [
       ["focus from the tap", before.focused, true],
       ["the cursor was low", before.y + ROW > 300, true],
+      ["the text's height", shorter.stage, ["", "300px"]],
       ["the text's place", opened.stage, ["translateY(40px)", "300px"]],
       ["the row above the keyboard", opened.y >= 0 && opened.y + ROW <= opened.height && opened.height <= 300, true],
       ["the same cursor", opened.head, before.head],
@@ -1397,7 +1583,48 @@ const browserChecks = async (record, browser, url, head) => {
     ])
   }
   await secondChecks({ second, drag, still, tapAt })
+  {
+    // A word on the last row in sight, then a keyboard that takes the rows under the middle.
+    const { page: phone, state: stateOf } = second
+    await phone.setViewportSize({ width: 390, height: 844 })
+    await phone.evaluate(() => {
+      globalThis.moveViewport({ height: innerHeight, offsetTop: 0 })
+      return globalThis.kit.open(`|${"some words to choose from in a row\n".repeat(100)}`)
+    })
+    await wait(600)
+    const { height } = await stateOf()
+    await tapAt(second, PAD + 6.5 * ADVANCE, height - 2 * ROW, 700)
+    await phone.evaluate(() => globalThis.moveViewport({ height: 300 }))
+    await wait(600)
+    const got = await stateOf()
+    compare(record, N.handleRoom, [
+      ["the word", got.head - got.anchor, 5],
+      ["the handle above the last row", got.y + ROW + HANDLE <= got.height - ROW, true],
+    ])
+  }
   await second.context.close()
+
+  const fast = await open(fastScreen)
+  // `checklist` in the first row of the text the page opens with.
+  await tapAt(fast, PAD + 14 * ADVANCE, PAD + 0.5 * ROW, 2000)
+  {
+    const { anchor, head: end } = await fast.state()
+    compare(record, N.fastHold, [["the word", [anchor, end], [11, 20]]])
+  }
+  await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
+  {
+    const lifted = await fast.state()
+    await still(fast)
+    const over = await fast.state()
+    await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
+    const got = await fast.state()
+    compare(record, N.fastCoast, [
+      ["it went on", over.scrolled > lifted.scrolled + 5, true],
+      ["a cursor", got.anchor === got.head && got.head !== over.head, true],
+      ["on the row of the tap", Math.abs(got.y - 5 * ROW) <= ROW, true],
+    ])
+  }
+  await fast.context.close()
 }
 
 /** The commit the page should name, as playground/build.mjs finds it. */

@@ -29,6 +29,7 @@ import {
   GRID_COLS,
   GRID_LENGTH,
   GRID_ROWS,
+  codeAt,
   isBoundary,
   isJoined,
   layOut,
@@ -39,6 +40,7 @@ import {
   rowOf,
   rowStart,
   SELECT_MAX,
+  startOf,
   TEXT,
   TEXT_MAX,
 } from "./grid"
@@ -155,10 +157,13 @@ const scrollTo = (e: Editor, to: f64): void => {
   }
 }
 
-// Scrolls no further than it takes to show the cursor's whole row.
+// Scrolls no further than it takes to show the cursor's whole row. A selection
+// has a handle under that row, which must also stay clear of the last row on the
+// canvas, where a finger that takes it would start the text scrolling.
 const reveal = (e: Editor): void => {
   const top = toF64(rowOf(e.head)) * rowHeight(e)
-  const bottom = top + rowHeight(e) + 2.0 * PAD * e.scale
+  const under = e.anchor === e.head ? PAD * e.scale : rowHeight(e) + 2.0 * HANDLE * e.scale
+  const bottom = top + rowHeight(e) + PAD * e.scale + under
   if (top < e.scroll) {
     scrollTo(e, top)
   } else if (bottom > e.scroll + toF64(e.height)) {
@@ -199,12 +204,27 @@ const xOf = (e: Editor, at: i32): f64 => (PAD + toF64(colOf(rowOf(at), at)) * AD
 
 const yOf = (e: Editor, at: i32): f64 => PAD * e.scale + toF64(rowOf(at)) * rowHeight(e) - e.scroll
 
+// Whether the character at `at` belongs to a word: every letter of every script,
+// so beyond ASCII it is the blocks of punctuation and of emoji that are left out.
 const isWord = (at: i32): boolean => {
-  if (!(at >= 0 && at < GRID[GRID_LENGTH] && at < TEXT_MAX)) {
+  if (!(at >= 0 && at < GRID[GRID_LENGTH])) {
     return false
   }
-  const b = toI32(TEXT[at])
-  return b >= 0x80 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b === 95
+  const code = codeAt(at)
+  if (code < 0xc0) {
+    return (
+      (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95
+    )
+  }
+  return !(
+    code === 0xd7 ||
+    code === 0xf7 ||
+    (code >= 0x2000 && code < 0x2c00) ||
+    (code >= 0x3000 && code < 0x3040) ||
+    (code >= 0xfe00 && code < 0xfe10) ||
+    (code >= 0xff00 && code < 0xff10) ||
+    (code >= 0x1f000 && code < 0x20000)
+  )
 }
 
 // Chooses the word at `at`, or the one character when it is not in a word. The
@@ -217,15 +237,11 @@ const chooseWord = (e: Editor, at: i32): void => {
   let from = at
   let to = nextAt(at)
   if (isWord(at)) {
-    while (isWord(from - 1) && at - from < SELECT_MAX / 2 - 4) {
-      from--
+    while (isWord(startOf(from - 1)) && at - from < SELECT_MAX / 2 - 4) {
+      from = startOf(from - 1)
     }
     while (isWord(to) && to - at < SELECT_MAX / 2 - 4) {
       to = nextAt(to)
-    }
-    // The cap can stop inside a character.
-    while (from < at && !isBoundary(from)) {
-      from++
     }
   }
   while (to < GRID[GRID_LENGTH] && isJoined(to) && to - from < SELECT_MAX - 4) {
@@ -318,8 +334,13 @@ const follow = (e: Editor): void => {
   }
 }
 
+// Whether the program has more to do with no event to wake it: time a held
+// finger, or go on coasting.
+const isMoving = (e: Editor): boolean => e.gesture !== Gesture.Idle || e.speed !== 0
+
 const finish = (e: Editor, tapped: boolean): void => {
-  if (e.gesture === Gesture.Pending && tapped) {
+  // A handle's reach covers text beside it, where a tap means the text.
+  if ((e.gesture === Gesture.Pending || e.gesture === Gesture.Handle) && tapped) {
     const at = placeWithin(e, rowUnder(e, e.startY), e.startX, 0.5)
     choose(e, at, at)
     reveal(e)
@@ -419,7 +440,7 @@ const touchStep = (e: Editor): void => {
   if (e.gesture === Gesture.Idle && e.speed !== 0) {
     coast(e)
   }
-  if (e.gesture !== Gesture.Idle || e.speed !== 0) {
+  if (isMoving(e)) {
     requestRedraw()
   }
 }
@@ -545,10 +566,13 @@ const paint = (e: Editor): void => {
 
 export const draw = (_alpha: f64): void => {
   const mark = Arena.mark()
-  paint(theEditor())
-  // The first frame after a sleep runs no step, so a finger that woke the loop
-  // is still unread here, and only this makes the runner go on to a frame that reads it.
-  if (ringSize(GFX_INPUT) > 0) {
+  const e = theEditor()
+  paint(e)
+  // A frame need not run a step: the first after a sleep does not, nor does one
+  // shorter than a step, as on a 144 Hz screen. A step that did not run asked for
+  // no next frame, so it is asked for here, or the page sleeps on a held finger,
+  // a coast or an event still unread.
+  if (isMoving(e) || ringSize(GFX_INPUT) > 0) {
     requestRedraw()
   }
   ARENA[0] += toF64(Arena.mark()) - toF64(mark)

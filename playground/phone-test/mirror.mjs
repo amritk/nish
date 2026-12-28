@@ -16,8 +16,13 @@
 //                             false, with nothing changed, when it refuses
 //   select(anchor, head)      false, with nothing changed, when it refuses
 
-/** The most bytes the box holds, but for an edit just made in it. */
+/** The most bytes the box holds once the keyboard rests. */
 export const BOX_CAP = 2048
+/**
+ * The most it is filled with. Under the cap, so that a word typed straight after
+ * does not have the box written again under the keyboard.
+ */
+const BOX_FILL = 1792
 /** With the cursor this near to where the box ends and the text does not, the box is filled again. */
 const MARGIN = 256
 /** How long the keyboard rests, in milliseconds, before the box is filled again. */
@@ -155,7 +160,7 @@ export const startMirror = (box, doc) => {
     const bytes = doc.bytes()
     const chosen = doc.selection()
     const { anchor, head } = chosen
-    const range = windowAround(bytes, Math.min(anchor, head), Math.max(anchor, head), BOX_CAP)
+    const range = windowAround(bytes, Math.min(anchor, head), Math.max(anchor, head), BOX_FILL)
     base = range.start
     text = decoder.decode(bytes.subarray(range.start, range.end))
     if (box.value !== text) {
@@ -164,7 +169,10 @@ export const startMirror = (box, doc) => {
     point(bytes, chosen)
   }
 
-  /** Fills the box again if the keyboard is near its end: at once when it is there, else when it rests. */
+  /**
+   * Fills the box again: at once if the keyboard is at its end, and when the
+   * keyboard rests if it is near it or the box has grown past its cap.
+   */
   const refill = () => {
     clearTimeout(resting)
     const bytes = doc.bytes()
@@ -173,9 +181,9 @@ export const startMirror = (box, doc) => {
     const before = base > 0 ? Math.min(anchor, head) - base : BOX_CAP
     const after = stop < bytes.length ? stop - Math.max(anchor, head) : BOX_CAP
     const over = stop - base > BOX_CAP
-    if (before <= 0 || after <= 0 || over) {
+    if (before <= 0 || after <= 0) {
       refresh()
-    } else if (before < MARGIN || after < MARGIN) {
+    } else if (before < MARGIN || after < MARGIN || over) {
       resting = setTimeout(refresh, REST_MS)
     }
   }
@@ -228,6 +236,19 @@ export const startMirror = (box, doc) => {
     refresh()
   }
 
+  /** Puts `added` in place of the selection, and says whether the document had room for it. */
+  const insert = (added) => {
+    const { anchor, head } = doc.selection()
+    const from = Math.min(anchor, head)
+    const bytes = encoder.encode(added.replace(/\r\n?/g, "\n"))
+    if (!doc.replace(from, Math.max(anchor, head), bytes)) {
+      return false
+    }
+    doc.select(from + bytes.length, from + bytes.length)
+    refresh()
+    return true
+  }
+
   const compose = () => {
     composing = true
   }
@@ -252,5 +273,5 @@ export const startMirror = (box, doc) => {
   box.ownerDocument.addEventListener("selectionchange", sync)
   refresh()
 
-  return { follow, refresh }
+  return { follow, insert, refresh }
 }

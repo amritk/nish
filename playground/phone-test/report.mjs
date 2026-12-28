@@ -13,7 +13,11 @@ export const CHECKS = [
   ["Dictation", "Dictate a short sentence.", "It appears once."],
   ["Backspace", "Hold Backspace over two lines.", "It keeps deleting, and speeds up as it does elsewhere."],
   ["Space bar", "Hold the space bar and slide.", "Our cursor follows."],
-  ["Paste", "Paste a few lines from another app.", "They arrive whole."],
+  [
+    "Paste",
+    "Copy a few lines in another app. Paste them with the phone's own menu, or with the button below if none shows.",
+    "The menu shows, and the lines arrive whole.",
+  ],
   [
     "Touch",
     "Tap, drag to scroll, long-press, and drag a handle.",

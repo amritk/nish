@@ -42,8 +42,8 @@ const sizeOf = (lead: i32): i32 => {
 
 const byteAt = (at: i32): i32 => (at >= 0 && at < TEXT_MAX ? toI32(TEXT[at]) : 0)
 
-// The code point at `at`, in text that `isUtf8` let in.
-const codeAt = (at: i32): i32 => {
+/** The code point at `at`, in text that `isUtf8` let in. */
+export const codeAt = (at: i32): i32 => {
   const lead = byteAt(at)
   const size = sizeOf(lead)
   if (size === 1) {
@@ -64,13 +64,22 @@ const codeAt = (at: i32): i32 => {
 export const isBoundary = (at: i32): boolean =>
   at === GRID[GRID_LENGTH] || (at >= 0 && at < GRID[GRID_LENGTH] && (byteAt(at) & 0xc0) !== 0x80)
 
+/** Where the character that the byte at `at` is part of starts. */
+export const startOf = (at: i32): i32 => {
+  let start = at
+  while (start > 0 && !isBoundary(start)) {
+    start--
+  }
+  return start
+}
+
 /** Where the character at `at` ends. */
 export const nextAt = (at: i32): i32 => Math.min(at + sizeOf(byteAt(at)), GRID[GRID_LENGTH])
 
 /**
- * Whether the character at `at` is drawn on the one before it and takes no cell:
- * a combining accent, a variation selector, a skin tone, a joiner, or what a
- * joiner joins. The cursor stops at none of them, so one emoji is one step.
+ * Whether the character at `at` belongs to the one before it: a combining accent,
+ * a variation selector, a skin tone, a joiner, or what a joiner joins. It takes no
+ * cell and is not drawn, and the cursor does not stop at it, so one emoji is one step.
  */
 export const isJoined = (at: i32): boolean => {
   const code = codeAt(at)

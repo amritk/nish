@@ -66,6 +66,20 @@ const copyReport = async () => {
   )
 }
 
+/** Puts the clipboard at the cursor, for a phone that shows no Paste menu over a box nobody can see. */
+const pasteInto = async (mirror) => {
+  const said = byId("copied")
+  await navigator.clipboard.readText().then(
+    (text) => {
+      said.textContent = mirror.insert(text) ? "Pasted." : "That is more than this page has room for."
+    },
+    () => {
+      said.textContent = "The browser refused the clipboard."
+    }
+  )
+  box.focus({ preventScroll: true })
+}
+
 /** What the mirror edits: the text inside the module. */
 const documentOf = (module) => ({
   bytes: () => module.views().storage.TEXT.subarray(0, module.textLength()),
@@ -194,6 +208,7 @@ const run = async () => {
   status.textContent = ""
   document.documentElement.dataset.ready = "true"
   // For the check in tests/playground/, which has no other way in.
+  byId("paste").addEventListener("click", () => pasteInto(mirror))
   globalThis.phoneTest = { module, mirror, runner }
 }
 
