@@ -112,8 +112,8 @@ const FRAME_OVERLAY = 6;
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
 const PASS_MAX_SHADERS = 32;
-const PASS_MAX_COMMANDS = 256;
-const PASS_MAX_DRAWS = 64;
+const PASS_MAX_COMMANDS = 2048;
+const PASS_MAX_DRAWS = 512;
 const PASS_MAX_TARGET_SIDE = 16384;
 const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
