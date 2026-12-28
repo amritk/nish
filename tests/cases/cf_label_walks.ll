@@ -2325,6 +2325,7 @@ attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline
 attributes #7 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
+!nish.compat = !{!36}
 !llvm.module.flags = !{!31, !32, !33, !34, !35}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
@@ -2362,3 +2363,4 @@ attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !33 = !{i32 8, !"branch-target-enforcement", i32 1}
 !34 = !{i32 8, !"sign-return-address", i32 1}
 !35 = !{i32 4, !"probe-stack", !"inline-asm"}
+!36 = !{!"i32", !"labels"}

@@ -3144,7 +3144,7 @@ The message of an error contains:
 Labelled `break` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `break`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `break`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2218
 
@@ -3154,7 +3154,7 @@ The message of an error contains:
 Labelled `continue` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `continue`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `continue`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2219
 

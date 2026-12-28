@@ -10341,6 +10341,7 @@ export const greeting = (n: i32): u8[] => {
         "",
         `out: for (let k = 0; k < 1; k++) { for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { continue out }\nn += 1 } }`,
         marked,
+        ["--compat=labels", "--number-mode", "i32"],
       ],
       ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`],
       // The addend is negative, which is where a recursion that adds after its
@@ -10361,7 +10362,7 @@ export const greeting = (n: i32): u8[] => {
     if (process.platform !== "linux") {
       skip("builder_runtime: the address-space cap needs Linux")
     }
-    for (const [what, helper, body, first] of process.platform === "linux" ? loops : []) {
+    for (const [what, helper, body, first, flags = []] of process.platform === "linux" ? loops : []) {
       const source = path.join(dir, "frees.ts")
       fs.writeFileSync(
         source,
@@ -10376,7 +10377,7 @@ export const main = (): i32 => {
 `
       )
       const exe = path.join(dir, "frees")
-      const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
+      const built = spawnNish([source, ...flags, "--link", exe, "-o", `${exe}.ll`], {
         cwd: root,
         encoding: "utf8",
         timeout: 60000,

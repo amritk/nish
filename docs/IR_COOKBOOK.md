@@ -22173,6 +22173,8 @@ carry the `.1` suffix and are skipped, as a `done` flag tested after the
 inner loop would skip them, without the flag.
 
 <!-- cookbook:begin stmt-labelled -->
+Compiled with `--compat=labels --number-mode i32`.
+
 ```ts
 const firstPair = (limit: number, target: number): number => {
   outer: for (let i = 0; i < limit; i++) {
@@ -22268,12 +22270,14 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
+!nish.compat = !{!5}
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
 !1 = !{i32 8, !"cf-protection-return", i32 1}
 !2 = !{i32 8, !"branch-target-enforcement", i32 1}
 !3 = !{i32 8, !"sign-return-address", i32 1}
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
+!5 = !{!"i32", !"labels"}
 ```
 <!-- cookbook:end stmt-labelled -->
 
