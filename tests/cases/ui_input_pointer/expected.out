@@ -49,5 +49,18 @@ PASS  states made during a press say so
 PASS  a press in it is a click on it
 PASS  a node that only hears a button come up holds the press
 PASS  and so does one that only hears moves
+PASS  the tree on top takes the press
+PASS  the one below takes what is beside it
+PASS  a press says which keys are held
+PASS  a wheel has no button
+PASS  a key has no wheel
+PASS  and a move no key
+PASS  a pixel is in the box its middle is in
+PASS  and not in one it only touches
+PASS  the last pixel of the window is in it
+PASS  nothing is found past its far edges
+PASS  nor before its near ones
+PASS  a box has the same pixels as its picture wherever it is
+PASS  the wheel turns over the node
 PASS  10,000 events allocate nothing
-ui pointer input: 52 passed, 0 failed, 0 skipped
+ui pointer input: 65 passed, 0 failed, 0 skipped

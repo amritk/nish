@@ -9,6 +9,7 @@ PASS  a click runs its handler
 PASS  and so do Enter and Space
 PASS  a background bound to the button replaces its looks
 PASS  Tab reaches a button that has no handler yet
+PASS  the track starts as grey as the edge of a box
 PASS  a checkbox starts as its signal
 PASS  the knob is at the left
 PASS  a click checks it
@@ -67,8 +68,11 @@ PASS  a fit only paints
 PASS  contain shows all of it
 PASS  cover fills the node
 PASS  a padding is left free
+PASS  contain shows the height of a tall one
+PASS  cover fills its width
+PASS  one with no pixels has no shape to keep
 PASS  no image
 PASS  one set of controls for each tree
 PASS  a click stays in its tree
 PASS  in both
-ui controls: 73 passed, 0 failed, 0 skipped
+ui controls: 77 passed, 0 failed, 0 skipped

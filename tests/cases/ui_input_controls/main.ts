@@ -148,6 +148,7 @@ const flips = (): void => {
   w.show()
   const face = box.fill
   const track = knob.fill
+  same('the track starts as grey as the edge of a box', `${track}`, `${box.ink}`)
   same('a checkbox starts as its signal', `${on.peek()} ${part(box, 0).alpha} ${box.isChecked}`, 'false 0 false')
   same('the knob is at the left', `${part(knob, 0).x()}`, '12')
   w.click(15, 15)
@@ -340,6 +341,15 @@ const images = (): void => {
   n.padding(5)
   w.ui.dirty.frame()
   same('a padding is left free', box(n), '0,15 60x30')
+  const tall = w.put('tall', make.image(rgba, 1, 2).width(8).height(8), 100, 10)
+  w.ui.dirty.frame()
+  tall.fit(Fit.Contain)
+  same('contain shows the height of a tall one', box(tall), '102,10 4x8')
+  tall.fit(Fit.Cover)
+  same('cover fills its width', box(tall), '100,6 8x16')
+  const none = w.put('none', make.image(rgba, 0, 2).width(8).height(8), 120, 10).fit(Fit.Contain)
+  w.ui.dirty.frame()
+  same('one with no pixels has no shape to keep', box(none), '120,10 8x8')
   same('no image', box(w.ui.text('x')), '0,0 0x0')
 }
 

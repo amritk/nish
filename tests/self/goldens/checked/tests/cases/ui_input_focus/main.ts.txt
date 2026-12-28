@@ -13951,7 +13951,7 @@ function checkAllocates(): void -> @checkAllocates
 function checkPointer(): void -> @checkPointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via World.constructor
-  calls: World.at World.box World.constructor World.frame expect nish.Input.press nish.Input.release nish.Signal$bool.peek nish.Ui.column nish.UiNode.child nish.UiNode.height nish.UiNode.states nish.UiNode.width same
+  calls: Seen.constructor World.as World.at World.box World.constructor World.frame expect nish.Input.press nish.Input.release nish.Signal$bool.peek nish.Store$$Seen.handler nish.Ui.column nish.UiNode.absolute nish.UiNode.child nish.UiNode.height nish.UiNode.left nish.UiNode.onKey nish.UiNode.states nish.UiNode.tabIndex nish.UiNode.top nish.UiNode.width nish_alloc_struct same
   stackSites=1 stackLocals=1
   local +0:9 w: World (const)
   callee +0:13 new World -> @World.constructor
@@ -13993,6 +13993,37 @@ function checkPointer(): void -> @checkPointer
   callee +18:51 World.at -> @World.at
   callee +19:3 expect -> @expect
   callee +19:38 Signal<boolean>.peek -> @nish.Signal$bool.peek
+  callee +20:3 Input.release -> @nish.Input.release
+  local +21:9 keyed: UiNode (const)
+  callee +21:17 World.as -> @World.as
+  callee +21:31 UiNode.height -> @nish.UiNode.height
+  callee +21:31 UiNode.width -> @nish.UiNode.width
+  callee +21:31 UiNode.top -> @nish.UiNode.top
+  callee +21:31 UiNode.left -> @nish.UiNode.left
+  callee +21:31 UiNode.absolute -> @nish.UiNode.absolute
+  callee +21:31 Ui.column -> @nish.Ui.column
+  local +22:9 indexed: UiNode (const)
+  callee +22:19 World.as -> @World.as
+  callee +22:35 UiNode.height -> @nish.UiNode.height
+  callee +22:35 UiNode.width -> @nish.UiNode.width
+  callee +22:35 UiNode.top -> @nish.UiNode.top
+  callee +22:35 UiNode.left -> @nish.UiNode.left
+  callee +22:35 UiNode.absolute -> @nish.UiNode.absolute
+  callee +22:35 Ui.column -> @nish.Ui.column
+  callee +23:3 UiNode.child -> @nish.UiNode.child
+  callee +23:3 UiNode.child -> @nish.UiNode.child
+  callee +23:14 UiNode.onKey -> @nish.UiNode.onKey
+  callee +23:26 Store<Seen>.handler -> @nish.Store$$Seen.handler
+  callee +23:42 new Seen -> @Seen.constructor
+  callee +23:93 UiNode.tabIndex -> @nish.UiNode.tabIndex
+  callee +24:3 World.frame -> @World.frame
+  callee +25:3 Input.press -> @nish.Input.press
+  callee +26:3 Input.release -> @nish.Input.release
+  callee +27:3 same -> @same
+  callee +27:67 World.at -> @World.at
+  callee +28:3 Input.press -> @nish.Input.press
+  callee +29:3 same -> @same
+  callee +29:53 World.at -> @World.at
 function checkAround(): void -> @checkAround
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

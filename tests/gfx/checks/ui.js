@@ -198,6 +198,7 @@ const RINGS = "    // The ring goes where this frame put the node"
 const FRAMES = `    dirty.frame()\n${RINGS}`
 
 // What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
+// Only the page part has a mutant of each: the native part has as many as the kit allows.
 const ROUTES = "        this.route(events, i)\n"
 const PAINTS = "    dirty.requestRedraw = ask\n"
 const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
@@ -262,8 +263,8 @@ const MUTANTS = [
     program: "todos",
     edits: [
       [
-        "          onEvent(event)\n",
-        "          if (event.key < 0) {\n            onEvent(event)\n          }\n",
+        "          onEvent(events[i])\n",
+        "          if (events[i].key < 0) {\n            onEvent(events[i])\n          }\n",
       ],
     ],
     turns: 1,
@@ -329,22 +330,6 @@ const MUTANTS = [
     edits: [["health > 0 ? health - 1 : HEALTH", "health > 0 ? health : HEALTH"]],
     turns: 30,
     fails: "shorter",
-  },
-  {
-    name: "unrouted",
-    what: "the runner brings no event to the nodes",
-    program: "controls",
-    edits: [[ROUTES, ""]],
-    turns: 5,
-    fails: "used",
-  },
-  {
-    name: "unringed",
-    what: "the runner hides the focus ring in each frame",
-    program: "controls",
-    edits: [[PAINTS, HIDES]],
-    turns: 5,
-    fails: "ringed",
   },
 ]
 

@@ -12997,7 +12997,10 @@ import ACTION_MOVE from "nish/term" -> const ACTION_MOVE
 import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
 import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
 import EVENT_FOCUS from "nish/term" -> const EVENT_FOCUS
+import EVENT_KEY from "nish/term" -> const EVENT_KEY
 import EVENT_MOUSE from "nish/term" -> const EVENT_MOUSE
+import KEY_CHAR from "nish/term" -> const KEY_CHAR
+import MOD_SHIFT from "nish/term" -> const MOD_SHIFT
 import MOUSE_LEFT from "nish/term" -> const MOUSE_LEFT
 import MOUSE_RIGHT from "nish/term" -> const MOUSE_RIGHT
 import MOUSE_WHEEL_RIGHT from "nish/term" -> const MOUSE_WHEEL_RIGHT
@@ -13605,10 +13608,129 @@ function checkAround(): void -> @checkAround
   callee +34:3 Input.release -> @nish.Input.release
   callee +35:3 same -> @same
   callee +35:49 flush -> @flush
+function checkTrees(): void -> @checkTrees
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via World.constructor
+  calls: World.box World.constructor flush nish.Dirty.frame nish.Input.press nish.Input.release nish.Ui.column nish.UiNode.child nish.UiNode.height nish.UiNode.width same
+  stackSites=1 stackLocals=1
+  local +0:9 w: World (const)
+  callee +0:13 new World -> @World.constructor
+  local +1:9 input: Input (const)
+  local +1:18 log: string[] (const)
+  local +1:23 ui: Ui (const)
+  callee +2:3 UiNode.child -> @nish.UiNode.child
+  callee +2:3 UiNode.child -> @nish.UiNode.child
+  callee +2:3 UiNode.height -> @nish.UiNode.height
+  callee +2:3 UiNode.width -> @nish.UiNode.width
+  callee +2:3 Ui.column -> @nish.Ui.column
+  callee +2:44 World.box -> @World.box
+  callee +2:70 World.box -> @World.box
+  callee +3:3 UiNode.child -> @nish.UiNode.child
+  callee +3:3 UiNode.height -> @nish.UiNode.height
+  callee +3:3 UiNode.width -> @nish.UiNode.width
+  callee +3:3 Ui.column -> @nish.Ui.column
+  callee +3:44 World.box -> @World.box
+  callee +4:3 Dirty.frame -> @nish.Dirty.frame
+  callee +5:3 Input.press -> @nish.Input.press
+  callee +6:3 Input.release -> @nish.Input.release
+  callee +7:3 same -> @same
+  callee +7:43 flush -> @flush
+  callee +8:3 Input.press -> @nish.Input.press
+  callee +9:3 Input.release -> @nish.Input.release
+  callee +10:3 same -> @same
+  callee +10:49 flush -> @flush
+function checkRecord(): void -> @checkRecord
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via World.constructor
+  calls: World.constructor expect mouse nish.Input.move nish.Input.take nish.Input.wheel nish.TermEvent.constructor
+  stackSites=3 stackLocals=3
+  local +0:9 { input }: World (const)
+  callee +0:21 new World -> @World.constructor
+  local +0:11 input: Input (const)
+  local +1:9 event: UiEvent (const)
+  local +2:9 e: TermEvent (const)
+  callee +2:13 new TermEvent -> @nish.TermEvent.constructor
+  callee +4:3 mouse -> @mouse
+  callee +5:3 expect -> @expect
+  callee +6:3 Input.wheel -> @nish.Input.wheel
+  callee +7:3 expect -> @expect
+  local +8:9 k: TermEvent (const)
+  callee +8:13 new TermEvent -> @nish.TermEvent.constructor
+  callee +12:3 Input.take -> @nish.Input.take
+  callee +13:3 expect -> @expect
+  callee +14:3 Input.move -> @nish.Input.move
+  callee +15:3 expect -> @expect
+function checkPixels(): void -> @checkPixels
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via World.constructor
+  calls: World.box World.constructor expect finds nish.Dirty.frame nish.Input.hit nish.Ui.column nish.Ui.viewport nish.UiNode.absolute nish.UiNode.child nish.UiNode.height nish.UiNode.left nish.UiNode.top nish.UiNode.width
+  stackSites=1 stackLocals=1
+  local +0:9 w: World (const)
+  callee +0:13 new World -> @World.constructor
+  local +1:9 input: Input (const)
+  local +1:18 ui: Ui (const)
+  callee +2:3 Ui.viewport -> @nish.Ui.viewport
+  local +3:9 box: UiNode (const)
+  callee +3:15 World.box -> @World.box
+  local +4:9 wide: UiNode (const)
+  callee +4:16 UiNode.height -> @nish.UiNode.height
+  callee +4:16 UiNode.width -> @nish.UiNode.width
+  callee +4:16 UiNode.top -> @nish.UiNode.top
+  callee +4:16 UiNode.left -> @nish.UiNode.left
+  callee +4:16 UiNode.absolute -> @nish.UiNode.absolute
+  callee +4:16 Ui.column -> @nish.Ui.column
+  callee +5:3 UiNode.child -> @nish.UiNode.child
+  callee +5:3 UiNode.child -> @nish.UiNode.child
+  callee +5:3 UiNode.height -> @nish.UiNode.height
+  callee +5:3 UiNode.width -> @nish.UiNode.width
+  callee +5:3 Ui.column -> @nish.Ui.column
+  callee +6:3 Dirty.frame -> @nish.Dirty.frame
+  callee +7:3 expect -> @expect
+  callee +7:52 finds -> @finds
+  callee +8:3 expect -> @expect
+  callee +8:45 finds -> @finds
+  callee +8:75 finds -> @finds
+  callee +9:3 expect -> @expect
+  callee +9:51 finds -> @finds
+  callee +10:3 expect -> @expect
+  callee +10:49 Input.hit -> @nish.Input.hit
+  callee +10:80 Input.hit -> @nish.Input.hit
+  callee +11:3 expect -> @expect
+  callee +11:38 Input.hit -> @nish.Input.hit
+function checkEdges(): void -> @checkEdges
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via World.constructor
+  calls: World.box World.constructor expect finds llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish.Dirty.frame nish.Ui.column nish.Ui.viewport nish.UiNode.child nish.UiNode.height nish.UiNode.left nish.UiNode.w nish.UiNode.width nish.UiNode.x nish_floor nish_panic_overflow
+  stackSites=1 stackLocals=1
+  local +0:9 w: World (const)
+  callee +0:13 new World -> @World.constructor
+  local +1:9 input: Input (const)
+  local +1:18 ui: Ui (const)
+  callee +2:3 Ui.viewport -> @nish.Ui.viewport
+  local +3:9 box: UiNode (const)
+  callee +3:15 World.box -> @World.box
+  callee +4:3 UiNode.child -> @nish.UiNode.child
+  callee +4:3 UiNode.height -> @nish.UiNode.height
+  callee +4:3 UiNode.width -> @nish.UiNode.width
+  callee +4:3 Ui.column -> @nish.Ui.column
+  local +5:7 wrong: i32 (let)
+  local +6:12 x: i32 (let)
+  callee +7:5 UiNode.left -> @nish.UiNode.left
+  callee +8:5 Dirty.frame -> @nish.Dirty.frame
+  local +9:11 near: i32 (const)
+  callee +9:35 UiNode.x -> @nish.UiNode.x
+  local +10:11 far: i32 (const)
+  callee +10:35 UiNode.x -> @nish.UiNode.x
+  callee +10:45 UiNode.w -> @nish.UiNode.w
+  callee +11:10 finds -> @finds
+  callee +11:40 finds -> @finds
+  callee +14:10 finds -> @finds
+  callee +14:43 finds -> @finds
+  callee +18:3 expect -> @expect
 function checkAllocates(): void -> @checkAllocates
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via World.constructor
-  calls: World.constructor World.seen expect mouse nish.Dirty.frame nish.Input.wheel nish.Store$$Seen.handler nish.TermEvent.constructor nish.Ui.column nish.UiNode.child nish.UiNode.height nish.UiNode.onClick nish.UiNode.onPointerDown nish.UiNode.onPointerMove nish.UiNode.onWheel nish.UiNode.states nish.UiNode.width nish_arena_used
+  calls: World.constructor World.seen expect mouse nish.Dirty.frame nish.Input.wheel nish.Signal$i32.peek nish.Signal$i32.set nish.Store$$Seen.handler nish.TermEvent.constructor nish.Ui.column nish.UiNode.child nish.UiNode.height nish.UiNode.onClick nish.UiNode.onPointerDown nish.UiNode.onPointerMove nish.UiNode.onWheel nish.UiNode.states nish.UiNode.width nish_arena_used
   stackSites=2 stackLocals=2
   local +0:9 w: World (const)
   callee +0:13 new World -> @World.constructor
@@ -13636,19 +13758,23 @@ function checkAllocates(): void -> @checkAllocates
   callee +8:13 new TermEvent -> @nish.TermEvent.constructor
   callee +9:3 mouse -> @mouse
   callee +10:3 mouse -> @mouse
-  local +11:9 before: i64 (const)
-  local +12:12 i: i32 (let)
-  callee +13:5 mouse -> @mouse
-  callee +14:5 mouse -> @mouse
-  callee +15:5 mouse -> @mouse
+  callee +11:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +12:3 Input.wheel -> @nish.Input.wheel
+  callee +13:3 expect -> @expect
+  callee +13:43 Signal<i32>.peek -> @nish.Signal$i32.peek
+  local +14:9 before: i64 (const)
+  local +15:12 i: i32 (let)
   callee +16:5 mouse -> @mouse
-  callee +17:5 Input.wheel -> @nish.Input.wheel
-  local +19:9 after: i64 (const)
-  callee +20:3 expect -> @expect
+  callee +17:5 mouse -> @mouse
+  callee +18:5 mouse -> @mouse
+  callee +19:5 Input.wheel -> @nish.Input.wheel
+  callee +20:5 mouse -> @mouse
+  local +22:9 after: i64 (const)
+  callee +23:3 expect -> @expect
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: checkAllocates checkAround checkAtOnce checkClick checkHit checkOwners checkScale checkStates nish.Suite.constructor nish.Suite.done nish_alloc_struct
+  calls: checkAllocates checkAround checkAtOnce checkClick checkEdges checkHit checkOwners checkPixels checkRecord checkScale checkStates checkTrees nish.Suite.constructor nish.Suite.done nish_alloc_struct
   stackSites=0 stackLocals=0
   local -1:9 t: Suite (const)
   callee -1:13 new Suite -> @nish.Suite.constructor
@@ -13659,5 +13785,9 @@ function main(): i32 -> @nish_main [exported entry]
   callee +5:3 checkOwners -> @checkOwners
   callee +6:3 checkAtOnce -> @checkAtOnce
   callee +7:3 checkAround -> @checkAround
-  callee +8:3 checkAllocates -> @checkAllocates
-  callee +9:10 Suite.done -> @nish.Suite.done
+  callee +8:3 checkTrees -> @checkTrees
+  callee +9:3 checkRecord -> @checkRecord
+  callee +10:3 checkPixels -> @checkPixels
+  callee +11:3 checkEdges -> @checkEdges
+  callee +12:3 checkAllocates -> @checkAllocates
+  callee +13:10 Suite.done -> @nish.Suite.done

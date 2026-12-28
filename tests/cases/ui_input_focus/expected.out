@@ -38,6 +38,8 @@ PASS  states made later start as they are
 PASS  the focus is on one node at a time
 PASS  a press on nothing takes the focus away
 PASS  from the signal as well
+PASS  a press on a node that only takes keys gives them to it
+PASS  and so does one on a node with a tabIndex
 PASS  a press deep in a node gives it the focus
 PASS  and states made after that have it
 PASS  a key reaches a node around the one with the focus
@@ -55,4 +57,4 @@ PASS  the pointer goes through the ring
 PASS  a node that is not drawn has no ring
 PASS  and has it back
 PASS  no focus, no ring
-ui focus: 57 passed, 0 failed, 0 skipped
+ui focus: 59 passed, 0 failed, 0 skipped

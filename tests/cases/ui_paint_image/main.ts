@@ -37,6 +37,25 @@ const across = (screen: CpuPainter, y: i32): string => {
   return found.join('')
 }
 
+// Where one colour is and nothing else is mixed in, so an edge between two pixels shows as `?`.
+const exact = (rgb: i32): string => {
+  if (rgb === 0) {
+    return '.'
+  }
+  if (rgb === 0x808080) {
+    return '-'
+  }
+  return rgb === 0xff0000 ? 'R' : '?'
+}
+
+const exactly = (screen: CpuPainter, isDown: boolean): string => {
+  const found: string[] = []
+  for (let i: i32 = 0; i < SIDE; i++) {
+    found.push(exact(isDown ? screen.pixel(12, i) : screen.pixel(i, 12)))
+  }
+  return found.join('')
+}
+
 const down = (screen: CpuPainter, x: i32): string => {
   const found: string[] = []
   for (let y: i32 = 0; y < SIDE; y++) {
@@ -57,6 +76,43 @@ const put = (ui: Ui, at: i32, side: i32): UiNode => {
   n.absolute().left(at).top(at).width(side).height(side).background(0x808080)
   ui.row().child(n)
   return n
+}
+
+// An image with nothing else to draw is damage of its own.
+const checkBare = (t: Suite, screen: CpuPainter): void => {
+  const ui = makeUi(new Rt())
+  ui.viewport(24, 24, 1)
+  const paint = new Paint(ui)
+  paint.backdrop = 0
+  const root = ui.row().width(24).height(24)
+  show(ui, paint, screen)
+  const n = makeControls(ui).image(rgba(), 4, 2)
+  root.child(n.absolute().left(4).top(4).width(16).height(16))
+  show(ui, paint, screen)
+  t.eqStr('an image alone is drawn', across(screen, 12), '....RRRRGGGGGGGGBBBB....')
+  t.ok('its damage is one rectangle', paint.damageCount === 1)
+  t.ok('from its left edge', paint.damageLeft(0) === 4)
+  t.ok('to its right one', paint.damageRight(0) === 20)
+}
+
+// A padding of 1 at 1.5 pixels each starts between two of them: 3 to 13 is 4.5 to 19.5.
+const atEdges = (screen: CpuPainter, fit: Fit, isTall: boolean, isDown: boolean): string => {
+  const ui = makeUi(new Rt())
+  ui.viewport(16, 16, 1.5)
+  const paint = new Paint(ui)
+  paint.backdrop = 0
+  const red: u8[] = [255, 0, 0, 255, 255, 0, 0, 255]
+  const n = makeControls(ui).image(red, isTall ? 1 : 2, isTall ? 2 : 1).fit(fit)
+  ui.row().child(n.absolute().left(2).top(2).width(12).height(12).padding(1).background(0x808080))
+  show(ui, paint, screen)
+  return exactly(screen, isDown)
+}
+
+const checkEdges = (t: Suite, screen: CpuPainter): void => {
+  t.eqStr('a cover is cut at whole pixels', atEdges(screen, Fit.Cover, false, false), '...--RRRRRRRRRRRRRRR-...')
+  t.eqStr('top and bottom', atEdges(screen, Fit.Cover, true, true), '...--RRRRRRRRRRRRRRR-...')
+  t.eqStr('a contain ends on whole pixels', atEdges(screen, Fit.Contain, true, false), '...-----RRRRRRRR-----...')
+  t.eqStr('down too', atEdges(screen, Fit.Contain, false, true), '...-----RRRRRRRR-----...')
 }
 
 export const main = (): i32 => {
@@ -103,5 +159,7 @@ export const main = (): i32 => {
   show(dense, sharp, screen)
   t.eqStr('a scale rounds it to whole pixels', across(screen, 12), '.....RRRRGGGGGGGBBBB....')
   t.eqStr('down too', down(screen, 12), '.....GGGGGGGGGGGGGGG....')
+  checkBare(t, screen)
+  checkEdges(t, screen)
   return t.done()
 }

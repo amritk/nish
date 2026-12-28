@@ -25,6 +25,7 @@ class Tally {
   gap: Signal<i32>
   clicks: f64 = 0
   ups: f64 = 0
+  wheelX: f64 = 0
   wheelY: f64 = 0
   turns: f64 = 0
   told: string[] = []
@@ -52,6 +53,7 @@ const up = (t: Tally): void => {
 }
 
 const wheel = (t: Tally): void => {
+  t.wheelX += t.ui.event.wheelX
   t.wheelY += t.ui.event.wheelY
   t.turns += 1
 }
@@ -119,6 +121,28 @@ const followed = (t: Suite, app: UiApp, tally: Tally, node: UiNode): void => {
     hasRing = hasRing || (ring !== null && n === ring)
   }
   t.ok('a painter is told of the node and of the ring', hasNode && hasRing)
+}
+
+// Whether an app with no onEvent reads its input when all it has is one handler.
+const reads = (isClick: boolean): boolean => {
+  const rt = new Rt()
+  const store = new Store<Tally>(rt, rt.addStore(update))
+  STORE[0] = store
+  const ui = makeUi(rt)
+  const app = new UiApp(ui)
+  ui.viewport(200, 200, 1)
+  const tally = new Tally(ui, signal(rt, toI32(0)))
+  const node = ui.row().width(200).height(200)
+  if (isClick) {
+    node.onClick(store.handler(tally, click))
+  } else {
+    node.onPointerUp(store.handler(tally, up))
+  }
+  app.draw()
+  mouse(ACTION_PRESS, 50, 10)
+  mouse(ACTION_RELEASE, 50, 10)
+  app.draw()
+  return tally.clicks + tally.ups === 1
 }
 
 export const main = (): i32 => {
@@ -205,6 +229,18 @@ export const main = (): i32 => {
   gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
   app.draw()
   t.ok('nor does one that loses it after another event', tally.clicks === 5)
+  mouse(ACTION_PRESS, 130, 10)
+  app.draw()
+  gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 400, 400)
+  app.draw()
+  mouse(ACTION_RELEASE, 130, 10)
+  app.draw()
+  t.ok('a window that changes its size keeps the press', tally.clicks === 6)
+  gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 48 * GFX_WHEEL_FIXED, 0)
+  app.draw()
+  t.ok('a wheel that only turns sideways is one too', tally.turns === 2 && tally.wheelX === 24)
   followed(t, app, tally, node)
+  t.ok('a click handler alone makes an app read its input', reads(true))
+  t.ok('and so does any other handler', reads(false))
   return t.done()
 }

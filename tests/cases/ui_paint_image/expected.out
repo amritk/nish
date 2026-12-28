@@ -9,4 +9,12 @@ PASS  on each side
 PASS  and inside the border
 PASS  a scale rounds it to whole pixels
 PASS  down too
-ui_paint_image: 11 passed, 0 failed, 0 skipped
+PASS  an image alone is drawn
+PASS  its damage is one rectangle
+PASS  from its left edge
+PASS  to its right one
+PASS  a cover is cut at whole pixels
+PASS  top and bottom
+PASS  a contain ends on whole pixels
+PASS  down too
+ui_paint_image: 19 passed, 0 failed, 0 skipped

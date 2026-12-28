@@ -500,7 +500,7 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 
 | Make | What it is |
 | --- | --- |
-| `make.text(words)` | a text in the colour of the other controls |
+| `make.text(words)` | a text in black, or the `color` you set |
 | `make.button(label)` | a button. Say what it does with `onClick` |
 | `make.checkbox(on)` | a box that is checked while `on` is `true`. A click turns `on` over |
 | `make.toggle(on)` | the same, as a switch |
@@ -539,14 +539,21 @@ again, so copy what you want to keep.
   `onPointerDown`, `onPointerUp` or `onPointerMove` holds it as one with `onClick` does,
   so a button with such a node inside it does not click when the press starts there and
   ends on the rest of the button.
+- **In a browser the pointer stops at the edge of the canvas.** A drag past the edge
+  reads as a pointer on it, so letting go out there clicks a button that touches that
+  edge.
 - **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
   bind a colour to.
 
 ### The keyboard
 
 Tab goes to the next node with a click handler, a key handler or a `tabIndex` of 0 or
-more, in tree order, and Shift+Tab goes back. Escape leaves. A press of the left button gives the node the keys too. The node that has
-them is drawn with a ring round it.
+more, in tree order, and Shift+Tab goes back. Escape leaves. A press of the left
+button gives the node the keys too.
+
+A `UiApp` with no `painter` draws a ring round the node that has them. The ring is a
+tree of its own, made when a node first takes the keys. It is over the trees made
+before it and under any made later, and the edge of the window cuts it off.
 
 `tabIndex(1)` puts a node before those without one, and `tabIndex(-1)` takes it out of
 Tab's way but still lets the pointer give it the keys. From code, call

@@ -4161,7 +4161,7 @@ function Cells<Tally, i32>.make(this: Cells<Tally, i32>, rt: Rt, store: i32, kin
   calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$i32 nish.setAt$$Tally nish.setAt$bool nish.setAt$fr1.$Tally.i32 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -4234,7 +4234,7 @@ function Cells<Tally, f64>.make(this: Cells<Tally, f64>, rt: Rt, store: i32, kin
   calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$f64 nish.setAt$$Tally nish.setAt$bool nish.setAt$fr1.$Tally.f64 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -4307,7 +4307,7 @@ function Cells<Tally, boolean>.make(this: Cells<Tally, boolean>, rt: Rt, store: 
   calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$bool nish.setAt$$Tally nish.setAt$bool nish.setAt$fr1.$Tally.bool nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -4353,7 +4353,7 @@ function Store<Tally>.computedI32(this: Store<Tally>, c: Tally, f: (Tally) => i3
   escaping: f
   calls: nish.Cells$$Tally$i32.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Tally$i32.make#4
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Cells$$Tally$i32.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Tally, i32>.make -> @nish.Cells$$Tally$i32.make
 function Store<Tally>.computedF64(this: Store<Tally>, c: Tally, f: (Tally) => f64): Ref<f64> -> @nish.Store$$Tally.computedF64 [exported method instance]
@@ -4362,7 +4362,7 @@ function Store<Tally>.computedF64(this: Store<Tally>, c: Tally, f: (Tally) => f6
   escaping: f
   calls: nish.Cells$$Tally$f64.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Tally$f64.make#4
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Cells$$Tally$f64.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Tally, f64>.make -> @nish.Cells$$Tally$f64.make
 function Store<Tally>.computedBool(this: Store<Tally>, c: Tally, f: (Tally) => boolean): Ref<boolean> -> @nish.Store$$Tally.computedBool [exported method instance]
@@ -4371,7 +4371,7 @@ function Store<Tally>.computedBool(this: Store<Tally>, c: Tally, f: (Tally) => b
   escaping: f
   calls: nish.Cells$$Tally$bool.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Tally$bool.make#4
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Cells$$Tally$bool.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Tally, boolean>.make -> @nish.Cells$$Tally$bool.make
 function Store<Tally>.computedStr(this: Store<Tally>, c: Tally, f: (Tally, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Tally.computedStr [exported method instance]
@@ -4380,7 +4380,7 @@ function Store<Tally>.computedStr(this: Store<Tally>, c: Tally, f: (Tally, TextB
   escaping: f
   calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Tally.node nish.Store$$Tally.spareText nish.setAt$$Ref$$TextBuf nish.setAt$$Tally nish.setAt$fr2.$Tally.$TextBuf.void nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.node#0 nish.Store$$Tally.spareText#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Tally>.node -> @nish.Store$$Tally.node
@@ -4407,7 +4407,7 @@ function Store<Tally>.act(this: Store<Tally>, kind: i32, c: Tally, f: (Tally) =>
   escaping: f kind
   calls: nish.Rt.slotOf nish.Store$$Tally.node nish.setAt$$Tally nish.setAt$fr1.$Tally.void
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.node#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.setAt$$Tally#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Tally>.node -> @nish.Store$$Tally.node
@@ -4421,7 +4421,7 @@ function Store<Tally>.effect(this: Store<Tally>, c: Tally, f: (Tally) => void): 
   escaping: f
   calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Tally.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.act#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.act#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Tally>.act -> @nish.Store$$Tally.act
@@ -4434,7 +4434,7 @@ function Store<Tally>.handler(this: Store<Tally>, c: Tally, f: (Tally) => void):
   escaping: f
   calls: nish.Handler.constructor nish.Store$$Tally.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.act#2
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.act#2
   stackSites=0 stackLocals=0
   callee +0:12 new Handler -> @nish.Handler.constructor
   callee +0:33 Store<Tally>.act -> @nish.Store$$Tally.act
@@ -4455,7 +4455,7 @@ function Store<Tally>.repoint(this: Store<Tally>, ctx: Tally[], n: i32, c: Tally
   calls: nish.Rt.invalidate nish.Rt.slotOf
   pointer this: size=96 writesThrough=false captured=false
   pointer ctx: size=0 writesThrough=true captured=false
-  pointer c: size=64 writesThrough=true captured=true
+  pointer c: size=72 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:11 i: i32 (const)
   callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
@@ -4466,7 +4466,7 @@ function Store<Tally>.setCtxI32(this: Store<Tally>, r: Ref<i32>, c: Tally): bool
   calls: nish.Store$$Tally.mine nish.Store$$Tally.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.mine#0 nish.Store$$Tally.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Tally>.mine -> @nish.Store$$Tally.mine
   callee +0:60 Store<Tally>.repoint -> @nish.Store$$Tally.repoint
@@ -4476,7 +4476,7 @@ function Store<Tally>.setCtxF64(this: Store<Tally>, r: Ref<f64>, c: Tally): bool
   calls: nish.Store$$Tally.mine nish.Store$$Tally.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.mine#0 nish.Store$$Tally.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Tally>.mine -> @nish.Store$$Tally.mine
   callee +0:60 Store<Tally>.repoint -> @nish.Store$$Tally.repoint
@@ -4486,7 +4486,7 @@ function Store<Tally>.setCtxBool(this: Store<Tally>, r: Ref<boolean>, c: Tally):
   calls: nish.Store$$Tally.mine nish.Store$$Tally.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.mine#0 nish.Store$$Tally.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Tally>.mine -> @nish.Store$$Tally.mine
   callee +0:61 Store<Tally>.repoint -> @nish.Store$$Tally.repoint
@@ -4496,7 +4496,7 @@ function Store<Tally>.setCtxStr(this: Store<Tally>, r: Ref<TextBuf>, c: Tally): 
   calls: nish.Store$$Tally.mine nish.Store$$Tally.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Tally.mine#0 nish.Store$$Tally.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
+  pointer c: size=72 writesThrough=true captured=true passedTo=nish.Store$$Tally.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Tally>.mine -> @nish.Store$$Tally.mine
   callee +0:61 Store<Tally>.repoint -> @nish.Store$$Tally.repoint
@@ -5829,7 +5829,7 @@ function setAt<Tally>(a: Tally[], i: i32, v: Tally): void -> @nish.setAt$$Tally 
   escaping: i v
   calls: nish_array_grow
   pointer a: size=0 writesThrough=true captured=false
-  pointer v: size=64 writesThrough=true captured=true
+  pointer v: size=72 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(Tally) => i32>(a: ((Tally) => i32)[], i: i32, v: (Tally) => i32): void -> @nish.setAt$fr1.$Tally.i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -6092,19 +6092,19 @@ function $ref.7.fr2.$Rt.i32.bool.0($t: i32, $a0: Rt, $a1: i32): boolean -> @$ref
   callee +0:1 updateTexts -> @nish.updateTexts
 function $ref.7.fr1.$Tally.i32.1($t: i32, $a0: Tally): i32 -> @$ref.7.fr1.$Tally.i32.1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.7.fr1.$Tally.f64.2($t: i32, $a0: Tally): f64 -> @$ref.7.fr1.$Tally.f64.2
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.7.fr1.$Tally.bool.3($t: i32, $a0: Tally): boolean -> @$ref.7.fr1.$Tally.bool.3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.7.fr2.$Tally.$TextBuf.void.4($t: i32, $a0: Tally, $a1: TextBuf): void -> @$ref.7.fr2.$Tally.$TextBuf.void.4
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=72 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.7.fr1.$Tally.void.5($t: i32, $a0: Tally): void -> @$ref.7.fr1.$Tally.void.5
@@ -6112,7 +6112,7 @@ function $ref.7.fr1.$Tally.void.5($t: i32, $a0: Tally): void -> @$ref.7.fr1.$Tal
   sharedWrite: via click
   escaping: $t
   calls: click up wheel
-  pointer $a0: size=64 writesThrough=true captured=false passedTo=click#0 up#0 wheel#0
+  pointer $a0: size=72 writesThrough=true captured=false passedTo=click#0 up#0 wheel#0
   stackSites=0 stackLocals=0
   callee +0:1 click -> @click
   callee +0:1 up -> @up
@@ -17119,21 +17119,22 @@ import Ui from "nish/ui/node" -> struct Ui
 import UiNode from "nish/ui/node" -> struct UiNode
 const STORE: Store<Tally> | null[] = new Array<Store<Tally> | null>(1)
 const TALLY: Tally | null[] = new Array<Tally | null>(1)
-struct Tally (class) size=64 align=8
+struct Tally (class) size=72 align=8
   field ui: Ui index=0 offset=0
   field gap: Signal<i32> index=1 offset=8
   field clicks: f64 index=2 offset=16 initialized
   field ups: f64 index=3 offset=24 initialized
-  field wheelY: f64 index=4 offset=32 initialized
-  field turns: f64 index=5 offset=40 initialized
-  field told: string[] index=6 offset=48 initialized
-  field drawn: UiNode[] index=7 offset=56 initialized
+  field wheelX: f64 index=4 offset=32 initialized
+  field wheelY: f64 index=5 offset=40 initialized
+  field turns: f64 index=6 offset=48 initialized
+  field told: string[] index=7 offset=56 initialized
+  field drawn: UiNode[] index=8 offset=64 initialized
   constructor -> @Tally.constructor
 function Tally.constructor(this: Tally, ui: Ui, gap: Signal<i32>): void -> @Tally.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: gap ui
   calls: nish_alloc_struct
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   pointer ui: size=128 writesThrough=true captured=true
   pointer gap: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -17149,18 +17150,18 @@ function click(t: Tally): void -> @click
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.Signal$i32.set
-  pointer t: size=64 writesThrough=true captured=false
+  pointer t: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:3 Signal<i32>.set -> @nish.Signal$i32.set
 function up(t: Tally): void -> @up
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  pointer t: size=64 writesThrough=true captured=false
+  pointer t: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function wheel(t: Tally): void -> @wheel
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  pointer t: size=64 writesThrough=true captured=false
+  pointer t: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function tell(e: TermEvent): void -> @tell
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -17224,7 +17225,7 @@ function followed(t: Suite, app: UiApp, tally: Tally, node: UiNode): void -> @fo
   calls: hurt nish.Focus.focus nish.Signal$i32.set nish.Suite.ok nish.UiApp.draw rings
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0
   pointer app: size=72 writesThrough=true captured=false passedTo=nish.UiApp.draw#0 nish.UiApp.draw#0 rings#0 hurt#0 nish.UiApp.draw#0
-  pointer tally: size=64 writesThrough=false captured=false
+  pointer tally: size=72 writesThrough=false captured=false
   pointer node: size=160 writesThrough=true captured=true passedTo=nish.Focus.focus#1 rings#1
   stackSites=0 stackLocals=0
   callee -7:3 Focus.focus -> @nish.Focus.focus
@@ -17243,10 +17244,40 @@ function followed(t: Suite, app: UiApp, tally: Tally, node: UiNode): void -> @fo
   local +5:7 hasRing: boolean (let)
   local +6:14 n: UiNode (const)
   callee +10:3 Suite.ok -> @nish.Suite.ok
+function reads(isClick: boolean): boolean -> @reads
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Tally.constructor mouse nish.Rt.addStore nish.Rt.constructor nish.Store$$Tally.constructor nish.Store$$Tally.handler nish.Ui.row nish.Ui.viewport nish.UiApp.constructor nish.UiApp.draw nish.UiNode.height nish.UiNode.onClick nish.UiNode.onPointerUp nish.UiNode.width nish.makeUi nish.signal$i32 nish_alloc_struct
+  stackSites=1 stackLocals=1
+  local -2:9 rt: Rt (const)
+  callee -2:14 new Rt -> @nish.Rt.constructor
+  local -1:9 store: Store<Tally> (const)
+  callee -1:17 new Store<Tally> -> @nish.Store$$Tally.constructor
+  callee -1:38 Rt.addStore -> @nish.Rt.addStore
+  local +1:9 ui: Ui (const)
+  callee +1:14 makeUi -> @nish.makeUi
+  local +2:9 app: UiApp (const)
+  callee +2:15 new UiApp -> @nish.UiApp.constructor
+  callee +3:3 Ui.viewport -> @nish.Ui.viewport
+  local +4:9 tally: Tally (const)
+  callee +4:17 new Tally -> @Tally.constructor
+  callee +4:31 signal<i32> -> @nish.signal$i32
+  local +5:9 node: UiNode (const)
+  callee +5:16 UiNode.height -> @nish.UiNode.height
+  callee +5:16 UiNode.width -> @nish.UiNode.width
+  callee +5:16 Ui.row -> @nish.Ui.row
+  callee +7:5 UiNode.onClick -> @nish.UiNode.onClick
+  callee +7:18 Store<Tally>.handler -> @nish.Store$$Tally.handler
+  callee +9:5 UiNode.onPointerUp -> @nish.UiNode.onPointerUp
+  callee +9:22 Store<Tally>.handler -> @nish.Store$$Tally.handler
+  callee +11:3 UiApp.draw -> @nish.UiApp.draw
+  callee +12:3 mouse -> @mouse
+  callee +13:3 mouse -> @mouse
+  callee +14:3 UiApp.draw -> @nish.UiApp.draw
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: Tally.constructor followed key mouse nish.Rt.addStore nish.Rt.constructor nish.Signal$bool.peek nish.Store$$Tally.constructor nish.Store$$Tally.handler nish.Suite.constructor nish.Suite.done nish.Suite.eqStr nish.Suite.ok nish.Ui.row nish.Ui.viewport nish.UiApp.constructor nish.UiApp.draw nish.UiNode.bindGap nish.UiNode.child nish.UiNode.height nish.UiNode.onClick nish.UiNode.onPointerUp nish.UiNode.onWheel nish.UiNode.pointerEvents nish.UiNode.states nish.UiNode.width nish.UiNode.x nish.gfxPushInput nish.gfxReadInput nish.gfxTakeRedraw nish.makeUi nish.signal$i32 nish_alloc_struct rings
+  calls: Tally.constructor followed key mouse nish.Rt.addStore nish.Rt.constructor nish.Signal$bool.peek nish.Store$$Tally.constructor nish.Store$$Tally.handler nish.Suite.constructor nish.Suite.done nish.Suite.eqStr nish.Suite.ok nish.Ui.row nish.Ui.viewport nish.UiApp.constructor nish.UiApp.draw nish.UiNode.bindGap nish.UiNode.child nish.UiNode.height nish.UiNode.onClick nish.UiNode.onPointerUp nish.UiNode.onWheel nish.UiNode.pointerEvents nish.UiNode.states nish.UiNode.width nish.UiNode.x nish.gfxPushInput nish.gfxReadInput nish.gfxTakeRedraw nish.makeUi nish.signal$i32 nish_alloc_struct reads rings
   stackSites=2 stackLocals=2
   local -3:9 t: Suite (const)
   callee -3:13 new Suite -> @nish.Suite.constructor
@@ -17350,5 +17381,19 @@ function main(): i32 -> @nish_main [exported entry]
   callee +77:3 gfxPushInput -> @nish.gfxPushInput
   callee +78:3 UiApp.draw -> @nish.UiApp.draw
   callee +79:3 Suite.ok -> @nish.Suite.ok
-  callee +80:3 followed -> @followed
-  callee +81:10 Suite.done -> @nish.Suite.done
+  callee +80:3 mouse -> @mouse
+  callee +81:3 UiApp.draw -> @nish.UiApp.draw
+  callee +82:3 gfxPushInput -> @nish.gfxPushInput
+  callee +83:3 UiApp.draw -> @nish.UiApp.draw
+  callee +84:3 mouse -> @mouse
+  callee +85:3 UiApp.draw -> @nish.UiApp.draw
+  callee +86:3 Suite.ok -> @nish.Suite.ok
+  callee +87:3 gfxPushInput -> @nish.gfxPushInput
+  callee +88:3 UiApp.draw -> @nish.UiApp.draw
+  callee +89:3 Suite.ok -> @nish.Suite.ok
+  callee +90:3 followed -> @followed
+  callee +91:3 Suite.ok -> @nish.Suite.ok
+  callee +91:61 reads -> @reads
+  callee +92:3 Suite.ok -> @nish.Suite.ok
+  callee +92:41 reads -> @reads
+  callee +93:10 Suite.done -> @nish.Suite.done

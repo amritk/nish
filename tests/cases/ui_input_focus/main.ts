@@ -378,6 +378,16 @@ const checkPointer = (): void => {
   input.press(150, 150)
   same('a press on nothing takes the focus away', w.at(), '-')
   expect('from the signal as well', !second.focused.peek())
+  input.release(150, 150)
+  const keyed = w.as('keyed', ui.column().absolute().left(0).top(50).width(40).height(20))
+  const indexed = w.as('indexed', ui.column().absolute().left(50).top(50).width(40).height(20))
+  root.child(keyed.onKey(w.store.handler(new Seen('keyed', w.log, ui.event), onKey))).child(indexed.tabIndex(-1))
+  w.frame()
+  input.press(5, 55)
+  input.release(5, 55)
+  same('a press on a node that only takes keys gives them to it', w.at(), 'keyed')
+  input.press(55, 55)
+  same('and so does one on a node with a tabIndex', w.at(), 'indexed')
 }
 
 const checkAround = (): void => {

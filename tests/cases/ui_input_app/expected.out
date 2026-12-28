@@ -16,7 +16,11 @@ PASS  and holds nothing
 PASS  nor does another button come up
 PASS  one that gains it takes no click away
 PASS  nor does one that loses it after another event
+PASS  a window that changes its size keeps the press
+PASS  a wheel that only turns sideways is one too
 PASS  the ring follows the focused node
 PASS  and only what moved is drawn again
 PASS  a painter is told of the node and of the ring
-ui_input_app: 21 passed, 0 failed, 0 skipped
+PASS  a click handler alone makes an app read its input
+PASS  and so does any other handler
+ui_input_app: 25 passed, 0 failed, 0 skipped

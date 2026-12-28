@@ -5,7 +5,10 @@ import {
   ACTION_PRESS,
   ACTION_RELEASE,
   EVENT_FOCUS,
+  EVENT_KEY,
   EVENT_MOUSE,
+  KEY_CHAR,
+  MOD_SHIFT,
   MOUSE_LEFT,
   MOUSE_RIGHT,
   MOUSE_WHEEL_RIGHT,
@@ -369,6 +372,80 @@ const checkAround = (): void => {
   same('and so does one that only hears moves', flush(log), `other:move1@100,${y}`)
 }
 
+// Two trees in one window: the one made last is on top, and both take input.
+const checkTrees = (): void => {
+  const w = new World()
+  const { input, log, ui } = w
+  ui.column().width(200).height(100).child(w.box('a', 10, 10)).child(w.box('b', 150, 10))
+  ui.column().width(100).height(100).child(w.box('c', 10, 10))
+  ui.dirty.frame()
+  input.press(15, 15)
+  input.release(15, 15)
+  same('the tree on top takes the press', flush(log), 'c:down1@15,15 c:up1 c:click')
+  input.press(155, 15)
+  input.release(155, 15)
+  same('the one below takes what is beside it', flush(log), 'b:down1@155,15 b:up1 b:click')
+}
+
+// The event is one record, so what the last one said must not be in the next.
+const checkRecord = (): void => {
+  const { input } = new World()
+  const { event } = input
+  const e = new TermEvent(EVENT_MOUSE)
+  e.modifiers = MOD_SHIFT
+  mouse(input, e, ACTION_PRESS, MOUSE_LEFT, 5, 5)
+  expect('a press says which keys are held', event.modifiers === MOD_SHIFT && event.button === MOUSE_LEFT)
+  input.wheel(3, 4)
+  expect('a wheel has no button', event.button === 0 && event.wheelX === 3 && event.wheelY === 4)
+  const k = new TermEvent(EVENT_KEY)
+  k.action = ACTION_PRESS
+  k.key = KEY_CHAR
+  k.code = 120
+  input.take(k)
+  expect('a key has no wheel', event.wheelX === 0 && event.wheelY === 0 && event.code === 120)
+  input.move(5, 5)
+  expect('and a move no key', event.key === 0 && event.code === 0 && event.modifiers === 0)
+}
+
+// At 1.25 pixels a unit, 9 is at pixel 11.25: pixel 11 is mostly in the box, pixel 10 is not.
+const checkPixels = (): void => {
+  const w = new World()
+  const { input, ui } = w
+  ui.viewport(100, 50, 1.25)
+  const box = w.box('a', 9, 9)
+  const wide = ui.column().absolute().left(-20).top(20).width(200).height(100)
+  ui.column().width(100).height(50).child(box).child(wide)
+  ui.dirty.frame()
+  expect('a pixel is in the box its middle is in', finds(input, 11, 11, box))
+  expect('and not in one it only touches', !finds(input, 10, 11, box) && !finds(input, 11, 10, box))
+  expect('the last pixel of the window is in it', finds(input, 124, 61, wide))
+  expect('nothing is found past its far edges', input.hit(125, 40) === null && input.hit(50, 63) === null)
+  expect('nor before its near ones', input.hit(-1, 40) === null)
+}
+
+// At 1.1 pixels each an edge is a fraction no f64 holds, so `left + width` can miss it by a hair.
+const checkEdges = (): void => {
+  const w = new World()
+  const { input, ui } = w
+  ui.viewport(200, 50, 1.1)
+  const box = w.box('a', 0, 0)
+  ui.column().width(200).height(50).child(box)
+  let wrong: i32 = 0
+  for (let x: i32 = 0; x < 100; x++) {
+    box.left(x)
+    ui.dirty.frame()
+    const near = toI32(Math.round(box.x() * 1.1))
+    const far = toI32(Math.round((box.x() + box.w()) * 1.1))
+    if (!finds(input, near, 5, box) || finds(input, near - 1, 5, box)) {
+      wrong++
+    }
+    if (!finds(input, far - 1, 5, box) || finds(input, far, 5, box)) {
+      wrong++
+    }
+  }
+  expect('a box has the same pixels as its picture wherever it is', wrong === 0)
+}
+
 const checkAllocates = (): void => {
   const w = new World()
   const { input, ui } = w
@@ -381,13 +458,16 @@ const checkAllocates = (): void => {
   const e = new TermEvent(EVENT_MOUSE)
   mouse(input, e, ACTION_PRESS, MOUSE_LEFT, 5, 5)
   mouse(input, e, ACTION_RELEASE, MOUSE_LEFT, 5, 5)
+  c.count.set(0)
+  input.wheel(0, 1)
+  expect('the wheel turns over the node', c.count.peek() === 1)
   const before = Arena.used()
   for (let i = 0; i < 2000; i++) {
     mouse(input, e, ACTION_MOVE, 0, 5, 5)
     mouse(input, e, ACTION_PRESS, MOUSE_LEFT, 5, 5)
     mouse(input, e, ACTION_RELEASE, MOUSE_LEFT, 6, 6)
-    mouse(input, e, ACTION_MOVE, 0, 150, 80)
     input.wheel(0, 1)
+    mouse(input, e, ACTION_MOVE, 0, 150, 80)
   }
   const after = Arena.used()
   expect('10,000 events allocate nothing', after === before)
@@ -403,6 +483,10 @@ export const main = (): i32 => {
   checkOwners()
   checkAtOnce()
   checkAround()
+  checkTrees()
+  checkRecord()
+  checkPixels()
+  checkEdges()
   checkAllocates()
   return t.done()
 }
