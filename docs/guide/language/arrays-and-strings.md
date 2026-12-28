@@ -186,10 +186,12 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   parameter declared outside the loop and the loop only reads it or pushes to
   it, searches it from the start on every pass. Build a `Set` of the
   elements once before the loop and ask `has`; where the loop pushes, `add` to
-  the set as well. The compiler looks only at the name `xs`: if the loop also
-  changes the array through another name or a function, keep the search.
-  Not every such search is reported: one of a module's `const` or of a field
-  such as `this.items` is not, though it costs the same.
+  the set as well.
+
+NL9033 looks only at the name `xs`: if the loop also changes the array through
+another name or a function, keep the search. Not every such search is reported:
+one of a module's `const`, of a field such as `this.items`, or of the array a
+`for...of` is walking is not, though it costs the same.
 
 ### `reduce`
 
