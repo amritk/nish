@@ -164,18 +164,19 @@
 @.str.83 = private unnamed_addr constant { i64, [58 x i8] } { i64 57, [58 x i8] c"the wheel reaches a node around the one under the pointer\00" }, align 8
 @.str.84 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"outer:wheel0,3\00" }, align 8
 @.str.85 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"but not one that is no longer drawn\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"states made during a press say so\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"false true\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"a press in it is a click on it\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"outer:click\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"inner\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"a node that only hears a button come up holds the press\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"inner:up1 outer:click\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"other\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"and so does one that only hears moves\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"other:move1@100,\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"10,000 events allocate nothing\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ui pointer input\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"nor one that gave up the pointer since\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"states made during a press say so\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"false true\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"a press in it is a click on it\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"outer:click\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"inner\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"a node that only hears a button come up holds the press\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"inner:up1 outer:click\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"other\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"and so does one that only hears moves\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"other:move1@100,\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"10,000 events allocate nothing\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ui pointer input\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
@@ -2444,83 +2445,94 @@ entry:
   call void @same(i8* bitcast ({ i64, [36 x i8] }* @.str.85 to i8*), i8* %52, i8* bitcast ({ i64, [1 x i8] }* @.str.22 to i8*))
   %53 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
   %54 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %53, double 0x3FF0000000000000)
-  %55 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.press(%struct.Input* %55, double 0x4014000000000000, double 0x4014000000000000)
-  %56 = load %struct.UiNode*, %struct.UiNode** %inner.addr, align 8
-  %57 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %56)
-  %58 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %57, i32 0, i32 1
-  %59 = load %struct.Signal$bool*, %struct.Signal$bool** %58, align 8, !tbaa !46
-  %60 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %59)
-  %61 = select i1 %60, i8* bitcast ({ i64, [5 x i8] }* @.str.54 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*)
-  %62 = call i8* @nish_str_concat(i8* %61, i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*))
-  %63 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
-  %64 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %63)
-  %65 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %64, i32 0, i32 1
-  %66 = load %struct.Signal$bool*, %struct.Signal$bool** %65, align 8, !tbaa !46
-  %67 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %66)
-  %68 = select i1 %67, i8* bitcast ({ i64, [5 x i8] }* @.str.54 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*)
-  %69 = call i8* @nish_str_concat(i8* %62, i8* %68)
-  call void @same(i8* bitcast ({ i64, [34 x i8] }* @.str.86 to i8*), i8* %69, i8* bitcast ({ i64, [11 x i8] }* @.str.87 to i8*))
-  %70 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.release(%struct.Input* %70, double 0x4014000000000000, double 0x4014000000000000)
-  %71 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %72 = call i64 @nish_arena_mark()
-  %73 = call i8* @flush(%struct.nish_array* %71)
-  %74 = call i8* @nish_arena_keep(i64 %72, i8* %73)
-  call void @same(i8* bitcast ({ i64, [31 x i8] }* @.str.88 to i8*), i8* %74, i8* bitcast ({ i64, [12 x i8] }* @.str.89 to i8*))
-  %75 = load %struct.UiNode*, %struct.UiNode** %inner.addr, align 8
-  %76 = load %struct.Store$$Seen*, %struct.Store$$Seen** %store.addr, align 8
-  %77 = load %struct.World*, %struct.World** %w.addr, align 8
-  %78 = call %struct.Seen* @World.seen(%struct.World* %77, i8* bitcast ({ i64, [6 x i8] }* @.str.90 to i8*))
-  %79 = call %struct.Handler* @nish.Store$$Seen.handler(%struct.Store$$Seen* %76, %struct.Seen* %78, i32 3)
-  %80 = call %struct.UiNode* @nish.UiNode.onPointerUp(%struct.UiNode* %75, %struct.Handler* %79)
-  %81 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.press(%struct.Input* %81, double 0x4014000000000000, double 0x4014000000000000)
-  %82 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.release(%struct.Input* %82, double 0x4014000000000000, double 0x4014000000000000)
-  %83 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %84 = call i64 @nish_arena_mark()
-  %85 = call i8* @flush(%struct.nish_array* %83)
-  %86 = call i8* @nish_arena_keep(i64 %84, i8* %85)
-  call void @same(i8* bitcast ({ i64, [56 x i8] }* @.str.91 to i8*), i8* %86, i8* bitcast ({ i64, [22 x i8] }* @.str.92 to i8*))
-  %87 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %88 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %87)
-  %89 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %88, i32 40)
-  %90 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %89, i32 20)
-  store %struct.UiNode* %90, %struct.UiNode** %other.addr, align 8
-  %91 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
-  %92 = load %struct.UiNode*, %struct.UiNode** %other.addr, align 8
-  %93 = load %struct.Store$$Seen*, %struct.Store$$Seen** %store.addr, align 8
-  %94 = load %struct.World*, %struct.World** %w.addr, align 8
-  %95 = call %struct.Seen* @World.seen(%struct.World* %94, i8* bitcast ({ i64, [6 x i8] }* @.str.93 to i8*))
-  %96 = call %struct.Handler* @nish.Store$$Seen.handler(%struct.Store$$Seen* %93, %struct.Seen* %95, i32 4)
-  %97 = call %struct.UiNode* @nish.UiNode.onPointerMove(%struct.UiNode* %92, %struct.Handler* %96)
-  %98 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %91, %struct.UiNode* %97)
-  %99 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %100 = getelementptr inbounds %struct.Ui, %struct.Ui* %99, i32 0, i32 1
-  %101 = load %struct.Dirty*, %struct.Dirty** %100, align 8, !tbaa !43
-  call void @nish.Dirty.frame(%struct.Dirty* %101)
-  %102 = load %struct.UiNode*, %struct.UiNode** %other.addr, align 8
-  %103 = call double @nish.UiNode.y(%struct.UiNode* %102)
-  %104 = fadd double %103, 0x4014000000000000
-  store double %104, double* %y.addr, align 8
-  %105 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  %106 = load double, double* %y.addr, align 8
-  call void @nish.Input.press(%struct.Input* %105, double 0x4014000000000000, double %106)
-  %107 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  %108 = load double, double* %y.addr, align 8
-  call void @nish.Input.move(%struct.Input* %107, double 0x4059000000000000, double %108)
-  %109 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  %110 = load double, double* %y.addr, align 8
-  call void @nish.Input.release(%struct.Input* %109, double 0x4059000000000000, double %110)
-  %111 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %112 = call i64 @nish_arena_mark()
-  %113 = call i8* @flush(%struct.nish_array* %111)
-  %114 = call i8* @nish_arena_keep(i64 %112, i8* %113)
+  %55 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
+  %56 = call %struct.UiNode* @nish.UiNode.pointerEvents(%struct.UiNode* %55, i1 false)
+  %57 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.wheel(%struct.Input* %57, double 0x0000000000000000, double 0x4008000000000000)
+  %58 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %59 = call i64 @nish_arena_mark()
+  %60 = call i8* @flush(%struct.nish_array* %58)
+  %61 = call i8* @nish_arena_keep(i64 %59, i8* %60)
+  call void @same(i8* bitcast ({ i64, [39 x i8] }* @.str.86 to i8*), i8* %61, i8* bitcast ({ i64, [1 x i8] }* @.str.22 to i8*))
+  %62 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
+  %63 = call %struct.UiNode* @nish.UiNode.pointerEvents(%struct.UiNode* %62, i1 true)
+  %64 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.press(%struct.Input* %64, double 0x4014000000000000, double 0x4014000000000000)
+  %65 = load %struct.UiNode*, %struct.UiNode** %inner.addr, align 8
+  %66 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %65)
+  %67 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %66, i32 0, i32 1
+  %68 = load %struct.Signal$bool*, %struct.Signal$bool** %67, align 8, !tbaa !46
+  %69 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %68)
+  %70 = select i1 %69, i8* bitcast ({ i64, [5 x i8] }* @.str.54 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*)
+  %71 = call i8* @nish_str_concat(i8* %70, i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*))
+  %72 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
+  %73 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %72)
+  %74 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %73, i32 0, i32 1
+  %75 = load %struct.Signal$bool*, %struct.Signal$bool** %74, align 8, !tbaa !46
+  %76 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %75)
+  %77 = select i1 %76, i8* bitcast ({ i64, [5 x i8] }* @.str.54 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*)
+  %78 = call i8* @nish_str_concat(i8* %71, i8* %77)
+  call void @same(i8* bitcast ({ i64, [34 x i8] }* @.str.87 to i8*), i8* %78, i8* bitcast ({ i64, [11 x i8] }* @.str.88 to i8*))
+  %79 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.release(%struct.Input* %79, double 0x4014000000000000, double 0x4014000000000000)
+  %80 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %81 = call i64 @nish_arena_mark()
+  %82 = call i8* @flush(%struct.nish_array* %80)
+  %83 = call i8* @nish_arena_keep(i64 %81, i8* %82)
+  call void @same(i8* bitcast ({ i64, [31 x i8] }* @.str.89 to i8*), i8* %83, i8* bitcast ({ i64, [12 x i8] }* @.str.90 to i8*))
+  %84 = load %struct.UiNode*, %struct.UiNode** %inner.addr, align 8
+  %85 = load %struct.Store$$Seen*, %struct.Store$$Seen** %store.addr, align 8
+  %86 = load %struct.World*, %struct.World** %w.addr, align 8
+  %87 = call %struct.Seen* @World.seen(%struct.World* %86, i8* bitcast ({ i64, [6 x i8] }* @.str.91 to i8*))
+  %88 = call %struct.Handler* @nish.Store$$Seen.handler(%struct.Store$$Seen* %85, %struct.Seen* %87, i32 3)
+  %89 = call %struct.UiNode* @nish.UiNode.onPointerUp(%struct.UiNode* %84, %struct.Handler* %88)
+  %90 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.press(%struct.Input* %90, double 0x4014000000000000, double 0x4014000000000000)
+  %91 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.release(%struct.Input* %91, double 0x4014000000000000, double 0x4014000000000000)
+  %92 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %93 = call i64 @nish_arena_mark()
+  %94 = call i8* @flush(%struct.nish_array* %92)
+  %95 = call i8* @nish_arena_keep(i64 %93, i8* %94)
+  call void @same(i8* bitcast ({ i64, [56 x i8] }* @.str.92 to i8*), i8* %95, i8* bitcast ({ i64, [22 x i8] }* @.str.93 to i8*))
+  %96 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %97 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %96)
+  %98 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %97, i32 40)
+  %99 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %98, i32 20)
+  store %struct.UiNode* %99, %struct.UiNode** %other.addr, align 8
+  %100 = load %struct.UiNode*, %struct.UiNode** %outer.addr, align 8
+  %101 = load %struct.UiNode*, %struct.UiNode** %other.addr, align 8
+  %102 = load %struct.Store$$Seen*, %struct.Store$$Seen** %store.addr, align 8
+  %103 = load %struct.World*, %struct.World** %w.addr, align 8
+  %104 = call %struct.Seen* @World.seen(%struct.World* %103, i8* bitcast ({ i64, [6 x i8] }* @.str.94 to i8*))
+  %105 = call %struct.Handler* @nish.Store$$Seen.handler(%struct.Store$$Seen* %102, %struct.Seen* %104, i32 4)
+  %106 = call %struct.UiNode* @nish.UiNode.onPointerMove(%struct.UiNode* %101, %struct.Handler* %105)
+  %107 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %100, %struct.UiNode* %106)
+  %108 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %109 = getelementptr inbounds %struct.Ui, %struct.Ui* %108, i32 0, i32 1
+  %110 = load %struct.Dirty*, %struct.Dirty** %109, align 8, !tbaa !43
+  call void @nish.Dirty.frame(%struct.Dirty* %110)
+  %111 = load %struct.UiNode*, %struct.UiNode** %other.addr, align 8
+  %112 = call double @nish.UiNode.y(%struct.UiNode* %111)
+  %113 = fadd double %112, 0x4014000000000000
+  store double %113, double* %y.addr, align 8
+  %114 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %115 = load double, double* %y.addr, align 8
-  %116 = call i8* @nish_str_from_f64(double %115)
-  %117 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.95 to i8*), i8* %116)
-  call void @same(i8* bitcast ({ i64, [38 x i8] }* @.str.94 to i8*), i8* %114, i8* %117)
+  call void @nish.Input.press(%struct.Input* %114, double 0x4014000000000000, double %115)
+  %116 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  %117 = load double, double* %y.addr, align 8
+  call void @nish.Input.move(%struct.Input* %116, double 0x4059000000000000, double %117)
+  %118 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  %119 = load double, double* %y.addr, align 8
+  call void @nish.Input.release(%struct.Input* %118, double 0x4059000000000000, double %119)
+  %120 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %121 = call i64 @nish_arena_mark()
+  %122 = call i8* @flush(%struct.nish_array* %120)
+  %123 = call i8* @nish_arena_keep(i64 %121, i8* %122)
+  %124 = load double, double* %y.addr, align 8
+  %125 = call i8* @nish_str_from_f64(double %124)
+  %126 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.96 to i8*), i8* %125)
+  call void @same(i8* bitcast ({ i64, [38 x i8] }* @.str.95 to i8*), i8* %123, i8* %126)
   ret void
 }
 
@@ -2629,7 +2641,7 @@ for.end:
   %55 = load i64, i64* %after.addr, align 8
   %56 = load i64, i64* %before.addr, align 8
   %57 = icmp eq i64 %55, %56
-  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.96 to i8*), i1 %57)
+  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.97 to i8*), i1 %57)
   ret void
 }
 
@@ -2638,7 +2650,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [17 x i8] }* @.str.97 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [17 x i8] }* @.str.98 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_SUITE, i64 0, i32 2

@@ -299,7 +299,7 @@ class UiNode
 | `onKey(h: Handler): UiNode` | Keeps the handler that a key fires while the node, or one in it, has the focus. It is called for a press and for each repeat. With it, the node takes the focus. |
 | `onPointerDown(h: Handler): UiNode` | Keeps the handler that a mouse button going down on the node fires. It reads the button and the place from `Ui.event`. |
 | `onPointerMove(h: Handler): UiNode` | Keeps the handler that the pointer fires as it moves over the node, or anywhere from a press of the left button on the node until that button comes up. |
-| `onPointerUp(h: Handler): UiNode` | Keeps the handler that a mouse button coming up fires. For the left button it is that of the node that took the press, wherever the pointer is by then. |
+| `onPointerUp(h: Handler): UiNode` | Keeps the handler that a mouse button coming up fires. For the left button it is that of the node that took the press, wherever the pointer is by then. A window that loses the focus ends the press without it. |
 | `onWheel(h: Handler): UiNode` | Keeps the handler that the wheel fires over the node. |
 | `opacity(v: f64): UiNode` | Sets the opacity. |
 | `padding(v: i32): UiNode` | Sets the space around the children, on each side. |

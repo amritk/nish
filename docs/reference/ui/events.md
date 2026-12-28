@@ -160,7 +160,7 @@ class UiEvent
 | `button: i32` | The `MOUSE_` button of `nish/term` that went down or came up. For a move it is `MOUSE_LEFT` while a node holds the pointer, and otherwise `MOUSE_NONE`. |
 | `code: i32` | The key's code: the code point for `KEY_CHAR`. |
 | `key: i32` | The key's `KEY_` kind of `nish/term`, or 0 when the event is not a key. |
-| `modifiers: i32` | The `MOD_` bits of `nish/term` that were held. |
+| `modifiers: i32` | The `MOD_` bits of `nish/term` that were held. A native window gives none with a move. A wheel event leaves those of the event before it. |
 | `wheelX: f64` | How far the wheel moved to the right, in the pixels of `UiNode.x`. 0 for other events. |
 | `wheelY: f64` | How far the wheel moved down. |
 | `x: f64` | How far the pointer is from the left edge of the window, in the pixels of `UiNode.x`. A key or wheel event leaves where the last pointer event was. |
