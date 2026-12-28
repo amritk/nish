@@ -1,0 +1,1619 @@
+%struct.Reader = type { i32, %struct.LineTokens* }
+%struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
+%struct.LineTokens = type { i32, i1, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.LineLexer* }
+%struct.LineLexer = type { %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"keyword\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"type\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"name\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"function\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"number\00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"string\00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"template\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"regexp\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"comment\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"unknown\00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c":\00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"a declaration\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"const a: i32 = 1\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"keyword:const name:a : type:i32 = number:1\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a call\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"go(b.to(1))\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"function:go ( name:b . function:to ( number:1 ) )\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a class\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"new Map<string, T>()\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"keyword:new type:Map < type:string , type:T > ( )\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a constant\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"MAX_A + B2\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"name:MAX_A + name:B2\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a cast\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"string(x) as u8\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"function:string ( name:x ) keyword:as type:u8\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a member\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a.new a?.Of a.string\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"name:a . keyword:new name:a ?. name:Of name:a . name:string\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"names\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"$a _b \C3\A9\E6\BC\A2 #c\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"name:$a name:_b name:\C3\A9\E6\BC\A2 name:#c\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"numbers\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"0 1_0 .5 1.5e-3 0xFFn 0b10 0o7 1e 2n\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [106 x i8] } { i64 105, [106 x i8] c"number:0 number:1_0 number:.5 number:1.5e-3 number:0xFFn number:0b10 number:0o7 number:1 name:e number:2n\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"strings\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"'a\5C'b' \22c\22 'd\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"string:'a\5C'b' string:\22c\22 string:'d\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"comments\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a // b /* c\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"name:a comment:// b /* c\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a block comment\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a /* b */ c\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"name:a comment:/* b */ name:c\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"operators\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"a ??= b >>>= c ... => ?? ++ ** <<= !== ~ @\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [58 x i8] } { i64 57, [58 x i8] c"name:a ??= name:b >>>= name:c ... => ?? ++ ** <<= !== ~ @\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"an optional member\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"a?.b\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"name:a ?. name:b\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a condition with a number\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a?.5:1\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"name:a ? number:.5 : number:1\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a \5C b\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"name:a unknown:\5C name:b\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"nothing\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"  \09 \00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a type\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"type A = B\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"keyword:type type:A = type:B\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a name type\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"type = from.of\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"name:type = name:from . name:of\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"from a file\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"export { a } from 'b'\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"keyword:export { name:a } keyword:from string:'b'\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a loop\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"for (const of of from)\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [59 x i8] } { i64 58, [59 x i8] c"keyword:for ( keyword:const name:of keyword:of name:from )\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a regular expression\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a = /[/]\5C/b/gi\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"name:a = regexp:/[/]\5C/b/gi\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"one after a word\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"return /a/\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"keyword:return regexp:/a/\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"one after a not\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"!/a/\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"! regexp:/a/\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a division\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a / b / c\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"name:a / name:b / name:c\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"one after a bracket\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"(a) / b / c\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"( name:a ) / name:b / name:c\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"one after this\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"this / b / c\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"keyword:this / name:b / name:c\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"one after a step\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a++ / b / c\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"name:a ++ / name:b / name:c\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"one after a name that is there\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a! / b / c\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"name:a ! / name:b / name:c\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"one with no end\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"= /a\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"= / name:a\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a line that ends a value\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"name:a\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"is divided by the next\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"/ b / c\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"/ name:b / name:c\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"one that does not\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"=\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"is not\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"regexp:/ b / name:c\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the first line\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"#!/bin/a\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"comment:#!/bin/a\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"only the first\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"unknown:#!/bin/a\00" }, align 8
+@.str.113 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a comment opens\00" }, align 8
+@.str.114 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a /* b\00" }, align 8
+@.str.115 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"name:a comment:/* b\00" }, align 8
+@.str.116 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"and goes on\00" }, align 8
+@.str.117 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"const\00" }, align 8
+@.str.118 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"comment:const\00" }, align 8
+@.str.119 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"over an empty line\00" }, align 8
+@.str.120 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and closes\00" }, align 8
+@.str.121 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"c */ d\00" }, align 8
+@.str.122 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"comment:c */ name:d\00" }, align 8
+@.str.123 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"a string goes on\00" }, align 8
+@.str.124 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"= 'a\5C\00" }, align 8
+@.str.125 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"= string:'a\5C\00" }, align 8
+@.str.126 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"to its quote\00" }, align 8
+@.str.127 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"b' + c\00" }, align 8
+@.str.128 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"string:b' + name:c\00" }, align 8
+@.str.129 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"one with the other quote\00" }, align 8
+@.str.130 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"= \22a\5C\00" }, align 8
+@.str.131 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"= string:\22a\5C\00" }, align 8
+@.str.132 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"too\00" }, align 8
+@.str.133 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"b'\22 + c\00" }, align 8
+@.str.134 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"string:b'\22 + name:c\00" }, align 8
+@.str.135 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"one that is not carried\00" }, align 8
+@.str.136 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"= 'a\00" }, align 8
+@.str.137 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"= string:'a\00" }, align 8
+@.str.138 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"ends with its line\00" }, align 8
+@.str.139 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
+@.str.140 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"name:b\00" }, align 8
+@.str.141 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"one before an empty line\00" }, align 8
+@.str.142 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ends\00" }, align 8
+@.str.143 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"there\00" }, align 8
+@.str.144 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"a template opens\00" }, align 8
+@.str.145 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"= `a $\00" }, align 8
+@.str.146 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"= template:`a $\00" }, align 8
+@.str.147 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"has code\00" }, align 8
+@.str.148 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"b${ {\00" }, align 8
+@.str.149 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"template:b ${ {\00" }, align 8
+@.str.150 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"over a line\00" }, align 8
+@.str.151 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"c: `d${1}` } + 2\00" }, align 8
+@.str.152 = private unnamed_addr constant { i64, [59 x i8] } { i64 58, [59 x i8] c"name:c : template:`d ${ number:1 } template:` } + number:2\00" }, align 8
+@.str.153 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"}e` + f\00" }, align 8
+@.str.154 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"} template:e` + name:f\00" }, align 8
+@.str.155 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"one with an escape\00" }, align 8
+@.str.156 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"`\5C${a}\5C`` b\00" }, align 8
+@.str.157 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"template:`\5C${a}\5C`` name:b\00" }, align 8
+@.str.158 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a brace that closes nothing\00" }, align 8
+@.str.159 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"} a\00" }, align 8
+@.str.160 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"} name:a\00" }, align 8
+@.str.161 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"leaves the state of a name\00" }, align 8
+@.str.162 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"`${ {{{{{{{\00" }, align 8
+@.str.163 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"template:` ${ { { { { { { {\00" }, align 8
+@.str.164 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"seven levels of seven braces are kept\00" }, align 8
+@.str.165 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"}}}}}}} }`\00" }, align 8
+@.str.166 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"} } } } } } } } template:`\00" }, align 8
+@.str.167 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and closed\00" }, align 8
+@.str.168 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"`${\00" }, align 8
+@.str.169 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"an eighth level is read\00" }, align 8
+@.str.170 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"`${ a\00" }, align 8
+@.str.171 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"template:` ${ name:a\00" }, align 8
+@.str.172 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"on its line\00" }, align 8
+@.str.173 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"}` b\00" }, align 8
+@.str.174 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"unknown:}` b\00" }, align 8
+@.str.175 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and what follows is plain\00" }, align 8
+@.str.176 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"const /* \00" }, align 8
+@.str.177 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"unknown:const /* \00" }, align 8
+@.str.178 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"one that its line closes\00" }, align 8
+@.str.179 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"`${ a }`\00" }, align 8
+@.str.180 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"template:` ${ name:a } template:`\00" }, align 8
+@.str.181 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"loses nothing\00" }, align 8
+@.str.182 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"}`\00" }, align 8
+@.str.183 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"} template:`\00" }, align 8
+@.str.184 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"`${ {{{{{{{{\00" }, align 8
+@.str.185 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"an eighth brace is too many\00" }, align 8
+@.str.186 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"unknown:a\00" }, align 8
+@.str.187 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"{{{{{{{{{{\00" }, align 8
+@.str.188 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"outside of a template it is not\00" }, align 8
+@.str.189 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"sixty-four levels on a line\00" }, align 8
+@.str.190 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"read\00" }, align 8
+@.str.191 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"one more is plain\00" }, align 8
+@.str.192 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
+@.str.193 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a line with no tokens has none at a place\00" }, align 8
+@.str.194 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a line as long as is kept\00" }, align 8
+@.str.195 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a longer one is cut\00" }, align 8
+@.str.196 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"ab  c(\00" }, align 8
+@.str.197 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"the next is not\00" }, align 8
+@.str.198 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"the token at a place\00" }, align 8
+@.str.199 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"at the end of one\00" }, align 8
+@.str.200 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"between two\00" }, align 8
+@.str.201 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"where one starts at the end of another\00" }, align 8
+@.str.202 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"at the end\00" }, align 8
+@.str.203 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"past it\00" }, align 8
+@.str.204 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"before the line\00" }, align 8
+@.str.205 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"a token the line does not have\00" }, align 8
+@.str.206 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"has no kind\00" }, align 8
+@.str.207 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a part of the bytes\00" }, align 8
+@.str.208 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"is of its own kind\00" }, align 8
+@.str.209 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a line out of the bytes is what they have\00" }, align 8
+@.str.210 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ui editor tokens\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare void @nish.Suite.constructor(%struct.Suite* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #2
+declare noundef zeroext i1 @nish.Suite.pass(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef zeroext i1 @nish.Suite.fail(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare void @nish.Suite.skip(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef zeroext i1 @nish.Suite.ok(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i1 noundef zeroext) #0
+declare noundef zeroext i1 @nish.Suite.eqBool(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i1 noundef zeroext, i1 noundef zeroext) #0
+declare noundef zeroext i1 @nish.Suite.eqI32(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.Suite.eqI64(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i64 noundef, i64 noundef) #0
+declare noundef zeroext i1 @nish.Suite.eqF64(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, double noundef, double noundef) #0
+declare noundef zeroext i1 @nish.Suite.nearF64(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, double noundef, double noundef, double noundef) #0
+declare noundef zeroext i1 @nish.Suite.eqStr(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
+declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
+declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.LineTokens.constructor(%struct.LineTokens* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #2
+declare noundef i32 @nish.LineTokens.startOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
+declare noundef i32 @nish.LineTokens.endOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
+declare noundef i32 @nish.LineTokens.kindOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
+declare noundef i32 @nish.LineTokens.indexAt(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #4
+declare noundef i32 @nish.LineTokens.read(%struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.lexLine(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
+declare void @nish.LineLexer.constructor(%struct.LineLexer* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #2
+declare void @nish.LineLexer.begin(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.LineLexer.state(%struct.LineLexer* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #3
+declare noundef zeroext i1 @nish.LineLexer.next(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
+declare noundef zeroext i1 @nish.LineLexer.token(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
+declare noundef zeroext i1 @nish.LineLexer.comment(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.text(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.template(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.enter(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, i32 noundef) #2
+declare noundef zeroext i1 @nish.LineLexer.code(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.operator(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.name(%struct.LineLexer* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.LineLexer.hasSmall(%struct.LineLexer* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #3
+declare noundef zeroext i1 @nish.LineLexer.isKeyword(%struct.LineLexer* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #4
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
+declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #2
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #6
+declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
+declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #7
+declare extern_weak void @nish_panic_overflow(i32 noundef) #7
+declare i64 @llvm.smax.i64(i64, i64) #1
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #1
+declare { i32, i1 } @llvm.ssub.with.overflow.i32(i32, i32) #1
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #8 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @utf8Bytes(i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
+entry:
+  %bytes.addr = alloca %struct.nish_array*, align 8
+  %i.addr = alloca i32, align 4
+  %0 = bitcast i8* %text to i64*
+  %1 = load i64, i64* %0, align 8
+  %2 = trunc i64 %1 to i32
+  %3 = sext i32 %2 to i64
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 %3, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 %3, i64* %7, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %8 = call i8* @nish_alloc_struct(i64 %3)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %8, i8 0, i64 %3, i1 false), !alias.scope !4, !noalias !3
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* %8, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %5, %struct.nish_array** %bytes.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  %10 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %10, i64 0, i32 0
+  %12 = load i64, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %10, i64 0, i32 2
+  %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  br label %for.cond
+
+for.cond:
+  %15 = load i32, i32* %i.addr, align 4
+  %16 = bitcast i8* %text to i64*
+  %17 = load i64, i64* %16, align 8
+  %18 = trunc i64 %17 to i32
+  %19 = icmp slt i32 %15, %18
+  br i1 %19, label %land.rhs, label %land.end
+
+land.rhs:
+  %20 = load i32, i32* %i.addr, align 4
+  %21 = trunc i64 %12 to i32
+  %22 = icmp slt i32 %20, %21
+  br label %land.end
+
+land.end:
+  %23 = phi i1 [ false, %for.cond ], [ %22, %land.rhs ]
+  br i1 %23, label %for.body, label %for.end
+
+for.body:
+  %24 = load i32, i32* %i.addr, align 4
+  %25 = sext i32 %24 to i64
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = sext i32 %26 to i64
+  %28 = getelementptr inbounds i8, i8* %text, i64 8
+  %29 = getelementptr inbounds i8, i8* %28, i64 %27
+  %30 = load i8, i8* %29, align 1
+  %31 = zext i8 %30 to i32
+  %32 = trunc i32 %31 to i8
+  %33 = bitcast i8* %14 to i8*
+  %34 = getelementptr inbounds i8, i8* %33, i64 %25
+  store i8 %32, i8* %34, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  br label %for.inc
+
+for.inc:
+  %35 = load i32, i32* %i.addr, align 4
+  %36 = add nsw i32 %35, 1
+  store i32 %36, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %37 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  ret %struct.nish_array* %37
+}
+
+define internal noundef nonnull align 8 i8* @markOf(i32 noundef %kind) #1 {
+entry:
+  switch i32 %kind, label %sw.default [
+    i32 1, label %sw.case
+    i32 2, label %sw.case.1
+    i32 3, label %sw.case.2
+    i32 4, label %sw.case.3
+    i32 5, label %sw.case.4
+    i32 6, label %sw.case.5
+    i32 7, label %sw.case.6
+    i32 8, label %sw.case.7
+    i32 9, label %sw.case.8
+    i32 10, label %sw.case.9
+  ]
+
+sw.case:
+  ret i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*)
+
+sw.case.1:
+  ret i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*)
+
+sw.case.2:
+  ret i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*)
+
+sw.case.3:
+  ret i8* bitcast ({ i64, [9 x i8] }* @.str.3 to i8*)
+
+sw.case.4:
+  ret i8* bitcast ({ i64, [7 x i8] }* @.str.4 to i8*)
+
+sw.case.5:
+  ret i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*)
+
+sw.case.6:
+  ret i8* bitcast ({ i64, [9 x i8] }* @.str.6 to i8*)
+
+sw.case.7:
+  ret i8* bitcast ({ i64, [7 x i8] }* @.str.7 to i8*)
+
+sw.case.8:
+  ret i8* bitcast ({ i64, [8 x i8] }* @.str.8 to i8*)
+
+sw.case.9:
+  ret i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*)
+
+sw.default:
+  ret i8* bitcast ({ i64, [8 x i8] }* @.str.10 to i8*)
+}
+
+define internal noundef nonnull align 8 i8* @Reader.line(%struct.Reader* noundef nonnull align 8 dereferenceable(16) nocapture %this, i8* noundef nonnull noalias readonly align 8 %text) #0 {
+entry:
+  %tokens.addr = alloca %struct.LineTokens*, align 8
+  %bytes.addr = alloca %struct.nish_array*, align 8
+  %length.addr = alloca i32, align 4
+  %shown.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %i.addr = alloca i32, align 4
+  %word.addr = alloca i8*, align 8
+  %mark.addr = alloca i8*, align 8
+  %join.total = alloca i64, align 8
+  %join.at = alloca i64, align 8
+  %join.p = alloca i8*, align 8
+  %0 = getelementptr inbounds %struct.Reader, %struct.Reader* %this, i32 0, i32 1
+  %1 = load %struct.LineTokens*, %struct.LineTokens** %0, align 8, !tbaa !18
+  store %struct.LineTokens* %1, %struct.LineTokens** %tokens.addr, align 8
+  %2 = call %struct.nish_array* @utf8Bytes(i8* %text)
+  store %struct.nish_array* %2, %struct.nish_array** %bytes.addr, align 8
+  %3 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
+  %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %6 = trunc i64 %5 to i32
+  store i32 %6, i32* %length.addr, align 4
+  %7 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %8 = load i32, i32* %length.addr, align 4
+  %9 = getelementptr inbounds %struct.Reader, %struct.Reader* %this, i32 0, i32 0
+  %10 = load i32, i32* %9, align 4, !tbaa !19
+  %11 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %12 = call i32 @nish.lexLine(%struct.nish_array* %7, i32 0, i32 %8, i32 %10, %struct.LineTokens* %11)
+  %13 = getelementptr inbounds %struct.Reader, %struct.Reader* %this, i32 0, i32 0
+  store i32 %12, i32* %13, align 4, !tbaa !19
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 0, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 0, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* null, i8** %16, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %shown.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %19 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %18, i32 0, i32 0
+  %20 = load i32, i32* %19, align 4, !tbaa !22
+  %21 = icmp slt i32 %17, %20
+  br i1 %21, label %for.body, label %for.end
+
+for.body:
+  %22 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %23 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %24 = load i32, i32* %i.addr, align 4
+  %25 = call i32 @nish.LineTokens.startOf(%struct.LineTokens* %23, i32 %24)
+  %26 = sext i32 %25 to i64
+  %27 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %28 = load i32, i32* %i.addr, align 4
+  %29 = call i32 @nish.LineTokens.endOf(%struct.LineTokens* %27, i32 %28)
+  %30 = sext i32 %29 to i64
+  %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
+  %32 = load i64, i64* %31, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %33 = icmp ule i64 %26, %30
+  %34 = icmp ule i64 %30, %32
+  %35 = and i1 %33, %34
+  br i1 %35, label %bytes.ok, label %bytes.fail
+
+bytes.fail:
+  call void @nish_panic_slice(i64 %26, i64 %30, i64 %32)
+  unreachable
+
+bytes.ok:
+  %36 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 2
+  %37 = load i8*, i8** %36, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %38 = getelementptr inbounds i8, i8* %37, i64 %26
+  %39 = sub i64 %30, %26
+  %40 = call i8* @nish_str_new(i8* %38, i64 %39)
+  store i8* %40, i8** %word.addr, align 8
+  %41 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %42 = load i32, i32* %i.addr, align 4
+  %43 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %41, i32 %42)
+  %44 = call i8* @markOf(i32 %43)
+  store i8* %44, i8** %mark.addr, align 8
+  %45 = load %struct.nish_array*, %struct.nish_array** %shown.addr, align 8
+  %46 = load i8*, i8** %mark.addr, align 8
+  %47 = load i8*, i8** %mark.addr, align 8
+  %48 = call zeroext i1 @nish_str_eq(i8* %47, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  br i1 %48, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %49 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.9 to i8*), %cond.true ], [ bitcast ({ i64, [2 x i8] }* @.str.11 to i8*), %cond.false ]
+  %50 = call i8* @nish_str_concat(i8* %46, i8* %49)
+  %51 = load i8*, i8** %word.addr, align 8
+  %52 = call i8* @nish_str_concat(i8* %50, i8* %51)
+  %53 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %45, i64 0, i32 0
+  %54 = load i64, i64* %53, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %55 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %45, i64 0, i32 1
+  %56 = load i64, i64* %55, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %57 = icmp eq i64 %54, %56
+  br i1 %57, label %push.grow, label %push.store
+
+push.grow:
+  call void @nish_array_grow(%struct.nish_array* %45, i64 8)
+  br label %push.store
+
+push.store:
+  %58 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %45, i64 0, i32 2
+  %59 = load i8*, i8** %58, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %60 = bitcast i8* %59 to i8**
+  %61 = getelementptr inbounds i8*, i8** %60, i64 %54
+  store i8* %52, i8** %61, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %62 = add i64 %54, 1
+  store i64 %62, i64* %53, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %63 = trunc i64 %62 to i32
+  br label %for.inc
+
+for.inc:
+  %64 = load i32, i32* %i.addr, align 4
+  %65 = add nsw i32 %64, 1
+  store i32 %65, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %66 = load %struct.nish_array*, %struct.nish_array** %shown.addr, align 8
+  %67 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %66, i64 0, i32 0
+  %68 = load i64, i64* %67, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %69 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*) to i64*
+  %70 = load i64, i64* %69, align 8
+  %71 = sub i64 %68, 1
+  %72 = mul i64 %70, %71
+  %73 = icmp eq i64 %68, 0
+  %74 = select i1 %73, i64 0, i64 %72
+  store i64 %74, i64* %join.total, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.sum
+
+join.sum:
+  %75 = load i64, i64* %join.at, align 8
+  %76 = icmp ult i64 %75, %68
+  br i1 %76, label %join.sum.body, label %join.copy
+
+join.sum.body:
+  %77 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %66, i64 0, i32 2
+  %78 = load i8*, i8** %77, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %79 = bitcast i8* %78 to i8**
+  %80 = getelementptr inbounds i8*, i8** %79, i64 %75
+  %81 = load i8*, i8** %80, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %82 = load i64, i64* %join.total, align 8
+  %83 = bitcast i8* %81 to i64*
+  %84 = load i64, i64* %83, align 8
+  %85 = add i64 %82, %84
+  store i64 %85, i64* %join.total, align 8
+  %86 = add i64 %75, 1
+  store i64 %86, i64* %join.at, align 8
+  br label %join.sum
+
+join.copy:
+  %87 = load i64, i64* %join.total, align 8
+  %88 = icmp ugt i64 %87, 2147483647
+  %89 = add i64 %87, 9
+  %90 = select i1 %88, i64 4611686018427387904, i64 %89
+  %91 = call i8* @nish_alloc_struct(i64 %90)
+  %92 = bitcast i8* %91 to i64*
+  store i64 %87, i64* %92, align 8
+  %93 = getelementptr inbounds i8, i8* %91, i64 8
+  store i8* %93, i8** %join.p, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.copy.body:
+  %94 = load i64, i64* %join.at, align 8
+  %95 = icmp ult i64 %94, %68
+  br i1 %95, label %join.part, label %join.end
+
+join.part:
+  %96 = load i8*, i8** %join.p, align 8
+  %97 = icmp eq i64 %94, 0
+  %98 = select i1 %97, i64 0, i64 %70
+  %99 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %96, i8* %99, i64 %98, i1 false)
+  %100 = getelementptr inbounds i8, i8* %96, i64 %98
+  %101 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %66, i64 0, i32 2
+  %102 = load i8*, i8** %101, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %103 = bitcast i8* %102 to i8**
+  %104 = getelementptr inbounds i8*, i8** %103, i64 %94
+  %105 = load i8*, i8** %104, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %106 = bitcast i8* %105 to i64*
+  %107 = load i64, i64* %106, align 8
+  %108 = getelementptr inbounds i8, i8* %105, i64 8
+  %109 = icmp eq i64 %107, 1
+  br i1 %109, label %join.byte, label %join.bulk
+
+join.byte:
+  %110 = load i8, i8* %108, align 1
+  store i8 %110, i8* %100, align 1
+  br label %join.next
+
+join.bulk:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %100, i8* %108, i64 %107, i1 false)
+  br label %join.next
+
+join.next:
+  %111 = getelementptr inbounds i8, i8* %100, i64 %107
+  store i8* %111, i8** %join.p, align 8
+  %112 = add i64 %94, 1
+  store i64 %112, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.end:
+  %113 = load i8*, i8** %join.p, align 8
+  store i8 0, i8* %113, align 1
+  ret i8* %91
+}
+
+define internal void @Reader.constructor(%struct.Reader* noundef nonnull noalias align 8 dereferenceable(16) nocapture %this) #2 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 40)
+  %1 = bitcast i8* %0 to %struct.LineTokens*
+  call void @nish.LineTokens.constructor(%struct.LineTokens* %1)
+  %2 = getelementptr inbounds %struct.Reader, %struct.Reader* %this, i32 0, i32 1
+  store %struct.LineTokens* %1, %struct.LineTokens** %2, align 8, !tbaa !18
+  %3 = getelementptr inbounds %struct.Reader, %struct.Reader* %this, i32 0, i32 0
+  store i32 6, i32* %3, align 4, !tbaa !19
+  ret void
+}
+
+define internal noundef nonnull align 8 i8* @alone(i8* noundef nonnull noalias readonly align 8 %text) #0 {
+entry:
+  %reader.addr = alloca %struct.Reader*, align 8
+  %Reader.obj = alloca %struct.Reader, align 8
+  call void @Reader.constructor(%struct.Reader* %Reader.obj)
+  store %struct.Reader* %Reader.obj, %struct.Reader** %reader.addr, align 8
+  %0 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %1 = getelementptr inbounds %struct.Reader, %struct.Reader* %0, i32 0, i32 0
+  store i32 0, i32* %1, align 4, !tbaa !19
+  %2 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %3 = call i64 @nish_arena_mark()
+  %4 = call i8* @Reader.line(%struct.Reader* %2, i8* %text)
+  %5 = call i8* @nish_arena_keep(i64 %3, i8* %4)
+  ret i8* %5
+}
+
+define internal void @checkKinds(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %0 = call i8* @alone(i8* bitcast ({ i64, [17 x i8] }* @.str.14 to i8*))
+  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.13 to i8*), i8* %0, i8* bitcast ({ i64, [43 x i8] }* @.str.15 to i8*))
+  %2 = call i8* @alone(i8* bitcast ({ i64, [12 x i8] }* @.str.17 to i8*))
+  %3 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.16 to i8*), i8* %2, i8* bitcast ({ i64, [50 x i8] }* @.str.18 to i8*))
+  %4 = call i8* @alone(i8* bitcast ({ i64, [21 x i8] }* @.str.20 to i8*))
+  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.19 to i8*), i8* %4, i8* bitcast ({ i64, [50 x i8] }* @.str.21 to i8*))
+  %6 = call i8* @alone(i8* bitcast ({ i64, [11 x i8] }* @.str.23 to i8*))
+  %7 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.22 to i8*), i8* %6, i8* bitcast ({ i64, [21 x i8] }* @.str.24 to i8*))
+  %8 = call i8* @alone(i8* bitcast ({ i64, [16 x i8] }* @.str.26 to i8*))
+  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.25 to i8*), i8* %8, i8* bitcast ({ i64, [46 x i8] }* @.str.27 to i8*))
+  %10 = call i8* @alone(i8* bitcast ({ i64, [21 x i8] }* @.str.29 to i8*))
+  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.28 to i8*), i8* %10, i8* bitcast ({ i64, [60 x i8] }* @.str.30 to i8*))
+  %12 = call i8* @alone(i8* bitcast ({ i64, [15 x i8] }* @.str.32 to i8*))
+  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.31 to i8*), i8* %12, i8* bitcast ({ i64, [35 x i8] }* @.str.33 to i8*))
+  %14 = call i8* @alone(i8* bitcast ({ i64, [37 x i8] }* @.str.35 to i8*))
+  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.34 to i8*), i8* %14, i8* bitcast ({ i64, [106 x i8] }* @.str.36 to i8*))
+  %16 = call i8* @alone(i8* bitcast ({ i64, [14 x i8] }* @.str.38 to i8*))
+  %17 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*), i8* %16, i8* bitcast ({ i64, [35 x i8] }* @.str.39 to i8*))
+  %18 = call i8* @alone(i8* bitcast ({ i64, [12 x i8] }* @.str.41 to i8*))
+  %19 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.40 to i8*), i8* %18, i8* bitcast ({ i64, [25 x i8] }* @.str.42 to i8*))
+  %20 = call i8* @alone(i8* bitcast ({ i64, [12 x i8] }* @.str.44 to i8*))
+  %21 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.43 to i8*), i8* %20, i8* bitcast ({ i64, [30 x i8] }* @.str.45 to i8*))
+  %22 = call i8* @alone(i8* bitcast ({ i64, [43 x i8] }* @.str.47 to i8*))
+  %23 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.46 to i8*), i8* %22, i8* bitcast ({ i64, [58 x i8] }* @.str.48 to i8*))
+  %24 = call i8* @alone(i8* bitcast ({ i64, [5 x i8] }* @.str.50 to i8*))
+  %25 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.49 to i8*), i8* %24, i8* bitcast ({ i64, [17 x i8] }* @.str.51 to i8*))
+  %26 = call i8* @alone(i8* bitcast ({ i64, [7 x i8] }* @.str.53 to i8*))
+  %27 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.52 to i8*), i8* %26, i8* bitcast ({ i64, [30 x i8] }* @.str.54 to i8*))
+  %28 = call i8* @alone(i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*))
+  %29 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.10 to i8*), i8* %28, i8* bitcast ({ i64, [24 x i8] }* @.str.56 to i8*))
+  %30 = call i8* @alone(i8* bitcast ({ i64, [5 x i8] }* @.str.58 to i8*))
+  %31 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.57 to i8*), i8* %30, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  ret void
+}
+
+define internal void @checkWords(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %0 = call i8* @alone(i8* bitcast ({ i64, [11 x i8] }* @.str.60 to i8*))
+  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.59 to i8*), i8* %0, i8* bitcast ({ i64, [29 x i8] }* @.str.61 to i8*))
+  %2 = call i8* @alone(i8* bitcast ({ i64, [15 x i8] }* @.str.63 to i8*))
+  %3 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.62 to i8*), i8* %2, i8* bitcast ({ i64, [32 x i8] }* @.str.64 to i8*))
+  %4 = call i8* @alone(i8* bitcast ({ i64, [22 x i8] }* @.str.66 to i8*))
+  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.65 to i8*), i8* %4, i8* bitcast ({ i64, [50 x i8] }* @.str.67 to i8*))
+  %6 = call i8* @alone(i8* bitcast ({ i64, [23 x i8] }* @.str.69 to i8*))
+  %7 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.68 to i8*), i8* %6, i8* bitcast ({ i64, [59 x i8] }* @.str.70 to i8*))
+  ret void
+}
+
+define internal void @checkRegExps(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %reader.addr = alloca %struct.Reader*, align 8
+  %Reader.obj = alloca %struct.Reader, align 8
+  %0 = call i8* @alone(i8* bitcast ({ i64, [15 x i8] }* @.str.72 to i8*))
+  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.71 to i8*), i8* %0, i8* bitcast ({ i64, [27 x i8] }* @.str.73 to i8*))
+  %2 = call i8* @alone(i8* bitcast ({ i64, [11 x i8] }* @.str.75 to i8*))
+  %3 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.74 to i8*), i8* %2, i8* bitcast ({ i64, [26 x i8] }* @.str.76 to i8*))
+  %4 = call i8* @alone(i8* bitcast ({ i64, [5 x i8] }* @.str.78 to i8*))
+  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.77 to i8*), i8* %4, i8* bitcast ({ i64, [13 x i8] }* @.str.79 to i8*))
+  %6 = call i8* @alone(i8* bitcast ({ i64, [10 x i8] }* @.str.81 to i8*))
+  %7 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.80 to i8*), i8* %6, i8* bitcast ({ i64, [25 x i8] }* @.str.82 to i8*))
+  %8 = call i8* @alone(i8* bitcast ({ i64, [12 x i8] }* @.str.84 to i8*))
+  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.83 to i8*), i8* %8, i8* bitcast ({ i64, [29 x i8] }* @.str.85 to i8*))
+  %10 = call i8* @alone(i8* bitcast ({ i64, [13 x i8] }* @.str.87 to i8*))
+  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.86 to i8*), i8* %10, i8* bitcast ({ i64, [31 x i8] }* @.str.88 to i8*))
+  %12 = call i8* @alone(i8* bitcast ({ i64, [12 x i8] }* @.str.90 to i8*))
+  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.89 to i8*), i8* %12, i8* bitcast ({ i64, [28 x i8] }* @.str.91 to i8*))
+  %14 = call i8* @alone(i8* bitcast ({ i64, [11 x i8] }* @.str.93 to i8*))
+  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.92 to i8*), i8* %14, i8* bitcast ({ i64, [27 x i8] }* @.str.94 to i8*))
+  %16 = call i8* @alone(i8* bitcast ({ i64, [5 x i8] }* @.str.96 to i8*))
+  %17 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.95 to i8*), i8* %16, i8* bitcast ({ i64, [11 x i8] }* @.str.97 to i8*))
+  call void @Reader.constructor(%struct.Reader* %Reader.obj)
+  store %struct.Reader* %Reader.obj, %struct.Reader** %reader.addr, align 8
+  %18 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %19 = call i64 @nish_arena_mark()
+  %20 = call i8* @Reader.line(%struct.Reader* %18, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %21 = call i8* @nish_arena_keep(i64 %19, i8* %20)
+  %22 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.98 to i8*), i8* %21, i8* bitcast ({ i64, [7 x i8] }* @.str.100 to i8*))
+  %23 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %24 = call i64 @nish_arena_mark()
+  %25 = call i8* @Reader.line(%struct.Reader* %23, i8* bitcast ({ i64, [8 x i8] }* @.str.102 to i8*))
+  %26 = call i8* @nish_arena_keep(i64 %24, i8* %25)
+  %27 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.101 to i8*), i8* %26, i8* bitcast ({ i64, [18 x i8] }* @.str.103 to i8*))
+  %28 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %29 = call i64 @nish_arena_mark()
+  %30 = call i8* @Reader.line(%struct.Reader* %28, i8* bitcast ({ i64, [2 x i8] }* @.str.105 to i8*))
+  %31 = call i8* @nish_arena_keep(i64 %29, i8* %30)
+  %32 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.104 to i8*), i8* %31, i8* bitcast ({ i64, [2 x i8] }* @.str.105 to i8*))
+  %33 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %34 = call i64 @nish_arena_mark()
+  %35 = call i8* @Reader.line(%struct.Reader* %33, i8* bitcast ({ i64, [8 x i8] }* @.str.102 to i8*))
+  %36 = call i8* @nish_arena_keep(i64 %34, i8* %35)
+  %37 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.106 to i8*), i8* %36, i8* bitcast ({ i64, [20 x i8] }* @.str.107 to i8*))
+  ret void
+}
+
+define internal void @checkStates(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %reader.addr = alloca %struct.Reader*, align 8
+  %Reader.obj = alloca %struct.Reader, align 8
+  call void @Reader.constructor(%struct.Reader* %Reader.obj)
+  store %struct.Reader* %Reader.obj, %struct.Reader** %reader.addr, align 8
+  %0 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %1 = call i64 @nish_arena_mark()
+  %2 = call i8* @Reader.line(%struct.Reader* %0, i8* bitcast ({ i64, [9 x i8] }* @.str.109 to i8*))
+  %3 = call i8* @nish_arena_keep(i64 %1, i8* %2)
+  %4 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.108 to i8*), i8* %3, i8* bitcast ({ i64, [17 x i8] }* @.str.110 to i8*))
+  %5 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %6 = call i64 @nish_arena_mark()
+  %7 = call i8* @Reader.line(%struct.Reader* %5, i8* bitcast ({ i64, [9 x i8] }* @.str.109 to i8*))
+  %8 = call i8* @nish_arena_keep(i64 %6, i8* %7)
+  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.111 to i8*), i8* %8, i8* bitcast ({ i64, [17 x i8] }* @.str.112 to i8*))
+  %10 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %11 = call i64 @nish_arena_mark()
+  %12 = call i8* @Reader.line(%struct.Reader* %10, i8* bitcast ({ i64, [7 x i8] }* @.str.114 to i8*))
+  %13 = call i8* @nish_arena_keep(i64 %11, i8* %12)
+  %14 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.113 to i8*), i8* %13, i8* bitcast ({ i64, [20 x i8] }* @.str.115 to i8*))
+  %15 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %16 = call i64 @nish_arena_mark()
+  %17 = call i8* @Reader.line(%struct.Reader* %15, i8* bitcast ({ i64, [6 x i8] }* @.str.117 to i8*))
+  %18 = call i8* @nish_arena_keep(i64 %16, i8* %17)
+  %19 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.116 to i8*), i8* %18, i8* bitcast ({ i64, [14 x i8] }* @.str.118 to i8*))
+  %20 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %21 = call i64 @nish_arena_mark()
+  %22 = call i8* @Reader.line(%struct.Reader* %20, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  %23 = call i8* @nish_arena_keep(i64 %21, i8* %22)
+  %24 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.119 to i8*), i8* %23, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  %25 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %26 = call i64 @nish_arena_mark()
+  %27 = call i8* @Reader.line(%struct.Reader* %25, i8* bitcast ({ i64, [7 x i8] }* @.str.121 to i8*))
+  %28 = call i8* @nish_arena_keep(i64 %26, i8* %27)
+  %29 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.120 to i8*), i8* %28, i8* bitcast ({ i64, [20 x i8] }* @.str.122 to i8*))
+  %30 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %31 = call i64 @nish_arena_mark()
+  %32 = call i8* @Reader.line(%struct.Reader* %30, i8* bitcast ({ i64, [6 x i8] }* @.str.124 to i8*))
+  %33 = call i8* @nish_arena_keep(i64 %31, i8* %32)
+  %34 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.123 to i8*), i8* %33, i8* bitcast ({ i64, [13 x i8] }* @.str.125 to i8*))
+  %35 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %36 = call i64 @nish_arena_mark()
+  %37 = call i8* @Reader.line(%struct.Reader* %35, i8* bitcast ({ i64, [7 x i8] }* @.str.127 to i8*))
+  %38 = call i8* @nish_arena_keep(i64 %36, i8* %37)
+  %39 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.126 to i8*), i8* %38, i8* bitcast ({ i64, [19 x i8] }* @.str.128 to i8*))
+  %40 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %41 = call i64 @nish_arena_mark()
+  %42 = call i8* @Reader.line(%struct.Reader* %40, i8* bitcast ({ i64, [6 x i8] }* @.str.130 to i8*))
+  %43 = call i8* @nish_arena_keep(i64 %41, i8* %42)
+  %44 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.129 to i8*), i8* %43, i8* bitcast ({ i64, [13 x i8] }* @.str.131 to i8*))
+  %45 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %46 = call i64 @nish_arena_mark()
+  %47 = call i8* @Reader.line(%struct.Reader* %45, i8* bitcast ({ i64, [8 x i8] }* @.str.133 to i8*))
+  %48 = call i8* @nish_arena_keep(i64 %46, i8* %47)
+  %49 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [4 x i8] }* @.str.132 to i8*), i8* %48, i8* bitcast ({ i64, [20 x i8] }* @.str.134 to i8*))
+  %50 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %51 = call i64 @nish_arena_mark()
+  %52 = call i8* @Reader.line(%struct.Reader* %50, i8* bitcast ({ i64, [5 x i8] }* @.str.136 to i8*))
+  %53 = call i8* @nish_arena_keep(i64 %51, i8* %52)
+  %54 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.135 to i8*), i8* %53, i8* bitcast ({ i64, [12 x i8] }* @.str.137 to i8*))
+  %55 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %56 = call i64 @nish_arena_mark()
+  %57 = call i8* @Reader.line(%struct.Reader* %55, i8* bitcast ({ i64, [2 x i8] }* @.str.139 to i8*))
+  %58 = call i8* @nish_arena_keep(i64 %56, i8* %57)
+  %59 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.138 to i8*), i8* %58, i8* bitcast ({ i64, [7 x i8] }* @.str.140 to i8*))
+  %60 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %61 = call i64 @nish_arena_mark()
+  %62 = call i8* @Reader.line(%struct.Reader* %60, i8* bitcast ({ i64, [6 x i8] }* @.str.124 to i8*))
+  %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
+  %64 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.141 to i8*), i8* %63, i8* bitcast ({ i64, [13 x i8] }* @.str.125 to i8*))
+  %65 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %66 = call i64 @nish_arena_mark()
+  %67 = call i8* @Reader.line(%struct.Reader* %65, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  %68 = call i8* @nish_arena_keep(i64 %66, i8* %67)
+  %69 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [5 x i8] }* @.str.142 to i8*), i8* %68, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*))
+  %70 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %71 = call i64 @nish_arena_mark()
+  %72 = call i8* @Reader.line(%struct.Reader* %70, i8* bitcast ({ i64, [2 x i8] }* @.str.139 to i8*))
+  %73 = call i8* @nish_arena_keep(i64 %71, i8* %72)
+  %74 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.143 to i8*), i8* %73, i8* bitcast ({ i64, [7 x i8] }* @.str.140 to i8*))
+  %75 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %76 = call i64 @nish_arena_mark()
+  %77 = call i8* @Reader.line(%struct.Reader* %75, i8* bitcast ({ i64, [7 x i8] }* @.str.145 to i8*))
+  %78 = call i8* @nish_arena_keep(i64 %76, i8* %77)
+  %79 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.144 to i8*), i8* %78, i8* bitcast ({ i64, [16 x i8] }* @.str.146 to i8*))
+  %80 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %81 = call i64 @nish_arena_mark()
+  %82 = call i8* @Reader.line(%struct.Reader* %80, i8* bitcast ({ i64, [6 x i8] }* @.str.148 to i8*))
+  %83 = call i8* @nish_arena_keep(i64 %81, i8* %82)
+  %84 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.147 to i8*), i8* %83, i8* bitcast ({ i64, [16 x i8] }* @.str.149 to i8*))
+  %85 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %86 = call i64 @nish_arena_mark()
+  %87 = call i8* @Reader.line(%struct.Reader* %85, i8* bitcast ({ i64, [17 x i8] }* @.str.151 to i8*))
+  %88 = call i8* @nish_arena_keep(i64 %86, i8* %87)
+  %89 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.150 to i8*), i8* %88, i8* bitcast ({ i64, [59 x i8] }* @.str.152 to i8*))
+  %90 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %91 = call i64 @nish_arena_mark()
+  %92 = call i8* @Reader.line(%struct.Reader* %90, i8* bitcast ({ i64, [8 x i8] }* @.str.153 to i8*))
+  %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
+  %94 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.120 to i8*), i8* %93, i8* bitcast ({ i64, [23 x i8] }* @.str.154 to i8*))
+  %95 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %96 = call i64 @nish_arena_mark()
+  %97 = call i8* @Reader.line(%struct.Reader* %95, i8* bitcast ({ i64, [12 x i8] }* @.str.156 to i8*))
+  %98 = call i8* @nish_arena_keep(i64 %96, i8* %97)
+  %99 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.155 to i8*), i8* %98, i8* bitcast ({ i64, [26 x i8] }* @.str.157 to i8*))
+  %100 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %101 = call i64 @nish_arena_mark()
+  %102 = call i8* @Reader.line(%struct.Reader* %100, i8* bitcast ({ i64, [4 x i8] }* @.str.159 to i8*))
+  %103 = call i8* @nish_arena_keep(i64 %101, i8* %102)
+  %104 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.158 to i8*), i8* %103, i8* bitcast ({ i64, [9 x i8] }* @.str.160 to i8*))
+  %105 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %106 = getelementptr inbounds %struct.Reader, %struct.Reader* %105, i32 0, i32 0
+  %107 = load i32, i32* %106, align 4, !tbaa !19
+  %108 = icmp eq i32 %107, 64
+  %109 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.161 to i8*), i1 %108)
+  ret void
+}
+
+define internal void @checkDepth(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %reader.addr = alloca %struct.Reader*, align 8
+  %Reader.obj = alloca %struct.Reader, align 8
+  %isKept.addr = alloca i1, align 1
+  %i.addr = alloca i32, align 4
+  %i.addr.1 = alloca i32, align 4
+  %levels.addr = alloca %struct.Reader*, align 8
+  %Reader.obj.1 = alloca %struct.Reader, align 8
+  %i.addr.2 = alloca i32, align 4
+  %closed.addr = alloca %struct.Reader*, align 8
+  %Reader.obj.2 = alloca %struct.Reader, align 8
+  %i.addr.3 = alloca i32, align 4
+  %braces.addr = alloca %struct.Reader*, align 8
+  %Reader.obj.3 = alloca %struct.Reader, align 8
+  %plain.addr = alloca %struct.Reader*, align 8
+  %Reader.obj.4 = alloca %struct.Reader, align 8
+  call void @Reader.constructor(%struct.Reader* %Reader.obj)
+  store %struct.Reader* %Reader.obj, %struct.Reader** %reader.addr, align 8
+  store i1 true, i1* %isKept.addr, align 1
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %0 = load i32, i32* %i.addr, align 4
+  %1 = icmp slt i32 %0, 7
+  br i1 %1, label %for.body, label %for.end
+
+for.body:
+  %2 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %3 = load i8*, i8** %2, align 8
+  %4 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %5 = load i64, i64* %4, align 8
+  %6 = load i1, i1* %isKept.addr, align 1
+  br i1 %6, label %land.rhs, label %land.end
+
+land.rhs:
+  %7 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %8 = call i64 @nish_arena_mark()
+  %9 = call i8* @Reader.line(%struct.Reader* %7, i8* bitcast ({ i64, [12 x i8] }* @.str.162 to i8*))
+  %10 = call i8* @nish_arena_keep(i64 %8, i8* %9)
+  %11 = call zeroext i1 @nish_str_eq(i8* %10, i8* bitcast ({ i64, [28 x i8] }* @.str.163 to i8*))
+  br label %land.end
+
+land.end:
+  %12 = phi i1 [ false, %for.body ], [ %11, %land.rhs ]
+  store i1 %12, i1* %isKept.addr, align 1
+  %13 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %14 = load i8*, i8** %13, align 8
+  %15 = icmp eq i8* %14, %3
+  br i1 %15, label %pass.rewind, label %pass.free
+
+pass.rewind:
+  %16 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %5, i64* %16, align 8
+  br label %pass.done
+
+pass.free:
+  %17 = ptrtoint i8* %3 to i64
+  %18 = add i64 %17, %5
+  call void @nish_arena_release(i64 %18)
+  br label %pass.done
+
+pass.done:
+  br label %for.inc
+
+for.inc:
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = add nsw i32 %19, 1
+  store i32 %20, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %21 = load i1, i1* %isKept.addr, align 1
+  %22 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.164 to i8*), i1 %21)
+  store i32 0, i32* %i.addr.1, align 4
+  br label %for.cond.1
+
+for.cond.1:
+  %23 = load i32, i32* %i.addr.1, align 4
+  %24 = icmp slt i32 %23, 7
+  br i1 %24, label %for.body.1, label %for.end.1
+
+for.body.1:
+  %25 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %26 = load i8*, i8** %25, align 8
+  %27 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %28 = load i64, i64* %27, align 8
+  %29 = load i1, i1* %isKept.addr, align 1
+  br i1 %29, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %30 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %31 = call i64 @nish_arena_mark()
+  %32 = call i8* @Reader.line(%struct.Reader* %30, i8* bitcast ({ i64, [11 x i8] }* @.str.165 to i8*))
+  %33 = call i8* @nish_arena_keep(i64 %31, i8* %32)
+  %34 = call zeroext i1 @nish_str_eq(i8* %33, i8* bitcast ({ i64, [27 x i8] }* @.str.166 to i8*))
+  br label %land.end.1
+
+land.end.1:
+  %35 = phi i1 [ false, %for.body.1 ], [ %34, %land.rhs.1 ]
+  store i1 %35, i1* %isKept.addr, align 1
+  %36 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %37 = load i8*, i8** %36, align 8
+  %38 = icmp eq i8* %37, %26
+  br i1 %38, label %pass.rewind.1, label %pass.free.1
+
+pass.rewind.1:
+  %39 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %28, i64* %39, align 8
+  br label %pass.done.1
+
+pass.free.1:
+  %40 = ptrtoint i8* %26 to i64
+  %41 = add i64 %40, %28
+  call void @nish_arena_release(i64 %41)
+  br label %pass.done.1
+
+pass.done.1:
+  br label %for.inc.1
+
+for.inc.1:
+  %42 = load i32, i32* %i.addr.1, align 4
+  %43 = add nsw i32 %42, 1
+  store i32 %43, i32* %i.addr.1, align 4
+  br label %for.cond.1
+
+for.end.1:
+  %44 = load i1, i1* %isKept.addr, align 1
+  br i1 %44, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %45 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %46 = getelementptr inbounds %struct.Reader, %struct.Reader* %45, i32 0, i32 0
+  %47 = load i32, i32* %46, align 4, !tbaa !19
+  %48 = icmp eq i32 %47, 64
+  br label %land.end.2
+
+land.end.2:
+  %49 = phi i1 [ false, %for.end.1 ], [ %48, %land.rhs.2 ]
+  %50 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.167 to i8*), i1 %49)
+  call void @Reader.constructor(%struct.Reader* %Reader.obj.1)
+  store %struct.Reader* %Reader.obj.1, %struct.Reader** %levels.addr, align 8
+  store i32 0, i32* %i.addr.2, align 4
+  br label %for.cond.2
+
+for.cond.2:
+  %51 = load i32, i32* %i.addr.2, align 4
+  %52 = icmp slt i32 %51, 7
+  br i1 %52, label %for.body.2, label %for.end.2
+
+for.body.2:
+  %53 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %54 = load i8*, i8** %53, align 8
+  %55 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %56 = load i64, i64* %55, align 8
+  %57 = load %struct.Reader*, %struct.Reader** %levels.addr, align 8
+  %58 = call i64 @nish_arena_mark()
+  %59 = call i8* @Reader.line(%struct.Reader* %57, i8* bitcast ({ i64, [4 x i8] }* @.str.168 to i8*))
+  %60 = call i8* @nish_arena_keep(i64 %58, i8* %59)
+  %61 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %62 = load i8*, i8** %61, align 8
+  %63 = icmp eq i8* %62, %54
+  br i1 %63, label %pass.rewind.2, label %pass.free.2
+
+pass.rewind.2:
+  %64 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %56, i64* %64, align 8
+  br label %pass.done.2
+
+pass.free.2:
+  %65 = ptrtoint i8* %54 to i64
+  %66 = add i64 %65, %56
+  call void @nish_arena_release(i64 %66)
+  br label %pass.done.2
+
+pass.done.2:
+  br label %for.inc.2
+
+for.inc.2:
+  %67 = load i32, i32* %i.addr.2, align 4
+  %68 = add nsw i32 %67, 1
+  store i32 %68, i32* %i.addr.2, align 4
+  br label %for.cond.2
+
+for.end.2:
+  %69 = load %struct.Reader*, %struct.Reader** %levels.addr, align 8
+  %70 = call i64 @nish_arena_mark()
+  %71 = call i8* @Reader.line(%struct.Reader* %69, i8* bitcast ({ i64, [6 x i8] }* @.str.170 to i8*))
+  %72 = call i8* @nish_arena_keep(i64 %70, i8* %71)
+  %73 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.169 to i8*), i8* %72, i8* bitcast ({ i64, [21 x i8] }* @.str.171 to i8*))
+  %74 = load %struct.Reader*, %struct.Reader** %levels.addr, align 8
+  %75 = call i64 @nish_arena_mark()
+  %76 = call i8* @Reader.line(%struct.Reader* %74, i8* bitcast ({ i64, [5 x i8] }* @.str.173 to i8*))
+  %77 = call i8* @nish_arena_keep(i64 %75, i8* %76)
+  %78 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.172 to i8*), i8* %77, i8* bitcast ({ i64, [13 x i8] }* @.str.174 to i8*))
+  %79 = load %struct.Reader*, %struct.Reader** %levels.addr, align 8
+  %80 = call i64 @nish_arena_mark()
+  %81 = call i8* @Reader.line(%struct.Reader* %79, i8* bitcast ({ i64, [10 x i8] }* @.str.176 to i8*))
+  %82 = call i8* @nish_arena_keep(i64 %80, i8* %81)
+  %83 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.175 to i8*), i8* %82, i8* bitcast ({ i64, [18 x i8] }* @.str.177 to i8*))
+  call void @Reader.constructor(%struct.Reader* %Reader.obj.2)
+  store %struct.Reader* %Reader.obj.2, %struct.Reader** %closed.addr, align 8
+  store i32 0, i32* %i.addr.3, align 4
+  br label %for.cond.3
+
+for.cond.3:
+  %84 = load i32, i32* %i.addr.3, align 4
+  %85 = icmp slt i32 %84, 7
+  br i1 %85, label %for.body.3, label %for.end.3
+
+for.body.3:
+  %86 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %87 = load i8*, i8** %86, align 8
+  %88 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %89 = load i64, i64* %88, align 8
+  %90 = load %struct.Reader*, %struct.Reader** %closed.addr, align 8
+  %91 = call i64 @nish_arena_mark()
+  %92 = call i8* @Reader.line(%struct.Reader* %90, i8* bitcast ({ i64, [4 x i8] }* @.str.168 to i8*))
+  %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
+  %94 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %95 = load i8*, i8** %94, align 8
+  %96 = icmp eq i8* %95, %87
+  br i1 %96, label %pass.rewind.3, label %pass.free.3
+
+pass.rewind.3:
+  %97 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %89, i64* %97, align 8
+  br label %pass.done.3
+
+pass.free.3:
+  %98 = ptrtoint i8* %87 to i64
+  %99 = add i64 %98, %89
+  call void @nish_arena_release(i64 %99)
+  br label %pass.done.3
+
+pass.done.3:
+  br label %for.inc.3
+
+for.inc.3:
+  %100 = load i32, i32* %i.addr.3, align 4
+  %101 = add nsw i32 %100, 1
+  store i32 %101, i32* %i.addr.3, align 4
+  br label %for.cond.3
+
+for.end.3:
+  %102 = load %struct.Reader*, %struct.Reader** %closed.addr, align 8
+  %103 = call i64 @nish_arena_mark()
+  %104 = call i8* @Reader.line(%struct.Reader* %102, i8* bitcast ({ i64, [9 x i8] }* @.str.179 to i8*))
+  %105 = call i8* @nish_arena_keep(i64 %103, i8* %104)
+  %106 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.178 to i8*), i8* %105, i8* bitcast ({ i64, [34 x i8] }* @.str.180 to i8*))
+  %107 = load %struct.Reader*, %struct.Reader** %closed.addr, align 8
+  %108 = call i64 @nish_arena_mark()
+  %109 = call i8* @Reader.line(%struct.Reader* %107, i8* bitcast ({ i64, [3 x i8] }* @.str.182 to i8*))
+  %110 = call i8* @nish_arena_keep(i64 %108, i8* %109)
+  %111 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.181 to i8*), i8* %110, i8* bitcast ({ i64, [13 x i8] }* @.str.183 to i8*))
+  call void @Reader.constructor(%struct.Reader* %Reader.obj.3)
+  store %struct.Reader* %Reader.obj.3, %struct.Reader** %braces.addr, align 8
+  %112 = load %struct.Reader*, %struct.Reader** %braces.addr, align 8
+  %113 = call i64 @nish_arena_mark()
+  %114 = call i8* @Reader.line(%struct.Reader* %112, i8* bitcast ({ i64, [13 x i8] }* @.str.184 to i8*))
+  %115 = call i8* @nish_arena_keep(i64 %113, i8* %114)
+  %116 = load %struct.Reader*, %struct.Reader** %braces.addr, align 8
+  %117 = call i64 @nish_arena_mark()
+  %118 = call i8* @Reader.line(%struct.Reader* %116, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %119 = call i8* @nish_arena_keep(i64 %117, i8* %118)
+  %120 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.185 to i8*), i8* %119, i8* bitcast ({ i64, [10 x i8] }* @.str.186 to i8*))
+  call void @Reader.constructor(%struct.Reader* %Reader.obj.4)
+  store %struct.Reader* %Reader.obj.4, %struct.Reader** %plain.addr, align 8
+  %121 = load %struct.Reader*, %struct.Reader** %plain.addr, align 8
+  %122 = call i64 @nish_arena_mark()
+  %123 = call i8* @Reader.line(%struct.Reader* %121, i8* bitcast ({ i64, [11 x i8] }* @.str.187 to i8*))
+  %124 = call i8* @nish_arena_keep(i64 %122, i8* %123)
+  %125 = load %struct.Reader*, %struct.Reader** %plain.addr, align 8
+  %126 = call i64 @nish_arena_mark()
+  %127 = call i8* @Reader.line(%struct.Reader* %125, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %128 = call i8* @nish_arena_keep(i64 %126, i8* %127)
+  %129 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.188 to i8*), i8* %128, i8* bitcast ({ i64, [7 x i8] }* @.str.100 to i8*))
+  %130 = call i8* @repeated(i8* bitcast ({ i64, [4 x i8] }* @.str.168 to i8*), i32 64)
+  %131 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.189 to i8*), i8* %130, i8* bitcast ({ i64, [5 x i8] }* @.str.190 to i8*))
+  %132 = call i8* @repeated(i8* bitcast ({ i64, [4 x i8] }* @.str.168 to i8*), i32 65)
+  %133 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.191 to i8*), i8* %132, i8* bitcast ({ i64, [6 x i8] }* @.str.192 to i8*))
+  ret void
+}
+
+define internal noundef nonnull align 8 i8* @repeated(i8* noundef nonnull noalias readonly align 8 nocapture %part, i32 noundef %count) #0 {
+entry:
+  %reader.addr = alloca %struct.Reader*, align 8
+  %Reader.obj = alloca %struct.Reader, align 8
+  %parts.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %i.addr = alloca i32, align 4
+  %join.total = alloca i64, align 8
+  %join.at = alloca i64, align 8
+  %join.p = alloca i8*, align 8
+  call void @Reader.constructor(%struct.Reader* %Reader.obj)
+  store %struct.Reader* %Reader.obj, %struct.Reader** %reader.addr, align 8
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 0, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* null, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %parts.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %3 = load i32, i32* %i.addr, align 4
+  %4 = icmp slt i32 %3, %count
+  br i1 %4, label %for.body, label %for.end
+
+for.body:
+  %5 = load %struct.nish_array*, %struct.nish_array** %parts.addr, align 8
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  %7 = load i64, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %10 = icmp eq i64 %7, %9
+  br i1 %10, label %push.grow, label %push.store
+
+push.grow:
+  call void @nish_array_grow(%struct.nish_array* %5, i64 8)
+  br label %push.store
+
+push.store:
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  %12 = load i8*, i8** %11, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %13 = bitcast i8* %12 to i8**
+  %14 = getelementptr inbounds i8*, i8** %13, i64 %7
+  store i8* %part, i8** %14, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %15 = add i64 %7, 1
+  store i64 %15, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %16 = trunc i64 %15 to i32
+  br label %for.inc
+
+for.inc:
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %19 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %20 = load %struct.nish_array*, %struct.nish_array** %parts.addr, align 8
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
+  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %23 = bitcast i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*) to i64*
+  %24 = load i64, i64* %23, align 8
+  %25 = sub i64 %22, 1
+  %26 = mul i64 %24, %25
+  %27 = icmp eq i64 %22, 0
+  %28 = select i1 %27, i64 0, i64 %26
+  store i64 %28, i64* %join.total, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.sum
+
+join.sum:
+  %29 = load i64, i64* %join.at, align 8
+  %30 = icmp ult i64 %29, %22
+  br i1 %30, label %join.sum.body, label %join.copy
+
+join.sum.body:
+  %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 2
+  %32 = load i8*, i8** %31, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %33 = bitcast i8* %32 to i8**
+  %34 = getelementptr inbounds i8*, i8** %33, i64 %29
+  %35 = load i8*, i8** %34, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %36 = load i64, i64* %join.total, align 8
+  %37 = bitcast i8* %35 to i64*
+  %38 = load i64, i64* %37, align 8
+  %39 = add i64 %36, %38
+  store i64 %39, i64* %join.total, align 8
+  %40 = add i64 %29, 1
+  store i64 %40, i64* %join.at, align 8
+  br label %join.sum
+
+join.copy:
+  %41 = load i64, i64* %join.total, align 8
+  %42 = icmp ugt i64 %41, 2147483647
+  %43 = add i64 %41, 9
+  %44 = select i1 %42, i64 4611686018427387904, i64 %43
+  %45 = call i8* @nish_alloc_struct(i64 %44)
+  %46 = bitcast i8* %45 to i64*
+  store i64 %41, i64* %46, align 8
+  %47 = getelementptr inbounds i8, i8* %45, i64 8
+  store i8* %47, i8** %join.p, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.copy.body:
+  %48 = load i64, i64* %join.at, align 8
+  %49 = icmp ult i64 %48, %22
+  br i1 %49, label %join.part, label %join.end
+
+join.part:
+  %50 = load i8*, i8** %join.p, align 8
+  %51 = icmp eq i64 %48, 0
+  %52 = select i1 %51, i64 0, i64 %24
+  %53 = getelementptr inbounds i8, i8* bitcast ({ i64, [1 x i8] }* @.str.9 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %50, i8* %53, i64 %52, i1 false)
+  %54 = getelementptr inbounds i8, i8* %50, i64 %52
+  %55 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 2
+  %56 = load i8*, i8** %55, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %57 = bitcast i8* %56 to i8**
+  %58 = getelementptr inbounds i8*, i8** %57, i64 %48
+  %59 = load i8*, i8** %58, align 8, !alias.scope !4, !noalias !3, !tbaa !24
+  %60 = bitcast i8* %59 to i64*
+  %61 = load i64, i64* %60, align 8
+  %62 = getelementptr inbounds i8, i8* %59, i64 8
+  %63 = icmp eq i64 %61, 1
+  br i1 %63, label %join.byte, label %join.bulk
+
+join.byte:
+  %64 = load i8, i8* %62, align 1
+  store i8 %64, i8* %54, align 1
+  br label %join.next
+
+join.bulk:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %54, i8* %62, i64 %61, i1 false)
+  br label %join.next
+
+join.next:
+  %65 = getelementptr inbounds i8, i8* %54, i64 %61
+  store i8* %65, i8** %join.p, align 8
+  %66 = add i64 %48, 1
+  store i64 %66, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.end:
+  %67 = load i8*, i8** %join.p, align 8
+  store i8 0, i8* %67, align 1
+  %68 = call i64 @nish_arena_mark()
+  %69 = call i8* @Reader.line(%struct.Reader* %19, i8* %45)
+  %70 = call i8* @nish_arena_keep(i64 %68, i8* %69)
+  %71 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %72 = getelementptr inbounds %struct.Reader, %struct.Reader* %71, i32 0, i32 1
+  %73 = load %struct.LineTokens*, %struct.LineTokens** %72, align 8, !tbaa !18
+  %74 = load %struct.Reader*, %struct.Reader** %reader.addr, align 8
+  %75 = getelementptr inbounds %struct.Reader, %struct.Reader* %74, i32 0, i32 1
+  %76 = load %struct.LineTokens*, %struct.LineTokens** %75, align 8, !tbaa !18
+  %77 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %76, i32 0, i32 0
+  %78 = load i32, i32* %77, align 4, !tbaa !22
+  %79 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %78, i32 1)
+  %80 = extractvalue { i32, i1 } %79, 0
+  %81 = extractvalue { i32, i1 } %79, 1
+  br i1 %81, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %82 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %73, i32 %80)
+  %83 = icmp eq i32 %82, 0
+  br i1 %83, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %84 = phi i8* [ bitcast ({ i64, [6 x i8] }* @.str.192 to i8*), %cond.true ], [ bitcast ({ i64, [5 x i8] }* @.str.190 to i8*), %cond.false ]
+  ret i8* %84
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 1)
+  unreachable
+}
+
+define internal void @checkTokens(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %tokens.addr = alloca %struct.LineTokens*, align 8
+  %LineTokens.obj = alloca %struct.LineTokens, align 8
+  %bytes.addr = alloca %struct.nish_array*, align 8
+  %line.addr = alloca %struct.nish_array*, align 8
+  call void @nish.LineTokens.constructor(%struct.LineTokens* %LineTokens.obj)
+  store %struct.LineTokens* %LineTokens.obj, %struct.LineTokens** %tokens.addr, align 8
+  %0 = add nsw i32 8192, 1
+  %1 = sext i32 %0 to i64
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_array*
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
+  store i64 %1, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
+  store i64 %1, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = call i8* @nish_alloc_struct(i64 %1)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %6, i8 0, i64 %1, i1 false), !alias.scope !4, !noalias !3
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
+  store i8* %6, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %3, %struct.nish_array** %bytes.addr, align 8
+  %8 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 0
+  %10 = load i64, i64* %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = sub i64 %10, 0
+  %12 = call i64 @llvm.smax.i64(i64 %11, i64 0)
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 2
+  %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %15 = bitcast i8* %14 to i8*
+  %16 = getelementptr inbounds i8, i8* %15, i64 0
+  call void @llvm.memset.p0i8.i64(i8* %16, i8 59, i64 %12, i1 false), !alias.scope !4, !noalias !3
+  %17 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %18 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %17, i32 0)
+  %19 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.193 to i8*), i32 %18, i32 -1)
+  %20 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %21 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %22 = call i32 @nish.lexLine(%struct.nish_array* %20, i32 0, i32 8192, i32 0, %struct.LineTokens* %21)
+  %23 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %24 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %23, i32 0, i32 0
+  %25 = load i32, i32* %24, align 4, !tbaa !22
+  %26 = icmp eq i32 %25, 8192
+  br i1 %26, label %land.rhs, label %land.end
+
+land.rhs:
+  %27 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %28 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %27, i32 0, i32 1
+  %29 = load i1, i1* %28, align 1, !tbaa !25
+  %30 = xor i1 %29, true
+  br label %land.end
+
+land.end:
+  %31 = phi i1 [ false, %entry ], [ %30, %land.rhs ]
+  %32 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.194 to i8*), i1 %31)
+  %33 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %34 = add nsw i32 8192, 1
+  %35 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %36 = call i32 @nish.lexLine(%struct.nish_array* %33, i32 0, i32 %34, i32 0, %struct.LineTokens* %35)
+  %37 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %38 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %37, i32 0, i32 0
+  %39 = load i32, i32* %38, align 4, !tbaa !22
+  %40 = icmp eq i32 %39, 8192
+  br i1 %40, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %41 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %42 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %41, i32 0, i32 1
+  %43 = load i1, i1* %42, align 1, !tbaa !25
+  br label %land.end.1
+
+land.end.1:
+  %44 = phi i1 [ false, %land.end ], [ %43, %land.rhs.1 ]
+  %45 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.195 to i8*), i1 %44)
+  %46 = call %struct.nish_array* @utf8Bytes(i8* bitcast ({ i64, [7 x i8] }* @.str.196 to i8*))
+  store %struct.nish_array* %46, %struct.nish_array** %line.addr, align 8
+  %47 = load %struct.nish_array*, %struct.nish_array** %line.addr, align 8
+  %48 = load %struct.nish_array*, %struct.nish_array** %line.addr, align 8
+  %49 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %48, i64 0, i32 0
+  %50 = load i64, i64* %49, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %51 = trunc i64 %50 to i32
+  %52 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %53 = call i32 @nish.lexLine(%struct.nish_array* %47, i32 0, i32 %51, i32 0, %struct.LineTokens* %52)
+  %54 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %55 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %54, i32 0, i32 0
+  %56 = load i32, i32* %55, align 4, !tbaa !22
+  %57 = icmp eq i32 %56, 3
+  br i1 %57, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %58 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %59 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %58, i32 0, i32 1
+  %60 = load i1, i1* %59, align 1, !tbaa !25
+  %61 = xor i1 %60, true
+  br label %land.end.2
+
+land.end.2:
+  %62 = phi i1 [ false, %land.end.1 ], [ %61, %land.rhs.2 ]
+  %63 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.197 to i8*), i1 %62)
+  %64 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %65 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %64, i32 1)
+  %66 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.198 to i8*), i32 %65, i32 0)
+  %67 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %68 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %67, i32 2)
+  %69 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.199 to i8*), i32 %68, i32 0)
+  %70 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %71 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %70, i32 3)
+  %72 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.200 to i8*), i32 %71, i32 -1)
+  %73 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %74 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %73, i32 5)
+  %75 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.201 to i8*), i32 %74, i32 2)
+  %76 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %77 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %76, i32 6)
+  %78 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.202 to i8*), i32 %77, i32 2)
+  %79 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %80 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %79, i32 7)
+  %81 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.203 to i8*), i32 %80, i32 -1)
+  %82 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %83 = call i32 @nish.LineTokens.indexAt(%struct.LineTokens* %82, i32 -1)
+  %84 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.204 to i8*), i32 %83, i32 -1)
+  %85 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %86 = call i32 @nish.LineTokens.startOf(%struct.LineTokens* %85, i32 3)
+  %87 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %88 = call i32 @nish.LineTokens.endOf(%struct.LineTokens* %87, i32 3)
+  %89 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %86, i32 %88)
+  %90 = extractvalue { i32, i1 } %89, 0
+  %91 = extractvalue { i32, i1 } %89, 1
+  br i1 %91, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %92 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %93 = call i32 @nish.LineTokens.startOf(%struct.LineTokens* %92, i32 -1)
+  %94 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %90, i32 %93)
+  %95 = extractvalue { i32, i1 } %94, 0
+  %96 = extractvalue { i32, i1 } %94, 1
+  br i1 %96, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %97 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.205 to i8*), i32 %95, i32 0)
+  %98 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %99 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %98, i32 3)
+  %100 = icmp eq i32 %99, 0
+  br i1 %100, label %land.rhs.3, label %land.end.3
+
+land.rhs.3:
+  %101 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %102 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %101, i32 -1)
+  %103 = icmp eq i32 %102, 0
+  br label %land.end.3
+
+land.end.3:
+  %104 = phi i1 [ false, %ovf.ok.1 ], [ %103, %land.rhs.3 ]
+  %105 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.206 to i8*), i1 %104)
+  %106 = load %struct.nish_array*, %struct.nish_array** %line.addr, align 8
+  %107 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %108 = call i32 @nish.lexLine(%struct.nish_array* %106, i32 4, i32 5, i32 0, %struct.LineTokens* %107)
+  %109 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %110 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %109, i32 0, i32 0
+  %111 = load i32, i32* %110, align 4, !tbaa !22
+  %112 = icmp eq i32 %111, 1
+  br i1 %112, label %land.rhs.5, label %land.end.5
+
+land.rhs.5:
+  %113 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %114 = call i32 @nish.LineTokens.startOf(%struct.LineTokens* %113, i32 0)
+  %115 = icmp eq i32 %114, 4
+  br label %land.end.5
+
+land.end.5:
+  %116 = phi i1 [ false, %land.end.3 ], [ %115, %land.rhs.5 ]
+  br i1 %116, label %land.rhs.4, label %land.end.4
+
+land.rhs.4:
+  %117 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %118 = call i32 @nish.LineTokens.endOf(%struct.LineTokens* %117, i32 0)
+  %119 = icmp eq i32 %118, 5
+  br label %land.end.4
+
+land.end.4:
+  %120 = phi i1 [ false, %land.end.5 ], [ %119, %land.rhs.4 ]
+  %121 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.207 to i8*), i1 %120)
+  %122 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %123 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %122, i32 0)
+  %124 = icmp eq i32 %123, 3
+  %125 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.208 to i8*), i1 %124)
+  %126 = load %struct.nish_array*, %struct.nish_array** %line.addr, align 8
+  %127 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %128 = call i32 @nish.lexLine(%struct.nish_array* %126, i32 -5, i32 100, i32 0, %struct.LineTokens* %127)
+  %129 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %130 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %129, i32 0, i32 0
+  %131 = load i32, i32* %130, align 4, !tbaa !22
+  %132 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.209 to i8*), i32 %131, i32 3)
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %t.addr = alloca %struct.Suite*, align 8
+  %Suite.obj = alloca %struct.Suite, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [17 x i8] }* @.str.210 to i8*))
+  store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
+  %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkKinds(%struct.Suite* %0)
+  %1 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkWords(%struct.Suite* %1)
+  %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkRegExps(%struct.Suite* %2)
+  %3 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkStates(%struct.Suite* %3)
+  %4 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkDepth(%struct.Suite* %4)
+  %5 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkTokens(%struct.Suite* %5)
+  %6 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %7 = call i32 @nish.Suite.done(%struct.Suite* %6)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %7
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #4 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
+attributes #7 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!26, !27, !28, !29, !30}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{!"element i8", !6, i64 0}
+!14 = !{!13, !13, i64 0}
+!15 = !{!"i32", !6, i64 0}
+!16 = !{!"ptr", !6, i64 0}
+!17 = !{!"Reader", !15, i64 0, !16, i64 8}
+!18 = !{!17, !16, i64 8}
+!19 = !{!17, !15, i64 0}
+!20 = !{!"i1", !6, i64 0}
+!21 = !{!"LineTokens", !15, i64 0, !20, i64 4, !16, i64 8, !16, i64 16, !16, i64 24, !16, i64 32}
+!22 = !{!21, !15, i64 0}
+!23 = !{!"element ptr", !6, i64 0}
+!24 = !{!23, !23, i64 0}
+!25 = !{!21, !20, i64 4}
+!26 = !{i32 8, !"cf-protection-branch", i32 1}
+!27 = !{i32 8, !"cf-protection-return", i32 1}
+!28 = !{i32 8, !"branch-target-enforcement", i32 1}
+!29 = !{i32 8, !"sign-return-address", i32 1}
+!30 = !{i32 4, !"probe-stack", !"inline-asm"}

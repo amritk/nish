@@ -1,0 +1,83 @@
+PASS  a declaration
+PASS  a call
+PASS  a class
+PASS  a constant
+PASS  a cast
+PASS  a member
+PASS  names
+PASS  numbers
+PASS  strings
+PASS  comments
+PASS  a block comment
+PASS  operators
+PASS  an optional member
+PASS  a condition with a number
+PASS  unknown
+PASS  nothing
+PASS  a type
+PASS  a name type
+PASS  from a file
+PASS  a loop
+PASS  a regular expression
+PASS  one after a word
+PASS  one after a not
+PASS  a division
+PASS  one after a bracket
+PASS  one after this
+PASS  one after a step
+PASS  one after a name that is there
+PASS  one with no end
+PASS  a line that ends a value
+PASS  is divided by the next
+PASS  one that does not
+PASS  is not
+PASS  the first line
+PASS  only the first
+PASS  a comment opens
+PASS  and goes on
+PASS  over an empty line
+PASS  and closes
+PASS  a string goes on
+PASS  to its quote
+PASS  one with the other quote
+PASS  too
+PASS  one that is not carried
+PASS  ends with its line
+PASS  one before an empty line
+PASS  ends
+PASS  there
+PASS  a template opens
+PASS  has code
+PASS  over a line
+PASS  and closes
+PASS  one with an escape
+PASS  a brace that closes nothing
+PASS  leaves the state of a name
+PASS  seven levels of seven braces are kept
+PASS  and closed
+PASS  an eighth level is read
+PASS  on its line
+PASS  and what follows is plain
+PASS  one that its line closes
+PASS  loses nothing
+PASS  an eighth brace is too many
+PASS  outside of a template it is not
+PASS  sixty-four levels on a line
+PASS  one more is plain
+PASS  a line with no tokens has none at a place
+PASS  a line as long as is kept
+PASS  a longer one is cut
+PASS  the next is not
+PASS  the token at a place
+PASS  at the end of one
+PASS  between two
+PASS  where one starts at the end of another
+PASS  at the end
+PASS  past it
+PASS  before the line
+PASS  a token the line does not have
+PASS  has no kind
+PASS  a part of the bytes
+PASS  is of its own kind
+PASS  a line out of the bytes is what they have
+ui editor tokens: 82 passed, 0 failed, 0 skipped

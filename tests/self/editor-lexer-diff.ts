@@ -1,0 +1,206 @@
+// `editor-lexer-diff <file>...`: whether the editor colours a program as the compiler
+// reads it. It runs `src/syntax/lexer.ts` and `std/ui/editor/tokens.ts` over each file and
+// prints the first token of the file whose start, end or kind differs. Where the two
+// places it prints are the same, the kind does. The `selfhost`
+// section gives it every program of `tests/cases/`, `std/` and `src/`.
+//
+// The two are made for different work, so these differences are allowed and no others:
+//
+//   - The compiler has no comments, so the editor's are left out.
+//   - The editor reads a line at a time, so a string or template over several lines is
+//     several tokens. Together they have to cover the compiler's token, line breaks aside.
+//   - A `${` and its `}` are tokens of their own in the editor.
+//   - The editor has keywords that are names to the compiler, such as `type`.
+//   - The compiler's lexer reads a regular expression only when its parser asks for one.
+//   - The compiler splits a literal with a mistake in it, and the editor colours it whole.
+//
+// The last line counts the files that use the last two, and the suite pins the counts: a
+// division coloured as a regular expression would be one more.
+
+import { FIRST_STATE, LineTokens, lexLine, TokenKind } from "../../std/ui/editor/tokens"
+import { Lexer } from "../../src/syntax/lexer"
+import {
+  TOK_BIGINT,
+  TOK_END,
+  TOK_ERROR,
+  TOK_FUNCTION,
+  TOK_IDENT,
+  TOK_NUMBER,
+  TOK_PRIVATE_IDENT,
+  TOK_SLASH,
+  TOK_SLASH_ASSIGN,
+  TOK_STRING,
+  TOK_SUPER,
+  TOK_TEMPLATE,
+  TOK_TEMPLATE_TAIL,
+  tokenName,
+} from "../../src/syntax/tokens"
+
+/** The editor's tokens of a whole file, less its comments. */
+class Colours {
+  kinds: TokenKind[] = []
+  starts: i32[] = []
+  ends: i32[] = []
+
+  /** Where a token is, for a message. An enum's member has no name when a program runs. */
+  place(at: i32): string {
+    return `${this.starts[at]}-${this.ends[at]}`
+  }
+
+  read(source: string): void {
+    const bytes: u8[] = []
+    for (let i: i32 = 0; i < source.length; i++) {
+      bytes.push(toU8(source.charCodeAt(i)))
+    }
+    const line = new LineTokens()
+    let state: u32 = FIRST_STATE
+    let start: i32 = 0
+    while (start <= bytes.length) {
+      let end: i32 = start
+      while (end < bytes.length && bytes[end] !== 10) {
+        end += 1
+      }
+      state = lexLine(bytes, start, end, state, line)
+      for (let i: i32 = 0; i < line.count; i++) {
+        if (line.kindOf(i) !== TokenKind.Comment) {
+          this.kinds.push(line.kindOf(i))
+          this.starts.push(line.startOf(i))
+          this.ends.push(line.endOf(i))
+        }
+      }
+      start = end + 1
+    }
+  }
+}
+
+/** What the comparison of one file came to. */
+class Outcome {
+  problem: string = ""
+  count: i32 = 0
+  hasRegExp: boolean = false
+  hasMistake: boolean = false
+}
+
+const isBreaks = (source: string, from: i32, to: i32): boolean => {
+  for (let i = from; i < to; i++) {
+    if (source.charCodeAt(i) !== 10) {
+      return false
+    }
+  }
+  return true
+}
+
+// Whether a kind of the editor's is right for one of the compiler's that is one token there.
+const isSame = (kind: i32, ours: TokenKind): boolean => {
+  if (kind === TOK_IDENT) {
+    return (
+      ours === TokenKind.Name ||
+      ours === TokenKind.Type ||
+      ours === TokenKind.FunctionName ||
+      ours === TokenKind.Keyword
+    )
+  }
+  if (kind === TOK_PRIVATE_IDENT) {
+    return ours === TokenKind.Name
+  }
+  if (kind === TOK_NUMBER || kind === TOK_BIGINT) {
+    return ours === TokenKind.Number
+  }
+  if (kind >= TOK_FUNCTION && kind <= TOK_SUPER) {
+    return ours === TokenKind.Keyword
+  }
+  return ours === (kind === TOK_ERROR ? TokenKind.Unknown : TokenKind.Punctuation)
+}
+
+const compare = (source: string): Outcome => {
+  const ours = new Colours()
+  ours.read(source)
+  const { kinds, starts, ends } = ours
+  const out = new Outcome()
+  const lexer = new Lexer(source)
+  let at: i32 = 0
+  lexer.next()
+  while (lexer.kind !== TOK_END) {
+    const { kind, start, end } = lexer
+    const found = at < kinds.length ? ours.place(at) : "nothing"
+    const problem = `${tokenName(kind)} ${start}-${end}, and the editor has ${found}`
+    if (at >= kinds.length || starts[at] !== start) {
+      out.problem = problem
+      return out
+    }
+    if ((kind === TOK_SLASH || kind === TOK_SLASH_ASSIGN) && kinds[at] === TokenKind.RegExp) {
+      out.hasRegExp = true
+      if (lexer.scanRegex(start) !== ends[at]) {
+        out.problem = problem
+        return out
+      }
+    } else if (kind === TOK_ERROR && kinds[at] !== TokenKind.Unknown) {
+      // It reads on inside the literal, so go on after the editor's token.
+      out.hasMistake = true
+      const past = ends[at]
+      lexer.next()
+      while (lexer.kind !== TOK_END && lexer.start < past) {
+        lexer.next()
+      }
+      at += 1
+      continue
+    } else if (kind === TOK_STRING || (kind >= TOK_TEMPLATE && kind <= TOK_TEMPLATE_TAIL)) {
+      const wanted = kind === TOK_STRING ? TokenKind.String : TokenKind.Template
+      let reached = start
+      while (at < kinds.length && ends[at] <= end && isBreaks(source, reached, starts[at])) {
+        const isEdge = kinds[at] === TokenKind.Punctuation && (starts[at] === start || ends[at] === end)
+        if (kinds[at] !== wanted && !(kind !== TOK_STRING && isEdge)) {
+          break
+        }
+        reached = ends[at]
+        at += 1
+      }
+      if (!isBreaks(source, reached, end)) {
+        out.problem = problem
+        return out
+      }
+      at -= 1
+    } else if (ends[at] !== end || !isSame(kind, kinds[at])) {
+      out.problem = problem
+      return out
+    }
+    out.count += 1
+    at += 1
+    lexer.next()
+  }
+  if (at < kinds.length) {
+    out.problem = `the end, and the editor has ${ours.place(at)}`
+  }
+  return out
+}
+
+export const main = (): number => {
+  let problems = 0
+  let tokens = 0
+  const regExps: string[] = []
+  const mistakes: string[] = []
+  for (let i = 1; i < process.argv.length; i++) {
+    const path = process.argv[i]
+    const read = readFileSync(path)
+    if (read.isErr()) {
+      console.error(`${path}: cannot be read`)
+      return 2
+    }
+    const outcome = compare(read.value)
+    tokens += outcome.count
+    if (outcome.problem !== "") {
+      console.log(`${path}: ${outcome.problem}`)
+      problems += 1
+    }
+    if (outcome.hasRegExp) {
+      regExps.push(path)
+    }
+    if (outcome.hasMistake) {
+      mistakes.push(path)
+    }
+  }
+  console.log(`regular expressions: ${regExps.join(" ")}`)
+  console.log(`mistakes: ${mistakes.join(" ")}`)
+  console.log(`${process.argv.length - 1} files, ${tokens} tokens, ${problems} differ`)
+  return problems > 0 ? 1 : 0
+}
