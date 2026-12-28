@@ -90,15 +90,18 @@ export class WasmBridge {
   /** Functions JS can call: every type is a scalar or a typed view. */
   bridged: ExternalFunction[]
   /**
-   * True when some bridged function passes an array or a string, or some function checks a
-   * ranged parameter on entry (WP31 §9), so the module must link runtime-wasm.c:
+   * True when some bridged function passes an array or a string, or some
+   * function checks a ranged parameter on entry (WP31 §9), so the module must link runtime-wasm.c:
    * the arena for the one, the panic's `nish_panic` for the other.
    */
   needsRuntime: boolean
+  /** Whether a bridged function takes a string, so the loader carries `stringIn`. */
+  textIn: boolean
 
-  constructor(bridged: ExternalFunction[], needsRuntime: boolean) {
+  constructor(bridged: ExternalFunction[], needsRuntime: boolean, textIn: boolean) {
     this.bridged = bridged
     this.needsRuntime = needsRuntime
+    this.textIn = textIn
   }
 }
 
@@ -479,8 +482,8 @@ const wasmTakesPacked = (table: TypeTable, sig: FunctionSig): boolean => {
   return false
 }
 
-/** Whether an export takes a string, so the loader carries `stringIn`. */
-const takesText = (sig: FunctionSig): boolean => sig.paramTypes.some((t) => t === T_STRING)
+/** Whether an export takes a string. */
+const takesText = (sig: FunctionSig): boolean => sig.paramTypes.includes(T_STRING)
 
 /** Whether a bridged export returns a string, so the loader carries `stringOut`. */
 const returnsText = (bridged: ExternalFunction[]): boolean => {
@@ -510,8 +513,13 @@ export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoot
       needsRuntime = true
     }
   }
+  let textIn = false
   for (const fn of bridged) {
-    if (typedView(table, fn.sig.returnType) !== null || fn.sig.returnType === T_STRING || takesText(fn.sig)) {
+    if (takesText(fn.sig)) {
+      needsRuntime = true
+      textIn = true
+    }
+    if (typedView(table, fn.sig.returnType) !== null || fn.sig.returnType === T_STRING) {
       needsRuntime = true
     }
     let i = 0
@@ -522,7 +530,7 @@ export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoot
       i = i + 1
     }
   }
-  return new WasmBridge(bridged, needsRuntime)
+  return new WasmBridge(bridged, needsRuntime, textIn)
 }
 
 /**
@@ -1148,7 +1156,9 @@ const stringInLoader = (guard: boolean, cross: boolean, shared: boolean): string
       lines.push("    }")
     }
     lines.push("    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;")
-    lines.push("    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;")
+    lines.push(
+      "    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;"
+    )
   }
   lines.push("    const view = new DataView(memory.buffer);")
   lines.push("    view.setBigUint64(at, BigInt(n), true);")
@@ -1337,7 +1347,7 @@ export const generateWasmLoader = (
     )
     lines.push("    return new Ctor(memory.buffer, data, len).slice();")
     lines.push("  };")
-    if (bridge.bridged.some((fn) => takesText(fn.sig))) {
+    if (bridge.textIn) {
       pushAll(lines, stringInLoader(guard, cross, compilation.opts.threads))
     }
     if (returnsText(bridge.bridged)) {

@@ -1310,7 +1310,14 @@ export const wasiLinksSections = async () => {
           const memories = ["--memories", m]
           const over = m === "1" ? "over one memory" : "over two memories"
           builds.push(
-            { mode: "plain", stem: "format", over, compile: memories, link: memories, checks: 16 + 2 * Number(m) },
+            {
+              mode: "plain",
+              stem: "format",
+              over,
+              compile: memories,
+              link: memories,
+              checks: 16 + 2 * Number(m),
+            },
             { mode: "guarded", stem: "main", over, compile: memories, link: memories, checks: 3 + Number(m) },
             {
               mode: "fixed",

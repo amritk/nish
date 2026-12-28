@@ -170,16 +170,16 @@ stages:
     todos:
       - id: s10-cross
         content: Let a string parameter cross in wasmType, wasmCrosses, wasmSkipReason and the emitted .d.ts, for every export form that already carries a string result — see WP97 S10
-        status: pending
+        status: completed
       - id: s10-loader
         content: Add a runtime helper that builds a Nish string from bytes the page wrote, mark it as a crossing in the emitter and export it in build.sh, and have the loader encode with encodeInto and pass the one pointer it answers, leaving the loader of a module with no string parameter byte-identical — see WP97 S10
-        status: pending
+        status: completed
       - id: s10-tests
         content: Add the round trip (empty, ASCII, astral, a lone surrogate, 1 MiB), a call that panics after its argument crossed, a growth of memory during the encode, and one-memory and two-memory runs of each — see WP97 S10
-        status: pending
+        status: completed
       - id: s10-docs
         content: Update the wasm-host security record, LANGUAGE.md, the interop guide and every place that says a string crosses only as a result — see WP97 S10
-        status: pending
+        status: completed
   - id: s11-list-signal
     title: WP97 S11 — ListSignal, a list in nish/signals that knows which items changed
     goal: nish/signals has a list signal whose readers rerun when it changes and whose items each carry a stamp, so a reader can tell which items are new without comparing them.
