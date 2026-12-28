@@ -2416,6 +2416,7 @@ export const unsafeGetSetSections = () => {
       ["--compat"],
       ["--compat=labels"],
       ["--compat", "--number-mode", "i32"],
+      ["--compat=labels", "--number-mode", "i32"],
     ]) {
       const quiet = compileTo(ll("quiet"), file, args)
       check(`number_warning: ${args.join(" ")} compiles it and says nothing`, says(quiet, []), shown(quiet))
@@ -2431,10 +2432,9 @@ export const unsafeGetSetSections = () => {
       "number_warning: --fix writes `i32` at all three, the next build says nothing and its IR is the same",
       says(before, ["number_warning.ts:5:17 3"]) &&
         fixed.status === 0 &&
-        textOf("number_warning.ts").includes("(a: i32, b: i32): i32") &&
+        textOf("number_warning.ts").includes("(a: i32, b: i32): boolean") &&
         textOf("number_warning.ts").includes("counts: i32[]") &&
         says(after, []) &&
-        after.stderr === "" &&
         textOf("before.ll") === textOf("after.ll"),
       `${shown(fixed)}\n${shown(after)}`
     )

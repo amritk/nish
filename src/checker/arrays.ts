@@ -91,10 +91,7 @@ const ARRAY_METHODS: string =
 export const checkArrayLiteral = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   if (expr.children.length === 0) {
     if (want < 0 || !ctx.table.isArray(want)) {
-      return ctx.errorType(
-        expr,
-        "Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`"
-      )
+      return ctx.errorType(expr, "Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`")
     }
     return want
   }

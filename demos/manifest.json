@@ -129,7 +129,7 @@
     "std/gfx/touch.ts": "97a72a44d1b32b9c5656fb3cc564cb42328a0f0d1d008133ed9fd75e937bb67e",
     "std/gfx/wgsl.ts": "b3888a03810e018694bfb7a52c72fa3e61683e4267cfbe9e2c8d2364e273fc21",
     "std/gpu/buffer.ts": "a539e1304b13c91baac589bf70ea463f4b13a861d56665cff3c439f81fc7b90a",
-    "std/gpu/context.ts": "67acbae55f609a7bd652bc1af3340d6a2e3eeeab666399448cb76d31007799ca",
+    "std/gpu/context.ts": "1209315c77730646e61536992e1bbd662b6411f79682123402ed2ef03f8a8a5f",
     "std/gpu/frame.ts": "7b7b77af9be611cb621c6468016d4bfa4e0b174ae054c9d31224dbaa72293c64",
     "std/gpu/pipeline.ts": "8879f4251cd3de7d82674a2b0aa0fe3a8b0f2563fb4d8964c93a4af5daea96ec",
     "std/gpu/sys.ts": "2514e3b0f270d5ebcc7e2db85e3d2f693946b4115bd73c5c3acf19c4a2d14905",

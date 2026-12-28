@@ -35,7 +35,7 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | `error` | the code is not valid Nish |
 | `performance` | there is a faster way, the arithmetic is not what you meant, or the code can break memory |
 | `portability` | Node would give a different answer |
-| `deprecation` | it works today and will be removed later |
+| `deprecation` | it works, but it will be removed later or is kept only for ported code |
 
 Only an `error` stops the program from compiling. The other three are warnings.
 You always see performance and deprecation warnings, unless you turn the first off
@@ -961,8 +961,9 @@ by `tests/run.js`'s emit-ts section, and its pin is
 ## Deprecation warnings
 
 **Deprecation warnings are the third diagnostic that is not an error.** One
-marks a call the language still compiles, to exactly the IR it always did, and
-is going to take away in a later breaking release, naming what replaces it:
+marks a form the language still compiles, to exactly the IR it always did, and
+either is going to take away in a later breaking release or keeps only for
+ported code. The message names what to write instead:
 `file:line:col: deprecation: <text>`, with the excerpt, and
 `"severity":"deprecation"` under `--json`. They are **on by default** with no
 flag to silence them — `--no-warn-performance` does not, and `nish run` prints
@@ -971,14 +972,29 @@ them too — and **never change the exit code**.
 They print only for a compilation that checked cleanly, **before** the
 performance warnings and on the same streams, capped at 20 with
 `...and N more deprecation warnings` and an `N deprecation warnings` line, in
-the order the other two reports use. A call in a generic body warns once,
-however many instantiations check it. The standard library and the examples call
-nothing deprecated, and `npm test` fails the day one of them does.
+the order the other two reports use. A form in a generic body warns once,
+however many instantiations check it. Compiling a standard library module or an
+example prints none, and `npm test` fails the day one does.
 
-**Nothing is deprecated today**: band NL7xxx holds only the retired NL7001
-(`Arena.release` and `Arena.reset`) and NL7002 (`--unchecked-indexing`'s sites),
-whose constructs were removed before 1.0 rather than kept behind a warning
-(`tests/wordings/unreachable.txt`).
+**One form is kept for ported code: a bare `number`** (NL7003). Under the default
+number mode it is `i32`, not the double a TypeScript reader expects, so each
+module that writes it as a type gets one warning, at the first site, with the
+count:
+
+```
+app.ts:1:22: deprecation: `number` is `i32` here, not JavaScript's double (3 in this file); write `i32`, or `f64` for a fraction
+```
+
+`--fix` rewrites every site in the file to `i32`, which is what each already
+means, so the IR does not move. The warning is for the program's own modules: a
+dependency and the standard library never get it. It is silent wherever `number`
+was chosen on purpose, which is under `--number-mode f64` and in every
+`--compat` build, whatever its feature list or number mode. `number` itself is
+not going away.
+
+The rest of band NL7xxx is retired: NL7001 (`Arena.release` and `Arena.reset`)
+and NL7002 (`--unchecked-indexing`'s sites) named constructs that were removed
+before 1.0 rather than kept behind a warning (`tests/wordings/unreachable.txt`).
 
 <a id="output-for-tools---json" style="scroll-margin-top: 65px"></a>
 
@@ -997,7 +1013,7 @@ each message is one line of JSON:
 `message`), nothing else on stdout and nothing on stderr, with the same exit
 code. `severity` is `"error"` for every error, `"performance"` for a WP15 §8
 warning, `"portability"` for a WP33 one and `"deprecation"` for a deprecated
-call, which is the field a tool filters on; `code` is the stable identifier for
+form, which is the field a tool filters on; `code` is the stable identifier for
 the rule (`NL1013`, `NL2231`, ...) and is the field to key on, because the prose
 may improve between releases and the code may not. `doc` is the path of the
 code's entry in the diagnostics reference.
