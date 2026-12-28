@@ -4341,6 +4341,7 @@ import dottedName from "../codegen/util" -> function @dottedName
 import isTemporalStaticCall from "../codegen/util" -> function @isTemporalStaticCall
 import receiverIsValue from "../codegen/util" -> function @receiverIsValue
 import WINDOWS_TRIPLE from "../codegen/target" -> const WINDOWS_TRIPLE
+import resolveTarget from "../codegen/target" -> function @resolveTarget
 import Options from "./options" -> struct Options
 import layoutInlineArrays from "../analysis/inline-arrays" -> function @layoutInlineArrays
 import proveCallSiteRanges from "../analysis/ranges" -> function @proveCallSiteRanges
@@ -4423,8 +4424,6 @@ import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
 import grantPlace from "./manifest" -> function @grantPlace
-import ENGINE_TOO_OLD from "./manifest" -> const ENGINE_TOO_OLD
-import ENGINE_UNREADABLE from "./manifest" -> const ENGINE_UNREADABLE
 import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
 import MANIFEST_NOT_NISH from "./manifest" -> const MANIFEST_NOT_NISH
 import MANIFEST_OTHER_MODE from "./manifest" -> const MANIFEST_OTHER_MODE
@@ -4455,6 +4454,7 @@ import isStdModule from "../checker/std-modules" -> function @isStdModule
 import isStdModuleName from "../checker/std-modules" -> function @isStdModuleName
 import STD_DIR from "../checker/std-modules" -> const STD_DIR
 import SECRET_STD_SPECIFIER from "../checker/std-modules" -> const SECRET_STD_SPECIFIER
+import darwinTwinOf from "../checker/std-modules" -> function @darwinTwinOf
 import stdModuleName from "../checker/std-modules" -> function @stdModuleName
 import stdModuleNames from "../checker/std-modules" -> function @stdModuleNames
 import stdModulePath from "../checker/std-modules" -> function @stdModulePath
@@ -4819,6 +4819,14 @@ function EmittedModule.constructor(this: EmittedModule, stem: string, ir: string
   escaping: ir name stem
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function isDarwinBuild(opts: Options): boolean -> @isDarwinBuild
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isWasmBuild nish_str_at resolveTarget
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
+  stackSites=0 stackLocals=0
+  callee +0:7 isWasmBuild -> @isWasmBuild
+  local +3:9 resolved: Target | null (const)
+  callee +3:20 resolveTarget -> @resolveTarget
 function hasFile(path: string): boolean -> @hasFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
@@ -4843,7 +4851,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=344 writesThrough=true captured=false
-  pointer opts: size=288 writesThrough=true captured=true passedTo=hostDescribesExports#0
+  pointer opts: size=296 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
   callee +3:35 hostDescribesExports -> @hostDescribesExports
@@ -5474,8 +5482,8 @@ function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via hasFile
   escaping: dir specifier
-  calls: Compilation.libraryRoot Compilation.recordTwin Compilation.resolveBareSpecifier Compilation.tzdataSpecifier hasFile isNishSourceModule isStdModuleName isWasmBuild nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nish_str_new resolveModule stdModuleName stdModulePath wasmTwinOf windowsTwinOf
-  pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.tzdataSpecifier#0 Compilation.tzdataSpecifier#0 Compilation.recordTwin#0 Compilation.recordTwin#0 Compilation.resolveBareSpecifier#0
+  calls: Compilation.libraryRoot Compilation.recordTwin Compilation.resolveBareSpecifier Compilation.tzdataSpecifier darwinTwinOf hasFile isDarwinBuild isNishSourceModule isStdModuleName isWasmBuild nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nish_str_new resolveModule stdModuleName stdModulePath wasmTwinOf windowsTwinOf
+  pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.tzdataSpecifier#0 Compilation.tzdataSpecifier#0 Compilation.recordTwin#0 Compilation.recordTwin#0 Compilation.recordTwin#0 Compilation.resolveBareSpecifier#0
   stackSites=0 stackLocals=0
   callee +0:9 isNishSourceModule -> @isNishSourceModule
   local +5:13 root: string (const)
@@ -5489,35 +5497,42 @@ function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier:
   local +45:13 name: string (const)
   callee +46:31 isStdModuleName -> @isStdModuleName
   local +51:15 escaped: ResolvedModule (const)
-  local +76:13 nativePath: string (const)
-  callee +76:26 stdModulePath -> @stdModulePath
-  callee +76:40 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +76:60 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  local +77:13 nativeName: string (const)
-  callee +77:26 stdModuleName -> @stdModuleName
-  callee +77:40 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  local +78:13 wasmPath: string (const)
-  callee +78:24 wasmTwinOf -> @wasmTwinOf
-  local +79:13 windowsPath: string (const)
-  callee +79:27 windowsTwinOf -> @windowsTwinOf
-  local +80:13 wasm: boolean (const)
-  callee +80:20 isWasmBuild -> @isWasmBuild
-  local +81:13 windows: boolean (const)
-  local +82:13 wasmPaired: boolean (const)
-  callee +82:26 hasFile -> @hasFile
-  local +83:13 windowsPaired: boolean (const)
-  callee +83:29 hasFile -> @hasFile
-  local +84:11 path: string (let)
-  local +85:11 moduleName: string (let)
-  callee +88:22 wasmTwinOf -> @wasmTwinOf
-  callee +91:22 windowsTwinOf -> @windowsTwinOf
-  callee +94:9 Compilation.recordTwin -> @Compilation.recordTwin
-  callee +97:9 Compilation.recordTwin -> @Compilation.recordTwin
-  local +99:13 std: ResolvedModule (const)
-  local +108:13 resolvedPath: string (const)
-  callee +108:28 resolveModule -> @resolveModule
-  local +109:13 relative: ResolvedModule (const)
-  callee +117:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
+  local +77:13 nativePath: string (const)
+  callee +77:26 stdModulePath -> @stdModulePath
+  callee +77:40 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +77:60 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  local +78:13 nativeName: string (const)
+  callee +78:26 stdModuleName -> @stdModuleName
+  callee +78:40 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  local +79:13 wasmPath: string (const)
+  callee +79:24 wasmTwinOf -> @wasmTwinOf
+  local +80:13 windowsPath: string (const)
+  callee +80:27 windowsTwinOf -> @windowsTwinOf
+  local +81:13 wasm: boolean (const)
+  callee +81:20 isWasmBuild -> @isWasmBuild
+  local +82:13 windows: boolean (const)
+  local +83:13 wasmPaired: boolean (const)
+  callee +83:26 hasFile -> @hasFile
+  local +84:13 windowsPaired: boolean (const)
+  callee +84:29 hasFile -> @hasFile
+  local +85:13 darwinPath: string (const)
+  callee +85:26 darwinTwinOf -> @darwinTwinOf
+  local +86:13 darwinPaired: boolean (const)
+  callee +86:28 hasFile -> @hasFile
+  local +87:11 path: string (let)
+  local +88:11 moduleName: string (let)
+  callee +91:22 wasmTwinOf -> @wasmTwinOf
+  callee +94:22 windowsTwinOf -> @windowsTwinOf
+  callee +95:34 isDarwinBuild -> @isDarwinBuild
+  callee +97:22 darwinTwinOf -> @darwinTwinOf
+  callee +100:9 Compilation.recordTwin -> @Compilation.recordTwin
+  callee +103:9 Compilation.recordTwin -> @Compilation.recordTwin
+  callee +106:9 Compilation.recordTwin -> @Compilation.recordTwin
+  local +108:13 std: ResolvedModule (const)
+  local +117:13 resolvedPath: string (const)
+  callee +117:28 resolveModule -> @resolveModule
+  local +118:13 relative: ResolvedModule (const)
+  callee +126:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
 function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveBareSpecifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:7
@@ -5549,7 +5564,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   local +2:13 first: PackageCopy (const)
   callee +3:84 describeVersion -> @describeVersion
   callee +3:136 describeVersion -> @describeVersion
-  local +10:11 engine: i32 (const)
+  local +10:11 engine: EngineFloor (const)
   callee +10:20 manifestEngineCheck -> @manifestEngineCheck
   callee +12:124 manifestEngineRange -> @manifestEngineRange
   callee +16:99 manifestEngineRange -> @manifestEngineRange

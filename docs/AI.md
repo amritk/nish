@@ -1308,7 +1308,7 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions
@@ -2305,7 +2305,7 @@ export const main = (): i32 => {
   the jump would leave it, as `firstPair` does below; for `continue outer`, put
   the inner loop in a function that returns whether to go on. Only
   the compatibility dialect accepts them, under `--compat`,
-  `--compat=labels` or `"compat": ["labels"]` in `package.json` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
+  `--compat=labels` or `"nish": { "compat": ["labels"] }` in `package.json` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
 - `process.exit(code)` and `panic(msg)` **terminate control flow**, so a
   non-`void` function may end with either.
 - **Unreachable code is an error**, not a warning: anything after a `return`,

@@ -1,10 +1,11 @@
 /**
- * `nish/net/tls-tcp` — TLS 1.3 over TCP (WP34 T2): a pool of server
+ * `nish/net/tls-tcp` — TLS over TCP (WP34 T2): a pool of TLS 1.3 server
  * connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`,
  * for a program that owns its readiness loop; and `TlsTcpClient`, one
  * client connection that authenticates the server (`nish/net/tls/verify`)
  * and is driven by the same kind of loop or, through `tlsConnect`,
- * `readWait` and `writeAll`, by none (its own comment, below, says how).
+ * `readWait` and `writeAll`, by none (its own comment, below, says how). The
+ * client speaks TLS 1.3 only, unless its config's `allowTls12` is set.
  *
  *     const listener = tcpListen("0.0.0.0", 8443, 128);
  *     const tls = new TlsTcpServer(config, listener, 64);
@@ -125,8 +126,13 @@ import { TLS_SERVER_EPHEMERAL_SIZE, TlsKeySigner, TlsServer, TlsServerConfig } f
 import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { TlsClient, TlsClientConfig } from "nish/net/tls/client"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
-import { TlsClientTrust, tlsClientAuthenticate, tlsClientSystemTrust } from "nish/net/tls/verify"
-import { TLS_ALERT_INTERNAL_ERROR } from "nish/net/tls/codec"
+import {
+  TlsClientTrust,
+  tlsClientAuthenticate,
+  tlsClientChain,
+  tlsClientSystemTrust,
+} from "nish/net/tls/verify"
+import { TLS_ALERT_INTERNAL_ERROR, TLS_LEGACY_VERSION } from "nish/net/tls/codec"
 import { TLS_MAX_RECORD } from "nish/net/tls/record"
 import { TlsTicketKeyInfo, TlsTicketStrikes } from "nish/net/tls/ticket"
 import {
@@ -1051,9 +1057,10 @@ export class TlsTcpServer {
 }
 
 /**
- * One TLS 1.3 client connection over TCP: a `TlsRecordClient` driving a
+ * One TLS client connection over TCP: a `TlsRecordClient` driving a
  * `TlsClient` on a socket `tcpConnect` opened, for a program that owns its
- * readiness loop, as `TlsTcpServer` is for a server.
+ * readiness loop, as `TlsTcpServer` is for a server. It speaks TLS 1.3, and
+ * TLS 1.2 too when its `TlsClientConfig.allowTls12` is set.
  *
  *     const client = new TlsTcpClient(addr, new TlsClientConfig("example.com", ["h2"]), trust);
  *     pollAdd(loop, client.fd(), client.interest() & 3, TOKEN);
@@ -1066,7 +1073,9 @@ export class TlsTcpServer {
  * **The server is always authenticated.** When the handshake reaches the
  * server's certificate chain and CertificateVerify, the client gives its own
  * verdict at once (`tlsClientAuthenticate` in `nish/net/tls/verify`) under
- * `trust` and the wall clock, before it reads the server's Finished, so
+ * `trust` and the wall clock, before it reads the server's Finished. Under
+ * TLS 1.2, where the server signs its key exchange instead, the chain and that
+ * signature are checked before the client's own Finished is sent. So
  * `interest` never says `TLS_RECORD_AUTH` and there is no way to open a
  * connection to a server the trust does not vouch for. A refusal fails the
  * connection with its alert sent: `failure()` names it.
@@ -1268,6 +1277,29 @@ export class TlsTcpClient {
     return this.flush()
   }
 
+  /** Gives the connection its verdict on the server at `nowMs`, a Unix time in milliseconds. */
+  private judge(nowMs: i64): void {
+    const conn: TlsRecordClient = this.conn
+    if (conn.tls.version() !== TLS_LEGACY_VERSION) {
+      tlsClientAuthenticate(conn, this.trust, nowMs)
+      return
+    }
+    // TLS 1.2 has no CertificateVerify: the server signed its key exchange, and
+    // `authenticate(true)` checks that. It takes RSA PKCS#1 v1.5, which
+    // `tlsClientAuthenticate`, holding to TLS 1.3's schemes, refuses.
+    const alert: i32 = tlsClientChain(
+      conn.tls.peerCertificates(),
+      conn.tls.config.serverName,
+      nowMs,
+      this.trust
+    )
+    if (alert === 0) {
+      conn.authenticate(true)
+    } else {
+      conn.reject(alert)
+    }
+  }
+
   /**
    * Authenticates the server once the handshake asks for it, then writes the
    * connection's output until the socket would block or it is all sent, and
@@ -1281,7 +1313,7 @@ export class TlsTcpClient {
       return TLS_RECORD_WANT_WRITE
     }
     if ((this.conn.interest() & TLS_RECORD_AUTH) !== 0) {
-      tlsClientAuthenticate(this.conn, this.trust, wallClockNanos() / TLS_TCP_NANOS_PER_MS)
+      this.judge(wallClockNanos() / TLS_TCP_NANOS_PER_MS)
     }
     const conn: TlsRecordClient = this.conn
     while (true) {
@@ -1625,7 +1657,7 @@ export const tlsConnect = (addr: u8[], serverName: string, alpn: string[], timeo
  * `tlsConnect` under a `config` and `trust` of the caller's.
  *
  * @param addr The server's address and port in `nish:net`'s 18-byte form.
- * @param config The server name, ALPN protocols and the rest of the ClientHello.
+ * @param config The server name, ALPN protocols and the rest of the ClientHello; `allowTls12` is off unless it sets it.
  * @param trust The roots the server's chain is checked against, such as one `tlsClientSystemTrust` read.
  * @param timeoutMs How long the whole connect may take, in milliseconds on the monotonic clock.
  * @returns The client, open or failed; the caller owns it and calls `close` when done with it.

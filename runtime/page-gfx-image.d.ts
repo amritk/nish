@@ -10,6 +10,8 @@ export interface GfxImagesOptions {
   readonly device: unknown;
   /** The module's memory, which the pixels are read from. */
   readonly memory: WebAssembly.Memory;
+  /** Whether pictures are copied into the images, which makes each texture a render target too. False by default. */
+  readonly pictures?: boolean;
 }
 
 /** The images one game made. */
@@ -51,6 +53,25 @@ export interface GfxImages {
     width: number,
     height: number,
   ): number;
+  /**
+   * Whether an image was made with this size.
+   *
+   * @param image - the image
+   * @param width - the width asked about
+   * @param height - the height asked about
+   * @returns true when both are the image's
+   */
+  fits(image: number, width: number, height: number): boolean;
+  /**
+   * Writes a decoded picture over one layer, its colours and transparency as
+   * they are in the bitmap.
+   *
+   * @param image - an RGBA image, made with `pictures` set
+   * @param layer - its layer
+   * @param bitmap - an `ImageBitmap` of the image's size
+   * @returns 1, or 0 when it wrote nothing
+   */
+  picture(image: number, layer: number, bitmap: { readonly width: number; readonly height: number }): number;
   /**
    * Makes the smaller levels of every layer written since the last call, and
    * does nothing when none was. A frame calls it before it is submitted.

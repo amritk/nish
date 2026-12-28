@@ -9106,6 +9106,309 @@ int main(void) {
   }
 }
 
+export const hppSections = async () => {
+  if (!picks("hpp")) {
+    return
+  }
+  // --- WP99 S18: `--emit-hpp`, the C++ header over the C one ---
+  // `tests/hpp/<case>/` holds a library, a C++ host that reaches it through
+  // `lib.hpp` alone, and what the host prints under every standard below.
+  if (!selects("hpp")) {
+    return
+  }
+  if (!HAS_CLANG) {
+    skip("hpp: the libraries and their C++ hosts are built with clang, and clang is missing")
+    return
+  }
+  const limit = { encoding: "utf8", timeout: 120_000 }
+  const work = path.join(buildDir, "hpp")
+  fs.rmSync(work, { recursive: true, force: true })
+  fs.mkdirSync(work, { recursive: true })
+  const hppDir = path.join(root, "tests", "hpp")
+  const warnings = ["-Wall", "-Wextra", "-Werror"]
+  // Writes both headers of `source` to `out`, `lib.hpp` unless `stem` says
+  // other. A `nish.h` there would stand in for the runtime's own.
+  const emit = (source, out, stem = "lib", args = []) => {
+    const line = [source, "-o", `${out}/`, "--emit-header", path.join(out, `c-${stem}.h`)]
+    line.push("--emit-hpp", path.join(out, `${stem}.hpp`), ...args)
+    return spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, ...limit })
+  }
+  // The plan's two standards, then the two shapes clang's library may not
+  // have: a real `std::expected`, and a host built without exceptions.
+  const gxx = "g++"
+  const HAS_GXX = has(gxx) && !IS_MACHO
+  const hasExpected =
+    HAS_GXX &&
+    spawnSync(gxx, ["-std=c++23", "-x", "c++", "-fsyntax-only", "-"], {
+      input: "#include <expected>\n#ifndef __cpp_lib_expected\n#error none\n#endif\n",
+      ...limit,
+    }).status === 0
+  const compilers = [
+    ["clang++", "-std=c++17"],
+    ["clang++", "-std=c++23"],
+  ]
+  if (HAS_GXX) {
+    compilers.push([gxx, "-std=c++17", "-fno-exceptions"])
+  } else {
+    skip("hpp: the hosts built with -fno-exceptions, which are g++'s")
+  }
+  if (hasExpected) {
+    compilers.push([gxx, "-std=c++23"])
+  } else {
+    skip(
+      "hpp: `std::expected` itself, and one program of a C++17 and a C++23 unit, which need a g++ whose C++23 library has it"
+    )
+  }
+
+  const names = fs.readdirSync(hppDir)
+  const built = {}
+  await Promise.all(
+    names.map(async (name) => {
+      const dir = path.join(hppDir, name)
+      const out = path.join(work, name)
+      fs.mkdirSync(out)
+      const archive = path.join(out, "liblib.a")
+      const lib = await emit(path.join(dir, "lib.ts"), out, "lib", ["--lib", "static", "--link", archive])
+      check(`hpp ${name}: the library builds, and writes both headers`, lib.status === 0, shown(lib))
+      if (lib.status !== 0) {
+        return
+      }
+      built[name] = { out, archive }
+      const expected = fs.readFileSync(path.join(dir, "expected.out"), "utf8")
+      await Promise.all(
+        compilers.map(async ([cxx, ...flags], i) => {
+          const exe = path.join(out, `host${i}`)
+          const line = [...flags, ...warnings, "-I", out, "-I", path.join(root, "runtime")]
+          line.push(path.join(dir, "host.cpp"), archive, "-lm", "-pthread", "-o", exe)
+          const linked = await spawnAsync(cxx, line, limit)
+          const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
+          check(
+            `hpp ${name}: a ${cxx} ${flags.join(" ")} host prints what it should`,
+            ran.status === 0 && ran.stdout === expected,
+            shown(ran)
+          )
+        })
+      )
+    })
+  )
+
+  const syntax = (file, include, ...flags) => {
+    const line = ["-std=c++17", "-fsyntax-only", ...warnings, ...flags]
+    line.push("-I", include, "-I", path.join(root, "runtime"), file)
+    return spawnAsync("clang++", line, limit)
+  }
+
+  if (built.handles) {
+    const header = fs.readFileSync(path.join(built.handles.out, "lib.hpp"), "utf8")
+    check(
+      "hpp handles: a handle class's constructor is named as not wrapped, and has no wrapper",
+      header.includes(
+        "/* Door.constructor(this: Door, id: number): void: not wrapped; call an exported function that opens one. */"
+      ) && !header.includes("Door_constructor"),
+      header
+    )
+  }
+
+  if (built.values) {
+    const { out, archive } = built.values
+    const header = fs.readFileSync(path.join(out, "lib.hpp"), "utf8")
+    check(
+      "hpp values: a function the C header does not declare is named with its reason, and not declared",
+      ["c-lib.h", "lib.hpp"].every((file) => {
+        const text = fs.readFileSync(path.join(out, file), "utf8")
+        return (
+          text.includes(
+            "/* countDigits(digits: integer<0, 9>[]): number: not declared; no C spelling for one of its types. */"
+          ) && !/\bcountDigits\(/.test(text.replace(/\/\*[\s\S]*?\*\//g, ""))
+        )
+      }),
+      header
+    )
+
+    // One program from a C++17 and a C++23 unit.
+    if (hasExpected) {
+      const unit = path.join(hppDir, "values", "unit.cpp")
+      const object = async (name, ...flags) => {
+        const file = path.join(out, `${name}.o`)
+        const line = ["-c", "-O0", `-DUNIT=${name}`, ...flags, ...warnings]
+        line.push("-I", out, "-I", path.join(root, "runtime"), unit, "-o", file)
+        return [file, await spawnAsync(gxx, line, limit)]
+      }
+      const [[old, oldBuilt], [fresh, freshBuilt]] = await Promise.all([
+        object("old", "-std=c++17"),
+        object("fresh", "-std=c++23", "-DUNIT_MAIN"),
+      ])
+      const exe = path.join(out, "mixed")
+      const line = [old, fresh, archive, "-lm", "-pthread", "-o", exe]
+      const linked = await spawnAsync(gxx, line, limit)
+      const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
+      check(
+        "hpp values: a C++17 and a C++23 unit of one program each keep their own result type",
+        ran.status === 0 && ran.stdout === "4 4 -8 -8\n",
+        [oldBuilt, freshBuilt, ran].map(shown).join("\n")
+      )
+    }
+  }
+
+  // The namespace is the file's name made an identifier no header has.
+  const named = path.join(work, "names-of-files")
+  fs.mkdirSync(named)
+  const one = path.join(named, "one.ts")
+  fs.writeFileSync(one, "export const one = (): i32 => 1;\n")
+  const other = path.join(named, "other.ts")
+  fs.writeFileSync(other, "export const other = (): i32 => 2;\n")
+  const stems = [
+    ["my-lib", "my_lib", one, "one"],
+    ["class", "class_", other, "other"],
+    ["2d", "n2d", one, "one"],
+    ["_x", "n_x", one, "one"],
+    ["std", "std_", one, "one"],
+    ["nish", "nish_", one, "one"],
+    ["EOF", "EOF_", one, "one"],
+    ["rand", "rand_", one, "one"],
+    ["div", "div_", one, "one"],
+    ["at_quick_exit", "at_quick_exit_", one, "one"],
+  ]
+  await Promise.all(
+    stems.map(async ([stem, space, source, fn]) => {
+      const wrote = await emit(source, named, stem)
+      const user = path.join(named, `${stem}-user.cpp`)
+      fs.writeFileSync(user, `#include "${stem}.hpp"\nint use() { return ${space}::${fn}(); }\n`)
+      const read = wrote.status === 0 ? await syntax(user, named) : wrote
+      check(`hpp: ${stem}.hpp declares namespace ${space}`, read.status === 0, shown(read))
+    })
+  )
+  // The other two endings a C++ header has are no part of the name either.
+  await Promise.all(
+    [".hh", ".hxx"].map(async (ending) => {
+      const file = path.join(named, `ended${ending}`)
+      const line = [
+        one,
+        "-o",
+        `${named}/`,
+        "--emit-header",
+        path.join(named, "c-ended.h"),
+        "--emit-hpp",
+        file,
+      ]
+      const wrote = await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, ...limit })
+      check(
+        `hpp: ended${ending} declares namespace ended`,
+        wrote.status === 0 && fs.readFileSync(file, "utf8").includes("\nnamespace ended {\n"),
+        shown(wrote)
+      )
+    })
+  )
+  const both = path.join(named, "both.cpp")
+  fs.writeFileSync(
+    both,
+    `#include "my-lib.hpp"\n#include "class.hpp"\n#include "my-lib.hpp"\nint use() { return my_lib::one() + class_::other(); }\n`
+  )
+  const read = await syntax(both, named)
+  check(
+    "hpp: one C++ file includes two libraries' headers, and one of them twice",
+    read.status === 0,
+    shown(read)
+  )
+
+  // C keeps a struct's tag apart from a function, so one library may have both
+  // under one name: the namespace takes the function, and not the C one too.
+  fs.writeFileSync(
+    path.join(named, "point.ts"),
+    `export interface Point {
+  x: i32;
+}
+export const first = (p: Point): i32 => p.x;
+`
+  )
+  const tagged = path.join(named, "tagged.ts")
+  fs.writeFileSync(
+    tagged,
+    `import { first, Point as P } from "./point";
+export const Point = (x: i32): P => ({ x });
+export const firstOf = (p: P): i32 => first(p);
+`
+  )
+  const tag = await emit(tagged, named, "tagged")
+  const tagUser = path.join(named, "tagged-user.cpp")
+  fs.writeFileSync(
+    tagUser,
+    `#include "tagged.hpp"\nint use() { return tagged::firstOf(tagged::Point(1)); }\n`
+  )
+  const tagRead = tag.status === 0 ? await syntax(tagUser, named) : tag
+  check(
+    "hpp: a function named as another module's struct is the one the namespace has",
+    tagRead.status === 0,
+    shown(tagRead)
+  )
+
+  // <stdlib.h>, <ctype.h> and <stdio.h> have these, and the C++ headers the
+  // generated one includes bring all three in.
+  const taken = path.join(named, "taken.ts")
+  fs.writeFileSync(
+    taken,
+    `export const rand = (): i32 => 1;
+export const div = (a: i32): i32 => a;
+export const toupper = (c: i32): i32 => c;
+export const isinf = (x: i32): i32 => x;
+export const wcscat = (x: i32): i32 => x;
+export enum SEEK {
+  SET = 1,
+}
+export const seek = (s: SEEK): SEEK => s;
+`
+  )
+  const refused = await emit(taken, named, "taken")
+  check(
+    "hpp: a function or an enum member C spells like the C library's is refused",
+    refused.status === 1 &&
+      ["rand", "div", "toupper", "isinf", "wcscat", "SEEK_SET"].every((name) =>
+        refused.stderr.includes(`is \`${name}\` in C,`)
+      ),
+    shown(refused)
+  )
+
+  // Command lines that cannot write one.
+  const h = path.join(named, "x.h")
+  const hpp = path.join(named, "x.hpp")
+  for (const [claim, args, message] of [
+    ["without --emit-header", ["--emit-hpp", hpp], "--emit-hpp needs --emit-header <file.h>"],
+    [
+      "over the C header",
+      ["--emit-header", h, "--emit-hpp", path.join(named, ".", "..", path.basename(named), "x.h")],
+      "--emit-hpp and --emit-header name one file",
+    ],
+    [
+      "over the C header, one of them spelled from the working directory",
+      ["--emit-header", path.relative(root, h), "--emit-hpp", h],
+      "--emit-hpp and --emit-header name one file",
+    ],
+    [
+      "over the C header, in a directory neither has made yet",
+      [
+        "--emit-header",
+        path.relative(root, path.join(named, "new", "x.h")),
+        "--emit-hpp",
+        path.join(named, "new", "x.h"),
+      ],
+      "--emit-hpp and --emit-header name one file",
+    ],
+    ["with no file", ["--emit-hpp"], "--emit-hpp needs a file"],
+    [
+      "with --emit-ts",
+      ["--emit-ts", `${named}/`, "--emit-hpp", hpp],
+      "`--emit-hpp` cannot be used with --emit-ts,",
+    ],
+  ]) {
+    const r = await spawnAsync(NISH, withAllowPanics(NISH, [one, ...args]), { cwd: root, ...limit })
+    check(
+      `hpp: --emit-hpp ${claim} is refused`,
+      r.status === 2 && r.stderr.includes(message) && !fs.existsSync(h) && !fs.existsSync(hpp),
+      shown(r)
+    )
+  }
+}
+
 export const stdJsonValueRangesSections = async () => {
   if (!picks("stdJsonValueRanges")) {
     return
@@ -9640,6 +9943,424 @@ export const stdJsonRecoverSections = async () => {
         )
       } finally {
         security("delete-keychain", keychain)
+        fs.rmSync(home, { recursive: true, force: true })
+      }
+    }
+  }
+
+  // PKI-R7 against the real thing: a root the machine's administrator trusts is
+  // trusted by a fetch, one it denies is not, and a setting narrowed to a host, an
+  // application, a use or another policy denies but never trusts. The change is made in the
+  // admin domain, because one in the user domain asks on the screen, and root
+  // changes the admin domain on CI's runners without being asked. The
+  // certificates go into the System keychain, because the admin domain lists
+  // only those it finds there. Both are the whole machine's, so it runs only
+  // where NISH_TRUST_SETTINGS_TEST says the machine is a throwaway one: CI's
+  // macos-keychain job sets it, and an ordinary run on a Mac skips.
+  if (selects("keychain-roots")) {
+    if (process.platform !== "darwin" || process.env.NISH_TRUST_SETTINGS_TEST !== "1") {
+      skip(
+        `keychain-roots: pkiLoadSystemRoots and the macOS trust settings (needs macOS and NISH_TRUST_SETTINGS_TEST=1, which lets it change what the whole machine trusts; this is ${process.platform})`
+      )
+    } else {
+      const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-trust-")))
+      const file = (name) => path.join(home, name)
+      const systemKeychain = "/Library/Keychains/System.keychain"
+      const env = { ...process.env }
+      delete env.SSL_CERT_FILE
+      delete env.SSL_CERT_DIR
+      const options = { cwd: home, env, encoding: "utf8", timeout: 60000 }
+      const timedOut = (r) => r.error?.code === "ETIMEDOUT"
+      const pidFile = file("security.pid")
+      /**
+       * Runs `security` as root. The timeout reaches `sudo`, and a `security` it
+       * left running could hold up the next one, so the shell records the process
+       * id that `exec` keeps, and a call that times out is killed by that id.
+       */
+      const sudo = (args) => {
+        fs.rmSync(pidFile, { force: true })
+        const run = 'echo $$ > "$0" && exec /usr/bin/security "$@"'
+        const r = spawnSync("sudo", ["-n", "/bin/sh", "-c", run, pidFile, ...args], options)
+        if (timedOut(r) && fs.existsSync(pidFile)) {
+          const pid = fs.readFileSync(pidFile, "utf8").trim()
+          if (/^[1-9]\d*$/.test(pid)) {
+            spawnSync("sudo", ["-n", "/bin/kill", "-KILL", pid], options)
+          }
+        }
+        return r
+      }
+      const failed = (runs) =>
+        runs
+          .filter((r) => r.status !== 0)
+          .map(shown)
+          .join("\n")
+      const refused = "HTTP_E_CERTIFICATE"
+      const answered = "status 200"
+      // One setting each, the options `security` narrows it with, and what a
+      // fetch and a file's copy of the root come to under it. The denies fetch
+      // nothing useful, since a root no setting trusts is refused anyway: what
+      // they show is whether the file keeps it. The narrowed one carries every
+      // narrowing at once, so ignoring a deny for any one of them keeps the root.
+      const narrowed = [
+        {
+          ca: "tls",
+          result: "trustRoot",
+          by: ["-p", "ssl"],
+          want: [answered, "kept"],
+          says: "a trust for the TLS policy counts",
+        },
+        {
+          ca: "host",
+          result: "trustRoot",
+          by: ["-p", "ssl", "-s", "localhost"],
+          want: [refused, "kept"],
+          says: "a trust for one host name does not count, even for that host",
+        },
+        {
+          ca: "app",
+          result: "trustRoot",
+          by: ["-a", "/usr/bin/curl"],
+          want: [refused, "kept"],
+          says: "a trust for one application does not count",
+        },
+        {
+          ca: "usage",
+          result: "trustRoot",
+          by: ["-u", "8"],
+          want: [refused, "kept"],
+          says: "a trust for one key usage does not count",
+        },
+        {
+          ca: "mail",
+          result: "trustRoot",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a trust for the mail policy does not count",
+        },
+        {
+          ca: "under",
+          result: "trustAsRoot",
+          by: [],
+          want: [answered, "kept"],
+          says: "a certificate another one signed counts when it is trusted as a root",
+        },
+        {
+          ca: "deny",
+          result: "deny",
+          by: ["-p", "ssl", "-s", "other.example", "-a", "/usr/bin/curl", "-u", "8"],
+          want: [refused, "dropped"],
+          says: "a deny for one host, application and key usage still denies",
+        },
+        {
+          ca: "maildeny",
+          result: "deny",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a deny for the mail policy does not count",
+        },
+      ]
+      // `over` only signs `under`: it gets no setting and no server.
+      const authorities = ["good", "bad", ...narrowed.map(({ ca }) => ca)]
+      // What the machine has been given, for the end of the check to take back:
+      // the certificates, and the result each one's setting has now.
+      const installed = new Set()
+      const settled = new Map()
+      const trust = (ca, result, by = []) => {
+        installed.add(ca)
+        const r = sudo([
+          "add-trusted-cert",
+          "-d",
+          "-r",
+          result,
+          ...by,
+          "-k",
+          systemKeychain,
+          file(`${ca}.pem`),
+        ])
+        if (r.status === 0) {
+          settled.set(ca, result)
+        }
+        return r
+      }
+      const distrust = (ca) => {
+        const r = sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
+        if (r.status === 0) {
+          settled.delete(ca)
+        }
+        return r
+      }
+      /** The certificates a `dump-trust-settings` names, or null when it gives no answer. */
+      const holds = (r) => {
+        const none = `${r.stdout}${r.stderr}`.includes("No Trust Settings were found")
+        return r.status === 0 || (none && r.status !== null)
+          ? [...r.stdout.matchAll(/^Cert \d+: (.*)$/gm)].map(([, name]) => name).sort()
+          : null
+      }
+      // What the admin domain held before this section, for its end to match.
+      const heldBefore = holds(sudo(["dump-trust-settings", "-d"]))
+      let server = null
+      try {
+        // A configuration file rather than `-addext`, which not every LibreSSL has.
+        fs.writeFileSync(
+          file("pki.cnf"),
+          [
+            "[req]",
+            "distinguished_name = dn",
+            "[dn]",
+            "[ca]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
+            // `[ca]` for a certificate another one signs. An OpenSSL that adds no
+            // authority key identifier of its own would leave it without one, and
+            // `nish/crypto/pki` then refuses it whatever the settings say.
+            "[under]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
+            "authorityKeyIdentifier = keyid",
+            "[leaf]",
+            "subjectAltName = DNS:localhost",
+            "basicConstraints = CA:FALSE",
+            "authorityKeyIdentifier = keyid",
+            "",
+          ].join("\n")
+        )
+        const openssl = (...args) => spawnSync("openssl", args, options)
+        const makeKey = (name) =>
+          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${name}.key`)
+        const selfSigned = (ca) => [
+          makeKey(ca),
+          openssl(
+            ...["req", "-x509", "-new", "-sha256", "-config", "pki.cnf", "-extensions", "ca", "-days", "2"],
+            ...["-key", `${ca}.key`, "-out", `${ca}.pem`, "-subj", `/CN=nish trust test ${ca} ${process.pid}`]
+          ),
+        ]
+        const signedBy = (ca, name, extensions, subject) => [
+          makeKey(name),
+          openssl(
+            ...["req", "-new", "-sha256", "-config", "pki.cnf", "-key", `${name}.key`, "-out", `${name}.csr`],
+            ...["-subj", subject]
+          ),
+          openssl(
+            ...["x509", "-req", "-sha256", "-in", `${name}.csr`, "-CA", `${ca}.pem`, "-CAkey", `${ca}.key`],
+            ...["-set_serial", "2", "-days", "1", "-extfile", "pki.cnf", "-extensions", extensions],
+            ...["-out", `${name}.pem`]
+          ),
+        ]
+        const made = [
+          ...selfSigned("over"),
+          ...authorities.flatMap((ca) => [
+            ...(ca === "under"
+              ? signedBy("over", ca, "under", `/CN=nish trust test ${ca} ${process.pid}`)
+              : selfSigned(ca)),
+            ...signedBy(ca, `${ca}-leaf`, "leaf", "/CN=localhost"),
+          ]),
+        ]
+        check(
+          "keychain-roots: the authorities are made, with a leaf each",
+          made.every((r) => r.status === 0),
+          failed(made)
+        )
+
+        const exe = file("client")
+        const built = spawnNish(
+          [path.join(linkDir, "crypto_pki_roots_keychain", "main.ts"), "-o", home + path.sep, "--link", exe],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        check("keychain-roots: the program builds", built.status === 0, shown(built))
+
+        // A process of its own, since every other step here blocks this one's event loop.
+        fs.writeFileSync(
+          file("server.mjs"),
+          [
+            'import fs from "node:fs"',
+            'import https from "node:https"',
+            "const ports = []",
+            "for (const ca of process.argv.slice(2)) {",
+            "  const pair = { key: fs.readFileSync(`${ca}-leaf.key`), cert: fs.readFileSync(`${ca}-leaf.pem`) }",
+            '  const server = https.createServer(pair, (_, res) => res.end("ok"))',
+            '  await new Promise((up) => server.listen(0, "localhost", up))',
+            "  ports.push(server.address().port)",
+            "}",
+            'fs.writeFileSync("ports.now", ports.join(" "))',
+            'fs.renameSync("ports.now", "ports")',
+            "setTimeout(() => process.exit(0), 600000)",
+            "",
+          ].join("\n")
+        )
+        server = spawn(process.execPath, ["server.mjs", ...authorities], { cwd: home, env, stdio: "ignore" })
+        const pause = new Int32Array(new SharedArrayBuffer(4))
+        for (let waited = 0; !fs.existsSync(file("ports")) && waited < 30000; waited += 50) {
+          Atomics.wait(pause, 0, 0, 50)
+        }
+        const up = fs.existsSync(file("ports"))
+        check("keychain-roots: a server for each authority listens", up, "no ports after 30 s")
+        const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : authorities.map(() => "1")
+        const url = (ca) => `https://localhost:${ports[authorities.indexOf(ca)]}/`
+        /**
+         * What a fetch from the server of each of `cas` gives, in their order,
+         * then whether each one's root survives in a file.
+         */
+        const fetches = (name, cas, want) => {
+          const r = spawnSync(exe, [...cas.map(url), ...cas.map((ca) => file(`${ca}.pem`))], options)
+          check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
+        }
+        const both = ["good", "bad"]
+
+        // A refusal below is the setting's doing only if nothing else is wrong
+        // with that server or its certificates.
+        fs.writeFileSync(
+          file("all.pem"),
+          authorities.map((ca) => fs.readFileSync(file(`${ca}.pem`), "utf8")).join("")
+        )
+        const sound = spawnSync(exe, authorities.map(url), {
+          ...options,
+          env: { ...env, SSL_CERT_FILE: file("all.pem") },
+        })
+        check(
+          "keychain-roots: every server is answered when SSL_CERT_FILE holds the roots",
+          sound.status === 0 && sound.stdout === `${answered}\n`.repeat(authorities.length),
+          shown(sound)
+        )
+
+        fetches("neither root is trusted before a setting says so", both, [refused, refused, "kept", "kept"])
+
+        const trusted = both.map((ca) => trust(ca, "trustRoot"))
+        check(
+          "keychain-roots: security trusts both roots",
+          trusted.every((r) => r.status === 0),
+          failed(trusted)
+        )
+        fetches("a root the admin settings trust is trusted", both, [answered, answered, "kept", "kept"])
+
+        const denied = trust("bad", "deny")
+        check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
+        fetches("a root the admin settings deny is not, and the other still is", both, [
+          answered,
+          refused,
+          "kept",
+          "dropped",
+        ])
+
+        const removed = distrust("good")
+        check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))
+        fetches("a root whose setting is removed is not trusted", both, [refused, refused, "kept", "dropped"])
+
+        const set = narrowed.map(({ ca, result, by }) => trust(ca, result, by))
+        check(
+          "keychain-roots: security takes every narrowed setting",
+          set.every((r) => r.status === 0),
+          failed(set)
+        )
+        for (const { ca, want, says } of narrowed) {
+          fetches(says, [ca], want)
+        }
+      } finally {
+        if (server !== null) {
+          server.kill("SIGKILL")
+        }
+        // The machine's own lists decide, before and after: a removal killed by
+        // its timeout passes only if what it was to remove is gone, with the one
+        // exception below, and any other failure still fails.
+        options.timeout = 20000
+        const calls = []
+        const timed = (what, run) => {
+          const start = Date.now()
+          const r = run()
+          calls.push({ what, ms: Date.now() - start, r })
+          return r
+        }
+        /** A command that only lists, asked once more when it times out. */
+        const list = (...args) => {
+          const ask = () => timed(args[0], () => sudo(args))
+          const first = ask()
+          return timedOut(first) ? ask() : first
+        }
+        /**
+         * Takes `cas` back with `remove`, and again those that a call which timed
+         * out left behind. `listed` is what the machine holds of them, or null
+         * when it cannot say.
+         */
+        const takeBack = (cas, remove, listed) => {
+          const before = listed()
+          for (const ca of cas) {
+            remove(ca)
+          }
+          let left = listed()
+          if (left !== null && left.length > 0 && calls.some(({ r }) => timedOut(r))) {
+            for (const ca of left) {
+              remove(ca)
+            }
+            left = listed()
+          }
+          return { before, left, clean: before?.length === cas.length && left?.length === 0 }
+        }
+        // The settings first: the admin domain lists only certificates it finds
+        // in a keychain, so a setting left behind would not show afterwards.
+        const added = [...installed]
+        // The denies go last, so that what the exception below can leave behind
+        // is never a trusted root.
+        const denies = (ca) => settled.get(ca) === "deny"
+        const newest = [...settled.keys()].reverse()
+        const withSetting = [...newest.filter((ca) => !denies(ca)), ...newest.filter(denies)]
+        const subject = (ca) => `nish trust test ${ca} ${process.pid}`
+        const heldNow = () => holds(list("dump-trust-settings", "-d"))
+        const settings = takeBack(
+          withSetting,
+          (ca) => timed(`remove-trusted-cert ${ca}`, () => distrust(ca)),
+          () => {
+            const held = heldNow()
+            return held && withSetting.filter((ca) => held.includes(subject(ca)))
+          }
+        )
+        const heldAfter = heldNow()
+        // The exception: on CI's runners the removal that would leave the admin
+        // domain empty hangs, whichever root it is for, and so does importing an
+        // empty domain over it. Why is not known. So where the domain was empty
+        // before, its last setting may stay, if it is a deny for a root made here
+        // and every removal of it was killed by its timeout.
+        const last = withSetting.at(-1)
+        const stuck =
+          heldBefore?.length === 0 &&
+          settings.before?.length === withSetting.length &&
+          settings.left?.length === 1 &&
+          settings.left[0] === last &&
+          denies(last) &&
+          calls.filter(({ what }) => what === `remove-trusted-cert ${last}`).every(({ r }) => timedOut(r))
+        const expected = stuck ? [subject(last)] : heldBefore
+        const asBefore = expected !== null && JSON.stringify(heldAfter) === JSON.stringify(expected)
+        const sha1 = (ca) =>
+          new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint.replaceAll(":", "")
+        const certificates = takeBack(
+          added,
+          (ca) =>
+            timed(`delete-certificate ${ca}`, () =>
+              sudo(["delete-certificate", "-Z", sha1(ca), systemKeychain])
+            ),
+          () => {
+            const r = list("find-certificate", "-a", "-Z", systemKeychain)
+            return r.status === 0 ? added.filter((ca) => r.stdout.includes(sha1(ca))) : null
+          }
+        )
+        const told = calls.map(({ what, ms, r }) => `${what}: ${ms} ms, ${shown(r)}`).join("\n")
+        for (const { what, ms } of calls.filter(({ r }) => timedOut(r))) {
+          console.log(`NOTE  keychain-roots: security ${what} was killed by its timeout after ${ms} ms`)
+        }
+        if (stuck) {
+          console.log(
+            `NOTE  keychain-roots: the deny for "${subject(last)}" is still in the admin trust settings, since the removal that would empty them hangs`
+          )
+        }
+        const removals = calls.filter(({ what }) => /^(remove|delete)-/.test(what))
+        check(
+          "keychain-roots: every setting and certificate is taken back, but for a last deny whose removal hangs",
+          (settings.clean || stuck) &&
+            asBefore &&
+            certificates.clean &&
+            removals.every(({ r }) => r.status === 0 || timedOut(r)),
+          `settings ${JSON.stringify(settings)}, before ${JSON.stringify(heldBefore)}, after ${JSON.stringify(heldAfter)}\ncertificates ${JSON.stringify(certificates)}\n${told}`
+        )
         fs.rmSync(home, { recursive: true, force: true })
       }
     }

@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 55 modules.
+Drawing into a frame of pixels and making short sounds: 57 modules.
 
 </scalar-card>
 
@@ -62,13 +62,13 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 67 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
 
 </scalar-card>
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 29 modules.
+Hashes, ciphers, signatures, certificates and passwords: 31 modules.
 
 </scalar-card>
 
@@ -201,6 +201,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
+| [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
+| [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
 | [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
@@ -325,13 +327,14 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/serve`](net/serve.md) | An HTTP/1.1 server for an `async` program: one task and one region per request, answers in request order. |
 | [`nish/net/sse`](net/sse.md) | Server-sent events: a `text/event-stream` body read event by event, as the WHATWG HTML standard's "Interpreting an event stream" says (https://html.spec.whatwg.org/multipage/server-sent-events.html). |
 | [`nish/net/static`](net/static.md) | Serves the files under one directory through `nish/net/http-server` (HTTP/1.1, HTTP/2 over TLS and cleartext, HTTP/3) or through `nish/net/handler` (HTTP/1.1), with a content type per extension, an ETag and a Last-Modified, a single byte range, and a path check that refuses to leave the directory. |
-| [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
+| [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS over TCP (WP34 T2): a pool of TLS 1.3 server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
 | [`nish/net/tls/client-auth`](net/tls/client-auth.md) | Reads the certificate a TLS client proves itself with from PEM text, for `TlsClientConfig.clientCertificate`. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
+| [`nish/net/tls/client12`](net/tls/client12.md) | The TLS 1.2 half of the client handshake, for a `TlsClient` whose configuration allows TLS 1.2 and whose server picked it: from the ServerHello to the server's Finished, under the profile of `docs/wp75-tls-client-reach.md` and nothing wider. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
 | [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |
-| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
+| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS client over a byte stream, TLS 1.3 and, when `TlsClientConfig.allowTls12` lets the server pick it, TLS 1.2: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
 | [`nish/net/tls/record-server`](net/tls/record-server.md) | A TLS 1.3 server over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls`'s `TlsServer`, sans-IO. |
 | [`nish/net/tls/record`](net/tls/record.md) | The TLS 1.3 record layer (RFC 8446 §5): the framing of a byte stream into records, the protection of one direction of it under a traffic secret, and the next secret a KeyUpdate moves to. |
 | [`nish/net/tls/record12`](net/tls/record12.md) | TLS 1.2 record protection for the opt-in client profile (`docs/wp75-tls-client-reach.md`): RFC 5246 §6.2.3.3 AEAD records under AES-GCM (RFC 5288) and ChaCha20-Poly1305 (RFC 7905). |
@@ -362,8 +365,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
+| [`nish/crypto/pki-roots-host.darwin`](crypto/pki-roots-host.darwin.md) | Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, comes with the OS version and does not follow the machine's settings: it lacks a root an administrator or a user has trusted and still holds one they have denied. Both come from the trust settings the Keychain keeps, through Security.framework (PKI-R7). |
 | [`nish/crypto/pki-roots-host`](crypto/pki-roots-host.md) | The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. |
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
+| [`nish/crypto/pki-roots-records`](crypto/pki-roots-records.md) | The records the runtime's two readers of a system certificate store answer, cut into certificates: `nishpki_store_read` on Windows and `nishpki_trust_read` on macOS. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
 | [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |

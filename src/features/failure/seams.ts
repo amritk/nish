@@ -37,29 +37,32 @@ import { NodeKind } from "../../syntax/nodes"
 import { CheckedProgram, FieldInfo, FunctionSig, StructInfo } from "../../checker/program"
 import { isFailureModule } from "../../checker/std-modules"
 
-/** A call that is none of the seams. */
-export const FAILURE_SEAM_NONE: i32 = 0
-/** `failureCodeText(code)`. */
-const FAILURE_SEAM_CODE_TEXT: i32 = 1
-/** `failureCodeType(code)`. */
-const FAILURE_SEAM_CODE_TYPE: i32 = 2
-/** `failureLink(link)`. */
-const FAILURE_SEAM_LINK: i32 = 3
-/** `failureCast(link, witness)`. */
-const FAILURE_SEAM_CAST: i32 = 4
+/** Which of `nish:failure`'s compiler-written functions a call is. */
+export enum FailureSeam {
+  /** A call that is none of the seams. */
+  None = 0,
+  /** `failureCodeText(code)`. */
+  CodeText = 1,
+  /** `failureCodeType(code)`. */
+  CodeType = 2,
+  /** `failureLink(link)`. */
+  Link = 3,
+  /** `failureCast(link, witness)`. */
+  Cast = 4,
+}
 
-/** The seam a generic template's source name is, or `FAILURE_SEAM_NONE`. */
-const genericSeam = (name: string): i32 => {
+/** The seam a generic template's source name is, or `FailureSeam.None`. */
+const genericSeam = (name: string): FailureSeam => {
   if (name === "failureCodeText") {
-    return FAILURE_SEAM_CODE_TEXT
+    return FailureSeam.CodeText
   }
   if (name === "failureCodeType") {
-    return FAILURE_SEAM_CODE_TYPE
+    return FailureSeam.CodeType
   }
   if (name === "failureCast") {
-    return FAILURE_SEAM_CAST
+    return FailureSeam.Cast
   }
-  return FAILURE_SEAM_NONE
+  return FailureSeam.None
 }
 
 /**
@@ -68,23 +71,23 @@ const genericSeam = (name: string): i32 => {
  * emitted; `failureLink` is an ordinary function, called only from the
  * module's own walk.
  */
-export const failureSeamOf = (program: CheckedProgram, sig: FunctionSig): i32 => {
+export const failureSeamOf = (program: CheckedProgram, sig: FunctionSig): FailureSeam => {
   const instance = sig.instance
   if (instance === null) {
     return sig.owner === null &&
       sig.sourceName === "failureLink" &&
       isFailureModule(program.packageName, program.source.path)
-      ? FAILURE_SEAM_LINK
-      : FAILURE_SEAM_NONE
+      ? FailureSeam.Link
+      : FailureSeam.None
   }
   const template = instance.template
   if (template === null || template.owner !== null) {
-    return FAILURE_SEAM_NONE
+    return FailureSeam.None
   }
   const home = template.home.program
   return isFailureModule(home.packageName, home.source.path)
     ? genericSeam(template.sourceName)
-    : FAILURE_SEAM_NONE
+    : FailureSeam.None
 }
 
 /** The field `name` of `info`, which the checker gave every seam's struct. */
@@ -149,16 +152,21 @@ const castWhen = (
 }
 
 /** Emit the seam `seam` of the call to `sig` on the emitted `values`. */
-export const emitFailureSeam = (emitter: Emitter, seam: i32, sig: FunctionSig, values: string[]): string => {
-  if (seam === FAILURE_SEAM_CODE_TEXT) {
+export const emitFailureSeam = (
+  emitter: Emitter,
+  seam: FailureSeam,
+  sig: FunctionSig,
+  values: string[]
+): string => {
+  if (seam === FailureSeam.CodeText) {
     const code = typeArgOf(sig)
     return emitter.table.isEnum(code) ? emitEnumStringOf(emitter, code, values[0]) : values[0]
   }
-  if (seam === FAILURE_SEAM_CODE_TYPE) {
+  if (seam === FailureSeam.CodeType) {
     return codeTypeConstant(emitter, typeArgOf(sig))
   }
   const view = structInfoOf(emitter, sig.paramTypes[0])
-  if (seam === FAILURE_SEAM_LINK) {
+  if (seam === FailureSeam.Link) {
     const info = structInfoOf(emitter, emitter.table.stripNull(sig.returnType))
     // `Failure<string>` is named only in `std/failure.ts`, which writes no
     // `.ll`, so a program whose own codes are all enums has no body for it.

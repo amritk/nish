@@ -196,7 +196,7 @@ included, except for the limits on the waits:
   `/etc/hosts` need no query. A lookup still unanswered at `connectTimeoutMs`
   fails with `HTTP_E_CONNECT_TIMEOUT`.
 
-**https** is the same TLS 1.3 as `fetchSync`'s, with the same certificate
+**https** is the same TLS as `fetchSync`'s, with the same certificate
 checks, the same roots (`rootsPemPath`) and the same errors: a certificate
 that is expired, for another name or from a root you do not trust is
 `HTTP_E_CERTIFICATE` with the sentence `fetchSync` gives. Through a proxy it
@@ -208,7 +208,8 @@ to each `RequestInit`. Without a pool, each fetch opens and closes its own.
 **Over HTTP/2**, https fetches with one pool run at the same time on one
 connection, so `awaitAll` of eight fetches makes one TLS handshake. They share
 it when these are the same: origin, `rootsPemPath`, `distrustSpkiSha256`,
-`outbound` (the same object), `maxHeaderBytes` and proxy. A fetch that differs
+`clientCertPemPath` and `clientKeyPemPath`, whether `minTlsVersion` allows TLS
+1.2, `outbound` (the same object), `maxHeaderBytes` and proxy. A fetch that differs
 opens a connection of its own.
 
 - A connection runs up to 100 fetches at once, or fewer when the server says
@@ -277,6 +278,8 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
+| `clientCertPemPath`, `clientKeyPemPath` | null | The PEM files of a [client certificate](tls-client.md#client-certificates) and its key, for an https server that asks for one over TLS 1.3 |
+| `minTlsVersion` | `TLS_VERSION_1_3` | The oldest TLS version an https server may pick; `TLS_VERSION_1_2` [allows TLS 1.2](tls-client.md#tls-12) |
 | `http2` | true | Whether an https server is [offered HTTP/2](#http2) beside HTTP/1.1 |
 | `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |
 | `outbound` | null | The [outbound policy](#fetching-a-url-someone-else-chose) for URLs your program did not choose |
@@ -308,7 +311,9 @@ proxy's user name and password come from its URL; a `Proxy-Authorization`
 you set yourself goes only to an http proxy, in place of the one from its URL,
 and never to the server.
 
-**https** is TLS 1.3, and the server's certificate is always checked: its
+**https** is TLS 1.3, or TLS 1.2 for a server that has nothing newer when you set
+`minTlsVersion` to `TLS_VERSION_1_2` ([what such a server must
+have](tls-client.md#tls-12)). The server's certificate is always checked: its
 chain must end at a root you trust, it must be valid now by the wall clock,
 and it must name the URL's host (or its IP address, for an IP literal). The
 roots are read once per `FetchSyncClient`, and each time the async `fetch` opens
@@ -323,8 +328,10 @@ turns the check off: to talk to a server with its own certificate authority,
 point `rootsPemPath` at that authority's root. A chain through a key you
 list in `distrustSpkiSha256` is `HTTP_E_CERTIFICATE` too, and a hash there
 that is not 32 bytes fails every https fetch rather than being skipped
-([Distrusting a key](tls-certificates.md#distrusting-a-key)). A server that does not speak
-TLS, and a body cut off without TLS's `close_notify`, are `HTTP_E_TLS`.
+([Distrusting a key](tls-certificates.md#distrusting-a-key)).
+
+A server that does not speak TLS or has only a version you do not accept, and a body cut off without TLS's
+`close_notify`, are `HTTP_E_TLS`.
 Revocation is not checked.
 
 ### HTTP/2

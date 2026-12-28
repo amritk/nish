@@ -25,7 +25,8 @@
 # <dir>/runtime-shm.c, the shared-memory regions of `nish/sync/shm`, and
 # <dir>/runtime-region.c, the arenas a program makes and frees one at a time, and,
 # only for a program whose IR declares one of its functions,
-# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on. Each of those
+# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on, and
+# <dir>/runtime-keychain.c, the macOS trust settings of `nish/crypto/pki-roots`. Each of those
 # files says why they are compiled and measured apart.
 #
 # Profiles:
@@ -218,8 +219,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
-#                            the executor; thirteen and the executor for x86_64-w64-windows-gnu),
+#   --runtime-objects <dir>  compile the runtime.c input, its halves, runtime-async.c and
+#                            runtime-keychain.c (seventeen halves; thirteen for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -795,6 +796,22 @@ for i in ${inputs[@]+"${inputs[@]}"}; do
     *.c) if [ -n "$sqlite_dir" ] && [ "$(cd "$(dirname -- "$i")" && pwd -P)" = "$sqlite_dir" ]; then sqlite_wanted=0; break; fi ;;
   esac
 done
+# Adds the runtime unit $1 beside runtime.c, unless --runtime-from supplies its
+# object. Fails, adding nothing, when the caller named the unit itself.
+side_unit() {
+  local i side
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in */"$1"|"$1") return 1 ;; esac
+  done
+  if [ -n "$objects_from" ]; then return 0; fi
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime.c|runtime.c)
+        side="${i%runtime.c}$1"
+        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
+    esac
+  done
+}
 # The async executor (runtime-async.c) is selected by the IR the same way: a
 # module that declares one of its `nish_async_*` functions -- every program
 # that spawns, awaits a kernel wait or runs an async main does -- gets it
@@ -807,22 +824,21 @@ async_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nish_async_' "${lls[@]}"; then
   async_wanted=1
 fi
-if [ "$async_wanted" = 1 ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime-async.c|runtime-async.c) async_wanted=0 ;;
-    esac
-  done
+if [ "$async_wanted" = 1 ] && ! side_unit runtime-async.c; then async_wanted=0; fi
+# The reader of the macOS trust settings (runtime-keychain.c) is selected by the
+# IR as the executor is: only a macOS build of a program that reaches
+# std/crypto/pki-roots-host, itself or through an import, declares
+# `nishpki_trust_read`, so only its link names the two Apple frameworks that
+# unit calls. The host that links a `--lib static` archive names them itself.
+keychain_wanted=0
+keychain_libs=()
+if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
+  keychain_wanted=1
+  if [ "$darwin" = 1 ] || { [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; }; then
+    keychain_libs=(-framework Security -framework CoreFoundation)
+  fi
 fi
-if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime.c|runtime.c)
-        side="${i%runtime.c}runtime-async.c"
-        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
-    esac
-  done
-fi
+if [ "$keychain_wanted" = 1 ] && ! side_unit runtime-keychain.c; then keychain_wanted=0; fi
 # The graphics shim (runtime/gfx/) is selected by the IR the same way: a module
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
@@ -1496,7 +1512,7 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  for unit in runtime.c $halves runtime-async.c; do
+  for unit in runtime.c $halves runtime-async.c runtime-keychain.c; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done
@@ -1534,10 +1550,13 @@ if [ -n "$objects_from" ]; then
   for unit in runtime.c $halves; do
     objects+=("$objects_from/${unit%.c}.o")
   done
-  if [ "$async_wanted" = 1 ]; then
-    [ -f "$objects_from/runtime-async.o" ] || { echo "error: --runtime-from: $objects_from/runtime-async.o is missing" >&2; exit 2; }
-    objects+=("$objects_from/runtime-async.o")
-  fi
+  wanted_units=""
+  if [ "$async_wanted" = 1 ]; then wanted_units="runtime-async"; fi
+  if [ "$keychain_wanted" = 1 ]; then wanted_units="$wanted_units runtime-keychain"; fi
+  for unit in $wanted_units; do
+    [ -f "$objects_from/$unit.o" ] || { echo "error: --runtime-from: $objects_from/$unit.o is missing" >&2; exit 2; }
+    objects+=("$objects_from/$unit.o")
+  done
   inputs=("${objects[@]}")
   # clang runs dsymutil itself when one command compiles and links with -g on
   # macOS; a link of objects does not, so it is run here, while the program's
@@ -1634,6 +1653,7 @@ if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_di
     link_libs+=(-Xlinker -rpath -Xlinker "$i")
   done
 fi
+link_libs+=(${keychain_libs[@]+"${keychain_libs[@]}"})
 # Compiles link_sources[<n>] for a page, with its `own` flags, to link<n>.o.
 # Under --opt speed that is LTO bitcode, so a short C function inlines into the
 # Nish that calls it. Clang writes the source's IR against the sysroot first,
@@ -2453,7 +2473,8 @@ case "$profile${lib:+ library}" in
     # run another version with other options.
     sqlite_objects "${native_compile[@]}" -fPIC -fvisibility=hidden
     "$CC" "${common[@]}" "${optimise[@]}" -I"$node_inc" -I"$runtime_inc" \
-      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" -lm -o "$out" ;;
+      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" \
+      ${keychain_libs[@]+"${keychain_libs[@]}"} -lm -o "$out" ;;
   *) echo "error: unknown profile '$profile'" >&2; exit 2 ;;
 esac
 

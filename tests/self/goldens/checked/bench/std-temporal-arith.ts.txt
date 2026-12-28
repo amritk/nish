@@ -44,29 +44,11 @@ const TEMPORAL_TEXT_MAX: i32 = 256
 const TEMPORAL_DAYS_BEFORE_MONTH: readonly i32[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
 const TEMPORAL_UNIT_ABSENT: i32 = -2
 const TEMPORAL_UNIT_AUTO: i32 = -1
-const TEMPORAL_MODE_CEIL: i32 = 0
-const TEMPORAL_MODE_FLOOR: i32 = 1
-const TEMPORAL_MODE_EXPAND: i32 = 2
-const TEMPORAL_MODE_TRUNC: i32 = 3
-const TEMPORAL_MODE_HALF_CEIL: i32 = 4
-const TEMPORAL_MODE_HALF_FLOOR: i32 = 5
-const TEMPORAL_MODE_HALF_EXPAND: i32 = 6
-const TEMPORAL_MODE_HALF_TRUNC: i32 = 7
-const TEMPORAL_MODE_HALF_EVEN: i32 = 8
-const TEMPORAL_ROUND_ZERO: i32 = 0
-const TEMPORAL_ROUND_INFINITY: i32 = 1
-const TEMPORAL_ROUND_HALF_ZERO: i32 = 2
-const TEMPORAL_ROUND_HALF_INFINITY: i32 = 3
-const TEMPORAL_ROUND_HALF_EVEN: i32 = 4
 const TEMPORAL_ABSENT_FIELD: i32 = -2147483648
 const TEMPORAL_MIXED_SIGNS: i32 = 2
 const TEMPORAL_I64_NS_FIRST_SECOND: i64 = -9223372037
 const TEMPORAL_I64_NS_LAST_SECOND: i64 = 9223372036
 const TEMPORAL_NO_INSTANT: i64 = -9000000000000000
-const TEMPORAL_COMPATIBLE: i32 = 0
-const TEMPORAL_EARLIER: i32 = 1
-const TEMPORAL_LATER: i32 = 2
-const TEMPORAL_REJECT: i32 = 3
 struct TemporalSpan (class) size=16 align=8
   field seconds: i64 index=0 offset=0 readonly
   field nanos: i32 index=1 offset=8 readonly
@@ -117,7 +99,7 @@ struct TemporalSettings (class) size=16 align=4
   field largest: i32 index=0 offset=0 readonly
   field smallest: i32 index=1 offset=4 readonly
   field inc: i32 index=2 offset=8 readonly
-  field mode: i32 index=3 offset=12 readonly
+  field mode: TemporalMode index=3 offset=12 readonly
   constructor -> @nish.TemporalSettings.constructor
   method rounds -> @nish.TemporalSettings.rounds
 struct TemporalDiff (class) size=40 align=8
@@ -975,19 +957,19 @@ function temporalParseUnit(what: string, name: string): Result<i32, string> -> @
   calls: nish.temporalRangeText nish_alloc_struct nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
   callee +0:14 temporalRangeText -> @nish.temporalRangeText
-function temporalParseMode(what: string, name: string): Result<i32, string> -> @nish.temporalParseMode
+function temporalParseMode(what: string, name: string): Result<TemporalMode, string> -> @nish.temporalParseMode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.temporalRangeText nish_alloc_struct nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
   callee +0:14 temporalRangeText -> @nish.temporalRangeText
-function temporalUnsignedMode(mode: i32, negative: boolean): i32 -> @nish.temporalUnsignedMode
+function temporalUnsignedMode(mode: TemporalMode, negative: boolean): TemporalRound -> @nish.temporalUnsignedMode
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function temporalNegatedMode(mode: i32): i32 -> @nish.temporalNegatedMode
+function temporalNegatedMode(mode: TemporalMode): TemporalMode -> @nish.temporalNegatedMode
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: mode
   stackSites=0 stackLocals=0
-function temporalRoundsAway(umode: i32, remNonzero: boolean, cmp: i32, qOdd: boolean): boolean -> @nish.temporalRoundsAway
+function temporalRoundsAway(umode: TemporalRound, remNonzero: boolean, cmp: i32, qOdd: boolean): boolean -> @nish.temporalRoundsAway
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function temporalIncrementNanos(unit: i32, inc: i32): Result<i64, string> -> @nish.temporalIncrementNanos
@@ -1015,7 +997,7 @@ function temporalCheckIncrement(what: string, inc: i32, maximum: i64, inclusive:
   local +3:9 over: boolean (const)
   callee +4:46 temporalFloorMod -> @nish.temporalFloorMod
   callee +6:7 temporalRangeText -> @nish.temporalRangeText
-function temporalRoundUnsigned(m: TemporalSpan, unit: i64, umode: i32): Result<TemporalSpan, string> -> @nish.temporalRoundUnsigned
+function temporalRoundUnsigned(m: TemporalSpan, unit: i64, umode: TemporalRound): Result<TemporalSpan, string> -> @nish.temporalRoundUnsigned
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: m umode unit
   calls: nish.temporalAdd nish.temporalCompareI64 nish.temporalFloorDiv nish.temporalFloorMod nish.temporalModSmall nish.temporalMul nish.temporalRoundsAway nish.temporalSpan nish.temporalSub nish_alloc_struct
@@ -1042,7 +1024,7 @@ function temporalRoundUnsigned(m: TemporalSpan, unit: i64, umode: i32): Result<T
   callee +11:10 temporalSpan -> @nish.temporalSpan
   callee +11:23 temporalMul -> @nish.temporalMul
   callee +11:67 temporalAdd -> @nish.temporalAdd
-function temporalRoundDaysUnsigned(m: TemporalSpan, k: i64, umode: i32): Result<TemporalSpan, string> -> @nish.temporalRoundDaysUnsigned
+function temporalRoundDaysUnsigned(m: TemporalSpan, k: i64, umode: TemporalRound): Result<TemporalSpan, string> -> @nish.temporalRoundDaysUnsigned
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: k umode
   calls: nish.temporalAdd nish.temporalFloorDiv nish.temporalFloorMod nish.temporalModSmall nish.temporalMul nish.temporalRoundUnsigned nish.temporalRoundsAway nish.temporalSign nish.temporalSpan nish.temporalSub nish_alloc_struct
@@ -1071,7 +1053,7 @@ function temporalRoundDaysUnsigned(m: TemporalSpan, k: i64, umode: i32): Result<
   callee +19:10 temporalSpan -> @nish.temporalSpan
   callee +19:23 temporalMul -> @nish.temporalMul
   callee +19:42 temporalAdd -> @nish.temporalAdd
-function temporalRoundSpan(span: TemporalSpan, smallest: i32, inc: i32, mode: i32): Result<TemporalSpan, string> -> @nish.temporalRoundSpan
+function temporalRoundSpan(span: TemporalSpan, smallest: i32, inc: i32, mode: TemporalMode): Result<TemporalSpan, string> -> @nish.temporalRoundSpan
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: inc mode smallest span
   calls: nish.TemporalSpan.negated nish.TemporalSpan.sign nish.temporalIncrementNanos nish.temporalRoundDaysUnsigned nish.temporalRoundUnsigned nish.temporalUnsignedMode nish_alloc_struct
@@ -1081,8 +1063,8 @@ function temporalRoundSpan(span: TemporalSpan, smallest: i32, inc: i32, mode: i3
   callee +0:29 TemporalSpan.sign -> @nish.TemporalSpan.sign
   local +1:9 m: TemporalSpan (const)
   callee +1:38 TemporalSpan.negated -> @nish.TemporalSpan.negated
-  local +2:9 umode: i32 (const)
-  callee +2:22 temporalUnsignedMode -> @nish.temporalUnsignedMode
+  local +2:9 umode: TemporalRound (const)
+  callee +2:32 temporalUnsignedMode -> @nish.temporalUnsignedMode
   local +3:9 r: TemporalSpan (const)
   callee +5:9 temporalRoundDaysUnsigned -> @nish.temporalRoundDaysUnsigned
   callee +6:9 temporalRoundUnsigned -> @nish.temporalRoundUnsigned
@@ -1105,7 +1087,7 @@ function temporalTruncTo(x: i64, inc: i64): Result<i64, string> -> @nish.tempora
   callee +3:10 temporalSub -> @nish.temporalSub
   callee +3:25 temporalSub -> @nish.temporalSub
   callee +3:40 temporalFloorMod -> @nish.temporalFloorMod
-function TemporalSettings.constructor(this: TemporalSettings, largest: i32, smallest: i32, inc: i32, mode: i32): void -> @nish.TemporalSettings.constructor [constructor]
+function TemporalSettings.constructor(this: TemporalSettings, largest: i32, smallest: i32, inc: i32, mode: TemporalMode): void -> @nish.TemporalSettings.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: inc largest mode smallest
   pointer this: size=16 writesThrough=true captured=false
@@ -1124,8 +1106,8 @@ function temporalDifferenceSettings(what: string, opt: DifferenceOptions, since:
   callee +0:22 temporalParseUnit -> @nish.temporalParseUnit
   local +1:9 inc: i32 (const)
   callee +2:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:9 parsedMode: i32 (const)
-  callee +3:27 temporalParseMode -> @nish.temporalParseMode
+  local +3:9 parsedMode: TemporalMode (const)
+  callee +3:36 temporalParseMode -> @nish.temporalParseMode
   local +4:7 smallest: i32 (let)
   callee +4:23 temporalParseUnit -> @nish.temporalParseUnit
   callee +6:16 temporalRangeText -> @nish.temporalRangeText
@@ -1319,7 +1301,7 @@ function TemporalNudge.constructor(this: TemporalNudge, diff: TemporalDiff, epoc
   pointer diff: size=40 writesThrough=true captured=true
   pointer epoch: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function temporalNudgeCalendar(sign: i32, d: TemporalDiff, dest: TemporalSpan, e1: i64, t1: i64, zone: TemporalZone | null, inc: i32, unit: i32, mode: i32): Result<TemporalNudge, string> -> @nish.temporalNudgeCalendar
+function temporalNudgeCalendar(sign: i32, d: TemporalDiff, dest: TemporalSpan, e1: i64, t1: i64, zone: TemporalZone | null, inc: i32, unit: i32, mode: TemporalMode): Result<TemporalNudge, string> -> @nish.temporalNudgeCalendar
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: e1 mode t1
   calls: nish.TemporalDiff.constructor nish.TemporalNudge.constructor nish.TemporalSpan.negated nish.TemporalSpan.plus nish.TemporalSpan.sign nish.temporalAdd nish.temporalDatePlus nish.temporalDateUntil nish.temporalOriginPlus nish.temporalRangeText nish.temporalRoundsAway nish.temporalSpanCompare nish.temporalSub nish.temporalTruncDiv nish.temporalTruncTo nish.temporalUnsignedMode nish.temporalZeroSpan nish_alloc_struct
@@ -1392,7 +1374,7 @@ function temporalNudgeCalendar(sign: i32, d: TemporalDiff, dest: TemporalSpan, e
   callee +64:13 new TemporalNudge -> @nish.TemporalNudge.constructor
   callee +64:31 new TemporalDiff -> @nish.TemporalDiff.constructor
   callee +64:65 temporalZeroSpan -> @nish.temporalZeroSpan
-function temporalNudgeDayOrTime(d: TemporalDiff, dest: TemporalSpan, largest: i32, inc: i32, smallest: i32, mode: i32): Result<TemporalNudge, string> -> @nish.temporalNudgeDayOrTime
+function temporalNudgeDayOrTime(d: TemporalDiff, dest: TemporalSpan, largest: i32, inc: i32, smallest: i32, mode: TemporalMode): Result<TemporalNudge, string> -> @nish.temporalNudgeDayOrTime
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: inc mode smallest
   calls: nish.TemporalDiff.constructor nish.TemporalNudge.constructor nish.TemporalSpan.constructor nish.TemporalSpan.negated nish.TemporalSpan.plus nish.TemporalSpan.sign nish.TemporalSpan.truncDays nish.temporalMul nish.temporalRoundSpan nish.temporalSign nish.temporalSpan nish.temporalSub nish_alloc_struct
@@ -1426,7 +1408,7 @@ function temporalNudgeDayOrTime(d: TemporalDiff, dest: TemporalSpan, largest: i3
   callee +12:36 temporalSub -> @nish.temporalSub
   callee +15:5 new TemporalNudge -> @nish.TemporalNudge.constructor
   callee +15:23 new TemporalDiff -> @nish.TemporalDiff.constructor
-function temporalNudgeZoned(sign: i32, d: TemporalDiff, e1: i64, t1: i64, zone: TemporalZone, inc: i32, unit: i32, mode: i32): Result<TemporalNudge, string> -> @nish.temporalNudgeZoned
+function temporalNudgeZoned(sign: i32, d: TemporalDiff, e1: i64, t1: i64, zone: TemporalZone, inc: i32, unit: i32, mode: TemporalMode): Result<TemporalNudge, string> -> @nish.temporalNudgeZoned
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: e1 inc mode t1 unit
   calls: nish.TemporalDiff.constructor nish.TemporalNudge.constructor nish.TemporalSpan.negated nish.TemporalSpan.plus nish.TemporalSpan.sign nish.temporalAdd nish.temporalDatePlus nish.temporalLocalEpoch nish.temporalMul nish.temporalRoundSpan nish_alloc_struct
@@ -2426,8 +2408,8 @@ function PlainTime.round(this: PlainTime, options: RoundOptions): Result<PlainTi
   local +0:11 what: string (const)
   local +1:11 inc: i32 (const)
   callee +2:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:11 mode: i32 (const)
-  callee +3:23 temporalParseMode -> @nish.temporalParseMode
+  local +3:11 mode: TemporalMode (const)
+  callee +3:32 temporalParseMode -> @nish.temporalParseMode
   local +4:11 unit: i32 (const)
   callee +4:23 temporalRoundingUnit -> @nish.temporalRoundingUnit
   callee +5:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
@@ -2690,8 +2672,8 @@ function PlainDateTime.round(this: PlainDateTime, options: RoundOptions): Result
   local +0:11 what: string (const)
   local +1:11 inc: i32 (const)
   callee +2:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:11 mode: i32 (const)
-  callee +3:23 temporalParseMode -> @nish.temporalParseMode
+  local +3:11 mode: TemporalMode (const)
+  callee +3:32 temporalParseMode -> @nish.temporalParseMode
   local +4:11 unit: i32 (const)
   callee +4:23 temporalRoundingUnit -> @nish.temporalRoundingUnit
   callee +6:7 temporalCheckIncrement -> @nish.temporalCheckIncrement
@@ -2980,8 +2962,8 @@ function temporalDurationSettings(what: string, options: RoundOptions, existing:
   callee +0:22 temporalParseUnit -> @nish.temporalParseUnit
   local +1:9 inc: i32 (const)
   callee +2:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:9 mode: i32 (const)
-  callee +3:21 temporalParseMode -> @nish.temporalParseMode
+  local +3:9 mode: TemporalMode (const)
+  callee +3:30 temporalParseMode -> @nish.temporalParseMode
   local +4:7 smallest: i32 (let)
   callee +4:23 temporalParseUnit -> @nish.temporalParseUnit
   callee +6:16 temporalRangeText -> @nish.temporalRangeText
@@ -3222,8 +3204,8 @@ function Instant.round(this: Instant, options: RoundOptions): Result<Instant, st
   local +0:11 what: string (const)
   local +1:11 inc: i32 (const)
   callee +2:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:11 mode: i32 (const)
-  callee +3:23 temporalParseMode -> @nish.temporalParseMode
+  local +3:11 mode: TemporalMode (const)
+  callee +3:32 temporalParseMode -> @nish.temporalParseMode
   local +4:11 unit: i32 (const)
   callee +4:23 temporalRoundingUnit -> @nish.temporalRoundingUnit
   callee +5:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
@@ -3460,7 +3442,7 @@ function temporalOffsetToMinute(nanos: i64): i64 -> @nish.temporalOffsetToMinute
   stackSites=0 stackLocals=0
   local +0:9 q: i64 (const)
   local +1:9 r: i64 (const)
-function temporalResolveLocal(zone: TemporalZone, local: i64, disambiguation: i32): Result<i64, string> -> @nish.temporalResolveLocal
+function temporalResolveLocal(zone: TemporalZone, local: i64, disambiguation: TemporalDisambiguation): Result<i64, string> -> @nish.temporalResolveLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: local
   calls: nish.TemporalZone.candidates nish.TemporalZone.offsetAt nish.temporalAdd nish.temporalSub nish_alloc_struct
@@ -3651,12 +3633,12 @@ function ZonedDateTime.round(this: ZonedDateTime, options: RoundOptions): Result
   local +0:11 what: string (const)
   local +1:11 inc: i32 (const)
   callee +2:5 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +3:11 mode: i32 (const)
-  callee +3:23 temporalParseMode -> @nish.temporalParseMode
+  local +3:11 mode: TemporalMode (const)
+  callee +3:32 temporalParseMode -> @nish.temporalParseMode
   local +4:11 unit: i32 (const)
   callee +4:23 temporalRoundingUnit -> @nish.temporalRoundingUnit
-  local +5:11 umode: i32 (const)
-  callee +5:24 temporalUnsignedMode -> @nish.temporalUnsignedMode
+  local +5:11 umode: TemporalRound (const)
+  callee +5:34 temporalUnsignedMode -> @nish.temporalUnsignedMode
   callee +7:7 temporalCheckIncrement -> @nish.temporalCheckIncrement
   local +8:13 start: i64 (const)
   callee +8:26 temporalDayStart -> @nish.temporalDayStart

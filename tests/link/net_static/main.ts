@@ -640,7 +640,7 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   expect(t, "swapped links: a .br outside the root, beside a link back into it, is not sent", h1(rig, key, port, "GET", "/static/moved/back.txt", br), "200", "page\n", ["content-encoding", ""])
 
   const folder: string = h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
-  t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0 && rig.files.coding === 0)
+  t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0 && enumOrdinal(rig.files.coding) === 0)
 
   // A leak adds one descriptor a request: over a run, far more than a
   // connection still being closed can account for. Where the open descriptors
