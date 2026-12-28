@@ -196,7 +196,9 @@ false for an index past 0 to 255, which sets nothing
 
 Sends a mesh of triangles to the GPU, which keeps it until the game ends.
 Call it from `App.setup`. Both arrays are read during the call and never
-after it.
+after it. A mesh declared by a later frame is drawn too, but each call makes
+its GPU copy in that frame, and natively a program with no mesh from `setup`
+then also makes what every mesh's instances cross in.
 
 ```ts
 const gfxMesh: (
@@ -223,7 +225,8 @@ three indices a triangle, counted in vertices, each 0 to
 the mesh's id, or -1 for no vertices or no indices, an index
 below 0, past 65535 or not below the number of floats in `vertices`,
 `GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
-MiB in all, or no GPU to send it to. An index past the vertices themselves
+MiB in all, or no GPU to send it to, as in a page whose game sets neither
+`App.scene` nor `App.post`. An index past the vertices themselves
 is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
 
 </scalar-field>

@@ -83,8 +83,6 @@ inside the band.
   so there is one kind of pass, target and shader. On wasm32 its buffers are
   linked only when a program imports it. The native runner has to import it, and
   there the buffers are zero pages that nothing touches until a mesh is drawn.
-  A mesh's vertices and indices are in none of them: `gfxMesh` sends both to the
-  GPU before it returns (WP114 S1).
 - **The network is module storage and a page half,** as in
   [wp102 §2](wp102-host-socket.md#2-the-shape-storage-rings-pumped-at-the-step-boundary).
   A program declares no import, and a page whose program does not use the module
@@ -139,10 +137,10 @@ a new key may not repeat one:
 | `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
 | `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
 
-This prints 83 names from the source: the 55 above, the 20 under
-[Keys this package adds](#keys-this-package-adds), seven that are in no table
+This prints 86 names from the source: the 55 above, the 22 under
+[Keys this package adds](#keys-this-package-adds), eight that are in no table
 here (`GFX_BLOOM`, `GFX_EVENT_AT`, `GFX_NATIVE_LOCK`, `GFX_NATIVE_MOTION`,
-`GFX_STREAM`, `GFX_STREAM_RING` and `GFX_WINDOW_VIEW`), and `LAST` of
+`GFX_STREAM`, `GFX_STREAM_RING`, `GFX_WINDOW_VIEW` and `REASONS`), and `LAST` of
 `std/ui/node`, which has no key: its slots hold references, and the page is given
 no view of those.
 
@@ -180,6 +178,9 @@ named here, because the plan describes the storage without naming it.
 | `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
 | `GFX_PICTURES`, `GFX_PICTURE_PATHS` | `nish/gfx/picture`, WP113 S8 | The picture files a program loads, 8 ints a load, and the bytes of their paths | here |
+
+A mesh's vertices and indices are under none of these keys: `gfxMesh` sends both
+to the GPU before it returns (WP114 S1).
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.

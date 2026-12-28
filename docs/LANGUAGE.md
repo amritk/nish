@@ -9813,8 +9813,8 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
   defines all six. A call to one is no `ffi` call: it only takes the caller's pixels for
   the GPU, so `--deny ffi` and `--deterministic` let a program that presents
-  a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`,
-  `tests/gfx/checks/meshes.js`). A program outside `std/`
+  a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`).
+  A program outside `std/`
   that imports it is refused (NL3064,
   `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
   `tests/link/reject_page_module_user`).

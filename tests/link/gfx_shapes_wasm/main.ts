@@ -531,6 +531,8 @@ const checkMeshSizes = (): void => {
   verdict("torus 32 by 16 has 561 vertices and 3072 indices", countsAre(torusShape(2.0, 1.0, 32, 16), 561, 3072))
   const nothing = boxShape(0.0, 1.0, 1.0)
   verdict("gfxMesh refuses an empty shape", gfxMesh(nothing.vertices, nothing.indices) === -1)
+  const box = boxShape(1.0, 1.0, 1.0)
+  verdict("gfxMesh answers -1 with no device", gfxMesh(box.vertices, box.indices) === -1)
   verdict("sphere 256 by 254 has 65533 vertices and 388608 indices", countsAre(sphereShape(1.0, 256, 254), 65533, 388608))
   verdict("sphere 256 by 255 has 65790 vertices and 390144 indices", countsAre(sphereShape(1.0, 256, 255), 65790, 390144))
 }

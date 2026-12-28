@@ -198,6 +198,7 @@ import GFX_PASS_COMMANDS from "nish/gfx/pass" -> const GFX_PASS_COMMANDS
 import GFX_PASS_COMMANDS_AT from "nish/gfx/pass" -> const GFX_PASS_COMMANDS_AT
 import GFX_PASS_COMPUTES_AT from "nish/gfx/pass" -> const GFX_PASS_COMPUTES_AT
 import GFX_PASS_DRAWS_AT from "nish/gfx/pass" -> const GFX_PASS_DRAWS_AT
+import GFX_PASS_MESHES_AT from "nish/gfx/pass" -> const GFX_PASS_MESHES_AT
 import GFX_PASS_MESH_INSTANCE_FLOATS_AT from "nish/gfx/pass" -> const GFX_PASS_MESH_INSTANCE_FLOATS_AT
 import GFX_PASS_PRESENT_AT from "nish/gfx/pass" -> const GFX_PASS_PRESENT_AT
 import GFX_PASS_READY_AT from "nish/gfx/pass" -> const GFX_PASS_READY_AT
@@ -2693,9 +2694,14 @@ function GfxPassRun.draw(this: GfxPassRun, vertices: f64, instances: f64): void 
   local -2:11 p: NishGfxPass | null (const)
   callee +0:7 nishgfx_pass_draw -> @nishgfx_pass_draw
 function GfxPassMeshes.constructor(this: GfxPassMeshes, on: boolean): void -> @nish.GfxPassMeshes.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nishgfx_meshes_write_instances
+  calls: nishgfx_meshes_write_instances
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local +0:11 meshes: boolean (const)
+  local +1:11 staged: f32[] (const)
+  callee +3:7 nishgfx_meshes_write_instances -> @nishgfx_meshes_write_instances
 function GfxPassMeshes.writeFrame(this: GfxPassMeshes, gpu: GpuContext, kit: GfxPassKit): void -> @nish.GfxPassMeshes.writeFrame [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -6179,6 +6185,7 @@ const GFX_MAX_ATTRIBUTES: i32 = 16 [exported]
 const GFX_MAX_STRIDE: i32 = 2048 [exported]
 const GFX_MAX_MESHES: i32 = 1024 [exported]
 const MESH_FLOATS: i32 = 33554432
+const MESH_INDICES: i32 = 33554432
 const MESH_INDEX_WORDS: i32 = 16777216
 const MESH_LARGEST_INDEX: i32 = 65535
 const MESH_WINDOW: i32 = 65536

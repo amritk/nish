@@ -873,6 +873,7 @@ const GFX_MAX_ATTRIBUTES: i32 = 16 [exported]
 const GFX_MAX_STRIDE: i32 = 2048 [exported]
 const GFX_MAX_MESHES: i32 = 1024 [exported]
 const MESH_FLOATS: i32 = 33554432
+const MESH_INDICES: i32 = 33554432
 const MESH_INDEX_WORDS: i32 = 16777216
 const MESH_LARGEST_INDEX: i32 = 65535
 const MESH_WINDOW: i32 = 65536

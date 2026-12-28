@@ -106,6 +106,9 @@ export const GFX_MAX_MESHES: i32 = 1024
 /** The floats the meshes hold together at most, 128 MiB. */
 const MESH_FLOATS: i32 = 33554432
 
+/** The indices the meshes hold together at most, two an index word. */
+const MESH_INDICES: i32 = 33554432
+
 /** The index words the meshes hold together at most, 64 MiB of 16-bit indices, two a word. */
 const MESH_INDEX_WORDS: i32 = 16777216
 
@@ -509,7 +512,7 @@ const sendIndices = (id: i32, indices: Int32Array): boolean => {
   if (count <= MESH_WINDOW) {
     return nishPageGfxMeshIndices(id, 0, indices, 0, toU32(indices.length)) === 1
   }
-  for (let from: i32 = 0; from >= 0 && from < count && from < MESH_FLOATS; from += MESH_WINDOW) {
+  for (let from: i32 = 0; from >= 0 && from < count && from < MESH_INDICES; from += MESH_WINDOW) {
     const end: i32 = count - from < MESH_WINDOW ? count : from + MESH_WINDOW
     if (!sendIndexPart(id, indices, from, end)) {
       return false
@@ -521,7 +524,9 @@ const sendIndices = (id: i32, indices: Int32Array): boolean => {
 /**
  * Sends a mesh of triangles to the GPU, which keeps it until the game ends.
  * Call it from `App.setup`. Both arrays are read during the call and never
- * after it.
+ * after it. A mesh declared by a later frame is drawn too, but each call makes
+ * its GPU copy in that frame, and natively a program with no mesh from `setup`
+ * then also makes what every mesh's instances cross in.
  *
  * @param vertices the vertices, records of the stride of the shaders that draw it
  * @param indices three indices a triangle, counted in vertices, each 0 to
@@ -529,7 +534,8 @@ const sendIndices = (id: i32, indices: Int32Array): boolean => {
  * @returns the mesh's id, or -1 for no vertices or no indices, an index
  * below 0, past 65535 or not below the number of floats in `vertices`,
  * `GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
- * MiB in all, or no GPU to send it to. An index past the vertices themselves
+ * MiB in all, or no GPU to send it to, as in a page whose game sets neither
+ * `App.scene` nor `App.post`. An index past the vertices themselves
  * is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
  */
 export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {

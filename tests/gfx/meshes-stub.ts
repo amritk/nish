@@ -6,11 +6,14 @@
 /** The meshes asked for and given, what a refusal is set to, and the ids' offset. */
 const STUB = new Float64Array(4)
 
-/** What the vertex writes held: see `meshStubWrites`. */
-const VERTEX_WRITES = new Float64Array(3)
+/**
+ * What the vertex writes held, as `meshStubWrites` answers it, and [3] the
+ * newest mesh's elements taken so far.
+ */
+const VERTEX_WRITES = new Float64Array(4)
 
-/** What the index writes held. */
-const INDEX_WRITES = new Float64Array(3)
+/** `VERTEX_WRITES`, of the index writes. */
+const INDEX_WRITES = new Float64Array(4)
 
 /** Forgets the writes so far. */
 const forget = (): void => {
@@ -71,9 +74,13 @@ export const meshStubWrites = (indices: boolean): string =>
  */
 export const meshStubPlace = (place: i32): i32 => place % 997
 
-/** Counts in `kept` a write of `n` elements, `held` of them in their place, and answers whether it is taken. */
-const write = (kept: Float64Array, n: u32, held: i32, refused: f64): i32 => {
-  if (kept.length < 3) {
+/**
+ * Counts in `kept` a write of `n` elements from `to`, `held` of them in their
+ * place, and answers whether it is taken. As a host does, it refuses a window
+ * out of turn and one past 65,536 elements.
+ */
+const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64): i32 => {
+  if (kept.length < 4) {
     return 0
   }
   kept[0] = kept[0] + 1.0
@@ -81,7 +88,11 @@ const write = (kept: Float64Array, n: u32, held: i32, refused: f64): i32 => {
     kept[1] = toF64(n)
   }
   kept[2] = kept[2] + toF64(held)
-  return STUB[2] === refused && kept[0] === 2.0 ? toI32(0) : toI32(1)
+  if ((STUB[2] === refused && kept[0] === 2.0) || toF64(to) !== kept[3] || toF64(n) > 65536.0) {
+    return 0
+  }
+  kept[3] = kept[3] + toF64(n)
+  return 1
 }
 
 /**
@@ -98,6 +109,8 @@ export const nishPageGfxMeshNew = (floats: u32, indices: u32, flags: u32): i32 =
     return 0
   }
   STUB[1] = STUB[1] + 1.0
+  VERTEX_WRITES[3] = 0.0
+  INDEX_WRITES[3] = 0.0
   return toI32(STUB[1] + (STUB[2] === 4.0 ? 1.0 : 0.0))
 }
 
@@ -118,7 +131,7 @@ export const nishPageGfxMeshVertices = (mesh: i32, to: u32, data: f32[], at: u32
       held++
     }
   }
-  return at === 0 && toF64(mesh) < STUB[1] ? write(VERTEX_WRITES, n, held, 2.0) : toI32(0)
+  return at === 0 && toF64(mesh) < STUB[1] ? write(VERTEX_WRITES, to, n, held, 2.0) : toI32(0)
 }
 
 /**
@@ -138,5 +151,5 @@ export const nishPageGfxMeshIndices = (mesh: i32, to: u32, data: i32[], at: u32,
       held++
     }
   }
-  return at === 0 && toF64(mesh) < STUB[1] ? write(INDEX_WRITES, n, held, 3.0) : toI32(0)
+  return at === 0 && toF64(mesh) < STUB[1] ? write(INDEX_WRITES, to, n, held, 3.0) : toI32(0)
 }

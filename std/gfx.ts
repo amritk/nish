@@ -248,6 +248,7 @@ import {
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES_AT,
   GFX_PASS_DRAWS_AT,
+  GFX_PASS_MESHES_AT,
   GFX_PASS_MESH_INSTANCE_FLOATS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
@@ -5245,25 +5246,34 @@ class GfxPassRun {
 /**
  * What a frame draws `nish/gfx/mesh`'s meshes with: their instances, and the
  * block binding 7 holds. The meshes are nish-gfx.c's, from the moment
- * `gfxMesh` declares them, and so is the buffer their instances go to, which
- * the first frame that writes any makes.
+ * `gfxMesh` declares them, and so is the buffer their instances go to. A
+ * program whose `setup` declared a mesh has all of it before its first frame.
+ * One whose first mesh comes later has the copy and the buffer made by the
+ * first frame that writes instances, and one with no mesh has neither.
  */
 class GfxPassMeshes {
   /**
    * `GFX_MESH_INSTANCES` is copied here to be written: module storage does not
-   * lend. Empty until a frame writes instances.
+   * lend. Empty while no mesh is declared.
    */
   private staged: f32[]
   /** The block binding 7 holds, so that a frame that changes none of it writes none. */
   private readonly frame: f32[]
 
   /**
-   * Makes binding 7's copy when `on`.
+   * Makes binding 7's copy when `on`, and what a frame's instances cross in
+   * when `setup` declared a mesh, so that no frame has to. The write of one
+   * float makes the shim's buffer; a frame writes over it before it draws.
    *
    * @param on whether the game draws passes
    */
   constructor(on: boolean) {
-    this.staged = new Array<f32>(0)
+    const meshes = on && GFX_PASS_STATE[GFX_PASS_MESHES_AT] > 0.0
+    const staged = meshes ? new Array<f32>(65536) : new Array<f32>(0)
+    if (meshes) {
+      nishgfx_meshes_write_instances(staged, toU64(staged.length), toU64(1))
+    }
+    this.staged = staged
     this.frame = on ? new Array<f32>(256) : new Array<f32>(0)
   }
 

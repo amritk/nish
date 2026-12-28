@@ -1,5 +1,5 @@
 // A scene larger than the module's own memory (WP114 S1): 300 meshes, one of
-// 40,000 vertices, each sent to the GPU as it is declared. They are declared
+// 62,500 vertices, each sent to the GPU as it is declared. They are declared
 // in the first frame and not in `setup`, so what meshes are drawn with has to
 // be made for a program that had none when its loop started. The page build
 // that tests/gfx/checks/meshes.js links with `--memory` pinned below what
@@ -9,7 +9,7 @@
 //
 //   rows 0 to 2  48 of the small meshes, from the first to the last, each a
 //                square of 625 vertices in a colour made from its id
-//   rows 3 to 8  the large mesh, 200 by 200 vertices, red from the left to
+//   rows 3 to 8  the large mesh, 250 by 250 vertices, red from the left to
 //                the right, blue from the top to the bottom and green over
 //                every second column of cells
 //
@@ -52,7 +52,7 @@ const MESHES: i32 = 300
 const LARGE: i32 = 149
 // The vertices along a side of a small mesh and of the large one.
 const SMALL_SIDE: i32 = 25
-const LARGE_SIDE: i32 = 200
+const LARGE_SIDE: i32 = 250
 // The cells the small meshes fill.
 const CELLS: i32 = 48
 // The last of them, which draws the last small mesh.

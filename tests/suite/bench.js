@@ -3108,7 +3108,7 @@ export const realtimeBenchSections = async () => {
       // The scene declares its meshes in `setup`; the culls never read what a page would hold of them.
       let meshes = 0
       const page = {
-        nishPageGfxMeshNew: () => meshes++,
+        nishPageGfxMeshNew: () => ++meshes,
         nishPageGfxMeshVertices: () => 1,
         nishPageGfxMeshIndices: () => 1,
       }

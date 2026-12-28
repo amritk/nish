@@ -303,9 +303,8 @@ const NATIVE_MUTANTS = [
   },
 ]
 
-// A pool of two meshes, a square and a triangle of two floats a vertex, and
-// one shader over 16-byte instances, uploaded to a device that only keeps a
-// log. `edit` changes the storage first. Self-contained: pageRun is also run
+// Two meshes, a square and a triangle of two floats a vertex, and one shader
+// over 16-byte instances, sent to a device that only keeps a log. `edit` changes the storage first. Self-contained: pageRun is also run
 // from its source text.
 const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   const memory = { buffer: new ArrayBuffer(524288) }
@@ -969,14 +968,14 @@ ${answersOf("  replayRun(passesDrawable, records, check)")}`
 
 /**
  * The line of a run of tests/gfx/meshes-native.ts that counts its frames:
- * none was left undrawn, and `leftover` is the arena bytes a frame after the
- * first left behind.
+ * none was left undrawn, and `leftover` is the arena bytes the frames left
+ * behind.
  */
 const RAN = /^frames (\d+) unready 0 leftover 0$/
 
 /**
  * The memory tests/gfx/meshes-big.ts is pinned to: the arrays of its largest
- * mesh take 1.7 MiB and those of all its meshes together 9.3 MiB.
+ * mesh take 2.6 MiB and those of all its meshes together 10.1 MiB.
  */
 const BIG_MEMORY_MIB = 8
 
@@ -986,7 +985,9 @@ const nativeChecks = (helpers) => {
   if (ran === null) {
     return
   }
-  const [stored, frames, ...grid] = ran.stdout.trimEnd().split("\n")
+  const [stored, frames, ...rest] = ran.stdout.trimEnd().split("\n")
+  const grid = rest.slice(0, -1)
+  const buffers = rest.at(-1) ?? ""
   const off = matchGrid("meshes", grid.join("\n"), TOLERANCE)
   check("gfx meshes: natively, tests/gfx/meshes.ts draws its reference grid", off === null, off ?? "")
   check(
@@ -995,14 +996,20 @@ const nativeChecks = (helpers) => {
     stored
   )
   check("gfx meshes: natively, 3 frames are all drawn", frames === "frames 3 unready 0 leftover 0", frames)
-  const long = spawnSync(path.join(buildDir, "gfx-meshes", "gfx-meshes"), ["--long"], {
-    encoding: "utf8",
-    timeout: 120000,
-  })
+  const exe = path.join(buildDir, "gfx-meshes", "gfx-meshes")
+  const long = spawnSync(exe, ["--long"], { encoding: "utf8", timeout: 120000 })
   check(
-    "gfx meshes: natively, 600 frames allocate nothing after the first",
+    "gfx meshes: natively, 600 frames allocate nothing, the first that draws a mesh among them",
     long.status === 0 && long.stdout.split("\n")[1] === "frames 600 unready 0 leftover 0",
     shown(long)
+  )
+  // The same setup with no mesh drawn: what it made, no frame had to.
+  const idle = spawnSync(exe, ["--idle"], { encoding: "utf8", timeout: 120000 })
+  const idleBuffers = idle.stdout.trimEnd().split("\n").at(-1)
+  check(
+    "gfx meshes: natively, the first frame that draws a mesh makes no GPU buffer when setup declared it",
+    idle.status === 0 && /^buffers [1-9]\d*$/.test(buffers) && idleBuffers === buffers,
+    `drawn ${buffers}\n${shown(idle)}`
   )
   const big = nativeRun(helpers, "meshes-big-native.ts", "gfx-meshes-big")
   if (big === null) {
@@ -1011,7 +1018,7 @@ const nativeChecks = (helpers) => {
   const [refused, drawn, ...cells] = big.stdout.trimEnd().split("\n")
   const wrong = matchGrid("meshes-big", cells.join("\n"), TOLERANCE)
   check(
-    "gfx meshes: natively, 300 meshes declared after the loop has started, one of 40,000 vertices, draw their reference grid",
+    "gfx meshes: natively, 300 meshes declared after the loop has started, one of 62,500 vertices, draw their reference grid",
     refused === "refused 0" && drawn === "frames 3 unready 0" && wrong === null,
     `${refused}\n${drawn}\n${wrong ?? ""}`
   )
@@ -1061,6 +1068,7 @@ const SHIM_MUTANTS = [
   [" || n > m->indices - to", "", "indices past the mesh were not refused"],
   ["if (n % 2 != 0 && n != m->indices - to) return 0;", "", "an odd window before the last was not refused"],
   ["if (index > MESH_INDEX_MAX) return 0;", "", "an index past 65,535 was not refused"],
+  ["m == NULL || stride == 0 ||", "stride == 0 ||", null],
   ["m == NULL || stride == 0 ||", "m == NULL ||", "a stride of 0 is drawable"],
   ["m->sent_floats != m->floats || ", "", "a mesh short of a vertex is drawable"],
   [" || m->sent_indices != m->indices", "", "a mesh short of an index is drawable"],
@@ -1083,6 +1091,7 @@ const SHIM_MUTANTS = [
 const shimChecks = ({ check, skip, shown, buildDir, root }) => {
   // The guards are the same C on macOS, whose link needs a framework list.
   if (os.platform() === "darwin") {
+    skip("gfx meshes: the shim's mesh guards are not run on macOS, whose link needs a framework list")
     return
   }
   const prefix = gfxPrefix(root)
@@ -1266,7 +1275,7 @@ const bigInBrowser = (helpers) => {
     const [refused, frames] = String(answer.answered ?? "").split("\n")
     const off = matchGrid("meshes-big", gridOf(pixels, WIDTH, GRID), TOLERANCE)
     check(
-      `gfx meshes: in Chromium, 300 meshes, one of 40,000 vertices,${how} draw the native reference grid`,
+      `gfx meshes: in Chromium, 300 meshes, one of 62,500 vertices,${how} draw the native reference grid`,
       answer.error === undefined &&
         answer.errors?.length === 0 &&
         answer.failures?.length === 0 &&
@@ -1319,6 +1328,7 @@ const browserChecks = (helpers) => {
   if (answer.skip !== undefined || answer.adapter === false) {
     const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
     skip(`gfx meshes: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
+    bigInBrowser(helpers)
     return
   }
   const pixels = answer.pixels ?? []

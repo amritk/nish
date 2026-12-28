@@ -753,7 +753,9 @@ export const main = (): number => {
 ```
 
 - `gfxMesh(vertices, indices)` sends a mesh to the GPU and answers its id. Call
-  it in `setup`. A program holds up to 1,024 meshes, with 128 MiB of vertices
+  it in `setup`: a mesh declared by a later frame is drawn too, but that frame
+  then makes the mesh's GPU copy, and natively the first one of all also makes
+  what the instances cross in. A program holds up to 1,024 meshes, with 128 MiB of vertices
   and 64 MiB of indices between them, at 2 bytes an index. An index is at most
   65,535, so a mesh has at most 65,536 vertices: split a larger one.
 - Nish keeps no copy of a mesh. Build and send each large one in a function of
@@ -784,7 +786,8 @@ hold several pairs of entries.
 location used twice, or a format or cull mode it does not know. `gfxMesh`
 answers -1 for an index below 0, past 65,535 or not below the number of floats
 in the vertices, for a mesh with no vertices or no indices, for one past the
-limits above, and when there is no GPU to send it to.
+limits above, and when there is no GPU to send it to. A page whose game sets
+neither `scene` nor `post` has none for meshes, so `gfxMesh` answers -1 there.
 
 `gfxMesh` does not know the stride the mesh will be drawn with, so an index past
 the last vertex is `gfxDrawMesh`'s to refuse. It answers false, and the frame is

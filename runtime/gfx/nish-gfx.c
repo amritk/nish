@@ -2921,8 +2921,9 @@ static int32_t mesh_count = 0;
 static uint32_t mesh_floats = 0, mesh_words = 0;
 static NishGfxMeshShelf mesh_vertices = {NULL, 0, MESH_VERTEX_BUFFER, WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst};
 static NishGfxMeshShelf mesh_indices = {NULL, 0, MESH_INDEX_BUFFER, WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst};
-/* The frame's instances. The first frame that writes any makes the buffer,
- * whichever frame declared the mesh, so a program that writes none has none. */
+/* The frame's instances. The first write makes the buffer: the runner's own,
+ * before the first frame, when the program's setup declared a mesh, and else
+ * the first frame's that writes any. A program with no mesh has none. */
 static WGPUBuffer mesh_instances = NULL;
 /* A window's indices at the GPU's 16 bits. */
 static uint16_t mesh_packed[MESH_WINDOW_MAX];
