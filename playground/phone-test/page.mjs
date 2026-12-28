@@ -71,6 +71,11 @@ const pasteInto = async (mirror) => {
   const said = byId("copied")
   await navigator.clipboard.readText().then(
     (text) => {
+      // A picture alone reads as no text, and must not take the selection away.
+      if (text === "") {
+        said.textContent = "There is no text to paste."
+        return
+      }
       said.textContent = mirror.insert(text) ? "Pasted." : "That is more than this page has room for."
     },
     () => {
@@ -207,8 +212,12 @@ const run = async () => {
   frame()
   status.textContent = ""
   document.documentElement.dataset.ready = "true"
+  byId("paste").addEventListener("click", () => {
+    // Beside the box's own `paste` events, it tells the report which way was used.
+    tally.add({ type: "paste button" })
+    pasteInto(mirror)
+  })
   // For the check in tests/playground/, which has no other way in.
-  byId("paste").addEventListener("click", () => pasteInto(mirror))
   globalThis.phoneTest = { module, mirror, runner }
 }
 

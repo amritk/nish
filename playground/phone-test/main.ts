@@ -144,8 +144,14 @@ const theEditor = (): Editor => {
 
 const rowHeight = (e: Editor): f64 => ROW * e.scale
 
+// What a selection's handle needs under its row: itself, and a row to be clear of
+// the last one on the canvas, where a finger starts the text scrolling.
+const handleRoom = (e: Editor): f64 => rowHeight(e) + 2.0 * HANDLE * e.scale
+
+// The text can always leave the canvas by a handle's room, so that a selection
+// on the last line has it, and nothing jumps when the selection goes.
 const clampScroll = (e: Editor, to: f64): f64 => {
-  const most = toF64(GRID[GRID_ROWS]) * rowHeight(e) + 2.0 * PAD * e.scale - toF64(e.height)
+  const most = toF64(GRID[GRID_ROWS]) * rowHeight(e) + PAD * e.scale + handleRoom(e) - toF64(e.height)
   return Math.max(NONE, Math.min(to, most))
 }
 
@@ -157,12 +163,11 @@ const scrollTo = (e: Editor, to: f64): void => {
   }
 }
 
-// Scrolls no further than it takes to show the cursor's whole row. A selection
-// has a handle under that row, which must also stay clear of the last row on the
-// canvas, where a finger that takes it would start the text scrolling.
+// Scrolls no further than it takes to show the cursor's whole row, and the
+// handle that a selection has under it.
 const reveal = (e: Editor): void => {
   const top = toF64(rowOf(e.head)) * rowHeight(e)
-  const under = e.anchor === e.head ? PAD * e.scale : rowHeight(e) + 2.0 * HANDLE * e.scale
+  const under = e.anchor === e.head ? PAD * e.scale : handleRoom(e)
   const bottom = top + rowHeight(e) + PAD * e.scale + under
   if (top < e.scroll) {
     scrollTo(e, top)
@@ -204,7 +209,8 @@ const xOf = (e: Editor, at: i32): f64 => (PAD + toF64(colOf(rowOf(at), at)) * AD
 
 const yOf = (e: Editor, at: i32): f64 => PAD * e.scale + toF64(rowOf(at)) * rowHeight(e) - e.scroll
 
-// Whether the character at `at` belongs to a word: every letter of every script,
+// Whether the character at `at` belongs to a word: every letter of every script
+// (`ª`, `µ` and `º` are the three among Latin-1's signs),
 // so beyond ASCII it is the blocks of punctuation and of emoji that are left out.
 const isWord = (at: i32): boolean => {
   if (!(at >= 0 && at < GRID[GRID_LENGTH])) {
@@ -213,7 +219,13 @@ const isWord = (at: i32): boolean => {
   const code = codeAt(at)
   if (code < 0xc0) {
     return (
-      (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95
+      (code >= 48 && code <= 57) ||
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      code === 95 ||
+      code === 0xaa ||
+      code === 0xb5 ||
+      code === 0xba
     )
   }
   return !(
@@ -659,12 +671,16 @@ export const scrolled = (): f64 => theEditor().scroll
  * Whether the finger that lifts now asks for the keyboard. The page has to know
  * inside its `touchend`, before the step that sees the finger lift, or an iPhone
  * shows no keyboard. A quick tap may not have met a step at all, so an idle
- * editor says yes; the page has checked that the finger did not move.
+ * editor says yes; the page has checked that the finger did not move. A handle
+ * says yes only while `finish` would still take the lift for a tap on the text.
  */
 export const wantsKeyboard = (): boolean => {
   const e = theEditor()
   if (e.gesture === Gesture.Idle) {
     return e.speed === 0
+  }
+  if (e.gesture === Gesture.Handle) {
+    return !e.drag.moved && e.drag.heldMs < LONG_PRESS_MS
   }
   return e.gesture === Gesture.Pending || e.gesture === Gesture.Selecting
 }

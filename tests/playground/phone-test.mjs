@@ -43,6 +43,7 @@ const N = {
   unchanged: "filling a box that holds the text already moves no cursor",
   keys: "a keyboard's own keys reach the text",
   paste: "the Paste button puts the clipboard at the cursor",
+  pasteNothing: "the Paste button leaves the selection when there is no text to paste",
   field: "the box asks the keyboard for no corrections, does not make the page zoom, and lies on the cursor's row",
   tooWide: "a selection in the box past the cap is put back",
   moved: "a word being composed ends when the page moves the cursor",
@@ -66,7 +67,7 @@ const N = {
   meeting: "a handle dragged onto the other one leaves a character selected",
   resting: "a finger resting on a handle by the edge changes nothing",
   held: "a handle held at an edge scrolls, and the selection stops at its cap",
-  tapHandle: "a tap on a handle puts the cursor under the finger",
+  tapHandle: "a tap on a handle puts the cursor under the finger and opens the keyboard",
   words: "a long press takes a letter's word up to the punctuation, and an emoji alone",
   handleRoom: "a selection brought into sight leaves its handle clear of the edge that scrolls",
   fastHold: "on a screen faster than the program's steps a held finger selects its word",
@@ -103,6 +104,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /** The characters on a row of a canvas this wide. */
 const colsIn = (width) => Math.floor((width - 2 * PAD) / ADVANCE)
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Waits as `wait` does, and tells by how much the slowest wait, with what was done before it, overran. */
+const startPace = () => {
+  let last = performance.now()
+  let late = 0
+  return {
+    late: () => late,
+    wait: async (ms) => {
+      await wait(ms)
+      const now = performance.now()
+      late = Math.max(late, now - last - ms)
+      last = now
+    },
+  }
+}
 
 const within = (what, ms, promise) => {
   let timer
@@ -192,6 +208,8 @@ const pureChecks = (record) => {
     ["Edge", browserIn(`${android} Chrome/150.0.0.0 Mobile Safari/537.36 EdgA/150.0.1`), "Edge 150.0.1"],
     ["Firefox", browserIn("Mozilla/5.0 (Android 16; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"), "Firefox 140.0"],
     ["another", browserIn("curl/8"), "unknown browser"],
+    // As the plan has it: the lines, and not how they were pasted.
+    ["what passes for pasting", CHECKS.find(({ name }) => name === "Paste")?.passes, "They arrive whole."],
     ["the events", tally.lines(), ["  blur: 1", "  input insertText: 2", "  input untyped: 1"]],
     [
       "a report with no answers",
@@ -495,17 +513,19 @@ const browserChecks = async (record, browser, url, head) => {
 
   // Leaves time after the landing and before the lift, as a finger does: a move
   // read in the landing's own step counts as where the finger landed, and
-  // `GfxDrag` drops one read in the lift's.
+  // `GfxDrag` drops one read in the lift's. Returns how late the slowest of it was.
   const drag = async ({ touch }, [x0, y0], [x1, y1], { steps = 12, hold = 60, settle = 100 } = {}) => {
+    const pace = startPace()
     await touch("touchStart", [x0, y0])
-    await wait(hold)
+    await pace.wait(hold)
     for (let i = 1; i <= steps; i++) {
       await touch("touchMove", [x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps])
-      await wait(16)
+      await pace.wait(16)
     }
-    await wait(settle)
+    await pace.wait(settle)
     await touch("touchEnd")
-    await wait(100)
+    await pace.wait(100)
+    return pace.late()
   }
 
   /** Waits until the coasting is over. */
@@ -523,12 +543,13 @@ const browserChecks = async (record, browser, url, head) => {
   }
 
   /**
-   * The first answer of `swipe` that caught the text coasting, or the third. A
-   * busy machine can get to a look at the coasting after it is over.
+   * What `swipe` saw, from its first try that kept its pace, or its third. The
+   * page remembers a finger's speed for about 40 ms, so a swipe that a busy
+   * machine held up is not the flick the check is about, whatever it shows.
    */
-  const whileCoasting = async (swipe, caught) => {
+  const whileCoasting = async (swipe) => {
     let got = await swipe()
-    for (let i = 0; i < 2 && !caught(got); i++) {
+    for (let i = 0; i < 2 && got.late > 50; i++) {
       got = await swipe()
     }
     return got
@@ -613,6 +634,9 @@ const browserChecks = async (record, browser, url, head) => {
         ["go👍🏽now", 1, "go"],
         ["日本、東京", 0, "日本"],
         ["cafe\u0301 bar", 1, "cafe\u0301"],
+        ["5 µs", 2, "µs"],
+        ["1ª vez", 0, "1ª"],
+        ["nº 5", 0, "nº"],
       ]) {
         await put(`|${what}`)
         await tapAt(main, PAD + (cell + 0.5) * ADVANCE, PAD + 0.5 * ROW, 700)
@@ -626,12 +650,20 @@ const browserChecks = async (record, browser, url, head) => {
     await tapAt(main, PAD + 5.5 * ADVANCE, PAD + 0.5 * ROW, 700)
     {
       const had = await state()
+      // The keyboard put away, which leaves the selection.
+      await page.evaluate(() => document.activeElement.blur())
       // Off the handle under the word's end, but within its reach.
-      await tapAt(main, PAD + 9 * ADVANCE, PAD + ROW + HANDLE)
+      const at = [PAD + 9 * ADVANCE, PAD + ROW + HANDLE]
+      await tapAt(main, ...at, 700)
+      const held = await state()
+      await tapAt(main, ...at)
       const got = await state()
       compare(record, N.tapHandle, [
         ["the word", [had.anchor, had.head], [4, 7]],
+        ["the word after a long hold", [held.anchor, held.head], [4, 7]],
+        ["no keyboard from the hold", held.focused, false],
         ["the cursor", [got.anchor, got.head], [9, 9]],
+        ["a keyboard from the tap", got.focused, true],
       ])
     }
 
@@ -716,10 +748,10 @@ const browserChecks = async (record, browser, url, head) => {
       }
       const swipe = async () => {
         await put(`|${"line\n".repeat(400)}`)
-        await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
-        return page.evaluate(look)
+        const late = await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
+        return { late, ...(await page.evaluate(look)) }
       }
-      const got = await whileCoasting(swipe, ({ coasting }) => coasting[1] > coasting[0])
+      const got = await whileCoasting(swipe)
       compare(record, N.placed, [
         ["it was coasting", got.coasting[1] > got.coasting[0], true],
         ["the cursor in sight", got.placed.y > 0 && got.placed.y + ROW <= got.placed.height, true],
@@ -893,6 +925,22 @@ const browserChecks = async (record, browser, url, head) => {
       compare(record, N.paste, [
         ["the text", got.text === `ab${pasted.replaceAll("\r", "")}|cd`, true],
         ["the box agrees", got.boxed, true],
+      ])
+
+      // As it reads when it holds a picture alone.
+      await put("one |two three")
+      await page.evaluate(() => globalThis.phoneTest.module.chooseRange(4, 7))
+      const empty = await page.evaluate(async () => {
+        const { clipboard } = navigator
+        clipboard.readText = async () => ""
+        document.getElementById("paste").click()
+        await globalThis.kit.rest(0)
+        delete clipboard.readText
+        return document.getElementById("copied").textContent
+      })
+      compare(record, N.pasteNothing, [
+        ["what is selected", (await settled()).text, "a selection from 4 to 7"],
+        ["the note", empty, "There is no text to paste."],
       ])
     }
 
@@ -1170,18 +1218,20 @@ const browserChecks = async (record, browser, url, head) => {
     const { touch } = main
     const scroll = async () => {
       const had = await state()
+      const pace = startPace()
       await touch("touchStart", [200, 300])
       for (let i = 1; i <= 10; i++) {
         await touch("touchMove", [200, 300 - i * 20])
-        await wait(16)
+        await pace.wait(16)
       }
-      await wait(60)
+      await pace.wait(60)
       const held = await state()
       await touch("touchEnd")
+      await pace.wait(0)
       await still(main)
-      return { had, held, got: await state() }
+      return { late: pace.late(), had, held, got: await state() }
     }
-    const { had, held, got } = await whileCoasting(scroll, (seen) => seen.got.scrolled > seen.held.scrolled + 5)
+    const { had, held, got } = await whileCoasting(scroll)
     const dragged = held.scrolled - had.scrolled
     record(
       N.scroll,
@@ -1191,7 +1241,7 @@ const browserChecks = async (record, browser, url, head) => {
     )
 
     const swipe = async () => {
-      await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
+      const late = await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
       const coasting = await state()
       await touch("touchStart", [200, 200])
       await wait(100)
@@ -1200,12 +1250,9 @@ const browserChecks = async (record, browser, url, head) => {
       const later = await state()
       await touch("touchEnd")
       await wait(150)
-      return { coasting, stopped, later, lifted: await state() }
+      return { late, coasting, stopped, later, lifted: await state() }
     }
-    const { coasting, stopped, later, lifted } = await whileCoasting(
-      swipe,
-      (seen) => seen.coasting.scrolled < seen.stopped.scrolled
-    )
+    const { coasting, stopped, later, lifted } = await whileCoasting(swipe)
     record(
       N.stop,
       coasting.scrolled < stopped.scrolled &&
@@ -1536,6 +1583,7 @@ const browserChecks = async (record, browser, url, head) => {
       ["the screen", lines[3], "Screen: 390x844 at 3x"],
       ["the answers", lines.slice(5, 14), CHECKS.map((check, i) => `${i + 1}. ${check.name}: ${given[i]}`)],
       ["events were counted", /^ {2}input insertText: \d+$/m.test(copied), true],
+      ["the button's pastes were counted", /^ {2}paste button: \d+$/m.test(copied), true],
       ["only counts after them", lines.slice(16, -1).every((line) => /^ {2}[a-zA-Z ]+: \d+$/.test(line)), true],
       ["words that were typed", typed.filter((word) => copied.includes(word)), []],
       ["requests", requests, []],
@@ -1633,9 +1681,18 @@ const browserChecks = async (record, browser, url, head) => {
     await phone.evaluate(() => globalThis.moveViewport({ height: 300 }))
     await wait(600)
     const got = await stateOf()
+    // And a word on the last line, with no text under it to scroll to.
+    await phone.evaluate(() => globalThis.kit.open(`${"some words\n".repeat(100)}la|st`))
+    await wait(100)
+    await tapAt(second, PAD + 1.5 * ADVANCE, (await stateOf()).y + 0.5 * ROW, 700)
+    await phone.evaluate(() => globalThis.moveViewport({ height: 280 }))
+    await wait(600)
+    const last = await stateOf()
     compare(record, N.handleRoom, [
       ["the word", got.head - got.anchor, 5],
       ["the handle above the last row", got.y + ROW + HANDLE <= got.height - ROW, true],
+      ["the last word", last.head - last.anchor, 4],
+      ["its handle above the last row", last.y + ROW + HANDLE <= last.height - ROW, true],
     ])
   }
   await second.context.close()
@@ -1649,12 +1706,12 @@ const browserChecks = async (record, browser, url, head) => {
   }
   {
     const swipe = async () => {
-      await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
+      const late = await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
       const lifted = await fast.state()
       await still(fast)
-      return { lifted, over: await fast.state() }
+      return { late, lifted, over: await fast.state() }
     }
-    const { lifted, over } = await whileCoasting(swipe, (seen) => seen.over.scrolled > seen.lifted.scrolled + 5)
+    const { lifted, over } = await whileCoasting(swipe)
     await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
     const got = await fast.state()
     compare(record, N.fastCoast, [

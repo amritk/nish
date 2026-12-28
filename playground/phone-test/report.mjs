@@ -16,7 +16,7 @@ export const CHECKS = [
   [
     "Paste",
     "Copy a few lines in another app. Paste them with the phone's own menu, or with the button below if none shows.",
-    "The menu shows, and the lines arrive whole.",
+    "They arrive whole.",
   ],
   [
     "Touch",
