@@ -10,15 +10,17 @@
 // Chromium what only a browser decides, with BROWSER_MUTANTS, and runs
 // tests/gfx/picture-busy.ts to count the frames drawn while a picture loads.
 // docs/security/gfx-picture.md cites each check by its exact name.
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
 import { matchGrid } from "../grid.js"
 import { runScript } from "./audio.js"
+import { gfxPrefix } from "./game.js"
 import { pixels, pngOf } from "../picture-make.mjs"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
-import { browserGrid, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
+import { browserGrid, chromiumRead, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const GFX = path.join(HERE, "..")
@@ -604,6 +606,186 @@ const browserChecks = (helpers) => {
   }
 }
 
+// The guide's program, which is the second of its page, the size it is run at,
+// and what a check adds to it. A page draws the picture whenever it arrives,
+// so the program asks for its next frame only once the picture has ended:
+// the frames a check waits for then come after it, however slow the server.
+const GUIDE = "docs/guide/using-nish/gfx-images.md"
+const GUIDE_SIDE = 64
+const GUIDE_RUN = "  return runApp(app)\n"
+const GUIDE_SCENE = "export const scene = (alpha: f64): void => {\n"
+const GUIDE_FILE = '"crate.png"'
+const GUIDE_AT = [
+  [8, 8],
+  [56, 8],
+  [8, 56],
+  [56, 56],
+]
+const GUIDE_IMPORTS = `import { GFX_RUN_WAIT_EVENTS, requestRedraw } from "nish/gfx/clock"
+import { GFX_PICTURE_LOADING, gfxPictureState } from "nish/gfx/picture"
+`
+const GUIDE_WAITS = `${GUIDE_SCENE}  if (gfxPictureState(IDS[2]) !== GFX_PICTURE_LOADING) {
+    requestRedraw()
+  }
+`
+const GUIDE_SIZED = `  app.width = ${GUIDE_SIDE}
+  app.height = ${GUIDE_SIDE}
+  app.offscreen = true
+`
+const GUIDE_PAGE = `${GUIDE_SIZED}  app.mode = GFX_RUN_WAIT_EVENTS
+${GUIDE_RUN}`
+// `chromiumRead` calls the export named `counts` once the frames are drawn.
+const GUIDE_COUNTS = "\nexport const counts = (): string => problem()\n"
+const GUIDE_NATIVE = `${GUIDE_SIZED}  app.frames = 2
+  const status = runApp(app)
+  const pixels = app.pixels
+  console.log(\`problem \${problem()}\`)
+  for (let at: i32 = 0; at < pixels.length; at++) {
+    console.log(\`\${pixels[at]}\`)
+  }
+  return status
+`
+
+// The crate's quarters: top left, top right, bottom left, bottom right.
+const CRATE = [
+  [180, 110, 50],
+  [230, 200, 90],
+  [70, 140, 60],
+  [40, 90, 180],
+]
+
+/** The crate: a colour in each quarter, so a flip or a swapped channel shows. */
+const cratePixels = (side) =>
+  Uint8Array.from({ length: side * side * 4 }, (_, i) => {
+    const right = (i >> 2) % side >= side / 2 ? 1 : 0
+    const low = (i >> 2) / side >= side / 2 ? 2 : 0
+    return i % 4 === 3 ? 255 : CRATE[low + right][i % 4]
+  })
+
+/** How far a frame's quarters are from the crate's, in the channel furthest off. */
+const crateOff = (frame) => {
+  const crate = cratePixels(GUIDE_SIDE)
+  if (frame.length !== crate.length) {
+    return Number.NaN
+  }
+  const channels = GUIDE_AT.flatMap(([x, y]) => [0, 1, 2].map((c) => (y * GUIDE_SIDE + x) * 4 + c))
+  return Math.max(...channels.map((at) => Math.abs(frame[at] - crate[at])))
+}
+
+/** The guide's program run natively beside its crate, and beside one of another size. */
+const guideNative = ({ check, skip, shown, nish, root }, dir, program) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(`gfx picture: SDL3 and wgpu-native are not installed, so ${GUIDE}'s program is not run natively`)
+    return
+  }
+  const source = path.join(dir, "native.ts")
+  fs.writeFileSync(
+    source,
+    program.replace(GUIDE_RUN, () => GUIDE_NATIVE)
+  )
+  const exe = path.join(dir, "native")
+  const built = spawnSync(nish, [source, "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check("gfx picture: the guide's program links natively", built.status === 0, shown(built))
+  if (built.status !== 0) {
+    return
+  }
+  // The guide says the path is from the folder the program is started in.
+  const run = (cwd) => {
+    const ran = spawnSync(exe, [], { cwd, encoding: "utf8", timeout: 120000 })
+    const [problem, ...bytes] = ran.stdout.trimEnd().split("\n")
+    return { ran, problem, off: crateOff(bytes.map(Number)) }
+  }
+  const drawn = run(dir)
+  if (drawn.ran.status === 77) {
+    skip(`gfx picture: no GPU adapter answered, so ${GUIDE}'s program is not run natively`)
+    return
+  }
+  check(
+    "gfx picture: natively, the guide's program draws the crate it is started beside",
+    drawn.ran.status === 0 && drawn.problem === "problem " && drawn.off <= TOLERANCE,
+    `${drawn.problem}, ${drawn.off} off\n${drawn.ran.stderr}`
+  )
+  const small = path.join(dir, "small")
+  fs.mkdirSync(small)
+  fs.writeFileSync(path.join(small, "crate.png"), pngOf(32, 32, cratePixels(32)))
+  const refused = run(small)
+  check(
+    "gfx picture: natively, the guide's program beside a crate of 32 by 32 runs on and gives the guide's reason",
+    refused.ran.status === 0 &&
+      refused.problem === "problem the picture is 32 by 32, and the image is 64 by 64" &&
+      refused.off > TOLERANCE,
+    `${refused.problem}, ${refused.off} off\n${refused.ran.stderr}`
+  )
+}
+
+/** The guide's program built for a page and drawn in headless Chromium. */
+const guidePage = (helpers, dir, program) => {
+  const { has, check, skip, root } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip(`gfx picture: clang or wasm-ld not on PATH, so ${GUIDE}'s program is not built for a page`)
+    return
+  }
+  const source = path.join(dir, "page.ts")
+  // The page serves the build's folder at /app/.
+  fs.writeFileSync(
+    source,
+    `${GUIDE_IMPORTS}${program
+      .replace(GUIDE_RUN, () => GUIDE_PAGE)
+      .replace(GUIDE_SCENE, () => GUIDE_WAITS)
+      .replace(GUIDE_FILE, '"app/crate.png"')}${GUIDE_COUNTS}`
+  )
+  const built = pageBuild(
+    helpers,
+    path.relative(path.join(root, "tests", "gfx"), source),
+    "gfx-picture-guide-page"
+  )
+  if (built === null) {
+    return
+  }
+  fs.copyFileSync(path.join(dir, "crate.png"), path.join(built, "crate.png"))
+  const answer = chromiumRead(helpers, built)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    skip(
+      `gfx picture: ${answer.skip ?? "no GPU adapter answered"}, so ${GUIDE}'s program is not drawn in a page`
+    )
+    return
+  }
+  const off = crateOff(answer.pixels ?? [])
+  check(
+    "gfx picture: in a page, the guide's program draws the crate, and its `problem` is empty",
+    answer.running === true &&
+      answer.errors.length === 0 &&
+      answer.failures.length === 0 &&
+      answer.answered === "" &&
+      off <= TOLERANCE,
+    `${off} off, ${JSON.stringify({ ...answer, pixels: answer.pixels?.length })}`
+  )
+}
+
+/** The guide's program draws its picture, from one source, on both targets. */
+const guideChecks = (helpers) => {
+  const { check, root, buildDir } = helpers
+  const text = fs.readFileSync(path.join(root, GUIDE), "utf8")
+  const programs = [...text.matchAll(/```ts\n([\s\S]*?)```/g)].map((found) => found[1])
+  const program = programs.find((one) => one.includes("gfxLoadPicture(")) ?? ""
+  const ready = [GUIDE_RUN, GUIDE_SCENE, GUIDE_FILE].every((part) => program.includes(part))
+  check(`gfx picture: ${GUIDE} has a program that loads a picture`, ready, program)
+  if (!ready) {
+    return
+  }
+  const dir = path.join(buildDir, "gfx-picture-guide")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "crate.png"), pngOf(GUIDE_SIDE, GUIDE_SIDE, cratePixels(GUIDE_SIDE)))
+  guideNative(helpers, dir, program)
+  guidePage(helpers, dir, program)
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   twinChecks(helpers)
@@ -611,4 +793,5 @@ export default (helpers) => {
   refusalChecks(helpers)
   nativeChecks(helpers)
   browserChecks(helpers)
+  guideChecks(helpers)
 }

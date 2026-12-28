@@ -1,7 +1,8 @@
 # Images on shapes
 
-`nish/gfx/image` puts pixels your program holds on the GPU, for your own
-shaders to sample: a brick wall, a mask, a page of letters. Any draw of
+`nish/gfx/image` puts pictures on the GPU, for your own shaders to
+sample: a brick wall, a mask, a page of letters. Their pixels are ones your
+program holds, or come from [a picture file](#load-a-picture-file). Any draw of
 [`nish/gfx/pass`](gfx-games.md#your-own-shaders) or
 [`nish/gfx/mesh`](gfx-games.md#meshes) can sample up to four images at once.
 The same source runs in a window and in a browser page.
@@ -10,6 +11,7 @@ The same source runs in a window and in a browser page.
 | --- | --- |
 | an image, or a stack of them | [`GfxImageDesc`, `gfxImage`](#make-an-image) |
 | pixels in it | [`gfxImageWrite`, `gfxImageWriteRect`](#write-its-pixels) |
+| a picture file in it | [`gfxLoadPicture`](#load-a-picture-file) |
 | a draw that samples it | [`gfxBindImage`](#sample-it-in-a-shader) |
 | it smooth far away, or less memory | [`mips`](#smooth-at-a-distance) |
 
@@ -230,6 +232,114 @@ holds more or fewer bytes than the rectangle takes.
 You can write in `setup` and in any later hook. A write made in a frame is seen
 by every draw of that frame, the draws you recorded before it among them. To
 draw an image as it was and as it is in one frame, use two layers.
+
+## Load a picture file
+
+`gfxLoadPicture(image, layer, path)`, from `nish/gfx/picture`, puts a picture
+file into one layer. This program covers its window with `crate.png`, a picture
+64 pixels wide and 64 high. A page calls `setup`, `draw` and `scene` by name, so
+the program exports them:
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import { GfxImageDesc, gfxBindImage, gfxImage } from "nish/gfx/image"
+import { GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxDraw, gfxPass, gfxSceneEncodes, gfxShader } from "nish/gfx/pass"
+import { gfxLoadPicture, gfxPictureError } from "nish/gfx/picture"
+
+const CRATE: string = `
+@group(0) @binding(0) var clamped: sampler;
+@group(0) @binding(10) var wood: texture_2d_array<f32>;
+struct Out { @builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32> };
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
+  let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+  return Out(vec4<f32>(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0), p);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  return vec4<f32>(encode(textureSample(wood, clamped, in.uv, 0).rgb), 1.0);
+}
+`
+const TARGET_ENCODES: string = `
+fn encode(c: vec3<f32>) -> vec3<f32> { return c; }
+`
+const SHADER_ENCODES: string = `
+fn encode(c: vec3<f32>) -> vec3<f32> {
+  let high = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
+  return select(high, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+`
+// The shader, the image and the picture.
+const IDS = new Int32Array(3)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+export const setup = (): void => {
+  const encode: string = gfxSceneEncodes() ? TARGET_ENCODES : SHADER_ENCODES
+  IDS[0] = gfxShader(`${CRATE}${encode}`, GFX_FORMAT_SCENE)
+  IDS[1] = gfxImage(new GfxImageDesc(64, 64))
+  IDS[2] = gfxLoadPicture(IDS[1], 0, "crate.png")
+}
+
+export const draw = (alpha: f64): void => {}
+
+export const scene = (alpha: f64): void => {
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxBindImage(0, IDS[1])
+  gfxDraw(IDS[0], 3)
+}
+
+/** Why there is no crate, or "" when nothing has gone wrong. */
+export const problem = (): string => gfxPictureError(IDS[2])
+
+export const start = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+
+export const main = (): number => start()
+```
+
+The path and the kinds of file depend on where the program runs:
+
+| | On the desktop | In a page |
+| --- | --- | --- |
+| The path is | a file, from the folder the program was started in | an `http:` or `https:` address, relative to the page's own |
+| The file is | a PNG | any picture the browser can decode |
+| `gfxLoadPicture` returns | when the picture is in the layer, or has failed | at once, and the picture arrives between two later frames |
+
+Use PNG for a program that runs in both. The bytes reach the image as the file
+has them: a color profile in the file is ignored, and colors are not multiplied
+by their alpha.
+
+`gfxPictureState(picture)` says how a load stands: `GFX_PICTURE_LOADING`,
+`GFX_PICTURE_READY` or `GFX_PICTURE_FAILED`. Until a picture is ready the layer
+keeps what it held, so write a plain color there first if black would look
+wrong. A picture that arrives asks for a frame, and its smaller copies are made
+again with it.
+
+A load that failed does not stop the program. `gfxPictureError(picture)` says
+why in words, such as ``the picture is 32 by 32, and the image is 64 by 64``. A
+page reads it from the program above as `game.module.problem()`.
+
+These are the limits:
+
+- The picture must be exactly the size of the image. It is not scaled.
+- The image has format `GFX_FORMAT_RGBA8_SRGB`, the default, or
+  `GFX_FORMAT_RGBA8`.
+- A program makes at most 64 loads, failed ones included, and their paths share
+  16 KiB. A load past either answers -1.
+- In a page a file is at most 32 MiB, and four load at a time. The rest wait
+  their turn.
+- In a page the game must export `scene` or `post`, as for
+  [any image](#make-an-image).
+- In a page a file on another server needs that server's permission (CORS).
+- In a page there is no time limit: a server that never answers leaves the
+  picture loading.
+
+Every function here is listed in the
+[`nish/gfx/picture` reference](../../reference/gfx/picture.md).
 
 ## Sample it in a shader
 
