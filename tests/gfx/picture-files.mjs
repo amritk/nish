@@ -3,7 +3,8 @@
 // as start-files.mjs is, over the same copies of the page; it prints one JSON
 // line. argv[2] is the page module, and argv[3] what the game does: `pictures`
 // asks for one picture in `setup` and one in its second frame, `stopped` asks
-// for the same and is stopped before an answer comes, and `images` links
+// for the same and is stopped before an answer comes, `refused` asks for one in
+// `setup` and then has no buffer for the page's camera, and `images` links
 // nish/gfx/image alone.
 import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
@@ -53,13 +54,25 @@ globalThis.fetch = async (url, options) => {
     return moduleFetch(url, options)
   }
   fetched.push(String(url))
-  if (does === "stopped") {
+  if (does === "stopped" || does === "refused") {
     signals.push(options.signal)
     return new Promise(() => {})
   }
   return new Response("", { status: 404 })
 }
 globalThis.document = { ...globalThis.document, baseURI: "http://page.test/game/" }
+
+// The camera's is the first buffer the page makes once its passes are there.
+const createBuffer = device.createBuffer
+if (does === "refused") {
+  device.createBuffer = (desc) => {
+    if (desc.size === 32) {
+      answer.before = signals.map((s) => s.aborted)
+      throw new Error("no such buffer")
+    }
+    return createBuffer.call(device, desc)
+  }
+}
 
 let frames = 0
 const game = {
@@ -100,6 +113,9 @@ try {
   answer.states = [rows[2], rows[10]]
   answer.reasons = [rows[3], rows[11]]
 } catch (e) {
+  if (does === "refused") {
+    answer.aborted = signals.map((s) => s.aborted)
+  }
   answer.threw = { message: String(e?.message ?? e), advice: e.advice ?? null }
 }
 answer.files = files

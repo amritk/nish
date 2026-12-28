@@ -43,10 +43,10 @@ const CEILINGS = {
   "page-game.mjs": 5898, // measured 5,797
   "page-gfx-advice.mjs": 872, // measured 847
   "page-gfx-audio.mjs": 1996, // measured 1,938
-  "page-gfx-image.mjs": 2142, // measured 2,080
+  "page-gfx-image.mjs": 2165, // measured 2,102
   "page-gfx-input.mjs": 2310, // measured 2,242
   "page-gfx-mesh.mjs": 2343, // measured 2,275
-  "page-gfx-picture.mjs": 1575, // measured 1,530
+  "page-gfx-picture.mjs": 1585, // measured 1,539
   "page-gfx-sprite.mjs": 2404, // measured 2,334
   "page-gfx-stream.mjs": 1101, // measured 1,069
   "page-gfx.mjs": 27163, // measured 26,372

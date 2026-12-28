@@ -3829,6 +3829,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       divisor: settings.divisor,
     });
   } catch (e) {
+    // The pictures of `setup` may be on their way already.
+    passes?.destroy();
     ending();
     throw e;
   }

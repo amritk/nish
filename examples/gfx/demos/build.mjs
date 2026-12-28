@@ -280,9 +280,9 @@ const LOCAL = [root, process.cwd(), os.homedir()].filter((p) => p.length > 1 && 
 /** The start of a path on any machine: a home or temporary directory, a Windows drive, or a file URL. */
 const ANY_PATH = /\/home\/|\/Users\/|\/root\/|\/tmp\/|\b[A-Za-z]:\\|file:\/\//
 
-/** The served files under `dir` that name a path of a machine, each with the path; not the pictures, whose bytes are pixels. */
+/** The served files under `dir` that name a path of a machine, each with the path; not the screenshots, whose bytes are pixels. */
 const leaks = (dir) =>
-  SERVED.filter((name) => !/\.(jpg|png)$/.test(name))
+  SERVED.filter((name) => !name.endsWith(".jpg"))
     .map((name) => path.join(dir, name))
     .filter((file) => fs.existsSync(file))
     .map((file) => {

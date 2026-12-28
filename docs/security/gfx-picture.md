@@ -7,7 +7,7 @@ is, and the check that fails without it. It was written with the code, in the pu
 request that added the module, and cites functions rather than lines.
 
 **Result.** Nothing is fixed here, because the limits below were written with the
-code. Two things are open, both Low and both on a page: a server that stops
+code. Two things are open, one Low and one Medium, both on a page: a server that stops
 sending holds one of the four places until the game stops (PIC-1), and a small
 file can make the browser's decoder take the memory of a large picture (PIC-2).
 What no check reaches is under [Untested](#untested).
@@ -57,7 +57,7 @@ right size, and a program cannot tell.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | PIC-1 | Low | `fetched` (`runtime/page-gfx-picture.mjs`) | A load has no time limit. A server that sends its headers and then nothing holds one of the four places until the game stops, and four such loads keep every later one waiting. The game draws on, and the layer holds what it held. | **Open.** A program that loads from a server it does not trust can count its own frames and go on without the picture, but it cannot give the place back. |
-| PIC-2 | Low | `loaded` (`runtime/page-gfx-picture.mjs`) | The page learns a picture's size from the browser, after the decode, so a small file that claims a large picture can cost the browser that picture's memory before `fits` refuses it. The limit is the decoder's own; Chromium refuses a PNG with a header of 16,384 by 16,384 and few pixels ("gfx picture: in the browser: a PNG that says it is 16384 by 16384 does not become one"). At most four are decoded or held at once. | **Open.** Reading the size first needs a reader for every kind of file a browser decodes. The desktop reads it first, from the PNG's header. |
+| PIC-2 | Medium | `loaded` (`runtime/page-gfx-picture.mjs`) | The page learns a picture's size from the browser, after the decode, so a small file that claims a large picture can cost the browser that picture's memory before `fits` refuses it. A complete PNG of 16,384 by 16,384 pixels, all 0, is 1,043,718 bytes. Chromium decodes it with the options the module passes, and its memory went from 376 MiB to 1,411 MiB in one run. At most four are decoded or held at once, so four such files can ask for about 4 GiB. A PNG with fewer pixels than its header says is refused ("gfx picture: in the browser: a PNG with fewer pixels than its header says is not a picture"), which bounds nothing: the pixels cost the sender little. | **Open.** Reading the size first needs a reader for every kind of file a browser decodes. The desktop reads it first, from the PNG's header. |
 
 ## Limits
 
@@ -145,7 +145,8 @@ Two things a program should know, decided and not defects:
 
 - Chromium is the one browser the checks run. Safari and Firefox have their own
   decoders and their own limits on a picture's size.
-- Nothing measures the memory of a decode that a small file asks for (PIC-2).
+- No check measures the memory of a decode that a small file asks for. PIC-2's figures
+  are one run by hand.
 - A picture with an orientation tag. Chromium turns a PNG by its `eXIf` tag before
   the page sees its size, whatever `createImageBitmap` is asked for, and
   `nish/png` ignores the tag. So one file can fit on one target and be refused on

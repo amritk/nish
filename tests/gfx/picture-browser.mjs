@@ -116,7 +116,7 @@ const filesPage = (versions, other) =>
       "a page of HTML called a picture is not one": ["3 5 0 0", "page.png"],
       "an SVG is not a picture": ["3 5 0 0", "drawing.svg"],
       "a PNG cut in its header is not a picture": ["3 5 0 0", "cut.png"],
-      "a PNG that says it is 16384 by 16384 does not become one": ["3 5 0 0", "huge.png"],
+      "a PNG with fewer pixels than its header says is not a picture": ["3 5 0 0", "huge.png"],
       "a picture of another size fails with both its sides": ["3 6 640 360", "photo.jpg"],
     };
     const checks = {};

@@ -1134,7 +1134,8 @@ if (chromium !== null) {
  * gallery: each path Pages serves (every file in demos/ but _headers, and /)
  * needs COOP same-origin and COEP require-corp to be isolated, takes at most
  * one Cache-Control (Pages joins two rules' values), and the page and its
- * manifest are revalidated on every load.
+ * manifest are revalidated on every load. A module, a script beside the page
+ * and a picture are kept for a while, so each needs a max-age.
  */
 const headerFaults = (text) => {
   let rules
@@ -1169,13 +1170,16 @@ const headerFaults = (text) => {
     if ((page || pathname === "/manifest.json") && one("cache-control") !== "no-cache") {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
     }
+    if (/\.(wasm|mjs|jpg|png)$/.test(pathname) && !/\bmax-age=[1-9]/.test(one("cache-control"))) {
+      faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, no max-age`)
+    }
   }
   return faults
 }
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every module, script and picture a max-age",
   faults.length === 0,
   faults.join("; ")
 )
@@ -1197,6 +1201,14 @@ check(
   brokenFaults.some((f) => f.startsWith("/: COEP")) &&
     brokenFaults.some((f) => f.startsWith("/nish/page-gfx.mjs: Cache-Control")),
   brokenFaults.join("; ")
+)
+
+// Nor does a picture beside the page fall under another rule.
+const unkept = headerFaults(headersText.replace(/^\/courtyard-sign\.png\n\s+Cache-Control:.*\n/m, ""))
+check(
+  "gfx-demos: a _headers with no rule for /courtyard-sign.png is refused, naming the picture it gives no max-age",
+  unkept.some((f) => f.startsWith("/courtyard-sign.png: Cache-Control")) && unkept.length === 1,
+  unkept.join("; ")
 )
 
 // The page as Pages serves it is isolated on its first load: the threaded

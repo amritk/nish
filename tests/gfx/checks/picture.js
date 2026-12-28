@@ -811,6 +811,7 @@ const guideNative = ({ check, skip, shown, nish, root }, dir, program) => {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    timeout: 300000,
   })
   check("gfx picture: the guide's program links natively", built.status === 0, shown(built))
   if (built.status !== 0) {

@@ -196,6 +196,18 @@ const CHECKS = [
     want: { before: [false, false], aborted: [true, true], errors: [] },
   },
   {
+    what: "a game that could not start lets go of the pictures its `setup` asked for",
+    script: PICTURES,
+    scenario: "refused",
+    want: {
+      before: [false],
+      aborted: [true],
+      threw: { message: "no such buffer", advice: null },
+      destroyed: true,
+      errors: [],
+    },
+  },
+  {
     what: "a game that links nish/gfx/image and no picture has no picture file",
     script: PICTURES,
     scenario: "images",
@@ -287,6 +299,14 @@ const MUTANTS = [
     to: "",
     script: PICTURES,
     scenario: "stopped",
+    moves: "aborted",
+  },
+  {
+    guard: "leaves a game's pictures on their way when it could not start",
+    was: "    passes?.destroy();\n    ending();",
+    to: "    ending();",
+    script: PICTURES,
+    scenario: "refused",
     moves: "aborted",
   },
   {

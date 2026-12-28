@@ -4,8 +4,8 @@
 // process, Node's own fetch, and a stand-in for the browser's decoder and for
 // the images. It prints one JSON object of answers. A process of its own,
 // because tests/gfx.js calls its checks without awaiting them. Every wait
-// here is for an event the page file or the server must give, never for a
-// length of time. What only a browser decides is in
+// here is for an event the page file or the server must give, and one that
+// never comes is named in `threw` after DEADLINE. What only a browser decides is in
 // tests/gfx/picture-browser.mjs.
 import http from "node:http"
 import { gzipSync } from "node:zlib"
@@ -37,13 +37,29 @@ const GOOD = picture(4, 3)
 // moved or repeated shows, whatever sizes the pieces come in.
 const WHOLE = Buffer.concat([GOOD, Buffer.alloc(MOST - GOOD.length, "0123456")])
 
+/** Far longer than any load here takes, and shorter than the time this process is given. */
+const DEADLINE = 45000
+
+/** What `event` answers, or an error that names `what` once DEADLINE has gone by without it. */
+const within = async (event, what) => {
+  let timer = null
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`waited ${DEADLINE} ms for ${what}`)), DEADLINE)
+  })
+  try {
+    return await Promise.race([event, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 // The answers a check holds back, by pathname, until it lets them go.
 const held = new Map()
 
 /** Answers the request held as `name`, once the server has seen it. */
 const letGo = async (name) => {
   while (!held.has(name)) {
-    await new Promise((resolve) => server.once("request", resolve))
+    await within(new Promise((resolve) => server.once("request", resolve)), `a request for ${name}`)
   }
   held.get(name)()
 }
@@ -173,9 +189,10 @@ const world = ({ base = `${origin}/`, takes = 1, shared = false } = {}) => {
     /** Resolves once `n` loads in all have ended. */
     ended: async (n) => {
       while (wakes < n) {
-        await new Promise((resolve) => {
+        const wake = new Promise((resolve) => {
           waiting = resolve
         })
+        await within(wake, `load ${wakes + 1} of ${n} to end`)
       }
     },
     state: (id) => rows[id * ROW + 2],
@@ -362,7 +379,7 @@ const stops = async () => {
     })
   w.ask("good")
   w.pictures.take()
-  await begun
+  await within(begun, "the decode to begin")
   w.pictures.destroy()
   release()
   await settled()
