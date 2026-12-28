@@ -9205,6 +9205,37 @@ export const hppSections = async () => {
       shown(read)
     )
 
+    // C keeps a struct's tag apart from a function, so one library may have both
+    // under one name: the namespace takes the function, and not the C one too.
+    fs.writeFileSync(
+      path.join(named, "point.ts"),
+      `export interface Point {
+  x: i32;
+}
+export const first = (p: Point): i32 => p.x;
+`
+    )
+    const tagged = path.join(named, "tagged.ts")
+    fs.writeFileSync(
+      tagged,
+      `import { first, Point as P } from "./point";
+export const Point = (x: i32): P => ({ x });
+export const firstOf = (p: P): i32 => first(p);
+`
+    )
+    const tag = await emit(tagged, named, "tagged")
+    const tagUser = path.join(named, "tagged-user.cpp")
+    fs.writeFileSync(
+      tagUser,
+      `#include "tagged.hpp"\nint use() { return tagged::firstOf(tagged::Point(1)); }\n`
+    )
+    const tagRead = tag.status === 0 ? await syntax(tagUser, named) : tag
+    check(
+      "hpp: a function named as another module's struct is the one the namespace has",
+      tagRead.status === 0,
+      shown(tagRead)
+    )
+
     // <stdlib.h>, <ctype.h> and <stdio.h> have these, and the C++ headers the
     // generated one includes bring all three in.
     const taken = path.join(named, "taken.ts")
