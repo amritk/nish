@@ -2361,9 +2361,12 @@ const argumentsWithout = (flag: string): string[] => {
  */
 const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean): string[] => {
   const root = compilation.libraryRoot()
-  const out = compilation.modules
-    .filter((unit) => checkout || !isStdModule(root, unit.name, unit.path))
-    .map((unit): string => unit.path)
+  const out: string[] = []
+  for (const unit of compilation.modules) {
+    if (checkout || !isStdModule(root, unit.name, unit.path)) {
+      out.push(unit.path)
+    }
+  }
   const compiler = `${root}/package.json`
   if (readFileSync(compiler).isOk()) {
     out.push(compiler)

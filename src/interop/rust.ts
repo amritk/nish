@@ -64,7 +64,9 @@ import { handleFreeSymbol } from "../features/handles/handles"
 import { K_ARRAY, K_RESULT, K_STRUCT, T_STRING, T_VOID, TypeTable } from "../checker/types"
 import { NodeKind } from "../syntax/nodes"
 import { StringMap, StringSet } from "../support/map"
+import { splitByte } from "../support/strings"
 
+const CHAR_SPACE: i32 = 32
 const CHAR_ZERO: i32 = 48
 const CHAR_NINE: i32 = 57
 const CHAR_UPPER_A: i32 = 65
@@ -110,13 +112,9 @@ class Names {
   }
 
   reserve(words: string): void {
-    let from = 0
-    while (from < words.length) {
-      const space = words.indexOf(" ", from)
-      const word = words.substring(from, space < 0 ? words.length : space)
+    for (const word of splitByte(words, CHAR_SPACE)) {
       this.reserved.add(word)
       this.taken.add(word)
-      from = from + word.length + 1
     }
   }
 
@@ -534,10 +532,11 @@ const rangeNotes = (
   let i = 0
   while (i < types.length && i < names.length) {
     const t = types[i]
+    const name = names[i]
     if (table.isRanged(t)) {
       out.push(`${indent}///`)
       out.push(
-        `${indent}/// Ends the process when \`${names[i]}\` is outside ${table.rangeLo(t)} to ${table.rangeHi(t)}.`
+        `${indent}/// Ends the process when \`${name}\` is outside ${table.rangeLo(t)} to ${table.rangeHi(t)}.`
       )
     }
     i = i + 1
@@ -589,7 +588,7 @@ const rustWrapper = (file: RustFile, fn: ExternalFunction, name: string, ffiName
     params.push(`${param}: ${way.rust}`)
     if (mutable) {
       const held = scope.pick(`${param}_c`)
-      before.push(`let ${held} = ${way.over(param)};`)
+      before.push(`let ${held} = ${way.before}${param}${way.after};`)
       after.push(
         table.isNullable(t)
           ? `if let Some(x) = ${param} { glue::copy_back(${held}, x); }`
@@ -597,7 +596,7 @@ const rustWrapper = (file: RustFile, fn: ExternalFunction, name: string, ffiName
       )
       args.push(held)
     } else {
-      args.push(way.over(param))
+      args.push(`${way.before}${param}${way.after}`)
     }
     i = i + 1
   }
@@ -647,6 +646,18 @@ const externLine = (file: RustFile, fn: ExternalFunction, name: string): string[
   return lines
 }
 
+/** The declaration, inside `ffi`'s `extern` block, of what closes the handle `info`. */
+const closeLines = (file: RustFile, info: StructInfo): string[] => {
+  const symbol = handleFreeSymbol(info)
+  const close = cFunctionName(symbol)
+  const lines: string[] = []
+  if (close.label.length > 0) {
+    lines.push(`            #[link_name = "${symbol}"]`)
+  }
+  lines.push(`            pub fn ${close.ident}(_: *mut ${file.struct(cStructName(info.symbol))});`)
+  return lines
+}
+
 /** The getters of a class: every field that has a safe reading, and a comment for each that has not. */
 const getters = (file: RustFile, type: RustType): string[] => {
   const table = file.table
@@ -656,13 +667,14 @@ const getters = (file: RustFile, type: RustType): string[] => {
   let i = 0
   while (i < info.fields.length && i < fields.length) {
     const field = info.fields[i]
+    const cName = fields[i]
     const way = rustComingOut(file, field.type, cFieldType(table, field.type), "self.nish", "n")
     if (way === null) {
       lines.push(`        // ${field.name}: no safe reading of its type; it is a field of \`as_ptr()\`.`)
     } else {
-      const name = type.names.pick(rustIdent(field.name, fields[i]))
+      const name = type.names.pick(rustIdent(field.name, cName))
       lines.push(`        pub fn ${name}(&self) -> ${way.rust} {`)
-      lines.push(`            unsafe { ${way.over(`(*self.raw.as_ptr()).${fields[i]}`)} }`)
+      lines.push(`            unsafe { ${way.before}(*self.raw.as_ptr()).${cName}${way.after} }`)
       lines.push("        }")
     }
     i = i + 1
@@ -834,8 +846,9 @@ const layoutLines = (file: RustFile, info: StructInfo, name: string): string[] =
   let i = 0
   while (i < info.fields.length && i < names.length) {
     const field = info.fields[i]
+    const cName = names[i]
     const element = file.ffiField(field.type, cLayoutFieldType(file.table, field))
-    fields.push(`${names[i]}: ${field.cLength >= 0 ? `[${element}; ${field.cLength}]` : element}`)
+    fields.push(`${cName}: ${field.cLength >= 0 ? `[${element}; ${field.cLength}]` : element}`)
     i = i + 1
   }
   const lines = structLines(name, fields)
@@ -1180,12 +1193,7 @@ export const generateRust = (
   }
   for (const type of file.wrapped) {
     if (type.info.handle) {
-      const close = cFunctionName(handleFreeSymbol(type.info))
-      const own = file.struct(cStructName(type.info.symbol))
-      if (close.label.length > 0) {
-        externs.push(`            #[link_name = "${handleFreeSymbol(type.info)}"]`)
-      }
-      externs.push(`            pub fn ${close.ident}(_: *mut ${own});`)
+      pushAll(externs, closeLines(file, type.info))
     }
   }
   const structs = defineStructs(file, fns)
