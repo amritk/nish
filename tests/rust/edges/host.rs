@@ -76,9 +76,12 @@ fn main() {
     println!("{} {} {:?} {:?}", settings.name(), settings.on(), settings.sizes(), settings.level());
     println!("{} {} {:?} {:?} {}", next.name(), next.on(), next.sizes(), next.level(), next.next().is_none());
 
-    let mut items = [1, 2, 3];
-    nish.grow(&mut items);
-    println!("grown {items:?}");
+    // What it adds has no place in the slice, and may not land beside it.
+    let mut wall = [1, 2, 3, 70, 80];
+    nish.grow(&mut wall[..3]);
+    println!("grown {wall:?}");
+    // What it removes keeps the value the slice had.
+    let mut items = [9, 2, 3];
     nish.shrink(&mut items);
     println!("shrunk {items:?}");
     println!("list {:?} {:?}", nish.maybeList(0), nish.maybeList(4));
@@ -94,5 +97,7 @@ fn main() {
         println!("line {}", third.as_ptr().is_null());
     }
     nish.reset();
+    drop(nish);
+    println!("again {}", Nish::init().digit(1));
     println!("done");
 }

@@ -55,6 +55,7 @@ export const grow = (items: i32[]): void => {
   items[0] = 9
 }
 export const shrink = (items: i32[]): void => {
+  items[items.length - 1] = 6
   items.pop()
   items[0] = 8
 }
