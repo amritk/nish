@@ -199,18 +199,22 @@ profiles) give different ones.
 
 **`--cpu x86-64-v3`** — compiles your program, the runtime and SQLite (when
 your program uses it) for x86-64 CPUs with AVX2 (Intel Haswell, AMD
-Excavator and later), which can make tight loops faster. It is the one level
-`nish` accepts; anything else, and the flag with `--profile wasi` or a
+Excavator and later), which can make tight loops faster. It is the one native
+level `nish` accepts; anything else but `simd128`, below, and the flag with `--profile wasi` or a
 non-x86-64 `--target`, is refused with exit 2. `--cpu native` is refused
 too: on some CPUs (AMD Zen 2 to Zen 4, Intel Sapphire Rapids) the
 constant-time check does not pass the code clang 18 makes for that CPU, so
 `nish` does not build it. What your program computes does not change. A
 binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
 that stay on machines you know; ship anything else without it.
-A wasm module's counterparts, `--cpu simd128` and `--opt speed`, are
-`scripts/build.sh` flags that `nish` does not take yet:
-[Interop](interop.md#in-a-browser) covers them and SIMD's
-browser requirement.
+
+**`--cpu simd128`** — the level for a page's module, so it needs
+`--target wasm32`; any other target exits 2. It marks every function as free to
+use wasm's vector instructions, which lets a short C function
+[inline into your Nish](c-in-a-page.md#speed). Pass it to `scripts/build.sh`
+too, with that script's own `--opt speed`:
+[Interop](interop.md#in-a-browser) covers both, and which browsers run the
+module.
 
 **`--debug-arena`** — links a runtime that catches a stale reference to
 arena memory. Every allocation gets memory pages of its own, and when the
@@ -277,6 +281,12 @@ of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
 `"nish": { "host": [...] }` names them too. A native or WASI build that
 imports one is refused.
+
+**`--emit-link <file>`** — writes what a page's module links, from the
+`nish.link` of your `package.json`, for `scripts/build.sh --link-file <file>`:
+[C in a page](c-in-a-page.md). The file is empty when there is nothing to link.
+It needs `--target wasm32` or `--emit-dts`, and exits 2 with `--link`, which
+links by itself. A page that names C to link exits 2 without it.
 
 **`--memories 1` or `--memories 2`** — how many memories a
 `--target wasm32` page module links with. `2`, the default (one under
@@ -409,8 +419,7 @@ but does not export its functions to Node or to other addons.
 
 **`--profile wasi` links it.** There SQLite locks a database with lock
 files and has no WAL mode across processes. `scripts/build.sh --profile
-wasm`, which links no C library, refuses a module that calls SQLite with
-exit 2.
+wasm` refuses a module that calls SQLite with exit 2.
 
 <a id="writing-typescript---emit-ts" style="scroll-margin-top: 65px"></a>
 

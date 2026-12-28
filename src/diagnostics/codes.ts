@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1152
+export const RULE_COUNT: i32 = 1154
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -401,6 +401,8 @@ const diagnosticRules = (): string[] => [
   "NL2539",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
   "NL2431",
+  " is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's",
+  "NL2952",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
   "NL2466",
   "` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `",
@@ -506,7 +508,7 @@ const diagnosticRules = (): string[] => [
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
   "NL2540",
   "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`",
-  "NL2952",
+  "NL2954",
   "` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name",
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
@@ -1103,6 +1105,8 @@ const diagnosticRules = (): string[] => [
   "NL2949",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
+  "; a page's module has one symbol of a name, so rename the host module's function",
+  "NL3074",
   ": --emit-napi-async requires --threads (its exports allocate on a worker thread)",
   "NL3012",
   "` is not supported; a module has no top-level code, so only `const` is available",

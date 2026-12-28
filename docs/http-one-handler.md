@@ -280,6 +280,10 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
   through the façade. The client picks the version, so this is no panic: the
   answer ends as `end` ends it, and the call answers `HANDLER_REFUSED`
   (HTTPSRV-42 in [the record](security/http-server.md)).
+- On HTTP/2 a head that declared a body length of 0 has ended the stream, so
+  `trailers` answers `HANDLER_REFUSED` there too, and the client keeps the
+  whole response. An echo declares 0 when the client sends no body, so this
+  is no panic either (HTTPSRV-44).
 
 ### 2.5 The request view
 
