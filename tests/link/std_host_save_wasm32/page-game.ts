@@ -1,8 +1,7 @@
-// A program over `nish/host/save` for tests/host-save/check.mjs and
-// tests/gfx/checks/save.js, which play the page: thin exports over each call
-// of the module, and the text the page writes and reads for them. It sits
-// beside this link case so that every Nish source over the module is under
-// tests/link.
+// A program over `nish/host/save` for tests/host-save/check.mjs, which plays
+// the page: thin exports over each call of the module, and the text the page
+// writes and reads for them. It sits beside this link case so that every Nish
+// source over the module is under tests/link.
 import {
   SAVE_CLOSED,
   SAVE_MAX_BYTES,
