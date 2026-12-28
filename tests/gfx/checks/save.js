@@ -1,10 +1,13 @@
 // nish/host/save in a real browser: tests/host-save/browser.mjs saves, reloads
 // and reads back under startGame and under startGfx in headless Chromium, and
 // the checks here say what each answer must be. Copies of the page files with
-// one edit then each fail the check they name. What the page half does with a
-// browser that refuses it is tests/host-save/check.mjs's, which needs none.
+// one edit then each fail the check they name. A page that names its save is
+// also type-checked against runtime/page-gfx.d.ts, which needs no browser. What
+// the page half does with a browser that refuses it is
+// tests/host-save/check.mjs's, which needs none.
 import fs from "node:fs"
 import path from "node:path"
+import { typeCheckProject } from "../../typecheck.js"
 import { runScript, writePages } from "./audio.js"
 import { pageBuild } from "./passes.js"
 
@@ -40,9 +43,45 @@ const MUTANTS = [
   },
 ]
 
+/** A TypeScript page that gives startGfx a save's name, against runtime/page-gfx.d.ts. */
+const typeChecks = ({ check, root, buildDir }) => {
+  const dir = path.join(buildDir, "gfx-save-types")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  // `.js` is the spelling that reaches a `.d.ts`.
+  const types = path
+    .relative(dir, path.join(root, "runtime", "page-gfx.js"))
+    .split(path.sep)
+    .join("/")
+  const page = path.join(dir, "page.ts")
+  fs.writeFileSync(
+    page,
+    [
+      `import { type GfxGame, startGfx } from "${types}"`,
+      "",
+      "export const start = (canvas: HTMLCanvasElement): Promise<GfxGame> =>",
+      '  startGfx(canvas, "main.wasm", { save: "my-game" })',
+      "",
+    ].join("\n")
+  )
+  const config = path.join(dir, "tsconfig.json")
+  fs.writeFileSync(
+    config,
+    JSON.stringify({
+      extends: path.join(root, "tsconfig.json"),
+      compilerOptions: { lib: ["ES2022", "DOM"], skipLibCheck: true },
+      include: [],
+      files: [page],
+    })
+  )
+  const typed = typeCheckProject(config, root)
+  check("gfx save: a page that gives startGfx a `save` type-checks", typed.ok, typed.output)
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   const { check, skip, buildDir } = helpers
+  typeChecks(helpers)
   const link = path.join("..", "link", "std_host_save_wasm32")
   const starter = path.join("..", "..", "examples", "game-starter", "game.ts")
   const dirs = [
