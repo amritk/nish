@@ -482,7 +482,7 @@ function TextBuffer.load(this: TextBuffer, text: string): Result<i32, BufferErro
   callee -1:5 TextBuffer.forget -> @nish.TextBuffer.forget
   callee +1:15 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
 function TextBuffer.replace(this: TextBuffer, from: i32, to: i32, text: string): Result<i32, BufferError> -> @nish.TextBuffer.replace [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: via nish.Selection.select
   escaping: from text to
   calls: nish.Selection.select nish.TextBuffer.begin nish.TextBuffer.cut nish.TextBuffer.finish nish.TextBuffer.note nish.TextBuffer.refusal nish.TextBuffer.write
@@ -500,7 +500,7 @@ function TextBuffer.replace(this: TextBuffer, from: i32, to: i32, text: string):
   callee +12:5 TextBuffer.write -> @nish.TextBuffer.write
   callee +13:15 TextBuffer.finish -> @nish.TextBuffer.finish
 function TextBuffer.copy(this: TextBuffer, at: i32, from: i32, to: i32): Result<i32, BufferError> -> @nish.TextBuffer.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: via nish.Selection.place
   escaping: at from to
   calls: nish.Selection.place nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.cut nish.TextBuffer.finish nish.TextBuffer.gapSize nish.TextBuffer.isRange nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.TextBuffer.note nish.TextBuffer.put nish.bufferMinus
@@ -758,11 +758,11 @@ function TextBuffer.keep(this: TextBuffer, from: i32, to: i32): void -> @nish.Te
   callee +0:25 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
   callee +6:21 bufferPlus -> @nish.bufferPlus
 function TextBuffer.note(this: TextBuffer, from: i32, to: i32, count: i32): boolean -> @nish.TextBuffer.note [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: count from to
-  calls: nish.TextBuffer.dropOldest nish.TextBuffer.keep nish.TextBuffer.recordAt nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt nish.putElement nish_panic_overflow
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.dropOldest#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.dropOldest#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.keep#0
+  calls: nish.TextBuffer.dropOldest nish.TextBuffer.keep nish.TextBuffer.recordAt nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt nish.putElement
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.dropOldest#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.dropOldest#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.keep#0
   stackSites=0 stackLocals=0
   local -5:11 gone: i32 (const)
   callee -5:18 bufferMinus -> @nish.bufferMinus
@@ -781,6 +781,8 @@ function TextBuffer.note(this: TextBuffer, from: i32, to: i32, count: i32): bool
   local +26:11 next: i32 (const)
   callee +26:18 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
   local +27:11 last: i32 (const)
+  callee +27:18 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
+  callee +27:32 bufferMinus -> @nish.bufferMinus
   local +28:11 step: i32 (const)
   callee +28:18 TextBuffer.stepAt -> @nish.TextBuffer.stepAt
   callee +28:30 bufferMinus -> @nish.bufferMinus
@@ -1498,7 +1500,7 @@ function timesLines(size: i32, lines: i32): i32 -> @nish.timesLines
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function putText(buffer: TextBuffer, from: i32, to: i32, text: string): i32 -> @nish.putText
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.replace
   escaping: from text to
   calls: nish.TextBuffer.replace
@@ -1507,7 +1509,7 @@ function putText(buffer: TextBuffer, from: i32, to: i32, text: string): i32 -> @
   local +0:9 end: Result<i32, BufferError> (const)
   callee +0:15 TextBuffer.replace -> @nish.TextBuffer.replace
 function putCopy(buffer: TextBuffer, at: i32, from: i32, to: i32): i32 -> @nish.putCopy
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.copy
   escaping: at from to
   calls: nish.TextBuffer.copy
@@ -1524,7 +1526,7 @@ function placeAfter(at: i32, from: i32, to: i32, added: i32): i32 -> @nish.place
   callee +0:38 bufferMinus -> @nish.bufferMinus
   callee +0:54 bufferMinus -> @nish.bufferMinus
 function putAndFollow(buffer: TextBuffer, selection: Selection, from: i32, to: i32, text: string): void -> @nish.putAndFollow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putText
   escaping: from text to
   calls: nish.Selection.select nish.bufferMinus nish.placeAfter nish.putText
@@ -1591,7 +1593,7 @@ function breakOf(buffer: TextBuffer, line: i32): string -> @nish.breakOf
   callee +2:10 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
   callee +2:24 TextBuffer.lineEnd -> @nish.TextBuffer.lineEnd
 function typeText(buffer: TextBuffer, selection: Selection, text: string, now: f64): Result<boolean, BufferError> -> @nish.typeText [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.surround
   escaping: now text
   calls: nish.Selection.end nish.Selection.place nish.Selection.start nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.endRun nish.TextBuffer.replace nish.bufferMinus nish.bufferPlus nish.hasLineFeed nish.isCloserByte nish.isPairedAt nish.isQuoteByte nish.pairOf nish.surround nish_str_eq
@@ -1629,7 +1631,7 @@ function typeText(buffer: TextBuffer, selection: Selection, text: string, now: f
   callee +23:28 bufferPlus -> @nish.bufferPlus
   callee +24:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function surround(buffer: TextBuffer, selection: Selection, opener: string): Result<boolean, BufferError> -> @nish.surround
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   escaping: opener
   calls: nish.Selection.end nish.Selection.start nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.room nish.isAstray nish.putAndFollow nish.putText nish_str_eq
@@ -1649,7 +1651,7 @@ function surround(buffer: TextBuffer, selection: Selection, opener: string): Res
   callee +17:54 Selection.start -> @nish.Selection.start
   callee +18:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function erase(buffer: TextBuffer, selection: Selection, from: i32, to: i32, kind: EditKind, now: f64): Result<boolean, BufferError> -> @nish.erase
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   escaping: from kind now to
   calls: nish.Selection.place nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.replace nish.bufferMinus
@@ -1666,7 +1668,7 @@ function erase(buffer: TextBuffer, selection: Selection, from: i32, to: i32, kin
   callee +7:3 Selection.place -> @nish.Selection.place
   callee +8:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function eraseBack(buffer: TextBuffer, selection: Selection, now: f64): Result<boolean, BufferError> -> @nish.eraseBack [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.erase
   escaping: now
   calls: nish.Selection.end nish.Selection.isEmpty nish.Selection.start nish.TextBuffer.byteAt nish.TextBuffer.length nish.bufferMinus nish.bufferPlus nish.closerOf nish.erase nish.isPairedAt nish.isQuoteByte nish.prevChar
@@ -1700,7 +1702,7 @@ function eraseBack(buffer: TextBuffer, selection: Selection, now: f64): Result<b
   callee +11:10 erase -> @nish.erase
   callee +11:50 bufferPlus -> @nish.bufferPlus
 function eraseAhead(buffer: TextBuffer, selection: Selection, now: f64): Result<boolean, BufferError> -> @nish.eraseAhead [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.erase
   escaping: now
   calls: nish.Selection.end nish.Selection.isEmpty nish.Selection.start nish.erase nish.nextChar
@@ -1715,7 +1717,7 @@ function eraseAhead(buffer: TextBuffer, selection: Selection, now: f64): Result<
   callee +4:10 erase -> @nish.erase
   callee +4:41 nextChar -> @nish.nextChar
 function newLine(buffer: TextBuffer, selection: Selection, unit: string): Result<boolean, BufferError> -> @nish.newLine [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   escaping: unit
   calls: nish.Selection.end nish.Selection.place nish.Selection.start nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.lineOf nish.TextBuffer.lineStart nish.TextBuffer.room nish.breakOf nish.bufferMinus nish.bufferPlus nish.indentEnd nish.indentUnit nish.isAstray nish.isBlankByte nish.putCopy nish.putText
@@ -1773,7 +1775,7 @@ function newLine(buffer: TextBuffer, selection: Selection, unit: string): Result
   callee +37:3 Selection.place -> @nish.Selection.place
   callee +38:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function indentLines(buffer: TextBuffer, selection: Selection, unit: string): Result<boolean, BufferError> -> @nish.indentLines [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   escaping: unit
   calls: nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.lineEnd nish.TextBuffer.lineStart nish.TextBuffer.room nish.bufferPlus nish.firstLine nish.indentUnit nish.lastLine nish.putAndFollow nish.timesLines nish_str_eq
@@ -1802,7 +1804,7 @@ function indentLines(buffer: TextBuffer, selection: Selection, unit: string): Re
   callee +17:7 putAndFollow -> @nish.putAndFollow
   callee +20:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function unindentLines(buffer: TextBuffer, selection: Selection, unit: string): boolean -> @nish.unindentLines [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.begin
   escaping: unit
   calls: nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.lineStart nish.bufferPlus nish.firstLine nish.indentUnit nish.lastLine nish.putAndFollow
@@ -1839,7 +1841,7 @@ function isCommentAt(buffer: TextBuffer, at: i32): boolean -> @nish.isCommentAt
   callee +0:31 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
   callee +0:45 bufferPlus -> @nish.bufferPlus
 function toggleComment(buffer: TextBuffer, selection: Selection): Result<boolean, BufferError> -> @nish.toggleComment [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   calls: nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.length nish.TextBuffer.lineEnd nish.TextBuffer.lineStart nish.TextBuffer.room nish.bufferMinus nish.bufferPlus nish.firstLine nish.indentEnd nish.isCommentAt nish.lastLine nish.putAndFollow nish.timesLines
   pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.firstLine#0 nish.lastLine#0 nish.TextBuffer.length#0 nish.indentEnd#0 nish.TextBuffer.lineEnd#0 nish.TextBuffer.lineStart#0 nish.isCommentAt#0 nish.TextBuffer.room#0 nish.TextBuffer.begin#0 nish.indentEnd#0 nish.TextBuffer.lineEnd#0 nish.putAndFollow#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.lineStart#0 nish.putAndFollow#0 nish.TextBuffer.commit#0
@@ -1891,7 +1893,7 @@ function followLines(buffer: TextBuffer, at: i32, linesEnd: i32, bytes: i32, bel
   callee +0:19 TextBuffer.lineStart -> @nish.TextBuffer.lineStart
   callee +0:45 bufferPlus -> @nish.bufferPlus
 function moveLines(buffer: TextBuffer, selection: Selection, isDown: boolean): Result<boolean, BufferError> -> @nish.moveLines [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   calls: nish.Selection.select nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.lineCount nish.TextBuffer.lineEnd nish.TextBuffer.lineStart nish.TextBuffer.room nish.bufferMinus nish.bufferPlus nish.firstLine nish.followLines nish.lastLine nish.putCopy nish.putText
   pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.firstLine#0 nish.lastLine#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineEnd#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineEnd#0 nish.TextBuffer.room#0 nish.TextBuffer.begin#0 nish.putCopy#0 nish.putCopy#0 nish.putText#0 nish.followLines#0 nish.followLines#0 nish.putCopy#0 nish.putCopy#0 nish.putText#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.commit#0
@@ -1947,7 +1949,7 @@ function moveLines(buffer: TextBuffer, selection: Selection, isDown: boolean): R
   callee +33:45 bufferMinus -> @nish.bufferMinus
   callee +36:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function duplicateLines(buffer: TextBuffer, selection: Selection): Result<boolean, BufferError> -> @nish.duplicateLines [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.TextBuffer.begin
   calls: nish.Selection.select nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.lineEnd nish.TextBuffer.lineStart nish.TextBuffer.room nish.breakOf nish.bufferMinus nish.bufferPlus nish.firstLine nish.followLines nish.lastLine nish.putCopy nish.putText
   pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.firstLine#0 nish.lastLine#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineEnd#0 nish.breakOf#0 nish.TextBuffer.room#0 nish.TextBuffer.begin#0 nish.putCopy#0 nish.putText#0 nish.followLines#0 nish.followLines#0 nish.TextBuffer.commit#0
@@ -1984,7 +1986,7 @@ function duplicateLines(buffer: TextBuffer, selection: Selection): Result<boolea
   callee +15:67 followLines -> @nish.followLines
   callee +16:3 TextBuffer.commit -> @nish.TextBuffer.commit
 function deleteLines(buffer: TextBuffer, selection: Selection): boolean -> @nish.deleteLines [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.begin
   calls: nish.Selection.place nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.lineCount nish.TextBuffer.lineEnd nish.TextBuffer.lineStart nish.bufferMinus nish.bufferPlus nish.columnOf nish.firstLine nish.lastLine nish.offsetAt nish.putText
   pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.firstLine#0 nish.lastLine#0 nish.columnOf#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineEnd#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.begin#0 nish.putText#0 nish.TextBuffer.lineCount#0 nish.offsetAt#0 nish.TextBuffer.commit#0
@@ -2310,7 +2312,7 @@ function nameOf(done: Result<boolean, BufferError>): string -> @nameOf
   stackSites=0 stackLocals=0
   local +0:9 error: BufferError (const)
 function press(buffer: TextBuffer, cursor: Selection, key: Key, text: string): string -> @press
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.typeText
   escaping: text
   calls: nameOf nish.deleteLines nish.duplicateLines nish.eraseAhead nish.eraseBack nish.indentLines nish.moveLines nish.newLine nish.toggleComment nish.typeText nish.unindentLines

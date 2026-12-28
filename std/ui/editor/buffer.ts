@@ -850,7 +850,7 @@ export class TextBuffer {
       return false
     }
     const next = this.recordAt(this.recordsUsed)
-    const last = (next + RECORDS_MASK) & RECORDS_MASK
+    const last = this.recordAt(bufferMinus(this.recordsUsed, 1))
     const step = this.stepAt(bufferMinus(this.stepsUsed, 1))
     const records = elementAt(this.counts, step)
     // Typing on from where the last record ended makes that one longer.
