@@ -30,3 +30,19 @@ export const transcripts = (text) => {
   }
   return out.filter(([command]) => !command.startsWith("cbindgen "))
 }
+
+/** Each file and console fence of the page's projects, by the project's title and its own name. */
+export const projects = (text) =>
+  Object.fromEntries(
+    text
+      .split(/^## /m)
+      .slice(1)
+      .filter((section) => transcripts(section).length > 0)
+      .flatMap((section) => {
+        const title = section.split("\n")[0]
+        const consoles = fences(section)
+          .filter(([info]) => info === "console")
+          .map(([info, body], i) => [`${info} ${i + 1}`, body])
+        return [...titledFences(section), ...consoles].map(([name, body]) => [`${title}: ${name}`, body])
+      })
+  )

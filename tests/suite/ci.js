@@ -3372,7 +3372,8 @@ export const workflowPermissionsSections = async () => {
       "std/term.ts",
       "runtime/nish.d.ts",
     ]
-    // What the `rust` section opens of its own.
+    // What the `rust` section opens of its own, less the guide's page, whose
+    // one check needs no toolchain and so runs on a shard.
     const rustOwn = [
       "tests/run.js",
       "tests/suite/harness.js",
@@ -3381,7 +3382,6 @@ export const workflowPermissionsSections = async () => {
       ...filesUnder("tests/rust"),
       ...["handles", "names", "values"].map((name) => `tests/hpp/${name}/lib.ts`),
       ...filesUnder("tests/link/rust_static_library"),
-      "docs/guide/using-nish/rust.md",
     ]
     const laneCommands = snakeKeys({
       bootstrap: {

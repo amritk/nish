@@ -49983,6 +49983,7 @@
         "tests/link/rust_static_library/**",
         "tests/rust/cargo/**",
         "tests/rust/edges/**",
+        "tests/rust/guide.md",
         "tests/rust/handles/**",
         "tests/rust/names/**",
         "tests/rust/refused/**",

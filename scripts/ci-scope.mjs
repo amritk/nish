@@ -375,8 +375,9 @@ export const LANES = [
     // tests/run.js "rust", which skips on every shard for want of a toolchain,
     // so this lane is not deferred, and `harness` holds what the section reads
     // of its own. The modules tests/run.js only imports for other sections are
-    // left to the shards, which fail to start without them.
-    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/guide/using-nish/rust.md"],
+    // left to the shards, which fail to start without them. So is the guide's
+    // page: a shard holds its code to tests/rust/guide.md, which the job builds.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
     harness: [
@@ -388,7 +389,6 @@ export const LANES = [
       "tests/rust/**",
       "tests/hpp/**",
       "tests/link/rust_static_library/**",
-      "docs/guide/using-nish/rust.md",
     ],
   },
   {

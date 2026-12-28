@@ -10,12 +10,15 @@ import fs from "node:fs"
 import path from "node:path"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run } from "../pool.js"
-import { titledFences, transcripts } from "./guide.js"
+import { projects, titledFences, transcripts } from "./guide.js"
 
 const limit = { encoding: "utf8", timeout: 300_000 }
 
 /** The one CI job that has a pinned Rust sets it, so a missing one fails there. */
 const REQUIRED = process.env.NISH_REQUIRE_RUST === "1"
+
+/** What the page builds, kept apart from its prose so that prose does not select the `rust` job. */
+const GUIDE_COPY = "tests/rust/guide.md"
 
 /** Why the parts that need Rust cannot run here, or "". */
 const missingRust = (has, hasClang) => {
@@ -340,9 +343,21 @@ const checkIntoNish = async ({ work, nish, root, check, shown }) => {
   )
 }
 
-/** The guide's page, followed as a reader would: its files, then its commands. */
+/** The guide's page and the copy `checkGuide` follows hold one set of files and commands. */
+const checkGuideCopy = ({ root, check }) => {
+  const page = projects(fs.readFileSync(path.join(root, "docs", "guide", "using-nish", "rust.md"), "utf8"))
+  const copy = projects(fs.readFileSync(path.join(root, GUIDE_COPY), "utf8"))
+  const moved = Object.keys({ ...page, ...copy }).filter((key) => page[key] !== copy[key])
+  check(
+    "rust guide: tests/rust/guide.md holds the files and commands the page prints",
+    Object.keys(page).length > 0 && moved.length === 0,
+    `they differ in ${moved.join(", ") || "nothing: the page has no project"}`
+  )
+}
+
+/** The guide's projects, followed as a reader would: their files, then their commands. */
 const checkGuide = async ({ work, nishFile, root, check, shown }) => {
-  const page = fs.readFileSync(path.join(root, "docs", "guide", "using-nish", "rust.md"), "utf8")
+  const page = fs.readFileSync(path.join(root, GUIDE_COPY), "utf8")
   const bin = path.join(work, "bin")
   fs.mkdirSync(bin)
   fs.symlinkSync(nishFile, path.join(bin, "nish"))
@@ -377,6 +392,7 @@ export const runRustChecks = async ({ has, hasClang, check, skip, shown, nishFil
   const nish = (args, cwd = root) => run(nishFile, withAllowPanics(nishFile, args), { cwd, ...limit })
   const kit = { work, nish, nishFile, root, check, shown }
 
+  checkGuideCopy(kit)
   await checkCommandLines(kit)
   const missing = missingRust(has, hasClang)
   if (missing.length > 0) {
