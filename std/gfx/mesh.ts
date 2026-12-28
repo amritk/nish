@@ -452,24 +452,45 @@ const entryRow = (name: string, usual: string): i32 => {
  * in range, and so cannot panic, only when it lends the whole of an array.
  */
 const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
-  if (from < 0 || from > end || end > vertices.length) {
+  if (from < 0 || from >= end || end > toI32(vertices.length)) {
     return false
   }
-  const part = vertices.slice(from, end)
+  const size: i32 = end - from
+  if (size < 1 || size > MESH_WINDOW) {
+    return false
+  }
+  const part = new Float32Array(size)
+  for (let i: i32 = 0; i < toI32(part.length) && i < MESH_WINDOW; i++) {
+    const at: i32 = from + i
+    if (at >= 0 && at < toI32(vertices.length)) {
+      part[i] = vertices[at]
+    }
+  }
   return nishPageGfxMeshVertices(id, toU32(from), part, 0, toU32(part.length)) === 1
 }
 
 /** `sendVertexPart`, of indices. */
 const sendIndexPart = (id: i32, indices: Int32Array, from: i32, end: i32): boolean => {
-  if (from < 0 || from > end || end > indices.length) {
+  if (from < 0 || from >= end || end > toI32(indices.length)) {
     return false
   }
-  const part = indices.slice(from, end)
+  const size: i32 = end - from
+  if (size < 1 || size > MESH_WINDOW) {
+    return false
+  }
+  const part = new Int32Array(size)
+  for (let i: i32 = 0; i < toI32(part.length) && i < MESH_WINDOW; i++) {
+    const at: i32 = from + i
+    if (at >= 0 && at < toI32(indices.length)) {
+      part[i] = indices[at]
+    }
+  }
   return nishPageGfxMeshIndices(id, toU32(from), part, 0, toU32(part.length)) === 1
 }
 
 /** Sends all of a mesh's vertices, in order. A mesh of one window is not copied. */
-const sendVertices = (id: i32, vertices: Float32Array, floats: i32): boolean => {
+const sendVertices = (id: i32, vertices: Float32Array): boolean => {
+  const floats: i32 = toI32(vertices.length)
   if (floats <= MESH_WINDOW) {
     return nishPageGfxMeshVertices(id, 0, vertices, 0, toU32(vertices.length)) === 1
   }
@@ -483,7 +504,8 @@ const sendVertices = (id: i32, vertices: Float32Array, floats: i32): boolean => 
 }
 
 /** `sendVertices`, of indices. */
-const sendIndices = (id: i32, indices: Int32Array, count: i32): boolean => {
+const sendIndices = (id: i32, indices: Int32Array): boolean => {
+  const count: i32 = toI32(indices.length)
   if (count <= MESH_WINDOW) {
     return nishPageGfxMeshIndices(id, 0, indices, 0, toU32(indices.length)) === 1
   }
@@ -556,7 +578,7 @@ export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   GFX_PASS_STATE[GFX_PASS_MESHES_AT] = n + 1.0
   GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = usedFloats + toF64(floats)
   GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = usedWords + words
-  if (!sendVertices(id, vertices, floats) || !sendIndices(id, indices, count)) {
+  if (!sendVertices(id, vertices) || !sendIndices(id, indices)) {
     return -1
   }
   GFX_MESH_TABLE[at + 3] = 1
