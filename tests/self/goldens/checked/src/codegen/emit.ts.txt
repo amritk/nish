@@ -4538,6 +4538,8 @@ import nodeName from "../syntax/nodes" -> function @nodeName
 import compatMetadata from "../features/compat/compat" -> function @compatMetadata
 import Options from "../driver/options" -> struct Options
 import typedView from "../interop/abi" -> function @typedView
+import isFallibleText from "../interop/wasm" -> function @isFallibleText
+import isNullableText from "../interop/wasm" -> function @isNullableText
 import wasmCarries from "../interop/wasm" -> function @wasmCarries
 import TbaaCache from "./tbaa" -> struct TbaaCache
 import irEscapeInto from "../support/strings" -> function @irEscapeInto
@@ -4719,6 +4721,7 @@ struct Emitter (class) size=488 align=8 exported
   method crossingHelpers -> @Emitter.crossingHelpers
   method exportTakesRange -> @Emitter.exportTakesRange
   method lendResult -> @Emitter.lendResult
+  method lendArms -> @Emitter.lendArms
   method emitVariableDeclarations -> @Emitter.emitVariableDeclarations
   method emitVariableDeclaration -> @Emitter.emitVariableDeclaration
   method emitExpression -> @Emitter.emitExpression
@@ -5729,18 +5732,23 @@ function Emitter.emitReturnValue(this: Emitter, value: Node): void -> @Emitter.e
   callee +46:27 Emitter.llvm -> @Emitter.llvm
 function Emitter.crossingHelpers(this: Emitter): string[] -> @Emitter.crossingHelpers [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: bridgesPage nish_arena_release nish_array_grow typedView
+  calls: TypeTable.errOf bridgesPage isFallibleText isNullableText nish_arena_release nish_array_grow typedView
   pointer this: size=488 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 argIn: boolean (let)
   local +1:9 arrayOut: boolean (let)
   local +2:9 stringOut: boolean (let)
-  local +3:16 sig: FunctionSig (const)
-  callee +4:12 bridgesPage -> @bridgesPage
-  local +7:18 type: i32 (const)
-  callee +8:13 typedView -> @typedView
-  callee +14:18 typedView -> @typedView
-  local +18:11 names: string[] (const)
+  local +3:9 armsOut: boolean (let)
+  local +4:16 sig: FunctionSig (const)
+  callee +5:12 bridgesPage -> @bridgesPage
+  local +8:18 type: i32 (const)
+  callee +9:13 typedView -> @typedView
+  callee +13:42 isNullableText -> @isNullableText
+  callee +15:18 isFallibleText -> @isFallibleText
+  callee +18:13 typedView -> @typedView
+  callee +18:35 TypeTable.errOf -> @TypeTable.errOf
+  callee +21:18 typedView -> @typedView
+  local +25:11 names: string[] (const)
 function Emitter.exportTakesRange(this: Emitter): boolean -> @Emitter.exportTakesRange [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: this
@@ -5756,21 +5764,42 @@ function Emitter.lendResult(this: Emitter, sig: FunctionSig, type: i32, result: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesPage
   escaping: result type
-  calls: Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue bridgesPage crossesPage nish_str_concat nish_str_eq nish_str_from_i32 typedView
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.declare#0
+  calls: Emitter.declare Emitter.lendArms Emitter.llvm IRFunction.emit IRFunction.emitValue bridgesPage crossesPage isFallibleText isNullableText nish_str_concat nish_str_eq nish_str_from_i32 typedView
+  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.lendArms#0 Emitter.llvm#0 Emitter.declare#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=bridgesPage#2
   stackSites=0 stackLocals=0
   callee +0:10 crossesPage -> @crossesPage
   callee +0:37 bridgesPage -> @bridgesPage
-  local +3:9 elem: i32 (let)
-  local +5:13 view: TypedView | null (const)
-  callee +5:20 typedView -> @typedView
-  local +11:11 ty: string (const)
-  callee +11:16 Emitter.llvm -> @Emitter.llvm
-  local +12:11 bytes: string (const)
-  callee +12:43 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +13:5 Emitter.declare -> @Emitter.declare
-  callee +14:5 IRFunction.emit -> @IRFunction.emit
+  callee +3:9 isFallibleText -> @isFallibleText
+  callee +4:7 Emitter.lendArms -> @Emitter.lendArms
+  local +7:9 elem: i32 (let)
+  callee +8:31 isNullableText -> @isNullableText
+  local +9:13 view: TypedView | null (const)
+  callee +9:20 typedView -> @typedView
+  local +15:11 ty: string (const)
+  callee +15:16 Emitter.llvm -> @Emitter.llvm
+  local +16:11 bytes: string (const)
+  callee +16:43 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +17:5 Emitter.declare -> @Emitter.declare
+  callee +18:5 IRFunction.emit -> @IRFunction.emit
+function Emitter.lendArms(this: Emitter, type: i32, result: string): void -> @Emitter.lendArms [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: type
+  calls: Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue TypeTable.alignWithPointer TypeTable.errOf nish_panic_overflow nish_str_concat nish_str_from_i32 typedView
+  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.declare#0
+  stackSites=0 stackLocals=0
+  local +0:11 err: i32 (const)
+  callee +0:17 TypeTable.errOf -> @TypeTable.errOf
+  local +1:11 array: TypedView | null (const)
+  callee +1:19 typedView -> @typedView
+  local +2:9 shape: i32 (let)
+  callee +6:21 TypeTable.alignWithPointer -> @TypeTable.alignWithPointer
+  local +8:11 bytes: string (const)
+  callee +8:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:48 Emitter.llvm -> @Emitter.llvm
+  callee +9:5 Emitter.declare -> @Emitter.declare
+  callee +10:5 IRFunction.emit -> @IRFunction.emit
 function Emitter.emitVariableDeclarations(this: Emitter, list: Node): void -> @Emitter.emitVariableDeclarations [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitVariableDeclaration

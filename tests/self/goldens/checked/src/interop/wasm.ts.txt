@@ -4348,6 +4348,7 @@ import inlineElementStruct from "../checker/program" -> function @inlineElementS
 import K_ARRAY from "../checker/types" -> const K_ARRAY
 import isHostWindow from "../checker/types" -> function @isHostWindow
 import isNarrowSigned from "../checker/types" -> function @isNarrowSigned
+import K_NULLABLE from "../checker/types" -> const K_NULLABLE
 import K_RESULT from "../checker/types" -> const K_RESULT
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F32 from "../checker/types" -> const T_F32
@@ -4400,8 +4401,8 @@ function WasmBridge.constructor(this: WasmBridge, bridged: ExternalFunction[], n
 function wasmType(table: TypeTable, t: i32, position: i32): string -> @wasmType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: TypeTable.isHostHandle TypeTable.isRanged TypeTable.kindOf TypeTable.resultByValue TypeTable.typeName typedView wasmResultType
-  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.isHostHandle#0 TypeTable.typeName#0 TypeTable.kindOf#0 typedView#0 TypeTable.resultByValue#0 wasmResultType#0
+  calls: TypeTable.isHostHandle TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue TypeTable.typeName typedView wasmFallibleType wasmResultType
+  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.isHostHandle#0 TypeTable.typeName#0 TypeTable.kindOf#0 typedView#0 TypeTable.refOf#0 TypeTable.resultByValue#0 wasmResultType#0 wasmFallibleType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +5:7 TypeTable.isHostHandle -> @TypeTable.isHostHandle
@@ -4409,8 +4410,45 @@ function wasmType(table: TypeTable, t: i32, position: i32): string -> @wasmType 
   callee +8:11 TypeTable.kindOf -> @TypeTable.kindOf
   local +41:13 view: TypedView | null (const)
   callee +41:20 typedView -> @typedView
-  callee +47:14 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +47:39 wasmResultType -> @wasmResultType
+  callee +46:41 TypeTable.refOf -> @TypeTable.refOf
+  callee +52:11 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +53:16 wasmResultType -> @wasmResultType
+  callee +55:40 wasmFallibleType -> @wasmFallibleType
+function wasmErrorType(table: TypeTable, t: i32): string -> @wasmErrorType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: t
+  calls: TypeTable.kindOf wasmType
+  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.kindOf#0 wasmType#0
+  stackSites=0 stackLocals=0
+  local +0:9 kind: i32 (const)
+  callee +0:16 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +4:40 wasmType -> @wasmType
+function wasmFallibleType(table: TypeTable, t: i32): string -> @wasmFallibleType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: t
+  calls: TypeTable.errOf TypeTable.okOf nish_str_concat wasmErrorType
+  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.okOf#0 wasmErrorType#0 TypeTable.errOf#0
+  stackSites=0 stackLocals=0
+  callee +0:7 TypeTable.okOf -> @TypeTable.okOf
+  local +3:9 error: string (const)
+  callee +3:17 wasmErrorType -> @wasmErrorType
+  callee +3:38 TypeTable.errOf -> @TypeTable.errOf
+function isNullableText(table: TypeTable, t: i32): boolean -> @isNullableText [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: t
+  calls: TypeTable.kindOf TypeTable.refOf
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0
+  stackSites=0 stackLocals=0
+  callee +0:3 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +0:37 TypeTable.refOf -> @TypeTable.refOf
+function isFallibleText(table: TypeTable, t: i32): boolean -> @isFallibleText [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: t
+  calls: TypeTable.kindOf nish_arena_mark nish_arena_release wasmFallibleType
+  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.kindOf#0 wasmFallibleType#0
+  stackSites=0 stackLocals=0
+  callee +0:3 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +0:35 wasmFallibleType -> @wasmFallibleType
 function wasmCrosses(table: TypeTable, t: i32, position: i32): boolean -> @wasmCrosses
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: position t
@@ -4540,10 +4578,10 @@ function wasmNeedsF32(table: TypeTable, fns: ExternalFunction[]): boolean -> @wa
 function wasmCarriesF32(table: TypeTable, t: i32): boolean -> @wasmCarriesF32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.kindOf#0 TypeTable.okOf#0 TypeTable.kindOf#0 TypeTable.errOf#0
+  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.resultByValue
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 TypeTable.kindOf#0 TypeTable.okOf#0 TypeTable.kindOf#0 TypeTable.errOf#0
   stackSites=0 stackLocals=0
-  callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +0:8 TypeTable.resultByValue -> @TypeTable.resultByValue
   callee +3:10 TypeTable.kindOf -> @TypeTable.kindOf
   callee +3:23 TypeTable.okOf -> @TypeTable.okOf
   callee +3:51 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4565,17 +4603,49 @@ function wasmTakesPacked(table: TypeTable, sig: FunctionSig): boolean -> @wasmTa
   callee +0:7 TypeTable.resultByValue -> @TypeTable.resultByValue
   local +3:7 i: i32 (let)
   callee +5:9 TypeTable.resultByValue -> @TypeTable.resultByValue
-function returnsText(bridged: ExternalFunction[]): boolean -> @returnsText
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function holdsText(table: TypeTable, t: i32): boolean -> @holdsText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: t
+  calls: isFallibleText isNullableText
+  pointer table: size=248 writesThrough=true captured=true passedTo=isNullableText#0 isFallibleText#0
+  stackSites=0 stackLocals=0
+  callee +0:21 isNullableText -> @isNullableText
+  callee +0:49 isFallibleText -> @isFallibleText
+function returnsText(table: TypeTable, bridged: ExternalFunction[]): boolean -> @returnsText
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: holdsText
+  pointer table: size=248 writesThrough=true captured=true passedTo=holdsText#0
   pointer bridged: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 fn: ExternalFunction (const)
+  callee +1:9 holdsText -> @holdsText
+function wasmErrorReader(table: TypeTable, t: i32): string -> @wasmErrorReader
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: t
+  calls: TypeTable.kindOf nish_str_concat typedView
+  pointer table: size=248 writesThrough=false captured=false passedTo=typedView#0 TypeTable.kindOf#0
+  stackSites=0 stackLocals=0
+  local +0:9 array: TypedView | null (const)
+  callee +0:17 typedView -> @typedView
+  callee +4:11 TypeTable.kindOf -> @TypeTable.kindOf
+function wasmTextHelpers(table: TypeTable, bridged: ExternalFunction[], cross: boolean): string[] -> @wasmTextHelpers
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isFallibleText isNullableText nish_array_grow
+  pointer table: size=248 writesThrough=true captured=true passedTo=isNullableText#0 isFallibleText#0
+  pointer bridged: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 lines: string[] (const)
+  local +1:7 nullable: boolean (let)
+  local +2:7 fallible: boolean (let)
+  local +3:14 fn: ExternalFunction (const)
+  callee +4:28 isNullableText -> @isNullableText
+  callee +5:28 isFallibleText -> @isFallibleText
 function wasmBridged(table: TypeTable, fns: ExternalFunction[], keepsRoots: boolean): WasmBridge -> @wasmBridged [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:7
   escaping: keepsRoots
-  calls: WasmBridge.constructor nish_alloc_struct nish_arena_release nish_array_grow takesRange typedView wasmCarries
-  pointer table: size=248 writesThrough=true captured=true passedTo=wasmCarries#0 takesRange#0 typedView#0 typedView#0
+  calls: WasmBridge.constructor holdsText nish_alloc_struct nish_arena_release nish_array_grow takesRange typedView wasmCarries
+  pointer table: size=248 writesThrough=true captured=true passedTo=wasmCarries#0 takesRange#0 typedView#0 holdsText#0 typedView#0
   pointer fns: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:9 bridged: ExternalFunction[] (const)
@@ -4586,6 +4656,7 @@ function wasmBridged(table: TypeTable, fns: ExternalFunction[], keepsRoots: bool
   callee +10:9 takesRange -> @takesRange
   local +14:14 fn: ExternalFunction (const)
   callee +15:9 typedView -> @typedView
+  callee +15:57 holdsText -> @holdsText
   local +18:9 i: i32 (let)
   callee +20:11 typedView -> @typedView
   callee +26:10 new WasmBridge -> @WasmBridge.constructor
@@ -4599,6 +4670,10 @@ function wasmJsParam(name: string, guard: boolean): string -> @wasmJsParam
   calls: nish_str_concat wasmIsLoaderLocal
   stackSites=0 stackLocals=0
   callee +0:3 wasmIsLoaderLocal -> @wasmIsLoaderLocal
+function wasmIsTextLocal(name: string): boolean -> @wasmIsTextLocal
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function refused(guard: boolean, error: string): string -> @refused
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: error
@@ -4653,14 +4728,18 @@ function wasmOperand(table: TypeTable, sig: FunctionSig, params: string[], i: i3
 function wasmReturned(table: TypeTable, sig: FunctionSig, ret: TypedView | null, call: string): string -> @wasmReturned
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: call
-  calls: TypeTable.resultByValue nish_str_concat wasmResultUnpack wasmUnsignedOut
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 wasmResultUnpack#0 wasmUnsignedOut#0
+  calls: TypeTable.errOf TypeTable.resultByValue isFallibleText isNullableText nish_str_concat wasmErrorReader wasmResultUnpack wasmUnsignedOut
+  pointer table: size=248 writesThrough=true captured=true passedTo=isNullableText#0 isFallibleText#0 wasmErrorReader#0 TypeTable.errOf#0 TypeTable.resultByValue#0 wasmResultUnpack#0 wasmUnsignedOut#0
   pointer sig: size=344 writesThrough=false captured=false
   pointer ret: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:7 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +1:12 wasmResultUnpack -> @wasmResultUnpack
-  callee +3:10 wasmUnsignedOut -> @wasmUnsignedOut
+  callee +0:7 isNullableText -> @isNullableText
+  callee +3:7 isFallibleText -> @isFallibleText
+  callee +4:32 wasmErrorReader -> @wasmErrorReader
+  callee +4:55 TypeTable.errOf -> @TypeTable.errOf
+  callee +6:7 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +7:12 wasmResultUnpack -> @wasmResultUnpack
+  callee +9:10 wasmUnsignedOut -> @wasmUnsignedOut
 function wasmRaw(sig: FunctionSig): string -> @wasmRaw
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_index_of nish_str_index_of_from
@@ -4688,8 +4767,8 @@ function wasmUnsignedResult(table: TypeTable, t: i32): boolean -> @wasmUnsignedR
 function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean, cross: boolean): string[] -> @wasmWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guard
-  calls: StringSet.has TypeTable.kindOf jsExportName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushAll typedView wasmConverts wasmJsParam wasmOperand wasmRaw wasmReturned
-  pointer table: size=248 writesThrough=true captured=true passedTo=typedView#0 typedView#0 wasmConverts#0 wasmOperand#0 wasmReturned#0 wasmOperand#0 TypeTable.kindOf#0 wasmReturned#0
+  calls: StringSet.has TypeTable.kindOf holdsText jsExportName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushAll typedView wasmConverts wasmIsTextLocal wasmJsParam wasmOperand wasmRaw wasmReturned
+  pointer table: size=248 writesThrough=true captured=true passedTo=typedView#0 typedView#0 holdsText#0 wasmConverts#0 wasmOperand#0 wasmReturned#0 wasmOperand#0 TypeTable.kindOf#0 wasmReturned#0
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=6 stackLocals=6
   local +0:9 sig: FunctionSig (const)
@@ -4704,31 +4783,36 @@ function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   callee +7:16 typedView -> @typedView
   local +10:9 lines: string[] (const)
   local +11:9 params: string[] (const)
-  callee +14:17 wasmJsParam -> @wasmJsParam
-  local +19:7 anyView: boolean (let)
-  local +20:14 view: TypedView | null (const)
-  callee +31:20 wasmConverts -> @wasmConverts
-  local +35:11 operands: string[] (const)
-  callee +38:21 wasmOperand -> @wasmOperand
-  local +41:11 call: string (const)
-  local +42:11 value: string (const)
-  callee +42:19 wasmReturned -> @wasmReturned
-  local +47:9 body: string[] (const)
-  local +48:9 args: string[] (const)
-  local +51:11 view: TypedView | null (const)
-  callee +53:17 wasmOperand -> @wasmOperand
-  local +55:13 param: string (const)
-  local +63:9 call: string (const)
-  local +64:9 isVoid: boolean (const)
-  callee +64:18 TypeTable.kindOf -> @TypeTable.kindOf
-  local +65:9 value: string (const)
-  callee +65:17 wasmReturned -> @wasmReturned
-  local +66:9 copyBacks: string[] (const)
-  local +69:11 view: TypedView | null (const)
-  callee +70:26 StringSet.has -> @StringSet.has
-  local +71:13 ctor: string (const)
-  callee +80:5 pushAll -> @pushAll
-  local +86:14 line: string (const)
+  local +12:9 text: boolean (const)
+  callee +12:16 holdsText -> @holdsText
+  local +13:9 wide: boolean (const)
+  local +16:11 param: string (const)
+  callee +17:25 wasmIsTextLocal -> @wasmIsTextLocal
+  callee +17:64 wasmJsParam -> @wasmJsParam
+  local +22:7 anyView: boolean (let)
+  local +23:14 view: TypedView | null (const)
+  callee +34:20 wasmConverts -> @wasmConverts
+  local +38:11 operands: string[] (const)
+  callee +41:21 wasmOperand -> @wasmOperand
+  local +44:11 call: string (const)
+  local +45:11 value: string (const)
+  callee +45:19 wasmReturned -> @wasmReturned
+  local +50:9 body: string[] (const)
+  local +51:9 args: string[] (const)
+  local +54:11 view: TypedView | null (const)
+  callee +56:17 wasmOperand -> @wasmOperand
+  local +58:13 param: string (const)
+  local +66:9 call: string (const)
+  local +67:9 isVoid: boolean (const)
+  callee +67:18 TypeTable.kindOf -> @TypeTable.kindOf
+  local +68:9 value: string (const)
+  callee +68:17 wasmReturned -> @wasmReturned
+  local +69:9 copyBacks: string[] (const)
+  local +72:11 view: TypedView | null (const)
+  callee +73:26 StringSet.has -> @StringSet.has
+  local +74:13 ctor: string (const)
+  callee +83:5 pushAll -> @pushAll
+  local +89:14 line: string (const)
 function wasmRangeHelper(table: TypeTable, bridged: ExternalFunction[], guard: boolean): string[] -> @wasmRangeHelper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guard
@@ -4775,7 +4859,7 @@ function generateWasmLoader(compilation: Compilation, external: ExternalFunction
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via wasmBridged
   escaping: dtsFile
-  calls: Compilation.rootSymbols banner basename crossesMemories guardLoader hostFunctions hostImportsOf layoutLoader loaderGuarded nish_alloc_struct nish_array_grow nish_str_concat panicLoader pushAll refused returnsText sharedCopy storageLayouts tsSignatureLine wasmBridged wasmRangeHelper wasmResultHelpers wasmWrapper withoutHandles
+  calls: Compilation.rootSymbols banner basename crossesMemories guardLoader hostFunctions hostImportsOf layoutLoader loaderGuarded nish_alloc_struct nish_array_grow nish_str_concat panicLoader pushAll refused returnsText sharedCopy storageLayouts tsSignatureLine wasmBridged wasmRangeHelper wasmResultHelpers wasmTextHelpers wasmWrapper withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.rootSymbols#0 storageLayouts#0 banner#0 hostFunctions#0 loaderGuarded#0 sharedCopy#0 sharedCopy#0 sharedCopy#0
   pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0 wasmBridged#1
   stackSites=1 stackLocals=1
@@ -4811,22 +4895,24 @@ function generateWasmLoader(compilation: Compilation, external: ExternalFunction
   callee +114:62 refused -> @refused
   callee +165:9 returnsText -> @returnsText
   callee +177:85 sharedCopy -> @sharedCopy
-  callee +214:5 pushAll -> @pushAll
-  callee +214:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +180:7 pushAll -> @pushAll
+  callee +180:22 wasmTextHelpers -> @wasmTextHelpers
   callee +215:5 pushAll -> @pushAll
-  callee +215:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +217:7 pushAll -> @pushAll
-  callee +217:22 layoutLoader -> @layoutLoader
-  callee +224:5 pushAll -> @pushAll
-  callee +224:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +215:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +216:5 pushAll -> @pushAll
+  callee +216:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +218:7 pushAll -> @pushAll
+  callee +218:22 layoutLoader -> @layoutLoader
   callee +225:5 pushAll -> @pushAll
-  callee +225:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +227:7 pushAll -> @pushAll
-  callee +227:22 layoutLoader -> @layoutLoader
-  local +243:14 fn: ExternalFunction (const)
-  callee +244:16 tsSignatureLine -> @tsSignatureLine
-  local +245:16 line: string (const)
-  callee +245:24 wasmWrapper -> @wasmWrapper
+  callee +225:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +226:5 pushAll -> @pushAll
+  callee +226:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +228:7 pushAll -> @pushAll
+  callee +228:22 layoutLoader -> @layoutLoader
+  local +244:14 fn: ExternalFunction (const)
+  callee +245:16 tsSignatureLine -> @tsSignatureLine
+  local +246:16 line: string (const)
+  callee +246:24 wasmWrapper -> @wasmWrapper
 function hostFunctions(compilation: Compilation): FunctionSig[] -> @hostFunctions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_array_grow nish_str_eq

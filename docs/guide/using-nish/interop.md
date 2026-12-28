@@ -793,6 +793,40 @@ A string the module builds during a call lives only until that call returns:
 the loader decodes the result first, so `label` can be called in a loop and
 the module's memory stays where it was.
 
+An export that may have no string to give returns `string | null`, or a
+`Result<string, E>` that says why:
+
+```ts
+// app.ts
+export const nameOf = (id: i32): string | null => {
+  return id === 0 ? "ada" : id === 1 ? "grace" : null;
+};
+export const greeting = (id: i32): Result<string, i32> => {
+  const name = nameOf(id);
+  return name === null ? Err(id) : Ok(`hello ${name}`);
+};
+```
+
+```js
+app.nameOf(0);   // "ada"
+app.nameOf(9);   // null
+app.greeting(1); // { ok: true, value: "hello grace" }
+app.greeting(9); // { ok: false, error: 9 }
+```
+
+An empty string arrives as `""`, never as `null`. The `.d.ts` declares each
+as a union, so `tsc` makes the page check `ok`, or for `null`, before it reads
+the text.
+
+The error can be a number of any width, a `boolean`, a `string`, a typed array
+or a host handle, and arrives as a result of that type does: an `i64` is a
+`bigint`. A `boolean` error is `true` or `false`. An error that is a class,
+another `Result` or a `T | null` does not cross.
+
+A `Result` whose value is not a string crosses only when each arm is a
+`boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
+lists any other function as a comment.
+
 An export cannot *take* a string; the `.d.ts` lists it as a comment that says
 so. Text goes in through module storage instead: declare a `u8[]` storage, have
 the page write into it with `TextEncoder.encodeInto`, and pass the byte count.

@@ -2257,7 +2257,7 @@ case "$profile${lib:+ library}" in
             *.ll)
               while read -r name; do
                 case "$name" in
-                  nish_alloc_array_from|nish_export_out|nish_string_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
+                  nish_alloc_array_from|nish_export_out|nish_string_out|nish_arms_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
                   *) echo "error: '$name' is not a crossing helper the runtime defines" >&2; exit 2 ;;
                 esac
               done < <(sed -nE 's/^; nish\.crossing (.*)$/\1/p' "$i" | sort -u) ;;

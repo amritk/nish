@@ -21,6 +21,11 @@ a pair the module makes, which the loader reads inside memory or not at all,
 and the module's reader holds every count against its buffer (see "A string
 crosses as bytes inside memory" below).
 
+An export may also answer `string | null` or `Result<string, E>`. The second
+is an object in the arena with an arm nothing wrote, so what may leave memory
+0 is the arm that is live and nothing beside it (see "Only the live arm of a
+`Result` reaches the page" below). No finding came of it.
+
 WP55 (`docs/wp55-persistent-root.md`) adds root storage: after each export
 call the loader hands the arena to `nish_root_keep`, which traces the object
 graph the roots reach from compiler-written descriptors, slides it down and
@@ -101,13 +106,14 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 | `src/interop/wasm.ts` | `wasmTypedIn`, `wasmPayloadWriter` and `refused`: where the generated wrapper checks each argument |
 | `src/codegen/strings.ts` | `emitHostWindow`: a window's bound in the module |
 | `src/analysis/attributes.ts` | `hostWindowProven`: when a window's bound is proven and the check is left out |
-| `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result) |
+| `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result), with `nullableOut` and `armsOut` (`wasmTextHelpers`) for a `string \| null` and a `Result<string, E>` |
+| `src/codegen/emit.ts` | `lendResult` and `lendArms`: what an export names to the runtime at each `ret`, `orReturn()`'s in `src/codegen/result.ts` included |
 | `src/codegen/strings.ts` | `emitHostString`: a string argument as its data pointer and byte count |
 | `src/features/module-storage/storage.ts` | lending a `u8[]` storage array to a function's `u8[]` parameter |
 | `std/host/text.ts` | `textRead`, `textWrite`, `textWriteInt`, `textWriteF64` |
 | `runtime/runtime-wasm.c` | root storage's keep, compiled only under `NISH_WASM_ROOTS` (WP55; `scripts/build.sh` sets it for IR that calls the keep): `nish_runtime_root_keep`, `nish_root_compact` and the trace it runs (`nish_slot`, `nish_visit`, `nish_block`, `nish_moved`), its scratch (`nish_scratch`, `nish_words_push`, `nish_seen_add`), and `nish_runtime_root_reset`, whose `nish_roots_clear` empties every root before the module's own `nish_reset_arena` and `nish_free_arena` release the arena |
 | `src/features/module-storage/root.ts` | the trace descriptors, the root table and `nish_root_keep` the compiler writes |
-| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
+| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`, `nish_lend_arms`, `nish_arms_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
 | `src/interop/wasm.ts` | `guardLoader`'s keep: `raw.nish_root_keep(mark)` in place of `raw.nish_arena_release(mark)` in a program with root storage, and `layoutLoader`'s leaving root storage out of `layout` |
 
 Out of scope:
@@ -261,6 +267,36 @@ the bytes untouched" and by the `readBack` line of "host-import-text: text
 the page writes with encodeInto, non-ASCII included, is read by the module
 and echoed back".
 
+**Only the live arm of a `Result` reaches the page.** A `Result<string, E>`
+is `{ ok, value, error }` in the arena, and only the arm `ok` selects was
+written: the other, and the padding beside a narrow error, hold what the arena
+held before. The loader reads the tag and then the live arm alone.
+
+- Over two memories the page never names that object to be read. As the export
+  returns, `nish_lend_arms` copies the tag and the live arm, at the error's
+  own width, into a record whose other bytes are zero, and lends the string or
+  array that arm points to; `nish_arms_out` copies out the record. Pinned by
+  "wasm-fallible: the arm that is not live, and the padding beside a narrow
+  error, reach the page as zero, never as the bytes the arena held before",
+  which fails when the whole object is copied instead.
+- `nish_arms_out` refuses a pointer other than the last one lent, and a second
+  copy of it, and the object goes out neither as a string nor as an array:
+  "wasm-fallible: nish_arms_out refuses a pointer the call did not return and a
+  second copy, and the Result itself goes out neither as a string nor as an
+  array of any element size".
+- The string or array the arm names is lent as a bare result is, so it is
+  refused once the arena is released: "wasm-fallible: once the call's arena is
+  released, the string an answer named is refused".
+
+The record outlives the call: `nish_exchange_reset` does not clear it. A page
+that calls the raw exports itself (WH-13) and knows the pointer can take the
+last answer's tag, error and pointer once more after the call, that of an
+export the program itself called included. It reads that copy and never memory
+0. This is read from the code and not tested.
+
+Over one memory the page can already read the object, dead arm and all, as it
+can the rest of the arena.
+
 **Hardening recorded, not fixed.** Each of these is the page's own mistake
 reaching a module it loaded, and none lets the page read or write outside the
 module's memory; they are left as they are and not counted:
@@ -317,6 +353,9 @@ Tests:
 - `panic: the wasm-host link imports nish.panic beside the host functions`
 - `host-import-text: text the page writes with encodeInto, non-ASCII included, is read by the module and echoed back`
 - `host-import-text: an echo that overflows its storage answers -1 and leaves the bytes untouched`
+- `wasm-fallible: nish_arms_out refuses a pointer the call did not return and a second copy, and the Result itself goes out neither as a string nor as an array of any element size`
+- `wasm-fallible: the arm that is not live, and the padding beside a narrow error, reach the page as zero, never as the bytes the arena held before`
+- `wasm-fallible: once the call's arena is released, the string an answer named is refused`
 
 All of them are in `tests/run.js`.
 

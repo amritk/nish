@@ -4865,8 +4865,8 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   escaping: receiver
-  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.resultAbi IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.llvm#0 loadSlot#0
+  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.lendResult Emitter.llvm FunctionSig.resultAbi IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.lendResult#0 Emitter.llvm#0 loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
@@ -4901,10 +4901,11 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   local +25:11 propagated: string (const)
   callee +25:24 construct -> @construct
   callee +26:5 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +27:5 IRFunction.emit -> @IRFunction.emit
-  callee +27:28 Emitter.llvm -> @Emitter.llvm
-  callee +30:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +34:10 loadSlot -> @loadSlot
+  callee +27:5 Emitter.lendResult -> @Emitter.lendResult
+  callee +28:5 IRFunction.emit -> @IRFunction.emit
+  callee +28:28 Emitter.llvm -> @Emitter.llvm
+  callee +31:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +35:10 loadSlot -> @loadSlot
 function emitUnwrapOr(emitter: Emitter, expr: Node, receiver: i32): string -> @emitUnwrapOr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes

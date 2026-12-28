@@ -1512,6 +1512,281 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- wasm-fallible: a `string | null` and a `Result<string, E>` an export answers -----
+    // Neither has a wasm value of its own: null is the pointer 0, and the Result is an
+    // object in the arena, which the loader reads before the call's mark is released.
+    // Over two memories the page cannot reach that object, so the export lends its live
+    // arm to the runtime. tests/host-import/wasm-memories/fallible.ts is the plain
+    // loader's program and fallible-page/ the guarded one's; both are held to one answer
+    // over one memory and over two.
+    if (
+      !only ||
+      "wasm-fallible".includes(only) ||
+      "wasm-memories".includes(only) ||
+      "wasm-host".includes(only)
+    ) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`wasm-fallible: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "wasm-fallible")
+        fs.rmSync(dir, { recursive: true, force: true })
+        const at = (m, name) => path.join(dir, m, name)
+        const sources = path.join(root, "tests", "host-import", "wasm-memories")
+        // A directory's first character is its memory count: 1, 2, 1-page, 2-page.
+        const env = (m) => ({ ...process.env, NISH_WASM_MEMORIES: m[0] })
+        /** Compiles `entry` for `m` memories, links it, and drives it; the first step that fails is the answer. */
+        const built = (m, entry, flags, driver) => {
+          const stem = entry.replace(/\.ts$/, "")
+          const compiled = spawnNish(
+            [
+              at(m, entry),
+              "--target",
+              "wasm32",
+              ...flags,
+              "--emit-dts",
+              at(m, `${stem}.d.ts`),
+              "-o",
+              at(m, "out") + "/",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000, env: env(m) }
+          )
+          if (compiled.status !== 0) {
+            return compiled
+          }
+          const lls = fs.readdirSync(at(m, "out")).filter((name) => name.endsWith(".ll"))
+          const linked = spawnSync(
+            "bash",
+            [
+              "scripts/build.sh",
+              ...lls.map((name) => at(m, `out/${name}`)),
+              "runtime/runtime-wasm.c",
+              "-o",
+              at(m, `${stem}.wasm`),
+              "--profile",
+              "wasm-host",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: env(m) }
+          )
+          return linked.status !== 0
+            ? linked
+            : spawnSync(
+                process.execPath,
+                [
+                  "--import",
+                  TS_TRANSFORM,
+                  "--no-warnings",
+                  at(m, driver),
+                  at(m, `${stem}.mjs`),
+                  at(m, `${stem}.wasm`),
+                ],
+                { cwd: path.join(dir, m), encoding: "utf8", timeout: 120000 }
+              )
+        }
+        for (const m of ["1", "2"]) {
+          fs.mkdirSync(at(m, "out"), { recursive: true })
+          fs.copyFileSync(path.join(sources, "fallible.ts"), at(m, "fallible.ts"))
+          fs.copyFileSync(
+            path.join(root, "tests", "wasm-memories", "fallible.mjs"),
+            at(m, "drive-fallible.mjs")
+          )
+          fs.mkdirSync(at(`${m}-page`, "out"), { recursive: true })
+          for (const name of fs.readdirSync(path.join(sources, "fallible-page"))) {
+            fs.copyFileSync(
+              path.join(sources, "fallible-page", name),
+              at(`${m}-page`, name.replace(/\.in$/, ""))
+            )
+          }
+        }
+
+        const runs = ["1", "2"].map((m) => built(m, "fallible.ts", [], "drive-fallible.mjs"))
+        const both = `${shown(runs[0])}\n${shown(runs[1])}`
+        const [one, two] = runs.map((r) => {
+          try {
+            return r.status === 0 ? JSON.parse(r.stdout) : null
+          } catch {
+            return null
+          }
+        })
+        const same = (got, want) => JSON.stringify(got) === JSON.stringify(want)
+        const ok = (value) => ({ ok: true, value })
+        const err = (error) => ({ ok: false, error })
+        /** The four samples, in fallible.ts's order: 1 MiB is twenty doublings of one `x`. */
+        const texts = ["", "\u{FEFF}é€\u{1D11E}", "1048576 all x", "built 3"]
+        check(
+          "wasm-fallible: a string | null result is null or the string, the empty one, a leading U+FEFF, four-byte characters and 1 MiB included, over one memory and two",
+          one !== null &&
+            two !== null &&
+            [one, two].every((side) => same(side.answers.maybe, [null, ...texts])),
+          both
+        )
+        check(
+          "wasm-fallible: a Result<string, E> result is { ok: true, value } or { ok: false, error }, with those strings in either arm, over one memory and two",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.fallible, [err(-7), ...texts.map(ok)]) &&
+                same(answers.values, texts.map(ok)) &&
+                same(answers.errors, texts.map(err))
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: the error arrives as its own type's result does: every integer width, f32, f64, a ranged integer, a real boolean and a typed array",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.arms, {
+                  i8: [ok("i8"), err(-128)],
+                  u8: [ok("u8"), err(255)],
+                  i16: [ok("i16"), err(-32768)],
+                  u16: [ok("u16"), err(65535)],
+                  u32: [ok("u32"), err(4294967295)],
+                  i64: [ok("i64"), err("-9007199254740993n")],
+                  u64: [ok("u64"), err("18446744073709551615n")],
+                  f32: [ok("f32"), err(1.5)],
+                  f64: [ok("f64"), err(0.1)],
+                  ranged: [ok("ranged"), err(7)],
+                  bytes: [ok("bytes"), err("Uint8Array 255,255,255")],
+                  floats: [ok("floats"), err("Float64Array 0,0")],
+                }) && same(answers.bool, [ok("boolean"), err(true), err(false)])
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: an error orReturn() propagates, another export's answer handed on, an array argument copied back beside a Result, and parameters named as the loader's readers",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.propagated, [err(-3), ok("[]"), ok("[built 4]")]) &&
+                same(answers.forwarded, [err(-3), ok("built 4")]) &&
+                same(answers.drain, [err(2), [0, 0, 0, 7], ok("last 1")]) &&
+                same(answers.shadowed, [ok("1"), err(2), null, "9"])
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: 30,000 calls leave the arena mark and the memory size where they were",
+          one !== null && two !== null && [one, two].every((side) => same(side.held, [true, true, true])),
+          both
+        )
+        const forged = two?.forged ?? {}
+        check(
+          "wasm-fallible: nish_arms_out refuses a pointer the call did not return and a second copy, and the Result itself goes out neither as a string nor as an array of any element size",
+          same(
+            [forged.foreign, forged.nothing, forged.twice, forged.asString, forged.asArray],
+            ["refused", "refused", [null, "refused"], "refused", ["refused", "refused", "refused", "refused"]]
+          ) && same(forged.after, ok("built 5")),
+          JSON.stringify(two?.forged)
+        )
+        check(
+          "wasm-fallible: the arm that is not live, and the padding beside a narrow error, reach the page as zero, never as the bytes the arena held before",
+          same([forged.deadError, forged.narrow], ["0", [0, "255"]]),
+          JSON.stringify(two?.forged)
+        )
+        check(
+          "wasm-fallible: once the call's arena is released, the string an answer named is refused",
+          forged.released === "refused",
+          JSON.stringify(two?.forged)
+        )
+
+        const pages = ["1-page", "2-page"].map((m) =>
+          built(m, "main.ts", ["--allow-panics", "--host", at(m, "host.ts")], "drive.mjs")
+        )
+        const page = [
+          'say "describing 3"',
+          'ok {"ok":true,"value":"shape 3 é\u{1D11E}"}',
+          "stored [3]",
+          'handle {"ok":false,"error":99}',
+          'label [null,"","n=4"]',
+          'strict [{"ok":true,"value":"good 1"},{"ok":false,"error":"bad -1"}]',
+          "panic true",
+          "dead true",
+          "",
+        ].join("\n")
+        check(
+          "wasm-fallible: through the guarded loader, a host import inside the call, a host handle as the error, and a panic in place of an answer, alike over one memory and two",
+          pages.every((r) => r.status === 0 && r.stdout === page),
+          `${shown(pages[0])}\n${shown(pages[1])}`
+        )
+        if (pages[1].status === 0) {
+          // `./main` is the Nish source to tsc, so the declarations are read under a name of their own.
+          fs.copyFileSync(at("2-page", "main.d.ts"), at("2-page", "app.d.ts"))
+          const tsc = spawnSync(
+            process.execPath,
+            [
+              path.join(root, "node_modules", "typescript", "bin", "tsc"),
+              "--ignoreConfig",
+              "--noEmit",
+              "--strict",
+              "--target",
+              "es2022",
+              "--module",
+              "esnext",
+              "--moduleResolution",
+              "bundler",
+              "--skipLibCheck",
+              at("2-page", "page.ts"),
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000 }
+          )
+          check(
+            "wasm-fallible: the .d.ts narrows a Result on ok and a string | null on null under tsc --strict, and names HostHandle for a handle error",
+            tsc.status === 0,
+            shown(tsc)
+          )
+        }
+
+        // What still does not cross, and a module that answers neither type.
+        fs.writeFileSync(
+          at("2", "refused.ts"),
+          [
+            "export const takesNull = (s: string | null): i32 => (s === null ? 0 : 1)",
+            "export const takesResult = (r: Result<string, i32>): boolean => r.ok",
+            "const maybe = (n: i32): string | null => (n < 0 ? null : `${n}`)",
+            "export const nested = (n: i32): Result<string, string | null> => (n > 0 ? Ok(`${n}`) : Err(maybe(n)))",
+            "export const wide = (n: i32): Result<i64, string> => (n > 0 ? Ok(toI64(n)) : Err(`${n}`))",
+            "export const plain = (n: i32): string => `${n}`",
+            "",
+          ].join("\n")
+        )
+        const refused = spawnNish(
+          [
+            at("2", "refused.ts"),
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            at("2", "refused.d.ts"),
+            "-o",
+            at("2", "refused.ll"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120000, env: env("2") }
+        )
+        const dts = refused.status === 0 ? fs.readFileSync(at("2", "refused.d.ts"), "utf8") : ""
+        const loader = refused.status === 0 ? fs.readFileSync(at("2", "refused.mjs"), "utf8") : ""
+        const ll = refused.status === 0 ? fs.readFileSync(at("2", "refused.ll"), "utf8") : ""
+        check(
+          "wasm-fallible: a string | null or a Result<string, E> parameter, a nullable error and a Result whose value is not a string stay out of the .d.ts and the loader",
+          ["takesNull", "takesResult", "nested", "wide"].every(
+            (name) =>
+              new RegExp(`^  // ${name}\\(.*-- not exported to JS: `, "m").test(dts) &&
+              !loader.includes(`    ${name}:`)
+          ) && dts.includes("  plain(n: number): string;"),
+          `${shown(refused)}\n${dts}`
+        )
+        check(
+          "wasm-fallible: a module that answers neither type has neither reader in its loader and links no nish_arms_out",
+          loader.includes("const stringOut") &&
+            !/nullableOut|armsOut|nish_arms_out/.test(loader) &&
+            !/nish_arms_out|nish_lend_arms/.test(ll),
+          loader
+        )
+      }
+    }
+
     // ---- wasm-memories: a host import's strings and windows cross memory 1 (WP59 S2) -----
     // tests/host-import/wasm-memories/hosted declares a host source, so its loader is the
     // guarded one: an array argument, strings and windows handed to the page's

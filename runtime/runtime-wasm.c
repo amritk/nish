@@ -1210,6 +1210,44 @@ uint32_t nish_string_out(const unsigned char *s) {
   return nish_counted_out(s + 8, n, n);
 }
 
+/* ---- A `Result<string, E>` an export answers. It is held by pointer, and on
+ * wasm32 is `{ ok at 0, value at 4, error at 8 }`, at most 16 bytes. The arm
+ * that is not live is never written, so it holds whatever the arena held
+ * before: only the live arm may reach the page. It is copied here as the
+ * export returns, so `nish_arms_out` reads nothing of memory 0 the page names,
+ * and a stale answer cannot show a block reused since. */
+static struct { uint32_t ok, value; uint64_t error; } nish_arms;
+static const unsigned char *nish_arms_of;
+/** Keeps the live arm of the `Result` at `r`, and lends the string or array it holds.
+    `shape` is the error's: 0 for a string, an array's element size, or 256 + a scalar's width. */
+void nish_lend_arms(const unsigned char *r, uint32_t shape) {
+  const void *held = 0;
+  nish_arms_of = r;
+  nish_arms.ok = r[0];
+  nish_arms.value = 0;
+  nish_arms.error = 0;
+  nish_lent_elem = 0;
+  if (r[0]) {
+    held = *(const void *const *)(r + 4);
+    nish_arms.value = (uint32_t)(uintptr_t)held;
+  } else if (shape < 256) {
+    held = *(const void *const *)(r + 8);
+    nish_arms.error = (uint32_t)(uintptr_t)held;
+    nish_lent_elem = shape;
+  } else {
+    for (uint32_t i = shape - 256; i-- > 0;) nish_arms.error = nish_arms.error << 8 | r[8 + i];
+  }
+  nish_lent_result = held;
+}
+/** The returned `Result`'s live arm copied to the exchange area, laid out as the `Result` is, once. */
+uint32_t nish_arms_out(const unsigned char *r) {
+  if (!r || r != nish_arms_of) nish_refuse();
+  nish_arms_of = 0;
+  uint32_t at = nish_exchange(sizeof nish_arms);
+  nish_mem_out(at, &nish_arms, sizeof nish_arms);
+  return at;
+}
+
 /* ---- The storage mirror (§3, S2): exported storage lives in memory 0, and a
  * copy at the same offset in memory 1 is what the page reads and writes. The
  * copy is synced at the edges of a call: in when an export starts and after

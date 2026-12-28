@@ -591,6 +591,10 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 
 ## 7. W3. Strings out and in
 
+> Since this was written an export also answers `string | null` and
+> `Result<string, E>`: [LANGUAGE.md](LANGUAGE.md) has the rule and
+> [wp59](wp59-wasm-arena-memory.md) how a second memory carries the arms.
+
 - **Out, to an import.** A `string` parameter of a host import crosses as the
   pointer to its bytes and its length, `(i32, i32)`. The adapter decodes them
   with a `TextDecoder` the loader made at `load`,
