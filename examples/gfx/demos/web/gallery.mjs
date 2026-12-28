@@ -10,8 +10,10 @@
 // at no more than that many device pixels a CSS pixel, at its start and on
 // every resize. Close, Escape or the demo's
 // own quit ends it. Where nish/page/gfx's gfxSupport finds no WebGPU, no
-// adapter or no device, the page says which and what the viewer can do (the
-// library's advice, worded for the browser), greys every card with a "Needs
+// adapter or no device, the page shows nish/page/gfx-screen in place of its
+// opening: how to turn WebGPU on in this browser, or which browsers have it.
+// That file is fetched only then, and where it does not load the notice gives
+// the library's advice in a sentence. Every card is greyed with a "Needs
 // WebGPU" mark and starts nothing: support is asked before any module is
 // fetched.
 //
@@ -222,10 +224,22 @@ const end = () => {
 /** nish/page/gfx's answer, asked once: whether this browser can draw the demos, and if not why. */
 const support = gfxSupport()
 
-/** Says why no demo can run here: the reason on the body, for the cards' mark, and the advice in the notice. */
-const unsupported = (reason, advice) => {
-  body.dataset.webgpu = reason
-  say("no-webgpu", advice)
+/**
+ * Says why no demo can run here: the reason on the body, for the cards' mark,
+ * the advice in the notice, then the screen in the notice's place.
+ */
+const unsupported = async (refusal) => {
+  const again = body.dataset.webgpu === refusal.reason
+  body.dataset.webgpu = refusal.reason
+  say("no-webgpu", refusal.advice)
+  if (again) {
+    return
+  }
+  const screen = await import("../../../../runtime/page-gfx-screen.mjs").catch(() => null)
+  if (screen !== null) {
+    screen.showGfxScreen(document.getElementById("screen"), refusal)
+    body.dataset.screen = "shown"
+  }
 }
 
 /** Starts the demo `name` full-window, its canvas backed at no more than `cap` device pixels a CSS pixel (0 for no cap). */
@@ -236,7 +250,7 @@ const run = async (name, cap) => {
   const mine = starts
   const can = await support
   if (!can.ok) {
-    unsupported(can.reason, can.advice)
+    unsupported(can)
     return
   }
   if (mine !== starts) {
@@ -291,7 +305,7 @@ const run = async (name, cap) => {
   } catch (e) {
     end()
     if (e?.code === "no-adapter") {
-      unsupported(e.reason, e.advice)
+      unsupported(e)
     } else {
       say("error", `The ${name} demo did not start: ${e?.message ?? e}`)
     }
@@ -354,6 +368,6 @@ support.then((can) => {
     for (const card of cards) {
       card.disabled = true
     }
-    unsupported(can.reason, can.advice)
+    unsupported(can)
   }
 })

@@ -1062,6 +1062,9 @@ check(
   JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
 )
 
+/** nish/page/gfx-screen, as the gallery serves it. */
+const SCREEN_FILE = "/nish/page-gfx-screen.mjs"
+
 // Its twin: the gallery's own address opens no demo and fetches no module.
 const QUIET = `(async () => {
   await new Promise((r) => setTimeout(r, 1500));
@@ -1076,6 +1079,11 @@ if (chromium !== null) {
       quiet.value?.canvas === false &&
       quiet.value?.path === "/" &&
       !quiet.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
+    JSON.stringify(quiet)
+  )
+  check(
+    "gfx-demos: a page with WebGPU never fetches the screen for one without",
+    quiet.error === undefined && !quiet.requested.includes(SCREEN_FILE),
     JSON.stringify(quiet)
   )
 }
@@ -1124,6 +1132,89 @@ if (chromium !== null) {
       value.canvas === false &&
       !none.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
     JSON.stringify(none)
+  )
+}
+
+// In place of the opening and the notice the page then shows
+// nish/page/gfx-screen's screen: the steps that turn WebGPU on in this
+// Chromium, or, to a browser that has none (Firefox for Android, by its user
+// agent), the browsers that do. Where the screen's file does not load, the
+// notice is what the viewer reads.
+const SCREEN = `(async () => {
+  const until = performance.now() + 5000;
+  while (document.body.dataset.screen === undefined && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+  const screen = document.getElementById("screen");
+  const visible = (e) => e !== null && e.checkVisibility();
+  return {
+    kind: screen.dataset.kind,
+    title: screen.querySelector("h2")?.textContent,
+    steps: screen.querySelectorAll("ol > li").length,
+    codes: [...screen.querySelectorAll("ol code")].map((c) => c.textContent),
+    copies: screen.querySelectorAll("ol button").length,
+    again: visible(screen.querySelector(".gfx-screen-again")),
+    rows: screen.querySelectorAll("tbody tr").length,
+    table: visible(screen.querySelector("tbody")),
+    first: screen.querySelector("tbody tr")?.textContent,
+    hero: visible(document.querySelector(".hero")),
+    notice: visible(document.getElementById("notice")),
+    wide: document.documentElement.scrollWidth > innerWidth,
+  };
+})()`
+const FIREFOX_ANDROID = `Object.defineProperty(Navigator.prototype, "userAgent", {
+  get: () => "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+})`
+if (chromium !== null) {
+  const enable = await inChromium({ route, expression: SCREEN, webgpu: false, chromium })
+  const on = enable.value ?? {}
+  check(
+    "gfx-demos: with WebGPU off in a browser that has it, the page shows the steps that turn it on, each address with a copy button",
+    on.kind === "enable" &&
+      on.title === "Turn on WebGPU in Chrome" &&
+      on.steps >= 3 &&
+      on.codes.includes("chrome://flags/#enable-unsafe-webgpu") &&
+      on.copies === on.codes.length &&
+      on.again === true &&
+      on.rows > 0 &&
+      on.table === false &&
+      on.hero === false &&
+      on.notice === false &&
+      on.wide === false,
+    JSON.stringify(enable)
+  )
+  const unsupported = await inChromium({
+    route,
+    expression: SCREEN,
+    webgpu: false,
+    init: FIREFOX_ANDROID,
+    chromium,
+  })
+  const off = unsupported.value ?? {}
+  check(
+    "gfx-demos: in a browser that has no WebGPU, the page shows the browsers that do, the viewer's system first, and no steps",
+    off.kind === "unsupported" &&
+      off.title === "This browser does not support WebGPU" &&
+      off.steps === 0 &&
+      off.table === true &&
+      off.first?.includes("Android") &&
+      off.first?.includes("Your system") &&
+      off.hero === false &&
+      off.notice === false,
+    JSON.stringify(unsupported)
+  )
+  const lost = await inChromium({
+    route: (pathname) => (pathname === SCREEN_FILE ? null : route(pathname)),
+    expression: SCREEN,
+    webgpu: false,
+    chromium,
+  })
+  check(
+    "gfx-demos: where the screen's file does not load, the notice keeps the advice",
+    lost.error === undefined &&
+      lost.requested.includes(SCREEN_FILE) &&
+      lost.value?.notice === true &&
+      lost.value?.hero === true &&
+      lost.value?.kind === undefined,
+    JSON.stringify(lost)
   )
 }
 

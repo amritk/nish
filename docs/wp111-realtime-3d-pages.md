@@ -274,6 +274,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
 | `page-gfx-picture.mjs` | The layout has `GFX_PICTURES` | WP113 S8 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
+| `page-gfx-screen.mjs` | A page asks for it, once the browser has no WebGPU | After S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
 | `page-datagram.mjs` | The layout has `DATAGRAM_CTRL` | S11 |

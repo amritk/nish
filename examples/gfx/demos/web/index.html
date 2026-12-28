@@ -88,6 +88,56 @@ h1 em {
 }
 body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
 
+/* nish/page/gfx-screen's, where no demo can run: it takes the opening's place
+   and the notice's. */
+body[data-screen="shown"] .hero, body[data-screen="shown"][data-state="no-webgpu"] #notice { display: none; }
+#screen { max-width: 760px; }
+body[data-screen="shown"] #screen { margin-bottom: 48px; }
+.gfx-screen-title { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.03em; }
+.gfx-screen-lead { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
+.gfx-screen-steps { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+.gfx-screen-steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 14px 16px 14px 56px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.gfx-screen-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 16px;
+  top: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--violet);
+  font: 600 13px/26px var(--mono);
+  text-align: center;
+}
+.gfx-screen-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.gfx-screen-copy code { padding: 0.35em 0.6em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+#screen button {
+  min-height: 32px;
+  font: 13px system-ui, sans-serif;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+#screen button:hover, #screen button:focus-visible { border-color: var(--violet); }
+#screen .gfx-screen-again { min-height: 44px; font-size: 15px; padding: 8px 18px; background: var(--violet); border-color: var(--violet); }
+#screen .gfx-screen-again:hover, #screen .gfx-screen-again:focus-visible { border-color: var(--ink); }
+.gfx-screen-more { margin-top: 24px; }
+.gfx-screen-more summary { cursor: pointer; color: var(--dim); padding: 10px 0; }
+.gfx-screen-browsers { width: 100%; border-collapse: collapse; font-size: 15px; }
+.gfx-screen-browsers th { text-align: left; color: var(--dim); font-weight: 500; font-size: 13px; }
+.gfx-screen-browsers th, .gfx-screen-browsers td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.gfx-screen-mark { display: inline-block; white-space: nowrap; font: 12px var(--mono); color: var(--cyan); border: 1px solid var(--cyan); border-radius: 999px; padding: 1px 8px; }
+
 /* The cards: a screenshot to click, then what the demo is. --hue is the
    demo's own (gallery-list.mjs). */
 .cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
@@ -290,6 +340,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 /* A finger's target: 44 CSS pixels a side. */
 @media (pointer: coarse) {
   #controls button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+  #screen button { min-height: 44px; }
 }
 
 /* A phone: the docs links become one row that scrolls sideways under the
@@ -302,7 +353,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
   .links a { white-space: nowrap; flex: none; }
   main { padding: 32px 16px 32px; }
   .hero { margin-bottom: 28px; }
-  .lede { font-size: 16.5px; }
+  .lede, .gfx-screen-lead { font-size: 16.5px; }
   .cards { gap: 16px; }
   .card h2 { font-size: 19px; padding: 0 16px; }
   .card p, .size, .threads { padding: 0 16px; }
@@ -332,6 +383,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 </nav>
 </header>
 <main>
+<section id="screen" aria-live="polite"></section>
 <section class="hero">
 <p class="eyebrow">nish/gfx in the browser</p>
 <h1>Games and scenes, <em>written in Nish</em></h1>

@@ -521,7 +521,7 @@ const flagCheck = (helpers) => {
 /** The names a page imports the files it may call itself by. */
 const exportChecks = ({ check, root }) => {
   const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
-  for (const name of ["gfx-audio", "gfx-stream", "gfx-advice", "parts"]) {
+  for (const name of ["gfx-audio", "gfx-stream", "gfx-advice", "gfx-screen", "parts"]) {
     const entry = exports[`./page/${name}`]
     check(
       `gfx page files: package.json exports ./page/${name} with its types`,

@@ -168,6 +168,7 @@ const GFX_PATHS = [
   "runtime/page-gfx-input.mjs",
   "runtime/page-gfx-mesh.mjs",
   "runtime/page-gfx-picture.mjs",
+  "runtime/page-gfx-screen.mjs",
   "runtime/page-gfx-sprite.mjs",
   "runtime/page-gfx-stream.mjs",
   "runtime/page-game.mjs",

@@ -65,6 +65,10 @@
       "types": "./runtime/page-gfx-audio.d.ts",
       "default": "./runtime/page-gfx-audio.mjs"
     },
+    "./page/gfx-screen": {
+      "types": "./runtime/page-gfx-screen.d.ts",
+      "default": "./runtime/page-gfx-screen.mjs"
+    },
     "./page/gfx-stream": {
       "types": "./runtime/page-gfx-stream.d.ts",
       "default": "./runtime/page-gfx-stream.mjs"
