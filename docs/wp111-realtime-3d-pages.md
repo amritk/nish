@@ -280,7 +280,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
 | `page-gfx-picture.mjs` | The layout has `GFX_PICTURES` | WP113 S8 |
-| `page-gfx-screen.mjs` | The game sets `keepAwake` or `landscape`, or the layout has `GFX_SAFE_EDGES` | WP115 S4 |
+| `page-gfx-screen.mjs` | The game sets `keepAwake` or `fullscreen`, or the layout has `GFX_SAFE_EDGES` | WP115 S4 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |

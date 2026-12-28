@@ -16,7 +16,7 @@
 // for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
 // by position and the orientation), page-gfx-screen.mjs for a game that sets
-// keepAwake or landscape or whose module holds GFX_SAFE_EDGES,
+// keepAwake or fullscreen or whose module holds GFX_SAFE_EDGES,
 // page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists.
 // Plain ECMAScript importing only its siblings.
@@ -3618,12 +3618,12 @@ const lookFor = async (game) => {
   return file.createGfxLook;
 };
 
-/** page-gfx-screen.mjs's half for `game`, or undefined for one that sets neither lock and reads no input. */
-const screenFor = async (game, { keepAwake, landscape }) => {
-  if (!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined) {
+/** page-gfx-screen.mjs's half for `game`, or undefined for one that sets neither keepAwake nor fullscreen and reads no input. */
+const screenFor = async (game, { keepAwake, fullscreen }) => {
+  if (!keepAwake && !fullscreen && game.layout?.GFX_SAFE_EDGES === undefined) {
     return;
   }
-  const file = await import("./page-gfx-screen.mjs").catch(notLoaded("screen", "reads input or sets keepAwake or landscape"));
+  const file = await import("./page-gfx-screen.mjs").catch(notLoaded("screen", "reads input or sets keepAwake or fullscreen"));
   return file.createGfxScreen;
 };
 
@@ -3980,21 +3980,10 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     input.keyDown(e);
   });
   on(canvas, "keyup", input.keyUp);
-  // A mouse's press activates the page, and a touch or a pen only where it ends.
-  const fill = (e, ended) => {
-    if (((e.pointerType ?? "mouse") === "mouse") === ended) {
-      return;
-    }
-    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
-      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
-    }
-  };
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
     canvas.focus?.({ preventScroll: true });
-    // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
-    fill(e, false);
     input.pointerDown(e);
   });
   // A touch's end activates a phone's page where its pointerdown does not.
@@ -4002,7 +3991,6 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     look.gesture(e);
     audio.unlock();
     input.pointerUp(e);
-    fill(e, true);
   });
   on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
   on(canvas, "pointercancel", input.pointerCancel);
@@ -4011,6 +3999,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
   look.listen(on);
+  // Last, since its fullscreen request uses a gesture up.
   screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());

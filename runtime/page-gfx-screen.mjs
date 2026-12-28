@@ -1,9 +1,11 @@
-// A game's screen: the wake lock `App.keepAwake` asks for, the landscape lock
-// `App.landscape` asks for, and how much of each edge of the canvas the phone
-// covers, as std/gfx/input.ts's GFX_SAFE_EDGES. nish/page/gfx imports this
-// file for a game that sets one of the two or whose layout has
-// GFX_SAFE_EDGES, and no other page requests it. Plain ECMAScript importing
-// nothing; every browser object is read from `globalThis` when it is used.
+// A game's screen: filling it for `App.fullscreen`, the wake lock
+// `App.keepAwake` asks for, the landscape lock `App.landscape` asks for, and
+// how much of each edge of the canvas the phone covers, as
+// std/gfx/input.ts's GFX_SAFE_EDGES. nish/page/gfx imports this file for a
+// game that sets `keepAwake` or `fullscreen`, without which `landscape` does
+// nothing, or whose layout has GFX_SAFE_EDGES, and no other page requests it.
+// Plain ECMAScript importing nothing; every browser object is read from
+// `globalThis` when it is used.
 
 // Laid over the viewport and never seen: its padding is what the phone
 // covers, in CSS pixels, which only a style can read.
@@ -14,21 +16,27 @@ const PROBE_STYLE =
 /** A computed length's CSS pixels, 0 for one that is not a positive number of them. */
 const pixels = (length) => {
   const n = Number.parseFloat(length);
-  return n > 0 && n < Number.POSITIVE_INFINITY ? n : 0;
+  return n > 0 && Number.isFinite(n) ? n : 0;
+};
+
+/** Drops a browser's answer, and its refusal. */
+const quiet = (answer) => {
+  Promise.resolve(answer).catch(() => {});
 };
 
 /**
- * Keeps the screen on, turns it and measures its covered edges, for as long
- * as the game runs. A browser without one of the three, or that refuses it,
- * changes nothing.
+ * Fills the screen, keeps it on, turns it and measures its covered edges, for
+ * as long as the game runs. A browser without one of the four, or that
+ * refuses it, changes nothing.
  *
  * @param options.canvas the game's canvas
  * @param options.edges gives GFX_SAFE_EDGES's four words, or null
+ * @param options.fullscreen whether a press or a tap fills the screen with the canvas
  * @param options.keepAwake whether to hold a screen wake lock while the page shows
  * @param options.landscape whether to hold the screen in landscape while the canvas fills it
  * @param options.onEvent called when an edge changed, so a waiting loop draws
  */
-export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }) => {
+export const createGfxScreen = ({ canvas, edges, fullscreen, keepAwake, landscape, onEvent }) => {
   let closed = false;
   /** The wake lock held; the browser drops it as the page hides. */
   let awake = null;
@@ -38,12 +46,8 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
   let turned = false;
   let probe = null;
 
-  const letSleep = (lock) => {
-    Promise.resolve(lock?.release?.()).catch(() => {});
-  };
-
   const stayAwake = async () => {
-    if (closed || asking || (awake !== null && awake.released !== true)) {
+    if (closed || asking || (awake && !awake.released)) {
       return;
     }
     if (globalThis.document?.visibilityState === "hidden") {
@@ -51,10 +55,10 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
     }
     asking = true;
     try {
-      awake = (await globalThis.navigator?.wakeLock?.request("screen")) ?? null;
+      awake = await globalThis.navigator?.wakeLock?.request("screen");
       // The game may have stopped before the browser answered.
       if (closed) {
-        letSleep(awake);
+        quiet(awake?.release?.());
       }
     } catch {
       awake = null;
@@ -63,6 +67,13 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
   };
 
   const fills = () => (canvas.getRootNode?.() ?? globalThis.document)?.fullscreenElement === canvas;
+
+  // A mouse's press activates the page, and a touch or a pen only where it ends.
+  const fill = (mouse) => (e) => {
+    if (((e.pointerType ?? "mouse") === "mouse") === mouse && !fills()) {
+      quiet(canvas.requestFullscreen?.());
+    }
+  };
 
   const letTurn = () => {
     try {
@@ -126,13 +137,17 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
 
   const listen = (on) => {
     const doc = globalThis.document;
+    if (fullscreen) {
+      on(canvas, "pointerdown", fill(true));
+      on(canvas, "pointerup", fill(false));
+    }
     if (keepAwake) {
       on(doc, "visibilitychange", stayAwake);
       // A browser may give the lock only in a gesture, and may take it back
       // while the page shows, as it does on a low battery.
-      for (const type of ["pointerdown", "pointerup", "keydown"]) {
-        on(canvas, type, stayAwake);
-      }
+      on(canvas, "pointerdown", stayAwake);
+      on(canvas, "pointerup", stayAwake);
+      on(canvas, "keydown", stayAwake);
       stayAwake();
     }
     if (landscape) {
@@ -156,13 +171,11 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
 
   const close = () => {
     closed = true;
-    letSleep(awake);
-    awake = null;
+    quiet(awake?.release?.());
     if (turned) {
       letTurn();
     }
     probe?.remove();
-    probe = null;
   };
 
   return { listen, measure, close };

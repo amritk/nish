@@ -361,7 +361,7 @@ const MUTANTS = [
   },
   {
     guard: "fetches the screen file for every game",
-    was: "if (!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined) {",
+    was: "if (!keepAwake && !fullscreen && game.layout?.GFX_SAFE_EDGES === undefined) {",
     to: "if (false) {",
     scenario: "plain",
     moves: "files",

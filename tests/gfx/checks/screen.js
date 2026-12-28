@@ -102,21 +102,41 @@ const PAGE_MUTANTS = [
     "app[APP_FULLSCREEN] === 1 && app[APP_LANDSCAPE] === 1",
     "app[APP_LANDSCAPE] === 1",
   ],
-  ["the ask where a touch ends", PAGE, ["fillTouch", "fillPen"], "    fill(e, true);\n", ""],
+  [
+    "the ask where a touch ends",
+    HALF,
+    ["fillTouch", "fillPen"],
+    '      on(canvas, "pointerup", fill(false));\n',
+    "",
+  ],
+  [
+    "the ask where a mouse is pressed",
+    HALF,
+    ["fillMouse"],
+    '      on(canvas, "pointerdown", fill(true));\n',
+    "",
+  ],
+  [
+    "the test that the game fills the screen",
+    HALF,
+    ["turnWindowed"],
+    "    if (fullscreen) {\n",
+    "    if (true) {\n",
+  ],
   [
     "the wait for a touch's end",
-    PAGE,
+    HALF,
     ["fillTouch", "fillPen", "fillMouse"],
-    '((e.pointerType ?? "mouse") === "mouse") === ended',
-    "false",
+    '((e.pointerType ?? "mouse") === "mouse") === mouse && ',
+    "",
   ],
-  ["the pen's wait for its end", PAGE, ["fillPen"], '=== "mouse") === ended', '!== "touch") === ended'],
+  ["the pen's wait for its end", HALF, ["fillPen"], '=== "mouse") === mouse', '!== "touch") === mouse'],
   [
     "the test that the canvas fills the screen before an ask",
-    PAGE,
+    HALF,
     ["fillTouch", "fillPen", "fillMouse"],
-    "settings.fullscreen && globalThis.document?.fullscreenElement !== canvas",
-    "settings.fullscreen",
+    " && !fills()) {",
+    ") {",
   ],
   [
     "the screen's close",
@@ -192,15 +212,15 @@ const PAGE_MUTANTS = [
     "the test that a wake lock is held",
     HALF,
     ["awakeHeld", "awakeHidden", "awakeShown", "awakeClosed"],
-    " || (awake !== null && awake.released !== true)",
+    " || (awake && !awake.released)",
     "",
   ],
   [
     "the test that a held wake lock was dropped",
     HALF,
     ["awakeShown", "awakeClosed", "awakeGesture"],
-    "(awake !== null && awake.released !== true)",
-    "awake !== null",
+    "(awake && !awake.released)",
+    "awake",
   ],
   [
     "the test that a wake lock is being asked for",
@@ -227,21 +247,21 @@ const PAGE_MUTANTS = [
     "the wake lock's gestures",
     HALF,
     ["awakeGesture", "awakeRefused"],
-    '["pointerdown", "pointerup", "keydown"]',
-    "[]",
+    '      on(canvas, "pointerdown", stayAwake);\n      on(canvas, "pointerup", stayAwake);\n      on(canvas, "keydown", stayAwake);\n',
+    "",
   ],
   [
     "the first ask for a wake lock",
     HALF,
     ["awakeGesture", "awakeRefused"],
-    "      }\n      stayAwake();\n",
-    "      }\n",
+    '"keydown", stayAwake);\n      stayAwake();\n',
+    '"keydown", stayAwake);\n',
   ],
   [
     "the give-back of a late wake lock",
     HALF,
     ["awakePending"],
-    "      if (closed) {\n        letSleep(awake);\n      }\n",
+    "      if (closed) {\n        quiet(awake?.release?.());\n      }\n",
     "",
   ],
   [
@@ -330,13 +350,7 @@ const PAGE_MUTANTS = [
     "      if (closed) {\n        letTurn();\n      }\n",
     "",
   ],
-  [
-    "the wake lock's give-back at close",
-    HALF,
-    ["awakeClosed"],
-    "    letSleep(awake);\n    awake = null;\n",
-    "",
-  ],
+  ["the wake lock's give-back at close", HALF, ["awakeClosed"], "    quiet(awake?.release?.());\n", ""],
   [
     "the landscape lock's give-back at close",
     HALF,
@@ -346,8 +360,8 @@ const PAGE_MUTANTS = [
   ],
   ["the mark that the game closed", HALF, ["awakePending", "turnPending"], "    closed = true;\n", ""],
   ["the element's removal", HALF, ["edgesClosed"], "    probe?.remove();\n", ""],
-  ["the test of an inset's number", HALF, ["edgesOdd"], "n > 0 && n < Number.POSITIVE_INFINITY ? n : 0", "n"],
-  ["the largest inset", HALF, ["edgesOdd"], "n > 0 && n < Number.POSITIVE_INFINITY", "n > 0"],
+  ["the test of an inset's number", HALF, ["edgesOdd"], "n > 0 && Number.isFinite(n) ? n : 0", "n"],
+  ["the largest inset", HALF, ["edgesOdd"], "n > 0 && Number.isFinite(n)", "n > 0"],
   ["the canvas's own size", HALF, ["edges2", "edgesInside"], "length) * size) / length)", "length)))"],
   ["the canvas's place in the view", HALF, ["edgesInside", "edgesPast"], "inset + past, 0)", "inset, 0)"],
   [
@@ -417,9 +431,9 @@ const pageChecks = ({ check, buildDir }) => {
     script,
     written.filter(({ file }) => file !== null).map(({ file }) => file)
   )
-  const answers = written.map(({ file, why }) => {
-    if (file === null) {
-      return { got: null, why }
+  const answers = written.map((page) => {
+    if (page.file === null) {
+      return { got: null, why: page.why }
     }
     return ran.got === null ? ran : ran.got.shift()
   })
@@ -464,12 +478,13 @@ const fileChecks = ({ check, buildDir }) => {
   const none = (run) => run?.threw === "" && run.files.length === 0
   const once = (run) => run?.threw === "" && run.files.join() === HALF
   check(
-    "gfx screen: a game that sets neither lock and reads no input fetches no page-gfx-screen.mjs",
-    none(page.got?.plain) && none(page.got?.fullscreen) && none(page.got?.windowed),
+    "gfx screen: a game that sets neither keepAwake nor fullscreen and reads no input fetches no page-gfx-screen.mjs",
+    none(page.got?.plain) && none(page.got?.windowed),
     read
   )
   for (const [which, run] of [
     ["keeps awake", "awake"],
+    ["fills the screen", "fullscreen"],
     ["turns to landscape", "landscape"],
     ["reads input", "reads"],
   ]) {
@@ -478,7 +493,7 @@ const fileChecks = ({ check, buildDir }) => {
   check(
     "gfx screen: a page-gfx-screen.mjs that does not load is named",
     page.got?.missing.threw ===
-      "nish/page/gfx: page-gfx-screen.mjs did not load, which a game that reads input or sets keepAwake or landscape needs: no such file",
+      "nish/page/gfx: page-gfx-screen.mjs did not load, which a game that reads input or sets keepAwake or fullscreen needs: no such file",
     read
   )
 }
@@ -688,12 +703,16 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }, prefix)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const exe = path.join(dir, "screen-native")
-  const built = spawnSync(nish, [path.join("tests", "gfx", "screen-native.ts"), "--profile", "debug", "--link", exe], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 120000,
-    env: { ...process.env, NISH_GFX_PREFIX: prefix },
-  })
+  const built = spawnSync(
+    nish,
+    [path.join("tests", "gfx", "screen-native.ts"), "--profile", "debug", "--link", exe],
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120000,
+      env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    }
+  )
   check("gfx screen: tests/gfx/screen-native.ts links natively", built.status === 0, shown(built))
   if (built.status !== 0) {
     return
