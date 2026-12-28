@@ -203,17 +203,22 @@ hello, C++
 
 Everything is in a namespace named after the file, so `spool.hpp` gives
 `spool::`. A character a C++ name cannot hold becomes `_`, a name that would start with a
-digit or `_` gets an `n` in front, and one C++ or its library already has gets a
-`_` at its end.
+digit or `_` gets an `n` in front, and a C++ keyword or a library name the
+compiler knows gets a `_` at its end. If the header does not compile because
+some other name is taken, give the file another one.
 
 | In Nish | In the C++ header |
 | --- | --- |
-| a handle class | a class that owns the handle and closes it in its destructor |
-| `string`, `string \| null` parameter | `std::string_view`, `std::optional<std::string_view>`, copied into the arena |
+| a handle class | a class that owns the handle and closes it in its destructor, with the exported methods as members |
+| `string`, as a parameter | `std::string_view`, copied into the arena |
 | an array of numbers, as a parameter | `nish::span`, over your own elements |
 | `string` or an array of numbers, returned | `std::string_view` or `nish::span` over the arena |
+| text or an array of numbers that may be `null` | the same type in a `std::optional` |
 | `Result<T, E>`, returned | `nish::result<T, E>` |
-| a number, `boolean`, numeric enum, struct or any other array | as in the C header |
+| a number, `boolean`, numeric enum, struct, any other array or a `Result` parameter | as in the C header |
+
+For an absent text or array, pass `std::nullopt` and not `nullptr`:
+under C++17 a `nullptr` for text compiles and then crashes.
 
 - **A handle object can be moved and not copied**, so one object closes it,
   once. `get()` lends the C handle, `release()` gives it up, and `reset()`
@@ -224,7 +229,10 @@ digit or `_` gets an `n` in front, and one C++ or its library already has gets a
   `nullptr`.
 - **The compiler does not order closes across handles.** Declare a parent
   before its children, so that they close first, and let every object go before
-  `nish_reset_arena()`: the handle is in the arena.
+  `nish_reset_arena()`: the handle is in the arena. Do not keep a handle object
+  in a global or `static` variable: some panics
+  [run static destructors](#when-the-library-panics), and its destructor would
+  then call the library.
 - **Text needs no NUL at its end and may hold one inside.** Its length is what
   crosses, both ways.
 - **What comes back is a view.** A returned `std::string_view` or `nish::span`,
@@ -236,26 +244,32 @@ digit or `_` gets an `n` in front, and one C++ or its library already has gets a
   long as the library may hold the array. What the function writes to an
   element is in your container afterwards, unless it changed the array's
   length first: after a `push` or a `pop`, a write may land in your container
-  or in a copy. Your container's own size never changes.
+  or in a copy. Your container's own size never changes. Each array you pass
+  takes a few bytes of the arena, so a host that calls in a loop needs to
+  [free it](#memory) as it goes.
 - **`nish::result` is `std::expected`, and `nish::span` is `std::span`, where
   the C++ library has them**, which depends on the library as well as on
   `-std=`. Otherwise they are small classes of the header's own. Both have
-  `has_value()`, `*`, `value()`, `value_or()` and `error()`. They differ when
-  you ask for the arm that is not there: `std::expected::value()` throws, and
-  the header's own class ends the process, so it also works under
-  `-fno-exceptions`. Files compiled for different standards link into one
-  program, but one cannot hand the other a `nish::result` or a handle object
-  when the two standards give different types.
+  `has_value()`, `*`, `value()` and `error()`, and `value_or()` unless the
+  value is `void`. They differ when you ask for the arm that is not there. The
+  header's own class ends the process with a message, so it also works under
+  `-fno-exceptions`. With `std::expected`, `value()` throws, and `*` and
+  `error()` are undefined behaviour, so test the result first. Files
+  compiled for different standards link into one program, but one cannot hand
+  the other a `nish::result` or a handle object when the two standards give
+  different types.
 
 A function the C header names as "not declared" is named the same way here, in a
 comment with its signature, and so is a constructor: open a handle with an
 exported function, like `openSpool`.
 
-A name that is a C++ keyword gets a `_` at its end. An exported name that
-clashes with the C library's, like `rand`, is refused, with what to rename
-([NL4023](../../reference/diagnostics/nl4xxx.md)). The compiler does not know
-every such name: `random`, which Linux's headers add, is not refused, and the
-header fails to compile there. Rename the export if that happens.
+A name that is a C++ keyword gets a `_` at its end. Some names are refused
+instead, with what to rename
+([NL4023](../../reference/diagnostics/nl4xxx.md)): one that clashes with the C
+library's, like `rand`, one that is also the namespace's, and a handle class
+called `get`, `release`, `reset` or `handle_`. The compiler does not know every
+name of the C library: `random`, which Linux's headers add, is not refused, and
+the header can fail to compile there. Rename the export if that happens.
 
 ## When the library panics
 

@@ -1,0 +1,1 @@
+--emit-header build/test/link/reject_hpp_library_name.h --emit-hpp build/test/link/reject_hpp_library_name.hpp

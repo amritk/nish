@@ -31,6 +31,7 @@ import {
   cType,
   declaredInC,
   describedStructs,
+  endsWithFold,
   ExternalFunction,
   freeName,
   guardStem,
@@ -69,8 +70,9 @@ const CHAR_LOWER_Z: i32 = 122
 /**
  * What ISO C and the C++ library headers this one includes declare in the
  * global namespace, or define as a macro, and `src/capabilities/c-symbols.ts`
- * does not already rename. What one platform adds (`random` and `index` on
- * glibc, most errno names) is not refused: the guide says so.
+ * does not already rename. The list is not every such name: what POSIX or one
+ * platform adds (`getline`, `random`) and what a header this one does not
+ * include has (`setjmp`, `SIGINT`) are not refused, and the guide says so.
  */
 const libraryNames = (): string[] => [
   "BUFSIZ",
@@ -170,10 +172,10 @@ const libraryNames = (): string[] => [
   "stderr",
   "stdin",
   "stdout",
-  "strftime",
   "strfromd",
   "strfromf",
   "strfroml",
+  "strftime",
   "swprintf",
   "swscanf",
   "time_t",
@@ -194,10 +196,55 @@ const libraryNames = (): string[] => [
   "vswscanf",
   "vwprintf",
   "vwscanf",
+  "wcpcpy",
+  "wcpncpy",
   "wcrtomb",
+  "wcscasecmp",
+  "wcscasecmp_l",
+  "wcscat",
+  "wcschr",
+  "wcscmp",
+  "wcscoll",
+  "wcscoll_l",
+  "wcscpy",
+  "wcscspn",
+  "wcsdup",
+  "wcsftime",
+  "wcslcat",
+  "wcslcpy",
+  "wcslen",
+  "wcsncasecmp",
+  "wcsncasecmp_l",
+  "wcsncat",
+  "wcsncmp",
+  "wcsncpy",
+  "wcsnlen",
+  "wcsnrtombs",
+  "wcspbrk",
+  "wcsrchr",
+  "wcsrtombs",
+  "wcsspn",
+  "wcsstr",
+  "wcstod",
+  "wcstof",
+  "wcstok",
+  "wcstol",
+  "wcstold",
+  "wcstoll",
+  "wcstombs",
+  "wcstoul",
+  "wcstoull",
+  "wcswidth",
+  "wcsxfrm",
+  "wcsxfrm_l",
   "wctob",
   "wcwidth",
   "wint_t",
+  "wmemchr",
+  "wmemcmp",
+  "wmemcpy",
+  "wmemmove",
+  "wmemset",
   "wprintf",
   "wscanf",
 ]
@@ -347,14 +394,19 @@ const support = (): string[] => [
   "    }",
   "  }",
   "  void operator*() const { value(); }",
-  "  const E &error() const & {",
-  "    if (has_value()) {",
-  '      ::nish::panic("error() of a nish::result that holds a value");',
-  "    }",
-  "    return *error_;",
-  "  }",
+  "",
+  "  E &error() & { return *failed(this)->error_; }",
+  "  const E &error() const & { return *failed(this)->error_; }",
+  "  E &&error() && { return ::std::move(*failed(this)->error_); }",
   "",
   " private:",
+  "  template <class R>",
+  "  static R *failed(R *of) {",
+  "    if (of->has_value()) {",
+  '      ::nish::panic("error() of a nish::result that holds a value");',
+  "    }",
+  "    return of;",
+  "  }",
   "  ::std::optional<E> error_;",
   "};",
   "#endif",
@@ -867,7 +919,9 @@ const cppElementOf = (table: TypeTable, bare: i32, c: string): string => {
   if (view === null) {
     return ""
   }
-  return c.startsWith("const ") || table.isReadonlyArray(bare) ? `const ${view.cElem}` : view.cElem
+  // A parameter may be called `uint8_t`, and hides the type inside the wrapper.
+  const elem = qualified(view.cElem)
+  return c.startsWith("const ") || table.isReadonlyArray(bare) ? `const ${elem}` : elem
 }
 
 /** A C type spelled from the global namespace, where the C header declared it. */
@@ -918,7 +972,13 @@ const isCppIdentifier = (name: string): boolean => {
 
 /** `lib` for `build/lib.hpp`, moved off a word C++ or its library has. */
 const namespaceName = (outFile: string): string => {
-  const stem = stripHeaderSuffix(basename(outFile))
+  const file = basename(outFile)
+  let stem = stripHeaderSuffix(file)
+  if (endsWithFold(file, ".hh")) {
+    stem = file.substring(0, file.length - 3)
+  } else if (endsWithFold(file, ".hxx")) {
+    stem = file.substring(0, file.length - 4)
+  }
   const out = new StringBuilder()
   // C++ reserves a global name that starts with `_`.
   if (stem.length === 0 || !isCppLetter(stem.charCodeAt(0))) {
@@ -941,12 +1001,7 @@ const namespaceName = (outFile: string): string => {
 }
 
 /** Whether every platform's C++ library has `name` where the C header would declare it. */
-const isLibraryName = (name: string): boolean =>
-  isIncludedName(name) ||
-  libraryNames().indexOf(name) >= 0 ||
-  name.startsWith("wcs") ||
-  name.startsWith("wcp") ||
-  name.startsWith("wmem")
+const isLibraryName = (name: string): boolean => isIncludedName(name) || libraryNames().indexOf(name) >= 0
 
 /** One name the C header puts in the global namespace, and where it was declared. */
 class GlobalName {

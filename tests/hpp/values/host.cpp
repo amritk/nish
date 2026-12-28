@@ -23,6 +23,8 @@ static void show(const char *what, std::string_view text) {
 }
 
 // A buffer the library may write to is no span of const, nullable or not.
+static_assert(std::is_same_v<decltype(std::declval<nish::result<void, int> &>().error()), int &>);
+static_assert(std::is_same_v<decltype(std::declval<nish::result<void, int>>().error()), int &&>);
 static_assert(std::is_same_v<decltype(&lib::twiceIfAny), void (*)(std::optional<nish::span<double>>)>);
 
 int main() {

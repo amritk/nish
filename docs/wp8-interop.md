@@ -102,8 +102,11 @@ the C prototype, so the library's binary is the same with or without it.
   refuses what no spelling saves: a C global with the namespace's name or with
   one of the C library's that `src/interop/hpp.ts` lists, and a handle class
   named like a wrapper's member. A method that clashes with a member gets a `_`. The list
-  leaves out what only a platform's headers add (`random`, `CLOCK_REALTIME`):
-  that is a compile error on that platform.
+  is not complete. It leaves out what POSIX or one platform adds (`getline`,
+  `random`) and what ISO C declares in a header the generated one does not
+  include (`setjmp`, `SIGINT`). Such an export is accepted, and is a C++ compile
+  error wherever that header is in the same file with another declaration of
+  the name.
 
 `tests/hpp/` holds the libraries and their hosts. `node tests/run.js hpp`
 builds each host with clang++ under both standards and with g++, without

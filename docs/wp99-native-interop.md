@@ -38,9 +38,9 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header left out enums, handle classes and `declare class` structs until S15.
-- **C++ and Rust have no route of their own.** Each reaches Nish only through
-  the C header, by hand. There is no `--emit-rust` and no cargo helper.
-  `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
+- **Rust has no route of its own.** It reaches Nish only through the C header,
+  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+  until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
   `.cc` sources of `nish.link` came with S19; its include paths, defines,
   search paths, static archives, frameworks and `pkg-config` with S11.
 

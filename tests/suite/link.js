@@ -9141,6 +9141,7 @@ export const hppSections = async () => {
     HAS_GXX &&
     spawnSync(gxx, ["-std=c++23", "-x", "c++", "-fsyntax-only", "-"], {
       input: "#include <expected>\n#ifndef __cpp_lib_expected\n#error none\n#endif\n",
+      ...limit,
     }).status === 0
   const compilers = [
     ["clang++", "-std=c++17"],
@@ -9148,11 +9149,15 @@ export const hppSections = async () => {
   ]
   if (HAS_GXX) {
     compilers.push([gxx, "-std=c++17", "-fno-exceptions"])
+  } else {
+    skip("hpp: the hosts built with -fno-exceptions, which are g++'s")
   }
   if (hasExpected) {
     compilers.push([gxx, "-std=c++23"])
   } else {
-    skip("hpp: `std::expected` itself, which needs a g++ whose C++23 library has it")
+    skip(
+      "hpp: `std::expected` itself, and one program of a C++17 and a C++23 unit, which need a g++ whose C++23 library has it"
+    )
   }
 
   const names = fs.readdirSync(hppDir)
@@ -9171,14 +9176,14 @@ export const hppSections = async () => {
       built[name] = { out, archive }
       const expected = fs.readFileSync(path.join(dir, "expected.out"), "utf8")
       await Promise.all(
-        compilers.map(async ([compiler, ...flags], i) => {
+        compilers.map(async ([cxx, ...flags], i) => {
           const exe = path.join(out, `host${i}`)
           const line = [...flags, ...warnings, "-I", out, "-I", path.join(root, "runtime")]
           line.push(path.join(dir, "host.cpp"), archive, "-lm", "-pthread", "-o", exe)
-          const linked = await spawnAsync(compiler, line, limit)
+          const linked = await spawnAsync(cxx, line, limit)
           const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
           check(
-            `hpp ${name}: a ${compiler} ${flags.join(" ")} host prints what it should`,
+            `hpp ${name}: a ${cxx} ${flags.join(" ")} host prints what it should`,
             ran.status === 0 && ran.stdout === expected,
             shown(ran)
           )
@@ -9234,7 +9239,8 @@ export const hppSections = async () => {
         object("fresh", "-std=c++23", "-DUNIT_MAIN"),
       ])
       const exe = path.join(out, "mixed")
-      const linked = await spawnAsync(gxx, [old, fresh, archive, "-lm", "-pthread", "-o", exe], limit)
+      const line = [old, fresh, archive, "-lm", "-pthread", "-o", exe]
+      const linked = await spawnAsync(gxx, line, limit)
       const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
       check(
         "hpp values: a C++17 and a C++23 unit of one program each keep their own result type",
@@ -9270,6 +9276,27 @@ export const hppSections = async () => {
       fs.writeFileSync(user, `#include "${stem}.hpp"\nint use() { return ${space}::${fn}(); }\n`)
       const read = wrote.status === 0 ? await syntax(user, named) : wrote
       check(`hpp: ${stem}.hpp declares namespace ${space}`, read.status === 0, shown(read))
+    })
+  )
+  // The other two endings a C++ header has are no part of the name either.
+  await Promise.all(
+    [".hh", ".hxx"].map(async (ending) => {
+      const file = path.join(named, `ended${ending}`)
+      const line = [
+        one,
+        "-o",
+        `${named}/`,
+        "--emit-header",
+        path.join(named, "c-ended.h"),
+        "--emit-hpp",
+        file,
+      ]
+      const wrote = await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, ...limit })
+      check(
+        `hpp: ended${ending} declares namespace ended`,
+        wrote.status === 0 && fs.readFileSync(file, "utf8").includes("\nnamespace ended {\n"),
+        shown(wrote)
+      )
     })
   )
   const both = path.join(named, "both.cpp")
@@ -9324,6 +9351,7 @@ export const firstOf = (p: P): i32 => first(p);
 export const div = (a: i32): i32 => a;
 export const toupper = (c: i32): i32 => c;
 export const isinf = (x: i32): i32 => x;
+export const wcscat = (x: i32): i32 => x;
 export enum SEEK {
   SET = 1,
 }
@@ -9334,7 +9362,7 @@ export const seek = (s: SEEK): SEEK => s;
   check(
     "hpp: a function or an enum member C spells like the C library's is refused",
     refused.status === 1 &&
-      ["rand", "div", "toupper", "isinf", "SEEK_SET"].every((name) =>
+      ["rand", "div", "toupper", "isinf", "wcscat", "SEEK_SET"].every((name) =>
         refused.stderr.includes(`is \`${name}\` in C,`)
       ),
     shown(refused)
@@ -9366,9 +9394,13 @@ export const seek = (s: SEEK): SEEK => s;
       "--emit-hpp and --emit-header name one file",
     ],
     ["with no file", ["--emit-hpp"], "--emit-hpp needs a file"],
-    ["with --emit-ts", ["--emit-ts", `${named}/`, "--emit-hpp", hpp], "--emit-hpp"],
+    [
+      "with --emit-ts",
+      ["--emit-ts", `${named}/`, "--emit-hpp", hpp],
+      "`--emit-hpp` cannot be used with --emit-ts,",
+    ],
   ]) {
-    const r = await spawnAsync(NISH, [one, ...args], { cwd: root, ...limit })
+    const r = await spawnAsync(NISH, withAllowPanics(NISH, [one, ...args]), { cwd: root, ...limit })
     check(
       `hpp: --emit-hpp ${claim} is refused`,
       r.status === 2 && r.stderr.includes(message) && !fs.existsSync(h) && !fs.existsSync(hpp),

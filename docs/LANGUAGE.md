@@ -8749,9 +8749,11 @@ before code that may panic when those bytes matter.
   (`tests/link/reject_header_handle_typedef_name`).
 - **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
   destructor and can be moved and not copied (`tests/hpp/handles`). An export
-  named like a function of the C library that the compiler knows (`rand`) or
-  like the header's namespace is refused, and so is a handle class named like a
-  wrapper's member:
+  that puts a name in the C header which the compiler knows as the C library's
+  is refused, whether it is a function (`rand`), a type (`div_t`) or an
+  enum's member (`SEEK.SET`, which C spells `SEEK_SET`). So is one named
+  like the header's namespace, and so is a handle class named like a wrapper's
+  member:
   `` every handle's class has a member `release`, so the C++ header
   `--emit-hpp` writes would not compile: rename it `` (NL4023,
   `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
