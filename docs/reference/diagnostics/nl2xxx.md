@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 944 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 947 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -3144,7 +3144,7 @@ The message of an error contains:
 Labelled `break` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `break`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `break`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2218
 
@@ -3154,7 +3154,7 @@ The message of an error contains:
 Labelled `continue` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `continue`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `continue`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2219
 
@@ -17608,4 +17608,28 @@ The message of an error contains:
 
 ```log
 ` is a statement, not a value: …
+```
+
+## NL2954
+
+The message of an error contains:
+
+```log
+` would build a new array out of nested ones, and no array method of Nish does: push each element, `
+```
+
+## NL2955
+
+The message of an error contains:
+
+```log
+`includes` takes what to look for and no index to start from: …
+```
+
+## NL2956
+
+The message of an error contains:
+
+```log
+`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
 ```

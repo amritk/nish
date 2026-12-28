@@ -5,6 +5,9 @@
 // answered, then what each call it refuses did. A draw's answer is two
 // digits, whether gfxDrawMesh answered true and whether the frame was still
 // ready after it. The program prints and compares nothing.
+//
+// It does not link as it stands: meshes-stub.ts defines the three C symbols
+// nish-gfx.c does, so checks/meshes.js links a copy that no window is in.
 import {
   GFX_CULL_FRONT,
   GFX_MESH_ATTRIBUTES,
@@ -23,6 +26,9 @@ import {
   GFX_FORMAT_RGBA8,
   GFX_LOAD_CLEAR,
   GFX_PASS_BYTES_AT,
+  GFX_PASS_MESHES_AT,
+  GFX_PASS_MESH_INDEX_WORDS_AT,
+  GFX_PASS_MESH_VERTEX_WORDS_AT,
   GFX_PASS_STATE,
   GFX_TARGET_SCENE,
   gfxDraw,
@@ -35,14 +41,24 @@ import {
   gfxPassShaderBuilt,
   gfxShader,
 } from "nish/gfx/pass"
+import { sphereShape } from "nish/gfx/shapes"
+import {
+  meshStubAsked,
+  meshStubPlace,
+  meshStubRefuse,
+  meshStubReset,
+  meshStubWrites,
+} from "./meshes-stub"
 
 const WGSL: string = "// nish/gfx/mesh reads no WGSL: any text declares"
 // The caps, spelled here rather than imported, so a cap that moves fails a
 // check instead of moving the test with it.
 const INSTANCE_FLOATS: i32 = 65536
 const ATTRIBUTES: i32 = 16
-const MESHES: i32 = 256
-const MESH_INTS: i32 = 6
+const MESHES: i32 = 1024
+const MESH_INTS: i32 = 4
+const FLOATS: f64 = 33554432.0
+const INDEX_WORDS: f64 = 16777216.0
 
 /** A shader of one attribute, stepped once a vertex or once an instance. */
 const one = (instanced: boolean, stride: i32, format: i32, offset: i32, location: i32): i32 => {
@@ -146,23 +162,68 @@ const shaders = (): void => {
   console.log(`bytes left ${leaked("fs", 0)} ${leaked("", 0)} ${leaked("fs", 99)}`)
 }
 
-/** Declares and refuses meshes: the pool is full when it returns. */
+/** The meshes the module counts, whose number is the next one's id. */
+const declared = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_MESHES_AT])
+
+/** Declares and refuses meshes: mesh 0 is a triangle, and mesh 1 as many floats under one index. */
 const meshes = (): void => {
   const corners: Float32Array = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
   // An index is under the mesh's own floats; gfxDrawMesh holds it to the
   // shader's stride, which gfxMesh is not told.
   console.log(`index ${gfxMesh(corners, [0, 1, 2])} ${gfxMesh(corners, [0, 1, 6])} ${gfxMesh(corners, [0, -1, 2])}`)
+  gfxMesh(corners, [0])
   const none: Float32Array = []
   console.log(`empty ${gfxMesh(none, [0])} ${gfxMesh(corners, [])}`)
-  // The pool holds 49,152 floats and 32,768 indices, and mesh 0 took 6 and 4
-  // of them, one index padding: each `over` is one past what is left.
-  const over = new Float32Array(49147)
-  const rest = new Float32Array(49146)
-  const overIndices = new Int32Array(32765)
-  const restIndices = new Int32Array(32764)
-  console.log(`pool floats ${gfxMesh(over, [0])}`)
-  console.log(`pool indices ${gfxMesh(corners, overIndices)}`)
-  console.log(`pool ${gfxMesh(rest, restIndices)} ${gfxMesh(corners, [0])}`)
+  const wide = new Float32Array(65537)
+  console.log(`16 bits ${gfxMesh(wide, [65535])} ${gfxMesh(wide, [65536])}`)
+  // A sphere's last index is its last vertex: 65,532 here, then 65,789.
+  const fits = sphereShape(1.0, 256, 254)
+  const over = sphereShape(1.0, 256, 255)
+  console.log(`sphere ${gfxMesh(fits.vertices, fits.indices)} ${gfxMesh(over.vertices, over.indices)}`)
+  // Mesh 0 to 3 are all the host was asked for: a refused array never crosses.
+  console.log(`asked ${meshStubAsked()}`)
+  // The counters are set to what is left, where declaring it takes 192 MiB.
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = FLOATS - 6.0
+  console.log(`floats ${gfxMesh(corners, [0])} ${gfxMesh([0.0], [0])}`)
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = 0.0
+  // Three indices take two words, the second half empty.
+  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = INDEX_WORDS - 2.0
+  console.log(`indices ${gfxMesh(corners, [0, 1, 2])} ${gfxMesh(corners, [0])}`)
+  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = 0.0
+}
+
+/** A mesh of 150,000 floats and as many indices, each its own place's value: three windows of each. */
+const large = (): i32 => {
+  const vertices = new Float32Array(150000)
+  const indices = new Int32Array(150000)
+  for (let i: i32 = 0; i < vertices.length; i++) {
+    vertices[i] = toF32(meshStubPlace(i))
+  }
+  for (let i: i32 = 0; i < indices.length; i++) {
+    indices[i] = meshStubPlace(i)
+  }
+  return gfxMesh(vertices, indices)
+}
+
+/** Sends a large mesh to a host that refuses `refused`: the answer, the meshes it added and a draw of the last. */
+const refusedBy = (refused: i32, shader: i32): string => {
+  const before = declared()
+  meshStubRefuse(refused)
+  const answer = large()
+  const added = toI32(toF64(declared()) - toF64(before))
+  meshStubRefuse(0)
+  return `${answer} ${added} ${drawn(shader, before, 0, 1)}`
+}
+
+/** Sends large meshes to a host that takes them, then to one that refuses. */
+const host = (shader: i32): void => {
+  meshStubRefuse(0)
+  const sent = large() >= 0
+  console.log(`windows ${flag(sent)} ${meshStubWrites(false)} ${meshStubWrites(true)}`)
+  console.log(`vertices refused ${refusedBy(2, shader)}`)
+  console.log(`indices refused ${refusedBy(3, shader)}`)
+  console.log(`no device ${refusedBy(1, shader)}`)
+  console.log(`another id ${refusedBy(4, shader)}`)
 }
 
 /** Opens a new frame with a pass into the scene. */
@@ -185,16 +246,6 @@ const plain = (shader: i32): string => {
   return `${answered}${flag(gfxPassesReady())}`
 }
 
-/** Marks a mesh uploaded or not, as the runner does. */
-const uploaded = (mesh: i32, to: i32): void => {
-  if (mesh >= 0 && mesh < MESHES) {
-    const at = mesh * MESH_INTS + 5
-    if (at < GFX_MESH_TABLE.length) {
-      GFX_MESH_TABLE[at] = to
-    }
-  }
-}
-
 /** Draws and refuses meshes. */
 const draws = (): void => {
   const layout = two(0, 1)
@@ -206,34 +257,37 @@ const draws = (): void => {
   gfxPassShaderBuilt(dead, false, [])
   gfxPassShaderBuilt(flat, true, [])
   gfxPassShaderBuilt(wide, true, [])
-  const before = drawn(layout, 0, 0, 1)
-  uploaded(0, 1)
-  console.log(`not uploaded ${drawn(layout, 0, 0, 1)} ${before}`)
-  // Mesh 2 is not declared: its row says uploaded, so only its id refuses it.
-  uploaded(2, 1)
+  // This mesh is not declared: its row is mesh 0's, so only its id refuses it.
+  const next = declared()
+  if (next >= 0 && next < MESHES) {
+    for (let i: i32 = 0; i < MESH_INTS; i++) {
+      GFX_MESH_TABLE[next * MESH_INTS + i] = GFX_MESH_TABLE[i]
+    }
+  }
   // The layout's instance is 4 floats, so 16,384 fit.
   const fit = INSTANCE_FLOATS / 4
   console.log(`instances ${drawn(layout, 0, 0, fit)} ${drawn(layout, 0, 0, fit + 1)} ${drawn(layout, 0, 1, fit)}`)
   console.log(`last instance ${drawn(layout, 0, fit - 1, 1)} ${drawn(layout, 0, fit, 1)}`)
   console.log(`range ${drawn(layout, 0, 0, 1)} ${drawn(layout, 0, 0, 0)} ${drawn(layout, 0, -1, 1)} ${drawn(layout, 0, 2147483647, 2147483647)}`)
-  console.log(`mesh ${drawn(layout, 0, 0, 1)} ${drawn(layout, 2, 0, 1)} ${drawn(layout, -1, 0, 1)} ${drawn(layout, MESHES, 0, 1)}`)
+  console.log(`mesh ${drawn(layout, 0, 0, 1)} ${drawn(layout, next, 0, 1)} ${drawn(layout, -1, 0, 1)} ${drawn(layout, MESHES, 0, 1)}`)
   console.log(`dead shader ${drawn(layout, 0, 0, 1)} ${drawn(dead, 0, 0, 1)}`)
   console.log(`shader ${drawn(layout, 0, 0, 1)} ${drawn(-1, 0, 0, 1)} ${drawn(32, 0, 0, 1)} ${drawn(31, 0, 0, 1)}`)
   console.log(`no layout ${drawn(layout, 0, 0, 1)} ${drawn(flat, 0, 0, 1)} ${plain(flat)} ${plain(layout)}`)
-  uploaded(1, 1)
   console.log(`vertices ${drawn(wide, 1, 0, 1)} ${drawn(wide, 0, 0, 1)}`)
+  host(layout)
 }
 
 /** Declares meshes to the cap, then one past it, in a game with nothing else declared. */
 const cap = (): void => {
   gfxPassReset()
-  let declared = 0
+  meshStubReset()
+  let kept = 0
   for (let i = 0; i < MESHES; i++) {
     if (gfxMesh([0.0], [0]) === i) {
-      declared++
+      kept++
     }
   }
-  console.log(`meshes ${declared} ${gfxMesh([0.0], [0])}`)
+  console.log(`meshes ${kept} ${gfxMesh([0.0], [0])}`)
 }
 
 /** Fills the frame block's ends and refuses past them. */

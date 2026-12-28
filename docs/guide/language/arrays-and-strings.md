@@ -33,6 +33,7 @@ export const main = (): i32 => {
     console.log(`${primes.length} ${last}`);                  // 4 11
   }
   console.log(`${primes.indexOf(5)} ${primes.indexOf(1)}`);   // 2 0
+  console.log(`${primes.includes(5)} ${primes.includes(4)}`); // true false
 
   const names: string[] = [];           // [] needs the annotation
   names.push("ada");
@@ -42,12 +43,20 @@ export const main = (): i32 => {
 };
 ```
 
-Those — `length` (read-only), `push`, `pop`, `indexOf` and `join` (on a
-`string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
+Those — `length` (read-only), `push`, `pop`, `indexOf`, `includes` and `join`
+(on a `string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
 `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex`, `reduce` and
 `slice` (below), are every array method there is. There is no spread. Write the
 loop, or a function that takes
 [a function argument](functions.md#passing-a-function-to-a-function).
+
+`indexOf` and `includes` compare as `===` does, and `includes` also finds a
+`NaN`, as in JavaScript. `includes` takes no index to start from (NL2955). An
+array of an `interface` that no class implements holds copies of its records, so
+after `ps.push(p)` neither one finds `p`. An array of a `class`, or of an
+interface a class implements, holds the object itself, so both do. A generic
+interface is judged per instantiation: a class that implements `Box<i32>` leaves
+a `Box<string>[]` holding copies.
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
 `primes[0] = 1` above are fine on a `const`, and `primes = []` would not be.
@@ -175,6 +184,17 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   `xs`, sorts all of the same array again on every pass. Sort it once after
   the loop, or keep it in order as it grows by inserting each element where a
   binary search puts it.
+- **`xs.includes(x)` inside a loop** (NL9033), when `xs` is a local or a
+  parameter declared outside the loop and the loop only reads its elements by
+  index or pushes to it, searches it from the start on every pass. Build a `Set` of the
+  elements once before the loop and ask `has`; where the loop pushes, `add` to
+  the set as well.
+
+NL9033 looks only at the name `xs`: if the loop also changes the array through
+another name or a function, keep the search. Not every such search is reported:
+one of a module's `const`, of a field such as `this.items`, or of an array the
+innermost loop also walks with `for...of` or passes to a function is not, though
+it costs the same.
 
 ### `reduce`
 
@@ -210,6 +230,10 @@ check is at the `+` in your callback, as it is in a loop.
 
 There is no `reduceRight`, `findLast` or `findLastIndex` (NL2946). Write the
 loop that counts down.
+
+There is no `concat` (NL2956), `flat` or `flatMap` (NL2954) either, because each
+builds a new array. Push the elements instead, onto a copy to keep `xs` as it is:
+`const out = xs.slice(); for (const y of ys) { out.push(y); }`.
 
 ### `find`
 
@@ -497,7 +521,7 @@ export const main = (): i32 => {
   declared above the table, or arithmetic over them, and it must fit the element
   type; `256` in a `readonly u8[]` is refused. A table has at least one element.
 - **It is spelled `readonly`.** Reading it — indexing, `length`, `slice`,
-  `indexOf`, `map`, a `for...of` — works as on any array; writing an element,
+  `indexOf`, `includes`, `map`, a `for...of` — works as on any array; writing an element,
   `push`, `sort`, or handing it where a writable `u8[]` is expected is
   refused:
 
@@ -601,6 +625,7 @@ content, and these are its methods, all of them:
 | `s.substring(start, end?)` | the bytes from `start` up to `end`, clamped into range as in JavaScript |
 | `s.slice(start, end?)` | the same, but checked instead of clamped: refused by default, and under `--allow-panics` an out-of-range or reversed pair stops the program |
 | `s.indexOf(sub, from?)` | the first byte offset of `sub` at or after `from` (default `0`), or `-1` |
+| `s.includes(sub)` | whether `sub` is in it, a `boolean`; to search from an offset write `s.indexOf(sub, from) >= 0` |
 | `s.startsWith(sub)`, `s.endsWith(sub)` | a `boolean` |
 | `String.fromCharCode(c)` | the one-byte string of `c` |
 | `String.fromBytes(bytes, start, end)` | the bytes of a `u8[]` from `start` up to `end` as one string, checked as `slice` is |
@@ -619,6 +644,7 @@ console.log(`${word.length}`);              // 5
 console.log(word.substring(0, 3));          // caf
 console.log(`${word.indexOf("fé")}`);       // 2
 console.log(`${word.startsWith("ca")}`);    // true
+console.log(`${word.includes("é")}`);       // true
 if (word.length > 3) {
   console.log(`${word.charCodeAt(3)}`);     // 195, the first of é's two bytes
 }

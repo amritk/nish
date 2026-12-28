@@ -8,9 +8,11 @@
 // `for-of-string` (a `for...of` over a `string`, a code point per pass),
 // `optional-params` (`x?: T` and a default that is not a constant, evaluated
 // on each call that leaves it out) and `overloads` (bodiless signatures before
-// one implementation, `src/features/compat/overloads.ts`). C-lib builds `date` (the `Date`
-// object, UTC only, from `std/date.ts`: `src/features/compat/date.ts`). A feature a
-// build does not allow leaves the dialect accepting what strict accepts.
+// one implementation, `src/features/compat/overloads.ts`). C-lib builds `date`
+// (the `Date` object, UTC only, from `std/date.ts`:
+// `src/features/compat/date.ts`). WP110 S3 adds `labels` (a label, and the
+// `break` or `continue` that names one), which strict had until then. A feature
+// a build does not allow leaves the dialect accepting what strict accepts.
 
 import { NUMBER_MODE_F64 } from "../../checker/context"
 import { Options } from "../../driver/options"
@@ -25,6 +27,7 @@ export const compatFeatureNames = (): string[] => {
     "optional-params",
     "overloads",
     "date",
+    "labels",
   ]
   return names
 }

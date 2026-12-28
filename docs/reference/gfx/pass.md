@@ -2553,7 +2553,7 @@ Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one by
 `GFX_PASS_MESHES_AT: i32`
 
 `GFX_PASS_STATE`'s slots for `nish/gfx/mesh`: the meshes declared, the
-words of the pool their vertices and their indices take, and the floats
+words their vertices and their indices take, and the floats
 of the instance buffer the frame's draws read. They are here rather than
 beside the mesh tables so that the reset before a game's `setup` and the
 start of a frame clear them, whether or not the game links that module.

@@ -7551,7 +7551,7 @@ function FactCollector.isArrayValued(this: FactCollector, expr: Node): boolean -
 function FactCollector.collectMethodFacts(this: FactCollector, call: Node, method: string): void -> @FactCollector.collectMethodFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: FactCollector.elementTypeOf FactCollector.noteArrayWrite FactCollector.notePointerStore FactCollector.noteSite StringSet.add TypeTable.isArray TypeTable.refOf methodReceiver nish_panic_index nish_str_eq
+  calls: FactCollector.elementTypeOf FactCollector.noteArrayWrite FactCollector.notePointerStore FactCollector.noteSite StringSet.add TypeTable.isArray TypeTable.refOf TypeTable.stripNull methodReceiver nish_panic_index nish_str_eq
   pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.noteArrayWrite#0 FactCollector.noteSite#0 FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.noteSite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 methodReceiver#0 FactCollector.notePointerStore#1 FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 FactCollector.noteSite#1 FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 methodReceiver#0 FactCollector.notePointerStore#1 methodReceiver#0 FactCollector.elementTypeOf#1 FactCollector.noteSite#1 methodReceiver#0
   stackSites=0 stackLocals=0
@@ -7579,7 +7579,8 @@ function FactCollector.collectMethodFacts(this: FactCollector, call: Node, metho
   callee +43:22 methodReceiver -> @methodReceiver
   local +47:11 type: i32 (const)
   callee +48:22 TypeTable.isArray -> @TypeTable.isArray
-  callee +48:50 TypeTable.refOf -> @TypeTable.refOf
+  callee +48:50 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +48:71 TypeTable.refOf -> @TypeTable.refOf
   callee +49:7 StringSet.add -> @StringSet.add
 function FactCollector.collectDivisionFacts(this: FactCollector, node: Node): void -> @FactCollector.collectDivisionFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

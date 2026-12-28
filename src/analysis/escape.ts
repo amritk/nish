@@ -1522,8 +1522,9 @@ class EscapeAnalysis {
    * In a listing (`this.listing`), `expr` is an array whose elements may be
    * new, and the use in front of it could hand one on where the walk does not
    * follow: an argument (the callee may keep or return an element it reads),
-   * `pop`, or anything else but `.length`, `join`, `indexOf` and `push`. An
-   * element read, a `for...of`, a local and a `return` are followed already.
+   * `pop`, or anything else but `.length`, `join`, `indexOf`, `includes` and
+   * `push`. An element read, a `for...of`, a local and a `return` are followed
+   * already.
    */
   handsOutElements(expr: Node): boolean {
     const program = this.unit.program
@@ -1543,7 +1544,7 @@ class EscapeAnalysis {
     const above = this.unit.parents.parentOf(access)
     if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
       const method = arrayMethodName(program, this.table, above)
-      return method !== "join" && method !== "indexOf" && method !== "push"
+      return method !== "join" && method !== "indexOf" && method !== "includes" && method !== "push"
     }
     return access.text !== "length"
   }

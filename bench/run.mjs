@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 117 programs, and the
+//     --instructions    count the instructions each of the 118 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1187,6 +1187,10 @@ const STD_COUNTED = [
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
+  {
+    name: "std-property",
+    what: "checkProperty over 20,000 cases that hold, each drawing ints, a bool and bytes",
+  },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1231,6 +1235,10 @@ const STD_COUNTED = [
   {
     name: "std-json-schema",
     what: "SchemaCompiler.compile of a 2020-12 schema and Schema.validate of 64 orders, a quarter of them invalid",
+  },
+  {
+    name: "std-json-schema-file",
+    what: "SchemaFileLoader.compileFile of a schema split over five files, three YAML and two JSON, under a root",
   },
   {
     name: "std-release",

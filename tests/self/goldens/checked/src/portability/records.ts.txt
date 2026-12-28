@@ -4429,14 +4429,14 @@ function Side.constructor(this: Side, local: Local | null, root: string, elem: s
   stackSites=0 stackLocals=0
 function Side.names(this: Side, index: RecordIndex, node: Node): boolean -> @Side.names [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: inlineArrayElement namesLocal nish_arena_mark nish_arena_release nish_str_eq referenceRoot
+  calls: inlineArrayElement nish_arena_mark nish_arena_release nish_str_eq referenceRoot src_portability_records$.namesLocal
   pointer this: size=40 writesThrough=false captured=false
-  pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=namesLocal#1 inlineArrayElement#2 referenceRoot#0
+  pointer index: size=80 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=src_portability_records$.namesLocal#1 inlineArrayElement#2 referenceRoot#0
   stackSites=0 stackLocals=0
   local +0:11 walk: PortabilityWalk (const)
   local +1:11 local: Local | null (const)
-  callee +3:14 namesLocal -> @namesLocal
+  callee +3:14 namesLocal -> @src_portability_records$.namesLocal
   callee +8:9 inlineArrayElement -> @inlineArrayElement
   callee +11:45 referenceRoot -> @referenceRoot
 function Side.same(this: Side, other: Side): boolean -> @Side.same [method]
@@ -4447,7 +4447,7 @@ function Side.same(this: Side, other: Side): boolean -> @Side.same [method]
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
   local +1:11 theirs: Local | null (const)
-function namesLocal(index: RecordIndex, node: Node, local: Local): boolean -> @namesLocal
+function namesLocal(index: RecordIndex, node: Node, local: Local): boolean -> @src_portability_records$.namesLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: RecordIndex.bindingOf
   pointer index: size=80 writesThrough=false captured=false passedTo=RecordIndex.bindingOf#0
@@ -4853,19 +4853,19 @@ function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node,
 function writesRecordLocal(index: RecordIndex, write: Node, local: Local): boolean -> @writesRecordLocal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RecordIndex.argumentEffectOf
-  calls: RecordIndex.argumentEffectOf callArguments namesLocal unwrapParens writtenRecord
-  pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0 namesLocal#0 RecordIndex.argumentEffectOf#0
-  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 namesLocal#1 callArguments#0 RecordIndex.argumentEffectOf#1
-  pointer local: size=64 writesThrough=false captured=false passedTo=namesLocal#2 namesLocal#2
+  calls: RecordIndex.argumentEffectOf callArguments src_portability_records$.namesLocal unwrapParens writtenRecord
+  pointer index: size=80 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#0 src_portability_records$.namesLocal#0 RecordIndex.argumentEffectOf#0
+  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 src_portability_records$.namesLocal#1 callArguments#0 RecordIndex.argumentEffectOf#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#2 src_portability_records$.namesLocal#2
   stackSites=0 stackLocals=0
-  callee +0:12 namesLocal -> @namesLocal
+  callee +0:12 namesLocal -> @src_portability_records$.namesLocal
   callee +0:30 writtenRecord -> @writtenRecord
   local +2:9 args: Node[] (const)
   callee +2:16 callArguments -> @callArguments
   local +3:7 j: i32 (let)
   local +5:11 arg: Node (const)
   callee +5:17 unwrapParens -> @unwrapParens
-  callee +6:9 namesLocal -> @namesLocal
+  callee +6:9 namesLocal -> @src_portability_records$.namesLocal
   callee +6:43 RecordIndex.argumentEffectOf -> @RecordIndex.argumentEffectOf
 function writesThrough(index: RecordIndex, write: Node, side: Side): boolean -> @writesThrough
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

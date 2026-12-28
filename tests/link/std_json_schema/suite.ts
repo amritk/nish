@@ -8,7 +8,7 @@ import { JsonLimits } from "nish/json-tokenizer";
 import { JSON_VALUE_STRING, JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { splitLines } from "nish/text";
-import { JsuOptions, jsuCompiler } from "./ask";
+import { JsuDocuments, JsuOptions, jsuCompiler } from "./ask";
 import { JsuPack, jsuPacks } from "./waiting";
 import { JftCase, jftLoadCases } from "../std_json_format/cases";
 import { jftIsListed, jftListedCount, jftVerdict } from "../std_json_format/disagree";
@@ -53,7 +53,7 @@ const jsuFormatIsListed = (listed: JftCase[], file: string, doc: JsonDocument, d
 };
 
 /** Run one group, a line's JSON, into `tally`. */
-const jsuGroup = (tally: JsuTally, text: string, pack: JsuPack, listed: JftCase[]): void => {
+const jsuGroup = (tally: JsuTally, text: string, pack: JsuPack, listed: JftCase[], documents: JsuDocuments): void => {
   const doc = new JsonDocument(new JsonLimits());
   const group: i32 = doc.parseText(text);
   const tests: i32 = doc.get(group, "tests");
@@ -62,14 +62,10 @@ const jsuGroup = (tally: JsuTally, text: string, pack: JsuPack, listed: JftCase[
   const options = new JsuOptions(pack.dialect);
   // The files under optional/format, and optional/format-assertion, are the ones that assert formats.
   options.setAssertFormats(tally.file.startsWith("optional/format"));
+  options.documents = documents;
   const compiled = options.compile(doc, doc.get(group, "schema"));
   if (compiled.isErr()) {
-    if (pack.needsDocument.indexOf(name) >= 0 && compiled.error.endsWith("leads nowhere in this document")) {
-      tally.waiting += count;
-      tally.groups += 1;
-    } else {
-      tally.wrong.push(`${name}: ${compiled.error}`);
-    }
+    tally.wrong.push(`${name}: ${compiled.error}`);
     return;
   }
   const wrong: string[] = [];
@@ -93,10 +89,6 @@ const jsuGroup = (tally: JsuTally, text: string, pack: JsuPack, listed: JftCase[
     } else if (got.state !== (valid ? SCHEMA_VALID : SCHEMA_INVALID)) {
       wrong.push(`${label}: ${got.state}`);
     }
-  }
-  if (pack.needsDocument.indexOf(name) >= 0) {
-    tally.wrong.push(`${name}: agrees now, so take it off the list`);
-    return;
   }
   if (answered && pack.needsVocabulary.indexOf(`${name}: ${wrong.length}`) >= 0) {
     tally.waiting += count;
@@ -132,8 +124,27 @@ const jsuReport = (t: Suite, pack: JsuPack, tally: JsuTally, total: JsuTally): v
   }
 };
 
+/** The documents the groups refer to: the suite's `remotes/` and the drafts' meta-schemas. */
+const jsuDocuments = (t: Suite): JsuDocuments => {
+  const documents = new JsuDocuments();
+  for (const path of ["tests/json-schema-suite/remotes.txt", "tests/json-schema-suite/metaschemas.txt"]) {
+    const read = readFileSync(path);
+    if (read.isErr()) {
+      t.fail("the documents", `${path} is missing`);
+      continue;
+    }
+    for (const line of splitLines(read.value)) {
+      const space: i32 = toI32(line.indexOf(" "));
+      if (!line.startsWith("#") && space > 0) {
+        documents.add(line.slice(0, space), line.slice(space + 1));
+      }
+    }
+  }
+  return documents;
+};
+
 /** Every file of `pack`, in the pack's order, and its totals. */
-const jsuPack = (t: Suite, pack: JsuPack, listed: JftCase[]): void => {
+const jsuPack = (t: Suite, pack: JsuPack, listed: JftCase[], documents: JsuDocuments): void => {
   const textRead = readFileSync(pack.path);
   const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
@@ -154,11 +165,11 @@ const jsuPack = (t: Suite, pack: JsuPack, listed: JftCase[]): void => {
       }
       tally = new JsuTally(file);
     }
-    jsuGroup(tally, line.slice(space + 1), pack, listed);
+    jsuGroup(tally, line.slice(space + 1), pack, listed, documents);
   }
   jsuReport(t, pack, tally, total);
   t.eqI32(`${pack.name}: the tests that agree`, total.ran, pack.ran);
-  t.eqI32(`${pack.name}: every listed group is in the pack`, total.groups, toI32(pack.needsDocument.length + pack.needsVocabulary.length));
+  t.eqI32(`${pack.name}: every listed group is in the pack`, total.groups, toI32(pack.needsVocabulary.length));
   t.eqI32(`${pack.name}: every listed test is in the pack`, total.apart, toI32(pack.apart.length));
   t.eqI32(`${pack.name}: the tests the format corpus lists`, total.formats, pack.formats);
 };
@@ -171,8 +182,9 @@ export const jsuSuite = (t: Suite): void => {
       listed.push(c);
     }
   }
+  const documents = jsuDocuments(t);
   for (const pack of jsuPacks()) {
-    jsuPack(t, pack, listed);
+    jsuPack(t, pack, listed, documents);
   }
 };
 

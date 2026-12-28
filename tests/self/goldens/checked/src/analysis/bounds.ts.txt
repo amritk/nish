@@ -5805,63 +5805,67 @@ function factsFrom(whenTrue: Fact[], whenFalse: Fact[]): ConditionFacts -> @fact
 function conditionFacts(walk: BoundsWalk, state: State, cond: Node): ConditionFacts -> @conditionFacts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via conditionFacts
-  calls: ConditionFacts.constructor concatFacts conditionFacts disequalityFacts equalityFacts exitFactsAt exitOfCall factsFrom nish_alloc_struct nish_panic_index nish_str_eq nulFreeFacts orderFacts survivingFacts unwrapBoundsParens
+  calls: ConditionFacts.constructor Fact.constructor concatFacts conditionFacts disequalityFacts equalityFacts exitFactsAt exitOfCall factsFrom nish_alloc_struct nish_panic_index nish_str_eq nulFreeFacts nulSearchOf orderFacts survivingFacts unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=conditionFacts#0 exitOfCall#0 exitFactsAt#0 exitFactsAt#0 conditionFacts#0 conditionFacts#0 survivingFacts#0 conditionFacts#0 conditionFacts#0 survivingFacts#0 equalityFacts#0 disequalityFacts#0 disequalityFacts#0 equalityFacts#0 orderFacts#0 nulFreeFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 nulFreeFacts#0
   pointer state: size=208 writesThrough=false captured=false passedTo=conditionFacts#1 conditionFacts#1 conditionFacts#1 conditionFacts#1 conditionFacts#1 disequalityFacts#1 disequalityFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1
-  pointer cond: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 exitOfCall#1 exitFactsAt#1 exitFactsAt#1
+  pointer cond: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 nulSearchOf#1 exitOfCall#1 exitFactsAt#1 exitFactsAt#1
   stackSites=0 stackLocals=0
   local +0:9 expr: Node (const)
   callee +0:16 unwrapBoundsParens -> @unwrapBoundsParens
   local +2:11 inner: ConditionFacts (const)
   callee +2:19 conditionFacts -> @conditionFacts
   callee +3:12 factsFrom -> @factsFrom
-  local +8:11 exit: ExitFacts | null (const)
-  callee +8:18 exitOfCall -> @exitOfCall
-  callee +10:14 new ConditionFacts -> @ConditionFacts.constructor
-  callee +12:12 factsFrom -> @factsFrom
-  callee +12:22 exitFactsAt -> @exitFactsAt
-  callee +12:62 exitFactsAt -> @exitFactsAt
-  callee +15:12 new ConditionFacts -> @ConditionFacts.constructor
-  local +17:9 op: string (const)
-  local +18:9 left: Node (const)
-  local +19:9 right: Node (const)
-  local +21:11 l: ConditionFacts (const)
-  callee +21:15 conditionFacts -> @conditionFacts
-  local +22:11 r: ConditionFacts (const)
-  callee +22:15 conditionFacts -> @conditionFacts
-  callee +23:12 factsFrom -> @factsFrom
-  callee +23:22 concatFacts -> @concatFacts
-  callee +23:34 survivingFacts -> @survivingFacts
-  local +26:11 l: ConditionFacts (const)
+  local +6:11 searched: Local | null (const)
+  callee +6:22 nulSearchOf -> @nulSearchOf
+  callee +8:14 factsFrom -> @factsFrom
+  callee +8:29 new Fact -> @Fact.constructor
+  local +12:11 exit: ExitFacts | null (const)
+  callee +12:18 exitOfCall -> @exitOfCall
+  callee +14:14 new ConditionFacts -> @ConditionFacts.constructor
+  callee +16:12 factsFrom -> @factsFrom
+  callee +16:22 exitFactsAt -> @exitFactsAt
+  callee +16:62 exitFactsAt -> @exitFactsAt
+  callee +19:12 new ConditionFacts -> @ConditionFacts.constructor
+  local +21:9 op: string (const)
+  local +22:9 left: Node (const)
+  local +23:9 right: Node (const)
+  local +25:11 l: ConditionFacts (const)
+  callee +25:15 conditionFacts -> @conditionFacts
+  local +26:11 r: ConditionFacts (const)
   callee +26:15 conditionFacts -> @conditionFacts
-  local +27:11 r: ConditionFacts (const)
-  callee +27:15 conditionFacts -> @conditionFacts
-  callee +28:12 factsFrom -> @factsFrom
-  callee +28:26 concatFacts -> @concatFacts
-  callee +28:38 survivingFacts -> @survivingFacts
-  callee +31:12 factsFrom -> @factsFrom
-  callee +31:22 equalityFacts -> @equalityFacts
-  callee +31:56 disequalityFacts -> @disequalityFacts
-  callee +34:12 factsFrom -> @factsFrom
-  callee +34:22 disequalityFacts -> @disequalityFacts
-  callee +34:66 equalityFacts -> @equalityFacts
-  callee +39:12 factsFrom -> @factsFrom
-  callee +40:7 concatFacts -> @concatFacts
-  callee +40:19 orderFacts -> @orderFacts
-  callee +40:63 nulFreeFacts -> @nulFreeFacts
-  callee +41:7 orderFacts -> @orderFacts
-  callee +45:12 factsFrom -> @factsFrom
-  callee +45:22 orderFacts -> @orderFacts
-  callee +45:67 orderFacts -> @orderFacts
-  callee +48:12 factsFrom -> @factsFrom
-  callee +48:22 orderFacts -> @orderFacts
-  callee +48:66 orderFacts -> @orderFacts
-  callee +51:12 factsFrom -> @factsFrom
-  callee +52:7 orderFacts -> @orderFacts
-  callee +53:7 concatFacts -> @concatFacts
-  callee +53:19 orderFacts -> @orderFacts
-  callee +53:63 nulFreeFacts -> @nulFreeFacts
-  callee +56:10 new ConditionFacts -> @ConditionFacts.constructor
+  callee +27:12 factsFrom -> @factsFrom
+  callee +27:22 concatFacts -> @concatFacts
+  callee +27:34 survivingFacts -> @survivingFacts
+  local +30:11 l: ConditionFacts (const)
+  callee +30:15 conditionFacts -> @conditionFacts
+  local +31:11 r: ConditionFacts (const)
+  callee +31:15 conditionFacts -> @conditionFacts
+  callee +32:12 factsFrom -> @factsFrom
+  callee +32:26 concatFacts -> @concatFacts
+  callee +32:38 survivingFacts -> @survivingFacts
+  callee +35:12 factsFrom -> @factsFrom
+  callee +35:22 equalityFacts -> @equalityFacts
+  callee +35:56 disequalityFacts -> @disequalityFacts
+  callee +38:12 factsFrom -> @factsFrom
+  callee +38:22 disequalityFacts -> @disequalityFacts
+  callee +38:66 equalityFacts -> @equalityFacts
+  callee +43:12 factsFrom -> @factsFrom
+  callee +44:7 concatFacts -> @concatFacts
+  callee +44:19 orderFacts -> @orderFacts
+  callee +44:63 nulFreeFacts -> @nulFreeFacts
+  callee +45:7 orderFacts -> @orderFacts
+  callee +49:12 factsFrom -> @factsFrom
+  callee +49:22 orderFacts -> @orderFacts
+  callee +49:67 orderFacts -> @orderFacts
+  callee +52:12 factsFrom -> @factsFrom
+  callee +52:22 orderFacts -> @orderFacts
+  callee +52:66 orderFacts -> @orderFacts
+  callee +55:12 factsFrom -> @factsFrom
+  callee +56:7 orderFacts -> @orderFacts
+  callee +57:7 concatFacts -> @concatFacts
+  callee +57:19 orderFacts -> @orderFacts
+  callee +57:63 nulFreeFacts -> @nulFreeFacts
+  callee +60:10 new ConditionFacts -> @ConditionFacts.constructor
 function nulFreeFacts(walk: BoundsWalk, search: Node, bound: Node): Fact[] -> @nulFreeFacts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Fact.constructor literalValue nish_alloc_struct nulSearchOf
@@ -6402,7 +6406,7 @@ function isCharCodeAt(ctx: CheckContext, call: Node): boolean -> @isCharCodeAt
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
   callee +0:18 unwrapBoundsParens -> @unwrapBoundsParens
-function nulSearchOf(ctx: CheckContext, expr: Node): Local | null -> @nulSearchOf
+function nulSearchOf(ctx: CheckContext, expr: Node, method: string): Local | null -> @nulSearchOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: localOf nish_arena_mark nish_arena_release nish_panic_index nish_str_eq nish_str_new unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false

@@ -33,6 +33,7 @@ import {
   PG_NOTICE,
   PG_READY,
   PG_ROW,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { getI32BE, getU16BE, setF64BE, setI64BE } from "nish/bytes";
 import { secret, wipe } from "nish:secret";
@@ -176,9 +177,13 @@ const config = (): PgConfig => {
 };
 
 const open = (c: PgConfig): PgConnection => {
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const password = secret(z("pw"));
   const nonce: u8[] = z(NONCE);
-  const conn = new PgConnection(c, password, nonce);
+  const conn = new PgConnection(c, password, nonce, lifecycle.value);
   wipe(password);
   return conn;
 };
@@ -274,6 +279,12 @@ const framing = (t: Suite): void => {
 
 const unexpected = (t: Suite): void => {
   t.eqStr("a row before authentication", feed(open(config()), row(["1"], [])), `failed:${PG_ERR_UNEXPECTED}`);
+  // Early is the first thing wrong with these: a malformed body does not make either a framing error.
+  const early = open(config());
+  t.eqStr("ReadyForQuery before authentication", feed(early, msg("Z", z("I"))), `failed:${PG_ERR_UNEXPECTED}`);
+  t.eqI32("whose transaction status is not taken", early.txStatus, 0);
+  t.eqStr("a malformed one", feed(open(config()), msg("Z", [])), `failed:${PG_ERR_UNEXPECTED}`);
+  t.eqStr("a malformed BackendKeyData before it", feed(open(config()), msg("K", [])), `failed:${PG_ERR_UNEXPECTED}`);
   t.eqStr("authentication once started", feed(ready(config()), auth(0, [])), `failed:${PG_ERR_UNEXPECTED}`);
   const key: u8[] = [];
   pushI32(key, 1);
@@ -385,6 +396,13 @@ const final = (serverFinal: string): string => {
   return feed(c, auth(12, z(serverFinal)));
 };
 
+/** A connection's answer to `message` once it sent SCRAM's first message. */
+const afterSasl = (message: u8[]): string => {
+  const c = open(config());
+  feed(c, auth(10, z("SCRAM-SHA-256||")));
+  return feed(c, message);
+};
+
 const auths = (t: Suite): void => {
   t.eqStr("MD5 is refused", feed(open(config()), auth(5, z("salt"))), `failed:${PG_ERR_AUTH_UNSUPPORTED}`);
   t.eqStr("cleartext is refused", feed(open(config()), auth(3, [])), `failed:${PG_ERR_AUTH_UNSUPPORTED}`);
@@ -434,6 +452,24 @@ const auths = (t: Suite): void => {
   t.ok("the password is held while SCRAM runs", !skipped.passwordWiped());
   t.eqStr("AuthenticationOk before the server proved the password", feed(skipped, auth(0, [])), scram);
   t.ok("a failed connection holds no password: its copy is zeros", skipped.passwordWiped());
+
+  // Each request again where the exchange has moved past it, or has not reached it.
+  const failed: string = `failed:${PG_ERR_UNEXPECTED}`;
+  t.eqStr("SASLFinal before SASL", feed(open(config()), auth(12, z("v=x"))), failed);
+  t.eqStr("a second SASL", afterSasl(auth(10, z("SCRAM-SHA-256||"))), failed);
+  t.eqStr("SASLFinal before the proof", afterSasl(auth(12, z("v=x"))), failed);
+  t.eqStr("MD5 once SASL started", afterSasl(auth(5, z("salt"))), failed);
+  t.eqStr("SASL after the proof", feed(proved(), auth(10, z("SCRAM-SHA-256||"))), failed);
+  t.eqStr("a second SASLContinue", feed(proved(), auth(11, z("r=x"))), failed);
+  t.eqStr("AuthenticationOk while the server's signature is owed", feed(proved(), auth(0, [])), scram);
+  // HMAC-SHA-256 of the exchange `proved` runs, under the ServerKey of the password "pw".
+  const signature: u8[] = auth(12, z("v=Sv3zV+lQr+ZazJORLVYCG8JZgwhJMj66e/00WWYctbY="));
+  const twice = proved();
+  t.eqStr("the signature the password makes", feed(twice, signature), "");
+  t.eqStr("and the same signature again", feed(twice, signature), `failed:${PG_ERR_SERVER_SIGNATURE}`);
+  const accepted = proved();
+  feed(accepted, signature);
+  t.eqStr("AuthenticationOk after it", feed(accepted, STARTUP_DONE()), `${PG_READY}`);
 };
 
 const wipes = (t: Suite): void => {
@@ -485,6 +521,12 @@ const serverErrors = (t: Suite): void => {
   const e = early.lastError;
   t.eqStr("its code", e === null ? "" : e.code, "3D000");
   t.eqStr("its message", e === null ? "" : e.message, "no database");
+
+  // Only a ready connection outlives an error, so before that one that is not FATAL ends it as well.
+  const plain: u8[] = msg("E", z("VERROR|C42601|Mbad||"));
+  const server: string = `failed:${PG_ERR_SERVER}`;
+  t.eqStr("an ERROR before authentication", feed(open(config()), plain), server);
+  t.eqStr("an ERROR before the first ReadyForQuery", feed(open(config()), cat(auth(0, []), plain)), server);
 
   const fatal = inGroup();
   t.eqStr("FATAL once ready fails it too", feed(fatal, msg("E", z("VFATAL|C57P01|Mbye||"))), `failed:${PG_ERR_SERVER}`);

@@ -1,0 +1,38 @@
+FAIL  few are over 50
+      seed 0, 18 draws shrunk to 4
+      values 3, 51, 51, 51
+      replay few are over 50=3.51.51.51
+FAIL  a wide range is under 1500000000
+      seed 3, 1 draw shrunk to 1
+      values 1500000000
+      replay a wide range is under 1500000000=3647483648
+FAIL  below -50
+      seed 0, 1 draw shrunk to 1
+      values -50
+      replay below -50=50
+FAIL  never true
+      seed 0, 1 draw shrunk to 1
+      values true
+      replay never true=1
+FAIL  no byte is over 199
+      seed 1, 6 draws shrunk to 2
+      values [200]
+      replay no byte is over 199=1.200
+FAIL  fails after a read
+      seed 0, 1 draw shrunk to 0
+      values 3
+      replay fails after a read=
+FAIL  fails with no read
+      seed 0, 0 draws shrunk to 0
+      values none
+      replay fails with no read=
+FAIL  reads more than its tape
+      seed 0, 0 draws shrunk to 0
+      values 1
+      it passed when run again, so it depends on more than its tape
+      replay reads more than its tape=
+FAIL  no cases
+      asked for 0 cases, and a property that ran none has shown nothing
+PASS  a property asked for no cases fails
+failed: few are over 50, a wide range is under 1500000000, below -50, never true, no byte is over 199, fails after a read, fails with no read, reads more than its tape, no cases
+property-fail: 1 passed, 9 failed, 0 skipped

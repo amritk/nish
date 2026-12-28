@@ -107,6 +107,13 @@ cases/arr_header_hoist_record_class added after R6: no rewriter to freeze it wit
 cases/arr_header_hoist_record_class_root added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_store added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_view added after R6: no rewriter to freeze it with
+cases/arr_includes added after R6: no rewriter to freeze it with
+cases/arr_includes_callback added after R6: no rewriter to freeze it with
+cases/arr_includes_fnref added after R6: no rewriter to freeze it with
+cases/arr_includes_lend added after R6: no rewriter to freeze it with
+cases/arr_includes_nan added after R6: no rewriter to freeze it with
+cases/arr_includes_nullable added after R6: no rewriter to freeze it with
+cases/arr_includes_scope added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise_rebound added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise_rebound_compound added after R6: no rewriter to freeze it with
@@ -818,6 +825,7 @@ cases/perf_bounds_toi32_f64 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_loop added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_user added after R6: no rewriter to freeze it with
 cases/perf_clamp_order stale since R6: tests/cases/perf_clamp_order.ts changed since the rewrite was frozen (382c725bc7b38935 -> f72f66fef2b50a74)
+cases/perf_includes_loop added after R6: no rewriter to freeze it with
 cases/perf_kept_memory added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_direct added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_quiet added after R6: no rewriter to freeze it with
@@ -847,6 +855,7 @@ cases/port_num_wrap_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_alias_arrow_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_alias_copy added after R6: no rewriter to freeze it with
 cases/port_rec_alias_store added after R6: no rewriter to freeze it with
+cases/port_rec_includes_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_literal_twice added after R6: no rewriter to freeze it with
 cases/port_rec_pop_ref_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_push_never_written_quiet added after R6: no rewriter to freeze it with
@@ -979,6 +988,7 @@ cases/str_from_bytes added after R6: no rewriter to freeze it with
 cases/str_from_bytes_arrow added after R6: no rewriter to freeze it with
 cases/str_from_bytes_lifetime added after R6: no rewriter to freeze it with
 cases/str_from_bytes_ways added after R6: no rewriter to freeze it with
+cases/str_includes added after R6: no rewriter to freeze it with
 cases/str_index_of_from added after R6: no rewriter to freeze it with
 cases/str_index_of_from_port added after R6: no rewriter to freeze it with
 cases/str_join_byte_parts added after R6: no rewriter to freeze it with
