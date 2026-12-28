@@ -1685,6 +1685,58 @@ export const fnrefSections = () => {
         shown(compiled)
       )
     }
+    // The header lists every struct, so a field that holds an enum, or a member
+    // type, is the IR's `i32` there. A `void *` would move the fields behind it.
+    {
+      const source = path.join(fnrefDir, "enum_header.ts")
+      const header = path.join(fnrefDir, "enum_header.h")
+      const client = path.join(fnrefDir, "enum_header.c")
+      const outDir = path.join(fnrefDir, "enum_header")
+      fs.rmSync(header, { force: true })
+      fs.rmSync(outDir, { recursive: true, force: true })
+      fs.writeFileSync(
+        source,
+        [
+          "enum Phase { Open, Shut }",
+          "class Line {",
+          "  readonly phase: Phase = Phase.Open",
+          "  readonly first: Phase.Shut = Phase.Shut",
+          "  readonly length: i32 = 7",
+          "}",
+          "export const lengthOf = (line: Line): i32 => line.phase === Phase.Open ? line.length : 0",
+          "export const count = (phases: Phase[]): i32 => phases.length",
+          "export const main = (): i32 => lengthOf(new Line()) - 7",
+          "",
+        ].join("\n")
+      )
+      const built = spawnNish([source, "-o", `${outDir}/`, "--emit-header", header], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 120000,
+      })
+      fs.writeFileSync(
+        client,
+        [
+          "#include <stddef.h>",
+          `#include "${header}"`,
+          '_Static_assert(offsetof(struct Line, first) == 4, "phase is an i32");',
+          '_Static_assert(offsetof(struct Line, length) == 8, "first is an i32");',
+          '_Static_assert(sizeof(struct Line) == 12, "struct Line is three i32s");',
+          "",
+        ].join("\n")
+      )
+      const compiled = spawnSync(
+        "clang",
+        ["-std=c11", "-Werror", `-I${path.join(root, "runtime")}`, "-fsyntax-only", client],
+        { encoding: "utf8", timeout: 60000 }
+      )
+      const text = fs.existsSync(header) ? fs.readFileSync(header, "utf8") : ""
+      check(
+        "fnref: --emit-header lays out an enum field and a member-type field as an i32, and names an enum array's elements",
+        built.status === 0 && compiled.status === 0 && text.includes("Phase elements"),
+        `${shown(built)}\n${shown(compiled)}\n${text}`
+      )
+    }
     // WP93 S3: a nullable function-typed field's header comment parenthesises
     // the function type, so `(f64) => f64 | null` does not read as a function
     // returning `f64 | null`.

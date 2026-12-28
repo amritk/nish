@@ -13185,9 +13185,6 @@ const TLS_SECRET_PSK: i32 = 9 [exported]
 const TLS_SECRET_EARLY: i32 = 10 [exported]
 const TLS_SECRET_BINDER_KEY: i32 = 11 [exported]
 const TLS_CERTIFICATE_VERIFY_PREFIX: i32 = 98
-const TLS_SERVER_STRIKE_FREE: i32 = 0
-const TLS_SERVER_STRIKE_HELD: i32 = 1
-const TLS_SERVER_STRIKE_FULL: i32 = 2
 const TLS_NO_IDENTITY: i32 = -1
 const TLS_SERVER_MAX_IDENTITIES: i32 = 4
 const TLS_SERVER_TICKET_OVERHEAD: i32 = 18
@@ -13797,7 +13794,7 @@ function tlsFlightCapacity(config: TlsServerConfig): i32 -> @nish.tlsFlightCapac
   callee +16:28 tlsWriteCertificate -> @nish.tlsWriteCertificate
   callee +18:10 tlsSum -> @nish.tlsSum
   callee +18:17 tlsSum -> @nish.tlsSum
-function tlsServerStrikeProbe(strikes: TlsTicketStrikes, id: u8[], now: i64): i32 -> @nish.tlsServerStrikeProbe
+function tlsServerStrikeProbe(strikes: TlsTicketStrikes, id: u8[], now: i64): StrikeSlot -> @nish.tlsServerStrikeProbe
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsTicketStrikes.holds nish.TlsTicketStrikes.home
   pointer strikes: size=48 writesThrough=false captured=false passedTo=nish.TlsTicketStrikes.home#0 nish.TlsTicketStrikes.holds#0
@@ -14146,8 +14143,8 @@ function TlsServer.selectTicket(this: TlsServer, current: Secret<u8[]>, currentI
   callee +4:9 tlsTicketOpen -> @nish.tlsTicketOpen
   callee +5:9 tlsTicketOpen -> @nish.tlsTicketOpen
   callee +6:20 TlsServer.ticketFits -> @nish.TlsServer.ticketFits
-  local +7:15 probe: i32 (const)
-  callee +7:28 tlsServerStrikeProbe -> @nish.tlsServerStrikeProbe
+  local +7:15 probe: StrikeSlot (const)
+  callee +7:35 tlsServerStrikeProbe -> @nish.tlsServerStrikeProbe
   callee +13:11 TlsTicketStrikes.take -> @nish.TlsTicketStrikes.take
   callee +13:35 TlsTicketState.expiresAt -> @nish.TlsTicketState.expiresAt
   callee +21:7 tlsSelectPskIdentity -> @nish.tlsSelectPskIdentity
@@ -24619,9 +24616,6 @@ const X509_CE_NAME_CONSTRAINTS: i32 = 30
 const X509_CE_AUTHORITY_KEY_ID: i32 = 35
 const X509_CE_EXT_KEY_USAGE: i32 = 37
 const X509_CE_POLICY_CONSTRAINTS: i32 = 36
-const X509_EXT_UNKNOWN: i32 = 0
-const X509_EXT_SOUND: i32 = 1
-const X509_EXT_MALFORMED: i32 = 2
 struct X509GeneralSubtree (class) size=40 align=8 exported
   field kind: i32 index=0 offset=0 initialized
   field dns: string index=1 offset=8 initialized
@@ -25750,7 +25744,7 @@ function x509NoteCritical(ce: i32, out: X509Certificate): void -> @nish.x509Note
   sharedWrite: +0:5
   pointer out: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function x509ReadExtension(der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): i32 -> @nish.x509ReadExtension
+function x509ReadExtension(der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): X509Ext -> @nish.x509ReadExtension
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.x509ReadSubjectAltName
   escaping: end start
@@ -25814,8 +25808,8 @@ function x509ReadExtensions(der: u8[], e: X509DerElement, out: X509Certificate):
   callee -12:10 x509DerExpectInto -> @nish.x509DerExpectInto
   local -9:11 ce: i32 (const)
   callee -9:21 x509ExtensionArc -> @nish.x509ExtensionArc
-  local -8:11 read: i32 (const)
-  callee -8:23 x509ReadExtension -> @nish.x509ReadExtension
+  local -8:11 read: X509Ext (const)
+  callee -8:27 x509ReadExtension -> @nish.x509ReadExtension
   callee -4:9 x509DerContentsAre -> @nish.x509DerContentsAre
   callee -4:46 x509AuthorityInfoAccessSound -> @nish.x509AuthorityInfoAccessSound
   callee +3:7 x509NoteCritical -> @nish.x509NoteCritical

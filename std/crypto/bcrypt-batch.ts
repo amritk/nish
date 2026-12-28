@@ -86,11 +86,13 @@ import {
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 import { scope } from "nish/threads"
 
-/** A request's kind: a verify of a password against a stored hash. */
-const BCRYPT_BATCH_VERIFY: i32 = 0
-
-/** A request's kind: a new hash of a password under a salt. */
-const BCRYPT_BATCH_HASH: i32 = 1
+/** What a request asks for. */
+enum BcryptRequest {
+  /** A request's kind: a verify of a password against a stored hash. */
+  Verify = 0,
+  /** A request's kind: a new hash of a password under a salt. */
+  Hash = 1,
+}
 
 /** The most lanes `bcryptVerifyN` and `bcryptHashN` take. */
 const BCRYPT_BATCH_MAX_WIDTH: i32 = 6
@@ -188,7 +190,7 @@ class BcryptBatchShare {
   /** @internal Read by this module's task functions; the class is not exported. */
   passwords: BcryptBatchKey[]
   /** @internal Read by this module's task functions; the class is not exported. */
-  kinds: i32[]
+  kinds: BcryptRequest[]
   /**
    * A verify's stored hash, "" for a hash.
    *
@@ -398,7 +400,7 @@ const bcryptBatchHashRun = (share: BcryptBatchShare, list: i32[], from: i32, n: 
 }
 
 /** The indices of `share`'s requests of `kind`, in order. */
-const bcryptBatchOfKind = (share: BcryptBatchShare, kind: i32): i32[] => {
+const bcryptBatchOfKind = (share: BcryptBatchShare, kind: BcryptRequest): i32[] => {
   const list: i32[] = []
   for (let i: i32 = 0; i < toI32(share.kinds.length); i++) {
     if (share.kinds[i] === kind) {
@@ -423,8 +425,8 @@ const bcryptBatchShareRun = (share: BcryptBatchShare): string => {
   // `bcryptBatcher` refuses a width outside 1 to 6, so this keeps it as given.
   const least: i32 = share.width < 1 ? 1 : share.width
   const width: i32 = least > 6 ? 6 : least
-  const verifies: i32[] = bcryptBatchOfKind(share, BCRYPT_BATCH_VERIFY)
-  const hashes: i32[] = bcryptBatchOfKind(share, BCRYPT_BATCH_HASH)
+  const verifies: i32[] = bcryptBatchOfKind(share, BcryptRequest.Verify)
+  const hashes: i32[] = bcryptBatchOfKind(share, BcryptRequest.Hash)
   if (width > 0) {
     for (let i: i32 = 0; i < toI32(verifies.length); i++) {
       if (i % width === 0) {
@@ -474,11 +476,11 @@ const bcryptBatchLines = (joined: string): string[] => {
 }
 
 /** The answer a share's string stands for. */
-const bcryptBatchAnswerOf = (ticket: i32, kind: i32, said: string): BcryptAnswer => {
+const bcryptBatchAnswerOf = (ticket: i32, kind: BcryptRequest, said: string): BcryptAnswer => {
   if (said.startsWith("!")) {
     return new BcryptAnswer(ticket, false, "", said.substring(1))
   }
-  if (kind === BCRYPT_BATCH_HASH) {
+  if (kind === BcryptRequest.Hash) {
     return new BcryptAnswer(ticket, said !== "", said, "")
   }
   return new BcryptAnswer(ticket, said === "1", "", "")
@@ -493,7 +495,7 @@ export class BcryptBatcher {
   private holdNanos: i64
   /** The queue, from `head`: each request's copy of its password, kind, stored hash, salt (16 bytes for a hash, none for a verify), ticket and arrival. */
   private passwords: BcryptBatchKey[]
-  private kinds: i32[]
+  private kinds: BcryptRequest[]
   private hashes: string[]
   private salts: u8[][]
   private tickets: i32[]
@@ -562,7 +564,7 @@ export class BcryptBatcher {
     const ticket: i32 = this.next
     this.next = ticket < 0x7fffffff ? ticket + 1 : 0
     const noSalt: u8[] = []
-    this.enqueue(password, BCRYPT_BATCH_VERIFY, hash, noSalt, ticket, now)
+    this.enqueue(password, BcryptRequest.Verify, hash, noSalt, ticket, now)
     return ticket
   }
 
@@ -588,12 +590,19 @@ export class BcryptBatcher {
       this.early.push(new BcryptAnswer(ticket, false, "", "bcrypt: the salt is not 16 bytes"))
       return ticket
     }
-    this.enqueue(password, BCRYPT_BATCH_HASH, "", salt, ticket, now)
+    this.enqueue(password, BcryptRequest.Hash, "", salt, ticket, now)
     return ticket
   }
 
   /** Appends one request to the queue. */
-  private enqueue(password: Secret<u8[]>, kind: i32, hash: string, salt: u8[], ticket: i32, now: i64): void {
+  private enqueue(
+    password: Secret<u8[]>,
+    kind: BcryptRequest,
+    hash: string,
+    salt: u8[],
+    ticket: i32,
+    now: i64
+  ): void {
     this.passwords.push(bcryptBatchTake(password))
     this.kinds.push(kind)
     this.hashes.push(hash)
@@ -691,7 +700,7 @@ export class BcryptBatcher {
       const hi: i32 = toI32((toI64(taken) * (toI64(k) + 1)) / parts)
       for (let i: i32 = lo; i >= 0 && i < hi && i < toI32(order.length); i++) {
         const at: i32 = order[i]
-        const queue: i32[] = this.kinds
+        const queue: BcryptRequest[] = this.kinds
         const saltQueue: u8[][] = this.salts
         if (
           at >= 0 &&
@@ -699,7 +708,7 @@ export class BcryptBatcher {
           at < toI32(queue.length) &&
           at < toI32(saltQueue.length)
         ) {
-          const kind: i32 = queue[at]
+          const kind: BcryptRequest = queue[at]
           const salt: u8[] = saltQueue[at]
           share.passwords.push(this.passwords[at])
           share.kinds.push(kind)
@@ -754,13 +763,13 @@ export class BcryptBatcher {
     const keyed: i32[] = []
     const keys: i32[] = []
     let n: i32 = 0
-    const queue: i32[] = this.kinds
+    const queue: BcryptRequest[] = this.kinds
     for (let i: i32 = this.head; n < taken && i >= 0 && i < toI32(queue.length); i++) {
       n += 1
-      const kind: i32 = queue[i]
+      const kind: BcryptRequest = queue[i]
       keyed.push(i)
       let key: i32 = 1000
-      if (kind !== BCRYPT_BATCH_HASH) {
+      if (kind !== BcryptRequest.Hash) {
         key = i < toI32(this.hashes.length) ? bcryptBatchCostOf(this.hashes[i]) : -1
       }
       keys.push(key)
@@ -795,13 +804,13 @@ export class BcryptBatcher {
       return
     }
     const passwords: BcryptBatchKey[] = []
-    const kinds: i32[] = []
+    const kinds: BcryptRequest[] = []
     const hashes: string[] = []
     const salts: u8[][] = []
     const tickets: i32[] = []
     const arrived: i64[] = []
     const oldPasswords: BcryptBatchKey[] = this.passwords
-    const oldKinds: i32[] = this.kinds
+    const oldKinds: BcryptRequest[] = this.kinds
     const oldHashes: string[] = this.hashes
     const oldSalts: u8[][] = this.salts
     const oldTickets: i32[] = this.tickets
@@ -814,7 +823,7 @@ export class BcryptBatcher {
         i < toI32(oldTickets.length) &&
         i < toI32(oldArrived.length)
       ) {
-        const kind: i32 = oldKinds[i]
+        const kind: BcryptRequest = oldKinds[i]
         const hash: string = oldHashes[i]
         const salt: u8[] = oldSalts[i]
         const ticket: i32 = oldTickets[i]

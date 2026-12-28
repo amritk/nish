@@ -30,7 +30,7 @@
 //     parameters at `emitFunction`, the `!dbg` location around every statement
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
-import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
+import { emitFailureSeam, FailureSeam, failureSeamOf } from "../features/failure/seams"
 import { handleFreeSymbol, ownedCloses } from "../features/handles/handles"
 import {
   emitCGlobalAssignment,
@@ -39,7 +39,7 @@ import {
 } from "../features/module-storage/c-globals"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
-import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import { SecretCall, secretRoleOf } from "../features/secret/secret"
 import { emitRegionBody } from "../features/region/emit"
 import { isRegionIntrinsic, regionRoleIn } from "../features/region/check"
 import { builderRoleIn, isBuilderIntrinsic, isTemplateAppend } from "../features/builder/check"
@@ -232,9 +232,9 @@ import {
 } from "../features/accumulate/emit"
 import {
   AES_HW,
-  AES_SEAM_NONE,
+  AesSeam,
   aesKernelOf,
-  BYTES_WALK_NONE,
+  BytesWalk,
   bytesWalkOf,
   CHACHA20_HW,
   CHACHA20_KERNEL,
@@ -269,8 +269,7 @@ import {
   FUSE_NONE,
   FunctionSig,
   JSON_NONE,
-  MAP_NONE,
-  MAP_STORED_KEY,
+  MapCall,
   ROLE_CONSTRUCTOR,
   StructInfo,
 } from "../checker/program"
@@ -973,7 +972,7 @@ export class Emitter {
     }
     if (sig.isDispatcher() && sig.refMembers.length === 0) {
       emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
-    } else if (secretRoleOf(sig) === SECRET_WIPE) {
+    } else if (secretRoleOf(sig) === SecretCall.Wipe) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
       emitRegionBody(this, sig, regionRoleIn(this.program, sig)) // WP46
@@ -2561,7 +2560,7 @@ export class Emitter {
     }
     const args = expr.children[1]
     // WP32: `storedKey` is the key as an entry stores it, lowered in place.
-    if (mapIntrinsicOf(sig) === MAP_STORED_KEY) {
+    if (mapIntrinsicOf(sig) === MapCall.StoredKey) {
       return emitStoredKey(this, sig, args.children[0])
     }
     const operands: string[] = []
@@ -2646,7 +2645,7 @@ export class Emitter {
       return emitAsyncCall(this, expr, sig, operandTypes, operandValues, calleeAbi, asyncMode)
     }
     // WP32: `hashKey` and `sameKey` are lowered in place, per key type.
-    if (mapIntrinsicOf(sig) !== MAP_NONE) {
+    if (mapIntrinsicOf(sig) !== MapCall.None) {
       return emitMapIntrinsic(this, sig, operandValues)
     }
     // WP29 P2: inside a `spawn` instance, the call to `runTask` becomes a
@@ -2703,7 +2702,7 @@ export class Emitter {
     // WP38 S6a: `nish/bytes`'s walks are kernels and a `memmove`, which
     // allocate nothing either.
     const bytesWalk = bytesWalkOf(this.program, sig)
-    if (bytesWalk !== BYTES_WALK_NONE) {
+    if (bytesWalk !== BytesWalk.None) {
       return emitBytesKernel(this, bytesWalk, operandValues)
     }
     if (isRegexScanWalk(this.program, sig)) {
@@ -2712,7 +2711,7 @@ export class Emitter {
     // WP67 S2: `std/failure`'s seams are a load and a compare
     // (`src/features/failure/seams.ts`), which allocate nothing either.
     const failureSeam = failureSeamOf(this.program, sig)
-    if (failureSeam !== FAILURE_SEAM_NONE) {
+    if (failureSeam !== FailureSeam.None) {
       return emitFailureSeam(this, failureSeam, sig, operandValues)
     }
     // `nish/json`'s f64 walk is a kernel that writes into the array and
@@ -2732,7 +2731,7 @@ export class Emitter {
     let kernelJoin: IRBlock | null = null
     if (!isWasmBuild(this.opts)) {
       const aesSeam = isAesSeam(this.program, sig)
-      if (aesSeam !== AES_SEAM_NONE) {
+      if (aesSeam !== AesSeam.None) {
         kernelJoin = this.emitKernelArm(AES_HW, aesKernelOf(aesSeam), "aes", operands, false)
       } else if (isSha256Seam(this.program, sig)) {
         kernelJoin = this.emitKernelArm(SHA256_HW, SHA256_KERNEL, "sha256", operands, true)

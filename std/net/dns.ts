@@ -115,10 +115,12 @@ export const DNS_UDP_MAX_REPLY: i32 = 4096
 export const DNS_CLIENT_MAX_DATAGRAMS: i32 = 32
 
 /** What a query's socket is doing: none open, a UDP try, a TCP try connecting or writing, one reading. */
-const DNS_FD_NONE: i32 = 0
-const DNS_FD_UDP: i32 = 1
-const DNS_FD_TCP_WRITE: i32 = 2
-const DNS_FD_TCP_READ: i32 = 3
+enum DnsFd {
+  None = 0,
+  Udp = 1,
+  TcpWrite = 2,
+  TcpRead = 3,
+}
 
 /**
  * A `DnsResolver` driven on the caller's loop. Its sockets are watched under
@@ -134,10 +136,10 @@ export class DnsClient {
    */
   fds: i32[]
   /**
-   * What each query's socket is doing, a `DNS_FD_*`.
+   * What each query's socket is doing.
    * @internal Used by `dnsClientClose`, `dnsClientSendUdp`, `dnsClientOpenTcp`, `dnsClientWrite` and `dnsClientReadStream` in this module.
    */
-  fdState: i32[]
+  fdState: DnsFd[]
   /**
    * Each query's TCP bytes, length prefix first, kept until they are all written.
    * @internal Used by `dnsClientOpenTcp` and `dnsClientWrite` in this module.
@@ -197,7 +199,7 @@ export class DnsClient {
     this.tokenBase = tokenBase
     this.fds = new Array<i32>(n)
     this.fds.fill(-1)
-    this.fdState = new Array<i32>(n)
+    this.fdState = new Array<DnsFd>(n)
     this.outputs = []
     let q: i32 = 0
     while (q < n) {
@@ -328,7 +330,7 @@ export class DnsClient {
     // `owns`, inline, so the slot it finds is the one indexed below. The
     // per-query arrays are all made `tokens()` long.
     const fds: i32[] = this.fds
-    const fdState: i32[] = this.fdState
+    const fdState: DnsFd[] = this.fdState
     const slot: i64 = toI64(token) - toI64(this.tokenBase)
     const q: i32 = slot >= 0 && slot < toI64(fds.length) ? toI32(slot) : -1
     if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
@@ -338,12 +340,12 @@ export class DnsClient {
     if (fd < 0) {
       return
     }
-    const state: i32 = fdState[q]
-    if (state === DNS_FD_UDP) {
+    const state: DnsFd = fdState[q]
+    if (state === DnsFd.Udp) {
       dnsClientReadDatagrams(this, q, fd, nowNanos)
-    } else if (state === DNS_FD_TCP_WRITE) {
+    } else if (state === DnsFd.TcpWrite) {
       dnsClientWrite(this, q, fd, nowNanos)
-    } else if (state === DNS_FD_TCP_READ) {
+    } else if (state === DnsFd.TcpRead) {
       dnsClientReadStream(this, q, fd, (events & 4) !== 0, nowNanos)
     }
     this.pump(nowNanos)
@@ -449,7 +451,7 @@ export class DnsClient {
  */
 const dnsClientClose = (c: DnsClient, q: i32): void => {
   const fds: i32[] = c.fds
-  const fdState: i32[] = c.fdState
+  const fdState: DnsFd[] = c.fdState
   if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
     return
   }
@@ -457,7 +459,7 @@ const dnsClientClose = (c: DnsClient, q: i32): void => {
   if (fd >= 0) {
     netClose(fd)
     fds[q] = -1
-    fdState[q] = DNS_FD_NONE
+    fdState[q] = DnsFd.None
   }
 }
 
@@ -487,9 +489,9 @@ const dnsClientCount = (n: i32): i32 => (n < 2147483647 ? n + 1 : n)
  * Records `fd` as query `q`'s socket in `state`, or answers false for a `q`
  * outside the per-query arrays, which `pump` never passes.
  */
-const dnsClientTake = (c: DnsClient, q: i32, fd: i32, state: i32): boolean => {
+const dnsClientTake = (c: DnsClient, q: i32, fd: i32, state: DnsFd): boolean => {
   const fds: i32[] = c.fds
-  const fdState: i32[] = c.fdState
+  const fdState: DnsFd[] = c.fdState
   if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
     return false
   }
@@ -522,7 +524,7 @@ const dnsClientSendUdp = (c: DnsClient, q: i32, nowNanos: i64): void => {
     return
   }
   c.socketsOpened = dnsClientCount(c.socketsOpened)
-  if (!dnsClientTake(c, q, fd, DNS_FD_UDP)) {
+  if (!dnsClientTake(c, q, fd, DnsFd.Udp)) {
     netClose(fd)
     return
   }
@@ -549,7 +551,7 @@ const dnsClientOpenTcp = (c: DnsClient, q: i32, nowNanos: i64): void => {
     return
   }
   c.socketsOpened = dnsClientCount(c.socketsOpened)
-  if (!dnsClientTake(c, q, fd, DNS_FD_TCP_WRITE)) {
+  if (!dnsClientTake(c, q, fd, DnsFd.TcpWrite)) {
     netClose(fd)
     return
   }
@@ -655,9 +657,9 @@ const dnsClientWrite = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): void => {
       outputSent[q] = toI32(next)
     }
   }
-  const fdState: i32[] = c.fdState
+  const fdState: DnsFd[] = c.fdState
   if (q < toI32(fdState.length)) {
-    fdState[q] = DNS_FD_TCP_READ
+    fdState[q] = DnsFd.TcpRead
   }
   if (!dnsClientWatch(c, q, fd, 1, true)) {
     dnsClientFail(c, q, nowNanos)
@@ -673,11 +675,11 @@ const dnsClientWrite = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): void => {
 const dnsClientReadStream = (c: DnsClient, q: i32, fd: i32, hungUp: boolean, nowNanos: i64): void => {
   while (true) {
     const fds: i32[] = c.fds
-    const fdState: i32[] = c.fdState
+    const fdState: DnsFd[] = c.fdState
     if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
       return // never taken: `ready` bounds `q` by the per-query arrays
     }
-    if (fds[q] !== fd || fdState[q] !== DNS_FD_TCP_READ) {
+    if (fds[q] !== fd || fdState[q] !== DnsFd.TcpRead) {
       return
     }
     if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {

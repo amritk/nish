@@ -4325,9 +4325,6 @@ const JSON_FIELD_UNION_ARRAY: i32 = 9 [exported]
 const JSON_FIELD_TAG: i32 = 10 [exported]
 const JSON_OPTIONS: string = "json" [exported]
 const JSON_NOT_DEFAULT: string = "-"
-const JSON_UNKNOWN_DECODER: i32 = 0 [exported]
-const JSON_UNKNOWN_IGNORE: i32 = 1 [exported]
-const JSON_UNKNOWN_ERROR: i32 = 2
 const JSON_KEYWORD_MINIMUM: i32 = 1 [exported]
 const JSON_KEYWORD_MAXIMUM: i32 = 2 [exported]
 const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3 [exported]
@@ -4748,7 +4745,7 @@ function jsonReadRef(ctx: CheckContext, info: StructInfo, prop: Node): void -> @
   callee -7:5 jsonRefMisuse -> @jsonRefMisuse
   callee -7:81 TypeTable.typeName -> @TypeTable.typeName
   callee -3:5 jsonRefMisuse -> @jsonRefMisuse
-function jsonUnknownValue(value: Node): i32 -> @jsonUnknownValue
+function jsonUnknownValue(value: Node): JsonUnknown -> @jsonUnknownValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: jsonIsStringLiteral jsonStringLiteral nish_str_eq
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonIsStringLiteral#0 jsonStringLiteral#0
@@ -4756,7 +4753,7 @@ function jsonUnknownValue(value: Node): i32 -> @jsonUnknownValue
   callee +0:8 jsonIsStringLiteral -> @jsonIsStringLiteral
   local +3:9 text: string (const)
   callee +3:16 jsonStringLiteral -> @jsonStringLiteral
-function jsonUnknownPolicy(info: StructInfo): i32 -> @jsonUnknownPolicy [exported]
+function jsonUnknownPolicy(info: StructInfo): JsonUnknown -> @jsonUnknownPolicy [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: jsonUnknownValue nish_panic_index nish_str_eq
   pointer info: size=224 writesThrough=false captured=false

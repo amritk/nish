@@ -4815,10 +4815,6 @@ const FIT_DECIDING: i32 = 1
 const FIT_YES: i32 = 2
 const FIT_NO: i32 = 3
 const DOC_MAX: i32 = 65536
-const AS_IDENT: i32 = 1 [exported]
-const AS_INTEGER: i32 = 2
-const AS_STRING: i32 = 3
-const AS_COMMENT: i32 = 4
 const AST_BYTES_DEFAULT: i64 = 16777216
 const AST_BYTES_CXX: i64 = 67108864
 const AST_BYTES_MAX: i64 = 1073741824
@@ -5275,7 +5271,7 @@ function isIdentByte(c: i32): boolean -> @isIdentByte
 function isPrintable(c: i32): boolean -> @isPrintable
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function emittable(s: string, as: i32): boolean -> @emittable
+function emittable(s: string, as: WordKind): boolean -> @emittable
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isIdentByte isPrintable
   stackSites=0 stackLocals=0
@@ -5588,8 +5584,8 @@ function reportLine(name: string, why: string): string -> @reportLine [exported]
   stackSites=0 stackLocals=0
   local +0:9 shown: string (const)
   callee +1:24 emittable -> @emittable
-  local +2:9 line: string (const)
-  callee +3:10 emittable -> @emittable
+  local +4:9 line: string (const)
+  callee +5:10 emittable -> @emittable
 function BoundFile.constructor(this: BoundFile, path: string, text: string): void -> @BoundFile.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: path text
@@ -5869,7 +5865,7 @@ function Importer.text(this: Importer, v: i32, key: string): string -> @Importer
   callee +0:15 Importer.member -> @Importer.member
   callee +1:22 CJson.kind -> @CJson.kind
   callee +1:55 CJson.string -> @CJson.string
-function Importer.word(this: Importer, s: string, as: i32): string -> @Importer.word [exported method]
+function Importer.word(this: Importer, s: string, as: WordKind): string -> @Importer.word [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: as s
@@ -7823,7 +7819,7 @@ function Importer.functionDecl(this: Importer, f: CFunc, useOverride: boolean): 
   callee +80:51 Importer.word -> @Importer.word
   callee +80:61 Importer.symbolOf -> @Importer.symbolOf
   callee +82:40 Importer.word -> @Importer.word
-  callee +82:73 StringBuilder.toText -> @StringBuilder.toText
+  callee +82:79 StringBuilder.toText -> @StringBuilder.toText
 function Importer.symbolOf(this: Importer, name: string): string -> @Importer.symbolOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -7888,14 +7884,14 @@ function Importer.emitClass(this: Importer, index: i32, out: StringBuilder, done
   callee +9:9 Importer.emitClass -> @Importer.emitClass
   callee +9:24 Importer.recordOf -> @Importer.recordOf
   callee +11:24 Importer.word -> @Importer.word
-  callee +11:65 Importer.fieldType -> @Importer.fieldType
+  callee +11:71 Importer.fieldType -> @Importer.fieldType
   callee +13:5 StringBuilder.add -> @StringBuilder.add
-  callee +13:16 Importer.docComment -> @Importer.docComment
-  callee +13:32 Importer.recordDoc -> @Importer.recordDoc
-  callee +13:67 Importer.word -> @Importer.word
-  local +14:16 fieldsItem: string (const)
-  callee +15:7 StringBuilder.add -> @StringBuilder.add
-  callee +17:5 StringBuilder.add -> @StringBuilder.add
+  callee +14:10 Importer.docComment -> @Importer.docComment
+  callee +14:26 Importer.recordDoc -> @Importer.recordDoc
+  callee +14:61 Importer.word -> @Importer.word
+  local +16:16 fieldsItem: string (const)
+  callee +17:7 StringBuilder.add -> @StringBuilder.add
+  callee +19:5 StringBuilder.add -> @StringBuilder.add
 function Importer.claimName(this: Importer, name: string, names: StringMap, owners: string[], claimant: string): string -> @Importer.claimName [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8146,21 +8142,21 @@ function Importer.makeHandle(this: Importer, f: CFunc, index: i32): string -> @I
   pointer this: size=400 writesThrough=true captured=false passedTo=Importer.freersOf#0 Importer.handleNameWhy#0 Importer.handleCall#0 Importer.word#0 Importer.word#0 Importer.docComment#0 Importer.recordDoc#0
   pointer f: size=104 writesThrough=true captured=false passedTo=Importer.handleCall#1
   stackSites=0 stackLocals=0
-  local -28:11 r: CRecord (const)
-  local -26:13 first: HandleClass (const)
-  local -23:11 resource: string (const)
-  local -22:11 freers: CFunc[] (const)
-  callee -22:20 Importer.freersOf -> @Importer.freersOf
-  local -15:11 clash: string (const)
-  callee -15:19 Importer.handleNameWhy -> @Importer.handleNameWhy
-  local -11:11 maker: HandleCall (const)
-  callee -11:19 Importer.handleCall -> @Importer.handleCall
-  callee -7:5 StringSet.add -> @StringSet.add
-  local -6:11 free: CFunc (const)
-  local -5:11 handle: HandleClass (const)
-  callee -5:20 new HandleClass -> @HandleClass.constructor
-  callee -5:36 Importer.word -> @Importer.word
-  callee -5:77 Importer.word -> @Importer.word
+  local -32:11 r: CRecord (const)
+  local -30:13 first: HandleClass (const)
+  local -27:11 resource: string (const)
+  local -26:11 freers: CFunc[] (const)
+  callee -26:20 Importer.freersOf -> @Importer.freersOf
+  local -19:11 clash: string (const)
+  callee -19:19 Importer.handleNameWhy -> @Importer.handleNameWhy
+  local -15:11 maker: HandleCall (const)
+  callee -15:19 Importer.handleCall -> @Importer.handleCall
+  callee -11:5 StringSet.add -> @StringSet.add
+  local -10:11 free: CFunc (const)
+  local -9:11 handle: HandleClass (const)
+  callee -9:20 new HandleClass -> @HandleClass.constructor
+  callee -8:7 Importer.word -> @Importer.word
+  callee -6:7 Importer.word -> @Importer.word
   callee -2:18 Importer.docComment -> @Importer.docComment
   callee -2:34 Importer.recordDoc -> @Importer.recordDoc
 function Importer.handleNameWhy(this: Importer, r: CRecord): string -> @Importer.handleNameWhy [exported method]
@@ -8313,12 +8309,12 @@ function Importer.headText(this: Importer, args: CImportArgs): string -> @Import
   local +0:11 head: StringBuilder (const)
   callee +0:18 new StringBuilder -> @StringBuilder.constructor
   callee +1:5 StringBuilder.add -> @StringBuilder.add
-  callee +1:41 Importer.word -> @Importer.word
-  callee +2:5 StringBuilder.add -> @StringBuilder.add
-  callee +2:28 Importer.word -> @Importer.word
-  callee +3:5 StringBuilder.add -> @StringBuilder.add
-  callee +3:35 dataModelOf -> @dataModelOf
-  callee +4:12 StringBuilder.toText -> @StringBuilder.toText
+  callee +2:34 Importer.word -> @Importer.word
+  callee +4:5 StringBuilder.add -> @StringBuilder.add
+  callee +4:28 Importer.word -> @Importer.word
+  callee +5:5 StringBuilder.add -> @StringBuilder.add
+  callee +5:35 dataModelOf -> @dataModelOf
+  callee +6:12 StringBuilder.toText -> @StringBuilder.toText
 function Importer.companionText(this: Importer, args: CImportArgs): string -> @Importer.companionText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.word
@@ -8377,8 +8373,8 @@ function Importer.emitConsts(this: Importer, names: StringMap, owners: string[],
   callee +24:11 StringBuilder.add -> @StringBuilder.add
   callee +25:16 Importer.docComment -> @Importer.docComment
   callee +25:93 Importer.word -> @Importer.word
-  callee +25:123 Importer.word -> @Importer.word
-  callee +25:154 Importer.word -> @Importer.word
+  callee +25:129 Importer.word -> @Importer.word
+  callee +25:166 Importer.word -> @Importer.word
   local +30:16 m: CMacro (const)
   callee +34:52 StringMap.get -> @StringMap.get
   local +39:13 why: string (const)
@@ -8388,13 +8384,13 @@ function Importer.emitConsts(this: Importer, names: StringMap, owners: string[],
   callee +45:14 Importer.docComment -> @Importer.docComment
   callee +45:30 Importer.docAbove -> @Importer.docAbove
   callee +45:68 Importer.word -> @Importer.word
-  callee +45:109 Importer.word -> @Importer.word
+  callee +45:115 Importer.word -> @Importer.word
   callee +49:9 StringBuilder.add -> @StringBuilder.add
   callee +50:14 Importer.docComment -> @Importer.docComment
   callee +50:30 Importer.docAbove -> @Importer.docAbove
   callee +50:68 Importer.word -> @Importer.word
-  callee +50:100 Importer.word -> @Importer.word
-  callee +50:133 Importer.word -> @Importer.word
+  callee +50:106 Importer.word -> @Importer.word
+  callee +50:145 Importer.word -> @Importer.word
 function Importer.reportText(this: Importer, report: string[], reportLines: i64[]): string -> @Importer.reportText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via sortReport
