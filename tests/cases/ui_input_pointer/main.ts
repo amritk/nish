@@ -329,6 +329,42 @@ const checkOwners = (): void => {
   expect('and are made again after it', alone.states() !== gone && alone.states().hovered.ref.live())
 }
 
+// A node without a handler leaves the event to the nearest node around it that has one.
+const checkAround = (): void => {
+  const w = new World()
+  const { input, log, store, ui } = w
+  const outer = ui.column().width(200).height(100)
+  outer.onClick(store.handler(w.seen('outer'), onClick)).onWheel(store.handler(w.seen('outer'), onWheel))
+  const inner = ui.column().width(40).height(20)
+  outer.child(ui.row().child(inner))
+  ui.dirty.frame()
+  input.move(5, 5)
+  input.wheel(0, 3)
+  same('the wheel reaches a node around the one under the pointer', flush(log), 'outer:wheel0,3')
+  outer.opacity(0)
+  input.wheel(0, 3)
+  same('but not one that is no longer drawn', flush(log), '')
+  outer.opacity(1)
+
+  input.press(5, 5)
+  same('states made during a press say so', `${inner.states().pressed.peek()} ${outer.states().pressed.peek()}`, 'false true')
+  input.release(5, 5)
+  same('a press in it is a click on it', flush(log), 'outer:click')
+
+  inner.onPointerUp(store.handler(w.seen('inner'), onUp))
+  input.press(5, 5)
+  input.release(5, 5)
+  same('a node that only hears a button come up holds the press', flush(log), 'inner:up1 outer:click')
+  const other = ui.column().width(40).height(20)
+  outer.child(other.onPointerMove(store.handler(w.seen('other'), onMove)))
+  ui.dirty.frame()
+  const y = other.y() + 5
+  input.press(5, y)
+  input.move(100, y)
+  input.release(100, y)
+  same('and so does one that only hears moves', flush(log), `other:move1@100,${y}`)
+}
+
 const checkAllocates = (): void => {
   const w = new World()
   const { input, ui } = w
@@ -362,6 +398,7 @@ export const main = (): i32 => {
   checkStates()
   checkOwners()
   checkAtOnce()
+  checkAround()
   checkAllocates()
   return t.done()
 }

@@ -42,5 +42,11 @@ PASS  and are made again after it
 PASS  an effect sees what the pointer does
 PASS  it never sees the hover on its way from one node to the next
 PASS  nor the press
+PASS  the wheel reaches a node around the one under the pointer
+PASS  but not one that is no longer drawn
+PASS  states made during a press say so
+PASS  a press in it is a click on it
+PASS  a node that only hears a button come up holds the press
+PASS  and so does one that only hears moves
 PASS  10,000 events allocate nothing
-ui pointer input: 45 passed, 0 failed, 0 skipped
+ui pointer input: 51 passed, 0 failed, 0 skipped

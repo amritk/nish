@@ -676,8 +676,8 @@ S9 ships the controls that show state (`std/ui/controls.ts`). They take the
 only be read, and a click has to write. A handler reads its event from
 `ui.event`, one record that each event writes over, because `Act<C>` is given its
 context and nothing else. `hovered`, `pressed` and `focused` are signals that a
-node makes when something first asks for `states()`, so a tree without controls
-has none.
+node makes when something first asks for `states()`, so a tree where nothing
+asks has none.
 
 ## Reproduce
 

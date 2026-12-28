@@ -8,6 +8,7 @@ PASS  and to its own
 PASS  a click runs its handler
 PASS  and so do Enter and Space
 PASS  a background bound to the button replaces its looks
+PASS  Tab reaches a button that has no handler yet
 PASS  a checkbox starts as its signal
 PASS  the knob is at the left
 PASS  a click checks it
@@ -31,6 +32,7 @@ PASS  a drag goes on outside
 PASS  and stops at the left end
 PASS  and at the right one
 PASS  a release ends it
+PASS  a value that is no number is the left end
 PASS  the keys go by a step
 PASS  another key does nothing
 PASS  a step lays out the slider
@@ -59,6 +61,7 @@ PASS  its own size
 PASS  too many bytes
 PASS  too few
 PASS  no size
+PASS  nor either way
 PASS  fill stretches
 PASS  a fit only paints
 PASS  contain shows all of it
@@ -68,4 +71,4 @@ PASS  no image
 PASS  one set of controls for each tree
 PASS  a click stays in its tree
 PASS  in both
-ui controls: 70 passed, 0 failed, 0 skipped
+ui controls: 73 passed, 0 failed, 0 skipped

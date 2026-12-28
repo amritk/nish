@@ -785,20 +785,30 @@ for (const [width, height, scale] of ${JSON.stringify(LENT.map(({ canvas }) => c
 
 // Uses the panel in a page as its reader would, through page-gfx.mjs's own input. It
 // prints a line a moment: whether each of the button, the checkbox, the toggle and the
-// slider has the ring at its left, then whether the checkbox and the toggle are blue
-// and the last column of the slider's track that is.
+// slider has the ring at its left, whether the checkbox and the toggle are blue, the
+// last column of the slider's track that is, and how many other texts the button's
+// label, which counts its clicks, has shown.
 const panelDriver = (root, dir) => `${pageStart(dir)}
 import { createGfxInput, writeWindowSize } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
 import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
 
 const BLUE = 0x2563eb
+const LABELS = []
 let said = "nothing"
 const lent = (ptr, at, n, width, height) => {
   const pixels = new Int32Array(game.memory.buffer, ptr + at * 4, width * height)
   const blue = (x, y) => (pixels[y * width + x] === BLUE ? 1 : 0)
   const rings = [70, 114, 158, 202].map((y) => blue(157, y)).join("")
   const track = pixels.subarray(202 * width + 160, 202 * width + 304).lastIndexOf(BLUE)
-  said = ["ring", rings, "check", blue(163, 108), "toggle", blue(166, 150), "track", track].join(" ")
+  let label = ""
+  for (let y = 56; y < 84; y += 1) {
+    label += pixels.subarray(y * width + 16, y * width + 150).join()
+  }
+  if (!LABELS.includes(label)) {
+    LABELS.push(label)
+  }
+  const saved = LABELS.indexOf(label)
+  said = ["ring", rings, "check", blue(163, 108), "toggle", blue(166, 150), "track", track, "saved", saved].join(" ")
   return 1
 }
 const input = createGfxInput({
@@ -823,6 +833,8 @@ const mouse = (clientX, clientY) => ({ button: 0, clientX, clientY, preventDefau
 show("first")
 press("Tab")
 show("tab")
+press("Enter")
+show("saved")
 press("Tab")
 press(" ", "Space")
 show("unchecked")
@@ -834,9 +846,16 @@ press("End")
 show("full")
 press("Tab", "Tab", true)
 show("back")
-input.pointerDown(mouse(169, 114))
-input.pointerUp(mouse(169, 114))
+const click = (x, y) => {
+  input.pointerDown(mouse(x, y))
+  input.pointerUp(mouse(x, y))
+}
+click(169, 114)
 show("clicked")
+click(170, 70)
+show("again")
+click(170, 158)
+show("flipped")
 input.pointerDown(mouse(200, 202))
 input.pointerMove(mouse(100, 20))
 show("dragged")
@@ -846,15 +865,18 @@ show("left")
 `
 
 const PANEL_LINES = [
-  "first ring 0000 check 1 toggle 0 track 79",
-  "tab ring 1000 check 1 toggle 0 track 79",
-  "unchecked ring 0100 check 0 toggle 0 track 79",
-  "switched ring 0010 check 0 toggle 1 track 79",
-  "full ring 0001 check 0 toggle 1 track 143",
-  "back ring 0010 check 0 toggle 1 track 143",
-  "clicked ring 0100 check 1 toggle 1 track 143",
-  "dragged ring 0001 check 1 toggle 1 track 15",
-  "left ring 0000 check 1 toggle 1 track 15",
+  "first ring 0000 check 1 toggle 0 track 79 saved 0",
+  "tab ring 1000 check 1 toggle 0 track 79 saved 0",
+  "saved ring 1000 check 1 toggle 0 track 79 saved 1",
+  "unchecked ring 0100 check 0 toggle 0 track 79 saved 1",
+  "switched ring 0010 check 0 toggle 1 track 79 saved 1",
+  "full ring 0001 check 0 toggle 1 track 143 saved 1",
+  "back ring 0010 check 0 toggle 1 track 143 saved 1",
+  "clicked ring 0100 check 1 toggle 1 track 143 saved 1",
+  "again ring 1000 check 1 toggle 1 track 143 saved 2",
+  "flipped ring 0010 check 1 toggle 0 track 143 saved 2",
+  "dragged ring 0001 check 1 toggle 0 track 15 saved 2",
+  "left ring 0000 check 1 toggle 0 track 15 saved 2",
 ]
 
 // The factor a mutant drops so that a picture is as large as its window.

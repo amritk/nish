@@ -1448,7 +1448,8 @@ export class UiNode {
    * @returns the node.
    */
   pointerEvents(v: boolean): UiNode {
-    this.inputs().isThrough = !v
+    // Hears nothing, so it must not have the app take the events a game reads itself.
+    this.slots().isThrough = !v
     return this
   }
 
@@ -1493,6 +1494,10 @@ export class UiNode {
 
   private inputs(): NodeInput {
     this.ui.routing.isUsed = true
+    return this.slots()
+  }
+
+  private slots(): NodeInput {
     const had = this.input
     if (had !== null) {
       return had

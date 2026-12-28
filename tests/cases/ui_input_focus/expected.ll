@@ -164,20 +164,31 @@
 @.str.75 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"the focus is on one node at a time\00" }, align 8
 @.str.76 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"a press on nothing takes the focus away\00" }, align 8
 @.str.77 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"from the signal as well\00" }, align 8
-@.str.78 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"there is no ring before there is a focus\00" }, align 8
-@.str.79 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"the ring is around the node\00" }, align 8
-@.str.80 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"7,17 46x26\00" }, align 8
-@.str.81 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and stays while nothing moves\00" }, align 8
-@.str.82 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"it follows the node in the same frame\00" }, align 8
-@.str.83 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"27,17 46x26\00" }, align 8
-@.str.84 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"and Tab\00" }, align 8
-@.str.85 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"to the next node\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"57,17 46x26\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"the pointer goes through the ring\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"a node that is not drawn has no ring\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"and has it back\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"no focus, no ring\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ui focus\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"panel\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a press deep in a node gives it the focus\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"and states made after that have it\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"a key reaches a node around the one with the focus\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"panel:key120\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"Tab is not ours with Alt or the system key\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a a\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"a handler of a press that moves the focus has the last word\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"there is no ring before there is a focus\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"the ring is around the node\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"7,17 46x26\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and stays while nothing moves\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"it follows the node in the same frame\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"27,17 46x26\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"and its size\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"27,17 66x36\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"which has no ring when it is 0\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"and Tab\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"to the next node\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"57,17 46x26\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"the pointer goes through the ring\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"a node that is not drawn has no ring\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"and has it back\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"no focus, no ring\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ui focus\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
@@ -395,6 +406,7 @@ declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNod
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.tabIndex(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), i32 noundef) #1
 declare noundef nonnull align 8 dereferenceable(24) %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.inputs(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.slots(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindJustify(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
@@ -2715,6 +2727,170 @@ land.end.1:
   ret void
 }
 
+define internal void @checkAround() #0 {
+entry:
+  %w.addr = alloca %struct.World*, align 8
+  %World.obj = alloca %struct.World, align 8
+  %input.addr = alloca %struct.Input*, align 8
+  %log.addr = alloca %struct.nish_array*, align 8
+  %root.addr = alloca %struct.UiNode*, align 8
+  %rt.addr = alloca %struct.Rt*, align 8
+  %store.addr = alloca %struct.Store$$Seen*, align 8
+  %ui.addr = alloca %struct.Ui*, align 8
+  %a.addr = alloca %struct.UiNode*, align 8
+  %b.addr = alloca %struct.UiNode*, align 8
+  %panel.addr = alloca %struct.UiNode*, align 8
+  %leaf.addr = alloca %struct.UiNode*, align 8
+  %guards.addr = alloca %struct.Store$$Guard*, align 8
+  call void @World.constructor(%struct.World* %World.obj)
+  store %struct.World* %World.obj, %struct.World** %w.addr, align 8
+  %0 = load %struct.World*, %struct.World** %w.addr, align 8
+  %1 = getelementptr inbounds %struct.World, %struct.World* %0, i32 0, i32 3
+  %2 = load %struct.Input*, %struct.Input** %1, align 8, !tbaa !31
+  store %struct.Input* %2, %struct.Input** %input.addr, align 8
+  %3 = load %struct.World*, %struct.World** %w.addr, align 8
+  %4 = getelementptr inbounds %struct.World, %struct.World* %3, i32 0, i32 4
+  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !26
+  store %struct.nish_array* %5, %struct.nish_array** %log.addr, align 8
+  %6 = load %struct.World*, %struct.World** %w.addr, align 8
+  %7 = getelementptr inbounds %struct.World, %struct.World* %6, i32 0, i32 7
+  %8 = load %struct.UiNode*, %struct.UiNode** %7, align 8, !tbaa !32
+  store %struct.UiNode* %8, %struct.UiNode** %root.addr, align 8
+  %9 = load %struct.World*, %struct.World** %w.addr, align 8
+  %10 = getelementptr inbounds %struct.World, %struct.World* %9, i32 0, i32 0
+  %11 = load %struct.Rt*, %struct.Rt** %10, align 8, !tbaa !25
+  store %struct.Rt* %11, %struct.Rt** %rt.addr, align 8
+  %12 = load %struct.World*, %struct.World** %w.addr, align 8
+  %13 = getelementptr inbounds %struct.World, %struct.World* %12, i32 0, i32 2
+  %14 = load %struct.Store$$Seen*, %struct.Store$$Seen** %13, align 8, !tbaa !30
+  store %struct.Store$$Seen* %14, %struct.Store$$Seen** %store.addr, align 8
+  %15 = load %struct.World*, %struct.World** %w.addr, align 8
+  %16 = getelementptr inbounds %struct.World, %struct.World* %15, i32 0, i32 1
+  %17 = load %struct.Ui*, %struct.Ui** %16, align 8, !tbaa !29
+  store %struct.Ui* %17, %struct.Ui** %ui.addr, align 8
+  %18 = load %struct.World*, %struct.World** %w.addr, align 8
+  %19 = call %struct.UiNode* @World.box(%struct.World* %18, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*), i32 0, i32 0)
+  store %struct.UiNode* %19, %struct.UiNode** %a.addr, align 8
+  %20 = load %struct.World*, %struct.World** %w.addr, align 8
+  %21 = call %struct.UiNode* @World.box(%struct.World* %20, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*), i32 50, i32 0)
+  store %struct.UiNode* %21, %struct.UiNode** %b.addr, align 8
+  %22 = load %struct.World*, %struct.World** %w.addr, align 8
+  %23 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %24 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %23)
+  %25 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %24, i32 200)
+  %26 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %25, i32 100)
+  %27 = call %struct.UiNode* @World.as(%struct.World* %22, i8* bitcast ({ i64, [6 x i8] }* @.str.78 to i8*), %struct.UiNode* %26)
+  store %struct.UiNode* %27, %struct.UiNode** %panel.addr, align 8
+  %28 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %29 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %28)
+  %30 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %29, i32 10)
+  %31 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %30, i32 10)
+  store %struct.UiNode* %31, %struct.UiNode** %leaf.addr, align 8
+  %32 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
+  %33 = load %struct.UiNode*, %struct.UiNode** %panel.addr, align 8
+  %34 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %35 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %36 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %35)
+  %37 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %38 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %37)
+  %39 = load %struct.UiNode*, %struct.UiNode** %leaf.addr, align 8
+  %40 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %38, %struct.UiNode* %39)
+  %41 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %36, %struct.UiNode* %40)
+  %42 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %34, %struct.UiNode* %41)
+  %43 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %33, %struct.UiNode* %42)
+  %44 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
+  %45 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %43, %struct.UiNode* %44)
+  %46 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %32, %struct.UiNode* %45)
+  %47 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %47)
+  %48 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.press(%struct.Input* %48, double 0x4014000000000000, double 0x4014000000000000)
+  %49 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.release(%struct.Input* %49, double 0x4014000000000000, double 0x4014000000000000)
+  %50 = load %struct.World*, %struct.World** %w.addr, align 8
+  %51 = call i8* @World.at(%struct.World* %50)
+  call void @same(i8* bitcast ({ i64, [42 x i8] }* @.str.79 to i8*), i8* %51, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*))
+  %52 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %53 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %52)
+  %54 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %53, i32 0, i32 2
+  %55 = load %struct.Signal$bool*, %struct.Signal$bool** %54, align 8, !tbaa !53
+  %56 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %55)
+  br i1 %56, label %land.rhs, label %land.end
+
+land.rhs:
+  %57 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
+  %58 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %57)
+  %59 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %58, i32 0, i32 2
+  %60 = load %struct.Signal$bool*, %struct.Signal$bool** %59, align 8, !tbaa !53
+  %61 = call i1 @nish.Signal$bool.peek(%struct.Signal$bool* %60)
+  %62 = xor i1 %61, true
+  br label %land.end
+
+land.end:
+  %63 = phi i1 [ false, %entry ], [ %62, %land.rhs ]
+  call void @expect(i8* bitcast ({ i64, [35 x i8] }* @.str.80 to i8*), i1 %63)
+  %64 = load %struct.World*, %struct.World** %w.addr, align 8
+  %65 = call i64 @nish_arena_mark()
+  %66 = call i8* @World.flush(%struct.World* %64)
+  %67 = call i8* @nish_arena_keep(i64 %65, i8* %66)
+  %68 = load %struct.UiNode*, %struct.UiNode** %panel.addr, align 8
+  %69 = load %struct.Store$$Seen*, %struct.Store$$Seen** %store.addr, align 8
+  %70 = call i8* @nish_alloc_struct(i64 24)
+  %71 = bitcast i8* %70 to %struct.Seen*
+  %72 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %73 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %74 = getelementptr inbounds %struct.Ui, %struct.Ui* %73, i32 0, i32 11
+  %75 = load %struct.UiEvent*, %struct.UiEvent** %74, align 8, !tbaa !34
+  call void @Seen.constructor(%struct.Seen* %71, i8* bitcast ({ i64, [6 x i8] }* @.str.78 to i8*), %struct.nish_array* %72, %struct.UiEvent* %75)
+  %76 = call %struct.Handler* @nish.Store$$Seen.handler(%struct.Store$$Seen* %69, %struct.Seen* %71, i32 2)
+  %77 = call %struct.UiNode* @nish.UiNode.onKey(%struct.UiNode* %68, %struct.Handler* %76)
+  %78 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.key(%struct.Input* %78, i32 1, i32 120, i32 0, i32 1)
+  %79 = load %struct.World*, %struct.World** %w.addr, align 8
+  %80 = call i64 @nish_arena_mark()
+  %81 = call i8* @World.flush(%struct.World* %79)
+  %82 = call i8* @nish_arena_keep(i64 %80, i8* %81)
+  call void @same(i8* bitcast ({ i64, [51 x i8] }* @.str.81 to i8*), i8* %82, i8* bitcast ({ i64, [13 x i8] }* @.str.82 to i8*))
+  %83 = load %struct.World*, %struct.World** %w.addr, align 8
+  %84 = call i8* @World.tabs(%struct.World* %83, i32 1, i32 2)
+  %85 = call i8* @nish_str_concat(i8* %84, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*))
+  %86 = load %struct.World*, %struct.World** %w.addr, align 8
+  %87 = call i8* @World.tabs(%struct.World* %86, i32 1, i32 8)
+  %88 = call i8* @nish_str_concat(i8* %85, i8* %87)
+  call void @same(i8* bitcast ({ i64, [43 x i8] }* @.str.83 to i8*), i8* %88, i8* bitcast ({ i64, [4 x i8] }* @.str.84 to i8*))
+  %89 = call i8* @nish_alloc_struct(i64 96)
+  %90 = bitcast i8* %89 to %struct.Store$$Guard*
+  %91 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %92 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %93 = call i32 @nish.Rt.addStore(%struct.Rt* %92, i32 2)
+  call void @nish.Store$$Guard.constructor(%struct.Store$$Guard* %90, %struct.Rt* %91, i32 %93)
+  store %struct.Store$$Guard* %90, %struct.Store$$Guard** %guards.addr, align 8
+  %94 = load %struct.Store$$Guard*, %struct.Store$$Guard** %guards.addr, align 8
+  %95 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_GUARDS, i64 0, i32 2
+  %96 = load i8*, i8** %95, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %97 = bitcast i8* %96 to %struct.Store$$Guard**
+  %98 = getelementptr inbounds %struct.Store$$Guard*, %struct.Store$$Guard** %97, i64 0
+  store %struct.Store$$Guard* %94, %struct.Store$$Guard** %98, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %99 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %100 = load %struct.Store$$Guard*, %struct.Store$$Guard** %guards.addr, align 8
+  %101 = call i8* @nish_alloc_struct(i64 24)
+  %102 = bitcast i8* %101 to %struct.Guard*
+  %103 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  %104 = getelementptr inbounds %struct.Input, %struct.Input* %103, i32 0, i32 2
+  %105 = load %struct.Focus*, %struct.Focus** %104, align 8, !tbaa !36
+  %106 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %107 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
+  call void @Guard.constructor(%struct.Guard* %102, %struct.Focus* %105, %struct.UiNode* %106, %struct.UiNode* %107)
+  %108 = call %struct.Handler* @nish.Store$$Guard.handler(%struct.Store$$Guard* %100, %struct.Guard* %102, i32 2)
+  %109 = call %struct.UiNode* @nish.UiNode.onPointerDown(%struct.UiNode* %99, %struct.Handler* %108)
+  %110 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.press(%struct.Input* %110, double 0x4014000000000000, double 0x4014000000000000)
+  %111 = load %struct.World*, %struct.World** %w.addr, align 8
+  %112 = call i8* @World.at(%struct.World* %111)
+  call void @same(i8* bitcast ({ i64, [60 x i8] }* @.str.85 to i8*), i8* %112, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*))
+  ret void
+}
+
 define internal void @checkRing() #0 {
 entry:
   %w.addr = alloca %struct.World*, align 8
@@ -2748,7 +2924,7 @@ entry:
   %16 = call i64 @nish_arena_mark()
   %17 = call i8* @World.ring(%struct.World* %15)
   %18 = call i8* @nish_arena_keep(i64 %16, i8* %17)
-  call void @same(i8* bitcast ({ i64, [41 x i8] }* @.str.78 to i8*), i8* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*))
+  call void @same(i8* bitcast ({ i64, [41 x i8] }* @.str.86 to i8*), i8* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*))
   %19 = load %struct.World*, %struct.World** %w.addr, align 8
   %20 = call i8* @World.tabs(%struct.World* %19, i32 1, i32 0)
   %21 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -2757,13 +2933,13 @@ entry:
   %23 = call i64 @nish_arena_mark()
   %24 = call i8* @World.ring(%struct.World* %22)
   %25 = call i8* @nish_arena_keep(i64 %23, i8* %24)
-  call void @same(i8* bitcast ({ i64, [28 x i8] }* @.str.79 to i8*), i8* %25, i8* bitcast ({ i64, [11 x i8] }* @.str.80 to i8*))
+  call void @same(i8* bitcast ({ i64, [28 x i8] }* @.str.87 to i8*), i8* %25, i8* bitcast ({ i64, [11 x i8] }* @.str.88 to i8*))
   %26 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %27 = getelementptr inbounds %struct.Input, %struct.Input* %26, i32 0, i32 2
   %28 = load %struct.Focus*, %struct.Focus** %27, align 8, !tbaa !36
   %29 = call i1 @nish.Focus.place(%struct.Focus* %28)
   %30 = xor i1 %29, true
-  call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.81 to i8*), i1 %30)
+  call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.89 to i8*), i1 %30)
   %31 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %32 = call %struct.UiNode* @nish.UiNode.left(%struct.UiNode* %31, i32 30)
   %33 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -2772,62 +2948,86 @@ entry:
   %35 = call i64 @nish_arena_mark()
   %36 = call i8* @World.ring(%struct.World* %34)
   %37 = call i8* @nish_arena_keep(i64 %35, i8* %36)
-  call void @same(i8* bitcast ({ i64, [38 x i8] }* @.str.82 to i8*), i8* %37, i8* bitcast ({ i64, [12 x i8] }* @.str.83 to i8*))
-  %38 = load %struct.World*, %struct.World** %w.addr, align 8
-  %39 = call i8* @World.tabs(%struct.World* %38, i32 1, i32 0)
-  call void @same(i8* bitcast ({ i64, [8 x i8] }* @.str.84 to i8*), i8* %39, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*))
-  %40 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.frame(%struct.World* %40)
+  call void @same(i8* bitcast ({ i64, [38 x i8] }* @.str.90 to i8*), i8* %37, i8* bitcast ({ i64, [12 x i8] }* @.str.91 to i8*))
+  %38 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %39 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %38, i32 60)
+  %40 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %39, i32 30)
   %41 = load %struct.World*, %struct.World** %w.addr, align 8
-  %42 = call i64 @nish_arena_mark()
-  %43 = call i8* @World.ring(%struct.World* %41)
-  %44 = call i8* @nish_arena_keep(i64 %42, i8* %43)
-  call void @same(i8* bitcast ({ i64, [17 x i8] }* @.str.85 to i8*), i8* %44, i8* bitcast ({ i64, [12 x i8] }* @.str.86 to i8*))
-  %45 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  %46 = call %struct.UiNode* @nish.Input.hit(%struct.Input* %45, double 0x404D000000000000, double 0x4032000000000000)
-  store %struct.UiNode* %46, %struct.UiNode** %at.addr, align 8
-  %47 = load %struct.UiNode*, %struct.UiNode** %at.addr, align 8
-  %48 = icmp eq %struct.UiNode* %47, null
-  br i1 %48, label %lor.end, label %lor.rhs
+  call void @World.frame(%struct.World* %41)
+  %42 = load %struct.World*, %struct.World** %w.addr, align 8
+  %43 = call i64 @nish_arena_mark()
+  %44 = call i8* @World.ring(%struct.World* %42)
+  %45 = call i8* @nish_arena_keep(i64 %43, i8* %44)
+  call void @same(i8* bitcast ({ i64, [13 x i8] }* @.str.92 to i8*), i8* %45, i8* bitcast ({ i64, [12 x i8] }* @.str.93 to i8*))
+  %46 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %47 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %46, i32 0)
+  %48 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %48)
+  %49 = load %struct.World*, %struct.World** %w.addr, align 8
+  %50 = call i64 @nish_arena_mark()
+  %51 = call i8* @World.ring(%struct.World* %49)
+  %52 = call i8* @nish_arena_keep(i64 %50, i8* %51)
+  call void @same(i8* bitcast ({ i64, [31 x i8] }* @.str.94 to i8*), i8* %52, i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*))
+  %53 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
+  %54 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %53, i32 40)
+  %55 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %54, i32 20)
+  %56 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %56)
+  %57 = load %struct.World*, %struct.World** %w.addr, align 8
+  %58 = call i8* @World.tabs(%struct.World* %57, i32 1, i32 0)
+  call void @same(i8* bitcast ({ i64, [8 x i8] }* @.str.95 to i8*), i8* %58, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*))
+  %59 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %59)
+  %60 = load %struct.World*, %struct.World** %w.addr, align 8
+  %61 = call i64 @nish_arena_mark()
+  %62 = call i8* @World.ring(%struct.World* %60)
+  %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
+  call void @same(i8* bitcast ({ i64, [17 x i8] }* @.str.96 to i8*), i8* %63, i8* bitcast ({ i64, [12 x i8] }* @.str.97 to i8*))
+  %64 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  %65 = call %struct.UiNode* @nish.Input.hit(%struct.Input* %64, double 0x404D000000000000, double 0x4032000000000000)
+  store %struct.UiNode* %65, %struct.UiNode** %at.addr, align 8
+  %66 = load %struct.UiNode*, %struct.UiNode** %at.addr, align 8
+  %67 = icmp eq %struct.UiNode* %66, null
+  br i1 %67, label %lor.end, label %lor.rhs
 
 lor.rhs:
-  %49 = load %struct.UiNode*, %struct.UiNode** %at.addr, align 8
-  %50 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
-  %51 = icmp eq %struct.UiNode* %49, %50
+  %68 = load %struct.UiNode*, %struct.UiNode** %at.addr, align 8
+  %69 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
+  %70 = icmp eq %struct.UiNode* %68, %69
   br label %lor.end
 
 lor.end:
-  %52 = phi i1 [ true, %entry ], [ %51, %lor.rhs ]
-  call void @expect(i8* bitcast ({ i64, [34 x i8] }* @.str.87 to i8*), i1 %52)
-  %53 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
-  %54 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %53, double 0x0000000000000000)
-  %55 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.frame(%struct.World* %55)
-  %56 = load %struct.World*, %struct.World** %w.addr, align 8
-  %57 = call i64 @nish_arena_mark()
-  %58 = call i8* @World.ring(%struct.World* %56)
-  %59 = call i8* @nish_arena_keep(i64 %57, i8* %58)
-  call void @same(i8* bitcast ({ i64, [37 x i8] }* @.str.88 to i8*), i8* %59, i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*))
-  %60 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
-  %61 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %60, double 0x3FF0000000000000)
-  %62 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.frame(%struct.World* %62)
-  %63 = load %struct.World*, %struct.World** %w.addr, align 8
-  %64 = call i64 @nish_arena_mark()
-  %65 = call i8* @World.ring(%struct.World* %63)
-  %66 = call i8* @nish_arena_keep(i64 %64, i8* %65)
-  call void @same(i8* bitcast ({ i64, [16 x i8] }* @.str.89 to i8*), i8* %66, i8* bitcast ({ i64, [12 x i8] }* @.str.86 to i8*))
-  %67 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  %68 = getelementptr inbounds %struct.Input, %struct.Input* %67, i32 0, i32 2
-  %69 = load %struct.Focus*, %struct.Focus** %68, align 8, !tbaa !36
-  call void @nish.Focus.blur(%struct.Focus* %69)
-  %70 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.frame(%struct.World* %70)
-  %71 = load %struct.World*, %struct.World** %w.addr, align 8
-  %72 = call i64 @nish_arena_mark()
-  %73 = call i8* @World.ring(%struct.World* %71)
-  %74 = call i8* @nish_arena_keep(i64 %72, i8* %73)
-  call void @same(i8* bitcast ({ i64, [18 x i8] }* @.str.90 to i8*), i8* %74, i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*))
+  %71 = phi i1 [ true, %entry ], [ %70, %lor.rhs ]
+  call void @expect(i8* bitcast ({ i64, [34 x i8] }* @.str.98 to i8*), i1 %71)
+  %72 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
+  %73 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %72, double 0x0000000000000000)
+  %74 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %74)
+  %75 = load %struct.World*, %struct.World** %w.addr, align 8
+  %76 = call i64 @nish_arena_mark()
+  %77 = call i8* @World.ring(%struct.World* %75)
+  %78 = call i8* @nish_arena_keep(i64 %76, i8* %77)
+  call void @same(i8* bitcast ({ i64, [37 x i8] }* @.str.99 to i8*), i8* %78, i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*))
+  %79 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
+  %80 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %79, double 0x3FF0000000000000)
+  %81 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %81)
+  %82 = load %struct.World*, %struct.World** %w.addr, align 8
+  %83 = call i64 @nish_arena_mark()
+  %84 = call i8* @World.ring(%struct.World* %82)
+  %85 = call i8* @nish_arena_keep(i64 %83, i8* %84)
+  call void @same(i8* bitcast ({ i64, [16 x i8] }* @.str.100 to i8*), i8* %85, i8* bitcast ({ i64, [12 x i8] }* @.str.97 to i8*))
+  %86 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  %87 = getelementptr inbounds %struct.Input, %struct.Input* %86, i32 0, i32 2
+  %88 = load %struct.Focus*, %struct.Focus** %87, align 8, !tbaa !36
+  call void @nish.Focus.blur(%struct.Focus* %88)
+  %89 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.frame(%struct.World* %89)
+  %90 = load %struct.World*, %struct.World** %w.addr, align 8
+  %91 = call i64 @nish_arena_mark()
+  %92 = call i8* @World.ring(%struct.World* %90)
+  %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
+  call void @same(i8* bitcast ({ i64, [18 x i8] }* @.str.101 to i8*), i8* %93, i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*))
   ret void
 }
 
@@ -2836,7 +3036,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [9 x i8] }* @.str.91 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [9 x i8] }* @.str.102 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_SUITE, i64 0, i32 2
@@ -2851,6 +3051,7 @@ entry:
   call void @checkHidden()
   call void @checkAllocates()
   call void @checkPointer()
+  call void @checkAround()
   call void @checkRing()
   %7 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %8 = call i32 @nish.Suite.done(%struct.Suite* %7)

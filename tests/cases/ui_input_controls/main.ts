@@ -14,6 +14,7 @@ import {
   KEY_PAGE_UP,
   KEY_RIGHT,
   KEY_SPACE,
+  KEY_TAB,
   KEY_UP,
   MOUSE_LEFT,
   MOUSE_RIGHT,
@@ -129,6 +130,11 @@ const faces = (): void => {
   b.bindBackground(red.ref)
   w.input.move(x, y)
   same('a background bound to the button replaces its looks', `${b.fill}`, `${0xff0000}`)
+  const bare = w.put('bare', w.make.button('Later'), 10, 90)
+  w.show()
+  w.input.focus.focus(b)
+  w.key(KEY_TAB)
+  same('Tab reaches a button that has no handler yet', `${w.input.focus.current.peek()}`, `${bare.id}`)
 }
 
 const flips = (): void => {
@@ -200,6 +206,10 @@ const slides = (): void => {
   w.input.release(900, 20)
   w.input.move(20, 20)
   same('a release ends it', near(v.peek()), '1')
+  const none: f64 = 0
+  v.set(none / none)
+  w.ui.dirty.frame()
+  same('a value that is no number is the left end', `${part(s, 1).x()}`, '10')
 
   v.set(HALF)
   const seen: string[] = []
@@ -318,6 +328,7 @@ const images = (): void => {
   same('too many bytes', pixels(make.image(rgba, 1, 1)), `1x1 67699203`)
   same('too few', pixels(make.image([1, 2, 3, 4, 5], 2, 2)), `2x2 67174915`)
   same('no size', pixels(make.image(rgba, -1, 4)), '0x4 ')
+  same('nor either way', pixels(make.image(rgba, -1, -2)), '0x0 ')
   n.width(40).height(40)
   w.ui.dirty.frame()
   same('fill stretches', box(n), '10,10 40x40')

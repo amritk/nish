@@ -9,8 +9,10 @@ import {
   KEY_ESCAPE,
   KEY_SPACE,
   KEY_TAB,
+  MOD_ALT,
   MOD_CTRL,
   MOD_SHIFT,
+  MOD_SUPER,
 } from 'nish/term'
 import { Suite } from 'nish/testing'
 import { Input, UiEvent } from 'nish/ui/events'
@@ -378,6 +380,32 @@ const checkPointer = (): void => {
   expect('from the signal as well', !second.focused.peek())
 }
 
+const checkAround = (): void => {
+  const w = new World()
+  const { input, log, root, rt, store, ui } = w
+  const a = w.box('a', 0, 0)
+  const b = w.box('b', 50, 0)
+  const panel = w.as('panel', ui.column().width(200).height(100))
+  const leaf = ui.column().width(10).height(10)
+  root.child(panel.child(a.child(ui.row().child(ui.row().child(leaf)))).child(b))
+  w.frame()
+  input.press(5, 5)
+  input.release(5, 5)
+  same('a press deep in a node gives it the focus', w.at(), 'a')
+  expect('and states made after that have it', a.states().focused.peek() && !b.states().focused.peek())
+  w.flush()
+  panel.onKey(store.handler(new Seen('panel', log, ui.event), onKey))
+  input.key(KEY_CHAR, 120, 0, ACTION_PRESS)
+  same('a key reaches a node around the one with the focus', w.flush(), 'panel:key120')
+  same('Tab is not ours with Alt or the system key', `${w.tabs(1, MOD_ALT)} ${w.tabs(1, MOD_SUPER)}`, 'a a')
+
+  const guards = new Store<Guard>(rt, rt.addStore(updateGuards))
+  GUARDS[0] = guards
+  a.onPointerDown(guards.handler(new Guard(input.focus, a, b), jump))
+  input.press(5, 5)
+  same('a handler of a press that moves the focus has the last word', w.at(), 'b')
+}
+
 const checkRing = (): void => {
   const w = new World()
   const { input, root } = w
@@ -392,6 +420,14 @@ const checkRing = (): void => {
   a.left(30)
   w.frame()
   same('it follows the node in the same frame', w.ring(), '27,17 46x26')
+  a.width(60).height(30)
+  w.frame()
+  same('and its size', w.ring(), '27,17 66x36')
+  a.width(0)
+  w.frame()
+  same('which has no ring when it is 0', w.ring(), 'hidden')
+  a.width(40).height(20)
+  w.frame()
   same('and Tab', `${w.tabs(1, 0)}`, 'b')
   w.frame()
   same('to the next node', w.ring(), '57,17 46x26')
@@ -418,6 +454,7 @@ export const main = (): i32 => {
   checkHidden()
   checkAllocates()
   checkPointer()
+  checkAround()
   checkRing()
   return t.done()
 }

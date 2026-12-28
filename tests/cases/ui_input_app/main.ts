@@ -26,6 +26,7 @@ class Tally {
   clicks: f64 = 0
   ups: f64 = 0
   wheelY: f64 = 0
+  turns: f64 = 0
   told: string[] = []
   drawn: UiNode[] = []
 
@@ -52,6 +53,7 @@ const up = (t: Tally): void => {
 
 const wheel = (t: Tally): void => {
   t.wheelY += t.ui.event.wheelY
+  t.turns += 1
 }
 
 const tell = (e: TermEvent): void => {
@@ -144,6 +146,10 @@ export const main = (): i32 => {
   key(KEY_TAB)
   app.draw()
   t.ok('a tree with no input leaves the events for the program', gfxReadInput().step.events.length === 1)
+  node.pointerEvents(false).pointerEvents(true)
+  key(KEY_TAB)
+  app.draw()
+  t.ok('and so does one that only lets the pointer through', gfxReadInput().step.events.length === 1)
 
   node.onClick(store.handler(tally, click)).onWheel(store.handler(tally, wheel))
   gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 400, 400)
@@ -163,6 +169,7 @@ export const main = (): i32 => {
   key(KEY_ENTER)
   app.draw()
   t.ok('a key reaches the node with the focus', tally.clicks === 2)
+  t.ok('and turns no wheel', tally.turns === 1)
 
   app.onEvent = tell
   mouse(ACTION_PRESS, 130, 10)

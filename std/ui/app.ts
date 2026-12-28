@@ -42,7 +42,7 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
+import { ACTION_RELEASE, EVENT_FOCUS, TermEvent } from "../term"
 import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
 import { Ui, UiNode } from "./node"
@@ -61,9 +61,6 @@ export type Painter = (ui: Ui) => void
 // that must not click what the pointer has long left.
 const isCut = (events: TermEvent[], at: i32): boolean => {
   if (at < 0 || at >= toI32(events.length)) {
-    return false
-  }
-  if (events[at].type !== EVENT_MOUSE) {
     return false
   }
   for (let i = at; i < toI32(events.length); i += 1) {
@@ -142,15 +139,15 @@ export class UiApp {
   private readonly pixels: CpuPainter = new CpuPainter()
   /**
    * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
-   * once a node has a handler, `states` or another setter for input.
+   * once a node has a handler, `states` or a `tabIndex`.
    */
   readonly input: Input
   /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
   painter: Painter | null = null
   /**
    * Given each event before the frame it caused is laid out. Leave it `null` in
-   * a game that calls `gfxReadInput()` itself, and give its nodes no handlers: an
-   * event is read once, so the two would each see some of them.
+   * a game that calls `gfxReadInput()` itself, and give its nodes no handler,
+   * `states` or `tabIndex`: an event is read once, so the two would each see some of them.
    */
   onEvent: OnEvent | null = null
   /**

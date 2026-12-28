@@ -535,14 +535,17 @@ again, so copy what you want to keep.
   with a handler for that event. `pointerEvents(false)` lets the pointer through a node
   and all it holds.
 - **The left button holds the node it went down on.** Moves and the release go to that node
-  until the button comes up, so a slider can be dragged from outside its box.
+  until the button comes up, so a slider can be dragged from outside its box. A node with
+  `onPointerDown`, `onPointerUp` or `onPointerMove` holds it as one with `onClick` does,
+  so a button with such a node inside it does not click when the press starts there and
+  ends on the rest of the button.
 - **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
   bind a colour to.
 
 ### The keyboard
 
-Tab goes to the next node with a click or key handler, in tree order, and Shift+Tab
-goes back. Escape leaves. A press of the left button gives the node the keys too. The node that has
+Tab goes to the next node with a click handler, a key handler or a `tabIndex` of 0 or
+more, in tree order, and Shift+Tab goes back. Escape leaves. A press of the left button gives the node the keys too. The node that has
 them is drawn with a ring round it.
 
 `tabIndex(1)` puts a node before those without one, and `tabIndex(-1)` takes it out of
@@ -682,8 +685,8 @@ A game keeps the loop's own mode, which draws all the time. It draws itself firs
 and calls `UiApp.draw` last, and the tree lands on top, in the same frame. It
 needs a `painter` for that: the picture `UiApp` draws by itself has no see-through
 parts, and it is under the frame's sprites. Leave
-`onEvent` unset in a game that reads its own input, and give its nodes no handlers:
-an event is read once, so the two would each see some of them.
+`onEvent` unset in a game that reads its own input, and give its nodes no handler,
+`states` or `tabIndex`: an event is read once, so the two would each see some of them.
 
 The repository has both kinds, for a window and for a page:
 [a settings panel](https://github.com/amritk/nish/blob/main/examples/ui/controls.ts)
