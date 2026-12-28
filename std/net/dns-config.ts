@@ -58,6 +58,7 @@
  * `dnsParseAddress` writes from a literal. The record of what this module
  * refuses and why is `docs/security/dns.md`.
  */
+import { hexCodeValue } from "nish/atoms/hex"
 import { setU16BE } from "nish/bytes"
 import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 
@@ -218,20 +219,6 @@ const dnsCount = (n: i32): i32 => (n > 2147483646 ? n : n + 1)
 /** Whether `b` separates words on a line. */
 const dnsIsBlank = (b: i32): boolean => b === DNS_SPACE || b === DNS_TAB || b === DNS_RETURN
 
-/** The value of one hex digit, either case, or -1. */
-const dnsHexValue = (b: i32): i32 => {
-  if (b >= 48 && b <= 57) {
-    return b - 48
-  }
-  if (b >= 65 && b <= 70) {
-    return b - 55
-  }
-  if (b >= 97 && b <= 102) {
-    return b - 87
-  }
-  return -1
-}
-
 /**
  * Writes the dotted quad `b[from, to)` as its four bytes at `out[at]`, and
  * answers whether it was one: four decimal parts of 0 to 255, each without a
@@ -296,7 +283,7 @@ const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
     const start: i32 = i
     let value: i32 = 0
     while (i < to && i - start < 4) {
-      const d: i32 = dnsHexValue(toI32(b[i]))
+      const d: i32 = hexCodeValue(toI32(b[i]))
       // At most four digits, so `value` is at most 0xfff before each one is added.
       if (d < 0 || d > 15 || value < 0 || value > 4095) {
         break

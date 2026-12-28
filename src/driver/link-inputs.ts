@@ -105,9 +105,18 @@ export const isStaticLibrary = (bytes: string): boolean =>
 /**
  * Whether `bytes` is one object file, for the reason `isStaticLibrary` gives:
  * a relocatable ELF file, so no shared library under an `.o` name, a Mach-O
- * object, a COFF one for x86-64 or arm64, or LLVM bitcode.
+ * object, a COFF one for x86-64 or arm64, or LLVM bitcode. A page (`page`)
+ * takes a wasm module's bytes or bitcode, and a native link never takes the
+ * wasm ones. `wasm-ld` says whether they are relocatable, and
+ * `scripts/build.sh` refuses its answer.
  */
-export const isObjectFile = (bytes: string): boolean => {
+export const isObjectFile = (bytes: string, page: boolean): boolean => {
+  if (startsWithBytes(bytes, 0x42, 0x43, 0xc0, 0xde)) {
+    return true
+  }
+  if (page) {
+    return startsWithBytes(bytes, 0x00, 0x61, 0x73, 0x6d)
+  }
   if (startsWithBytes(bytes, 0x7f, 0x45, 0x4c, 0x46)) {
     // `e_type` is ET_REL, 1, in either byte order.
     const first = byteAt(bytes, 16)
@@ -119,8 +128,5 @@ export const isObjectFile = (bytes: string): boolean => {
     return byteAt(bytes, 12) === 1 && byteAt(bytes, 13) === 0
   }
   const machine = byteAt(bytes, 1)
-  return (
-    startsWithBytes(bytes, 0x42, 0x43, 0xc0, 0xde) ||
-    (byteAt(bytes, 0) === 0x64 && (machine === 0x86 || machine === 0xaa))
-  )
+  return byteAt(bytes, 0) === 0x64 && (machine === 0x86 || machine === 0xaa)
 }

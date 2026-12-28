@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { spawnSeed } from "../self/seed.js"
 import { standsAlone, typeCheckDeclarations } from "../typecheck.js"
+import { runPageCallChecks } from "../page-c/calls.js"
 import { PAGE_LIBC_CODE_BUDGET } from "../runtime-budgets.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import {
@@ -6408,11 +6409,11 @@ export const main = (): i32 => {
         // build's IR is `--compact off`'s byte for byte.
         const holderWant = {
           "json-doc":
-            "std/json-tokenizer.ts:686:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
+            "std/json-tokenizer.ts:669:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
           "zlib-each":
             "std/compress/deflate.ts:960:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
           "request-slot":
-            "std/net/http-server.ts:314:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
+            "std/net/http-server.ts:317:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
         }
         for (const [base, want] of Object.entries(holderWant)) {
           const file = `tests/layout/compact-bench/${base}.ts`
@@ -11516,9 +11517,10 @@ export const pageCSections = () => {
   // ---- page-c: a page that links C sources ------------------------------------
   //
   // scripts/build.sh compiles a package's C into a wasm page (WP115 S1), against
-  // runtime/page-libc.c and a WASI sysroot's libc.a. The IR is written by hand,
-  // so nothing here waits on what the compiler makes of a `nish.link`, and Node
-  // is the page.
+  // runtime/page-libc.c and a WASI sysroot's libc.a. The IR here is written by
+  // hand, so nothing waits on what the compiler makes of a `nish.link`; the
+  // compiler's own pages are tests/page-c/calls.js, called at the end. Node is
+  // the page.
   if (!selects("page-c")) {
     return
   }
@@ -11845,4 +11847,10 @@ export const pageCSections = () => {
       `counts: ${counts?.join(" ")}\n${shown(compiled)}\n${shown(archived)}\n${shown(built.run)}`
     )
   }
+
+  // LLVM bitcode for wasm32, which wasm-ld links as it does an object.
+  const bitcode = path.join(out, "count.bc")
+  spawnSync(process.env.CC || "clang", ["--target=wasm32", "-c", "-emit-llvm", at("count.c"), "-o", bitcode])
+  const objects = { wasm: object, archive, bitcode, host: hostObject }
+  runPageCallChecks({ root, nish: NISH, out, env, build, check, shown, objects })
 }

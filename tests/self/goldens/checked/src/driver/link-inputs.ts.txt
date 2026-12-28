@@ -76,20 +76,21 @@ function isStaticLibrary(bytes: string): boolean -> @isStaticLibrary [exported]
   calls: nish_str_at startsWithBytes
   stackSites=0 stackLocals=0
   callee +0:36 startsWithBytes -> @startsWithBytes
-function isObjectFile(bytes: string): boolean -> @isObjectFile [exported]
+function isObjectFile(bytes: string, page: boolean): boolean -> @isObjectFile [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bytes
   calls: byteAt startsWithBytes
   stackSites=0 stackLocals=0
   callee +0:7 startsWithBytes -> @startsWithBytes
-  local +2:11 first: i32 (const)
-  callee +2:19 byteAt -> @byteAt
-  local +3:11 second: i32 (const)
-  callee +3:20 byteAt -> @byteAt
+  callee +4:12 startsWithBytes -> @startsWithBytes
   callee +6:7 startsWithBytes -> @startsWithBytes
-  callee +8:12 byteAt -> @byteAt
-  callee +8:39 byteAt -> @byteAt
-  local +10:9 machine: i32 (const)
-  callee +10:19 byteAt -> @byteAt
-  callee +12:5 startsWithBytes -> @startsWithBytes
-  callee +13:6 byteAt -> @byteAt
+  local +8:11 first: i32 (const)
+  callee +8:19 byteAt -> @byteAt
+  local +9:11 second: i32 (const)
+  callee +9:20 byteAt -> @byteAt
+  callee +12:7 startsWithBytes -> @startsWithBytes
+  callee +14:12 byteAt -> @byteAt
+  callee +14:39 byteAt -> @byteAt
+  local +16:9 machine: i32 (const)
+  callee +16:19 byteAt -> @byteAt
+  callee +17:10 byteAt -> @byteAt

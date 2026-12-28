@@ -61,6 +61,40 @@ goldens cite.
   A `nish_*` runtime symbol is only a string in the JavaScript, so it never
   reaches the rule.
 
+## The library's tiers
+
+The helpers that `std/` and `src/` share live in two directories below the
+public modules, and an import only goes down (`docs/wp68-shared-libraries.md`
+§5 has the reasons):
+
+| Tier | Files | May import |
+| --- | --- | --- |
+| Atoms | `std/atoms/*.ts`, `std/bytes.ts` | `nish:` builtins |
+| Molecules | `std/molecules/*.ts` | `nish:` builtins, `../atoms/<topic>` and `../bytes` |
+| Organisms | every other `std/` module | anything in `std/`, never `src/` |
+| Pages | `src/`, `examples/` | any tier |
+
+Three `noRestrictedImports` overrides in `biome.json` hold the first three
+rows. A later override's options replace an earlier one's for a file both
+match, so each block repeats the group that keeps `tests/`, `scripts/`,
+`bench/` and `examples/` out of `std/`: a new block repeats it too.
+`tests/fixtures/tiers/` marks each import the rules must refuse, and
+`node tests/run.js tiers` lints it.
+
+- An atom and a molecule are `@internal`: `docs/reference/` has no page for
+  them, and a program outside this repository has no promise that they stay.
+- A `std/` module writes `nish/atoms/hex`. A molecule writes `../atoms/hex`,
+  so that `src/` can come to import it relatively: the seed resolves `nish/` to
+  the modules it shipped with.
+- The rules let `src/` import either tier, but no file there does yet. A file
+  that both `src/` and a `std/` module reach gets its package from whichever
+  import comes first, so its self-host golden differs from one program to the
+  next (`docs/wp68-shared-libraries.md` §15).
+- `std/math.ts`, `failure.ts`, `sort.ts`, `array.ts`, `collections.ts`, `map.ts`,
+  `secret.ts` and `region.ts` import neither tier: the compiler copies them
+  into the module that uses them, and an import there would give every
+  single-file program a second output.
+
 ## The rule set
 
 Biome's `recommended` preset is on in full. On top of it:
