@@ -311,8 +311,8 @@ const unmarkedModule = (bytes) => {
 /**
  * A stream's lines without the first warning whose message holds `words`:
  * one JSON line under `--json`, and otherwise the message with the source line
- * and the caret under it. A report of two or more closes by counting them, and
- * that count drops by one.
+ * and the caret under it. A report of two or more of its kind closes by
+ * counting them, and that count drops by one.
  */
 const withoutWarning = (lines, words) => {
   const at = lines.findIndex((line) => line.includes(words))
@@ -324,12 +324,13 @@ const withoutWarning = (lines, words) => {
     end++
   }
   const kept = withoutLines(lines, at, end)
-  const count = kept.findIndex((line, i) => i >= at && WARNING_COUNT.test(line))
+  // The deprecations are a report of their own, before the performance warnings and with its own count.
+  const kind = lines[at].includes(": deprecation: ") ? "deprecation" : "performance"
+  const count = kept.findIndex((line, i) => i >= at && WARNING_COUNT.exec(line)?.[2] === kind)
   if (count < 0) {
     return kept
   }
-  const [, listed, kind] = WARNING_COUNT.exec(kept[count])
-  const left = Number(listed) - 1
+  const left = Number(WARNING_COUNT.exec(kept[count])[1]) - 1
   return left === 1 ? withoutLines(kept, count, count + 1) : kept.with(count, `${left} ${kind} warnings`)
 }
 
