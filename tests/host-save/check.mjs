@@ -31,7 +31,7 @@ const { loadParts } = await load("page-parts.mjs");
 
 const dir = process.argv[2];
 const loader = await import(pathToFileURL(path.join(dir, "game.mjs")).href);
-const wasm = readFileSync(path.join(dir, "game.wasm"));
+const wasm = new WebAssembly.Module(readFileSync(path.join(dir, "game.wasm")));
 
 let count = 0;
 let failed = 0;

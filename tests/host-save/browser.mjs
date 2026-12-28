@@ -123,7 +123,6 @@ const play = async (kind) => {
   return said;
 };
 
-const fileOf = (dir, name) => ({ file: path.join(dir, name) });
 const run = (kinds) =>
   inChromium({
     route: (pathname) => {
@@ -135,7 +134,7 @@ const run = (kinds) =>
         return { html: pageOf(page[1]) };
       }
       const found = /^\/(runtime|game|gfx|none)\/([\w-]+\.(?:mjs|wasm))$/.exec(pathname);
-      return found === null ? null : fileOf(found[1] === "runtime" ? runtime : BUILDS[found[1]], found[2]);
+      return found === null ? null : { file: path.join(found[1] === "runtime" ? runtime : BUILDS[found[1]], found[2]) };
     },
     expression: `(async () => {
       const play = ${play.toString()};
@@ -147,7 +146,7 @@ const run = (kinds) =>
     })()`,
   });
 
-// Two browsers, so that what the page with no save asks for is its own.
-const [saves, without] = await Promise.all([run(["game", "gfx"]), run(["none"])]);
-const answer = { ...saves, without };
-process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0));
+// Two browsers, so that what the page with no save asks for is its own. A
+// changed runtime is asked only about the pages that save.
+const [saves, without] = await Promise.all([run(["game", "gfx"]), runtime === HERE ? run(["none"]) : null]);
+process.stdout.write(`${JSON.stringify({ ...saves, without })}\n`, () => process.exit(0));

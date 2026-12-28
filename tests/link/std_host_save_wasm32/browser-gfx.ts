@@ -1,8 +1,8 @@
 // The nish/gfx program tests/host-save/browser.mjs runs in a page: it opens
 // its save in `start` and reads there what an earlier page left.
 import { App, runApp } from "nish/gfx"
-import { leaveNumber, savedNumber, saveNumber, stepNumber } from "./browser-save"
-import { saveOpen, saveState } from "nish/host/save"
+import { leaveNumber, openNumber, saveNumber, stepNumber } from "./browser-save"
+import { saveState } from "nish/host/save"
 
 // [0] the number the save held when the page opened.
 const FOUND = new Int32Array(1)
@@ -12,8 +12,7 @@ export const step = (): void => stepNumber()
 export const draw = (alpha: f64): void => {}
 
 export const start = (): i32 => {
-  saveOpen("browser-gfx")
-  FOUND[0] = savedNumber()
+  FOUND[0] = openNumber("browser-gfx")
   const app = new App(draw)
   app.width = 16
   app.height = 16

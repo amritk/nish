@@ -2,16 +2,15 @@
 // opens its save in `init` and reads there what an earlier page left. Its
 // frame stays black.
 import { gameSetSize } from "nish/host/game"
-import { leaveNumber, savedNumber, saveNumber, stepNumber } from "./browser-save"
-import { saveOpen, saveState } from "nish/host/save"
+import { leaveNumber, openNumber, saveNumber, stepNumber } from "./browser-save"
+import { saveState } from "nish/host/save"
 
 // [0] the number the save held when the page opened.
 const FOUND = new Int32Array(1)
 
 export const init = (seed: i32): void => {
   gameSetSize(16, 16)
-  saveOpen("browser-game")
-  FOUND[0] = savedNumber()
+  FOUND[0] = openNumber("browser-game")
 }
 
 export const step = (nowMs: f64): void => stepNumber()

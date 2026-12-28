@@ -155,7 +155,6 @@ try {
     fs.mkdirSync(one.file, { recursive: true });
     eq("desktop: a folder reads as no save, and refuses a write", run(one.env, "my-game", "read", "write=a"), ["true", "[]", "true 3"]);
     eq("desktop: which leaves no temporary file", fs.readdirSync(one.folder), ["save.txt"]);
-    fs.rmdirSync(one.file);
   }
   {
     const one = user();

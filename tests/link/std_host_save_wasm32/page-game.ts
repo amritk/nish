@@ -21,10 +21,8 @@ export const TEXT = new Array<u8>(20000)
 /** `TEXT`'s first `length` bytes. */
 const text = (length: i32): string => {
   const bytes: u8[] = []
-  for (let i: i32 = 0; i < TEXT.length; i++) {
-    if (i < length) {
-      bytes.push(TEXT[i])
-    }
+  for (let i: i32 = 0; i < length && i < TEXT.length; i++) {
+    bytes.push(TEXT[i])
   }
   return String.fromBytes(bytes, 0, toI32(bytes.length))
 }
