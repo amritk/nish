@@ -1,5 +1,6 @@
 // NL9033: a search of the whole array on every pass, where a `Set` built once
-// answers with one probe. `shared`, `unique` and `repeats` warn. The rest are quiet:
+// answers with one probe. `shared`, `unique`, `repeats`,
+// `keptRead` and `keptPush` warn. The rest are quiet:
 // an array the loop made, one it takes from or stores into, one it hands to a
 // function, an element no `Set` keys on (a record), a string, and a search outside a loop.
 const shared = (xs: string[], ys: string[]): i32 => {
@@ -90,6 +91,66 @@ const text = (s: string, parts: string[]): i32 => {
   return n
 }
 
+// The same loops over an array an arrow captured: `keptRead` and `keptPush`
+// warn, and the four after them are quiet, as they are without the arrow.
+const keptRead = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < xs.length; i++) {
+      console.log(xs[i] === y && xs.includes(y))
+    }
+  })
+}
+
+const keptPush = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < 2; i++) {
+      if (!xs.includes(y)) {
+        xs.push(y)
+      }
+    }
+  })
+}
+
+const keptDrained = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < 2; i++) {
+      if (xs.length > 0) {
+        xs.pop()
+      }
+      console.log(xs.includes(y))
+    }
+  })
+}
+
+const keptStored = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < xs.length; i++) {
+      xs[i] = 9
+      console.log(xs.includes(y))
+    }
+  })
+}
+
+const keptHanded = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < 2; i++) {
+      console.log(xs.includes(y))
+      touch(xs)
+    }
+  })
+}
+
+const keptWalked = (xs: i32[], ys: i32[]): void => {
+  ys.forEach((y) => {
+    for (let i = 0; i < 2; i++) {
+      for (const x of xs) {
+        console.log(x)
+      }
+      console.log(xs.includes(y))
+    }
+  })
+}
+
 export const main = (): void => {
   console.log(shared(["a", "b"], ["b", "c"]))
   console.log(unique([1, 2, 1]))
@@ -103,4 +164,12 @@ export const main = (): void => {
   console.log(text("abc", ["a", "z"]))
   const once: i32[] = [1]
   console.log(once.includes(1))
+  keptRead([1, 2], [2])
+  const grown: i32[] = [1]
+  keptPush(grown, [2, 3])
+  console.log(grown.length)
+  keptDrained([1, 2, 3], [3, 2])
+  keptStored([1, 2], [2])
+  keptHanded([1, 2], [2])
+  keptWalked([7], [7])
 }

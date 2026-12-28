@@ -6521,10 +6521,10 @@ function checkLoopCopy(walk: PerfWalk, decl: Node): void -> @checkLoopCopy
   callee +23:3 CheckContext.performance -> @CheckContext.performance
 function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): boolean -> @readOnlyIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isAssignmentOperator isLocalRef nish_panic_index nish_str_eq readOnlyIn sourceLocal unwrapPerfParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isLocalRef#0 isLocalRef#0 readOnlyIn#0 isLocalRef#0 isLocalRef#0 readOnlyIn#0 readOnlyIn#0 readOnlyIn#0
-  pointer root: size=40 writesThrough=false captured=false
-  pointer local: size=64 writesThrough=false captured=false passedTo=isLocalRef#2 isLocalRef#2 readOnlyIn#2 isLocalRef#2 isLocalRef#2 readOnlyIn#2 readOnlyIn#2 readOnlyIn#2
+  calls: isAssignmentOperator isLocalRef nish_panic_index nish_str_eq readOnlyIn src_checker_checker$.namesLocal unwrapPerfParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=isLocalRef#0 isLocalRef#0 readOnlyIn#0 isLocalRef#0 isLocalRef#0 readOnlyIn#0 readOnlyIn#0 src_checker_checker$.namesLocal#0 readOnlyIn#0
+  pointer root: size=40 writesThrough=true captured=true passedTo=src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=isLocalRef#2 isLocalRef#2 readOnlyIn#2 isLocalRef#2 isLocalRef#2 readOnlyIn#2 readOnlyIn#2 src_checker_checker$.namesLocal#2 readOnlyIn#2
   pointer skip: size=40 writesThrough=false captured=false passedTo=readOnlyIn#3 readOnlyIn#3 readOnlyIn#3 readOnlyIn#3
   stackSites=0 stackLocals=0
   local +0:9 written: boolean (const)
@@ -6538,10 +6538,9 @@ function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): bo
   callee +15:39 isLocalRef -> @isLocalRef
   callee +16:12 readOnlyIn -> @readOnlyIn
   callee +16:62 readOnlyIn -> @readOnlyIn
-  local +19:11 bound: Local | null (const)
-  callee +19:19 sourceLocal -> @sourceLocal
-  local +22:14 child: Node (const)
-  callee +23:10 readOnlyIn -> @readOnlyIn
+  callee +19:13 namesLocal -> @src_checker_checker$.namesLocal
+  local +21:14 child: Node (const)
+  callee +22:10 readOnlyIn -> @readOnlyIn
 function unwrapPerfParens(expr: Node): Node -> @unwrapPerfParens
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: expr

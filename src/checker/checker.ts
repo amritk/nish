@@ -3507,14 +3507,17 @@ const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
   )
 }
 
-/** Whether `expr` is a name for `local`. */
+/**
+ * Whether `expr` is a name for `local`. Both sides are followed to the local
+ * they were captured from: inside an arrow, `local` may itself be a capture.
+ */
 const namesLocal = (ctx: CheckContext, expr: Node, local: Local): boolean => {
   const target = unwrapPerfParens(expr)
   if (target.kind !== NodeKind.Ident) {
     return false
   }
   const bound: Local | null = sourceLocal(ctx.program.nodeLocals[target.id])
-  return bound !== null && bound === local
+  return bound !== null && bound === (local.captureOf ?? local)
 }
 
 /** The target `root` assigns, or steps with `++` or `--`; `null` when `root` itself writes nothing. */
@@ -4040,8 +4043,7 @@ const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): bo
     return readOnlyIn(ctx, root.children[0], local, skip) && readOnlyIn(ctx, root.children[2], local, skip)
   }
   if (root.kind === NodeKind.Ident) {
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    return !namesLocal(ctx, root, local)
   }
   for (const child of root.children) {
     if (!readOnlyIn(ctx, child, local, skip)) {
