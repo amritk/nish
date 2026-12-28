@@ -6874,50 +6874,57 @@ export const main = (): void => {}
       }
     }
 
-    // --- what nish/host/device costs a program that does not import it (WP115 S5) ---
-    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
-    // DEVICE_ storage, so the page loads no part for it, and there is no device unit to link.
-    if (!only || "host-device-size".includes(only)) {
-      const dir = path.join(buildDir, "host-device-size")
+    /**
+     * What `nish/host/<name>` costs a program that does not import it: two wasm32 builds that
+     * differ by one import, of `call`. Answers each one's units and the names in its loader that
+     * `storage` finds.
+     */
+    const hostModuleSize = (name, call, storage) => {
+      const dir = path.join(buildDir, `host-${name}-size`)
       fs.rmSync(dir, { recursive: true, force: true })
       fs.mkdirSync(dir, { recursive: true })
-      const at = (name) => path.join(dir, name)
+      const at = (rel) => path.join(dir, rel)
       const body = (extra) =>
         `export const add = (a: i32): i32 => a + 1${extra}\n\nexport const main = (): void => {}\n`
       fs.writeFileSync(at("plain.ts"), body(""))
       fs.writeFileSync(
         at("wired.ts"),
-        `import { deviceShareState } from "nish/host/device"\n\n${body(" + deviceShareState()")}`
+        `import { ${call} } from "nish/host/${name}"\n\n${body(` + ${call}()`)}`
       )
-      /** Compiles `dir/<name>.ts`: its units and the `DEVICE_` names in its loader. */
-      const built = (name) => {
+      const built = (program) => {
         const compiled = spawnNish(
           [
-            at(`${name}.ts`),
+            at(`${program}.ts`),
             "--target",
             "wasm32",
             "--emit-dts",
-            at(`${name}/${name}.d.ts`),
+            at(`${program}/${program}.d.ts`),
             "-o",
-            `${at(`${name}-ll`)}/`,
+            `${at(`${program}-ll`)}/`,
           ],
           { cwd: root, encoding: "utf8" }
         )
         if (compiled.status !== 0) {
           return shown(compiled)
         }
-        const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
-        const loader = fs.readFileSync(at(`${name}/${name}.mjs`), "utf8")
-        const names = [...new Set(loader.match(/DEVICE_(?:CTRL|TITLE|TEXT)\b/g))]
+        const units = fs.readdirSync(at(`${program}-ll`)).filter((file) => file.endsWith(".ll"))
+        const loader = fs.readFileSync(at(`${program}/${program}.mjs`), "utf8")
+        const names = [...new Set(loader.match(storage))]
         return `${units.sort().join(" ")}: ${names.sort().join(" ")}`
       }
-      const wired = built("wired")
+      return { wired: built("wired"), plain: built("plain") }
+    }
+
+    // --- what nish/host/device costs a program that does not import it (WP115 S5) ---
+    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
+    // DEVICE_ storage, so the page loads no part for it, and there is no device unit to link.
+    if (!only || "host-device-size".includes(only)) {
+      const { wired, plain } = hostModuleSize("device", "deviceShareState", /DEVICE_(?:CTRL|TITLE|TEXT)\b/g)
       check(
         "host-device-size: a module that imports nish/host/device lays out its three arrays",
         wired === "device.wasm32.ll text.ll wired.ll: DEVICE_CTRL DEVICE_TEXT DEVICE_TITLE",
         wired
       )
-      const plain = built("plain")
       check(
         "host-device-size: one without the import has none of them, and no device unit",
         plain === "plain.ll: ",
@@ -6925,12 +6932,14 @@ export const main = (): void => {}
       )
     }
 
-    // --- the security scope sees the device's files, and only a record's scope covers one (WP115 S5) ---
-    if (!only || "host-device-scope".includes(only)) {
-      const files = ["std/host/device.ts", "std/host/device.wasm32.ts", "runtime/page-device.mjs"]
-      /** Runs the scope check over a tree holding the device's files and a record whose scope has `rows`. */
+    /**
+     * The security scope sees each of `files`, those of `nish/host/<name>`, and only a record's
+     * scope covers one. `others` and `all` count them in the checks' names.
+     */
+    const hostModuleScope = (name, files, others, all) => {
+      /** Runs the scope check over a tree holding `files` and a record whose scope has `rows`. */
       const scoped = (rows) => {
-        const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-device-scope-"))
+        const tree = fs.mkdtempSync(path.join(os.tmpdir(), `nish-${name}-scope-`))
         const put = (rel, text) => {
           fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
           fs.writeFileSync(path.join(tree, rel), text)
@@ -6960,7 +6969,7 @@ export const main = (): void => {}
       for (const missing of files) {
         const res = scoped(files.filter((file) => file !== missing))
         check(
-          `host-device-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+          `host-${name}-scope: security-scope refuses ${missing} alone when a record's scope names ${others}`,
           res.status === 1 &&
             res.stderr.includes(`${missing}: in no record's scope`) &&
             files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
@@ -6969,10 +6978,16 @@ export const main = (): void => {}
       }
       const full = scoped(files)
       check(
-        "host-device-scope: and passes once a record's scope names all three",
+        `host-${name}-scope: and passes once a record's scope names ${all}`,
         full.status === 0,
         shown(full)
       )
+    }
+
+    // --- the security scope sees the device's files, and only a record's scope covers one (WP115 S5) ---
+    if (!only || "host-device-scope".includes(only)) {
+      const files = ["std/host/device.ts", "std/host/device.wasm32.ts", "runtime/page-device.mjs"]
+      hostModuleScope("device", files, "the other two", "all three")
     }
 
     // --- nish/host/save and the page half that keeps a save (WP114 S5) ---
@@ -6983,6 +6998,8 @@ export const main = (): void => {}
     // The desktop's: tests/host-save/desktop.mjs runs tests/link/std_host_save's program over
     // data folders of its own, two runs at a time and two copies at once.
     if (!only || "host-save".includes(only)) {
+      // relayDatagram resolves a script from tests/host-datagram.
+      const script = (name) => ["..", "host-save", name]
       const why = wasmHostTools()
       if (why !== null) {
         skip(`host-save: ${why}`)
@@ -6991,8 +7008,6 @@ export const main = (): void => {}
         fs.rmSync(dir, { recursive: true, force: true })
         fs.mkdirSync(dir, { recursive: true })
         const at = (name) => path.join(dir, name)
-        // relayDatagram resolves a script from tests/host-datagram.
-        const script = (name) => ["..", "host-save", name]
         const compiled = spawnNish(
           [
             "tests/link/std_host_save_wasm32/page-game.ts",
@@ -7043,13 +7058,7 @@ export const main = (): void => {}
         { cwd: root, encoding: "utf8" }
       )
       if (check("host-save: the desktop half links as a program", native.status === 0, shown(native))) {
-        relayDatagram(
-          "host-save",
-          ["..", "host-save", "desktop.mjs"],
-          [exe],
-          "the desktop checks ran to the end",
-          40
-        )
+        relayDatagram("host-save", script("desktop.mjs"), [exe], "the desktop checks ran to the end", 40)
       }
     }
 
@@ -7057,46 +7066,12 @@ export const main = (): void => {}
     // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
     // SAVE_ storage, so the page loads no part for it, and there is no save unit to link.
     if (!only || "host-save-size".includes(only)) {
-      const dir = path.join(buildDir, "host-save-size")
-      fs.rmSync(dir, { recursive: true, force: true })
-      fs.mkdirSync(dir, { recursive: true })
-      const at = (name) => path.join(dir, name)
-      const body = (extra) =>
-        `export const add = (a: i32): i32 => a + 1${extra}\n\nexport const main = (): void => {}\n`
-      fs.writeFileSync(at("plain.ts"), body(""))
-      fs.writeFileSync(
-        at("wired.ts"),
-        `import { saveState } from "nish/host/save"\n\n${body(" + saveState()")}`
-      )
-      /** Compiles `dir/<name>.ts`: its units and the `SAVE_` names in its loader. */
-      const built = (name) => {
-        const compiled = spawnNish(
-          [
-            at(`${name}.ts`),
-            "--target",
-            "wasm32",
-            "--emit-dts",
-            at(`${name}/${name}.d.ts`),
-            "-o",
-            `${at(`${name}-ll`)}/`,
-          ],
-          { cwd: root, encoding: "utf8" }
-        )
-        if (compiled.status !== 0) {
-          return shown(compiled)
-        }
-        const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
-        const loader = fs.readFileSync(at(`${name}/${name}.mjs`), "utf8")
-        const names = [...new Set(loader.match(/SAVE_(?:CTRL|TEXT)\b/g))]
-        return `${units.sort().join(" ")}: ${names.sort().join(" ")}`
-      }
-      const wired = built("wired")
+      const { wired, plain } = hostModuleSize("save", "saveState", /SAVE_(?:CTRL|TEXT)\b/g)
       check(
         "host-save-size: a module that imports nish/host/save lays out its two arrays",
         wired === "save-place.ll save.wasm32.ll text.ll wired.ll: SAVE_CTRL SAVE_TEXT",
         wired
       )
-      const plain = built("plain")
       check(
         "host-save-size: one without the import has none of them, and no save unit",
         plain === "plain.ll: ",
@@ -7112,51 +7087,7 @@ export const main = (): void => {}
         "std/host/save-place.ts",
         "runtime/page-save.mjs",
       ]
-      /** Runs the scope check over a tree holding the save's files and a record whose scope has `rows`. */
-      const scoped = (rows) => {
-        const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-save-scope-"))
-        const put = (rel, text) => {
-          fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
-          fs.writeFileSync(path.join(tree, rel), text)
-        }
-        for (const file of files) {
-          put(file, "")
-        }
-        // The directories the script walks without asking whether they are there.
-        for (const walked of ["std/net", "std/crypto"]) {
-          fs.mkdirSync(path.join(tree, walked), { recursive: true })
-        }
-        put(
-          "docs/security/r.md",
-          `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`
-        )
-        put(
-          "docs/security/README.md",
-          "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n"
-        )
-        const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], {
-          encoding: "utf8",
-          timeout: 60000,
-        })
-        fs.rmSync(tree, { recursive: true, force: true })
-        return res
-      }
-      for (const missing of files) {
-        const res = scoped(files.filter((file) => file !== missing))
-        check(
-          `host-save-scope: security-scope refuses ${missing} alone when a record's scope names the other three`,
-          res.status === 1 &&
-            res.stderr.includes(`${missing}: in no record's scope`) &&
-            files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
-          shown(res)
-        )
-      }
-      const full = scoped(files)
-      check(
-        "host-save-scope: and passes once a record's scope names all four",
-        full.status === 0,
-        shown(full)
-      )
+      hostModuleScope("save", files, "the other three", "all four")
     }
 
     // --- examples/game-net-chat: two players over one server (WP102 S5) ---
