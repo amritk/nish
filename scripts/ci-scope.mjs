@@ -2046,7 +2046,7 @@ const SHARDS = 9
 export const NEEDS = {
   wine: { sections: [WINDOWS_SECTION], shard: 3 },
   simd: { sections: ["simd"], shard: 2 },
-  browser: { sections: ["playground", "hostDatagramE2e", "realtimeBench"], shard: 1 },
+  browser: { sections: ["playground", "hostDatagramE2e", "gameInstall", "realtimeBench"], shard: 1 },
   landlock: { sections: ["sandbox"], shard: 1 },
   "par-map-vector": { sections: ["parMapVector"], shard: 1 },
   "cpu-level": { sections: ["cpuLevel"], shard: 1 },

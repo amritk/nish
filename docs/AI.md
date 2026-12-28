@@ -1308,7 +1308,7 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions
@@ -2962,6 +2962,70 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
+- [`nish/fsm`](../std/fsm.ts): `fsmBuild(rules, initial, allowUnreachable)` checks a state machine's rules; `machine.step(state, event)` is a `Result`; `FsmTrace`, `toMermaid`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/state-machines.md)
+
+**A state machine**: copy this, then change the enums and every line that names
+a member of them. The rules and the machine cannot be module constants, so a function builds them.
+The state is your own variable or field: the machine does not hold it. A rule
+has no condition: test it first and send a different event (`Retry` or
+`GiveUp`). Leave `default` out of the effect `switch`, so that a new effect does
+not compile until it has a `case`.
+
+<!-- nish:ok -->
+```ts
+import { FsmBuildError, FsmRule, Machine, fsmBuild } from "nish/fsm";
+
+enum State { Idle, Sending, Done, Failed }
+enum Event { Start, Sent, Retry, GiveUp }
+enum Effect { None, Send, Report }
+
+const uploadMachine = (): Result<Machine<State, Event, Effect>, FsmBuildError> => {
+  const rules: FsmRule<State, Event, Effect>[] = [
+    { from: State.Idle, event: Event.Start, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.Sent, to: State.Done, effect: Effect.None },
+    { from: State.Sending, event: Event.Retry, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.GiveUp, to: State.Failed, effect: Effect.Report },
+  ];
+  return fsmBuild(rules, State.Idle, false); // false: refuse an unreachable state
+};
+
+const run = (effect: Effect): void => {
+  switch (effect) {
+    case Effect.None: break;
+    case Effect.Send: console.log("sending"); break;
+    case Effect.Report: console.error("the upload failed"); break;
+  }
+};
+
+class Upload {
+  private readonly machine: Machine<State, Event, Effect>;
+  private state: State;
+
+  constructor(machine: Machine<State, Event, Effect>) {
+    this.machine = machine;
+    this.state = machine.initial;
+  }
+
+  handle(event: Event): boolean {
+    const move = this.machine.step(this.state, event);
+    if (!move.ok) {
+      return false; // no rule for this event in this state
+    }
+    this.state = this.machine.next(move.value);
+    run(this.machine.effect(move.value));
+    return true;
+  }
+}
+
+export const main = (): i32 => {
+  const built = uploadMachine();
+  if (!built.ok) {
+    return 1;
+  }
+  const upload = new Upload(built.value);
+  return upload.handle(Event.Start) && upload.handle(Event.Sent) ? 0 : 2;
+};
+```
 
 ### Proving it cannot panic
 

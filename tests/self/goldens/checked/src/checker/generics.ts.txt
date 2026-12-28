@@ -4350,8 +4350,6 @@ import isExposeTemplate from "../features/secret/secret" -> function @isExposeTe
 import isSecretPayload from "../features/secret/secret" -> function @isSecretPayload
 import isSecretTemplate from "../features/secret/secret" -> function @isSecretTemplate
 import recordExposeCall from "../features/secret/secret" -> function @recordExposeCall
-import SECRET_EXPOSE from "../features/secret/secret" -> const SECRET_EXPOSE
-import SECRET_EXPOSE_WITH from "../features/secret/secret" -> const SECRET_EXPOSE_WITH
 import secretArgumentRefusal from "../features/secret/secret" -> function @secretArgumentRefusal
 import secretArgumentShapeMessage from "../features/secret/secret" -> function @secretArgumentShapeMessage
 import secretRoleOf from "../features/secret/secret" -> function @secretRoleOf
@@ -4375,12 +4373,6 @@ import FunctionSig from "./program" -> struct FunctionSig
 import ImportBinding from "./program" -> struct ImportBinding
 import Instantiation from "./program" -> struct Instantiation
 import JSON_NONE from "./program" -> const JSON_NONE
-import MAP_GET_OR_INSERT from "./program" -> const MAP_GET_OR_INSERT
-import MAP_HASH_KEY from "./program" -> const MAP_HASH_KEY
-import MAP_NONE from "./program" -> const MAP_NONE
-import MAP_RESERVE from "./program" -> const MAP_RESERVE
-import MAP_SAME_KEY from "./program" -> const MAP_SAME_KEY
-import MAP_STORED_KEY from "./program" -> const MAP_STORED_KEY
 import PAR_FROM from "./program" -> const PAR_FROM
 import PAR_MAP from "./program" -> const PAR_MAP
 import PAR_MAP_NEW from "./program" -> const PAR_MAP_NEW
@@ -4478,7 +4470,7 @@ function isInterfaceType(ctx: CheckContext, type: i32): boolean -> @isInterfaceT
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
   callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
-function mapIntrinsicRole(template: TemplateInfo): i32 -> @mapIntrinsicRole
+function mapIntrinsicRole(template: TemplateInfo): MapCall -> @mapIntrinsicRole
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isCollections CheckedProgram.isMapExtras nish_str_eq
   pointer template: size=64 writesThrough=false captured=false
@@ -5320,7 +5312,7 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   local +192:9 caller: FunctionSig | null (const)
   callee +193:27 isParallelEntry -> @isParallelEntry
   callee +194:5 recordParallelCall -> @recordParallelCall
-  local +197:9 role: i32 (const)
+  local +197:9 role: SecretCall (const)
   callee +197:16 secretRoleOf -> @secretRoleOf
   callee +199:5 recordExposeCall -> @recordExposeCall
   local +202:9 regionRole: i32 (const)

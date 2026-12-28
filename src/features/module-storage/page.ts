@@ -5,7 +5,8 @@
  * lends it the caller's pixels for the frame, and `runtime/page-gfx.mjs`
  * writes the texture straight from memory at that window. `std/gfx/image.ts`
  * makes its images and lends their pixels through it (WP113 S1), and
- * `runtime/page-gfx-image.mjs` answers those two.
+ * `runtime/page-gfx-image.mjs` answers those two. `std/gfx/mesh.ts` sends its
+ * meshes the same way (WP114 S1), and `runtime/page-gfx-mesh.mjs` keeps them.
  */
 
 /** The wasm import module a `--host` file's functions come from: the page's `imports.host`. */
@@ -35,11 +36,21 @@ export const PAGE_GFX_IMPORT_MODULE: string = "nish/page/gfx"
  * has no device to make it on; `flags` is 0 today. `nishPageGfxImageWrite`
  * takes the window's bytes as a rectangle of one of its layers, rows from the
  * top, and answers 1 when it wrote them.
+ *
+ * `nishPageGfxMeshNew` declares a mesh of `floats` floats and `indices`
+ * indices and answers its number plus 1, so the weak 0 is a refusal; `flags`
+ * is 0 today. `nishPageGfxMeshVertices` and `nishPageGfxMeshIndices` take the
+ * next window of its floats and of its indices, `to` being how many it has
+ * already, and answer 1 when they wrote it. An index outside 0 to 65,535
+ * refuses its window.
  */
 export const PAGE_GFX_TEXT: string =
   "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\n" +
   "export function nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32 { return 0 }\n" +
-  "export function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 { return 0 }\n"
+  "export function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 { return 0 }\n" +
+  "export function nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32 { return 0 }\n" +
+  "export function nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32 { return 0 }\n" +
+  "export function nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32 { return 0 }\n"
 
 /** What a program outside `std/` is told when it imports the page's module (NL3064). */
 export const PAGE_MODULE_REFUSAL: string =

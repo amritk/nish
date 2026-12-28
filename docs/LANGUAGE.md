@@ -8744,6 +8744,16 @@ before code that may panic when those bytes matter.
   is refused (`tests/link/reject_header_handle_free_name`), and so is one
   that shares its C name with a function the header declares
   (`tests/link/reject_header_handle_typedef_name`).
+- **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
+  destructor and can be moved and not copied (`tests/hpp/handles`). An export
+  that puts a name in the C header which the compiler knows as the C library's
+  is refused, whether it is a function (`rand`), a type (`div_t`) or an
+  enum's member (`SEEK.SET`, which C spells `SEEK_SET`). So is one named
+  like the header's namespace, and so is a handle class named like a wrapper's
+  member:
+  `` every handle's class has a member `release`, so the C++ header
+  `--emit-hpp` writes would not compile: rename it `` (NL4023,
+  `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
 - **A JavaScript host is given none,** because it runs no close. In a build
   that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
   module, the entry exports no handle class and no function whose parameters or
@@ -9793,22 +9803,28 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `std/` module imports `nish/gfx/page`, a host module with no file whose
   text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
-  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has six:
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
-  shows a frame's pixels,
+  shows a frame's pixels;
   `nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
-  makes an image, and
+  makes an image and
   `nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
-  writes a rectangle of one of its layers (WP113 S1). A module imports only the
-  ones it calls. The first and the last are
-  buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
+  writes a rectangle of one of its layers (WP113 S1);
+  `nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32`
+  declares a mesh and answers its number plus 1, and
+  `nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32` and
+  `nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32`
+  send the next of its floats and of its indices (WP114 S1). A module imports only the
+  ones it calls. Those that take an array are
+  buffer windows as below, so `gfxPresentPixels`, `gfxImageWrite` and `gfxMesh` lend the caller's array
   to the page as any window is lent: a copy with two memories, the array itself
   with `--memories 1`. In a build no page instantiates, a native one or
   `--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-  defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+  defines all six. A call to one is no `ffi` call: it only takes the caller's pixels for
   the GPU, so `--deny ffi` and `--deterministic` let a program that presents
-  a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
+  a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`).
+  A program outside `std/`
   that imports it is refused (NL3064,
   `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
   `tests/link/reject_page_module_user`).
@@ -20202,8 +20218,9 @@ Every refusal in the program is reported before it exits.
 #### Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-dts`/`--emit-napi`/
-`--emit-napi-async` sidecars are refused beside it with exit 2, and so is
+`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
+and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
 directory is exit 2 as well, and so is a program that cannot be laid out
 under one directory: a module above the directory of the others, or two

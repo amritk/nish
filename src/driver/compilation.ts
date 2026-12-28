@@ -197,8 +197,7 @@ import {
 } from "./branding"
 import {
   grantPlace,
-  ENGINE_TOO_OLD,
-  ENGINE_UNREADABLE,
+  EngineFloor,
   MANIFEST_FOUND,
   MANIFEST_NOT_NISH,
   MANIFEST_OTHER_MODE,
@@ -2102,11 +2101,11 @@ export class Compilation {
     // be trusted with its source, and a file that happens to resolve does not
     // change that (`docs/wp21-packages.md` §6).
     const engine = manifestEngineCheck(text, PACKAGE_CONDITION, VERSION)
-    if (engine === ENGINE_TOO_OLD) {
+    if (engine === EngineFloor.TooOld) {
       failed.error = `Package \`${parsed.name}\` needs a newer compiler: its \`engines.${PACKAGE_CONDITION}\` asks for \`${manifestEngineRange(text, PACKAGE_CONDITION)}\` and this is ${CLI} ${VERSION}`
       return failed
     }
-    if (engine === ENGINE_UNREADABLE) {
+    if (engine === EngineFloor.Unreadable) {
       failed.error = `Package \`${parsed.name}\` declares \`engines.${PACKAGE_CONDITION}\` as \`${manifestEngineRange(text, PACKAGE_CONDITION)}\`, which is not a range this compiler reads: the one it accepts is a floor, \`>=X.Y.Z\` or \`>=X.Y\``
       return failed
     }

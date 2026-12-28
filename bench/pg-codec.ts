@@ -25,6 +25,7 @@ import {
   PgBinaryArray,
   PgConfig,
   PgConnection,
+  pgLifecycle,
 } from "nish/net/postgres"
 import { secret, wipe } from "nish:secret"
 
@@ -231,8 +232,12 @@ const started = (): PgConnection | null => {
   const config = new PgConfig()
   config.user = "bench"
   config.database = "bench"
+  const lifecycle = pgLifecycle()
+  if (!lifecycle.ok) {
+    return null
+  }
   const password = secret(new Array<u8>(0))
-  const conn = new PgConnection(config, password, ascii("nish-pg-codec-nnce"))
+  const conn = new PgConnection(config, password, ascii("nish-pg-codec-nnce"), lifecycle.value)
   wipe(password)
   conn.sent(conn.outputEnd() - conn.outputStart())
   const startup: u8[] = startupStream()

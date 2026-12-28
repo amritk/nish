@@ -8,15 +8,19 @@
 // whose `args` allow only `fs.read`, for its recordings. The whole
 // `--emit-capabilities` report is not pinned: it names each of the module's
 // panic sites by line, so it would move with every edit to it.
-import { PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 export const main = (): i32 => {
   const config = new PgConfig();
   config.user = "app";
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const nonce: u8[] = new Array<u8>(18);
   const password = secret(new Array<u8>(0));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
   console.log(conn.outputEnd() > 0 && conn.next() === PG_NEED_MORE);
   conn.dispose();

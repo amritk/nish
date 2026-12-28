@@ -49,6 +49,7 @@ import {
   PgBatcher,
   PgConfig,
   PgConnection,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { connectResult, netAddress, netClose, netRead, netWrite, pollAdd, pollCreate, pollModify, pollWait, tcpConnect } from "nish:net";
 import { secret, wipe } from "nish:secret";
@@ -98,8 +99,12 @@ export const main = (): i32 => {
   if (crypto.getRandomValues(nonce).isErr()) {
     return 1; // no random bytes to give
   }
+  const lifecycle = pgLifecycle(); // one serves every connection
+  if (!lifecycle.ok) {
+    return 1;
+  }
   const password = secret(bytesOf("app password"));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
 
   const batch = new PgBatchConfig();
@@ -191,6 +196,17 @@ export const main = (): i32 => {
 A real program keeps one loop for all its sockets, asks for writability only
 while output is queued, and gives up on a connection that stays silent; the
 shape stays the same.
+
+## One lifecycle for every connection
+
+`pgLifecycle()` builds the table of rules a connection follows from its
+startup message to its end. The table keeps nothing about any connection, so
+build it once and pass its value to every `PgConnection`; building one per
+connection works too, and only repeats the work. It answers a
+[`Result`](../language/errors.md) because
+[`nish/fsm`](standard-library.md#nishfsm) checks rules as it builds them. No setting or
+server changes the answer. A pool builds its own, so a program that uses
+[`PgPool`](#a-pool) or the async pool never calls it.
 
 ## Events
 
