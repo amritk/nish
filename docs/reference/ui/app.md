@@ -77,11 +77,12 @@ class UiApp
 | --- | --- |
 | `new UiApp(ui: Ui)` | Connects a tree to the loop, by setting its `dirty.requestRedraw`. |
 | `height: i32` | The frame's height in pixels, the unit of an event's `y`. It is read with `width`. |
-| `onEvent: OnEvent \| null` | Given each event before the frame it caused is laid out. Leave it `null` in a game that calls `gfxReadInput()` itself: an event is read once, so the two would each see some of them. |
+| `readonly input: Input` | Brings the events to the nodes, after `onEvent` had each. The app reads events for it once a node has a handler, `states` or another setter for input. |
+| `onEvent: OnEvent \| null` | Given each event before the frame it caused is laid out. Leave it `null` in a game that calls `gfxReadInput()` itself, and give its nodes no handlers: an event is read once, so the two would each see some of them. |
 | `readonly paint: Paint` | What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. |
 | `painter: Painter \| null` | Draws the tree in place of `paint`. `null` for the picture that `paint` describes. |
 | `readonly ui: Ui` | The tree this draws. |
-| `width: i32` | The frame's width in pixels, as the events last read left it: the unit an event's `x` counts in. It is 0 until events are read, so a program with no `onEvent` never has it. |
+| `width: i32` | The frame's width in pixels, as the events last read left it: the unit an event's `x` counts in. It is 0 until events are read, so a program with no `onEvent`, whose nodes take no events either, never has it. |
 | `draw(): boolean` | Draws one frame of the tree. Call it once from the program's `draw`, after whatever the tree is drawn over. |
 
 ## Types

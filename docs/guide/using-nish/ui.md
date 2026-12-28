@@ -18,6 +18,9 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | a property that never changes | [its value setter](#a-tree-that-follows-its-state): `gap(8)` |
 | a property that follows a signal | [its bind setter](#a-tree-that-follows-its-state): `bindGap(gap.ref)` |
 | what a click does | [`onClick`](#a-tree-that-follows-its-state) |
+| a button, a checkbox, a slider | [`makeControls`](#controls) |
+| a node that answers the mouse or the keys | [`onPointerDown`, `onKey` and the others](#what-a-node-is-told) |
+| to choose which node gets the keys | [`tabIndex`](#the-keyboard), and `input.focus` |
 | to know when to draw, and what | [`ui.dirty`](#what-a-change-touches) |
 | boxes that share the room, wrap or line up | [the layout setters](#where-each-box-goes): `grow`, `flexWrap`, `itemsCenter` |
 | where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
@@ -29,6 +32,9 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 
 Every declaration is in the library reference, under
 [`nish/ui/node`](../../reference/ui/node.md),
+[`nish/ui/controls`](../../reference/ui/controls.md),
+[`nish/ui/events`](../../reference/ui/events.md),
+[`nish/ui/focus`](../../reference/ui/focus.md),
 [`nish/ui/dirty`](../../reference/ui/dirty.md),
 [`nish/ui/layout`](../../reference/ui/layout.md),
 [`nish/ui/paint`](../../reference/ui/paint.md),
@@ -444,6 +450,101 @@ A number outside its range is brought into it: a negative gap, padding, border,
 negative width or height means as large as the content, and a negative `basis`
 means the width or height that is set. Those are also what a node starts with.
 
+## Controls
+
+`makeControls(ui)` answers the maker of the basic controls. Each one is a node like
+any other, so every setter still works on it. A control keeps no state: a
+checkbox, a toggle and a slider are given the signal they show and write.
+
+<!-- nish:ok -->
+```ts controls.ts
+import { Rt, signal } from "nish/signals";
+import { ACTION_PRESS, KEY_RIGHT, KEY_SPACE, KEY_TAB } from "nish/term";
+import { makeControls } from "nish/ui/controls";
+import { Input } from "nish/ui/events";
+import { makeUi } from "nish/ui/node";
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  const make = makeControls(ui);
+  const isLoud = signal(rt, false);
+  const speed = signal(rt, toF64(5));
+  ui.column().gap(8).padding(16).child(make.checkbox(isLoud)).child(make.slider(speed, 0, 10, 1));
+  ui.dirty.frame();
+
+  const input = new Input(ui);
+  input.press(20, 20);  // the checkbox is under this point
+  input.release(20, 20);
+  console.log(isLoud.get());  // true
+  input.key(KEY_SPACE, 0, 0, ACTION_PRESS);  // it has the keys now
+  console.log(isLoud.get());  // false
+  input.key(KEY_TAB, 0, 0, ACTION_PRESS);  // on to the slider
+  input.key(KEY_RIGHT, 0, 0, ACTION_PRESS);
+  console.log(speed.get());  // 6
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run controls.ts
+true
+false
+6
+```
+
+In a window, a [`UiApp`](#a-tree-in-a-window) has the `Input`, as `app.input`, and
+gives it every event. Make one yourself only for a tree that has no `UiApp`.
+
+| Make | What it is |
+| --- | --- |
+| `make.text(words)` | a text in the colour of the other controls |
+| `make.button(label)` | a button. Say what it does with `onClick` |
+| `make.checkbox(on)` | a box that is checked while `on` is `true`. A click turns `on` over |
+| `make.toggle(on)` | the same, as a switch |
+| `make.slider(value, min, max, step)` | a knob on a track. A drag, the arrow keys, Page Up, Page Down, Home and End move `value`. A `step` of 0 allows every value |
+| `make.image(rgba, w, h)` | a picture from its bytes, four a pixel: red, green, blue, alpha |
+
+- **Your own `onClick` replaces the control's.** A checkbox with one no longer turns
+  its signal over, so do that in your handler.
+- **`fit(Fit.Contain)` keeps an image's shape** when its box has another one.
+  `Fit.Cover` keeps it too and cuts off what does not fit. The default,
+  `Fit.Fill`, stretches it.
+
+### What a node is told
+
+| Setter | Runs when |
+| --- | --- |
+| `onClick` | the left button came up over the node it went down on, or Enter or Space was pressed |
+| `onPointerDown`, `onPointerUp` | a button went down or came up |
+| `onPointerMove` | the pointer moved over the node, or anywhere while the node holds it |
+| `onKey` | a key was pressed, or repeats, while the node has the keys |
+| `onWheel` | the wheel turned over the node |
+
+A handler reads what happened from `ui.event`: `x` and `y` from
+the window's corner in the same pixels as `node.x()`, `button`, `key`, `code`,
+`modifiers`, and `wheelX` and `wheelY`. It is one record that the next event writes
+again, so copy what you want to keep.
+
+- **The node on top is asked first**, then the node it is in, and so on up to one
+  with a handler for that event. `pointerEvents(false)` lets the pointer through a node
+  and all it holds.
+- **The left button holds the node it went down on.** Moves and the release go to that node
+  until the button comes up, so a slider can be dragged from outside its box.
+- **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
+  bind a colour to.
+
+### The keyboard
+
+Tab goes to the next node with a click or key handler, in tree order, and Shift+Tab
+goes back. Escape leaves. A press of the left button gives the node the keys too. The node that has
+them is drawn with a ring round it.
+
+`tabIndex(1)` puts a node before those without one, and `tabIndex(-1)` takes it out of
+Tab's way but still lets the pointer give it the keys. From code, call
+`app.input.focus.focus(node)` or `blur()`.
+
 ## What to know
 
 - **A child cannot be taken out again** or moved. Bind a row to a signal and
@@ -538,15 +639,15 @@ run a program in a web page, where the page calls the exported `start` and `draw
 - **`GFX_RUN_WAIT_EVENTS` lets the program sleep.** The loop then draws only when
   a frame is asked for or an event arrives.
 - **`onEvent` is given each key, mouse and focus event**, before the frame is laid
-  out. So what the event changes is on the screen in that same frame. Nothing
-  finds the node under the mouse yet: compare `event.x` and `event.y` yourself.
-  They count in the window's pixels, not in the camera's units, and `UiApp.width`
+  out. So what the event changes is on the screen in that same frame. The nodes get
+  the event after it, so use it for what belongs to no node, such as a shortcut.
+  `event.x` and `event.y` count in the window's pixels, not in the camera's units, and `UiApp.width`
   and `UiApp.height` are the window's size in the same pixels. Read them in
   `onEvent`: they are set just before it is called, so in `painter` they can be 0
   or the size at an earlier event.
 - **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
-  given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
-  `wheelY`, is not given.
+  given as a press of a `MOUSE_WHEEL_*` button. How far it turned goes to
+  [a node's `onWheel`](#what-a-node-is-told).
 - **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)
   say where each one is.
   `ui.dirty.laidOut` and `ui.dirty.painted` are the nodes that changed, so keep
@@ -575,12 +676,14 @@ A game keeps the loop's own mode, which draws all the time. It draws itself firs
 and calls `UiApp.draw` last, and the tree lands on top, in the same frame. It
 needs a `painter` for that: the picture `UiApp` draws by itself has no see-through
 parts, and it is under the frame's sprites. Leave
-`onEvent` unset in a game that reads its own input: an event is read once, so the
-two would each see some of them.
+`onEvent` unset in a game that reads its own input, and give its nodes no handlers:
+an event is read once, so the two would each see some of them.
 
 The repository has both kinds, for a window and for a page:
+[a settings panel](https://github.com/amritk/nish/blob/main/examples/ui/controls.ts)
+of every control and
 [a todo list](https://github.com/amritk/nish/blob/main/examples/ui/todos.ts) that
-sleeps and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
+sleep, and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
 
 ### Without a window
 

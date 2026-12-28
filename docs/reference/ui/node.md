@@ -6,6 +6,7 @@ The retained tree a native UI is made of. A `UiNode` has two setters for each pr
 
 ```ts
 import {
+  Fit,
   Ui,
   UiError,
   UiNode,
@@ -121,6 +122,7 @@ class Ui
 | Member | |
 | --- | --- |
 | `readonly dirty: Dirty` | What the next frame redoes, and the hook that asks for one. |
+| `readonly event: UiEvent` | The event a handler was called for. The next one overwrites it, so copy out what you keep. |
 | `readonly layout: Layout` | Where each node is, and what measures a node without children. |
 | `readonly rt: Rt` | The graph its bindings are on. |
 | `column(): UiNode` | Makes a node whose children are one below the other. |
@@ -238,6 +240,7 @@ class UiNode
 | `contentEvenly(): UiNode` | Shares the spare room between the lines and the ends alike. |
 | `contentStart(): UiNode` | Puts the lines at the start. |
 | `contentStretch(): UiNode` | Shares the spare room among the lines of a node that wraps. This is how a node starts. |
+| `fit(v: Fit): UiNode` | Sets what the image of the node does when the node has another shape. It is `Fit.Fill` until this is called. |
 | `flexCol(): UiNode` | Puts the children one below the other, from the top down. |
 | `flexColReverse(): UiNode` | Puts the children one above the other, from the bottom up. |
 | `flexNowrap(): UiNode` | Keeps the children on one line. This is how a node starts. |
@@ -292,13 +295,19 @@ class UiNode
 | `minWidth(v: i32): UiNode` | Sets the least width. |
 | `minWidthAuto(): UiNode` | Lets the node shrink to the narrowest its content can be, and no more. This is how a node starts. |
 | `minWidthPct(p: f64): UiNode` | Sets the least width as a share of the parent's content. |
-| `onClick(h: Handler): UiNode` | Keeps the handler a click on the node fires, in place of any before. It marks nothing. |
+| `onClick(h: Handler): UiNode` | Keeps the handler a click on the node fires, in place of any before. It marks nothing. With it, the node takes the focus, and Enter and Space click it. |
+| `onKey(h: Handler): UiNode` | Keeps the handler that a key fires while the node, or one in it, has the focus. It is called for a press and for each repeat. With it, the node takes the focus. |
+| `onPointerDown(h: Handler): UiNode` | Keeps the handler that a mouse button going down on the node fires. It reads the button and the place from `Ui.event`. |
+| `onPointerMove(h: Handler): UiNode` | Keeps the handler that the pointer fires as it moves over the node, or anywhere from a press of the left button on the node until that button comes up. |
+| `onPointerUp(h: Handler): UiNode` | Keeps the handler that a mouse button coming up fires. For the left button it is that of the node that took the press, wherever the pointer is by then. |
+| `onWheel(h: Handler): UiNode` | Keeps the handler that the wheel fires over the node. |
 | `opacity(v: f64): UiNode` | Sets the opacity. |
 | `padding(v: i32): UiNode` | Sets the space around the children, on each side. |
 | `paddingBottom(v: i32): UiNode` | Sets the space between the bottom edge and the children. |
 | `paddingLeft(v: i32): UiNode` | Sets the space between the left edge and the children. |
 | `paddingRight(v: i32): UiNode` | Sets the space between the right edge and the children. |
 | `paddingTop(v: i32): UiNode` | Sets the space between the top edge and the children. |
+| `pointerEvents(v: boolean): UiNode` | Says whether the pointer finds the node and what is in it. It starts as `true`. |
 | `pressed(v: boolean): UiNode` | Sets whether the node looks pressed. |
 | `relative(): UiNode` | Puts the node back in its line. This is how a node starts. |
 | `right(v: i32): UiNode` | Sets how far an `absolute` node is from the right edge of its parent, inside the border. A node in the flow ignores it. |
@@ -311,6 +320,8 @@ class UiNode
 | `selfStretch(): UiNode` | As the parent's `itemsStretch`, for this node alone. |
 | `shown(): string` | The text the node shows. |
 | `shrink(v: f64): UiNode` | Sets how much of what a line lacks the node gives up. A node starts with 1. |
+| `states(): NodeStates` | Answers what the pointer and the keyboard do to the node, as signals to bind to. They are made by the first call, so a node nobody asks has none. A node that has them takes a press, so `pressed` tells of one without a handler. |
+| `tabIndex(n: i32): UiNode` | Lets the node take the focus without a click or key handler, and says when Tab reaches it. |
 | `text(s: string): UiNode` | Sets the text. |
 | `top(v: i32): UiNode` | Sets how far an `absolute` node is from the top edge of its parent, inside the border. A node in the flow ignores it. |
 | `topAuto(): UiNode` | Leaves the top edge of an `absolute` node to its size and the other edges. This is how a node starts. |

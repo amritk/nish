@@ -163,7 +163,7 @@ const markOf = (c: Control): f64 => (c.isOn() ? 1 : 0)
 
 const checkFace = (c: Control): i32 => (c.isOn() ? ACCENT : PAPER)
 
-const trackFace = (c: Control): i32 => (c.isOn() ? ACCENT : EDGE)
+const edgeFace = (c: Control): i32 => (c.isOn() ? ACCENT : EDGE)
 
 const knobLeft = (c: Control): i32 => (c.isOn() ? TOGGLE_WIDTH - TOGGLE_KNOB - 4 : NARROW)
 
@@ -288,7 +288,7 @@ export class Controls {
       .width(CHECK_SIZE)
       .height(CHECK_SIZE)
       .border(2)
-      .color(EDGE)
+      .bindColor(made.computedI32(c, edgeFace))
       .itemsCenter()
       .justifyCenter()
       .bindBackground(made.computedI32(c, checkFace))
@@ -309,7 +309,7 @@ export class Controls {
       .width(TOGGLE_WIDTH)
       .height(TOGGLE_HEIGHT)
       .padding(2)
-      .bindBackground(made.computedI32(c, trackFace))
+      .bindBackground(made.computedI32(c, edgeFace))
       .child(knob.bindMarginLeft(made.computedI32(c, knobLeft)))
   }
 

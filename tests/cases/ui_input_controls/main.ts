@@ -143,6 +143,7 @@ const flips = (): void => {
   w.click(15, 15)
   same('a click checks it', `${on.peek()} ${part(box, 0).alpha} ${box.isChecked}`, 'true 1 true')
   expect('and colours it', box.fill !== face)
+  same('its border goes with it', `${box.ink === box.fill}`, 'true')
   same('its box and its mark are painted', w.named.marked(), 'box:paint mark:paint')
   w.ui.dirty.frame()
   w.key(KEY_SPACE)
@@ -157,6 +158,7 @@ const flips = (): void => {
   same('Enter moves it back', `${loud.peek()}`, 'false')
   on.set(false)
   expect('the app can write the signal too', box.fill === face)
+  expect('its border shows again', box.ink !== box.fill)
 
   const c = new Count()
   box.onClick(w.store.handler(c, count))

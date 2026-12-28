@@ -3755,6 +3755,14 @@ asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. It draws the nodes too, unless your program sets a `painter`
 to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
+## `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus`
+
+`makeControls(ui)` builds texts, buttons, checkboxes, toggles, sliders and
+images, each a node of the same tree. `nish/ui/events` finds the node an event is
+for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
+both, so most programs import only the controls. See
+[Controls](ui.md#controls).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,

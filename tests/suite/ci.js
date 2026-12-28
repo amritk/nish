@@ -3546,12 +3546,13 @@ export const workflowPermissionsSections = async () => {
           "bench/gfx-sprites/main.ts",
           "bench/gfx-idle/main.ts",
           "tests/gfx/idle-x11.c",
-          // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+          // tests/gfx/checks/ui.js builds all of examples/ui on both backends,
           // and mutants of the runner's own text.
           "tests/gfx/checks/ui.js",
           "std/ui/app.ts",
           "examples/ui/todos.ts",
           "examples/ui/hud.ts",
+          "examples/ui/controls.ts",
         ],
       }, // The same three commands on the Metal row.
       gfxMacos: {
@@ -3630,12 +3631,13 @@ export const workflowPermissionsSections = async () => {
           "bench/gfx-sprites/main.ts",
           "bench/gfx-idle/main.ts",
           "tests/gfx/idle-x11.c",
-          // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+          // tests/gfx/checks/ui.js builds all of examples/ui on both backends,
           // and mutants of the runner's own text.
           "tests/gfx/checks/ui.js",
           "std/ui/app.ts",
           "examples/ui/todos.ts",
           "examples/ui/hud.ts",
+          "examples/ui/controls.ts",
         ],
       },
       // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
