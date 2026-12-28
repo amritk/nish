@@ -68,6 +68,7 @@ export class NishExit extends Error {
 /** Make `next` the host every later call goes through. */
 export function installHost(next) {
   host = next;
+  args = undefined;
 }
 
 /** `console.log(x)`: `String(x)` (no `n` suffix for i64) plus a newline, written synchronously. */

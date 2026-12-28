@@ -53,6 +53,7 @@ import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
+import { isSortInstance } from "../checker/arrays"
 import { layoutClass } from "../checker/structs"
 import {
   builtinCalleesNamed,
@@ -1031,20 +1032,24 @@ export class FunctionFacts {
   /**
    * The function or method may answer memory that was there before the call
    * (fixpoint, rising). It starts true, and `noteReturnsFresh` clears it when
-   * every `return` is a fresh value. Unlike `returnsForeign` it says nothing
-   * of whether the answer was also kept somewhere: a method that counts its
-   * calls writes shared memory and still answers an array of its own.
-   * `EscapeAnalysis.answersOwn` reads it.
+   * every `return` is an array of its own. Unlike `returnsForeign` it says
+   * nothing of whether the answer was also kept somewhere: a method that
+   * counts its calls writes shared memory and still answers an array of its
+   * own. `EscapeAnalysis.answersOwn` reads it.
    */
   answersOlder: boolean
-  /** The functions whose answer this one returns as its own (`returnsForeign`, `answersOlder`). */
+  /** The functions whose answer this one returns as its own (`returnsForeign`). */
   freshCalls: string[]
   /** `freshCalls` resolved (`FactGraph`). */
   freshCallFacts: (FunctionFacts | null)[]
-  /** The constructors of the objects this one returns a `new` of (`returnsForeign`, `answersOlder`). */
+  /** The constructors of the objects this one returns a `new` of (`returnsForeign`). */
   freshCtors: string[]
   /** `freshCtors` resolved (`FactGraph`). */
   freshCtorFacts: (FunctionFacts | null)[]
+  /** The functions and methods whose array this one answers, directly or through a local (`answersOlder`). */
+  ownCalls: string[]
+  /** `ownCalls` resolved (`FactGraph`). */
+  ownCallFacts: (FunctionFacts | null)[]
   /**
    * The user callees reached other than through a call whose arguments are
    * composed: a fused lookup, a walk's methods, a routed map instance. Their
@@ -1373,6 +1378,8 @@ export class FunctionFacts {
     this.freshCallFacts = []
     this.freshCtors = []
     this.freshCtorFacts = []
+    this.ownCalls = []
+    this.ownCallFacts = []
     this.wholeCallees = new StringSet()
     this.routed = false
     this.privateArrays = []
@@ -2663,7 +2670,7 @@ class FactCollector {
   declsGathered: boolean
   /** Whether the body has an arrow in it: -1 until asked, then 0 or 1 (`namedInArrow`). */
   arrows: i32
-  /** Whether a `return` names a `let` (`noteReturnsFresh`). */
+  /** Whether a `return` names a `let` (`isFreshAnswer`). */
   answersLet: boolean
   /** Every call answer and local followed so far, for each parameter (`settleAnswers`). */
   answers: AnswerNode[]
@@ -3641,11 +3648,14 @@ class FactCollector {
   }
 
   /**
-   * Clear `answersOlder` for a function or method every `return` of which, in
-   * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
-   * the answers or the constructions of for the fixpoint. `returnsForeign`,
-   * which the alias facts read, is cleared for a plain function alone, and
-   * only when no `return` names a `let`.
+   * Clear `returnsForeign`, which the alias facts read, for a plain function
+   * every `return` of which, in `body`, is a fresh value (`isFreshAnswer`) and
+   * none a `let`, and `answersOlder` for a function or method every `return`
+   * of which is an array of its own. For plain elements `isOwnArray` says
+   * which are; an array of objects or arrays must be a fresh value. Both record
+   * the functions the fixpoint has to ask, and `returnsForeign` the
+   * constructors too. A dispatcher answers for every class it routes to, so its
+   * `answersOlder` stays.
    */
   noteReturnsFresh(body: Node): void {
     const sig = this.sig
@@ -3659,6 +3669,18 @@ class FactCollector {
     } else {
       returned.push(body)
     }
+    const plain = this.isPlainArray(sig.returnType)
+    if (plain && !sig.isDispatcher()) {
+      const own: string[] = []
+      let allOwn = true
+      for (const r of returned) {
+        allOwn = allOwn && this.isOwnArray(body, r, own, [], 0)
+      }
+      if (allOwn) {
+        this.facts.answersOlder = false
+        this.facts.ownCalls = own
+      }
+    }
     const calls: string[] = []
     const ctors: string[] = []
     for (const r of returned) {
@@ -3666,12 +3688,117 @@ class FactCollector {
         return
       }
     }
-    this.facts.answersOlder = false
+    if (!plain && !sig.isDispatcher()) {
+      this.facts.answersOlder = false
+      this.facts.ownCalls = calls
+    }
     if (sig.owner === null && sig.role === ROLE_FUNCTION && !this.answersLet) {
       this.facts.returnsForeign = false
+      this.facts.freshCalls = calls
+      this.facts.freshCtors = ctors
     }
-    this.facts.freshCalls = calls
-    this.facts.freshCtors = ctors
+  }
+
+  /** Whether `type`, or what it is when not `null`, is an array whose elements hold no memory of the program's. */
+  isPlainArray(type: i32): boolean {
+    if (type < 0) {
+      return false
+    }
+    const array = this.table.stripNull(type)
+    return this.table.isArray(array) && this.isPlainValue(this.table.refOf(array))
+  }
+
+  /**
+   * Whether `e`, which `body` answers as an array of plain elements, is one
+   * allocated during this call, or `null`: an array literal, `new Array`, a
+   * `?:` of two such, a local that only such an array is ever put in, or what a
+   * function or method answers when the fixpoint finds that its own too
+   * (`calls`), whatever it is handed. `sortWith` answers the array it is
+   * handed, so its call is judged by that one.
+   *
+   * A null `calls` refuses every call. `seen` holds the locals already asked
+   * about: the way back to one brings no array the walk has not looked at.
+   */
+  isOwnArray(body: Node, e: Node, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    const program = this.unit.program
+    const v = unwrapParens(e)
+    if (v.kind === NodeKind.Null) {
+      return true
+    }
+    if (depth >= FRESH_ANSWER_DEPTH) {
+      return false
+    }
+    if (v.kind === NodeKind.Array || v.kind === NodeKind.New) {
+      return true
+    }
+    if (v.kind === NodeKind.Conditional) {
+      return (
+        this.isOwnArray(body, v.children[1], calls, seen, depth + 1) &&
+        this.isOwnArray(body, v.children[2], calls, seen, depth + 1)
+      )
+    }
+    if (v.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[v.id]
+      return local !== null && this.isOwnLocal(body, local, calls, seen, depth)
+    }
+    const callee: FunctionSig | null = v.kind === NodeKind.Call ? program.nodeCallees[v.id] : null
+    // `m.get(k)` is recorded as a call of `probe`, which answers a number.
+    if (calls === null || callee === null || !this.isPlainArray(callee.returnType)) {
+      return false
+    }
+    if (isSortInstance(callee.instance)) {
+      const handed = v.children[1].children
+      return handed.length > 0 && this.isOwnArray(body, handed[0], calls, seen, depth + 1)
+    }
+    if (callee.foreign()) {
+      return false
+    }
+    calls.push(callee.name)
+    return true
+  }
+
+  /**
+   * `isOwnArray` for everything `local` is bound to: its initializer and, for
+   * a `let`, every assignment. The checker refuses an arrow that assigns a
+   * captured `let`; should it accept one, `collectRefs` might miss the
+   * assignment, so a `let` an arrow names is never the call's own.
+   */
+  isOwnLocal(body: Node, local: Local, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    if (seen.some((s: Local): boolean => s === local)) {
+      return true
+    }
+    if (local.storage !== STORAGE_LOCAL) {
+      return false
+    }
+    const decl = this.declarationOf(body, local)
+    if (decl === null || (local.mutable && this.namedInArrow(body, local))) {
+      return false
+    }
+    seen.push(local)
+    if (!this.isOwnArray(body, decl.children[2], calls, seen, depth + 1)) {
+      return false
+    }
+    if (!local.mutable) {
+      return true
+    }
+    const refs: Node[] = []
+    collectRefs(this.unit.program, body, local, refs)
+    for (const ref of refs) {
+      let target = ref
+      let parent = this.unit.parents.parentOf(target)
+      while (parent !== null && parent.kind === NodeKind.Paren) {
+        target = parent
+        parent = this.unit.parents.parentOf(target)
+      }
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, target) &&
+        !this.isOwnArray(body, parent.children[1], calls, seen, depth + 1)
+      ) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
@@ -3749,7 +3876,7 @@ class FactCollector {
       }
       if (local.mutable) {
         this.answersLet = true
-        return this.isFreshLet(body, local)
+        return this.isOwnLocal(body, local, null, [], 0)
       }
       return true
     }
@@ -3765,35 +3892,6 @@ class FactCollector {
       return this.areFreshAnswers(body, v.children[1].children, calls, ctors, depth)
     }
     return false
-  }
-
-  /**
-   * Whether everything assigned to `local`, a `let` of `body`, is an array
-   * literal or `new Array` too. The checker refuses an arrow that assigns a
-   * captured `let`; should it accept one, `collectRefs` might miss the
-   * assignment, so a `let` an arrow names is never fresh.
-   */
-  isFreshLet(body: Node, local: Local): boolean {
-    if (this.namedInArrow(body, local)) {
-      return false
-    }
-    const refs: Node[] = []
-    collectRefs(this.unit.program, body, local, refs)
-    for (const ref of refs) {
-      let target = ref
-      let parent = this.unit.parents.parentOf(target)
-      while (parent !== null && parent.kind === NodeKind.Paren) {
-        target = parent
-        parent = this.unit.parents.parentOf(target)
-      }
-      if (parent !== null && isAssignmentTarget(parent, target)) {
-        const value = unwrapParens(parent.children[1])
-        if (value.kind !== NodeKind.Array && value.kind !== NodeKind.New) {
-          return false
-        }
-      }
-    }
-    return true
   }
 
   /** Whether every one of `parts` is a fresh answer (`isFreshAnswer`). */
@@ -7462,6 +7560,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const name of f.freshCtors) {
       f.freshCtorFacts.push(reads.resolve(name))
     }
+    f.ownCallFacts = f.ownCalls.map((name) => reads.resolve(name))
     fi = fi + 1
   }
   graph.calleeStart.push(graph.calleeName.length)
@@ -7757,7 +7856,7 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     f.returnsForeign = true
     changed = true
   }
-  if (!f.answersOlder && (answersAnyOlder(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))) {
+  if (!f.answersOlder && answersAnyOlder(f.ownCallFacts)) {
     f.answersOlder = true
     changed = true
   }

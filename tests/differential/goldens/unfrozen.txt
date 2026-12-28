@@ -671,6 +671,7 @@ cases/mem_capture_read_scope added after R6: no rewriter to freeze it with
 cases/mem_capture_read_stack added after R6: no rewriter to freeze it with
 cases/mem_file_stream_flat added after R6: no rewriter to freeze it with
 cases/mem_getenv_scope stale since R6: tests/cases/mem_getenv_scope.ts changed since the rewrite was frozen (78d67350da7c2022 -> b8ddc3bec8825bb3)
+cases/mem_grow_alias_answer added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_argv added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_call added after R6: no rewriter to freeze it with
 cases/mem_grow_alias_control added after R6: no rewriter to freeze it with
