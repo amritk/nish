@@ -1284,8 +1284,12 @@ export class UiNode {
     return out.place(x + (w - imageW) / 2, y + (h - imageH) / 2, imageW, imageH)
   }
 
-  // How far the content is in from one side: 0 is the left, then clockwise.
-  private inset(side: i32): f64 {
+  /**
+   * How far the content is in from one side: 0 is the left, then clockwise.
+   *
+   * @internal
+   */
+  inset(side: i32): f64 {
     const { id } = this
     const { layout } = this.ui
     return orNone(layout.length(id, slot(BORDER, side))) + orNone(layout.length(id, slot(PAD, side)))
