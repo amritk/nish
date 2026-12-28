@@ -1134,8 +1134,8 @@ if (chromium !== null) {
  * gallery: each path Pages serves (every file in demos/ but _headers, and /)
  * needs COOP same-origin and COEP require-corp to be isolated, takes at most
  * one Cache-Control (Pages joins two rules' values), and the page and its
- * manifest are revalidated on every load. A module, a script beside the page
- * and a picture are kept for a while, so each needs a max-age.
+ * manifest are revalidated on every load. A .wasm, .mjs, .jpg or .png is
+ * kept for a while, so each needs a max-age.
  */
 const headerFaults = (text) => {
   let rules
@@ -1179,7 +1179,7 @@ const headerFaults = (text) => {
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every module, script and picture a max-age",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every .wasm, .mjs, .jpg and .png a max-age",
   faults.length === 0,
   faults.join("; ")
 )

@@ -205,7 +205,6 @@ entry:
   store i32 %i, i32* %k.addr, align 4
   %0 = load i32, i32* %k.addr, align 4
   %1 = sext i32 %0 to i64
-  store i32 %j, i32* %k.addr, align 4
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ult i64 %1, %3
@@ -221,6 +220,7 @@ bounds.ok:
   %7 = bitcast i8* %6 to i32*
   %8 = getelementptr inbounds i32, i32* %7, i64 %1
   store i32 %j, i32* %8, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  store i32 %j, i32* %k.addr, align 4
   %9 = load i32, i32* %k.addr, align 4
   %10 = sext i32 %9 to i64
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 0

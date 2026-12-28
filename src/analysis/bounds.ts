@@ -155,7 +155,7 @@ import {
   isCallerContract,
 } from "../contracts/caller"
 import { CheckContext } from "../checker/context"
-import { builtinNameOf, cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
+import { builtinNameOf, cArrayField, isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { DiagnosticSink } from "../diagnostics/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../support/map"
@@ -2799,7 +2799,7 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
   const e = unwrapBoundsParens(init)
   // `const name = "conn-" + id`: the local is as NUL-free as its value, the
   // fact `nulFreeFacts` records for a guard (#2298).
-  if (v.type === T_STRING && !writesSomething(e) && nulFreeText(walk, state, e)) {
+  if (v.type === T_STRING && nulFreeText(walk, state, e)) {
     out.push(new Fact(FACT_EXCLUDES, v, null, 0))
   }
   if (isIndexType(ctx.table, v.type) && impliesNonNegative(walk, state, e)) {
@@ -3712,10 +3712,7 @@ const keepsNul = (method: string): boolean => method === "slice" || method === "
  * are such, a number's or a boolean's text (a template hole), or a
  * `slice` or `substring` of a NUL-free string (`keepsNul`; the checker
  * refuses the trims and case maps as unknown string methods, so they have no
- * entry). The caller refuses an expression that writes
- * anything (`writesSomething`): the state is the one the whole expression
- * leaves, so a local read before a write in it would be judged by the value
- * after.
+ * entry).
  */
 const nulFreeText = (walk: BoundsWalk, state: State, expr: Node): boolean => {
   const ctx = walk.ctx
@@ -3788,10 +3785,7 @@ export const isForeignTextShape = (node: Node): boolean =>
  * NUL-free in the state the callee starts in (`nulFreeText`): `emitForeignString`
  * hands it to C without the search, and the attribute pass records no
  * `ffi-nul` site for it (`foreignStringIsNulFree`, #2298). The node marked is
- * the argument itself, a local, a `+` or a template (`isForeignTextShape`). A call whose
- * arguments write anything proves none of them: every argument is judged in
- * the state the last one leaves, so `f(s, (s = "ok"))` would prove the `s`
- * read before the write.
+ * the argument itself, a local, a `+` or a template (`isForeignTextShape`).
  *
  * Once an argument is past here its text is NUL-free whether that was proved
  * or tested, because a NUL panics before C runs: a local keeps that fact, so
@@ -3801,7 +3795,7 @@ export const isForeignTextShape = (node: Node): boolean =>
 const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void => {
   const ctx = walk.ctx
   const target = ctx.program.nodeCallees[call.id]
-  if (target === null || !target.foreign() || writesSomething(call.children[1])) {
+  if (target === null || !target.foreign()) {
     return
   }
   const origin = target.origin
@@ -3951,19 +3945,12 @@ const isQuietBound = (walk: BoundsWalk, expr: Node): boolean => {
 }
 
 /**
- * Whether `node` may change anything an earlier argument read: an
- * assignment, `++` or `--` may rebind a bound's local, and a call or a `new`
- * may resize the holder, whose length the check reads after every argument
- * has run, while a bound spelled `buf.length` was read before it. A builtin
- * integer conversion calls nothing, so a position spelled `toI64(0)` is quiet.
+ * Whether `node` may change anything an earlier argument read: a call or a
+ * `new` may resize the holder, whose length the check reads after every
+ * argument has run, while a bound spelled `buf.length` was read before it. A
+ * builtin integer conversion calls nothing, so a position spelled `toI64(0)` is quiet.
  */
 const changesAnything = (program: CheckedProgram, node: Node): boolean => {
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
-    return true
-  }
-  if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
-    return true
-  }
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !isQuietConversion(program, node))) {
     return true
   }
@@ -4375,7 +4362,7 @@ const noteGuardedWindow = (walk: BoundsWalk, state: State, expr: Node): void => 
  * Record a range check the caller proves, judged once every argument has run,
  * where the emitter compares: `String.fromBytes`, an array's `set`, a string's
  * or an array's `slice`, and the window of a buffer call. Each bound must be
- * a shape `isQuietBound` reads and no later argument may assign or call
+ * a shape `isQuietBound` reads and no later argument may call
  * anything (`changesAnything`), so the state describes the values compared. A proof goes into
  * `nodeProvenIndex` on the call, which the emitter reads to leave the check
  * out (an array's `slice` keeps the check in `std/array.ts`, and the proof is
@@ -4686,7 +4673,7 @@ const provesCArrayIndex = (walk: BoundsWalk, state: State, index: Node, length: 
     return declared.lo >= toI64(0) && declared.hi < toI64(length)
   }
   const written = walk.ctx.program.nodeTypes[index.id]
-  if (written < 0 || writesSomething(index)) {
+  if (written < 0) {
     return false
   }
   const type = walk.ctx.table.baseOf(written)
@@ -4988,71 +4975,6 @@ const asciiLiteralLength = (walk: BoundsWalk, expr: Node): i32 => {
 }
 
 /**
- * Whether evaluating `node` can rebind the local `v`.
- *
- * An assignment or a step written inside it is the only thing that can. It is
- * asked of a `substring` receiver, because `emitSubstring` loads the length of
- * the receiver *value* before either bound runs — so once an argument has
- * rebound the variable, a fact stated against that variable is a fact about a
- * different string, and the length it bounds is not the length the clamp would
- * have used.
- *
- * "A callee cannot reach a caller's local" is the conclusion, not the
- * mechanism, and the mechanism is eight separate refusals. A syntactic scan of
- * the argument list is complete only while every one of these holds; any of
- * them relaxing makes a write reachable that this function does not see, and
- * nothing in the suite would fail:
- *
- *   - no arrow function and no nested `function` in a body
- *     (`Unsupported expression in Phase 1: ArrowFunction`,
- *     `Unsupported statement in Phase 1: FunctionDeclaration`) — so an
- *     argument cannot call something that assigns to a local of *this* frame.
- *     This is the one to watch. The moment an arrow *expression* is legal in
- *     a body, `s.substring(n, f())` rebinds the receiver with no assignment
- *     syntax anywhere in the argument list and this answers false.
- *   - no top-level `let` (``Top-level `let` is not supported; a module has no
- *     top-level code, so only `const` is available``) — a callee has no
- *     mutable module binding to write through either.
- *   - a parameter cannot be assigned (``Cannot assign to `p` because it is a
- *     parameter``) — a receiver bound to a parameter cannot be rebound at all,
- *     here or anywhere.
- *   - only a simple variable is an assignment target (`Only simple variables
- *     can be assigned`) — `[s, n] = ...` is refused, so `localOf` on the
- *     left-hand side sees every write there is.
- *   - `+=` is numeric (``Operator `+=` requires two operands of the same
- *     numeric type``) — so `=` is the only operator that writes a `string`,
- *     and `isBoundsAssignment` covers it.
- *   - no comma expression (`Comma expressions are forbidden in Nish`) — an
- *     argument is one expression, so a write cannot ride along beside a value.
- *   - no spread argument (`Unsupported expression in Phase 1: SpreadElement`)
- *     — the argument list is positionally the bound list, so argument 0 *is*
- *     bound 0 and the interleaved walk is the emitter's order.
- *   - no address of a local — `CPtr` is an address a C function owns and hands
- *     back, never one of ours, so nothing outside the frame has a pointer to
- *     write through.
- *
- * If one of those goes, the scan stops being a proof and the conservative
- * answer is to drop the holder at *any* call inside an argument instead. That
- * is sound without this list, and costs fold reach that today's language does
- * not make anyone pay for.
- */
-const writesLocal = (program: CheckedProgram, node: Node, v: Local): boolean => {
-  const steps = node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-  if ((node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) || steps) {
-    const target = localOf(program, node.children[0])
-    if (target !== null && target === v) {
-      return true
-    }
-  }
-  for (const child of node.children) {
-    if (writesLocal(program, child, v)) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
  * A computed index proved by the values it can take: `freeMaxs[c + r]` with
  * `c` and `r` each below 8 and the array known to hold 16. The range is the
  * one the overflow proofs already read (`valueRange`): every local's facts and
@@ -5065,12 +4987,6 @@ const writesLocal = (program: CheckedProgram, node: Node, v: Local): boolean => 
  *     the true one and the range saturates at the type's ends. At an
  *     unsigned type a sum wraps by definition, and at `f64` an index is
  *     truncated; neither is read;
- *   - nothing in the index writes. The check is judged in the state its
- *     operands left, so in `xs[i + (i = 0) * 0]` the left `i` would have
- *     been read before a write the state already records, and its range
- *     would be the new value's. The validator refuses the plain ones
- *     (`xs[i++]`) but not one inside an operand it does not look into
- *     (`xs[-(i = 1) & 3]`);
  *   - the array is the one the state describes. It is read before the index,
  *     so in `h.xs[(h.swap() + h.xs[3]) & 3]` a `swap` that stores `h.xs`
  *     leaves a length that is not the read array's (`rebindsReceiver`). A
@@ -5088,7 +5004,7 @@ const provesByRange = (
 ): boolean => {
   const ctx = walk.ctx
   const written = ctx.program.nodeTypes[index.id]
-  if (written < 0 || writesSomething(index)) {
+  if (written < 0) {
     return false
   }
   const type = ctx.table.baseOf(written)
@@ -5122,7 +5038,7 @@ const provesTableIndex = (walk: BoundsWalk, state: State, receiver: Node, index:
     return declared.lo >= toI64(0) && declared.hi < length
   }
   const written = walk.ctx.program.nodeTypes[index.id]
-  if (written < 0 || writesSomething(index)) {
+  if (written < 0) {
     return false
   }
   const type = walk.ctx.table.baseOf(written)
@@ -5158,13 +5074,13 @@ const fixedLength = (program: CheckedProgram, expr: Node): i64 => {
  * Whether an atomic element call's arguments after the index leave the index
  * and the holder as the call found them, so the check the method runs on its
  * index, after every argument, may be recorded against them
- * (`recordPassedCheck`). An assignment, a step or any call — which may
- * rebind a field the holder names — refuses.
+ * (`recordPassedCheck`). Any call refuses: it may rebind a field the holder
+ * names.
  */
 const atomicArgumentsStill = (call: Node): boolean => {
   const args = call.children[1].children
   for (let at = 1; at < args.length; at++) {
-    if (writesSomething(args[at]) || callsSomething(args[at])) {
+    if (callsSomething(args[at])) {
       return false
     }
   }
@@ -5178,22 +5094,6 @@ const callsSomething = (node: Node): boolean => {
   }
   for (const child of node.children) {
     if (callsSomething(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-/** Whether `node` assigns, increments or decrements anything, anywhere inside it. */
-const writesSomething = (node: Node): boolean => {
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
-    return true
-  }
-  if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
-    return true
-  }
-  for (const child of node.children) {
-    if (writesSomething(child)) {
       return true
     }
   }
@@ -5351,24 +5251,18 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     // A `substring`'s clamps are decided one bound at a time, interleaved with
     // the arguments, because that is the order `emitSubstring` writes them in:
     // bound 0 is clamped before bound 1 is evaluated, so nothing bound 1 does
-    // may reach back. The receiver's length is read before either, so the
-    // holder is dropped the moment an argument rebinds it — a literal `0`
-    // still folds after that, because no string has a negative length.
+    // may reach back.
     const slice = walk.sliceClamps !== null && isSliceCall(ctx, e)
     const clamped = slice || isSubstringCall(ctx, e)
-    let holder: Local | null = null
+    const holder: Local | null = clamped ? lengthHolder(ctx, callee.children[0]) : null
     // What the first `slice` bound proved, for the second to be ordered against (`judgeSliceBound`).
     const start: SliceStart | null = slice ? new SliceStart() : null
-    if (clamped) {
-      holder = lengthHolder(ctx, callee.children[0])
-    }
     const target = ctx.program.nodeCallees[e.id]
     // An atomic element method is passed argument 0's value as it stands once
-    // it is evaluated, so the index is judged there: a later `(i = k)` must
-    // not stand in for the value the method was passed. Its check runs in the
+    // it is evaluated, so the index is judged there. Its check runs in the
     // method's body, after every argument, so what it passed on is recorded
-    // only then, and only when no later argument could have moved the index
-    // or the holder (`atomicArgumentsStill`): a later `x[i]` must not lean on
+    // only then, and only when no later argument could have moved the
+    // holder (`atomicArgumentsStill`): a later `x[i]` must not lean on
     // a check that has not run.
     const atomic = isAtomicElementCall(ctx, e)
     let at = 0
@@ -5379,9 +5273,6 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
       }
       at = at + 1
       if (clamped) {
-        if (holder !== null && writesLocal(ctx.program, arg, holder)) {
-          holder = null
-        }
         if (start !== null) {
           judgeSliceBound(walk, state, e, holder, arg, start)
         } else {
@@ -5731,26 +5622,16 @@ export const recordReaches = (stored: i32, holder: i32): boolean =>
 
 /**
  * Whether evaluating `value`, whose `effects` the caller collected, can change
- * what the access `target` reads before it: a local anywhere in the index, a
- * length the index is taken from, or the array (`rebindsReceiver`).
+ * what the access `target` reads before it: a length the index is taken from,
+ * or the array (`rebindsReceiver`).
  * `a[i] = value` reads the index and the array before `value` and checks after
  * it, so a proof stated in the state after `value` is a proof about them only
  * while `value` leaves them alone, and only then does the check that passed
  * say anything about the array `a` still names.
  */
 const rebindsAccess = (walk: BoundsWalk, effects: Effects, target: Node): boolean =>
-  writesLocalIn(walk.ctx.program, effects, target.children[1]) ||
   (effects.calls && isLengthOffset(walk.ctx, target.children[1])) ||
   rebindsReceiver(walk, effects, target.children[0])
-
-/** Whether `effects` writes a local `node` reads. */
-const writesLocalIn = (program: CheckedProgram, effects: Effects, node: Node): boolean => {
-  const v = localOf(program, node)
-  if (v !== null && writesVariable(effects, v)) {
-    return true
-  }
-  return node.children.some((child) => writesLocalIn(program, effects, child))
-}
 
 /**
  * Whether `index` is `w.length - c`, which `proves` reads against the length
@@ -5773,9 +5654,8 @@ const isLengthOffset = (ctx: CheckContext, index: Node): boolean => {
  * the new array's length (`h.xs[2] = h.swap() + h.xs[3]`).
  */
 const rebindsReceiver = (walk: BoundsWalk, effects: Effects, receiver: Node): boolean => {
-  const local = localOf(walk.ctx.program, receiver)
-  if (local !== null) {
-    return contains(effects.clobbered, local)
+  if (localOf(walk.ctx.program, receiver) !== null) {
+    return false
   }
   const holder = pathHolder(walk, receiver)
   if (holder === null) {
@@ -5787,9 +5667,6 @@ const rebindsReceiver = (walk: BoundsWalk, effects: Effects, receiver: Node): bo
   for (const path of walk.paths) {
     if (path.holder !== holder) {
       continue
-    }
-    if (contains(effects.clobbered, path.root)) {
-      return true
     }
     for (const stored of effects.records) {
       if (recordRewritesPath(stored, path)) {
@@ -5808,8 +5685,8 @@ const rebindsReceiver = (walk: BoundsWalk, effects: Effects, receiver: Node): bo
 /**
  * The length of the array `value` builds, when it is a fresh array whose
  * evaluation changes nothing the walk tracks: `new Array<T>(n)` with a literal
- * `n` or an `enumCount(k)` whose `k` writes nothing and calls nothing, or an
- * array literal whose elements do neither.
+ * `n` or an `enumCount(k)` whose `k` calls nothing, or an array literal
+ * whose elements call nothing.
  * -1 for every other value.
  */
 const freshLength = (walk: BoundsWalk, value: Node): i32 => {
@@ -5825,20 +5702,14 @@ const freshLength = (walk: BoundsWalk, value: Node): i32 => {
       return written
     }
     const k = size.children[1]
-    return writesSomething(k) || callsSomething(k) ? -1 : written
+    return callsSomething(k) ? -1 : written
   }
   if (e.kind !== NodeKind.Array) {
     return -1
   }
   const effects = new Effects()
   collectEffects(walk, e, effects)
-  const quiet =
-    !effects.calls &&
-    effects.stepped.length === 0 &&
-    effects.decremented.length === 0 &&
-    effects.clobbered.length === 0 &&
-    effects.fields.length === 0 &&
-    effects.records.length === 0
+  const quiet = !effects.calls && effects.fields.length === 0 && effects.records.length === 0
   return quiet ? e.children.length : -1
 }
 
@@ -5925,10 +5796,10 @@ const walkBinary = (walk: BoundsWalk, state: State, expr: Node): void => {
       // `a[i] = v` reads the array and the index, evaluates `v`, and only then
       // checks — with the index and the array it read *before* `v`. So a call
       // in the value is one the proof has to survive, which judging after it
-      // gives; and a value that writes the index or rebinds the array makes
-      // the state after it describe something the store does not use, so
-      // there is no proof at all: `xs[i] = (i = 0)` checked the new `i` and
-      // stored through the old one.
+      // gives; and a call that rebinds the array makes the state after it
+      // describe something the store does not use, so there is no proof at
+      // all: `h.xs[2] = h.swap()` checked the new array and stored through
+      // the old one.
       walkExpression(walk, state, right)
       const effects = new Effects()
       collectEffects(walk, right, effects)
@@ -5945,8 +5816,7 @@ const walkBinary = (walk: BoundsWalk, state: State, expr: Node): void => {
 
   if (target.kind === NodeKind.Member) {
     // `recv.f = v` evaluates the receiver, and every check inside it, before
-    // `v` (`emitFieldAssignment`), so the receiver is walked first: walking it
-    // second judged `g.hs[i]` in `g.hs[i].n = (i = 0)` against the new `i`.
+    // `v` (`emitFieldAssignment`), so the receiver is walked first.
     walkExpression(walk, state, target.children[0])
     walkExpression(walk, state, right)
     if (op !== "=") {
@@ -8649,11 +8519,11 @@ const writesVariable = (effects: Effects, v: Local): boolean =>
 /**
  * What one call site proves for its callee's parameters, read off `state`,
  * which is the state once every argument has run. The receiver and the
- * arguments are evaluated in order before the call, so a fact about the local
- * an argument named is a fact about the value passed only while nothing
- * evaluated after it writes that local; and a fact about a path read off an
- * argument is one about the object passed only while nothing after it stores
- * to a link of the path, or calls something that might.
+ * arguments are evaluated in order before the call, and no argument can write
+ * a local, so a fact about the local an argument named is a fact about the
+ * value passed. A fact about a path read off an argument is one about the
+ * object passed only while nothing after it stores to a link of the path, or
+ * calls something that might.
  */
 const siteFacts = (walk: BoundsWalk, state: State, call: Node, callee: FunctionSig): EntryFacts => {
   const count = callee.paramNames.length
@@ -8695,11 +8565,7 @@ const siteFacts = (walk: BoundsWalk, state: State, call: Node, callee: FunctionS
       if (constant >= 0) {
         out.floor[k] = constant
         out.maxIndex[k] = constant + 1
-      } else if (
-        v !== null &&
-        v.type === type &&
-        (k + 1 >= quiet || !writesVariable(laterEffects(walk, args, k), v))
-      ) {
+      } else if (v !== null && v.type === type) {
         // The same type, or no fact at all: an `i32` with an upper bound and
         // no floor may be negative, and handed to a `u32` it is not below
         // anything.
@@ -8712,12 +8578,11 @@ const siteFacts = (walk: BoundsWalk, state: State, call: Node, callee: FunctionS
     } else {
       const links: i32[] = []
       const root = argumentRoot(walk, arg, fields, links)
-      if (root !== null && k + 1 >= quiet) {
+      if (root !== null && (fields.length === 0 || k + 1 >= quiet)) {
         holderRoot = root
       } else if (root !== null) {
         const later = laterEffects(walk, args, k)
-        const moved = later.calls || later.records.length > 0 || sharesField(later.fields, fields)
-        if (!writesVariable(later, root) && (fields.length === 0 || !moved)) {
+        if (!later.calls && later.records.length === 0 && !sharesField(later.fields, fields)) {
           holderRoot = root
         }
       }
@@ -8785,13 +8650,7 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     return true
   }
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
-    return true
-  }
-  if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
-    return true
-  }
-  if (isAwait(node)) {
+  if (isStore(node) || isAwait(node)) {
     return true
   }
   for (const child of node.children) {

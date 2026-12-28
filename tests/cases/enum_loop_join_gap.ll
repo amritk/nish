@@ -89,97 +89,6 @@ while.end:
   ret i1 %9
 }
 
-define internal noundef zeroext i1 @argumentStore(i32 noundef %n) #3 {
-entry:
-  %j.addr = alloca i32, align 4
-  %i.addr = alloca i32, align 4
-  store i32 0, i32* %j.addr, align 4
-  store i32 0, i32* %i.addr, align 4
-  br label %while.cond
-
-while.cond:
-  %0 = load i32, i32* %i.addr, align 4
-  %1 = icmp slt i32 %0, %n
-  br i1 %1, label %while.body, label %while.end
-
-while.body:
-  store i32 1, i32* %j.addr, align 4
-  store i32 2, i32* %j.addr, align 4
-  %2 = call i32 @keep(i32 2)
-  %3 = load i32, i32* %i.addr, align 4
-  %4 = add nsw i32 %3, 1
-  store i32 %4, i32* %i.addr, align 4
-  br label %while.cond
-
-while.end:
-  %5 = load i32, i32* %j.addr, align 4
-  %6 = icmp eq i32 %5, 1
-  ret i1 %6
-}
-
-define internal noundef zeroext i1 @initializerStore(i32 noundef %n) #3 {
-entry:
-  %j.addr = alloca i32, align 4
-  %i.addr = alloca i32, align 4
-  %t.addr = alloca i32, align 4
-  store i32 0, i32* %j.addr, align 4
-  store i32 0, i32* %i.addr, align 4
-  br label %while.cond
-
-while.cond:
-  %0 = load i32, i32* %i.addr, align 4
-  %1 = icmp slt i32 %0, %n
-  br i1 %1, label %while.body, label %while.end
-
-while.body:
-  store i32 1, i32* %j.addr, align 4
-  store i32 2, i32* %j.addr, align 4
-  store i32 2, i32* %t.addr, align 4
-  %2 = load i32, i32* %t.addr, align 4
-  %3 = call i32 @keep(i32 %2)
-  %4 = load i32, i32* %i.addr, align 4
-  %5 = add nsw i32 %4, 1
-  store i32 %5, i32* %i.addr, align 4
-  br label %while.cond
-
-while.end:
-  %6 = load i32, i32* %j.addr, align 4
-  %7 = icmp eq i32 %6, 1
-  ret i1 %7
-}
-
-define internal noundef zeroext i1 @chainStore(i32 noundef %n) #3 {
-entry:
-  %j.addr = alloca i32, align 4
-  %k.addr = alloca i32, align 4
-  %i.addr = alloca i32, align 4
-  store i32 0, i32* %j.addr, align 4
-  store i32 0, i32* %k.addr, align 4
-  store i32 0, i32* %i.addr, align 4
-  br label %while.cond
-
-while.cond:
-  %0 = load i32, i32* %i.addr, align 4
-  %1 = icmp slt i32 %0, %n
-  br i1 %1, label %while.body, label %while.end
-
-while.body:
-  store i32 1, i32* %j.addr, align 4
-  store i32 2, i32* %j.addr, align 4
-  store i32 2, i32* %k.addr, align 4
-  %2 = load i32, i32* %i.addr, align 4
-  %3 = add nsw i32 %2, 1
-  store i32 %3, i32* %i.addr, align 4
-  br label %while.cond
-
-while.end:
-  %4 = load i32, i32* %k.addr, align 4
-  %5 = call i32 @keep(i32 %4)
-  %6 = load i32, i32* %j.addr, align 4
-  %7 = icmp eq i32 %6, 1
-  ret i1 %7
-}
-
 define internal noundef zeroext i1 @elementFieldStore(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %gs, i32 noundef %n) #2 {
 entry:
   %j.addr = alloca i32, align 4
@@ -510,67 +419,58 @@ entry:
   %2 = call i1 @pathLoop(%struct.H* %1, i32 2)
   %3 = select i1 %2, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %3)
-  %4 = call i1 @argumentStore(i32 2)
-  %5 = select i1 %4, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %5)
-  %6 = call i1 @initializerStore(i32 2)
-  %7 = select i1 %6, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %7)
-  %8 = call i1 @chainStore(i32 2)
-  %9 = select i1 %8, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %9)
-  %10 = call i8* @nish_alloc_struct(i64 4)
-  %11 = bitcast i8* %10 to %struct.G*
-  %12 = getelementptr inbounds %struct.G, %struct.G* %11, i32 0, i32 0
-  store i32 1, i32* %12, align 4, !tbaa !4
-  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
-  store i64 1, i64* %13, align 8, !alias.scope !10, !noalias !11, !tbaa !15
-  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 1, i64* %14, align 8, !alias.scope !10, !noalias !11, !tbaa !19
-  %15 = bitcast [1 x %struct.G*]* %arr.data to i8*
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
-  store i8* %15, i8** %16, align 8, !alias.scope !10, !noalias !11, !tbaa !16
-  %17 = bitcast i8* %15 to %struct.G**
-  %18 = getelementptr inbounds %struct.G*, %struct.G** %17, i64 0
-  store %struct.G* %11, %struct.G** %18, align 8, !alias.scope !11, !noalias !10, !tbaa !18
-  %19 = call i1 @elementFieldStore(%struct.nish_array* %arr.hdr, i32 2)
-  %20 = select i1 %19, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %20)
-  %21 = call i8* @nish_alloc_struct(i64 4)
-  %22 = bitcast i8* %21 to %struct.G*
-  %23 = getelementptr inbounds %struct.G, %struct.G* %22, i32 0, i32 0
-  store i32 1, i32* %23, align 4, !tbaa !4
-  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
-  store i64 1, i64* %24, align 8, !alias.scope !10, !noalias !11, !tbaa !15
-  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
-  store i64 1, i64* %25, align 8, !alias.scope !10, !noalias !11, !tbaa !19
-  %26 = bitcast [1 x %struct.G*]* %arr.data.1 to i8*
-  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
-  store i8* %26, i8** %27, align 8, !alias.scope !10, !noalias !11, !tbaa !16
-  %28 = bitcast i8* %26 to %struct.G**
-  %29 = getelementptr inbounds %struct.G*, %struct.G** %28, i64 0
-  store %struct.G* %22, %struct.G** %29, align 8, !alias.scope !11, !noalias !10, !tbaa !18
-  %30 = call i1 @elementMethodStore(%struct.nish_array* %arr.hdr.1, i32 2)
+  %4 = call i8* @nish_alloc_struct(i64 4)
+  %5 = bitcast i8* %4 to %struct.G*
+  %6 = getelementptr inbounds %struct.G, %struct.G* %5, i32 0, i32 0
+  store i32 1, i32* %6, align 4, !tbaa !4
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 1, i64* %7, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 1, i64* %8, align 8, !alias.scope !10, !noalias !11, !tbaa !19
+  %9 = bitcast [1 x %struct.G*]* %arr.data to i8*
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %9, i8** %10, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %11 = bitcast i8* %9 to %struct.G**
+  %12 = getelementptr inbounds %struct.G*, %struct.G** %11, i64 0
+  store %struct.G* %5, %struct.G** %12, align 8, !alias.scope !11, !noalias !10, !tbaa !18
+  %13 = call i1 @elementFieldStore(%struct.nish_array* %arr.hdr, i32 2)
+  %14 = select i1 %13, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %14)
+  %15 = call i8* @nish_alloc_struct(i64 4)
+  %16 = bitcast i8* %15 to %struct.G*
+  %17 = getelementptr inbounds %struct.G, %struct.G* %16, i32 0, i32 0
+  store i32 1, i32* %17, align 4, !tbaa !4
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
+  store i64 1, i64* %18, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
+  store i64 1, i64* %19, align 8, !alias.scope !10, !noalias !11, !tbaa !19
+  %20 = bitcast [1 x %struct.G*]* %arr.data.1 to i8*
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
+  store i8* %20, i8** %21, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %22 = bitcast i8* %20 to %struct.G**
+  %23 = getelementptr inbounds %struct.G*, %struct.G** %22, i64 0
+  store %struct.G* %16, %struct.G** %23, align 8, !alias.scope !11, !noalias !10, !tbaa !18
+  %24 = call i1 @elementMethodStore(%struct.nish_array* %arr.hdr.1, i32 2)
+  %25 = select i1 %24, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %25)
+  %26 = call i1 @callResultStore(i32 2)
+  %27 = select i1 %26, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %27)
+  %28 = call i1 @loopReceiverStore(i32 2)
+  %29 = select i1 %28, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %29)
+  %30 = call i1 @swapStore(i32 2)
   %31 = select i1 %30, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %31)
-  %32 = call i1 @callResultStore(i32 2)
+  %32 = call i1 @selfTernaryStore(i32 2)
   %33 = select i1 %32, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %33)
-  %34 = call i1 @loopReceiverStore(i32 2)
+  %34 = call i1 @bodyLetStore(i32 2)
   %35 = select i1 %34, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %35)
-  %36 = call i1 @swapStore(i32 2)
+  %36 = call i1 @wideLoop(i32 2)
   %37 = select i1 %36, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %37)
-  %38 = call i1 @selfTernaryStore(i32 2)
-  %39 = select i1 %38, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %39)
-  %40 = call i1 @bodyLetStore(i32 2)
-  %41 = select i1 %40, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %41)
-  %42 = call i1 @wideLoop(i32 2)
-  %43 = select i1 %42, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %43)
   ret void
 }
 

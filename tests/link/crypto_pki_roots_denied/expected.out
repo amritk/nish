@@ -1,0 +1,25 @@
+PASS  no store: roots
+PASS  no store: sources
+PASS  no store: skipped
+PASS  a store's roots follow the files': roots
+PASS  a store's roots follow the files': sources
+PASS  a store's roots follow the files': skipped
+PASS  a denied root in a file: roots
+PASS  a denied root in a file: sources
+PASS  a denied root in a file: skipped
+PASS  a root both trusted and denied: roots
+PASS  a root both trusted and denied: sources
+PASS  a root both trusted and denied: skipped
+PASS  a store that could not be read: roots
+PASS  a store that could not be read: sources
+PASS  a store that could not be read: skipped
+PASS  records: each kind, and an empty one
+PASS  records: none
+PASS  records: a negative count
+PASS  records: a count past the buffer
+PASS  records: the count ends one header short
+PASS  records: the count ends one byte short
+PASS  records: a length past the end
+PASS  records: the largest length
+PASS  records: an unknown kind ends the list
+crypto_pki_roots_denied: 24 passed, 0 failed, 0 skipped

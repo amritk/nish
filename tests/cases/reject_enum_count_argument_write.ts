@@ -1,5 +1,5 @@
-// The argument of `enumCount` runs before the array lands in its field. The
-// assignment in it points `s` at the other shelf, so nothing is known about the
+// An array of `enumCount` slots lands in a field of `s`, and then an
+// assignment points `s` at the other shelf, so nothing is known about the
 // length of the `s.table` read after it.
 enum Level {
   Low = 10,
@@ -14,7 +14,8 @@ class Shelf {
 class Store {
   read(other: Shelf): i32 {
     let s: Shelf = new Shelf();
-    s.table = new Array<i32>(enumCount((s = other).level));
+    s.table = new Array<i32>(enumCount(s.level));
+    s = other;
     return s.table[1];
   }
 }

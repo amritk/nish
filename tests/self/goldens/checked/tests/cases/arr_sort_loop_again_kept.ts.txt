@@ -1576,7 +1576,7 @@ function chainedFirst(xs: i32[]): i32[] -> @chainedFirst
   stackSites=0 stackLocals=0
   local +0:7 ys: i32[] (let)
   local +1:7 zs: i32[] (let)
-  callee +2:13 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.19.chainedFirst$arrow0
+  callee +2:8 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.19.chainedFirst$arrow0
 function chainedLast(xs: i32[]): i32[] -> @chainedLast
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.18.chainedLast$arrow0
@@ -1585,17 +1585,17 @@ function chainedLast(xs: i32[]): i32[] -> @chainedLast
   stackSites=0 stackLocals=0
   local +0:7 ys: i32[] (let)
   local +1:7 zs: i32[] (let)
-  callee +2:13 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.18.chainedLast$arrow0
+  callee +2:8 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.18.chainedLast$arrow0
 function chainedPut(shelf: Shelf, xs: i32[]): i32 -> @chainedPut
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via put
+  sharedWrite: via nish.sortWith$i32$fn.17.chainedPut$arrow0
   calls: nish.sortWith$i32$fn.17.chainedPut$arrow0 nish_panic_index put
   pointer shelf: size=8 writesThrough=true captured=false passedTo=put#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.17.chainedPut$arrow0#0 put#1
   stackSites=0 stackLocals=0
   local +0:7 ys: i32[] (let)
-  callee +1:3 put -> @put
-  callee +1:20 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.chainedPut$arrow0
+  callee +1:8 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.chainedPut$arrow0
+  callee +2:3 put -> @put
 function inHeader(xs: i32[]): i32[] -> @inHeader
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rising
