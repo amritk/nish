@@ -282,13 +282,14 @@ flag, or when both name one file
 ([From C++](building-a-library.md#from-c)).
 
 **`--emit-rust <file.rs>`** — writes Rust bindings over what
-`--emit-header <file.h>` declares, and exits 2 without that flag
+`--emit-header <file.h>` declares, and exits 2 without that flag, or when the
+file is a module of the program or another output of the same command
 ([Nish and Rust](rust.md)).
 
 **`--emit-cargo <file.rs>`** — writes a module for a cargo build script, which
 builds the library and its Rust bindings with the rest of the project. It
 exits 2 beside a flag the build script chooses, such as `--lib`, `--link` or
-`--target` ([Nish and Rust](rust.md#calling-nish-from-rust)).
+`--target`, or when the file is a module of the program ([Nish and Rust](rust.md#calling-nish-from-rust)).
 
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports

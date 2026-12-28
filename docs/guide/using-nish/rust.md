@@ -140,7 +140,7 @@ header it goes with: `--emit-header spool.h --emit-rust spool.rs`. With
 | a type that may be `null` | an `Option` |
 | `Result<T, E>`, returned | `Result<T, E>` |
 | a numeric enum | an enum with the same members |
-| a handle class | a type that closes the handle when it is dropped, with the exported methods |
+| a handle class | a type that closes the handle when it is dropped, with the exported methods a safe signature fits |
 | any other class or interface, returned | a view that borrows, with a method for each field Rust has a type for |
 | `i32`, `i64`, `u8`, `f64`, `boolean`, and the other numbers | `i32`, `i64`, `u8`, `f64`, `bool`, and so on |
 
@@ -156,8 +156,8 @@ Text may hold a NUL in either direction.
 **An enum value with no member ends the call with a Rust panic.** A Nish enum
 can hold a number none of its members has, and a Rust enum cannot.
 
-**A function that no safe signature fits is not on `Nish`.** A comment in the
-file names each one, and says why:
+**A function or method that no safe signature fits is only in `ffi`.** A comment
+in the file names each one, and says why:
 
 - a constructor;
 - a function that takes a `declare class` with fields, a `Result`, an array of
@@ -296,8 +296,8 @@ $ nish run main.ts
 3 words
 ```
 
-Build the crate first: `nish run` and every other compile of the package fail
-while the library is not there. When the Rust code changes, run `cargo build`
+Build the crate first: `nish run`, and any command that writes LLVM IR or a
+program, fails while the library is not there. When the Rust code changes, run `cargo build`
 again, and repeat the other steps if a signature changed.
 
 A crate may need system libraries of its own.
