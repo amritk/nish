@@ -1199,6 +1199,12 @@ export const generateWasmLoader = (
   }
   if (guard) {
     lines.push("  state.memory = raw.memory;")
+  }
+  if (compilation.opts.linksC) {
+    // Only a module whose C has constructors exports it (`scripts/build.sh`).
+    lines.push("  raw._initialize?.();")
+  }
+  if (guard) {
     pushAll(lines, guardLoader(bridge.needsRuntime, keepsRoots, cross))
   }
   if (bridge.needsRuntime) {
