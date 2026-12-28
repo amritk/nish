@@ -39,6 +39,14 @@ const WHOLE = Buffer.concat([GOOD, Buffer.alloc(MOST - GOOD.length, "0123456")])
 
 // The answers a check holds back, by pathname, until it lets them go.
 const held = new Map()
+
+/** Answers the request held as `name`, once the server has seen it. */
+const letGo = async (name) => {
+  while (!held.has(name)) {
+    await new Promise((resolve) => server.once("request", resolve))
+  }
+  held.get(name)()
+}
 const FILES = {
   "/good": (res) => res.end(GOOD),
   "/narrow": (res) => res.end(picture(2, 3)),
@@ -296,10 +304,7 @@ const refusals = async () => {
   }
   next.ask("data:,")
   next.pictures.take()
-  while (!held.has("/held-next-0")) {
-    await new Promise((resolve) => server.once("request", resolve))
-  }
-  held.get("/held-next-0")()
+  await letGo("/held-next-0")
   await next.ended(1)
   next.pictures.step()
   // The frame this step belongs to is the last that is sure to be drawn.
@@ -317,10 +322,7 @@ const places = async () => {
   w.pictures.take()
   w.pictures.step()
   check("four loads run and a fifth waits", asked.length === 4 && w.state(4) === LOADING)
-  while (!held.has("/held-2")) {
-    await new Promise((resolve) => server.once("request", resolve))
-  }
-  held.get("/held-2")()
+  await letGo("/held-2")
   await w.ended(1)
   w.pictures.take()
   check("a decoded picture keeps its place until step", asked.length === 4)

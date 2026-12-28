@@ -9,17 +9,8 @@
 // tests/gfx/picture.ts.
 import { writeFileSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { crc32, deflateSync } from "node:zlib"
-
-/** One PNG chunk: its length, kind, data and checksum. */
-const chunk = (kind, data) => {
-  const body = Buffer.concat([Buffer.from(kind, "latin1"), data])
-  const out = Buffer.alloc(body.length + 8)
-  out.writeUInt32BE(data.length, 0)
-  body.copy(out, 4)
-  out.writeUInt32BE(crc32(body), body.length + 4)
-  return out
-}
+import { deflateSync } from "node:zlib"
+import { chunk } from "../suite/png-images.js"
 
 /**
  * An RGBA PNG of `pixels`, four bytes a pixel, no row filtered. `gamma`, when
@@ -42,7 +33,7 @@ export const pngOf = (width, height, pixels, { gamma = 0, claims = [width, heigh
     chunk("IHDR", header),
     ...(gamma > 0 ? [chunk("gAMA", light)] : []),
     chunk("IDAT", deflateSync(rows, { level: 9 })),
-    chunk("IEND", Buffer.alloc(0)),
+    chunk("IEND"),
   ])
 }
 

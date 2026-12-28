@@ -36,9 +36,9 @@
  * **The bytes are the file's.** Nothing is scaled, no colour is converted, and a
  * pixel keeps its colour however transparent it is. A picture of another size than
  * the image fails, and the layer keeps what it held until a picture is ready.
- * Two files differ between the targets: one of 16 bits a channel can come out one
- * step of 255 apart, and one with an orientation tag may be turned on a page and
- * never is on the desktop.
+ * The two targets do not treat every file alike. One of 16 bits a channel can come
+ * out one step of 255 apart, one with an orientation tag may be turned on a page,
+ * and one target may load a file that the other refuses.
  */
 import {
   GFX_IMAGE_TABLE,

@@ -119,7 +119,7 @@
     "std/gfx/mat4.ts": "1932da13e3271145a8c3e4089b2ca9dab2123d3e4a81f8ae6884c6fe74726b54",
     "std/gfx/mesh.ts": "0719b950cd94e4492634de299df43dad054018d400125eb71ad25b0b1036d838",
     "std/gfx/pass.ts": "38ed58fd88179f07dadf5c6fa9f34c3e3f4a59ee1ed35fe3c8d14f2cb3531feb",
-    "std/gfx/picture.ts": "fb08e8448e32c579ac80f11f89c22105964e9e05b6a2dad874023a5dec96d7e5",
+    "std/gfx/picture.ts": "ff8711cbf5e186e91ae49b5e2882d200940df648af4878287f86ac461600ea71",
     "std/gfx/ray.ts": "33e302045e8c3350c5fdf3e0783b2682719587e6b8e46708521a97750f235dd5",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
     "std/gfx/shapes.ts": "4df3f9499ec6213a80e43458e065f1f442c83def1751d61985d160cbfc693b57",

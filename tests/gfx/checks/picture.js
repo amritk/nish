@@ -25,6 +25,13 @@ import { browserGrid, chromiumRead, drawnMutants, nativeRun, pageBuild, TOLERANC
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const GFX = path.join(HERE, "..")
+
+/** An empty `dir`, whatever an earlier run left in it. */
+const freshDir = (dir) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+}
+
 const RUNTIME = path.join(GFX, "..", "..", "runtime")
 const PAGE_RUN = path.join(GFX, "picture-page.mjs")
 const BROWSER_RUN = path.join(GFX, "picture-browser.mjs")
@@ -269,8 +276,7 @@ const IMAGE_MUTANTS = [
 const pageChecks = (helpers) => {
   const { check, buildDir } = helpers
   const dir = path.join(buildDir, "gfx-picture-run")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  freshDir(dir)
   const { got, why } = runScript(PAGE_RUN, [pathToFileURL(path.join(RUNTIME, "page-gfx-picture.mjs")).href])
   const names = Object.keys(got ?? {})
   check(
@@ -437,8 +443,7 @@ const NATIVE_MUTANTS = [
 /** The files picture-refuse.ts loads: 2 by 2 when the name does not say otherwise. */
 const refusalFiles = (dir) => {
   const write = (name, bytes) => fs.writeFileSync(path.join(dir, name), bytes)
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  freshDir(dir)
   const good = pngOf(2, 2, pixels)
   write("good.png", good)
   write("empty.png", "")
@@ -493,8 +498,7 @@ const wordChecks = (helpers) => {
     return
   }
   const dir = path.join(buildDir, "gfx-picture-words")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  freshDir(dir)
   for (const [from, to] of [
     ["tests/gfx/picture-words.ts", "main.ts"],
     ["tests/gfx/image-stub.ts", "page.ts"],
@@ -529,12 +533,12 @@ const signShowChecks = (helpers) => {
     return
   }
   const source = fs.readFileSync(path.join(root, PLACE), "utf8")
+  const main = fs.readFileSync(path.join(GFX, "picture-sign.ts"), "utf8")
   const kit = demoKit(helpers, "picture.js")
   const run = (name, text) => {
     const dir = path.join(buildDir, name)
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    fs.copyFileSync(path.join(GFX, "picture-sign.ts"), path.join(dir, "main.ts"))
+    freshDir(dir)
+    fs.writeFileSync(path.join(dir, "main.ts"), main.replace("../../examples/gfx/demos/", "./"))
     fs.writeFileSync(path.join(dir, "courtyard-place.ts"), text)
     fs.copyFileSync(
       path.join(root, path.dirname(PLACE), "courtyard-images.ts"),
@@ -668,8 +672,7 @@ const browserFileChecks = (helpers) => {
   const { check, skip, buildDir } = helpers
   const source = fs.readFileSync(path.join(RUNTIME, "page-gfx-picture.mjs"), "utf8")
   const dir = path.join(buildDir, "gfx-picture-browser")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  freshDir(dir)
   const versions = [["", ""], ...BROWSER_MUTANTS].map(([was, to], i) => {
     const file = path.join(dir, `${i}.mjs`)
     fs.writeFileSync(file, source.replace(was, to))
@@ -898,8 +901,7 @@ const guideChecks = (helpers) => {
     return
   }
   const dir = path.join(buildDir, "gfx-picture-guide")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  freshDir(dir)
   fs.writeFileSync(path.join(dir, "crate.png"), pngOf(GUIDE_SIDE, GUIDE_SIDE, cratePixels(GUIDE_SIDE)))
   guideNative(helpers, dir, program)
   guidePage(helpers, dir, program)

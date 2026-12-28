@@ -2,14 +2,14 @@
 // frame after its sign's picture is ready, and one call must be all that
 // counts. A number that grew in each frame would run into the bits an f32
 // drops, which hold the board's lamps. tests/gfx/checks/picture.js builds it
-// beside a copy of examples/gfx/demos/courtyard-place.ts.
+// against a copy of examples/gfx/demos/courtyard-place.ts.
 import {
   COURTYARD_RECORDS,
   COURTYARD_STRIDE,
   courtyardPlace,
   courtyardSignObject,
   courtyardSignShow,
-} from "./courtyard-place"
+} from "../../examples/gfx/demos/courtyard-place"
 
 /** How many numbers of the scene's records differ from `was`. */
 const moved = (was: f32[]): i32 => {
