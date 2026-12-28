@@ -37,6 +37,9 @@ stages:
       - id: o2-declaration-check
         content: Refuse a new declaration that no difference in this comparison matches — see Compare compilers with the pull request's starting point
         status: pending
+      - id: o2-flush
+        content: Make tests/nish-cmp.js write all its output before it exits, with a case over a pipe — see Compare compilers with the pull request's starting point
+        status: pending
       - id: o2-docs
         content: Restate the rule in .claude/selfhost.md, tests/nish-cmp/README.md and docs/wp10-ci.md — see Compare compilers with the pull request's starting point
         status: pending
@@ -97,7 +100,7 @@ stages:
     verification: node tests/run.js link-results && node tests/run.js ci-scope
     todos:
       - id: o6-select
-        content: List the moved programs in the quick job and size the shards from that list — see Run only the link programs that moved
+        content: List the moved programs in the quick job, deal the shards from that list and pass the names in a file — see Run only the link programs that moved
         status: pending
       - id: o6-results
         content: Replace the input key in tests/link-results.js with the output key — see Run only the link programs that moved
@@ -123,7 +126,7 @@ stages:
         content: Restore the cache in ci.yml for the two sections and upload what the run added — see Keep compiled C between pull requests
         status: pending
       - id: o7-harvest
-        content: Add .github/workflows/build-cache.yml, which saves a merged pull request's additions on main — see Keep compiled C between pull requests
+        content: Add .github/workflows/build-cache.yml, which adds a merged pull request's entries to the store on main and saves the whole store — see Keep compiled C between pull requests
         status: pending
       - id: o7-never
         content: Keep forks, the Release PR and every release workflow away from it, with a case for each — see Keep compiled C between pull requests
@@ -215,7 +218,7 @@ stages:
         content: Update CLAUDE.md and AGENTS.md for the new rules in one pull request that waits for the owner — see Measure, then decide on capacity
         status: pending
       - id: o14-measure
-        content: Record a week of figures beside the baseline in docs/ci-by-output.md — see Measure, then decide on capacity
+        content: Record the figures since o6 merged beside the baseline in docs/ci-by-output.md — see Measure, then decide on capacity
         status: pending
       - id: o14-decision
         content: Ask the owner about the merge queue and machine limit on a needs-decision issue — see Measure, then decide on capacity
@@ -285,11 +288,11 @@ flowchart LR
   o13 --> o14
 ```
 
-**Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. The first stage to need `docs/ci-by-output.md` creates it. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
+**Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `KEYED_SECTIONS` in `tests/suite/sections.js`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. The first stage to need `docs/ci-by-output.md` creates it. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
 
-**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, and open pull request #4257 edits `scripts/ci-scope.mjs`. Do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6, o7 or o9. Merge #4257 first if it is ready.
+**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, so do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6, o7 or o9. Pull requests open on 28 December touch these files too: #4257, #4279, #4351 and #4352 `scripts/ci-scope.mjs` (#4351 also `ci.yml`, #4352 also `tests/suite/link.js`), #4350 `tests/suite/harness.js`, and #4331 `tests/suite/runtime.js`. None blocks a stage: whichever merges second merges `main` and runs its section again.
 
-**Waiting for the owner.** A pull request that needs the owner's yes and has not had it at the 24-hour deadline stays open with its checks green. The run closes out, names it in its report, and a later run resumes from it. Stages that depend on it wait; the others do not.
+**Waiting for the owner.** A pull request that needs the owner's yes and has not had it at the 24-hour deadline stays open with its checks green. The run closes out, names it in its report, and a later run resumes from it. Stages that depend on it wait; the others do not. A stage closed by its own stop rule counts as done, and the stages after it go ahead.
 
 ## A file no test reads runs no tests
 
@@ -302,7 +305,7 @@ flowchart LR
 This is issue #4136. `scripts/ci-scope.mjs` falls back to all nine shards for a file no row of `tests/section-reads.json` names. The fallback stays for a path nothing covers. Four rules go in front of it:
 
 1. A file under `.refcache/`, `rfcs/`, `specs/` or `tests/json-schema-suite/` selects the sections that read that directory, or none.
-2. A document no recorded section opens is answered "read by nothing". The answer is computed from `tests/section-reads.json`, never kept as a hand-written list. A section whose row is untraced, or names everything, does not count as reading the document. A check fails when a section opens a document its row does not name.
+2. A document no recorded section opens is answered "read by nothing". The answer is computed from `tests/section-reads.json`, never kept as a hand-written list. A section whose row is untraced, or names everything, does not count as reading the document. A check in `tests/suite/ci.js` collects every tracked document named in a string in `tests/**/*.js` and `scripts/*.mjs`, and fails when no row names it. It cannot see a path built at run time, so a section that builds one counts as naming everything.
 3. A new `tests/link/<name>/` directory selects that program.
 4. A `tests/nish-cmp/*.js` declaration selects the `nish-cmp` job and the section that validates declarations.
 
@@ -322,7 +325,7 @@ Today every pull request is compared with the last release, so a gap left by one
 - Pass it as `node tests/nish-cmp.js --reference <base compiler>`. The seed still builds the candidate. The fuzz pass and the closing notice use the same reference and name the base commit.
 - On `release/next` nothing changes: the reference is the released seed.
 - A pull request that moves output still adds its `DECLARED` entry, because the Release PR needs it. A declaration this pull request adds that matches no difference is an error on this path. Declarations already on the base are not reported at all.
-- Issue #3858 says the IR-only pass compares nothing. Settle it here: make the pass receive its rows, or delete the pass.
+- Issue #3858 says the IR-only pass compares nothing, probably because `tests/nish-cmp.js` calls `process.exit` before its output is written. Fix that in `tests/nish-cmp.js` here, with a case that pipes more than 64 KB. The other half, failing the second step when the summary line is missing, edits `ci.yml` outside the line above, so o6 does it.
 
 `scripts/nish-cmp-main.mjs` and issue #4019 are about `main` against a release and stay as they are.
 
@@ -346,7 +349,7 @@ Today every pull request is compared with the last release, so a gap left by one
 Rules:
 
 - **Checkout paths are removed first.** The same tree compiled at two paths gave different module file names for 2 of 113 programs. A case compiles one tree at two paths and requires equal keys.
-- **A program is never given a key** when it is a refusal, is in `LINK_READ_LATER`, reads a checkout file through a path built at run time, or is on the flaky list. No key means it runs. `keepable` in `tests/link-results.js` holds most of this rule already: import it and do not copy it.
+- **A program is never given a key** when it is a refusal, is in `LINK_READ_LATER`, reads a checkout file through a path built at run time, or is on the flaky list. No key means it runs. `openLinkResults` in `tests/link-results.js` applies most of these rules inside its `keep`. Reuse the parts it exports, `linkDirsOf` and `namedOutsidePath`, and do not copy them.
 - **The flaky list is new.** The suite records no flaky programs today. Keep a short list in `tests/output-key.js`, one reason per name, filled from the replay below.
 - `scripts/output-moved.mjs --base <tree> --base-compiler <path>` prints the programs whose key differs or is missing, as a list `tests/run.js --links` accepts. With `--json` it also says which of the two hashes moved.
 
@@ -365,16 +368,16 @@ If fewer than half the programs can be given a key, or a replayed `src/` merge m
 By hand count, about 29 of 45 sampled `test` failures were bookkeeping or pinned values, found only after a 15 to 20 minute shard.
 
 - Add a job named `quick` that needs `scope`. `test` and `nish-cmp` need `quick`. The other lanes do not wait for it.
-- Candidate sections: `performance`, `stdPanics`, `licences`, `cSymbols`, `diagnostics`, `sizeBudgets`, `ci-scope`, `section-reads`, and the documentation and split-suite checks. Run them with `--sections`, only the ones `scope` selected.
+- Candidate sections, by key: `performance`, `stdPanics`, `licences`, `cSymbols`, `diagnostics`, `sizeBudgets`, `ciScope` and `sectionReads`. Run them with `--sections`, only the ones `scope` selected.
 - **The limit is 8 minutes**, set-up included. Drop the slowest section back to the shards until it fits. Name what was dropped in `docs/wp10-ci.md`.
 - A section runs in `quick` or in a shard, never both and never neither, and a case holds that.
-- `ci-gate` treats a skipped `quick` as red unless `scope` selected none of its sections.
+- `quick` is skipped when `scope` selected none of its sections. A job that needs a skipped job is skipped too, so the `if:` of `test` and `nish-cmp` says to run when `scope` succeeded and `quick` succeeded or was skipped. `ci-gate` treats a skipped `quick` as red in every other case.
 
 ## A shared program for many tests
 
 **Depends on:** nothing.
 
-**Owns:** `tests/link-groups.js` (new), `tests/link-groups.json` (new), `tests/suite/link-groups.js` (new), `tests/suite/link.js`, `tests/suite/harness.js`
+**Owns:** `tests/link-groups.js` (new), `tests/link-groups.json` (new), `tests/suite/link-groups.js` (new), `tests/suite/link.js`, `tests/suite/harness.js`, `tests/suite/sections.js`
 
 Every link test is built as its own program, and each build compiles and links its own copy of the library. A trial on 28 December built 740 of the 2,347 tests both ways, on 4 cores:
 
@@ -387,11 +390,12 @@ Every link test is built as its own program, and each build compiles and links i
 The two wrong ones must stay alone: `net_outbound` restarts itself, and `sqlite_link` reports a build setting that a threaded neighbour changes.
 
 - **One process per test.** The shared program takes the test's name as its argument and runs that test alone. Calling the tests one after another in one process let them change each other's answers.
-- **How a group is built.** Copy each member's directory, and every sibling directory it imports from, to `build/test/link-groups/<group>/`. Rename each exported `main` to `case_<test>`, because only the entry module may export `main`. Write a `main.ts` that picks one by `process.argv[1]`. It is built with `--profile debug --allow-panics`, as a single test is.
+- **How a group is built.** Copy each member's directory, and every sibling directory it imports from, to `build/test/link-groups/<group>/`. The trial built groups inside `tests/link/`; a copy sits at another depth, so rewrite every relative import that leaves the copied directories (about 60 tests have one, such as `../../../std/testing` or `../../shared`). A case builds one of each. Rename each exported `main` to `case_<test>`, because only the entry module may export `main`. Write a `main.ts` that picks one by `process.argv[1]`. It is built with `--profile debug --allow-panics`, as a single test is.
 - **What may share.** A plain synchronous `main`, and no side file but `expected.out`, `expected.code` and `expected.stderr`. These stay alone: a refusal, a test with flags, packages or its own pinned IR, one that names `process.exit`, `process.argv`, `setRawMode`, `readStdin` or `/proc/self/exe`, one in `LINK_READ_LATER`, `LINK_SERIAL` or `SPEED_LINK`, one with a `strict` file, and the two above. Exported names must be unique in a program, so two tests that export the same function or class, directly or through what they import, go in different groups.
 - **Groups are fixed.** `tests/link-groups.json` lists them, at most 60 tests each, which is the size the trial used. `node tests/link-groups.js --propose` adds new tests to groups with room and never moves an old one, so a new test changes one group. A test in no group builds alone, so adding a test needs no edit here. A check fails when a listed test may no longer share.
 - **Off unless asked.** `tests/run.js --share a,b,c` names the tests that may share in this run. Only the named members of a group are compiled into its program, and only when at least 5 are named; fewer build alone. Random sets of 5, 10, 25 and 60 tests took 13.6, 12.6, 16.7 and 66.1 s of CPU alone, and 8.0, 9.0, 9.0 and 27.7 s shared. Everything else, a local run included, builds alone.
 - **A failure is confirmed alone.** Build that test by itself, run it, and report that result. If only the shared build fails, the test fails with both outputs shown, because one of the two builds is wrong.
+- A test that passed in a shared program leaves no record in `tests/link-results.js`, which needs a build directory of the test's own. o6 changes that.
 - `llvm-as`, `opt -passes=verify` and the `--emit-panics` compile run once per group, over the shared program's modules.
 
 **What sharing does not test.** The compiler optimises across a whole program, so a library file can compile differently in a shared one. In a sample of 60 tests, 57 of 145 compiled library files existed only in the programs built alone. So sharing is only for tests whose own compiled output did not change (o6), and the Release PR and the `ci:full` label build every test alone.
@@ -402,15 +406,17 @@ If the full set gives more than 1% wrong answers, or saves less than half the bu
 
 **Depends on:** o3-output-key, o4-quick-checks. o4 brings in o5.
 
-**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`
+**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`, `tests/suite/sections.js`
 
 This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull request, unless a `**Pre-approved:**` line here says otherwise.
 
-- `quick` builds the base compiler and the new one and runs `scripts/output-moved.mjs` over every link program.
+- `quick` builds the base compiler and the new one and runs `scripts/output-moved.mjs` over every link program. It now runs whenever `scope` selects a link program or the change touches `src/`, `std/`, `runtime/` or `tests/link/`.
+- **`quick` deals the shards.** `scope` still chooses the lanes, the sections and the golden cases, and hands that choice on. The last step of `quick` runs `scripts/ci-scope.mjs --moved <file>`, which calls `planTests` with the moved list in place of the selected link programs and writes `shards`, `plan` and `delegate`. `test` reads those three from `quick`, and from `scope` when `quick` was skipped. When `scope` chose the whole suite for a reason not listed below, the plan is dealt as exact lists of every section, every golden case and the moved programs, because a plain `--shard n/9` would run every link program. `runtime-net` keeps reading `delegate_ir` from `scope`: a program `test` then skips has the same output as on the base, so its IR checks have nothing new to answer.
+- **The names travel in a file.** Job outputs are limited to 90,000 characters (`PLAN_LIMIT`), and past that `planTests` runs the whole suite. The link names alone are about 56,000, and a `--share` list comes on top. So `quick` uploads one file per shard as an artifact, and `--links @<file>` and `--share @<file>` read it (`exactLists` in `tests/suite/sections.js`). A case plans all 2,347 programs and gets no whole-suite run.
 - **The moved list replaces the link programs `scope` selects.** What runs is each program whose key differs from the base commit's, plus each program with no key that `scope` would have selected. Sections and golden cases are still chosen by `scope`.
 - **Tests that moved only by their `link` hash may share a program.** They are passed to `tests/run.js --share` (o5). A test whose compiled output moved, or that has no key, is built alone, because its own output is what changed. `scripts/ci-scope.mjs` deals the members of one group to one shard.
 - The size of that list, compared with the base only, decides how many shards start.
-- **Earlier runs are a bonus inside a shard.** Their records are saved per shard (`link-results-2-…-shard<n>-…`), so `quick` cannot see them all. A shard skips a program whose key already passed in an earlier run of the same pull request. `tests/link-results.js` restores and saves those records now; its key becomes the output key, and its format number goes up.
+- **Earlier runs are a bonus inside a shard.** Their records are saved per shard (`link-results-2-…-shard<n>-…`), so `quick` cannot see them all. A shard skips a program whose key already passed in an earlier run of the same pull request. `tests/link-results.js` restores and saves those records now; its key becomes the output key, and its format number goes up. An entry then needs no build directory, so a test that passed in a shared program is kept too.
 - The `llvm-as` and `opt -passes=verify` checks depend only on the output, so they are skipped with the program.
 - These ignore the keys:
   - the Release PR and the `ci:full` label, which run the whole suite as now;
@@ -418,8 +424,9 @@ This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull re
   - a change to what sets up or judges the comparison: `.github/workflows/ci.yml`, `.github/actions/**`, `scripts/fetch-seed.sh`, `scripts/build.sh`, `package-lock.json`, `tests/suite/harness.js`, `tests/link-results.js`, `tests/link-groups.js`, `tests/output-key.js` or `scripts/output-moved.mjs`: every link program runs.
 
   Each has a case that fails without it.
+- In `ci.yml`, the second `nish-cmp` step fails when the first step's summary line is missing (the rest of #3858).
 - The summary prints programs run, skipped for the base, skipped for an earlier run, and given no key.
-- If compiling both sides pushes `quick` past 8 minutes, move the comparison to its own job beside `quick`, and have `test` need both.
+- If compiling both sides pushes `quick` past 8 minutes, move the comparison and the dealing to their own job beside `quick`, and have `test` need both.
 
 ## Keep compiled C between pull requests
 
@@ -440,10 +447,11 @@ Those times are from a small cache written for the trial, with other work on the
 
 - **Use `ccache`,** installed through `.github/actions/apt-install`. `NISH_TEST_CLANG_CACHE=<directory>` turns it on. `tests/suite/clang-cache.js` then puts links named `clang`, `clang++` and `clang-18` in front of `PATH` when one of these two sections starts, and takes them off when it ends. Sections run one after another, so no other section sees them; a case holds that. Other sections gained a quarter or less, and `cliChecks` checks how the compiler calls clang, so none of them use it.
 - **What makes an entry stale.** `ccache` keys on the preprocessed source, the flags and, with `CCACHE_COMPILERCHECK=content`, the compiler's own bytes. The cache's name also carries the runner image and the installed clang and libc package versions. The `build-cache` section changes each of these alone and requires a rebuild: a source, a header, a header in a directory named with `#`, `$` and a blank, one named with a backslash, a flag and the compiler. The home-made cache in the trial gave a stale answer for such a directory, which is why this stage does not write its own.
-- **How a pull request gets it.** GitHub lets a pull request read caches saved by its own branch or by `main`. So a pull request restores from `main` and saves nothing there or in its own scope. Its run uploads what it added as an artifact, and on a push to `main` the new workflow finds the merged pull request's last green run on its final commit, downloads that artifact and saves it on `main`. It checks out, builds and tests nothing. It needs `actions: read`, `pull-requests: read` and `contents: read`, on that job alone. With no artifact it does nothing.
-- **Who may add to it.** Only a branch in this repository whose pull request merged. A fork's run uploads nothing, and the workflow checks the run's head repository again.
+- **How a pull request gets it.** GitHub lets a pull request read caches saved by its own branch or by `main`. So a pull request restores from `main` and saves nothing there or in its own scope. Its run uploads the entries it added as an artifact. On a push to `main` the new workflow finds the merged pull request's last green run on its final commit, restores the newest store from `main`, copies the new entries in, trims it to the cap and saves the whole store under a new name. A saved cache cannot be changed and only one is restored, so each must be complete. It checks out, builds and tests nothing. It needs `actions: read`, `pull-requests: read` and `contents: read`, on that job alone. With no artifact, or nothing new in it, it saves nothing. Merges are run one at a time, so two close together do not lose each other's entries.
+- **Who may add to it.** Only a branch in this repository whose pull request merged. A fork's run uploads nothing, and the workflow checks the run's head repository again. It copies only regular files whose names have the form `ccache` writes, and refuses links and anything over the cap.
+- **The risk that is left.** `ccache` does not check a stored object against its source. Code on a branch in this repository could therefore store a wrong object, which two test sections of later pull requests would link. It cannot reach anything that ships or the Release PR's verdict, because those never read the cache. Record it as an accepted finding if the owner approves this stage.
 - **Who never reads it.** The Release PR, the `ci:full` label, `release.yml` and `rebuild.yml` compile everything. Each has a case that fails without it.
-- **Room.** The repository's caches share 10 GB, and GitHub drops the least recently used. Read the present use first. Cap the store at 300 MB and keep the newest entry on `main`. If there is no room for two, stop and ask the owner.
+- **Room.** The repository's caches share 10 GB, and GitHub drops the least recently used. Read the present use first. Cap the store at 300 MB. Nothing deletes an old store: GitHub drops it. If the cap does not fit, halve it once; if that does not fit either, close the stage with the numbers.
 - `docs/security/supply-chain.md` gets the new workflow in its scope, and a finding row for who can write to this cache.
 
 Afterwards, compare both sections' CI time over ten runs before and after. Remove the cache if they do not at least halve.
@@ -532,8 +540,8 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 **Owns:** `CLAUDE.md`, `AGENTS.md`
 
 1. One pull request updates `CLAUDE.md` and `AGENTS.md`: the security-count sentence, what `sync-main` covers, the `Reserves codes` line and the new CI order. It waits for the owner, as every change to those files does.
-2. After seven days, run the report and record the figures beside the baseline. The stage's issue stays open for that week; the run does not wait for it.
-3. File a `needs-decision` issue with those figures and two questions. Is a merge queue worth moving the repository to an organization, which GitHub requires for one? Is a higher machine limit worth paying for? Give a recommendation for each.
+2. Run the report over the days since o6 merged and record the figures, with the number of days, beside the baseline in `docs/ci-by-output.md`.
+3. File a `needs-decision` issue that says to answer it after seven days, gives the report command to run first, and asks two questions. Is a merge queue worth moving the repository to an organization, which GitHub requires for one? Is a higher machine limit worth paying for? Say which figures would argue for each. The stage is done when this issue is filed; the run does not wait out the week.
 
 ## Decisions
 
