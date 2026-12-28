@@ -25,7 +25,8 @@
 # <dir>/runtime-shm.c, the shared-memory regions of `nish/sync/shm`, and
 # <dir>/runtime-region.c, the arenas a program makes and frees one at a time, and,
 # only for a program whose IR declares one of its functions,
-# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on. Each of those
+# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on, and
+# <dir>/runtime-keychain.c, the macOS trust settings of `nish/crypto/pki-roots`. Each of those
 # files says why they are compiled and measured apart.
 #
 # Profiles:
@@ -113,7 +114,8 @@
 #                          the .ll inputs is an export.
 # Native speed, size and debug profiles only, not Windows, with runtime.c among
 # the inputs. There is no LTO: the host's linker need not be LLVM's. A static
-# library's host links -lm, -pthread and each --link-lib itself
+# library's host links -lm, -pthread, each --link-lib and, for a C++
+# --link-source, the C++ standard library itself
 # (docs/guide/using-nish/building-a-library.md).
 #
 # Threads (WP20 T0): `--threads` compiles every input with -DNISH_THREADS, which
@@ -217,8 +219,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
-#                            the executor; thirteen and the executor for x86_64-w64-windows-gnu),
+#   --runtime-objects <dir>  compile the runtime.c input, its halves, runtime-async.c and
+#                            runtime-keychain.c (seventeen halves; thirteen for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -251,10 +253,14 @@
 #                            <name> is [A-Za-z0-9_][A-Za-z0-9_.+-]*, so it is
 #                            never a flag. A package's `nish.link.libraries`
 #                            (WP66 S7, docs/security/package-link.md).
-#   --link-source <file.c>   compile the C file, an
+#   --link-source <file>     compile the C file (.c) or C++ file (.cpp, .cc), an
 #                            absolute path, with the profile's flags and link
-#                            it with the program. A package's `nish.link.sources`.
-#   --link-depends <file.c>  print, as a make rule
+#                            it with the program. A C++ file is compiled by
+#                            clang++, which is `$CC --driver-mode=g++`, and
+#                            links the C++ standard library that names for the
+#                            target. A page has none, so it takes C alone.
+#                            A package's `nish.link.sources`.
+#   --link-depends <file>    print, as a make rule
 #                            (clang -M), the files it lists for the compile of
 #                            that source with this profile's flags, and link
 #                            nothing.
@@ -317,7 +323,7 @@ memories_flag=""                       # --memories 1|2: the wasm-host memories 
 wasm_opt=""                            # what the build line says of wasm-opt; set only by wasm-host
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
-link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
+link_sources=()                        # --link-source <file>: a package's own C or C++, compiled into the link
 link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
 link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
 link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
@@ -325,7 +331,7 @@ link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a pa
 link_frameworks=()                     # --link-framework <name>
 link_rpaths=()                         # --link-rpath <path>
 c_heap_mib=""                          # --c-heap <MiB>: malloc's memory in a page that links C (WP115)
-link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
+link_depends=""                        # --link-depends <file>: print what its compile reads, then stop
 cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
 lib=""                                 # --lib static|shared: a library for a C host (WP99 S14)
@@ -405,14 +411,14 @@ while [ $# -gt 0 ]; do
       link_libs+=("-l$2"); shift 2 ;;
     --link-source)
       case "${2-}" in
-        /*.c) [ -f "$2" ] || { echo "error: --link-source: $2 is not a file" >&2; exit 2; } ;;
-        *) echo "error: --link-source takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
+        /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-source: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-source takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_sources+=("$2"); shift 2 ;;
     --link-depends)
       case "${2-}" in
-        /*.c) [ -f "$2" ] || { echo "error: --link-depends: $2 is not a file" >&2; exit 2; } ;;
-        *) echo "error: --link-depends takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
+        /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-depends: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-depends takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_depends="$2"; shift 2 ;;
     --link-include|--link-define)
@@ -543,11 +549,21 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
+# Whether a --link-source is C++, by the names --link-source takes.
+is_cxx() {                             # <file>
+  case "$1" in *.cpp|*.cc) return 0 ;; *) return 1 ;; esac
+}
 # C in a page (WP115). `page_c` is 1 for a page that links any: a package's
 # source, a library it ships built, or the C library by one of its names.
 page_c=0
 case "$profile" in
   wasm|wasm-host)
+    for i in ${link_sources[@]+"${link_sources[@]}"} ${link_depends:+"$link_depends"}; do
+      if is_cxx "$i"; then
+        echo "error: $i is C++, and a page has no C++ standard library to link: a page's sources are .c files" >&2
+        exit 2
+      fi
+    done
     if [ $((${#link_dirs[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
       echo "error: --link-dir, --link-framework and --link-rpath find a library the system has, and a page has none: name the library's sources with --link-source instead" >&2
       exit 2
@@ -780,6 +796,22 @@ for i in ${inputs[@]+"${inputs[@]}"}; do
     *.c) if [ -n "$sqlite_dir" ] && [ "$(cd "$(dirname -- "$i")" && pwd -P)" = "$sqlite_dir" ]; then sqlite_wanted=0; break; fi ;;
   esac
 done
+# Adds the runtime unit $1 beside runtime.c, unless --runtime-from supplies its
+# object. Fails, adding nothing, when the caller named the unit itself.
+side_unit() {
+  local i side
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in */"$1"|"$1") return 1 ;; esac
+  done
+  if [ -n "$objects_from" ]; then return 0; fi
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime.c|runtime.c)
+        side="${i%runtime.c}$1"
+        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
+    esac
+  done
+}
 # The async executor (runtime-async.c) is selected by the IR the same way: a
 # module that declares one of its `nish_async_*` functions -- every program
 # that spawns, awaits a kernel wait or runs an async main does -- gets it
@@ -792,22 +824,21 @@ async_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nish_async_' "${lls[@]}"; then
   async_wanted=1
 fi
-if [ "$async_wanted" = 1 ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime-async.c|runtime-async.c) async_wanted=0 ;;
-    esac
-  done
+if [ "$async_wanted" = 1 ] && ! side_unit runtime-async.c; then async_wanted=0; fi
+# The reader of the macOS trust settings (runtime-keychain.c) is selected by the
+# IR as the executor is: only a macOS build of a program that reaches
+# std/crypto/pki-roots-host, itself or through an import, declares
+# `nishpki_trust_read`, so only its link names the two Apple frameworks that
+# unit calls. The host that links a `--lib static` archive names them itself.
+keychain_wanted=0
+keychain_libs=()
+if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
+  keychain_wanted=1
+  if [ "$darwin" = 1 ] || { [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; }; then
+    keychain_libs=(-framework Security -framework CoreFoundation)
+  fi
 fi
-if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime.c|runtime.c)
-        side="${i%runtime.c}runtime-async.c"
-        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
-    esac
-  done
-fi
+if [ "$keychain_wanted" = 1 ] && ! side_unit runtime-keychain.c; then keychain_wanted=0; fi
 # The graphics shim (runtime/gfx/) is selected by the IR the same way: a module
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
@@ -1094,10 +1125,12 @@ esac
 # not list a file an assembler `.incbin` reads, nor a header that would shadow
 # a listed one if it appeared later (docs/security/package-link.md, PL-6, PL-10).
 if [ -n "$link_depends" ]; then
+  depends_cc=("$CC")
+  if is_cxx "$link_depends"; then depends_cc+=(--driver-mode=g++); fi
   depends=(${link_flags[@]+"${link_flags[@]}"} -Wno-unused-command-line-argument -M "$link_depends")
   case "$profile" in
-    debug) exec "$CC" "${common[@]}" "${depends[@]}" ;;
-    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
+    debug) exec "${depends_cc[@]}" "${common[@]}" "${depends[@]}" ;;
+    speed|size) exec "${depends_cc[@]}" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
     wasm|wasm-host) ;;                 # below, where a page's flags are known
     *) echo "error: --link-depends takes the debug, speed, size, wasm and wasm-host profiles, not '$profile'" >&2; exit 2 ;;
   esac
@@ -1479,7 +1512,7 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  for unit in runtime.c $halves runtime-async.c; do
+  for unit in runtime.c $halves runtime-async.c runtime-keychain.c; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done
@@ -1517,10 +1550,13 @@ if [ -n "$objects_from" ]; then
   for unit in runtime.c $halves; do
     objects+=("$objects_from/${unit%.c}.o")
   done
-  if [ "$async_wanted" = 1 ]; then
-    [ -f "$objects_from/runtime-async.o" ] || { echo "error: --runtime-from: $objects_from/runtime-async.o is missing" >&2; exit 2; }
-    objects+=("$objects_from/runtime-async.o")
-  fi
+  wanted_units=""
+  if [ "$async_wanted" = 1 ]; then wanted_units="runtime-async"; fi
+  if [ "$keychain_wanted" = 1 ]; then wanted_units="$wanted_units runtime-keychain"; fi
+  for unit in $wanted_units; do
+    [ -f "$objects_from/$unit.o" ] || { echo "error: --runtime-from: $objects_from/$unit.o is missing" >&2; exit 2; }
+    objects+=("$objects_from/$unit.o")
+  done
   inputs=("${objects[@]}")
   # clang runs dsymutil itself when one command compiles and links with -g on
   # macOS; a link of objects does not, so it is run here, while the program's
@@ -1547,7 +1583,8 @@ case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
 # its .c name on the one link line, with the profile's flags, unless it has a
 # --link-include or --link-define: those are one package's, and a flag on the
-# link line is every input's, so such a source is compiled here on its own.
+# link line is every input's, so such a source is compiled here on its own. So
+# is each C++ source: `clang++` on the link line would read the C there as C++.
 # The files a package ships built follow, then where to look and what for.
 own_flags() {                          # <n>: sets `own`, the -I and -D of link_sources[n]
   local i
@@ -1571,11 +1608,18 @@ if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_di
   fi
   source_compile=("${compile[@]}")
   if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi
+  cxx=0
   for ((n = 0; n < ${#link_sources[@]}; n++)); do
     own_flags "$n"
-    if [ ${#own[@]} = 0 ]; then inputs+=("${link_sources[$n]}"); continue; fi
+    source_cc=("$CC")
+    if is_cxx "${link_sources[$n]}"; then
+      source_cc+=(--driver-mode=g++)
+      cxx=1
+    elif [ ${#own[@]} = 0 ]; then
+      inputs+=("${link_sources[$n]}"); continue
+    fi
     make_work
-    "$CC" "${source_compile[@]}" "${own[@]}" -c "${link_sources[$n]}" -o "$work/link$n.o" &
+    "${source_cc[@]}" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$n]}" -o "$work/link$n.o" &
     pids+=("$!")
     inputs+=("$work/link$n.o")
     # As for the runtime's objects above: clang does not run dsymutil for these.
@@ -1591,13 +1635,25 @@ if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_di
   for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
     case "$i" in *.a) inputs+=("$i") ;; esac
   done
-  link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
+  # The C++ standard library, by the name clang++ gives it for this target,
+  # after the libraries that may ask for it. -### prints the link and runs none.
+  cxx_lib=()
+  if [ "$cxx" = 1 ]; then
+    cxx_name=$("$CC" --driver-mode=g++ ${cross_flags[@]+"${cross_flags[@]}"} -### /dev/null 2>&1 | grep -Eo '"-l(std)?c[+][+]"' | head -n 1 || true)
+    if [ -z "$cxx_name" ]; then
+      echo "error: a --link-source is C++, and $CC names no C++ standard library for this target" >&2; exit 2
+    fi
+    cxx_name="${cxx_name#\"}"
+    cxx_lib=("${cxx_name%\"}")
+  fi
+  link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${cxx_lib[@]+"${cxx_lib[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
   for i in ${link_rpaths[@]+"${link_rpaths[@]}"}; do
     # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
     if [ "$link_darwin" = 1 ]; then i="${i/#'$ORIGIN'/@loader_path}"; fi
     link_libs+=(-Xlinker -rpath -Xlinker "$i")
   done
 fi
+link_libs+=(${keychain_libs[@]+"${keychain_libs[@]}"})
 # Compiles link_sources[<n>] for a page, with its `own` flags, to link<n>.o.
 # Under --opt speed that is LTO bitcode, so a short C function inlines into the
 # Nish that calls it. Clang writes the source's IR against the sysroot first,
@@ -2417,7 +2473,8 @@ case "$profile${lib:+ library}" in
     # run another version with other options.
     sqlite_objects "${native_compile[@]}" -fPIC -fvisibility=hidden
     "$CC" "${common[@]}" "${optimise[@]}" -I"$node_inc" -I"$runtime_inc" \
-      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" -lm -o "$out" ;;
+      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" \
+      ${keychain_libs[@]+"${keychain_libs[@]}"} -lm -o "$out" ;;
   *) echo "error: unknown profile '$profile'" >&2; exit 2 ;;
 esac
 

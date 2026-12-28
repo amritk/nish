@@ -59,18 +59,11 @@ function twice(log: Log, i: i32): string[] -> @twice
   stackSites=0 stackLocals=0
   local -3:9 xs: string[] (const)
   local -2:9 s: string (const)
-function asValue(log: Log, i: i32): string[] -> @asValue
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  calls: nish_str_concat nish_str_from_i32
-  pointer log: size=16 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -1:9 xs: string[] (const)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Log.constructor aliased asValue churn either nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_from_i32 passed readBack stored twice
-  stackSites=5 stackLocals=5
+  calls: Log.constructor aliased churn either nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_from_i32 passed readBack stored twice
+  stackSites=4 stackLocals=4
   local +0:9 a: Log (const)
   callee +0:13 new Log -> @Log.constructor
   local +1:9 b: Log (const)
@@ -79,26 +72,22 @@ function main(): void -> @nish_main [exported entry]
   callee +2:13 new Log -> @Log.constructor
   local +3:9 d: Log (const)
   callee +3:13 new Log -> @Log.constructor
-  local +4:9 e: Log (const)
-  callee +4:13 new Log -> @Log.constructor
-  local +6:7 total: i32 (let)
-  local +7:7 viaAlias: string[] (let)
-  local +8:7 viaChoice: string[] (let)
-  local +9:12 i: i32 (let)
-  callee +10:21 stored -> @stored
-  local +12:12 i: i32 (let)
-  callee +13:21 passed -> @passed
-  local +15:12 i: i32 (let)
-  callee +16:21 readBack -> @readBack
-  local +18:12 i: i32 (let)
-  callee +19:21 twice -> @twice
-  local +21:12 i: i32 (let)
-  callee +22:21 asValue -> @asValue
-  local +24:12 i: i32 (let)
-  callee +25:16 aliased -> @aliased
-  local +27:12 i: i32 (let)
-  callee +28:17 either -> @either
-  callee +30:18 churn -> @churn
+  local +5:7 total: i32 (let)
+  local +6:7 viaAlias: string[] (let)
+  local +7:7 viaChoice: string[] (let)
+  local +8:12 i: i32 (let)
+  callee +9:21 stored -> @stored
+  local +11:12 i: i32 (let)
+  callee +12:21 passed -> @passed
+  local +14:12 i: i32 (let)
+  callee +15:21 readBack -> @readBack
+  local +17:12 i: i32 (let)
+  callee +18:21 twice -> @twice
+  local +20:12 i: i32 (let)
+  callee +21:16 aliased -> @aliased
+  local +23:12 i: i32 (let)
+  callee +24:17 either -> @either
+  callee +26:18 churn -> @churn
 function churn(): i32 -> @churn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32

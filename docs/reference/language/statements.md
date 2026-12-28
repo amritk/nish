@@ -364,10 +364,10 @@ Rules (`src/checker/hygiene.ts`):
 `for...of` binding included, that nothing reads is
 `` `x` is declared but never read `` (`reject_unread_local`,
 `reject_unread_for_of`). Storing into a local is not reading it: `n++` or
-`n += 1` on a line of its own, or as a `for` loop's step, writes `n` and
+`n += 1`, a line of its own or a `for` loop's step, writes `n` and
 uses nothing, so a counter nothing reports is
 `` `n` is assigned but its value is never read ``
-(`reject_unread_local_written`); `const m = n++` reads it. A capture by an
+(`reject_unread_local_written`). A capture by an
 arrow is a read. A lone name on its own line, `x;`, is not a read
 (`reject_unread_lone_name`). A name that starts with `_` is never reported,
 which is how a loop that only counts its turns is written:

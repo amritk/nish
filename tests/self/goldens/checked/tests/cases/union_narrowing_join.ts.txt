@@ -53,8 +53,8 @@ function fresh(n: i32): i32 -> @fresh
   stackSites=0 stackLocals=0
   local +0:7 t: Circle | Square | Tri (let)
   callee +0:18 pick -> @pick
-  callee +1:16 pick -> @pick
-  callee +7:12 pick -> @pick
+  callee +1:7 pick -> @pick
+  callee +8:7 pick -> @pick
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print

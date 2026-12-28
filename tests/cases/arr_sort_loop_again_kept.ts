@@ -105,22 +105,25 @@ const insideKept = (): void => {
   console.log(`${last[0]} ${last[1]} ${one.xs[0]} ${one.xs[1]}`)
 }
 
-/** An assignment that is part of something else: each end of a chain, one that is an argument, and a `for` header's last part. */
+/** Two names for one sort, each returned, one name handed on, and an assignment in a `for` header's last part. */
 const chainedFirst = (xs: i32[]): i32[] => {
   let ys: i32[] = []
   let zs: i32[] = []
-  ys = zs = xs.sort((a, b) => a - b)
+  zs = xs.sort((a, b) => a - b)
+  ys = zs
   return zs[0] > 99 ? [] : ys
 }
 const chainedLast = (xs: i32[]): i32[] => {
   let ys: i32[] = []
   let zs: i32[] = []
-  ys = zs = xs.sort((a, b) => a - b)
+  zs = xs.sort((a, b) => a - b)
+  ys = zs
   return ys[0] > 99 ? [] : zs
 }
 const chainedPut = (shelf: Shelf, xs: i32[]): i32 => {
   let ys: i32[] = []
-  put(shelf, (ys = xs.sort((a, b) => a - b)))
+  ys = xs.sort((a, b) => a - b)
+  put(shelf, ys)
   return ys[0]
 }
 const inHeader = (xs: i32[]): i32[] => {

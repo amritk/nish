@@ -656,35 +656,36 @@ for.body:
   %18 = load i32, i32* %i.addr, align 4
   %19 = sext i32 %18 to i64
   %20 = load i32, i32* %m.addr, align 4
-  %21 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %20, i32 1)
-  %22 = extractvalue { i32, i1 } %21, 0
-  %23 = extractvalue { i32, i1 } %21, 1
-  br i1 %23, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %22, i32* %m.addr, align 4
-  %24 = icmp ult i64 %19, %12
-  br i1 %24, label %bounds.ok, label %bounds.fail
+  %21 = icmp ult i64 %19, %12
+  br i1 %21, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
   call void @nish_panic_index(i64 %19, i64 %12)
   unreachable
 
 bounds.ok:
-  %25 = bitcast i8* %14 to i32*
-  %26 = getelementptr inbounds i32, i32* %25, i64 %19
-  store i32 %20, i32* %26, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %22 = bitcast i8* %14 to i32*
+  %23 = getelementptr inbounds i32, i32* %22, i64 %19
+  store i32 %20, i32* %23, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %24 = load i32, i32* %m.addr, align 4
+  %25 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %24, i32 1)
+  %26 = extractvalue { i32, i1 } %25, 0
+  %27 = extractvalue { i32, i1 } %25, 1
+  br i1 %27, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %26, i32* %m.addr, align 4
   br label %for.inc
 
 for.inc:
-  %27 = load i32, i32* %i.addr, align 4
-  %28 = add nsw i32 %27, 1
-  store i32 %28, i32* %i.addr, align 4
+  %28 = load i32, i32* %i.addr, align 4
+  %29 = add nsw i32 %28, 1
+  store i32 %29, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %29 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
-  ret %struct.nish_array* %29
+  %30 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  ret %struct.nish_array* %30
 
 ovf.fail:
   call void @nish_panic_overflow(i32 1)

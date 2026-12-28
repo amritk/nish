@@ -1,1 +1,1 @@
-The pointer `file` of handle class `File` is written only once, by `this.file = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor
+`this.file = ...` is a statement, not a value: write it on the line above, then read `this.file`

@@ -5539,7 +5539,8 @@ int main(void) { return run(); }
       const help = cImport(["--help"])
       check(
         "c-import: --help prints the usage on stdout and exits 0",
-        help.status === 0 && help.stdout.startsWith("usage: nish c-import <header> [--overrides <file>]"),
+        help.status === 0 &&
+          help.stdout.startsWith("usage: nish c-import <header> [--lang <c|c++>] [--overrides <file>]"),
         shown(help)
       )
       const refusals = [
@@ -5552,6 +5553,13 @@ int main(void) { return run(); }
           ["basic.h", "--target", "riscv64-unknown-linux-gnu", "-o", out],
           2,
           "c-import: unknown target riscv64",
+        ],
+        [["basic.h", "--lang"], 2, "c-import: --lang needs a value"],
+        [["basic.h", "--lang", "rust", "-o", out], 2, "c-import: --lang rust is not c or c++"],
+        [
+          ["cxx.hpp", "--lang", "c++", "--overrides", "overrides.json", "-o", out],
+          2,
+          "c-import: --overrides names what a C header cannot say, and does not apply to --lang c++",
         ],
         [["missing.h", "-o", out], 1, "c-import: cannot read missing.h"],
         [["basic.h", "--overrides", "missing.json", "-o", out], 1, "c-import: cannot read missing.json"],
@@ -5569,6 +5577,78 @@ int main(void) { return run(); }
           shown(run)
         )
       }
+      // WP99 S19: `tests/link/cpp_class` holds the module and the shim of a C++
+      // header that includes the standard library, and runs them; here its own
+      // `Regenerate` line writes both again.
+      for (const [name, header, stem] of [
+        ["cpp_class", "lib", "shapes"],
+        ["cpp_refs", "refs.hpp", "refs"],
+      ]) {
+        const cxxCase = path.join(root, "tests", "link", name)
+        const cxxDir = path.join(cImportDir, name)
+        fs.cpSync(path.join(cxxCase, header), path.join(cxxDir, header), { recursive: true })
+        const cxxText = fs.readFileSync(path.join(cxxCase, `${stem}.ts`), "utf8")
+        const cxxLine = cxxText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+        const cxxRun = spawnNish(cxxLine.slice("// Regenerate: nish ".length).split(" "), {
+          cwd: cxxDir,
+          encoding: "utf8",
+        })
+        check(
+          `c-import: tests/link/${name}'s module and shim are what its Regenerate line writes`,
+          cxxRun.status === 0 &&
+            fs.readFileSync(path.join(cxxDir, `${stem}.ts`), "utf8") === cxxText &&
+            fs.readFileSync(path.join(cxxDir, `${stem}.cpp`), "utf8") ===
+              fs.readFileSync(path.join(cxxCase, `${stem}.cpp`), "utf8"),
+          shown(cxxRun)
+        )
+      }
+      // The header is C++ and the run is not told so: clang's refusal, not a guess.
+      const cxxAsC = cImport(["cxx.hpp", "-o", out])
+      check(
+        "c-import: a C++ header read as C is clang's refusal, and nothing is written",
+        cxxAsC.status === 1 && cxxAsC.stderr.includes("clang refused") && !fs.existsSync(out),
+        shown(cxxAsC)
+      )
+      // A C++ item may be 64 MiB of AST, four times what a C one may.
+      const cxxBig = path.join(cImportDir, "big.hpp")
+      fs.writeFileSync(cxxBig, `enum { ${Array.from({ length: 200000 }, (_, i) => `E${i}`).join(", ")} };\n`)
+      const cxxTooBig = cImport([cxxBig, "--lang", "c++", "-o", out])
+      check(
+        "c-import: a C++ header with an item of more than 64 MiB of AST is refused",
+        cxxTooBig.status === 1 && cxxTooBig.stderr.includes("more than 64 MiB") && !fs.existsSync(out),
+        shown(cxxTooBig)
+      )
+      // The flag's value is the cap itself, not a floor under the default.
+      const cxxCapped = cImport(["cxx.hpp", "--lang", "c++", "--max-ast-bytes", "100", "-o", out])
+      const cxxCappedFirst = cImport(["cxx.hpp", "--max-ast-bytes", "100", "--lang", "c++", "-o", out])
+      check(
+        "c-import: a C++ header is held to a small --max-ast-bytes",
+        [cxxCapped, cxxCappedFirst].every(
+          (run) => run.status === 1 && run.stderr.includes("--max-ast-bytes raises the limit")
+        ) && !fs.existsSync(out),
+        `${shown(cxxCapped)}\n${shown(cxxCappedFirst)}`
+      )
+      // A C++ standard's name holds `+`, which no C one does.
+      const cxxStd = path.join(cImportDir, "std.hpp")
+      fs.writeFileSync(
+        cxxStd,
+        "#if __cplusplus == 201703L\nint seventeen(int a);\n#else\nint other(int a);\n#endif\n"
+      )
+      const cxxStdOut = path.join(cImportDir, "std-out.ts")
+      const cxxStds = [
+        ["c++17", "seventeen"],
+        ["gnu++17", "seventeen"],
+        ["c++20", "other"],
+      ].map(([std, name]) => {
+        const run = cImport([cxxStd, "--lang", "c++", "--std", std, "-o", cxxStdOut])
+        const text = run.status === 0 ? fs.readFileSync(cxxStdOut, "utf8") : ""
+        return { ok: text.includes(`export const ${name} = `) && text.includes(` --std ${std} `), run }
+      })
+      check(
+        "c-import: --std takes the name of a C++ standard",
+        cxxStds.every((std) => std.ok),
+        cxxStds.map((std) => shown(std.run)).join("\n")
+      )
       const noClang = cImport(["basic.h", "-o", out], { CC: path.join(cImportDir, "no-such-clang") })
       check(
         "c-import: a CC that cannot run exits 3, the toolchain status",
@@ -6663,7 +6743,7 @@ export const main = (): i32 => {
           "c-import: -D A=\u00e9 holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII",
         ],
         [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
-        [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
+        [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C or C++ standard"],
         [["--std", ""], 2, "c-import: --std needs a value"],
         // The shape of a standard's name, but none clang knows.
         [["--std", "zzz"], 1, "c-import: clang refused "],
@@ -9560,6 +9640,424 @@ export const stdJsonRecoverSections = async () => {
         )
       } finally {
         security("delete-keychain", keychain)
+        fs.rmSync(home, { recursive: true, force: true })
+      }
+    }
+  }
+
+  // PKI-R7 against the real thing: a root the machine's administrator trusts is
+  // trusted by a fetch, one it denies is not, and a setting narrowed to a host, an
+  // application, a use or another policy denies but never trusts. The change is made in the
+  // admin domain, because one in the user domain asks on the screen, and root
+  // changes the admin domain on CI's runners without being asked. The
+  // certificates go into the System keychain, because the admin domain lists
+  // only those it finds there. Both are the whole machine's, so it runs only
+  // where NISH_TRUST_SETTINGS_TEST says the machine is a throwaway one: CI's
+  // macos-keychain job sets it, and an ordinary run on a Mac skips.
+  if (selects("keychain-roots")) {
+    if (process.platform !== "darwin" || process.env.NISH_TRUST_SETTINGS_TEST !== "1") {
+      skip(
+        `keychain-roots: pkiLoadSystemRoots and the macOS trust settings (needs macOS and NISH_TRUST_SETTINGS_TEST=1, which lets it change what the whole machine trusts; this is ${process.platform})`
+      )
+    } else {
+      const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-trust-")))
+      const file = (name) => path.join(home, name)
+      const systemKeychain = "/Library/Keychains/System.keychain"
+      const env = { ...process.env }
+      delete env.SSL_CERT_FILE
+      delete env.SSL_CERT_DIR
+      const options = { cwd: home, env, encoding: "utf8", timeout: 60000 }
+      const timedOut = (r) => r.error?.code === "ETIMEDOUT"
+      const pidFile = file("security.pid")
+      /**
+       * Runs `security` as root. The timeout reaches `sudo`, and a `security` it
+       * left running could hold up the next one, so the shell records the process
+       * id that `exec` keeps, and a call that times out is killed by that id.
+       */
+      const sudo = (args) => {
+        fs.rmSync(pidFile, { force: true })
+        const run = 'echo $$ > "$0" && exec /usr/bin/security "$@"'
+        const r = spawnSync("sudo", ["-n", "/bin/sh", "-c", run, pidFile, ...args], options)
+        if (timedOut(r) && fs.existsSync(pidFile)) {
+          const pid = fs.readFileSync(pidFile, "utf8").trim()
+          if (/^[1-9]\d*$/.test(pid)) {
+            spawnSync("sudo", ["-n", "/bin/kill", "-KILL", pid], options)
+          }
+        }
+        return r
+      }
+      const failed = (runs) =>
+        runs
+          .filter((r) => r.status !== 0)
+          .map(shown)
+          .join("\n")
+      const refused = "HTTP_E_CERTIFICATE"
+      const answered = "status 200"
+      // One setting each, the options `security` narrows it with, and what a
+      // fetch and a file's copy of the root come to under it. The denies fetch
+      // nothing useful, since a root no setting trusts is refused anyway: what
+      // they show is whether the file keeps it. The narrowed one carries every
+      // narrowing at once, so ignoring a deny for any one of them keeps the root.
+      const narrowed = [
+        {
+          ca: "tls",
+          result: "trustRoot",
+          by: ["-p", "ssl"],
+          want: [answered, "kept"],
+          says: "a trust for the TLS policy counts",
+        },
+        {
+          ca: "host",
+          result: "trustRoot",
+          by: ["-p", "ssl", "-s", "localhost"],
+          want: [refused, "kept"],
+          says: "a trust for one host name does not count, even for that host",
+        },
+        {
+          ca: "app",
+          result: "trustRoot",
+          by: ["-a", "/usr/bin/curl"],
+          want: [refused, "kept"],
+          says: "a trust for one application does not count",
+        },
+        {
+          ca: "usage",
+          result: "trustRoot",
+          by: ["-u", "8"],
+          want: [refused, "kept"],
+          says: "a trust for one key usage does not count",
+        },
+        {
+          ca: "mail",
+          result: "trustRoot",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a trust for the mail policy does not count",
+        },
+        {
+          ca: "under",
+          result: "trustAsRoot",
+          by: [],
+          want: [answered, "kept"],
+          says: "a certificate another one signed counts when it is trusted as a root",
+        },
+        {
+          ca: "deny",
+          result: "deny",
+          by: ["-p", "ssl", "-s", "other.example", "-a", "/usr/bin/curl", "-u", "8"],
+          want: [refused, "dropped"],
+          says: "a deny for one host, application and key usage still denies",
+        },
+        {
+          ca: "maildeny",
+          result: "deny",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a deny for the mail policy does not count",
+        },
+      ]
+      // `over` only signs `under`: it gets no setting and no server.
+      const authorities = ["good", "bad", ...narrowed.map(({ ca }) => ca)]
+      // What the machine has been given, for the end of the check to take back:
+      // the certificates, and the result each one's setting has now.
+      const installed = new Set()
+      const settled = new Map()
+      const trust = (ca, result, by = []) => {
+        installed.add(ca)
+        const r = sudo([
+          "add-trusted-cert",
+          "-d",
+          "-r",
+          result,
+          ...by,
+          "-k",
+          systemKeychain,
+          file(`${ca}.pem`),
+        ])
+        if (r.status === 0) {
+          settled.set(ca, result)
+        }
+        return r
+      }
+      const distrust = (ca) => {
+        const r = sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
+        if (r.status === 0) {
+          settled.delete(ca)
+        }
+        return r
+      }
+      /** The certificates a `dump-trust-settings` names, or null when it gives no answer. */
+      const holds = (r) => {
+        const none = `${r.stdout}${r.stderr}`.includes("No Trust Settings were found")
+        return r.status === 0 || (none && r.status !== null)
+          ? [...r.stdout.matchAll(/^Cert \d+: (.*)$/gm)].map(([, name]) => name).sort()
+          : null
+      }
+      // What the admin domain held before this section, for its end to match.
+      const heldBefore = holds(sudo(["dump-trust-settings", "-d"]))
+      let server = null
+      try {
+        // A configuration file rather than `-addext`, which not every LibreSSL has.
+        fs.writeFileSync(
+          file("pki.cnf"),
+          [
+            "[req]",
+            "distinguished_name = dn",
+            "[dn]",
+            "[ca]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
+            // `[ca]` for a certificate another one signs. An OpenSSL that adds no
+            // authority key identifier of its own would leave it without one, and
+            // `nish/crypto/pki` then refuses it whatever the settings say.
+            "[under]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
+            "authorityKeyIdentifier = keyid",
+            "[leaf]",
+            "subjectAltName = DNS:localhost",
+            "basicConstraints = CA:FALSE",
+            "authorityKeyIdentifier = keyid",
+            "",
+          ].join("\n")
+        )
+        const openssl = (...args) => spawnSync("openssl", args, options)
+        const makeKey = (name) =>
+          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${name}.key`)
+        const selfSigned = (ca) => [
+          makeKey(ca),
+          openssl(
+            ...["req", "-x509", "-new", "-sha256", "-config", "pki.cnf", "-extensions", "ca", "-days", "2"],
+            ...["-key", `${ca}.key`, "-out", `${ca}.pem`, "-subj", `/CN=nish trust test ${ca} ${process.pid}`]
+          ),
+        ]
+        const signedBy = (ca, name, extensions, subject) => [
+          makeKey(name),
+          openssl(
+            ...["req", "-new", "-sha256", "-config", "pki.cnf", "-key", `${name}.key`, "-out", `${name}.csr`],
+            ...["-subj", subject]
+          ),
+          openssl(
+            ...["x509", "-req", "-sha256", "-in", `${name}.csr`, "-CA", `${ca}.pem`, "-CAkey", `${ca}.key`],
+            ...["-set_serial", "2", "-days", "1", "-extfile", "pki.cnf", "-extensions", extensions],
+            ...["-out", `${name}.pem`]
+          ),
+        ]
+        const made = [
+          ...selfSigned("over"),
+          ...authorities.flatMap((ca) => [
+            ...(ca === "under"
+              ? signedBy("over", ca, "under", `/CN=nish trust test ${ca} ${process.pid}`)
+              : selfSigned(ca)),
+            ...signedBy(ca, `${ca}-leaf`, "leaf", "/CN=localhost"),
+          ]),
+        ]
+        check(
+          "keychain-roots: the authorities are made, with a leaf each",
+          made.every((r) => r.status === 0),
+          failed(made)
+        )
+
+        const exe = file("client")
+        const built = spawnNish(
+          [path.join(linkDir, "crypto_pki_roots_keychain", "main.ts"), "-o", home + path.sep, "--link", exe],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        check("keychain-roots: the program builds", built.status === 0, shown(built))
+
+        // A process of its own, since every other step here blocks this one's event loop.
+        fs.writeFileSync(
+          file("server.mjs"),
+          [
+            'import fs from "node:fs"',
+            'import https from "node:https"',
+            "const ports = []",
+            "for (const ca of process.argv.slice(2)) {",
+            "  const pair = { key: fs.readFileSync(`${ca}-leaf.key`), cert: fs.readFileSync(`${ca}-leaf.pem`) }",
+            '  const server = https.createServer(pair, (_, res) => res.end("ok"))',
+            '  await new Promise((up) => server.listen(0, "localhost", up))',
+            "  ports.push(server.address().port)",
+            "}",
+            'fs.writeFileSync("ports.now", ports.join(" "))',
+            'fs.renameSync("ports.now", "ports")',
+            "setTimeout(() => process.exit(0), 600000)",
+            "",
+          ].join("\n")
+        )
+        server = spawn(process.execPath, ["server.mjs", ...authorities], { cwd: home, env, stdio: "ignore" })
+        const pause = new Int32Array(new SharedArrayBuffer(4))
+        for (let waited = 0; !fs.existsSync(file("ports")) && waited < 30000; waited += 50) {
+          Atomics.wait(pause, 0, 0, 50)
+        }
+        const up = fs.existsSync(file("ports"))
+        check("keychain-roots: a server for each authority listens", up, "no ports after 30 s")
+        const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : authorities.map(() => "1")
+        const url = (ca) => `https://localhost:${ports[authorities.indexOf(ca)]}/`
+        /**
+         * What a fetch from the server of each of `cas` gives, in their order,
+         * then whether each one's root survives in a file.
+         */
+        const fetches = (name, cas, want) => {
+          const r = spawnSync(exe, [...cas.map(url), ...cas.map((ca) => file(`${ca}.pem`))], options)
+          check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
+        }
+        const both = ["good", "bad"]
+
+        // A refusal below is the setting's doing only if nothing else is wrong
+        // with that server or its certificates.
+        fs.writeFileSync(
+          file("all.pem"),
+          authorities.map((ca) => fs.readFileSync(file(`${ca}.pem`), "utf8")).join("")
+        )
+        const sound = spawnSync(exe, authorities.map(url), {
+          ...options,
+          env: { ...env, SSL_CERT_FILE: file("all.pem") },
+        })
+        check(
+          "keychain-roots: every server is answered when SSL_CERT_FILE holds the roots",
+          sound.status === 0 && sound.stdout === `${answered}\n`.repeat(authorities.length),
+          shown(sound)
+        )
+
+        fetches("neither root is trusted before a setting says so", both, [refused, refused, "kept", "kept"])
+
+        const trusted = both.map((ca) => trust(ca, "trustRoot"))
+        check(
+          "keychain-roots: security trusts both roots",
+          trusted.every((r) => r.status === 0),
+          failed(trusted)
+        )
+        fetches("a root the admin settings trust is trusted", both, [answered, answered, "kept", "kept"])
+
+        const denied = trust("bad", "deny")
+        check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
+        fetches("a root the admin settings deny is not, and the other still is", both, [
+          answered,
+          refused,
+          "kept",
+          "dropped",
+        ])
+
+        const removed = distrust("good")
+        check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))
+        fetches("a root whose setting is removed is not trusted", both, [refused, refused, "kept", "dropped"])
+
+        const set = narrowed.map(({ ca, result, by }) => trust(ca, result, by))
+        check(
+          "keychain-roots: security takes every narrowed setting",
+          set.every((r) => r.status === 0),
+          failed(set)
+        )
+        for (const { ca, want, says } of narrowed) {
+          fetches(says, [ca], want)
+        }
+      } finally {
+        if (server !== null) {
+          server.kill("SIGKILL")
+        }
+        // The machine's own lists decide, before and after: a removal killed by
+        // its timeout passes only if what it was to remove is gone, with the one
+        // exception below, and any other failure still fails.
+        options.timeout = 20000
+        const calls = []
+        const timed = (what, run) => {
+          const start = Date.now()
+          const r = run()
+          calls.push({ what, ms: Date.now() - start, r })
+          return r
+        }
+        /** A command that only lists, asked once more when it times out. */
+        const list = (...args) => {
+          const ask = () => timed(args[0], () => sudo(args))
+          const first = ask()
+          return timedOut(first) ? ask() : first
+        }
+        /**
+         * Takes `cas` back with `remove`, and again those that a call which timed
+         * out left behind. `listed` is what the machine holds of them, or null
+         * when it cannot say.
+         */
+        const takeBack = (cas, remove, listed) => {
+          const before = listed()
+          for (const ca of cas) {
+            remove(ca)
+          }
+          let left = listed()
+          if (left !== null && left.length > 0 && calls.some(({ r }) => timedOut(r))) {
+            for (const ca of left) {
+              remove(ca)
+            }
+            left = listed()
+          }
+          return { before, left, clean: before?.length === cas.length && left?.length === 0 }
+        }
+        // The settings first: the admin domain lists only certificates it finds
+        // in a keychain, so a setting left behind would not show afterwards.
+        const added = [...installed]
+        // The denies go last, so that what the exception below can leave behind
+        // is never a trusted root.
+        const denies = (ca) => settled.get(ca) === "deny"
+        const newest = [...settled.keys()].reverse()
+        const withSetting = [...newest.filter((ca) => !denies(ca)), ...newest.filter(denies)]
+        const subject = (ca) => `nish trust test ${ca} ${process.pid}`
+        const heldNow = () => holds(list("dump-trust-settings", "-d"))
+        const settings = takeBack(
+          withSetting,
+          (ca) => timed(`remove-trusted-cert ${ca}`, () => distrust(ca)),
+          () => {
+            const held = heldNow()
+            return held && withSetting.filter((ca) => held.includes(subject(ca)))
+          }
+        )
+        const heldAfter = heldNow()
+        // The exception: on CI's runners the removal that would leave the admin
+        // domain empty hangs, whichever root it is for, and so does importing an
+        // empty domain over it. Why is not known. So where the domain was empty
+        // before, its last setting may stay, if it is a deny for a root made here
+        // and every removal of it was killed by its timeout.
+        const last = withSetting.at(-1)
+        const stuck =
+          heldBefore?.length === 0 &&
+          settings.before?.length === withSetting.length &&
+          settings.left?.length === 1 &&
+          settings.left[0] === last &&
+          denies(last) &&
+          calls.filter(({ what }) => what === `remove-trusted-cert ${last}`).every(({ r }) => timedOut(r))
+        const expected = stuck ? [subject(last)] : heldBefore
+        const asBefore = expected !== null && JSON.stringify(heldAfter) === JSON.stringify(expected)
+        const sha1 = (ca) =>
+          new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint.replaceAll(":", "")
+        const certificates = takeBack(
+          added,
+          (ca) =>
+            timed(`delete-certificate ${ca}`, () =>
+              sudo(["delete-certificate", "-Z", sha1(ca), systemKeychain])
+            ),
+          () => {
+            const r = list("find-certificate", "-a", "-Z", systemKeychain)
+            return r.status === 0 ? added.filter((ca) => r.stdout.includes(sha1(ca))) : null
+          }
+        )
+        const told = calls.map(({ what, ms, r }) => `${what}: ${ms} ms, ${shown(r)}`).join("\n")
+        for (const { what, ms } of calls.filter(({ r }) => timedOut(r))) {
+          console.log(`NOTE  keychain-roots: security ${what} was killed by its timeout after ${ms} ms`)
+        }
+        if (stuck) {
+          console.log(
+            `NOTE  keychain-roots: the deny for "${subject(last)}" is still in the admin trust settings, since the removal that would empty them hangs`
+          )
+        }
+        const removals = calls.filter(({ what }) => /^(remove|delete)-/.test(what))
+        check(
+          "keychain-roots: every setting and certificate is taken back, but for a last deny whose removal hangs",
+          (settings.clean || stuck) &&
+            asBefore &&
+            certificates.clean &&
+            removals.every(({ r }) => r.status === 0 || timedOut(r)),
+          `settings ${JSON.stringify(settings)}, before ${JSON.stringify(heldBefore)}, after ${JSON.stringify(heldAfter)}\ncertificates ${JSON.stringify(certificates)}\n${told}`
+        )
         fs.rmSync(home, { recursive: true, force: true })
       }
     }

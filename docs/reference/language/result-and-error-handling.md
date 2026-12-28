@@ -172,8 +172,8 @@ and hold after an `if` whose other branch cannot fall through:
 | `r.isOk() ? a : b` | in `a` (and in `b` for `isErr()`) |
 
 A field or element holding a `Result` is not narrowed; bind it to a local
-first, exactly as for a nullable. An assignment inside an `&&` or `||` chain
-ends the narrowing for the operands after it, as for a nullable
+first, exactly as for a nullable. An assignment to the variable ends the
+narrowing for what comes after it, as for a nullable
 (`tests/cases/reject_result_narrowing_assigned_in_chain`).
 
 **A proof stays with its variable.** What a test proved is seen only by a

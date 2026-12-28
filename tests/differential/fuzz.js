@@ -153,18 +153,18 @@ const buildProgram = (seed, label, opts = {}) => {
   }
 
   /**
-   * Integer expression. `env` lists readable int names, `mutable` those `++` may
-   * touch, `boolEnv` the boolean locals already declared, `callable` how many
-   * helpers (`h0..h<callable-1>`) may be called.
+   * Integer expression. `env` lists readable int names, `boolEnv` the boolean
+   * locals already declared, `callable` how many helpers
+   * (`h0..h<callable-1>`) may be called.
    */
   let boolEnv = []
   let callable = 0
-  const intExpr = (d, env, mutable) => {
+  const intExpr = (d, env) => {
     if (d <= 0 || r.chance(0.2)) {
       return env.length > 0 && r.chance(0.6) ? r.pick(env) : literal()
     }
-    const sub = () => intExpr(d - 1, env, mutable)
-    switch (r.int(0, 13)) {
+    const sub = () => intExpr(d - 1, env)
+    switch (r.int(0, 11)) {
       case 0:
         return `(${sub()} + ${sub()})`
       case 1: {
@@ -178,7 +178,7 @@ const buildProgram = (seed, label, opts = {}) => {
       case 4:
         return `(${sub()} % nz(${sub()}))`
       case 5:
-        return `(-(${sub()}))` // the inner parens keep `-` and `--x` from fusing into `---x`
+        return `(-(${sub()}))` // the inner parens keep `-` and a negative literal from fusing into `--1`
       case 6:
         return `Math.abs(${sub()})`
       case 7:
@@ -187,7 +187,7 @@ const buildProgram = (seed, label, opts = {}) => {
         return `Math.max(${sub()}, ${sub()})`
       case 9: {
         // Two different arms: `c ? a : a` is NL2869.
-        const cond = boolExpr(d - 1, env, mutable)
+        const cond = boolExpr(d - 1, env)
         const yes = sub()
         return `(${cond} ? ${yes} : ${distinct(yes, sub, literal)})`
       }
@@ -197,32 +197,22 @@ const buildProgram = (seed, label, opts = {}) => {
           return `h${r.int(0, callable - 1)}(${sub()}, ${sub()})`
         }
         return sub()
-      case 11:
-        if (mutable.length > 0) {
-          return `${r.pick(mutable)}${r.pick(["++", "--"])}`
-        }
-        return sub()
-      case 12:
-        if (mutable.length > 0) {
-          return `${r.pick(["++", "--"])}${r.pick(mutable)}`
-        }
-        return sub()
       default:
         return `(${sub()} - ${literal()})`
     }
   }
 
-  const boolExpr = (d, env, mutable) => {
-    const sub = () => intExpr(d, env, mutable)
+  const boolExpr = (d, env) => {
+    const sub = () => intExpr(d, env)
     const compare = (op) => {
       const left = sub()
       return `(${left} ${op} ${distinct(left, sub, literal)})`
     }
     const logical = (op) => {
-      const left = boolExpr(d - 1, env, mutable)
+      const left = boolExpr(d - 1, env)
       const right = distinct(
         left,
-        () => boolExpr(d - 1, env, mutable),
+        () => boolExpr(d - 1, env),
         () => r.pick(["true", "false"])
       )
       return `(${left} ${op} ${right})`
@@ -251,7 +241,7 @@ const buildProgram = (seed, label, opts = {}) => {
       case 7:
         return logical("||")
       default:
-        return `!${boolExpr(d - 1, env, mutable)}`
+        return `!${boolExpr(d - 1, env)}`
     }
   }
 
@@ -269,11 +259,11 @@ const buildProgram = (seed, label, opts = {}) => {
     lines.push("")
     lines.push(`const h${h} = (a: number, b: number): number => {`)
     if (r.chance(0.5)) {
-      lines.push(`  if (${boolExpr(2, ["a", "b"], [])}) {`)
-      lines.push(`    return ${intExpr(maxDepth - 1, ["a", "b"], [])};`)
+      lines.push(`  if (${boolExpr(2, ["a", "b"])}) {`)
+      lines.push(`    return ${intExpr(maxDepth - 1, ["a", "b"])};`)
       lines.push("  }")
     }
-    lines.push(`  return ${intExpr(maxDepth - 1, ["a", "b"], [])};`)
+    lines.push(`  return ${intExpr(maxDepth - 1, ["a", "b"])};`)
     lines.push("};")
   }
 
@@ -331,17 +321,17 @@ const buildProgram = (seed, label, opts = {}) => {
     lines.push(`  let ${v} = ${literal()};`)
   }
   for (const b of bools) {
-    lines.push(`  let ${b} = ${boolExpr(2, locals, [])};`)
+    lines.push(`  let ${b} = ${boolExpr(2, locals)};`)
     boolEnv = [...boolEnv, b]
   }
 
-  /** A value of generic argument type `t`, reading `env` and bumping `mutable`. */
-  const valueAt = (t, env, mutable) => {
+  /** A value of generic argument type `t`, reading `env`. */
+  const valueAt = (t, env) => {
     switch (t) {
       case "i32":
-        return intExpr(maxDepth - 1, env, mutable)
+        return intExpr(maxDepth - 1, env)
       case "boolean":
-        return boolExpr(maxDepth - 1, env, mutable)
+        return boolExpr(maxDepth - 1, env)
       case "string":
         if (r.chance(0.4)) {
           return "s0"
@@ -349,9 +339,9 @@ const buildProgram = (seed, label, opts = {}) => {
         if (r.chance(0.5)) {
           return JSON.stringify(r.pick(STRINGS))
         }
-        return `\`${r.pick(STRINGS)}\${${intExpr(1, env, mutable)}}\``
+        return `\`${r.pick(STRINGS)}\${${intExpr(1, env)}}\``
       default:
-        return r.chance(0.4) ? "p0" : `new Pt(${intExpr(maxDepth - 1, env, mutable)})`
+        return r.chance(0.4) ? "p0" : `new Pt(${intExpr(maxDepth - 1, env)})`
     }
   }
   /** A local of type `t` that a generic result may be stored in. */
@@ -382,16 +372,16 @@ const buildProgram = (seed, label, opts = {}) => {
         lines.push(`  let p0 = new Pt(${literal()});`)
       }
       for (const t of cellTypes) {
-        lines.push(`  const ${cellOf(t)} = new Cell<${t}>(${valueAt(t, locals, [])});`)
+        lines.push(`  const ${cellOf(t)} = new Cell<${t}>(${valueAt(t, locals)});`)
       }
     })
   }
 
   /** One statement that calls a generic, at the top level of `main`. */
-  const genericStatement = (env, mutable) => {
+  const genericStatement = (env) => {
     if (r.chance(0.4)) {
       const t = r.pick(generics.pick)
-      const call = `pick(${boolExpr(maxDepth - 1, env, mutable)}, ${valueAt(t, env, mutable)}, ${valueAt(t, env, mutable)})`
+      const call = `pick(${boolExpr(maxDepth - 1, env)}, ${valueAt(t, env)}, ${valueAt(t, env)})`
       if (r.chance(0.5)) {
         lines.push(`  ${targetOf(t)} = ${call};`)
       } else {
@@ -403,17 +393,17 @@ const buildProgram = (seed, label, opts = {}) => {
     const cell = cellOf(t)
     switch (r.int(0, 3)) {
       case 0:
-        lines.push(`  ${cell}.set(${valueAt(t, env, mutable)});`)
+        lines.push(`  ${cell}.set(${valueAt(t, env)});`)
         break
       case 1:
         lines.push(`  ${targetOf(t)} = ${cell}.get();`)
         break
       case 2:
-        lines.push(`  console.log(${shown(t, `${cell}.swap(${valueAt(t, env, mutable)})`)});`)
+        lines.push(`  console.log(${shown(t, `${cell}.swap(${valueAt(t, env)})`)});`)
         break
       default:
         if (generics.trade) {
-          lines.push(`  ${targetOf(t)} = trade(${cell}, ${valueAt(t, env, mutable)});`)
+          lines.push(`  ${targetOf(t)} = trade(${cell}, ${valueAt(t, env)});`)
         } else {
           lines.push(`  console.log(${shown(t, `${cell}.get()`)});`)
         }
@@ -422,58 +412,62 @@ const buildProgram = (seed, label, opts = {}) => {
   }
 
   let loopId = 0
-  const statement = (indent, env, mutable, depth) => {
+  const statement = (indent, env, depth) => {
     const pad = " ".repeat(indent)
     const target = r.pick(locals)
     /** `target = <an int expression of depth d that is not target itself>`. */
-    const store = (d) => `${pad}${target} = ${distinct(target, () => intExpr(d, env, mutable), literal)};`
+    const store = (d) => `${pad}${target} = ${distinct(target, () => intExpr(d, env), literal)};`
     switch (r.int(0, 11)) {
       case 0:
       case 1:
         lines.push(store(maxDepth))
         break
       case 2:
-        lines.push(`${pad}${target} ${r.pick(["+=", "-=", "*="])} ${intExpr(maxDepth - 1, env, mutable)};`)
+        lines.push(`${pad}${target} ${r.pick(["+=", "-=", "*="])} ${intExpr(maxDepth - 1, env)};`)
         break
       case 3:
-        lines.push(`${pad}${target} ${r.pick(["/=", "%="])} nz(${intExpr(maxDepth - 1, env, mutable)});`)
+        lines.push(`${pad}${target} ${r.pick(["/=", "%="])} nz(${intExpr(maxDepth - 1, env)});`)
         break
       case 4: {
         const b = r.pick(bools)
         const value = distinct(
           b,
-          () => boolExpr(maxDepth - 1, env, mutable),
+          () => boolExpr(maxDepth - 1, env),
           () => r.pick(["true", "false"])
         )
         lines.push(`${pad}${b} = ${value};`)
         break
       }
       case 5:
-        lines.push(`${pad}${target}${r.pick(["++", "--"])};`)
+        lines.push(
+          r.chance(0.5)
+            ? `${pad}${target}${r.pick(["++", "--"])};`
+            : `${pad}${r.pick(["++", "--"])}${target};`
+        )
         break
       case 6:
-        lines.push(`${pad}console.log(${intExpr(maxDepth, env, mutable)});`)
+        lines.push(`${pad}console.log(${intExpr(maxDepth, env)});`)
         break
       case 7:
-        lines.push(`${pad}console.log(${boolExpr(maxDepth - 1, env, mutable)});`)
+        lines.push(`${pad}console.log(${boolExpr(maxDepth - 1, env)});`)
         break
       case 8:
         lines.push(
-          `${pad}console.log(\`${target}=\${${target}} ${r.pick(bools)}=\${${r.pick(bools)}} e=\${${intExpr(1, env, mutable)}}\`);`
+          `${pad}console.log(\`${target}=\${${target}} ${r.pick(bools)}=\${${r.pick(bools)}} e=\${${intExpr(1, env)}}\`);`
         )
         break
       case 9:
         if (depth > 0) {
-          lines.push(`${pad}if (${boolExpr(maxDepth - 1, env, mutable)}) {`)
+          lines.push(`${pad}if (${boolExpr(maxDepth - 1, env)}) {`)
           const thenAt = lines.length
-          statement(indent + 2, env, mutable, depth - 1)
+          statement(indent + 2, env, depth - 1)
           const then = lines.slice(thenAt).join("\n")
           lines.push(`${pad}} else {`)
           // Two different branches: identical ones are NL2868. After eight
           // redraws the else branch logs a constant the then branch cannot.
           const elseAt = lines.length
           for (let tries = 0; ; tries++) {
-            statement(indent + 2, env, mutable, depth - 1)
+            statement(indent + 2, env, depth - 1)
             if (lines.slice(elseAt).join("\n") !== then) {
               break
             }
@@ -492,9 +486,9 @@ const buildProgram = (seed, label, opts = {}) => {
         if (depth > 0) {
           const i = `i${loopId++}`
           lines.push(`${pad}for (let ${i} = 0; ${i} < ${r.int(1, 8)}; ${i}++) {`)
-          statement(indent + 2, [...env, i], mutable, depth - 1)
+          statement(indent + 2, [...env, i], depth - 1)
           if (r.chance(0.5)) {
-            statement(indent + 2, [...env, i], mutable, depth - 1)
+            statement(indent + 2, [...env, i], depth - 1)
           }
           lines.push(`${pad}}`)
         } else {
@@ -506,9 +500,9 @@ const buildProgram = (seed, label, opts = {}) => {
           const c = `c${loopId++}`
           lines.push(`${pad}let ${c} = ${r.int(1, 6)};`)
           lines.push(`${pad}while (${c} > 0) {`)
-          statement(indent + 2, [...env, c], mutable, depth - 1)
+          statement(indent + 2, [...env, c], depth - 1)
           if (r.chance(0.3)) {
-            lines.push(`${pad}  if (${boolExpr(1, env, [])}) {`)
+            lines.push(`${pad}  if (${boolExpr(1, env)}) {`)
             lines.push(`${pad}    ${c}--;`)
             lines.push(`${pad}    continue;`)
             lines.push(`${pad}  }`)
@@ -524,20 +518,20 @@ const buildProgram = (seed, label, opts = {}) => {
   const nStatements = r.int(8, 16)
   for (let s = 0; s < nStatements; s++) {
     if (generics !== null && gen.chance(0.35)) {
-      withStream(gen, () => genericStatement(locals, locals))
+      withStream(gen, () => genericStatement(locals))
     }
-    statement(2, locals, locals, 2)
+    statement(2, locals, 2)
   }
   if (generics !== null) {
     // Every instantiation is used at least once, whatever the draws above did.
     withStream(gen, () => {
       for (const t of generics.pick) {
-        const call = `pick(${boolExpr(1, locals, [])}, ${valueAt(t, locals, [])}, ${valueAt(t, locals, [])})`
+        const call = `pick(${boolExpr(1, locals)}, ${valueAt(t, locals)}, ${valueAt(t, locals)})`
         lines.push(`  console.log(${shown(t, call)});`)
       }
       for (const t of cellTypes) {
         if (generics.trade) {
-          lines.push(`  console.log(${shown(t, `trade(${cellOf(t)}, ${valueAt(t, locals, [])})`)});`)
+          lines.push(`  console.log(${shown(t, `trade(${cellOf(t)}, ${valueAt(t, locals)})`)});`)
         }
         lines.push(`  console.log(${shown(t, `${cellOf(t)}.get()`)});`)
       }

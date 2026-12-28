@@ -1,0 +1,1 @@
+arr_bounds_store_rhs.ts:8:14: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write two statements, `i = ...` and then `xs[i] = i`
