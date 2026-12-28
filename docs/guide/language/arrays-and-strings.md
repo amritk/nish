@@ -51,7 +51,7 @@ loop, or a function that takes
 [a function argument](functions.md#passing-a-function-to-a-function).
 
 `indexOf` and `includes` compare as `===` does, and `includes` also finds a
-`NaN`, as in JavaScript. `includes` takes no index to start from (NL2952). An
+`NaN`, as in JavaScript. `includes` takes no index to start from (NL2955). An
 array of an `interface` type holds copies of its records, so after `ps.push(p)`
 neither one finds `p`; an array of a `class` holds the object itself and does.
 

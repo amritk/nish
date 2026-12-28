@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 945 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 946 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -12528,34 +12528,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C function, and a wasm module a page loads links no C: export `…
+` declares a C function, and a wasm module a page loads links no C: export `
 ```
 
-[`nl2666_declare_function_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2666_declare_function_emit_dts.d.ts`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
-
-[`nl2666_declare_function_wasm.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_wasm.ts) (compiled with `--target wasm32`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
+**Retired**: `declare function` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now and its C is linked through `--emit-link` (tests/page-c/calls)
 
 ## NL2667
 
@@ -14273,38 +14249,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
+` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
-[`nl2757_declare_class_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2757_declare_class_emit_dts.d.ts`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
-
-[`nl2757_declare_class_wasm32.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_wasm32.ts) (compiled with `--target wasm32`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
+**Retired**: `declare class` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now with wasm32's layout (tests/page-c/calls)
 
 ## NL2758
 
@@ -17647,7 +17595,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`includes` takes what to look for and no index to start from: …
+… is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's
 ```
 
 ## NL2953
@@ -17664,4 +17612,12 @@ The message of an error contains:
 
 ```log
 ` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }`
+```
+
+## NL2955
+
+The message of an error contains:
+
+```log
+`includes` takes what to look for and no index to start from: …
 ```

@@ -6912,7 +6912,7 @@ interface Array<T> {
    * Whether an element is `searchElement`: compared as `indexOf` compares, and a
    * `NaN` finds a `NaN`, as in JavaScript. An array of an interface holds
    * copies of its records, so a record pushed onto one is not found there.
-   * One argument (NL2952). It allocates nothing, but it searches from the
+   * One argument (NL2955). It allocates nothing, but it searches from the
    * first element: asked on every pass of a loop, it is a performance warning
    * (NL9033) where a `Set` would do. Capability: none.
    *
@@ -7390,7 +7390,7 @@ interface String {
   indexOf(searchString: string, position?: number): number;
   /**
    * Whether `searchString`'s bytes occur in the string; every string includes
-   * `""`. One argument (NL2952): `s.indexOf(sub, from) >= 0` is the search from
+   * `""`. One argument (NL2955): `s.indexOf(sub, from) >= 0` is the search from
    * an offset. It allocates nothing. Capability: none.
    *
    * @param searchString the bytes looked for.

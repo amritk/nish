@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1154
+export const RULE_COUNT: i32 = 1156
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -403,6 +403,8 @@ const diagnosticRules = (): string[] => [
   "NL2954",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
   "NL2431",
+  " is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's",
+  "NL2952",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
   "NL2466",
   "` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `",
@@ -1105,6 +1107,8 @@ const diagnosticRules = (): string[] => [
   "NL2949",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
+  "; a page's module has one symbol of a name, so rename the host module's function",
+  "NL3074",
   ": --emit-napi-async requires --threads (its exports allocate on a worker thread)",
   "NL3012",
   "` is not supported; a module has no top-level code, so only `const` is available",
@@ -1362,7 +1366,7 @@ const diagnosticRules = (): string[] => [
   "` takes its signature from the arrow; drop the annotation on `",
   "NL2273",
   "`includes` takes what to look for and no index to start from: ",
-  "NL2952",
+  "NL2955",
   "A bound of `integer<Lo, Hi>` must be an integer literal, got `",
   "NL2379",
   "may answer only a number, a `boolean`, an `enum` or a `Region`",

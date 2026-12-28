@@ -1,4 +1,4 @@
-// WP105 S2 (NL2952): `includes` takes no start index, on an array or a string.
+// WP105 S2 (NL2955): `includes` takes no start index, on an array or a string.
 export const main = (): i32 => {
   const xs: i32[] = [3, 1, 2];
   const late = xs.includes(3, 1);

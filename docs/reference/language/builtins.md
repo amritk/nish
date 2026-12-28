@@ -4135,7 +4135,7 @@ does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
 `0` are one value). It takes one argument: JavaScript's second, the index to
 start from, is refused
 (`` `includes` takes what to look for and no index to start from: … ``,
-NL2952). An array of an interface holds its records inline, so after
+NL2955). An array of an interface holds its records inline, so after
 `ps.push(p)` the element is a copy, and `ps.includes(p)` is `false` where Node
 answers `true`, as `ps.indexOf(p)` is `-1`; an array of a class holds the object
 itself.
@@ -4321,7 +4321,7 @@ not ASCII (NL8001, under "Portability warnings").
 includes `""`. The answer is no offset, so on text that is not ASCII it is still
 Node's; only a `sub` that is half of a surrogate pair (`"\uD83C"`) is not found
 inside the whole character, where Node finds it. It takes one argument: JavaScript's second, the offset to start from, is
-refused under NL2952, whose message gives the same test as
+refused under NL2955, whose message gives the same test as
 `indexOf(sub, from) >= 0`.
 
 - *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
