@@ -209,9 +209,9 @@ handle.
 A number type with a range is checked in Nish. The bindings take the plain
 integer and say so in the method's documentation, so check the value first.
 
-The Nish code is part of what you trust. If it calls C functions, or uses
-[`nish:unsafe`](../../reference/nish-unsafe.md) on a number it was given, a
-mistake there is as serious as one in an `unsafe` block. A C function that
+The Nish code is part of what you trust. If it calls C functions, or imports
+[`nish:unsafe`](../../reference/nish-unsafe.md), which the compiler warns
+about, a mistake there is as serious as one in an `unsafe` block. A C function that
 keeps one handle's pointer inside another is such a mistake: the bindings
 cannot see it, and Rust may close the two in either order.
 
