@@ -497,8 +497,11 @@ export const windowsRefusedModule = (name: string): string => {
  * out of the threaded page as well (docs/wp89-gfx.md §21, "Left out").
  */
 export const freestandingWasmRefusal = (name: string, imported: string): string => {
-  if (name === "std/threads.ts" && (imported === "Mutex" || imported === "Channel")) {
-    return `a \`${imported}\`'s wait`
+  if (name === "std/threads.ts" && imported === "Mutex") {
+    return "a `Mutex`'s wait"
+  }
+  if (name === "std/threads.ts" && imported === "Channel") {
+    return "a `Channel`'s wait"
   }
   if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
     return "POSIX shared memory"
