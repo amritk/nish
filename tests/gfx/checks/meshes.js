@@ -1088,12 +1088,24 @@ const SHIM_MUTANTS = [
   ],
 ]
 
+// What a link of the shim needs beside the two archives: scripts/build.sh's
+// `gfx_objects` list.
+const systemLibs = () =>
+  os.platform() === "darwin"
+    ? [
+        ..."Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore CoreAudio AudioToolbox"
+          .split(" ")
+          .flatMap((f) => ["-framework", f]),
+        "-weak_framework",
+        "UniformTypeIdentifiers",
+      ]
+    : ["-pthread", "-ldl", "-lm"]
+
+// macOS answers a read of an address it keeps reserved with SIGBUS, and one of
+// an address nothing maps with SIGSEGV.
+const BAD_READ = os.platform() === "darwin" ? ["SIGSEGV", "SIGBUS"] : ["SIGSEGV"]
+
 const shimChecks = ({ check, skip, shown, buildDir, root }) => {
-  // The guards are the same C on macOS, whose link needs a framework list.
-  if (os.platform() === "darwin") {
-    skip("gfx meshes: the shim's mesh guards are not run on macOS, whose link needs a framework list")
-    return
-  }
   const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip("gfx meshes: no build of the graphics libraries here, so tests/gfx/meshes-shim.c is not built")
@@ -1115,7 +1127,7 @@ const shimChecks = ({ check, skip, shown, buildDir, root }) => {
     const file = path.join(dir, `${name}.c`)
     const exe = path.join(dir, name)
     fs.writeFileSync(file, text)
-    const libs = ["-L", path.join(prefix, "lib"), "-lSDL3", "-lwgpu_native", "-pthread", "-ldl", "-lm"]
+    const libs = ["-L", path.join(prefix, "lib"), "-lSDL3", "-lwgpu_native", ...systemLibs()]
     const link = cc([...include, test, file, ...libs, "-o", exe])
     const ran = link.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : link
     fs.rmSync(exe, { force: true })
@@ -1123,7 +1135,7 @@ const shimChecks = ({ check, skip, shown, buildDir, root }) => {
   }
   const { linked, ran } = run("whole", source)
   if (linked && ran.status === 77) {
-    skip("gfx meshes: no GPU adapter answered, so the shim's mesh guards are not run")
+    skip(`gfx: no GPU adapter answered (${ran.stdout.trim()}), so tests/gfx/meshes-shim.c is not run`)
     return
   }
   check(
@@ -1141,7 +1153,7 @@ const shimChecks = ({ check, skip, shown, buildDir, root }) => {
     check(
       `gfx meshes: natively, a shim with ${to === "" ? "no" : `"${to}" for`} "${was.trim()}" ${fails === null ? "reads memory that is not there" : `fails "${fails}"`}`,
       mutant?.linked === true &&
-        (fails === null ? mutant.ran.signal === "SIGSEGV" : mutant.ran.stderr === `${fails}\n`),
+        (fails === null ? BAD_READ.includes(mutant.ran.signal) : mutant.ran.stderr === `${fails}\n`),
       mutant === null ? "not in the shim" : shown(mutant.ran)
     )
   })
@@ -1268,7 +1280,7 @@ const bigInBrowser = (helpers) => {
     const answer = chromiumRead(helpers, dir)
     if (answer.skip !== undefined || answer.adapter === false) {
       const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-      skip(`gfx meshes: ${why}, so tests/gfx/meshes-big.ts${how} is not drawn in the browser`)
+      skip(`gfx: ${why}, so tests/gfx/meshes-big.ts${how} is not drawn in the browser`)
       continue
     }
     const pixels = answer.pixels ?? []
@@ -1327,7 +1339,7 @@ const browserChecks = (helpers) => {
   const answer = chromiumRead(helpers, dir)
   if (answer.skip !== undefined || answer.adapter === false) {
     const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx meshes: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
+    skip(`gfx: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
     bigInBrowser(helpers)
     return
   }
