@@ -1895,10 +1895,10 @@ const classifyMemberUse = (unit: AnalysisUnit, table: TypeTable, access: Node): 
       return argumentUse(callee, 0)
     }
     // `p.push(v)` and `p.pop()` store into the array header, and `p.set(q)`
-    // and `p.fill(v)` into its elements (WP34 N2); `indexOf` and `join` only
-    // read it, and so do the string byte methods, whose runtime parameters
-    // are all `nocapture readonly` and whose `substring` copies what it keeps.
-    // Anything else is treated as retaining the receiver.
+    // and `p.fill(v)` into its elements (WP34 N2); `indexOf`, `includes` and
+    // `join` only read it, and so do the string byte methods, whose runtime
+    // parameters are all `nocapture readonly` and whose `substring` copies what
+    // it keeps. Anything else is treated as retaining the receiver.
     const method = arrayMethodName(program, table, above)
     if (isArrayWriteMethod(method)) {
       return use(USE_WRITE)
@@ -5340,13 +5340,13 @@ class FactCollector {
       }
       return
     }
-    this.facts.readsMemory = true // `indexOf` scans the elements
+    this.facts.readsMemory = true // `indexOf` and `includes` scan the elements
     const receiver = methodReceiver(call)
     if (receiver === null) {
       return
     }
     const type = this.unit.program.nodeTypes[receiver.id]
-    if (type >= 0 && this.table.isArray(type) && this.table.refOf(type) === T_STRING) {
+    if (type >= 0 && this.table.isArray(type) && this.table.stripNull(this.table.refOf(type)) === T_STRING) {
       this.facts.callees.add("nish_str_eq")
     }
   }
@@ -9406,8 +9406,8 @@ export const foreignBufferCountProven = (
 /**
  * `a.push(v)`, `a.pop()`, `spawnPiped(...)` or `spawnPipedWithin(...)`: the
  * calls that move an array's `len`, and so the ones a hoisted header has to be
- * safe from. Every other array method reads (`indexOf`, `join`), builds
- * something new, or writes elements and leaves the header alone (`set`,
+ * safe from. Every other array method reads (`indexOf`, `includes`, `join`),
+ * builds something new, or writes elements and leaves the header alone (`set`,
  * `fill`); the two spawns append to their `stdout` and `stderr` in the runtime.
  */
 export const isResizeCall = (program: CheckedProgram, table: TypeTable, node: Node): boolean => {

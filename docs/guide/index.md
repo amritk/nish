@@ -174,6 +174,7 @@ To try a program of your own without installing anything, open
   [shared memory between processes](using-nish/shared-memory.md),
   [SQLite](using-nish/sqlite.md),
   [stored credentials](using-nish/credentials.md),
+  [state machines](using-nish/state-machines.md),
   [signals](using-nish/signals.md),
   [native UI](using-nish/ui.md),
   [text in your own font](using-nish/ui-text.md),

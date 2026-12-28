@@ -1,0 +1,2 @@
+$defs:
+  name: { type: string, maxLength: 3 }

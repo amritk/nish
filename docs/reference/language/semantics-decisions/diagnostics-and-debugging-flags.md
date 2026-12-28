@@ -358,8 +358,8 @@ so it is not counted either.
 Inside nested loops it has to leave every unbounded loop out to where its memory
 is released, not only the innermost: an unlabelled `break` ends only its own
 loop, so a temporary that breaks out of a `for...of` inside a `while (poll())`
-still counts, while a `return` or a `break` to a label on the outer loop leaves
-both.
+still counts, while a `return`, or in the compatibility dialect a `break` to a
+[label](the-compatibility-dialect.md#labels) on the outer loop, leaves both.
 
 The walk that proves it gives up at a `switch`, a `try` or a nested loop, so a
 temporary that a `return` inside a `switch` leaves with still counts.

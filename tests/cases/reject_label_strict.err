@@ -1,0 +1,1 @@
+A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` where the jump leaves it

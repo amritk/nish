@@ -20,7 +20,7 @@ The globals and the 14 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner: 16 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, the test runner, and property tests: 17 modules.
 
 </scalar-card>
 
@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 20 modules.
+Strings, regular expressions, JSON and YAML: 21 modules.
 
 </scalar-card>
 
@@ -50,7 +50,7 @@ Drawing into a frame of pixels and making short sounds: 57 modules.
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 14 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 17 modules.
 
 </scalar-card>
 
@@ -125,6 +125,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/fsm`](fsm.md) | A finite state machine over three enums, checked as a whole when it is built and stepped by one table lookup. |
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
+| [`nish/property`](property.md) | Checks a property over many generated inputs, reduces a failure to a small one, and prints what runs that one case again. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
 | [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
@@ -155,6 +156,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
+| [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
 | [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
@@ -199,7 +201,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/image`](gfx/image.md) | Images made from pixels the program holds, for any pass or mesh draw to sample: textures, masks, a glyph atlas. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
-| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
+| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
 | [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
@@ -255,6 +257,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
+| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. |
+| [`nish/host/save`](host/save.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
+| [`nish/host/save.wasm32`](host/save.wasm32.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
 | [`nish/host/socket.wasm32`](host/socket.wasm32.md) | One WebSocket for a game built for `wasm32`, pumped by the page that runs it. |
 | [`nish/host/text`](host/text.md) | Text in module storage, for a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §7). |

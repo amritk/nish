@@ -116,11 +116,11 @@ const IDS = new Int32Array(7)
 // index uses, [3] the clockwise quad.
 const MESHES = new Int32Array(4)
 // [0] what `report`'s runApp answered, [1] the bytes of WGSL and names the
-// shaders after the first stored.
-const STATUS = new Int32Array(2)
+// shaders after the first stored, [2] the GPU buffers it had made by its end.
+const STATUS = new Int32Array(3)
 // [0] the frames drawn, [1] the frames not ready, [2] the arena bytes the
-// loop left over the frames after the first.
-const STATE = new Float64Array(3)
+// loop left over the frames, [3] 1 for a run that draws no mesh.
+const STATE = new Float64Array(4)
 // [0] the arena's mark at the start of the last draw.
 const MARK = new Float64Array(1)
 
@@ -161,7 +161,7 @@ export const setup = (): void => {
 
 /**
  * Stages a frame's sprites, none, and counts the last frame when its passes
- * were not drawn. From the third frame on it adds the arena's growth since
+ * were not drawn. From the second frame on it adds the arena's growth since
  * the last draw began to the loop's leftover.
  */
 export const draw = (alpha: f64): void => {
@@ -169,7 +169,7 @@ export const draw = (alpha: f64): void => {
     STATE[1] = STATE[1] + FULL
   }
   const before = Arena.mark()
-  if (STATE[0] >= 2.0) {
+  if (STATE[0] >= 1.0) {
     STATE[2] = STATE[2] + (toF64(before) - MARK[0])
   }
   MARK[0] = toF64(before)
@@ -230,8 +230,17 @@ const tint = (r: f64, g: f64, b: f64, shared: f64): void => {
   gfxUniform(3, shared)
 }
 
-/** Draws every row into the target with depth and presents it. */
+/**
+ * Draws every row into the target with depth and presents it. A run that
+ * draws no mesh writes no instances either, and draws the last cell alone.
+ */
 export const post = (alpha: f64): void => {
+  if (STATE[3] === 1.0) {
+    gfxPass(IDS[6], GFX_LOAD_CLEAR, NONE, NONE, NEAR, FULL)
+    gfxDraw(IDS[5], 3)
+    gfxPassPresent(IDS[6])
+    return
+  }
   fill()
   gfxFrameUniform(252, NONE)
   gfxFrameUniform(253, HALF)
@@ -315,6 +324,7 @@ export const counts = (): string =>
 export const report = (frames: i32): string => {
   const app = appFor(frames)
   STATUS[0] = runApp(app)
+  STATUS[2] = app.buffersCreated
   if (STATUS[0] !== 0) {
     return ""
   }
@@ -336,3 +346,16 @@ export const report = (frames: i32): string => {
  * @returns runApp's status
  */
 export const status = (): i32 => STATUS[0]
+
+/** Has the next `report` declare every mesh and draw none. */
+export const idle = (): void => {
+  STATE[3] = FULL
+}
+
+/**
+ * The GPU buffers the last `report`'s run had made by its end, the runner's
+ * own among them.
+ *
+ * @returns `App.buffersCreated`
+ */
+export const buffers = (): i32 => STATUS[2]

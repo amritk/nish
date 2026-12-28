@@ -371,16 +371,13 @@ export function main(): i32 {
   console.log(ball.vertices.length / 8)
   console.log(ball.indices.length)
 
-  // In a game, these lines are in `App.setup`.
+  // In a game, these lines are in `App.setup`. This program opens no window,
+  // so there is no GPU to send the ball to, and `gfxMesh` answers -1.
   const desc = new GfxShaderDesc(WGSL)
   shapeAttributes(desc)
   desc.cull = GFX_CULL_BACK
   console.log(desc.vertexStride)
-  console.log(gfxMesh(ball.vertices, ball.indices) >= 0)
-
-  // Too many triangles for the meshes of one program.
-  const fine = sphereShape(0.5, 256, 256)
-  console.log(gfxMesh(fine.vertices, fine.indices))
+  console.log(gfxMesh(ball.vertices, ball.indices))
   return 0
 }
 ```
@@ -389,16 +386,14 @@ export function main(): i32 {
 559
 2880
 32
-true
 -1
 ```
 
-All the meshes of a program share room for 49,152 floats, which is 6,144 of
-these vertices, and for 32,768 indices. The sphere above takes 559 vertices and
-2,880 indices of that, so ten of them fit. With no other mesh declared, the
-largest sphere that fits with twice as many steps around as down is 104 by 52:
-106 by 53 has too many indices. Draw one mesh many times, sized and placed by
-its instances, instead of declaring a shape again.
+A mesh has at most 65,536 vertices, because its largest index is 65,535. A
+sphere of 256 by 254 has 65,533 and fits; one of 256 by 256 has too many, and
+`gfxMesh` answers -1 for it. All the meshes of a program share room for
+4,194,304 of these vertices and 33,554,432 indices. Draw one mesh many times,
+sized and placed by its instances, instead of declaring a shape again.
 [The courtyard demo](gfx-shaders.md#all-of-it-in-one-scene) makes 844 objects from five
 meshes that way.
 

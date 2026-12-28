@@ -493,6 +493,14 @@ export interface GfxOptions {
    */
   readonly fetch?: FetchOptions;
   /**
+   * The name of the save of a game that imports `nish/host/save`, kept in this
+   * browser under `nish:<name>`: 1 to 64 lowercase letters, digits and `-`,
+   * starting with a letter or a digit, and not a name Windows keeps for a
+   * device, such as `con`. Another name rejects the start. Absent, the game has
+   * nowhere to keep one.
+   */
+  readonly save?: string;
+  /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,
    * else one fewer than `navigator.hardwareConcurrency`. A page that is not

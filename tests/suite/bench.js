@@ -2163,9 +2163,10 @@ export const benchSections = async () => {
     // which run on std/gpu or stage what a runner draws; nish/host/socket's,
     // nish/host/datagram's, nish/host/fetch's and nish/host/device's twins, one a
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
-    // answers unsupported; the .windows.ts and .darwin.ts twins, built only for
+    // answers unsupported; nish/host/save's, whose native half writes under the
+    // user's home; the .windows.ts and .darwin.ts twins, built only for
     // targets no counted run has) raises it with its line.
-    const EXEMPT_LINES = 49
+    const EXEMPT_LINES = 51
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -3184,7 +3185,14 @@ export const realtimeBenchSections = async () => {
       const panic = () => {
         throw new Error("the scene panicked")
       }
-      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic } })
+      // The scene declares its meshes in `setup`; the culls never read what a page would hold of them.
+      let meshes = 0
+      const page = {
+        nishPageGfxMeshNew: () => ++meshes,
+        nishPageGfxMeshVertices: () => 1,
+        nishPageGfxMeshIndices: () => 1,
+      }
+      const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic }, "nish/page/gfx": page })
       exports.setup()
       return exports
     }

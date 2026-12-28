@@ -69,10 +69,14 @@ import {
   PgBinaryArray,
   PgConfig,
   PgConnection,
+  PgEffect,
   PgError,
+  PgEvent,
   PgPool,
+  PgState,
   PgTarget,
   PgText,
+  pgLifecycle,
   pgSslRequest,
   pgTarget,
   pgTargetUrl,
@@ -82,7 +86,7 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 const config = new PgConfig();
@@ -90,8 +94,10 @@ config.user = "app";
 config.database = "app";
 const nonce = new Array<u8>(18);
 if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
+const lifecycle = pgLifecycle(); // once per program: every connection can share it
+if (!lifecycle.ok) { return; }
 const password = secret(passwordBytes); // a u8[] the program read from its secret store
-const conn = new PgConnection(config, password, nonce);
+const conn = new PgConnection(config, password, nonce, lifecycle.value);
 wipe(password); // the connection keeps its own copy
 // write conn.outputBuffer()[conn.outputStart() .. conn.outputEnd()), then conn.sent(n)
 // read into conn.inputBuffer() at conn.inputEnd(), up to conn.inputRoom() bytes, then conn.received(n)
@@ -112,6 +118,12 @@ while (event !== PG_NEED_MORE && event !== PG_FAILED) {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="pg​Lifecycle" icon="phosphor/regular/function" href="#pglifecycle">
+
+Builds the state machine every connection's lifecycle runs on.
+
+</scalar-card>
 
 <scalar-card title="pg​Ssl​Request" icon="phosphor/regular/function" href="#pgsslrequest">
 
@@ -447,6 +459,23 @@ Written from PostgreSQL's "Frontend/Backend Protocol" chapter (version 18)
 and RFC 5802 and RFC 7677; not ported from another implementation.
 
 ## Functions
+
+### pgLifecycle
+
+Builds the state machine every connection's lifecycle runs on. It holds no
+connection's state, so call this once and hand the value to every
+`PgConnection`; `PgPool` builds its own.
+
+```ts
+const pgLifecycle: () => Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError>
+```
+
+<scalar-field name="returns" type="Result&lt;Machine&lt;PgState, PgEvent, PgEffect&gt;, FsmBuildError&gt;">
+
+The machine; an error only if its own rules contradict each other,
+  which no input causes.
+
+</scalar-field>
 
 ### pgSslRequest
 
@@ -837,7 +866,7 @@ class PgConnection
 
 | Member | |
 | --- | --- |
-| `new PgConnection(config: PgConfig, password: Secret<u8[]>, nonce: u8[])` | A connection that has queued its startup message. `password` is copied, so the caller may wipe its own; `nonce` must be at least 18 bytes from a cryptographic random source (`crypto.getRandomValues`), and is fixed only in a test. Panics on a `PgConfig` that is a mistake (no user, a cap out of range, a NUL in a startup parameter), on one whose `tls` asks for TLS, which only `PgCarrier` speaks, so a connection driven by hand never runs in the clear when TLS was asked for, or on a nonce shorter than 18 bytes. |
+| `new PgConnection(config: PgConfig, password: Secret<u8[]>, nonce: u8[], lifecycle: Machine<PgState, PgEvent, PgEffect>)` | A connection that has queued its startup message. `password` is copied, so the caller may wipe its own; `nonce` must be at least 18 bytes from a cryptographic random source (`crypto.getRandomValues`), and is fixed only in a test. Panics on a `PgConfig` that is a mistake (no user, a cap out of range, a NUL in a startup parameter), on one whose `tls` asks for TLS, which only `PgCarrier` speaks, so a connection driven by hand never runs in the clear when TLS was asked for, or on a nonce shorter than 18 bytes. |
 | `backendPid: i32` | The server's process id, from BackendKeyData. |
 | `readonly binary: PgBinary` | The decoders `binaryInt`, `binaryBool` and `binaryFloat` use, for a bind `bindStartBinary` opened; `binary.failed` as `text.failed`. |
 | `columns: i32` | The columns of the current row, or of the statement just described. |
