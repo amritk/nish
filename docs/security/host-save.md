@@ -113,6 +113,11 @@ The Nish halves were mutated once by hand and not in CI: 34 mutants of
   run, so no write replaces it ("desktop: a save that cannot be opened turns
   saving off", "desktop: so does one that cannot be read"). `meansNoSave` lists
   the errors that say there is none, and any other counts as a save.
+- **Limit:** the system's word that nothing is there is taken as it is. Windows
+  answers the same error for a network share or a drive that cannot be reached
+  (`nish_win_errno` in `runtime/runtime-os.c`), so a save on one reads as none,
+  and a later write in that run replaces it if the share has come back. No
+  check covers this.
 - The desktop hands back bytes that are not UTF-8 as they are ("desktop: bytes
   that are not UTF-8 are read as they are"). A browser's storage holds text, so
   a page never does.
