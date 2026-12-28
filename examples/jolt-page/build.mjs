@@ -52,6 +52,10 @@ if (!existsSync(nish)) {
   fail(`there is no compiler at ${nish}: run \`npm run build\`, or name one with --nish`)
 }
 
+/** What to install when a part of the sysroot is not there. The link needs the builtins too, and says so late. */
+const sysrootHelp =
+  "install wasi-libc, libclang-rt-18-dev-wasm32, libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or the sysroot and builtins of wasi-sdk 24, and set WASI_SYSROOT"
+
 /** The sysroot scripts/build.sh links the page against, which looks in the same places. */
 const found =
   process.env.WASI_SYSROOT ||
@@ -59,7 +63,7 @@ const found =
     existsSync(dir)
   )
 if (found === undefined) {
-  fail("no WASI sysroot was found: install wasi-libc and set WASI_SYSROOT")
+  fail(`no WASI sysroot was found: ${sysrootHelp}`)
 }
 // In full, because the programs below do not all run in the directory it was named from.
 const sysroot = path.resolve(found)
@@ -69,9 +73,7 @@ const cxxLibraries = ["libc++.a", "libc++abi.a"].map((name) => path.join(sysroot
 const cLibrary = path.join(sysroot, "lib/wasm32-wasi/libc.a")
 for (const needed of [cxxHeaders, ...cxxLibraries, cLibrary]) {
   if (!existsSync(needed)) {
-    fail(
-      `${needed} is missing: install wasi-libc, libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or set WASI_SYSROOT to the sysroot of wasi-sdk 24`
-    )
+    fail(`${needed} is missing: ${sysrootHelp}`)
   }
 }
 

@@ -34,6 +34,10 @@ export declare function joltOptimize(): void
  * room for what touches, which leaves some bodies unheld. That is no exact count:
  * Jolt shares the room and sets it aside in blocks, so it can end a little before
  * the numbers the world was made for, or well after them.
+ *
+ * Jolt looks for what touches once a step, so in a long one a body can fall through
+ * the floor, and the answer is still true. Pass the same short step every time, such
+ * as a sixtieth of a second, and take several of them to catch up after a slow frame.
  */
 export declare function joltStep(seconds: f32): boolean
 /** Whether a body still moves. Jolt puts a body to sleep once it has come to rest. */

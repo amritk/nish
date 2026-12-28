@@ -24,9 +24,12 @@ export const PINS = {
   },
 }
 
-/** Runs a program, and throws what it said when it fails. */
+/** Longer than the 300 seconds curl is given below, so that curl gets to say what went wrong. */
+const PATIENCE = 330000
+
+/** Runs a program, and throws what it said when it fails or is not done in time. */
 const run = (command, args) => {
-  const done = spawnSync(command, args, { encoding: "utf8" })
+  const done = spawnSync(command, args, { encoding: "utf8", timeout: PATIENCE })
   if (done.status !== 0) {
     throw new Error(`${command} failed: ${done.error?.message ?? done.stderr.trim()}`)
   }
