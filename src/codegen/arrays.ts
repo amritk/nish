@@ -62,7 +62,7 @@ import { IRBlock, paramValue } from "./ir"
 import { fillIsOverwritten } from "../analysis/fill-dead"
 import { isArrayModule } from "../checker/std-modules"
 import {
-  BYTES_WALK_COPY,
+  BytesWalk,
   bytesKernelOf,
   JSON_PUT_F64_KERNEL,
   JSON_PUT_STRING_KERNEL,
@@ -3249,9 +3249,9 @@ export const emitForOf = (emitter: Emitter, stmt: Node): void => {
  * `0 <= from <= to <= length`, and the kernel's `i64` answer lies in that
  * range, so truncating it to the walker's `i32` loses nothing.
  */
-export const emitBytesKernel = (emitter: Emitter, walk: i32, values: string[]): string => {
+export const emitBytesKernel = (emitter: Emitter, walk: BytesWalk, values: string[]): string => {
   const fn = emitter.fn
-  if (walk === BYTES_WALK_COPY) {
+  if (walk === BytesWalk.Copy) {
     const to = bytePointer(emitter, values[0], values[1])
     const from = bytePointer(emitter, values[2], values[3])
     const count = fn.emitValue(`sext i32 ${values[4]} to i64`)

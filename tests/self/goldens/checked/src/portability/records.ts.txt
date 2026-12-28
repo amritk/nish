@@ -4342,10 +4342,6 @@ import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import Local from "../checker/symbols" -> struct Local
 import sourceLocal from "../checker/symbols" -> function @sourceLocal
 import TypeTable from "../checker/types" -> struct TypeTable
-const SEEN_BY_NONE: i32 = 0
-const SEEN_BY_ARRAY: i32 = 1
-const SEEN_BY_SOURCE: i32 = 2
-const SEEN_BY_OTHER_COPY: i32 = 3
 const EFFECT_WRITE: i32 = 1
 const EFFECT_COPY: i32 = 2
 const EFFECT_STORE: i32 = 4
@@ -4823,7 +4819,7 @@ function runsAfter(earlier: Node, later: Node, loop: Node | null): boolean -> @r
   pointer loop: size=40 writesThrough=false captured=false passedTo=isInside#1
   stackSites=0 stackLocals=0
   callee +0:51 isInside -> @isInside
-function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy: i32): PortabilityFinding -> @copyFinding
+function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy: SeenBy): PortabilityFinding -> @copyFinding
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: PortabilityFinding.constructor PortabilityWalk.textOf SourceFile.lineOf nish_alloc_struct nish_str_concat nish_str_from_i32
   pointer walk: size=56 writesThrough=false captured=false passedTo=PortabilityWalk.textOf#0 PortabilityWalk.textOf#0
@@ -4837,7 +4833,7 @@ function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy:
   callee +8:10 new PortabilityFinding -> @PortabilityFinding.constructor
   callee +10:111 PortabilityWalk.textOf -> @PortabilityWalk.textOf
   callee +10:141 SourceFile.lineOf -> @SourceFile.lineOf
-function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node, decl: Node | null, twice: boolean): i32 -> @unseenBy
+function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node, decl: Node | null, twice: boolean): SeenBy -> @unseenBy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via writesRecordLocal
   calls: RecordIndex.readAfter repeatingLoop writesRecordLocal writesThrough

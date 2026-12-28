@@ -4336,13 +4336,6 @@ import loadStringLength from "../../codegen/strings" -> function @loadStringLeng
 import stringData from "../../codegen/strings" -> function @stringData
 import stringifyCallee from "../../codegen/strings" -> function @stringifyCallee
 import templateParts from "../../codegen/util" -> function @templateParts
-import BUILDER_APPEND from "./check" -> const BUILDER_APPEND
-import BUILDER_APPEND_OTHER from "./check" -> const BUILDER_APPEND_OTHER
-import BUILDER_APPEND_RANGE from "./check" -> const BUILDER_APPEND_RANGE
-import BUILDER_CLEAR from "./check" -> const BUILDER_CLEAR
-import BUILDER_OPEN from "./check" -> const BUILDER_OPEN
-import BUILDER_RESERVE from "./check" -> const BUILDER_RESERVE
-import BUILDER_TEXT_OF from "./check" -> const BUILDER_TEXT_OF
 import Array.prototype.map from "nish/array" -> generic function map
 function loadBuilderDepth(emitter: Emitter): string -> @loadBuilderDepth [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4445,7 +4438,7 @@ function appendWindow(emitter: Emitter, sig: FunctionSig, b: string): void -> @a
   callee +4:61 loadData -> @loadData
   callee +5:3 appendRaw -> @appendRaw
   callee +5:29 IRFunction.emitValue -> @IRFunction.emitValue
-function emitBuilderBody(emitter: Emitter, sig: FunctionSig, role: i32): void -> @emitBuilderBody [exported]
+function emitBuilderBody(emitter: Emitter, sig: FunctionSig, role: BuilderCall): void -> @emitBuilderBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerOf
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue appendString appendWindow headerOf nish_panic_index nish_str_concat paramValue

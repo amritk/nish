@@ -4352,7 +4352,6 @@ import PAR_SPAWN from "../../checker/program" -> const PAR_SPAWN
 import PAR_TASK from "../../checker/program" -> const PAR_TASK
 import ParallelCall from "../../checker/program" -> struct ParallelCall
 import JSON_NONE from "../../checker/program" -> const JSON_NONE
-import MAP_NONE from "../../checker/program" -> const MAP_NONE
 import ROLE_CONSTRUCTOR from "../../checker/program" -> const ROLE_CONSTRUCTOR
 import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
 import STRUCT_CLASS from "../../checker/program" -> const STRUCT_CLASS

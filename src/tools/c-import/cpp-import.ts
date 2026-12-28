@@ -24,7 +24,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { StringBuilder, splitByte } from "../../support/strings"
 import { AST_ITEM, AstStream } from "./ast-stream"
 import {
-  AS_IDENT,
+  WordKind,
   CImportArgs,
   Importer,
   clangText,
@@ -2036,9 +2036,9 @@ export class CppImporter {
       out.add("\n")
     }
     if (this.wrapTexts.length > 0) {
-      out.add(`declare function ${c.word(errorSymbol(this.prefix), AS_IDENT)}(): string | null\n`)
+      out.add(`declare function ${c.word(errorSymbol(this.prefix), WordKind.Ident)}(): string | null\n`)
       if (!this.classText.isEmpty()) {
-        out.add(`declare function ${c.word(madeSymbol(this.prefix), AS_IDENT)}(): CPtr | null\n`)
+        out.add(`declare function ${c.word(madeSymbol(this.prefix), WordKind.Ident)}(): CPtr | null\n`)
       }
       out.add(this.declares.toText())
       out.add("\n")

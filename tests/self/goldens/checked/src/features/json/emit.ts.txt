@@ -4340,8 +4340,6 @@ import internalErrorFor from "../../support/ice" -> function @internalErrorFor
 import IRBlock from "../../codegen/ir" -> struct IRBlock
 import IRFunction from "../../codegen/ir" -> struct IRFunction
 import IRParam from "../../codegen/ir" -> struct IRParam
-import JSON_UNKNOWN_DECODER from "./typed" -> const JSON_UNKNOWN_DECODER
-import JSON_UNKNOWN_IGNORE from "./typed" -> const JSON_UNKNOWN_IGNORE
 import JSON_FIELD_ARRAY from "./typed" -> const JSON_FIELD_ARRAY
 import JSON_FIELD_CLASS from "./typed" -> const JSON_FIELD_CLASS
 import JSON_FIELD_CLASS_ARRAY from "./typed" -> const JSON_FIELD_CLASS_ARRAY
@@ -4387,7 +4385,6 @@ import FunctionSig from "../../checker/program" -> struct FunctionSig
 import JSON_DECODE from "../../checker/program" -> const JSON_DECODE
 import JsonConstraint from "../../checker/program" -> struct JsonConstraint
 import JSON_DECODE_UNION from "../../checker/program" -> const JSON_DECODE_UNION
-import MAP_NONE from "../../checker/program" -> const MAP_NONE
 import StructInfo from "../../checker/program" -> struct StructInfo
 import TemplateInfo from "../../checker/program" -> struct TemplateInfo
 import StringSet from "../../support/map" -> struct StringSet
@@ -5215,7 +5212,7 @@ function emitJsonDecodeBody(emitter: Emitter, part: JsonPart): void -> @emitJson
   callee +88:7 emitJsonDecodeField -> @emitJsonDecodeField
   callee +90:5 IRFunction.emit -> @IRFunction.emit
   callee +94:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +95:9 policy: i32 (const)
+  local +95:9 policy: JsonUnknown (const)
   callee +95:18 jsonUnknownPolicy -> @jsonUnknownPolicy
   callee +97:5 emitJsonDecodeRestKey -> @emitJsonDecodeRestKey
   callee +100:5 jsonCallMethod -> @jsonCallMethod

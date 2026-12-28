@@ -4366,7 +4366,6 @@ import recordCoercion from "./expressions" -> function @recordCoercion
 import templateFix from "./expressions" -> function @templateFix
 import checkNewError from "../features/failure/failure" -> function @checkNewError
 import checkWrapCall from "../features/failure/failure" -> function @checkWrapCall
-import ERROR_OBJECT from "../features/failure/failure" -> const ERROR_OBJECT
 import errorKind from "../features/failure/failure" -> function @errorKind
 import errorLiteralMessage from "../features/failure/failure" -> function @errorLiteralMessage
 import isNewError from "../features/failure/failure" -> function @isNewError

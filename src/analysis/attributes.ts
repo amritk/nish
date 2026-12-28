@@ -38,11 +38,9 @@
 
 import { WIPE_MEMSET } from "../features/secret/emit"
 import { isDitToggle } from "../features/simd/kernels"
-import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import { isPureRuntime, SecretCall, secretRoleOf } from "../features/secret/secret"
 import {
-  BUILDER_CLEAR,
-  BUILDER_OPEN,
-  BUILDER_TEXT_OF,
+  BuilderCall,
   builderRoleIn,
   isAppendedTemplate,
   isAppendOfText,
@@ -95,6 +93,7 @@ import {
   holdsNoMemory,
   isScalarArgument,
   rootsHoldNoPointer,
+  ScopeBar,
 } from "./escape"
 import {
   arrayMethodName,
@@ -160,7 +159,7 @@ import {
   JSON_DECODE,
   JSON_DECODE_UNION,
   JSON_NONE,
-  MAP_GET_OR_INSERT,
+  MapCall,
   PAR_MAP,
   ROLE_CONSTRUCTOR,
   ROLE_FUNCTION,
@@ -538,8 +537,8 @@ export class LoopScope {
   at: Node | null
   /** The local or the callee the reason names, or `""`. */
   name: string
-  /** A `LOOP_*` reason from escape.ts; `LOOP_NOTHING` when nothing refused the scope. */
-  why: i32
+  /** Why, from escape.ts; `ScopeBar.Nothing` when nothing refused the scope. */
+  why: ScopeBar
   scoped: boolean
   /**
    * A pass can `return` what it allocated, whatever else refused it: no
@@ -563,7 +562,7 @@ export class LoopScope {
     this.scoped = false
     this.allocates = false
     this.makesBuilders = false
-    this.why = 0
+    this.why = ScopeBar.Nothing
     this.at = null
     this.name = ""
     this.handsBack = false
@@ -3514,7 +3513,7 @@ class FactCollector {
    */
   isWipedFreshSecret(local: Local, init: Node): boolean {
     const program = this.unit.program
-    if (init.kind !== NodeKind.Call || secretRoleOf(program.nodeCallees[init.id]) !== SECRET_MAKE) {
+    if (init.kind !== NodeKind.Call || secretRoleOf(program.nodeCallees[init.id]) !== SecretCall.Make) {
       return false
     }
     const args = init.children[1].children
@@ -3541,7 +3540,7 @@ class FactCollector {
       if (list !== null && list.kind === NodeKind.List) {
         const call = this.unit.parents.parentOf(list)
         if (call !== null && call.kind === NodeKind.Call && call.children[1] === list) {
-          if (secretRoleOf(program.nodeCallees[call.id]) === SECRET_WIPE) {
+          if (secretRoleOf(program.nodeCallees[call.id]) === SecretCall.Wipe) {
             return true
           }
         }
@@ -6167,7 +6166,7 @@ const collectStatedFacts = (
       }
     }
   }
-  if (secretRoleOf(sig) === SECRET_WIPE) {
+  if (secretRoleOf(sig) === SecretCall.Wipe) {
     applyStance(facts, markWipe(facts))
   }
   if (isLockMethod(sig)) {
@@ -6376,7 +6375,7 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isRegionEntry(sig) ||
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
-  secretRoleOf(sig) === SECRET_WIPE ||
+  secretRoleOf(sig) === SecretCall.Wipe ||
   isDitToggle(program, sig) ||
   isLockMethod(sig)
 
@@ -6637,14 +6636,14 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
  * growth can end the program (`nish_oom`), so only `clearIn`, one store,
  * surely returns.
  */
-const markBuilderIntrinsic = (facts: FunctionFacts, role: i32): BodilessStance => {
+const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall): BodilessStance => {
   facts.effect = EFFECT_WRITE
   facts.readsMemory = true
-  facts.willReturn = role === BUILDER_CLEAR
-  if (role === BUILDER_OPEN) {
+  facts.willReturn = role === BuilderCall.Clear
+  if (role === BuilderCall.Open) {
     facts.makesBuilders = true
   }
-  if (role === BUILDER_TEXT_OF) {
+  if (role === BuilderCall.TextOf) {
     facts.allocates = true
     facts.allocatesItself = true
     facts.returnsAllocation = true
@@ -8968,7 +8967,7 @@ const keepsArguments = (program: CheckedProgram, call: Node): boolean => {
     return true
   }
   if (isMapRoute(callee)) {
-    return mapIntrinsicOf(callee) === MAP_GET_OR_INSERT
+    return mapIntrinsicOf(callee) === MapCall.GetOrInsert
   }
   const owner = callee.owner
   if (owner === null || !isCollectionStruct(owner)) {
@@ -9081,9 +9080,12 @@ const markPastWrite = (f: FunctionFacts, elsewhere: boolean): boolean => {
   return true
 }
 
-const PAST_NONE: i32 = 0
-const PAST_BELOW: i32 = 1 // below one of the caller's own parameters
-const PAST_ELSEWHERE: i32 = 2
+/** The past write a call makes its caller. */
+enum PastWrite {
+  None = 0,
+  Below = 1, // below one of the caller's own parameters
+  Elsewhere = 2,
+}
 
 /**
  * The past write the call along `edge` makes its caller when the callee
@@ -9093,7 +9095,7 @@ const PAST_ELSEWHERE: i32 = 2
  * caller's parameter for memory rooted at one, and anywhere otherwise. A
  * private array is taken as anywhere, as it was before the distinction.
  */
-const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
+const pastBelow = (f: FunctionFacts, edge: ArgEdge): PastWrite => {
   const g = edge.target
   // A table's receiver, taken whole (`wholeReaches`), is its `this`.
   const index = edge.index < 0 ? 0 : edge.index
@@ -9102,18 +9104,18 @@ const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
   // only when that one is marked.
   const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
   if (g === null || !g.writesPastParams || g.writesElsewhere || target === null) {
-    return PAST_NONE
+    return PastWrite.None
   }
   if (!target.writesReach && !target.writesThrough) {
-    return PAST_NONE
+    return PastWrite.None
   }
   if (edge.owner !== null) {
-    return PAST_ELSEWHERE
+    return PastWrite.Elsewhere
   }
   if (edge.path.kind === ROOT_OWN) {
-    return ownEdgeWrites(f, edge, true) ? PAST_ELSEWHERE : PAST_NONE
+    return ownEdgeWrites(f, edge, true) ? PastWrite.Elsewhere : PastWrite.None
   }
-  return edge.path.kind === ROOT_PARAM ? PAST_BELOW : PAST_ELSEWHERE
+  return edge.path.kind === ROOT_PARAM ? PastWrite.Below : PastWrite.Elsewhere
 }
 
 /** Whether the call along `edge` writes shared memory through its argument: one not private, that the callee writes. */
@@ -9235,7 +9237,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
       changed = true
     }
     const past = pastBelow(f, edge)
-    if (past !== PAST_NONE && markPastWrite(f, past === PAST_ELSEWHERE)) {
+    if (past !== PastWrite.None && markPastWrite(f, past === PastWrite.Elsewhere)) {
       changed = true
     }
   }
@@ -9256,7 +9258,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
       changed = true
     }
     const past = pastBelow(f, edge)
-    if (past !== PAST_NONE && markPastWrite(f, past === PAST_ELSEWHERE)) {
+    if (past !== PastWrite.None && markPastWrite(f, past === PastWrite.Elsewhere)) {
       changed = true
     }
   }
@@ -9330,7 +9332,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
 /** Whether `f` hands `callee` an argument or a table it writes shared memory through (`composeArguments`). */
 const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
   for (const edge of f.wholeReaches) {
-    if (edge.callee === callee && pastBelow(f, edge) !== PAST_NONE) {
+    if (edge.callee === callee && pastBelow(f, edge) !== PastWrite.None) {
       return true
     }
   }
@@ -9338,7 +9340,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
     // A capture's edge is to the arrow, which this function never calls: the
     // instance it called to hand the capture over is the one to name.
     const named = edge.callee === callee || edge.via === callee
-    if (named && pastBelow(f, edge) !== PAST_NONE) {
+    if (named && pastBelow(f, edge) !== PastWrite.None) {
       return true
     }
     if (!named || !edgeWrites(edge) || keptOnly(edge)) {

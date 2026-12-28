@@ -34,7 +34,7 @@ const answer = (files: StaticFiles, head: u8[], coded: boolean): i32 => {
   files.acceptStart = coded ? 42 : -1
   files.acceptEnd = coded ? 60 : -1
   const status: i32 = files.staticPlan(head, 4, 14, true, false)
-  let sum: i32 = status + files.coding
+  let sum: i32 = status + enumOrdinal(files.coding)
   const names: u8[][] = []
   const values: u8[][] = []
   files.staticFields(status, names, values)

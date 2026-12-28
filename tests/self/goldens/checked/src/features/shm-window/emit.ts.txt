@@ -4321,10 +4321,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import Emitter from "../../codegen/emit" -> struct Emitter
 import paramValue from "../../codegen/ir" -> function @paramValue
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import SHM_GIVE_BACK from "./window" -> const SHM_GIVE_BACK
-import SHM_LEND from "./window" -> const SHM_LEND
-import SQLITE_LEND from "./window" -> const SQLITE_LEND
-function emitShmWindowBody(emitter: Emitter, sig: FunctionSig, role: i32): void -> @emitShmWindowBody [exported]
+function emitShmWindowBody(emitter: Emitter, sig: FunctionSig, role: WindowCall): void -> @emitShmWindowBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue nish_panic_index nish_str_concat paramValue

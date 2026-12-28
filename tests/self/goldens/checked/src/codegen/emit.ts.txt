@@ -4319,7 +4319,6 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import emitFailureSeam from "../features/failure/seams" -> function @emitFailureSeam
-import FAILURE_SEAM_NONE from "../features/failure/seams" -> const FAILURE_SEAM_NONE
 import failureSeamOf from "../features/failure/seams" -> function @failureSeamOf
 import handleFreeSymbol from "../features/handles/handles" -> function @handleFreeSymbol
 import ownedCloses from "../features/handles/handles" -> function @ownedCloses
@@ -4328,7 +4327,6 @@ import emitCGlobalIncDec from "../features/module-storage/c-globals" -> function
 import emitCGlobalRead from "../features/module-storage/c-globals" -> function @emitCGlobalRead
 import RootTraces from "../features/module-storage/root" -> struct RootTraces
 import emitWipeBody from "../features/secret/emit" -> function @emitWipeBody
-import SECRET_WIPE from "../features/secret/secret" -> const SECRET_WIPE
 import secretRoleOf from "../features/secret/secret" -> function @secretRoleOf
 import emitRegionBody from "../features/region/emit" -> function @emitRegionBody
 import isRegionIntrinsic from "../features/region/check" -> function @isRegionIntrinsic
@@ -4511,9 +4509,7 @@ import emitAccumulateTail from "../features/accumulate/emit" -> function @emitAc
 import incomingName from "../features/accumulate/emit" -> function @incomingName
 import openAccumulation from "../features/accumulate/emit" -> function @openAccumulation
 import AES_HW from "../features/simd/kernels" -> const AES_HW
-import AES_SEAM_NONE from "../features/simd/kernels" -> const AES_SEAM_NONE
 import aesKernelOf from "../features/simd/kernels" -> function @aesKernelOf
-import BYTES_WALK_NONE from "../features/simd/kernels" -> const BYTES_WALK_NONE
 import bytesWalkOf from "../features/simd/kernels" -> function @bytesWalkOf
 import CHACHA20_HW from "../features/simd/kernels" -> const CHACHA20_HW
 import CHACHA20_KERNEL from "../features/simd/kernels" -> const CHACHA20_KERNEL
@@ -4550,8 +4546,6 @@ import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FUSE_NONE from "../checker/program" -> const FUSE_NONE
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import JSON_NONE from "../checker/program" -> const JSON_NONE
-import MAP_NONE from "../checker/program" -> const MAP_NONE
-import MAP_STORED_KEY from "../checker/program" -> const MAP_STORED_KEY
 import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
 import StructInfo from "../checker/program" -> struct StructInfo
 import ARENA_GLOBAL from "./runtime" -> const ARENA_GLOBAL
@@ -6164,12 +6158,12 @@ function Emitter.emitCall(this: Emitter, expr: Node): string -> @Emitter.emitCal
   callee +198:32 Emitter.llvmAbi -> @Emitter.llvmAbi
   callee +202:9 isIndexOfAnyWalk -> @isIndexOfAnyWalk
   callee +203:14 emitIndexOfAnyKernel -> @emitIndexOfAnyKernel
-  local +207:11 bytesWalk: i32 (const)
+  local +207:11 bytesWalk: BytesWalk (const)
   callee +207:23 bytesWalkOf -> @bytesWalkOf
   callee +209:14 emitBytesKernel -> @emitBytesKernel
   callee +211:9 isRegexScanWalk -> @isRegexScanWalk
   callee +212:14 emitRegexScanKernel -> @emitRegexScanKernel
-  local +216:11 failureSeam: i32 (const)
+  local +216:11 failureSeam: FailureSeam (const)
   callee +216:25 failureSeamOf -> @failureSeamOf
   callee +218:14 emitFailureSeam -> @emitFailureSeam
   callee +222:9 isJsonPutF64Walk -> @isJsonPutF64Walk
@@ -6178,7 +6172,7 @@ function Emitter.emitCall(this: Emitter, expr: Node): string -> @Emitter.emitCal
   callee +228:14 emitJsonPutStringKernel -> @emitJsonPutStringKernel
   local +234:9 kernelJoin: IRBlock | null (let)
   callee +235:10 isWasmBuild -> @isWasmBuild
-  local +236:13 aesSeam: i32 (const)
+  local +236:13 aesSeam: AesSeam (const)
   callee +236:23 isAesSeam -> @isAesSeam
   callee +238:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
   callee +238:49 aesKernelOf -> @aesKernelOf

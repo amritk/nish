@@ -4355,9 +4355,6 @@ const DROPS_PENDING: i32 = -1
 const DROPS_NONE: i32 = -2
 const DROPS_UNKNOWN: i32 = -3
 const DROPS_DEFERRED: i32 = -4
-const REST_LEAVES: i32 = 1
-const REST_CONTINUES: i32 = 2
-const REST_FALLS: i32 = 0
 struct ArenaSite (class) size=64 align=8
   field node: Node index=0 offset=0
   field kind: string index=1 offset=8
@@ -5189,7 +5186,7 @@ function leavesLoop(unit: AnalysisUnit, node: Node, loop: Node): boolean -> @lea
   callee +1:16 ParentTable.parentOf -> @ParentTable.parentOf
   local +3:11 kind: NodeKind (const)
   callee +8:7 isLoopKind -> @isLoopKind
-  local +17:13 rest: i32 (const)
+  local +17:13 rest: RestOf (const)
   callee +17:20 restLeaves -> @restLeaves
   callee +17:54 childIndex -> @childIndex
   callee +26:11 mustLeave -> @mustLeave
@@ -5202,7 +5199,7 @@ function childIndex(parent: Node, child: Node): i32 -> @childIndex
   pointer child: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
-function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 -> @restLeaves
+function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): RestOf -> @restLeaves
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mayContinue mustLeave nish_panic_overflow
   pointer unit: size=24 writesThrough=false captured=false passedTo=mustLeave#0
