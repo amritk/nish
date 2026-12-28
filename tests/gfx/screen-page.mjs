@@ -8,6 +8,7 @@ import { target } from "./input-target.mjs"
 
 const { GFX_RUN_WAIT_EVENTS, startGfx } = await import(pathToFileURL(process.argv[2]).href)
 const EDGES_AT = 2048
+const LOCK_AT = 2112
 /** GFX_APP's words for the run mode, full screen and the two locks. */
 const APP_MODE = 3
 const APP_FULLSCREEN = 6
@@ -120,6 +121,10 @@ const start = async ({
     log.push("fullscreen")
     return Promise.resolve()
   }
+  canvas.requestPointerLock = () => {
+    log.push("pointer")
+    return Promise.resolve()
+  }
   let resized = () => {}
   globalThis.ResizeObserver = class {
     constructor(f) {
@@ -136,6 +141,10 @@ const start = async ({
   words.fill(7)
   if (!page.noEdges) {
     module.layout.GFX_SAFE_EDGES = { at: EDGES_AT, length: 4 }
+  }
+  if (page.looks) {
+    module.layout.GFX_POINTER_LOCK = { at: LOCK_AT, length: 1 }
+    new Int32Array(module.memory.buffer, LOCK_AT, 1)[0] = 1
   }
   const drawn = { frames: 0 }
   const queueFrame = globalThis.requestAnimationFrame
@@ -310,6 +319,14 @@ for (const [field, pointer] of [
   await r.fire(r.canvas, "pointerdown", pointer)
   await r.fire(r.canvas, "pointerup", pointer)
   answer[field] = [pressed, ended, asks()]
+}
+
+// Filling the screen uses the gesture up, which the pointer lock needs too.
+{
+  const r = await start({ app: { [APP_FULLSCREEN]: 1 }, looks: true })
+  await r.fire(r.canvas, "pointerdown", { ...MOUSE, type: "pointerdown" })
+  answer.fillLook = r.log
+  await r.stop()
 }
 
 {

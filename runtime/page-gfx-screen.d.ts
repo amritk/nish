@@ -1,9 +1,10 @@
 /**
- * The screen half of `nish/page/gfx`: the wake lock `App.keepAwake` asks for,
- * the landscape lock `App.landscape` asks for, and the edges of the canvas
- * the phone covers, written as `nish/gfx/input` reads them. `startGfx`
- * imports it for a game that uses one of the three; a page calls it itself
- * only to run its own loop.
+ * The screen half of `nish/page/gfx`: filling the screen for
+ * `App.fullscreen`, the wake lock `App.keepAwake` asks for, the landscape
+ * lock `App.landscape` asks for, and the edges of the canvas the phone
+ * covers, written as `nish/gfx/input` reads them. `startGfx` imports it for a
+ * game that sets `keepAwake` or `fullscreen` or reads input; a page calls it
+ * itself only to run its own loop.
  */
 
 /** What `createGfxScreen` takes. */
@@ -16,6 +17,8 @@ export interface GfxScreenOptions {
    * @returns its four words, the left, top, right and bottom edge, or null
    */
   readonly edges: () => Int32Array | null;
+  /** Whether a press or a tap fills the screen with the canvas. */
+  readonly fullscreen: boolean;
   /** Whether to hold a screen wake lock while the page shows. */
   readonly keepAwake: boolean;
   /** Whether to hold the screen in landscape while the canvas fills it. */
@@ -27,7 +30,9 @@ export interface GfxScreenOptions {
 /** What keeps a game's screen on, turns it and measures its edges. */
 export interface GfxScreen {
   /**
-   * Takes the wake lock, measures the edges and registers the listeners that do so again.
+   * Takes the wake lock, measures the edges, and registers the listeners that
+   * do so again, fill the screen and turn it. Call it after the page's own
+   * listeners for a press: filling the screen uses the gesture up.
    *
    * @param on - adds one listener, and later takes it off again
    */
@@ -41,7 +46,7 @@ export interface GfxScreen {
 /**
  * Makes what looks after a game's screen.
  *
- * @param options - the canvas, the module's edges and the two settings
+ * @param options - the canvas, the module's edges and the three settings
  * @returns the screen
  */
 export declare function createGfxScreen(options: GfxScreenOptions): GfxScreen;

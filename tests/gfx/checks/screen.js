@@ -43,6 +43,7 @@ const PAGE_ANSWERS = [
   ["a touch asks for full screen once, where it ends and not where it starts", "fillTouch", [0, 1, 1]],
   ["a pen asks for full screen once, where it ends and not where it starts", "fillPen", [0, 1, 1]],
   ["a mouse asks for full screen once, at its press", "fillMouse", [1, 1, 1]],
+  ["a press asks for the pointer before full screen", "fillLook", ["pointer", "fullscreen"]],
   ["a page is not turned before its canvas fills the screen", "turnBefore", [[], ["fullscreen"]]],
   ["a canvas that fills the screen is held in landscape, once", "turnFull", ["lock landscape"]],
   ["a canvas that fills the screen again is held again", "turnAgain", ["lock landscape", "lock landscape"]],
@@ -112,7 +113,7 @@ const PAGE_MUTANTS = [
   [
     "the ask where a mouse is pressed",
     HALF,
-    ["neither", "fillMouse", "turnBefore"],
+    ["neither", "fillMouse", "fillLook", "turnBefore"],
     '      on(canvas, "pointerdown", fill(true));\n',
     "",
   ],
@@ -170,6 +171,7 @@ const PAGE_MUTANTS = [
       "fillTouch",
       "fillPen",
       "fillMouse",
+      "fillLook",
       "turnBefore",
       "turnFull",
       "turnAgain",
@@ -218,7 +220,7 @@ const PAGE_MUTANTS = [
   [
     "the test that the game keeps awake",
     HALF,
-    ["unasked", "turnBefore", "turnClosed", "turnWindowed", "turnRefused"],
+    ["unasked", "fillLook", "turnBefore", "turnClosed", "turnWindowed", "turnRefused"],
     "    if (keepAwake) {\n",
     "    if (true) {\n",
   ],
