@@ -33,6 +33,8 @@ PASS  a drag goes on outside
 PASS  and stops at the left end
 PASS  and at the right one
 PASS  a release ends it
+PASS  neither its press nor its Space clicks a node around it
+PASS  which has the clicks beside it
 PASS  a value that is no number is the left end
 PASS  the keys go by a step
 PASS  another key does nothing
@@ -75,4 +77,4 @@ PASS  no image
 PASS  one set of controls for each tree
 PASS  a click stays in its tree
 PASS  in both
-ui controls: 77 passed, 0 failed, 0 skipped
+ui controls: 79 passed, 0 failed, 0 skipped

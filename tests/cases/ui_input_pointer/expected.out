@@ -37,14 +37,24 @@ PASS  states answers the same object
 PASS  a label with states leaves the press to its button
 PASS  and the click
 PASS  a scope
-PASS  states live while their scope does
-PASS  and are made again after it
+PASS  states outlive the scope that asked first
+PASS  another scope
+PASS  a tree made in a scope that is gone still has states
+PASS  an effect that asked first ran again
+PASS  and the states are the same ones
+PASS  what is bound to them follows the pointer
+PASS  both ways
+PASS  a computed that asks first is an error
+PASS  and asking outside it makes them
 PASS  an effect sees what the pointer does
 PASS  it never sees the hover on its way from one node to the next
 PASS  nor the press
 PASS  the wheel reaches a node around the one under the pointer
 PASS  but not one that is no longer drawn
 PASS  nor one that gave up the pointer since
+PASS  the wheel goes to what a frame put under a pointer that is still
+PASS  and back when it moves away
+PASS  and nowhere once the pointer has left
 PASS  states made during a press say so
 PASS  a press in it is a click on it
 PASS  a node that only hears a button come up holds the press
@@ -63,4 +73,4 @@ PASS  nor before its near ones
 PASS  a box has the same pixels as its picture wherever it is
 PASS  the wheel turns over the node
 PASS  10,000 events allocate nothing
-ui pointer input: 65 passed, 0 failed, 0 skipped
+ui pointer input: 75 passed, 0 failed, 0 skipped

@@ -4,10 +4,10 @@
 %struct.Flip = type { %struct.Signal$bool* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.Input = type { %struct.Ui*, %struct.UiEvent*, %struct.Focus*, %struct.nish_array*, %struct.nish_array* }
+%struct.Input = type { %struct.Ui*, %struct.UiEvent*, %struct.Focus*, %struct.nish_array*, %struct.nish_array*, double, double, i1 }
 %struct.UiEvent = type { double, double, i32, i32, i32, i32, i32, double, double }
 %struct.Focus = type { %struct.Ui*, %struct.Signal$i32*, %struct.UiNode*, i32, i32, i32, i32, %struct.nish_array*, %struct.nish_array* }
-%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.UiEvent*, %struct.Routing*, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Ui* }
+%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.UiEvent*, %struct.Routing*, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Scope*, %struct.Ui* }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, %struct.NodeInput*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, %struct.Face*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, %struct.Picture*, i32, i1, i1 }
 %struct.Store$$Seen = type { %struct.Rt*, i32, %struct.Cells$$Seen$i32*, %struct.Cells$$Seen$f64*, %struct.Cells$$Seen$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.Cells$$Seen$i32 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
@@ -48,6 +48,7 @@
 %struct.Store$$Binding$bool = type { %struct.Rt*, i32, %struct.Cells$$Binding$bool$i32*, %struct.Cells$$Binding$bool$f64*, %struct.Cells$$Binding$bool$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.Store$$Binding$$TextBuf = type { %struct.Rt*, i32, %struct.Cells$$Binding$$TextBuf$i32*, %struct.Cells$$Binding$$TextBuf$f64*, %struct.Cells$$Binding$$TextBuf$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.Routing = type { i1, %struct.UiNode*, %struct.UiNode*, %struct.UiNode* }
+%struct.Scope = type { %struct.Rt*, i32, i32 }
 %struct.Cells$$Binding$$TextBuf$i32 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Cells$$Binding$$TextBuf$f64 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Cells$$Binding$$TextBuf$bool = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
@@ -261,23 +262,23 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
-declare void @nish.Input.constructor(%struct.Input* noundef nonnull noalias align 8 dereferenceable(40) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(128)) #1
-declare noundef align 8 %struct.UiNode* @nish.Input.hit(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef) #0
-declare void @nish.Input.take(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.TermEvent* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
-declare void @nish.Input.move(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef) #0
-declare void @nish.Input.press(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef) #0
-declare void @nish.Input.release(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef) #0
-declare void @nish.Input.pointer(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.Input.wheel(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, double noundef, double noundef) #0
-declare void @nish.Input.key(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.Input.leave(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #0
-declare void @nish.Input.capture(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef align 8) #0
-declare void @nish.Input.hover(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef align 8) #0
-declare void @nish.Input.hold(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef align 8) #0
-declare void @nish.Input.mark(%struct.Input* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef align 8, %struct.UiNode* noundef align 8, i1 noundef zeroext) #0
+declare void @nish.Input.constructor(%struct.Input* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(136)) #1
+declare noundef align 8 %struct.UiNode* @nish.Input.hit(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, double noundef) #0
+declare void @nish.Input.take(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TermEvent* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Input.move(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture, double noundef, double noundef) #0
+declare void @nish.Input.press(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture, double noundef, double noundef) #0
+declare void @nish.Input.release(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture, double noundef, double noundef) #0
+declare void @nish.Input.pointer(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture, double noundef, double noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.Input.wheel(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, double noundef) #0
+declare void @nish.Input.key(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.Input.leave(%struct.Input* noundef nonnull align 8 dereferenceable(64) nocapture) #0
+declare void @nish.Input.capture(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.UiNode* noundef align 8) #0
+declare void @nish.Input.hover(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.UiNode* noundef align 8) #0
+declare void @nish.Input.hold(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.UiNode* noundef align 8) #0
+declare void @nish.Input.mark(%struct.Input* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.UiNode* noundef align 8, %struct.UiNode* noundef align 8, i1 noundef zeroext) #0
 declare void @nish.UiEvent.constructor(%struct.UiEvent* noundef nonnull noalias align 8 dereferenceable(56) nocapture) #1
 declare void @nish.UiEvent.start(%struct.UiEvent* noundef nonnull align 8 dereferenceable(56) nocapture, i32 noundef) #1
-declare void @nish.Focus.constructor(%struct.Focus* noundef nonnull noalias align 8 dereferenceable(56) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(128)) #1
+declare void @nish.Focus.constructor(%struct.Focus* noundef nonnull noalias align 8 dereferenceable(56) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(136)) #1
 declare noundef align 8 %struct.UiNode* @nish.Focus.node(%struct.Focus* noundef nonnull readonly align 8 dereferenceable(56) nocapture) #3
 declare noundef zeroext i1 @nish.Focus.focus(%struct.Focus* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(160)) #0
 declare void @nish.Focus.blur(%struct.Focus* noundef nonnull align 8 dereferenceable(56) nocapture) #0
@@ -288,16 +289,16 @@ declare noundef zeroext i1 @nish.Focus.place(%struct.Focus* noundef nonnull alig
 declare noundef zeroext i1 @nish.Focus.step(%struct.Focus* noundef nonnull align 8 dereferenceable(56) nocapture, i1 noundef zeroext) #0
 declare noundef align 8 %struct.UiNode* @nish.Focus.nearest(%struct.Focus* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.UiNode* noundef readonly align 8 nocapture, i1 noundef zeroext) #3
 declare void @nish.Focus.moveTo(%struct.Focus* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.UiNode* noundef align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
-declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
-declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(128), i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.Ui.font(%struct.Ui* noundef nonnull align 8 dereferenceable(128) nocapture, %struct.Face* noundef nonnull align 8 dereferenceable(32)) #1
-declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(128), i32 noundef, i32 noundef) #0
-declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(128) nocapture, i32 noundef, i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #0
-declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(160) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #1
+declare noundef nonnull align 8 dereferenceable(136) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
+declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(136) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
+declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(136), i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.Ui.font(%struct.Ui* noundef nonnull align 8 dereferenceable(136) nocapture, %struct.Face* noundef nonnull align 8 dereferenceable(32)) #1
+declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(136), i32 noundef, i32 noundef) #0
+declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(136) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #0
+declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(160) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(160)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(160)) #0
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(160)) #0
@@ -408,7 +409,7 @@ declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNod
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.onWheel(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Handler* noundef nonnull align 8 dereferenceable(16)) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.pointerEvents(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), i1 noundef zeroext) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.tabIndex(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* noundef nonnull align 8 dereferenceable(160)) #0
 declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.inputs(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(56) %struct.NodeInput* @nish.UiNode.slots(%struct.UiNode* noundef nonnull align 8 dereferenceable(160) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(160) %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* noundef nonnull align 8 dereferenceable(160), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
@@ -861,6 +862,10 @@ declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.setCtxBool(%struct.Stor
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.setCtxStr(%struct.Store$$Binding$$TextBuf* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Binding$$TextBuf* noundef nonnull align 8 dereferenceable(32)) #0
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.updateText(%struct.Store$$Binding$$TextBuf* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.update(%struct.Store$$Binding$$TextBuf* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
+declare void @nish.Scope.constructor(%struct.Scope* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288)) #1
+declare noundef zeroext i1 @nish.Scope.enter(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
+declare noundef zeroext i1 @nish.Scope.leave(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.Scope.dispose(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Cells$$Binding$$TextBuf$i32.make(%struct.Cells$$Binding$$TextBuf$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$$TextBuf* noundef nonnull align 8 dereferenceable(32), i32 noundef, i32 noundef) #1
 declare noundef zeroext i1 @nish.Cells$$Binding$$TextBuf$i32.update(%struct.Cells$$Binding$$TextBuf$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells$$Binding$$TextBuf$f64.make(%struct.Cells$$Binding$$TextBuf$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$$TextBuf* noundef nonnull align 8 dereferenceable(32), i32 noundef, double noundef) #1
@@ -1135,7 +1140,7 @@ entry:
   %37 = bitcast i8* %36 to %struct.Store$$Seen**
   %38 = getelementptr inbounds %struct.Store$$Seen*, %struct.Store$$Seen** %37, i64 0
   store %struct.Store$$Seen* %34, %struct.Store$$Seen** %38, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %39 = call i8* @nish_alloc_struct(i64 40)
+  %39 = call i8* @nish_alloc_struct(i64 64)
   %40 = bitcast i8* %39 to %struct.Input*
   %41 = getelementptr inbounds %struct.World, %struct.World* %this, i32 0, i32 1
   %42 = load %struct.Ui*, %struct.Ui** %41, align 8, !tbaa !29
@@ -1242,7 +1247,7 @@ entry:
   %0 = getelementptr inbounds %struct.World, %struct.World* %this, i32 0, i32 3
   %1 = load %struct.Input*, %struct.Input** %0, align 8, !tbaa !31
   %2 = getelementptr inbounds %struct.Input, %struct.Input* %1, i32 0, i32 2
-  %3 = load %struct.Focus*, %struct.Focus** %2, align 8, !tbaa !36
+  %3 = load %struct.Focus*, %struct.Focus** %2, align 8, !tbaa !37
   store %struct.Focus* %3, %struct.Focus** %focus.addr, align 8
   %4 = load %struct.Focus*, %struct.Focus** %focus.addr, align 8
   %5 = call %struct.UiNode* @nish.Focus.node(%struct.Focus* %4)
@@ -1254,7 +1259,7 @@ entry:
 if.then:
   %8 = load %struct.Focus*, %struct.Focus** %focus.addr, align 8
   %9 = getelementptr inbounds %struct.Focus, %struct.Focus* %8, i32 0, i32 1
-  %10 = load %struct.Signal$i32*, %struct.Signal$i32** %9, align 8, !tbaa !38
+  %10 = load %struct.Signal$i32*, %struct.Signal$i32** %9, align 8, !tbaa !39
   %11 = call i32 @nish.Signal$i32.peek(%struct.Signal$i32* %10)
   %12 = icmp eq i32 %11, -1
   br i1 %12, label %cond.true, label %cond.false
@@ -1272,7 +1277,7 @@ cond.end:
 if.end:
   %14 = load %struct.Focus*, %struct.Focus** %focus.addr, align 8
   %15 = getelementptr inbounds %struct.Focus, %struct.Focus* %14, i32 0, i32 1
-  %16 = load %struct.Signal$i32*, %struct.Signal$i32** %15, align 8, !tbaa !38
+  %16 = load %struct.Signal$i32*, %struct.Signal$i32** %15, align 8, !tbaa !39
   %17 = call i32 @nish.Signal$i32.peek(%struct.Signal$i32* %16)
   %18 = load %struct.UiNode*, %struct.UiNode** %node.addr, align 8
   %19 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %18, i32 0, i32 21
@@ -1661,7 +1666,7 @@ entry:
   %0 = getelementptr inbounds %struct.World, %struct.World* %this, i32 0, i32 3
   %1 = load %struct.Input*, %struct.Input** %0, align 8, !tbaa !31
   %2 = getelementptr inbounds %struct.Input, %struct.Input* %1, i32 0, i32 2
-  %3 = load %struct.Focus*, %struct.Focus** %2, align 8, !tbaa !36
+  %3 = load %struct.Focus*, %struct.Focus** %2, align 8, !tbaa !37
   %4 = getelementptr inbounds %struct.Focus, %struct.Focus* %3, i32 0, i32 2
   %5 = load %struct.UiNode*, %struct.UiNode** %4, align 8, !tbaa !45
   store %struct.UiNode* %5, %struct.UiNode** %ring.addr, align 8
@@ -1718,7 +1723,7 @@ entry:
   %4 = getelementptr inbounds %struct.World, %struct.World* %this, i32 0, i32 3
   %5 = load %struct.Input*, %struct.Input** %4, align 8, !tbaa !31
   %6 = getelementptr inbounds %struct.Input, %struct.Input* %5, i32 0, i32 2
-  %7 = load %struct.Focus*, %struct.Focus** %6, align 8, !tbaa !36
+  %7 = load %struct.Focus*, %struct.Focus** %6, align 8, !tbaa !37
   %8 = call i1 @nish.Focus.place(%struct.Focus* %7)
   br i1 %8, label %if.then, label %if.end
 
@@ -1758,7 +1763,7 @@ entry:
   store %struct.Ui* %8, %struct.Ui** %ui.addr, align 8
   %9 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %10 = getelementptr inbounds %struct.Input, %struct.Input* %9, i32 0, i32 2
-  %11 = load %struct.Focus*, %struct.Focus** %10, align 8, !tbaa !36
+  %11 = load %struct.Focus*, %struct.Focus** %10, align 8, !tbaa !37
   %12 = call i1 @nish.Focus.next(%struct.Focus* %11)
   %13 = select i1 %12, i8* bitcast ({ i64, [5 x i8] }* @.str.15 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.16 to i8*)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*))
@@ -1811,7 +1816,7 @@ entry:
   call void @same(i8* bitcast ({ i64, [19 x i8] }* @.str.28 to i8*), i8* %51, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*))
   %52 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %53 = getelementptr inbounds %struct.Input, %struct.Input* %52, i32 0, i32 2
-  %54 = load %struct.Focus*, %struct.Focus** %53, align 8, !tbaa !36
+  %54 = load %struct.Focus*, %struct.Focus** %53, align 8, !tbaa !37
   call void @nish.Focus.blur(%struct.Focus* %54)
   %55 = load %struct.World*, %struct.World** %w.addr, align 8
   %56 = call i8* @World.tabs(%struct.World* %55, i32 1, i32 1)
@@ -1892,7 +1897,7 @@ entry:
   call void @same(i8* bitcast ({ i64, [9 x i8] }* @.str.38 to i8*), i8* %44, i8* bitcast ({ i64, [31 x i8] }* @.str.39 to i8*))
   %45 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %46 = getelementptr inbounds %struct.Input, %struct.Input* %45, i32 0, i32 2
-  %47 = load %struct.Focus*, %struct.Focus** %46, align 8, !tbaa !36
+  %47 = load %struct.Focus*, %struct.Focus** %46, align 8, !tbaa !37
   %48 = load %struct.UiNode*, %struct.UiNode** %never.addr, align 8
   %49 = call i1 @nish.Focus.focus(%struct.Focus* %47, %struct.UiNode* %48)
   br i1 %49, label %land.rhs, label %land.end
@@ -1911,7 +1916,7 @@ land.end:
   call void @same(i8* bitcast ({ i64, [43 x i8] }* @.str.41 to i8*), i8* %55, i8* bitcast ({ i64, [5 x i8] }* @.str.34 to i8*))
   %56 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %57 = getelementptr inbounds %struct.Input, %struct.Input* %56, i32 0, i32 2
-  %58 = load %struct.Focus*, %struct.Focus** %57, align 8, !tbaa !36
+  %58 = load %struct.Focus*, %struct.Focus** %57, align 8, !tbaa !37
   %59 = load %struct.UiNode*, %struct.UiNode** %never.addr, align 8
   %60 = call i1 @nish.Focus.focus(%struct.Focus* %58, %struct.UiNode* %59)
   %61 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -1921,21 +1926,21 @@ land.end:
   %64 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %63, double 0x0000000000000000)
   %65 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %66 = getelementptr inbounds %struct.Input, %struct.Input* %65, i32 0, i32 2
-  %67 = load %struct.Focus*, %struct.Focus** %66, align 8, !tbaa !36
+  %67 = load %struct.Focus*, %struct.Focus** %66, align 8, !tbaa !37
   %68 = load %struct.UiNode*, %struct.UiNode** %early.addr, align 8
   %69 = call i1 @nish.Focus.focus(%struct.Focus* %67, %struct.UiNode* %68)
   %70 = xor i1 %69, true
   call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.42 to i8*), i1 %70)
   %71 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %72 = getelementptr inbounds %struct.Input, %struct.Input* %71, i32 0, i32 2
-  %73 = load %struct.Focus*, %struct.Focus** %72, align 8, !tbaa !36
+  %73 = load %struct.Focus*, %struct.Focus** %72, align 8, !tbaa !37
   %74 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
   %75 = call i1 @nish.Focus.focus(%struct.Focus* %73, %struct.UiNode* %74)
   %76 = xor i1 %75, true
   call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.43 to i8*), i1 %76)
   %77 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %78 = getelementptr inbounds %struct.Input, %struct.Input* %77, i32 0, i32 2
-  %79 = load %struct.Focus*, %struct.Focus** %78, align 8, !tbaa !36
+  %79 = load %struct.Focus*, %struct.Focus** %78, align 8, !tbaa !37
   call void @World.constructor(%struct.World* %World.obj.1)
   %80 = call %struct.UiNode* @World.box(%struct.World* %World.obj.1, i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*), i32 0, i32 0)
   %81 = call i1 @nish.Focus.focus(%struct.Focus* %79, %struct.UiNode* %80)
@@ -1943,7 +1948,7 @@ land.end:
   call void @expect(i8* bitcast ({ i64, [24 x i8] }* @.str.44 to i8*), i1 %82)
   %83 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %84 = getelementptr inbounds %struct.Input, %struct.Input* %83, i32 0, i32 2
-  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !36
+  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !37
   call void @nish.Focus.blur(%struct.Focus* %85)
   %86 = load %struct.World*, %struct.World** %w.addr, align 8
   %87 = call i8* @World.tabs(%struct.World* %86, i32 1, i32 0)
@@ -2069,7 +2074,7 @@ entry:
   %0 = getelementptr inbounds %struct.Guard, %struct.Guard* %c, i32 0, i32 0
   %1 = load %struct.Focus*, %struct.Focus** %0, align 8, !tbaa !49
   %2 = getelementptr inbounds %struct.Focus, %struct.Focus* %1, i32 0, i32 1
-  %3 = load %struct.Signal$i32*, %struct.Signal$i32** %2, align 8, !tbaa !38
+  %3 = load %struct.Signal$i32*, %struct.Signal$i32** %2, align 8, !tbaa !39
   %4 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %3)
   %5 = getelementptr inbounds %struct.Guard, %struct.Guard* %c, i32 0, i32 1
   %6 = load %struct.UiNode*, %struct.UiNode** %5, align 8, !tbaa !50
@@ -2184,7 +2189,7 @@ entry:
   %35 = bitcast i8* %34 to %struct.Guard*
   %36 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %37 = getelementptr inbounds %struct.Input, %struct.Input* %36, i32 0, i32 2
-  %38 = load %struct.Focus*, %struct.Focus** %37, align 8, !tbaa !36
+  %38 = load %struct.Focus*, %struct.Focus** %37, align 8, !tbaa !37
   %39 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %40 = load %struct.UiNode*, %struct.UiNode** %c.addr, align 8
   call void @Guard.constructor(%struct.Guard* %35, %struct.Focus* %38, %struct.UiNode* %39, %struct.UiNode* %40)
@@ -2207,7 +2212,7 @@ entry:
   call void @same(i8* bitcast ({ i64, [56 x i8] }* @.str.57 to i8*), i8* %54, i8* bitcast ({ i64, [3 x i8] }* @.str.58 to i8*))
   %55 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %56 = getelementptr inbounds %struct.Input, %struct.Input* %55, i32 0, i32 2
-  %57 = load %struct.Focus*, %struct.Focus** %56, align 8, !tbaa !36
+  %57 = load %struct.Focus*, %struct.Focus** %56, align 8, !tbaa !37
   %58 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %59 = call i1 @nish.Focus.focus(%struct.Focus* %57, %struct.UiNode* %58)
   %60 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -2215,7 +2220,7 @@ entry:
   call void @same(i8* bitcast ({ i64, [30 x i8] }* @.str.59 to i8*), i8* %61, i8* bitcast ({ i64, [2 x i8] }* @.str.20 to i8*))
   %62 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %63 = getelementptr inbounds %struct.Input, %struct.Input* %62, i32 0, i32 2
-  %64 = load %struct.Focus*, %struct.Focus** %63, align 8, !tbaa !36
+  %64 = load %struct.Focus*, %struct.Focus** %63, align 8, !tbaa !37
   %65 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %66 = call i1 @nish.Focus.focus(%struct.Focus* %64, %struct.UiNode* %65)
   %67 = load %struct.Input*, %struct.Input** %input.addr, align 8
@@ -2234,14 +2239,14 @@ entry:
   %76 = bitcast i8* %75 to %struct.Guard*
   %77 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %78 = getelementptr inbounds %struct.Input, %struct.Input* %77, i32 0, i32 2
-  %79 = load %struct.Focus*, %struct.Focus** %78, align 8, !tbaa !36
+  %79 = load %struct.Focus*, %struct.Focus** %78, align 8, !tbaa !37
   %80 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %81 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   call void @Guard.constructor(%struct.Guard* %76, %struct.Focus* %79, %struct.UiNode* %80, %struct.UiNode* %81)
   %82 = call %struct.Effect* @nish.Store$$Guard.effect(%struct.Store$$Guard* %74, %struct.Guard* %76, i32 1)
   %83 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %84 = getelementptr inbounds %struct.Input, %struct.Input* %83, i32 0, i32 2
-  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !36
+  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !37
   %86 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %87 = call i1 @nish.Focus.focus(%struct.Focus* %85, %struct.UiNode* %86)
   %88 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -2350,7 +2355,7 @@ entry:
   call void @World.frame(%struct.World* %38)
   %39 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %40 = getelementptr inbounds %struct.Input, %struct.Input* %39, i32 0, i32 2
-  %41 = load %struct.Focus*, %struct.Focus** %40, align 8, !tbaa !36
+  %41 = load %struct.Focus*, %struct.Focus** %40, align 8, !tbaa !37
   %42 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %43 = call i1 @nish.Focus.focus(%struct.Focus* %41, %struct.UiNode* %42)
   %44 = load %struct.UiNode*, %struct.UiNode** %panel.addr, align 8
@@ -2375,7 +2380,7 @@ entry:
   %59 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %58, double 0x3FF0000000000000)
   %60 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %61 = getelementptr inbounds %struct.Input, %struct.Input* %60, i32 0, i32 2
-  %62 = load %struct.Focus*, %struct.Focus** %61, align 8, !tbaa !36
+  %62 = load %struct.Focus*, %struct.Focus** %61, align 8, !tbaa !37
   %63 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %64 = call i1 @nish.Focus.focus(%struct.Focus* %62, %struct.UiNode* %63)
   %65 = load %struct.UiNode*, %struct.UiNode** %panel.addr, align 8
@@ -2387,7 +2392,7 @@ entry:
   %70 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %69, double 0x3FF0000000000000)
   %71 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %72 = getelementptr inbounds %struct.Input, %struct.Input* %71, i32 0, i32 2
-  %73 = load %struct.Focus*, %struct.Focus** %72, align 8, !tbaa !36
+  %73 = load %struct.Focus*, %struct.Focus** %72, align 8, !tbaa !37
   %74 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %75 = call i1 @nish.Focus.focus(%struct.Focus* %73, %struct.UiNode* %74)
   %76 = load %struct.UiNode*, %struct.UiNode** %panel.addr, align 8
@@ -2401,7 +2406,7 @@ entry:
   %82 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %81, double 0x3FF0000000000000)
   %83 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %84 = getelementptr inbounds %struct.Input, %struct.Input* %83, i32 0, i32 2
-  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !36
+  %85 = load %struct.Focus*, %struct.Focus** %84, align 8, !tbaa !37
   %86 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   %87 = call i1 @nish.Focus.focus(%struct.Focus* %85, %struct.UiNode* %86)
   %88 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -2456,14 +2461,14 @@ entry:
   %129 = getelementptr inbounds %struct.World, %struct.World* %128, i32 0, i32 3
   %130 = load %struct.Input*, %struct.Input** %129, align 8, !tbaa !31
   %131 = getelementptr inbounds %struct.Input, %struct.Input* %130, i32 0, i32 2
-  %132 = load %struct.Focus*, %struct.Focus** %131, align 8, !tbaa !36
+  %132 = load %struct.Focus*, %struct.Focus** %131, align 8, !tbaa !37
   %133 = load %struct.UiNode*, %struct.UiNode** %only.addr, align 8
   %134 = call i1 @nish.Focus.focus(%struct.Focus* %132, %struct.UiNode* %133)
   %135 = load %struct.World*, %struct.World** %lone.addr, align 8
   %136 = getelementptr inbounds %struct.World, %struct.World* %135, i32 0, i32 3
   %137 = load %struct.Input*, %struct.Input** %136, align 8, !tbaa !31
   %138 = getelementptr inbounds %struct.Input, %struct.Input* %137, i32 0, i32 2
-  %139 = load %struct.Focus*, %struct.Focus** %138, align 8, !tbaa !36
+  %139 = load %struct.Focus*, %struct.Focus** %138, align 8, !tbaa !37
   %140 = call i1 @nish.Focus.next(%struct.Focus* %139)
   br i1 %140, label %land.rhs, label %land.end
 
@@ -2482,7 +2487,7 @@ land.end:
   %148 = getelementptr inbounds %struct.World, %struct.World* %147, i32 0, i32 3
   %149 = load %struct.Input*, %struct.Input** %148, align 8, !tbaa !31
   %150 = getelementptr inbounds %struct.Input, %struct.Input* %149, i32 0, i32 2
-  %151 = load %struct.Focus*, %struct.Focus** %150, align 8, !tbaa !36
+  %151 = load %struct.Focus*, %struct.Focus** %150, align 8, !tbaa !37
   %152 = call i1 @nish.Focus.next(%struct.Focus* %151)
   %153 = xor i1 %152, true
   br i1 %153, label %land.rhs.1, label %land.end.1
@@ -2492,7 +2497,7 @@ land.rhs.1:
   %155 = getelementptr inbounds %struct.World, %struct.World* %154, i32 0, i32 3
   %156 = load %struct.Input*, %struct.Input** %155, align 8, !tbaa !31
   %157 = getelementptr inbounds %struct.Input, %struct.Input* %156, i32 0, i32 2
-  %158 = load %struct.Focus*, %struct.Focus** %157, align 8, !tbaa !36
+  %158 = load %struct.Focus*, %struct.Focus** %157, align 8, !tbaa !37
   %159 = call i1 @nish.Focus.previous(%struct.Focus* %158)
   %160 = xor i1 %159, true
   br label %land.end.1
@@ -2939,7 +2944,7 @@ land.end:
   %102 = bitcast i8* %101 to %struct.Guard*
   %103 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %104 = getelementptr inbounds %struct.Input, %struct.Input* %103, i32 0, i32 2
-  %105 = load %struct.Focus*, %struct.Focus** %104, align 8, !tbaa !36
+  %105 = load %struct.Focus*, %struct.Focus** %104, align 8, !tbaa !37
   %106 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %107 = load %struct.UiNode*, %struct.UiNode** %b.addr, align 8
   call void @Guard.constructor(%struct.Guard* %102, %struct.Focus* %105, %struct.UiNode* %106, %struct.UiNode* %107)
@@ -2998,7 +3003,7 @@ entry:
   call void @same(i8* bitcast ({ i64, [28 x i8] }* @.str.91 to i8*), i8* %25, i8* bitcast ({ i64, [11 x i8] }* @.str.92 to i8*))
   %26 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %27 = getelementptr inbounds %struct.Input, %struct.Input* %26, i32 0, i32 2
-  %28 = load %struct.Focus*, %struct.Focus** %27, align 8, !tbaa !36
+  %28 = load %struct.Focus*, %struct.Focus** %27, align 8, !tbaa !37
   %29 = call i1 @nish.Focus.place(%struct.Focus* %28)
   %30 = xor i1 %29, true
   call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.93 to i8*), i1 %30)
@@ -3081,7 +3086,7 @@ lor.end:
   call void @same(i8* bitcast ({ i64, [16 x i8] }* @.str.104 to i8*), i8* %85, i8* bitcast ({ i64, [12 x i8] }* @.str.101 to i8*))
   %86 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %87 = getelementptr inbounds %struct.Input, %struct.Input* %86, i32 0, i32 2
-  %88 = load %struct.Focus*, %struct.Focus** %87, align 8, !tbaa !36
+  %88 = load %struct.Focus*, %struct.Focus** %87, align 8, !tbaa !37
   call void @nish.Focus.blur(%struct.Focus* %88)
   %89 = load %struct.World*, %struct.World** %w.addr, align 8
   call void @World.frame(%struct.World* %89)
@@ -3170,19 +3175,19 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !30 = !{!24, !13, i64 16}
 !31 = !{!24, !13, i64 24}
 !32 = !{!24, !13, i64 56}
-!33 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !21, i64 64, !21, i64 68, !20, i64 72, !13, i64 80, !13, i64 88, !13, i64 96, !13, i64 104, !13, i64 112, !13, i64 120}
+!33 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !21, i64 64, !21, i64 68, !20, i64 72, !13, i64 80, !13, i64 88, !13, i64 96, !13, i64 104, !13, i64 112, !13, i64 120, !13, i64 128}
 !34 = !{!33, !13, i64 80}
-!35 = !{!"Input", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32}
-!36 = !{!35, !13, i64 16}
-!37 = !{!"Focus", !13, i64 0, !13, i64 8, !13, i64 16, !21, i64 24, !21, i64 28, !21, i64 32, !21, i64 36, !13, i64 40, !13, i64 48}
-!38 = !{!37, !13, i64 8}
-!39 = !{!"i1", !6, i64 0}
-!40 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !13, i64 64, !20, i64 72, !21, i64 80, !21, i64 84, !13, i64 88, !21, i64 96, !21, i64 100, !21, i64 104, !21, i64 108, !21, i64 112, !21, i64 116, !21, i64 120, !21, i64 124, !21, i64 128, !21, i64 132, !21, i64 136, !39, i64 140, !39, i64 141, !13, i64 144, !21, i64 152, !39, i64 156, !39, i64 157}
+!35 = !{!"i1", !6, i64 0}
+!36 = !{!"Input", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !20, i64 40, !20, i64 48, !35, i64 56}
+!37 = !{!36, !13, i64 16}
+!38 = !{!"Focus", !13, i64 0, !13, i64 8, !13, i64 16, !21, i64 24, !21, i64 28, !21, i64 32, !21, i64 36, !13, i64 40, !13, i64 48}
+!39 = !{!38, !13, i64 8}
+!40 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !13, i64 64, !20, i64 72, !21, i64 80, !21, i64 84, !13, i64 88, !21, i64 96, !21, i64 100, !21, i64 104, !21, i64 108, !21, i64 112, !21, i64 116, !21, i64 120, !21, i64 124, !21, i64 128, !21, i64 132, !21, i64 136, !35, i64 140, !35, i64 141, !13, i64 144, !21, i64 152, !35, i64 156, !35, i64 157}
 !41 = !{!40, !21, i64 128}
 !42 = !{}
 !43 = !{i64 24}
 !44 = !{i64 8}
-!45 = !{!37, !13, i64 16}
+!45 = !{!38, !13, i64 16}
 !46 = !{!40, !20, i64 72}
 !47 = !{!33, !13, i64 8}
 !48 = !{!"Guard", !13, i64 0, !13, i64 8, !13, i64 16}

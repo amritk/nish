@@ -23,4 +23,10 @@ PASS  and only what moved is drawn again
 PASS  a painter is told of the node and of the ring
 PASS  a click handler alone makes an app read its input
 PASS  and so does any other handler
-ui_input_app: 25 passed, 0 failed, 0 skipped
+PASS  the first pixel of a node on a stretched picture is its own
+PASS  and a handler reads the pixels of the layout
+PASS  the pixel before it is not
+PASS  the last pixel of the window is the last of the picture
+PASS  the wheel turns as far as the picture moves
+PASS  a painter draws on the window, where nothing is stretched
+ui_input_app: 31 passed, 0 failed, 0 skipped
