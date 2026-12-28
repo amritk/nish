@@ -22,7 +22,9 @@
  * **Reading makes nothing.** `saveOpen` reads the file. The first write makes
  * the folders that are missing, for this user only, and uses those already
  * there as they are. A save that is there and cannot be read turns saving off
- * for the run, so that no write replaces it.
+ * for the run, so that no write replaces it. Windows gives a network share or
+ * a drive that cannot be reached the same error as a missing file, so a save
+ * there reads as none, and a later write replaces it if the share is back.
  *
  * **A write is whole or absent.** The text goes to a temporary file beside the
  * save, which then takes the save's name, so a crash leaves the old save or
@@ -280,7 +282,7 @@ export const saveOpen = (name: string): boolean => {
  * once, at the start.
  *
  * @returns the text; `""` when there is none, when the file holds more than
- *   `SAVE_MAX_BYTES`, or when no save is open
+ *   `SAVE_MAX_BYTES` or cannot be read, or when no save is open
  */
 export const saveRead = (): string => {
   const text: string | null = textRead(SAVE_TEXT, readWord(SAVE_CTRL, SAVE_WORD_LENGTH))
@@ -294,7 +296,8 @@ export const saveRead = (): string => {
  *
  * @param text - what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
  * @returns true when the text was taken; false, with the old text still there,
- *   when it is too long, no save is open or there is nowhere to keep one
+ *   when it is too long, no save is open, there is nowhere to keep one or the
+ *   save there could not be read
  */
 export const saveWrite = (text: string): boolean => {
   if (saveState() < SAVE_READY) {

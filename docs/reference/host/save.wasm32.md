@@ -172,7 +172,7 @@ const saveRead: () => string
 <scalar-field name="returns" type="string">
 
 the text; `""` when there is none, when the browser holds more than
-  `SAVE_MAX_BYTES`, or when no save is open
+  `SAVE_MAX_BYTES` or refuses to be read, or when no save is open
 
 </scalar-field>
 
@@ -210,7 +210,8 @@ what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
 <scalar-field name="returns" type="boolean">
 
 true when the text was taken; false, with the old text still there,
-  when it is too long, no save is open or there is nowhere to keep one
+  when it is too long, no save is open, there is nowhere to keep one or the
+  save there could not be read
 
 </scalar-field>
 
@@ -250,7 +251,7 @@ to look at them.
 
 `SAVE_OFF: i32`
 
-State: there is nowhere to keep a save, so `saveWrite` answers false.
+State: there is nowhere to keep a save, or the one there cannot be read, so `saveWrite` answers false.
 
 </scalar-card>
 

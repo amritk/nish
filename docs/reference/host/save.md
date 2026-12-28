@@ -78,7 +78,9 @@ answer `false` and `""`, and `saveState()` says why.
 `saveOpen` reads the file. The first write makes
 the folders that are missing, for this user only, and uses those already
 there as they are. A save that is there and cannot be read turns saving off
-for the run, so that no write replaces it.
+for the run, so that no write replaces it. Windows gives a network share or
+a drive that cannot be reached the same error as a missing file, so a save
+there reads as none, and a later write replaces it if the share is back.
 
 </scalar-detail>
 
@@ -146,7 +148,7 @@ const saveRead: () => string
 <scalar-field name="returns" type="string">
 
 the text; `""` when there is none, when the file holds more than
-  `SAVE_MAX_BYTES`, or when no save is open
+  `SAVE_MAX_BYTES` or cannot be read, or when no save is open
 
 </scalar-field>
 
@@ -183,7 +185,8 @@ what to keep, at most `SAVE_MAX_BYTES` bytes of UTF-8
 <scalar-field name="returns" type="boolean">
 
 true when the text was taken; false, with the old text still there,
-  when it is too long, no save is open or there is nowhere to keep one
+  when it is too long, no save is open, there is nowhere to keep one or the
+  save there could not be read
 
 </scalar-field>
 
