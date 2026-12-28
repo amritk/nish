@@ -1237,7 +1237,7 @@ const browserChecks = async (record, browser, url, head) => {
     record(
       N.scroll,
       // The finger went 200; the gesture is known after its first 10 or so.
-      dragged > 170 && dragged <= 200 && got.scrolled > held.scrolled + 1 && got.head === had.head && !got.focused,
+      dragged > 170 && dragged <= 200 && got.scrolled > held.scrolled + 5 && got.head === had.head && !got.focused,
       JSON.stringify({ had, held, got })
     )
 
