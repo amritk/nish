@@ -64,7 +64,9 @@ export const fetchPin = (name, into) => {
   const archive = `${into}.tar.gz`
   // A redirect must stay on https too.
   const https = ["--proto", "=https", "--proto-redir", "=https", "--tlsv1.2"]
-  run("curl", [...https, "-fsSL", "--retry", "3", "-o", archive, url])
+  // A server that stops answering ends the build, and does not hang it.
+  const patience = ["--connect-timeout", "30", "--max-time", "300"]
+  run("curl", [...https, ...patience, "-fsSL", "--retry", "3", "-o", archive, url])
   try {
     unpack(archive, sha256, into)
   } finally {

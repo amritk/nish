@@ -29,9 +29,14 @@ These install `clang-18`, `clang++-18` and `wasm-ld-18`, and the build runs them
 by their plain names. [Installing Nish](../../docs/INSTALL.md#ubuntu--debian) has
 the few lines that add those to your `PATH`.
 
-Elsewhere, set `WASI_SYSROOT` to the sysroot that comes with
-[wasi-sdk](https://github.com/WebAssembly/wasi-sdk). The first build compiles
-all of Jolt, which takes a minute or so on every core. Later builds reuse it.
+Elsewhere, use the sysroot and the builtins of
+[wasi-sdk](https://github.com/WebAssembly/wasi-sdk) 24.
+[Installing Nish](../../docs/INSTALL.md#wasi-optional-for---profile-wasi) has the
+commands for both. It has to be 24: clang 18 cannot compile the C++ library of a
+later release.
+
+The first build compiles all of Jolt, which takes a minute or so on every core.
+Later builds reuse it.
 
 `run.mjs` prints where every body ended, to the last digit. Two runs print the
 same.
@@ -133,20 +138,27 @@ part out.
 
 | | |
 | --- | --- |
-| `page.wasm` | 1,108,844 bytes, 397,105 gzipped |
-| one step, ball and boxes moving | 10.6 us |
+| `page.wasm` | 1,109,084 bytes, 397,195 gzipped |
+| one step, averaged over the first 300 | about 11 us |
 
 Measured on 2026-12-28 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 2.10GHz`, clang 18.1.3, at the commit that added this page. There was no
-`wasm-opt` to shrink the module further. The step is the median of 11 rounds,
-each 20 plays of the first 300 steps, which is while the ball still rolls. The
-two sides that take turns in each round are the same page, so the gap between
-them is what the machine cannot tell apart:
+`wasm-opt` to shrink the module further. The boxes are at rest after about 40
+steps, and the ball rolls until step 320, so most of the 300 are a ball rolling
+over boxes that stand still. A step with everything at rest costs far less.
+
+Each run below is 11 rounds, and a round plays the 300 steps 20 times. The two
+sides that take turns in a round are the same page, so the gap between their
+medians is what the machine cannot tell apart. The machine was shared and noisy,
+which is why the figure above is a round one:
 
 | Run | A | Spread | B | Spread | A against B |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 10.79 us | 10.1% | 10.68 us | 6.2% | 1.0% |
-| 2 | 10.58 us | 11.6% | 10.63 us | 5.8% | 0.5% |
+| 1 | 11.11 us | 22.3% | 11.00 us | 26.1% | 1.0% |
+| 2 | 11.17 us | 27.8% | 11.18 us | 25.2% | 0.1% |
+| 3 | 11.32 us | 55.5% | 11.99 us | 45.0% | 5.9% |
+| 4 | 11.20 us | 22.1% | 11.33 us | 26.8% | 1.2% |
+| 5 | 10.67 us | 28.4% | 10.71 us | 25.8% | 0.4% |
 
 `node examples/jolt-page/run.mjs --time 11` measures it on yours. This Jolt is
 built without SIMD, for one thread.
@@ -156,4 +168,5 @@ built without SIMD, for one thread.
 [`fetch.mjs`](fetch.mjs) pins both to a commit and to the sha256 of its archive:
 Jolt 5.7.0, and the joltc commit that moved to it. To move one, change its commit
 and its digest together, then build. Neither is copied into this repository. Both
-are under the MIT licence, so a page you publish with them carries their notices.
+are under the MIT licence, so a page you publish with them has to carry their
+notices. The build does not add them for you.

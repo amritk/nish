@@ -13,7 +13,10 @@ import {
   joltWorld,
 } from "./jolt"
 
-/** The ball and its sixteen boxes. */
+/**
+ * The ball and its sixteen boxes. The two arrays below repeat the count as plain
+ * numbers, from which the compiler can prove that no index is past their ends.
+ */
 const BODIES: i32 = 17
 
 /** Where each body's centre is: x, y and z, the ball's first. */
@@ -41,7 +44,7 @@ export const start = (): boolean => {
     return false
   }
   // Four rows of four boxes fall on the floor, and the ball on them, near where
-  // four corners meet, which is where it settles.
+  // four corners meet. It rolls along the gap and settles where the next four do.
   let whole = joltFloor(40) !== JOLT_NO_BODY
   ids[0] = joltBall(0.5, 0.2, 10, 0.1)
   whole = whole && ids[0] !== JOLT_NO_BODY

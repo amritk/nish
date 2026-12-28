@@ -8,11 +8,12 @@
 // It needs clang 18, wasm-ld, llvm-ar, curl and tar, and a WASI sysroot that has
 // wasi-libc and the C++ library in it. On Debian and Ubuntu that is
 // `apt install clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32
-// libc++-18-dev-wasm32 libc++abi-18-dev-wasm32` with WASI_SYSROOT=/usr, and
-// anywhere else wasi-sdk's own sysroot. Debian adds -18 to the names of the
-// programs, and docs/INSTALL.md says how to give them their plain ones. The first
-// build compiles all of Jolt, which takes a minute or so on every core. Later ones
-// reuse the library.
+// libc++-18-dev-wasm32 libc++abi-18-dev-wasm32` with WASI_SYSROOT=/usr. Debian adds
+// -18 to the names of the programs, and docs/INSTALL.md says how to give them their
+// plain ones. Anywhere else it is the sysroot and the builtins of wasi-sdk 24, two
+// downloads that docs/INSTALL.md has the commands for: clang 18 cannot compile the
+// C++ library of a later release. The first build compiles all of Jolt, which takes
+// a minute or so on every core. Later ones reuse the library.
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
@@ -52,14 +53,16 @@ if (!existsSync(nish)) {
 }
 
 /** The sysroot scripts/build.sh links the page against, which looks in the same places. */
-const sysroot =
+const found =
   process.env.WASI_SYSROOT ||
   ["/usr/lib/wasi-sysroot", "/opt/wasi-sdk/share/wasi-sysroot", "/usr/share/wasi-sysroot"].find((dir) =>
     existsSync(dir)
   )
-if (sysroot === undefined) {
+if (found === undefined) {
   fail("no WASI sysroot was found: install wasi-libc and set WASI_SYSROOT")
 }
+// In full, because the programs below do not all run in the directory it was named from.
+const sysroot = path.resolve(found)
 const cxxHeaders = path.join(sysroot, "include/wasm32-wasi/c++/v1")
 const cxxLibraries = ["libc++.a", "libc++abi.a"].map((name) => path.join(sysroot, "lib/wasm32-wasi", name))
 /** Not copied, but it changes whenever the C headers beside it do. */
@@ -67,7 +70,7 @@ const cLibrary = path.join(sysroot, "lib/wasm32-wasi/libc.a")
 for (const needed of [cxxHeaders, ...cxxLibraries, cLibrary]) {
   if (!existsSync(needed)) {
     fail(
-      `${needed} is missing: install wasi-libc, libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or use wasi-sdk's sysroot`
+      `${needed} is missing: install wasi-libc, libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or set WASI_SYSROOT to the sysroot of wasi-sdk 24`
     )
   }
 }
@@ -90,6 +93,7 @@ const joltc = path.join(out, "joltc")
 const oneThread = path.join(out, "one-thread")
 const objects = path.join(out, "obj")
 const lib = path.join(out, "lib")
+const joltLibrary = path.join(lib, "libjolt.a")
 
 const FLAGS = [
   "--target=wasm32-wasi",
@@ -126,10 +130,12 @@ const FLAGS = [
 const recipe = () => {
   const hash = createHash("sha256")
   hash.update(JSON.stringify([FLAGS, PINS, run("clang++", ["--version"])]))
-  for (const dir of [path.join(here, "one-thread"), path.join(root, "runtime/page-libc")]) {
-    for (const name of readdirSync(dir).sort()) {
-      hash.update(name).update(readFileSync(path.join(dir, name)))
-    }
+  const headers = [
+    ...globSync("one-thread/*", { cwd: here }).map((name) => path.join(here, name)),
+    ...globSync("runtime/page-libc/*.h", { cwd: root }).map((name) => path.join(root, name)),
+  ].sort()
+  for (const file of headers) {
+    hash.update(path.basename(file)).update(readFileSync(file))
   }
   // The C++ library is copied beside Jolt, and this file says how it is all compiled.
   for (const file of [...cxxLibraries, cLibrary, fileURLToPath(import.meta.url)]) {
@@ -153,12 +159,15 @@ const compileAll = async (sources) => {
     path.join(objects, `${path.relative(out, source).replaceAll(path.sep, "_")}.o`)
   )
   let next = 0
+  const stop = new AbortController()
   const worker = async () => {
     while (next < sources.length) {
       const at = next++
       try {
-        await compile("clang++", [...FLAGS, "-c", sources[at], "-o", made[at]])
+        await compile("clang++", [...FLAGS, "-c", sources[at], "-o", made[at]], { signal: stop.signal })
       } catch (error) {
+        // The clangs on the other cores would go on after this process is gone.
+        stop.abort()
         fail(`clang++ failed on ${path.relative(here, sources[at])}\n${error.stderr || error.message}`)
       }
     }
@@ -181,7 +190,8 @@ const buildLibrary = async () => {
   }
   const stamp = path.join(lib, "recipe")
   const wanted = recipe()
-  if (existsSync(stamp) && readFileSync(stamp, "utf8") === wanted) {
+  const archives = [joltLibrary, ...cxxLibraries.map((archive) => path.join(lib, path.basename(archive)))]
+  if ([stamp, ...archives].every((file) => existsSync(file)) && readFileSync(stamp, "utf8") === wanted) {
     return
   }
   for (const dir of [objects, lib, oneThread]) {
@@ -196,7 +206,7 @@ const buildLibrary = async () => {
   process.stdout.write(`compiling the ${sources.length} files of Jolt and joltc\n`)
   const made = await compileAll(sources)
   const ar = run("clang", ["-print-prog-name=llvm-ar"]).trim()
-  run(ar, ["rcs", path.join(lib, "libjolt.a"), ...made])
+  run(ar, ["rcs", joltLibrary, ...made])
   // A package names real files of its own, and a sysroot's are often links out
   // of it. Copying follows them.
   for (const archive of cxxLibraries) {

@@ -47,16 +47,23 @@ const settled = (places) => {
 const EDGES = [
   ["beforeAWorld", "a step before there is a world answers false"],
   ["refusesACount", "a world for 0 or for too many is refused, and the one before it goes on"],
+  ["refusesASize", "a body of no size, too large or of size NaN is refused"],
+  ["refusesAPlace", "a body too far out, or at NaN, is refused"],
+  ["refusesAStep", "a step of no time, of more than a second or of NaN moves nothing"],
   ["saysWhenFull", "a body that does not go into a full world answers JOLT_NO_BODY"],
   ["saysWhenTooManyTouch", "a step with more contacts than the world was made for answers false"],
   ["runsTheLargest", "the largest world runs with four thousand boxes on its floor, twice"],
 ]
 
+/** The longest any one program here may take, in milliseconds, but for the build of Jolt. */
+const PATIENCE = 120000
+
 /** Builds edges.ts against the library the example built, and gives back its exports, or why not. */
 const edgesPage = async (root, nish, out, env) => {
   const ir = path.join(out, "edges.ir")
   const wasm = path.join(out, "edges.wasm")
-  const run = (command, ...args) => spawnSync(command, args, { cwd: root, encoding: "utf8", env })
+  const run = (command, ...args) =>
+    spawnSync(command, args, { cwd: root, encoding: "utf8", env, timeout: PATIENCE })
   const dts = path.join(out, "edges.d.ts")
   const compiled = run(
     nish,
@@ -107,7 +114,7 @@ export const runPageJoltChecks = async ({ root, nish, out, env, check, shown }) 
   fs.mkdirSync(packed, { recursive: true })
   fs.writeFileSync(path.join(packed, "inside.txt"), "inside\n")
   const archive = path.join(out, "outer.tar.gz")
-  spawnSync("tar", ["-czf", archive, "-C", path.dirname(packed), "outer"])
+  spawnSync("tar", ["-czf", archive, "-C", path.dirname(packed), "outer"], { timeout: PATIENCE })
   const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex")
   const into = path.join(out, "unpacked")
   const refusal = (sha256) => {
@@ -142,7 +149,7 @@ export const runPageJoltChecks = async ({ root, nish, out, env, check, shown }) 
   const bound = spawnSync(
     nish,
     ["c-import", "jolt.h", "--overrides", "jolt.overrides.json", "--target", "wasm32-wasi", "-o", fresh],
-    { cwd: example, encoding: "utf8", env }
+    { cwd: example, encoding: "utf8", env, timeout: PATIENCE }
   )
   check(
     "page-jolt: the committed bindings are what `nish c-import` writes from jolt.h",

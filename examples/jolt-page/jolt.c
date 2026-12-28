@@ -61,6 +61,26 @@ bool joltWorld(uint32_t bodies, uint32_t pairs, uint32_t contacts) {
   return true;
 }
 
+// The ranges jolt.h states. Jolt is made for bodies of about these sizes, and a box
+// with an edge under 0.1 has no room for the rounding of its corners.
+static const float smallest = 0.1f;
+static const float largest = 2000;
+static const float farthest = 5000;
+
+/** Whether a body can be this far across. NaN is in no range, so it is refused here and below. */
+static bool sized(float across) {
+  return across >= smallest && across <= largest;
+}
+
+static bool near(float along) {
+  return along >= -farthest && along <= farthest;
+}
+
+/** Whether a body can start here. Jolt takes any number, and answers NaN for where the body is later. */
+static bool placed(float x, float y, float z) {
+  return near(x) && near(y) && near(z);
+}
+
 /** Puts a body in the world and lets go of its shape, which the body holds from then on. */
 static uint32_t add(JPH_Shape *shape, JPH_MotionType motion, float x, float y, float z) {
   const bool falls = motion == JPH_MotionType_Dynamic;
@@ -76,15 +96,24 @@ static uint32_t add(JPH_Shape *shape, JPH_MotionType motion, float x, float y, f
 }
 
 uint32_t joltBall(float radius, float x, float y, float z) {
+  if (!sized(radius * 2) || !placed(x, y, z)) {
+    return JOLT_NO_BODY;
+  }
   return add((JPH_Shape *)JPH_SphereShape_Create(radius), JPH_MotionType_Dynamic, x, y, z);
 }
 
 uint32_t joltBox(float size, float x, float y, float z) {
+  if (!sized(size) || !placed(x, y, z)) {
+    return JOLT_NO_BODY;
+  }
   const JPH_Vec3 half = {size / 2, size / 2, size / 2};
   return add((JPH_Shape *)JPH_BoxShape_Create(&half, JPH_DEFAULT_CONVEX_RADIUS), JPH_MotionType_Dynamic, x, y, z);
 }
 
 uint32_t joltFloor(float size) {
+  if (!sized(size)) {
+    return JOLT_NO_BODY;
+  }
   const JPH_Vec3 half = {size / 2, 1, size / 2};
   return add((JPH_Shape *)JPH_BoxShape_Create(&half, JPH_DEFAULT_CONVEX_RADIUS), JPH_MotionType_Static, 0, -1, 0);
 }
@@ -94,7 +123,7 @@ void joltOptimize(void) {
 }
 
 bool joltStep(float seconds) {
-  return world &&
+  return world && seconds > 0 && seconds <= 1 &&
          JPH_PhysicsSystem_Update(world, seconds, 1, engine.room, engine.jobs) == JPH_PhysicsUpdateError_None;
 }
 

@@ -5,18 +5,22 @@
 
 /** The most of anything joltWorld takes. */
 export const JOLT_MOST: u32 = 4096
-/** The id a body has when the world was full and it was not put in. */
+/** The id a body has when it was not put in: the world was full, or a number was out of range. */
 export const JOLT_NO_BODY: u32 = 4294967295
 
 /**
  * Makes an empty world, in place of any made before: at most `bodies` bodies, and
  * room for about `pairs` pairs near enough to touch and `contacts` that do. False
  * when one of them is 0 or more than JOLT_MOST, and any world made before is then
- * left as it was. Until there is a world, only joltStep and joltAwake may be
+ * left as it was. Until there is a world, only this, joltStep and joltAwake may be
  * called: every other function here ends the page.
  */
 export declare function joltWorld(bodies: u32, pairs: u32, contacts: u32): boolean
-/** Puts a ball that falls into the world with its centre at x, y, z. Answers its id, or JOLT_NO_BODY. */
+/**
+ * Puts a ball that falls into the world with its centre at x, y, z. Answers its id,
+ * or JOLT_NO_BODY when the world is full, when the ball is not from 0.1 to 2000
+ * across, or when x, y or z is not from -5000 to 5000.
+ */
 export declare function joltBall(radius: f32, x: f32, y: f32, z: f32): u32
 /** Puts a box that falls into the world, `size` along each edge, as joltBall does. */
 export declare function joltBox(size: f32, x: f32, y: f32, z: f32): u32
@@ -25,10 +29,11 @@ export declare function joltFloor(size: f32): u32
 /** Sorts what is in the world for faster searches. Worth calling once, after many bodies go in. */
 export declare function joltOptimize(): void
 /**
- * Moves the world on by `seconds`. False when there is no world, or when Jolt ran
- * out of room for what touches, which leaves some bodies unheld. That is no exact
- * count: Jolt shares the room and sets it aside in blocks, so it can end a little
- * before the numbers the world was made for, or well after them.
+ * Moves the world on by `seconds`. False, with nothing moved, when there is no
+ * world or `seconds` is not above 0 and at most 1. False too when Jolt ran out of
+ * room for what touches, which leaves some bodies unheld. That is no exact count:
+ * Jolt shares the room and sets it aside in blocks, so it can end a little before
+ * the numbers the world was made for, or well after them.
  */
 export declare function joltStep(seconds: f32): boolean
 /** Whether a body still moves. Jolt puts a body to sleep once it has come to rest. */
