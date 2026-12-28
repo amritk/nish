@@ -5,7 +5,7 @@ const identity = <T>(x: T): T => x
 class Point {
   x: i32 = 1
 }
-export const test = (): number => {
+export const test = (): i32 => {
   const p = new Point()
   const q = identity<Point>(p)
   const s = identity<string>("s")

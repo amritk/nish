@@ -10,7 +10,7 @@ const sumAt = (xs: i32[], idx: u16[]): i32 => {
   return total
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const idx: u16[] = [1, 65535, 0]
   console.log(`${sumAt([10, 20, 30], idx)}`)
   return 0
