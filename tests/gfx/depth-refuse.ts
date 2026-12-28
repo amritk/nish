@@ -4,9 +4,9 @@
 // program does. Every line is one rule: what the calls the rule allows
 // answered, then what each call it refuses did. A recorded call's answer is
 // two digits, whether it answered true and whether the frame was still ready
-// after it. The program prints and compares nothing.
+// after it. The program prints and compares nothing. It does not link as it
+// stands: checks/depth.js links a copy over tests/gfx/meshes-stub.ts.
 import {
-  GFX_MESH_TABLE,
   GFX_VERTEX_F32X2,
   GfxShaderDesc,
   gfxDrawMesh,
@@ -222,9 +222,6 @@ const passes = (): void => {
     gfxPassShaderBuilt(id, true, [])
   }
   const mesh = gfxMesh([0.0, 0.0, 1.0, 0.0, 0.0, 1.0], [0, 1, 2])
-  if (GFX_MESH_TABLE.length > 5) {
-    GFX_MESH_TABLE[5] = 1
-  }
 
   console.log(`clear depth ${cleared(deep32, GFX_LOAD_CLEAR, 0.0)} ${cleared(deep32, GFX_LOAD_CLEAR, 1.0)} ${cleared(deep32, GFX_LOAD_CLEAR, -0.5)} ${cleared(deep32, GFX_LOAD_CLEAR, 1.5)} ${cleared(deep32, GFX_LOAD_CLEAR, nan)}`)
   console.log(`clear of a kept target ${cleared(deep32, GFX_LOAD_CLEAR, 0.0)} ${cleared(deep32, GFX_LOAD_KEEP, 0.0)}`)

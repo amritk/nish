@@ -79,8 +79,7 @@ if (wanted.passes) {
   }
 }
 if (wanted.mesh) {
-  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_POOL", "GFX_MESH_INDICES", "GFX_MESH_TABLE"]
-  names.push("GFX_MESH_ATTRIBUTES")
+  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_TABLE", "GFX_MESH_ATTRIBUTES"]
   names.forEach((name, i) => {
     module.layout[name] = { at: 16384 + i * 512, length: 64 }
     module.storage[name] = new Float32Array(64)
@@ -91,9 +90,10 @@ if (wanted.image) {
 }
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
 const answer = {}
-/** What the page gave the module to import, and the texture `setup` made through it. */
+/** What the page gave the module to import, and the texture or the buffers `setup` made through it. */
 let imports = null
 let texture = null
+const buffers = []
 const game = {
   start: () => {},
   step: () => {
@@ -123,6 +123,22 @@ const game = {
           // One RGBA8 pixel.
           answer.imageMade = imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
           device.createTexture = make
+        },
+      }
+    : {}),
+  // A mesh scenario does the same with a mesh of 3 floats and 3 indices.
+  ...(wanted.mesh
+    ? {
+        setup: () => {
+          answer.atSetup = [...files]
+          const make = device.createBuffer
+          device.createBuffer = (desc) => {
+            const buffer = make(desc)
+            buffers.push(buffer)
+            return buffer
+          }
+          answer.meshMade = imports["nish/page/gfx"].nishPageGfxMeshNew(3, 3, 0)
+          device.createBuffer = make
         },
       }
     : {}),
@@ -180,6 +196,12 @@ if (running !== null) {
     answer.imageHeld = texture?.destroyed === false
     running.stop()
     answer.imageDestroyed = texture?.destroyed === true
+  }
+  if (wanted.mesh) {
+    const gone = () => buffers.map((buffer) => buffer.destroyed === true).join()
+    answer.meshHeld = gone()
+    running.stop()
+    answer.meshDestroyed = gone()
   }
 }
 answer.files = files

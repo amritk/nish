@@ -1,6 +1,6 @@
 // nish/gfx/mesh's page half: its three host calls, the vertex, index and
-// instance buffers its meshes are drawn from, the vertex layout and culling of a GfxShaderDesc,
-// and the checks a mesh draw is held to. page-gfx.mjs imports this file for a
+// instance buffers its meshes are drawn from, the vertex layout and culling of a
+// GfxShaderDesc, and the checks a mesh draw is held to. page-gfx.mjs imports this file for a
 // game that imports nish/gfx/mesh, so a page that draws no mesh never
 // requests it. Plain ECMAScript importing nothing.
 

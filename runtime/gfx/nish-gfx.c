@@ -2999,9 +2999,9 @@ int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
   return ++mesh_count;
 }
 
-/* The mesh `mesh` names while its lend lasts, or NULL. */
+/* The mesh `mesh` names, or NULL. With no device lent there are none. */
 static NishGfxMesh *mesh_named(int32_t mesh) {
-  return mesh_device != NULL && mesh >= 0 && mesh < mesh_count ? &meshes[mesh] : NULL;
+  return mesh >= 0 && mesh < mesh_count ? &meshes[mesh] : NULL;
 }
 
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n) {

@@ -124,9 +124,14 @@ const CHECKS = [
     want: { started: [], files: [], errors: [], destroyed: false },
   },
   {
-    what: "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other",
+    what: "a game that links nish/gfx/mesh has the mesh file before `setup` declares its first mesh, and no other",
     scenario: "mesh",
-    want: { started: [MESH], files: [MESH], errors: [] },
+    want: { atSetup: [MESH], started: [MESH], files: [MESH], errors: [] },
+  },
+  {
+    what: "the buffers of a mesh a game's `setup` declared are destroyed when the game stops, and not before",
+    scenario: "mesh",
+    want: { meshMade: 1, meshHeld: "false,false,false", meshDestroyed: "true,true,true", errors: [] },
   },
   {
     what: "a mesh file that did not load is named, and the device goes",
@@ -209,6 +214,13 @@ const MUTANTS = [
     to: "",
     scenario: "passes",
     moves: "files",
+  },
+  {
+    guard: "leaves a game's meshes behind when it stops",
+    was: "      made.push(meshes);\n",
+    to: "",
+    scenario: "mesh",
+    moves: "meshDestroyed",
   },
   {
     guard: "leaves a game's images behind when it stops",
