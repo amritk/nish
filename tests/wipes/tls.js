@@ -200,8 +200,8 @@ export const wipeChecks = [
   // four traffic secret fields, both directions' `clear`s, the three plaintext
   // buffers, 1 each, and `TlsClient.wipe`), `fail` 89 (the alert's seal under
   // either version, 14 each, and `wipe`), `abort` 61 (`wipe`), `handleAlert`
-  // 76 (`wipeRead` and `wipe`), `sealClose` 221 (the `close_notify`'s
-  // `sendAlert`, 206, and `wipeWrite`), `close` 264 (`sealClose`, and on a
+  // 76 (`wipeRead` and `wipe`), `sealClose` 43 (the `close_notify`'s
+  // seal under either version, 28, and `wipeWrite`), `close` 86 (`sealClose`, and on a
   // close before the client's Finished is sealed `wipeRead` and
   // `TlsClient.wipe`), `tlsClientInstallHeld` 21
   // (the plain copy it installs from, 1, the keys it installs, and the
@@ -209,7 +209,7 @@ export const wipeChecks = [
   // `updateReadKeys` 58 (the plain copy `tlsClientAdvanceHeld` moves on, once
   // for each hash length, the keys it installs, and the `clear`s
   // `advanceHeld` and `installHeld` run when a step or a derivation fails;
-  // 30 before those arms wiped the partly written key) and `advance` 1908
+  // 30 before those arms wiped the partly written key) and `advance` 1196
   // (every install, the client's pool arms and the `fail`s it can reach).
   // Deleting `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
   // every root above it; any of the three buffers' `secureZero`s 1 from
@@ -218,20 +218,19 @@ export const wipeChecks = [
   //
   // Without the TLS 1.2 client they were 27 and 27, then 9, 9, 48, 62, 48, 57,
   // 23, 59 and 793. No wipe was moved or dropped: each count is the same
-  // wipes, plus the master secret's 1 and each TLS 1.2 direction's 6. Three
-  // rose far more than that, because this counter walks call sites and a seal
-  // has two. `seal` and the `fail` of a record that cannot be sealed call each
-  // other, and the counter gives a call back into a function it is still
-  // counting 0. `fail` is counted first, so its own seals count 14. With one
-  // version `opt` left the cycle inside `fail`, and `sendAlert` was a seal,
-  // 14. With two, `sendAlert` holds the TLS 1.2 seal inline with the two
-  // `fail`s it can reach, so it is 14 + 14 + 2 × 89 = 206. `sealClose` and
-  // `close` carry that 206 once. `advance` carries it through `pump` (559,
-  // now 1620): `sendAlert` once and `wipeWrite`'s 15; the queued records'
-  // `sealQueue` twice, 384 each where it was 76; a third `fail` and a third
-  // TLS 1.3 seal; the TLS 1.2 `installKeys`, 49; and `sendKeyUpdate`, 175
-  // where it was 134. The remaining 54 is `advance`'s own two `fail`s, 27
-  // more each.
+  // wipes, plus the master secret's 1, each TLS 1.2 direction's 6 and, wherever
+  // a record is sealed, the TLS 1.2 seal's 14. `advance` rose by 403: 54 for
+  // its own two `fail`s, 27 more each, and 349 in `pump` (559, now 908), which
+  // is `sealClose`'s 20 more; the queued records' `sealQueue` twice, 41 more
+  // each; its two `fail`s, 27 more each, and a third, 89; a third TLS 1.3 seal,
+  // 14; the TLS 1.2 `installKeys`, 49; and `sendKeyUpdate`'s 41 more.
+  //
+  // A seal and the `fail` of a record that cannot be sealed call each other,
+  // and this counter gives a call back into a function it is still counting 0.
+  // `fail` is counted first, so a shared `sealRecord` is 14 + 14 with none of
+  // its `fail`s. Were `opt` to inline it into `sendAlert` or `sealQueue`, each
+  // `fail` there would count 89: a move by a multiple of 89 in `sealClose`,
+  // `close` and `advance` alone is that inlining, not a wipe gained or lost.
   {
     name: "tls: the client's wipes survive opt -O2 (both private keys, the ECDHE, early, handshake and traffic secrets, the Finished verify data, the caller's key arrays, the plaintext buffers)",
     program: "tests/link/net_tls_client_record/main.ts",
@@ -252,10 +251,10 @@ export const wipeChecks = [
       ["nish.TlsRecordClient.fail", 89],
       ["nish.TlsRecordClient.abort", 61],
       ["nish.TlsRecordClient.handleAlert", 76],
-      ["nish.TlsRecordClient.sealClose", 221],
-      ["nish.TlsRecordClient.close", 264],
+      ["nish.TlsRecordClient.sealClose", 43],
+      ["nish.TlsRecordClient.close", 86],
       ["nish.TlsRecordClient.updateReadKeys", 58],
-      ["nish.TlsRecordClient.advance", 1908],
+      ["nish.TlsRecordClient.advance", 1196],
     ],
   },
   // `nish/net/tls/client12`, `nish/net/tls/prf12` and `nish/net/tls/record12`,
