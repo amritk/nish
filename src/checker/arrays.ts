@@ -93,7 +93,7 @@ export const checkArrayLiteral = (ctx: CheckContext, expr: Node, scope: Scope, w
     if (want < 0 || !ctx.table.isArray(want)) {
       return ctx.errorType(
         expr,
-        "Empty array literal needs a type annotation, e.g. `const xs: number[] = []`"
+        "Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`"
       )
     }
     return want

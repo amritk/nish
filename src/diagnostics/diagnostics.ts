@@ -59,8 +59,8 @@
 // The deprecation warnings are the third kind that is not an error: `kind` is
 // `deprecation`, a fourth list on the same terms — the same report order,
 // dropped the same way when the compilation failed — and printed by default
-// with no flag to silence it, because what it reports is a call the language
-// is going to take away. It is a list of its own rather than a ride on the
+// with no flag to silence it, because what it reports is a form the language
+// is going to take away or keeps for ported code only. It is a list of its own rather than a ride on the
 // performance one because a deprecation is not a claim about the IR, and
 // `--no-warn-performance` is not a reader asking to hear nothing about it.
 
@@ -564,7 +564,8 @@ export class DiagnosticSink {
   portability: Diagnostic[]
   /**
    * The deprecation warnings, in the same report order and kept by the same
-   * insertion: a call the language still compiles but is going to take away.
+   * insertion: a form the language still compiles, and is going to take away
+   * or keeps for ported code only.
    * The driver prints them by default, apart from the other two reports. They
    * share `warningFileOrder` too, and are found in pass 2 beside the
    * performance warnings, so a file first warned about for a deprecation takes
@@ -655,12 +656,10 @@ export class DiagnosticSink {
     this.insertWarning(this.portability, new Diagnostic(source, start, end, PORTABILITY, text))
   }
 
-  /** Record a deprecation warning, at its place in the report order of its own list. */
-  reportDeprecation(source: SourceFile, start: i32, end: i32, text: string): void {
-    this.insertWarning(this.deprecations, new Diagnostic(source, start, end, DEPRECATION, text))
-  }
-
-  /** `reportDeprecation` with a machine-applicable fix, on the terms `reportFix` states. */
+  /**
+   * Record a deprecation warning, at its place in the report order of its own
+   * list, with a machine-applicable fix on the terms `reportFix` states.
+   */
   reportDeprecationFix(source: SourceFile, start: i32, end: i32, text: string, edits: Edit[]): void {
     const warning = new Diagnostic(source, start, end, DEPRECATION, text)
     warning.edits = edits

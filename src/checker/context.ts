@@ -735,17 +735,18 @@ export class CheckContext {
   }
 
   /**
-   * Report a deprecation warning against a node's own span: a call that still
-   * compiles, exactly as it did, and that the language is going to take away.
+   * Report a deprecation warning against a node's own span, with the edits
+   * that take it away: a form that still compiles, exactly as it did, and that
+   * the language is going to remove or keeps for ported code only.
    * Once per node, through `reportedOnce` as `errorOnce` does it: a template's
    * body is checked once per instantiation, and the call is still one call in
    * the source. The key is prefixed so it never answers for an error's.
    */
-  deprecation(node: Node, message: string): void {
+  deprecation(node: Node, message: string, edits: Edit[]): void {
     const key = `deprecation ${node.id}`
     if (!this.reportedOnce.has(key)) {
       this.reportedOnce.add(key)
-      this.sink.reportDeprecation(this.source, node.start, node.end, message)
+      this.sink.reportDeprecationFix(this.source, node.start, node.end, message, edits)
     }
   }
 

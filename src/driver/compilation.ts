@@ -318,6 +318,26 @@ import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
 const SLASH: i32 = 47
 
 /**
+ * Every `number` written as a type under `node`, into `sites`. A form lowered
+ * before the checker may leave two nodes for one place in the text, and the
+ * edits of a fix may not overlap, so a place is taken once.
+ */
+const collectBareNumbers = (node: Node, sites: Node[]): void => {
+  if (node.kind === NodeKind.TypeRef && node.text === "number") {
+    for (const site of sites) {
+      if (site.start === node.start) {
+        return
+      }
+    }
+    sites.push(node)
+    return
+  }
+  for (const child of node.children) {
+    collectBareNumbers(child, sites)
+  }
+}
+
+/**
  * How many directories the `node_modules` walk visits before it gives up
  * (`Compilation.findPackageDir`).
  *
@@ -2321,6 +2341,7 @@ export class Compilation {
     }
     this.table.viewer = ""
     this.warnUnsafeImports()
+    this.warnBareNumbers()
     // WP18 G7: `Box<i32>` in a signature annotation, where `Box` is imported.
     // Pass 1 could only write the request down — it runs before any import but
     // an enum or an alias is bound — and it is made here, once every module
@@ -4142,6 +4163,49 @@ export class Compilation {
     }
     if (hazards.length > 0) {
       unit.checker.ctx.performance(decl, hazards.join("; "))
+    }
+  }
+
+  /**
+   * NL7003: one warning in each module of the root package that writes the
+   * type `number` where it means `i32`, at the first one, with the count and
+   * an edit for every one.
+   *
+   * None where `number` is the right word: a build whose numbers are `f64`,
+   * and any `--compat` build, whichever features it names and whatever its
+   * number mode, since its source is TypeScript other tools read. `std/` and a
+   * dependency say nothing, as in `warnUnsafeImports`, and neither does a host
+   * module, which is the page's own TypeScript.
+   */
+  warnBareNumbers(): void {
+    if (this.opts.compat || this.opts.numberMode === NUMBER_MODE_F64) {
+      return
+    }
+    for (const unit of this.modules) {
+      if (
+        unit.source.host ||
+        unit.packageName !== ROOT_PACKAGE ||
+        this.isLibraryFile(this.identityOf(unit.path))
+      ) {
+        continue
+      }
+      const sites: Node[] = []
+      collectBareNumbers(unit.file, sites)
+      let first: Node | null = null
+      const edits: Edit[] = []
+      for (const site of sites) {
+        if (first === null || site.start < first.start) {
+          first = site
+        }
+        edits.push(new Edit(site.start, site.end, "i32"))
+      }
+      if (first !== null) {
+        unit.checker.ctx.deprecation(
+          first,
+          `\`number\` is \`i32\` here, not JavaScript's double (${edits.length} in this file); write \`i32\`, or \`f64\` for a fraction`,
+          edits
+        )
+      }
     }
   }
 

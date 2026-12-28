@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1159
+export const RULE_COUNT: i32 = 1160
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -313,7 +313,7 @@ const diagnosticRules = (): string[] => [
   "NL2702",
   ": a field read or written as JSON is an `i32`, `u32`, `i64`, `f64`, `boolean`, `string` or a declared class, an array of one of those, or a `string`, a class or an array with `| null`",
   "NL2485",
-  "` (supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)",
+  "` (supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)",
   "NL2039",
   "` is the binding of a `using` declaration of `arena()` and cannot be read: it holds the mark its block releases to when it ends, and nothing but that release may see or move the mark",
   "NL2417",
@@ -907,7 +907,7 @@ const diagnosticRules = (): string[] => [
   "NL2489",
   " compiles one copy of a package per program, so every import of it has to reach the same directory",
   "NL3029",
-  "` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)",
+  "` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)",
   "NL2038",
   "` because it is a `declare const`: a C variable this program writes is declared with `declare let`",
   "NL2928",
@@ -1183,7 +1183,7 @@ const diagnosticRules = (): string[] => [
   "NL2898",
   "attempt to compute with overflow in a constant: the result does not fit in ",
   "NL2175",
-  "Empty array literal needs a type annotation, e.g. `const xs: number[] = []`",
+  "Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`",
   "NL2199",
   ", and the parameter after a run of buffers is their element count, a `u64`",
   "NL2550",
@@ -2395,14 +2395,17 @@ const performanceRules = (): string[] => [
 
 /**
  * The deprecation rules, matched by substring against a `deprecation` message
- * and against nothing else: a call the language still compiles and is going
- * to take away. Each message opens with the name of what is deprecated.
+ * and against nothing else: a form the language still compiles, and is going
+ * to take away or keeps for ported code only. Each message opens with the name
+ * of what is deprecated.
  */
 const deprecationRules = (): string[] => [
   "is undefined behaviour the compiler does not check. Bracket the work with `using a = arena()`, which releases on every exit of its block and refuses whatever would outlive it",
   "NL7001",
   " is unchecked only because of --unchecked-indexing, which is deprecated: ",
   "NL7002",
+  "` is `i32` here, not JavaScript's double (",
+  "NL7003",
 ]
 
 /** The code of the first fragment of one table that `text` contains, or `UNCODED`. */
