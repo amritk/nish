@@ -4,6 +4,7 @@
 import { Suite } from "nish/testing";
 import { jsuDialects } from "../std_json_schema/dialects";
 import { jsuLimits } from "../std_json_schema/limits";
+import { jsuResources } from "../std_json_schema/resources";
 import { jsuUnits } from "../std_json_schema/units";
 
 export const main = (): i32 => {
@@ -11,5 +12,6 @@ export const main = (): i32 => {
   jsuUnits(t);
   jsuDialects(t);
   jsuLimits(t);
+  jsuResources(t);
   return t.done();
 };
