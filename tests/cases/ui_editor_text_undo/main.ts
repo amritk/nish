@@ -177,6 +177,13 @@ const checkRuns = (t: Suite): void => {
   t.eqI32('the cursor is where it was moved to', cursor.head, 5)
 
   cursor.place(6)
+  typeAt(t, buffer, cursor, 'g', 5500)
+  moveSelection(buffer, cursor, Move.Left, false, 10)
+  moveSelection(buffer, cursor, Move.Right, false, 10)
+  typeAt(t, buffer, cursor, 'h', 5501)
+  t.eqStr('and one that comes back to where it was', undone(buffer, cursor), 'abcdefg')
+  t.eqStr('with the typing before it a step', undone(buffer, cursor), 'abcdef')
+
   typeAt(t, buffer, cursor, 'g', 6000)
   buffer.endRun()
   typeAt(t, buffer, cursor, 'h', 6001)
@@ -310,6 +317,92 @@ const checkDropped = (t: Suite): void => {
   t.ok('each with its own bytes', isRight)
 }
 
+// Steps of different sizes, each at a place of its own, so a record read from the wrong
+// place shows.
+const checkSizes = (t: Suite): void => {
+  const buffer = opened(t, '')
+  const cursor = new Selection()
+  let taken: i32 = 0
+  for (let i: i32 = 0; i < 6; i++) {
+    const end = buffer.length()
+    taken += buffer.replace(end, end, repeated(toU8(97 + i), 50000 + i * 1000)).isOk() ? 1 : 0
+  }
+  t.eqI32('six steps of different sizes', taken, 6)
+  t.eqI32('of which two are dropped too', undoAll(buffer, cursor), 4)
+  t.ok('leaving the first two', buffer.length() === 101000 && buffer.byteAt(100999) === 98)
+  t.eqI32('the rest are made again', redoAll(buffer, cursor), 4)
+  let isRight = buffer.length() === 315000
+  let at: i32 = 0
+  for (let i: i32 = 0; i < 6; i++) {
+    const end = at + 50000 + i * 1000
+    isRight = isRight && buffer.byteAt(at) === 97 + i && buffer.byteAt(end - 1) === 97 + i
+    at = end
+  }
+  t.ok('each in its own place', isRight)
+}
+
+// One step of so many edits of one byte, none of which is next to the one before.
+const manyEdits = (buffer: TextBuffer, cursor: Selection, count: i32): i32 => {
+  let taken: i32 = 0
+  buffer.begin(cursor, EditKind.Command, 0)
+  for (let i: i32 = 0; i < count; i++) {
+    taken += buffer.replace(0, 0, 'a').isOk() ? 1 : 0
+  }
+  buffer.commit(cursor)
+  return taken
+}
+
+// Steps of which each edit fits in the history, and all of them together may not.
+const checkLargeSteps = (t: Suite): void => {
+  const buffer = opened(t, 'end')
+  const cursor = new Selection()
+  const isBefore = buffer.replace(0, 0, 'x').isOk()
+  const part = repeated(97, 100000)
+  let taken: i32 = 0
+  buffer.begin(cursor, EditKind.Command, 0)
+  for (let i: i32 = 0; i < 3; i++) {
+    taken += buffer.replace(0, 0, part).isOk() ? 1 : 0
+  }
+  buffer.commit(cursor)
+  t.ok('three edits that fit each are taken', isBefore && taken === 3 && buffer.length() === 300004)
+  t.ok('and together empty the history', !buffer.canUndo() && !buffer.undo(cursor))
+  t.ok('leaving the text whole', buffer.length() === 300004 && buffer.byteAt(300000) === 120)
+
+  const most = opened(t, '')
+  t.eqI32('a step of 65,536 edits', manyEdits(most, cursor, 65536), 65536)
+  t.ok('is kept', most.undo(cursor) && most.length() === 0 && !most.canUndo())
+  t.eqI32('one of an edit more', manyEdits(most, cursor, 65537), 65537)
+  t.ok('empties the history', !most.canUndo() && most.length() === 65537)
+}
+
+// A step that its caller never ended.
+const checkLeftOpen = (t: Suite): void => {
+  const buffer = opened(t, '')
+  const cursor = new Selection()
+  buffer.begin(cursor, EditKind.Command, 0)
+  const isFirst = buffer.replace(0, 0, 'ab').isOk()
+  cursor.place(2)
+  buffer.begin(cursor, EditKind.Command, 0)
+  const isSecond = buffer.replace(2, 2, 'cd').isOk()
+  cursor.place(4)
+  buffer.commit(cursor)
+  t.ok('a step in an open one is taken', isFirst && isSecond)
+  t.eqStr('and is a step of its own', undone(buffer, cursor), 'ab')
+  t.eqStr('after the open one', undone(buffer, cursor), '')
+  buffer.redo(cursor)
+  t.eqI32('which ended where the next began', cursor.head, 2)
+
+  const large = opened(t, '')
+  cursor.place(0)
+  large.begin(cursor, EditKind.Command, 0)
+  const isLarge = large.replace(0, 0, repeated(97, UNDO_BYTES + 1)).isOk()
+  large.begin(cursor, EditKind.Command, 0)
+  const isSmall = large.replace(0, 0, 'b').isOk()
+  large.commit(cursor)
+  t.ok('a step after an open one that is too large', isLarge && isSmall && large.undo(cursor))
+  t.ok('is the only one', large.length() === UNDO_BYTES + 1 && !large.canUndo())
+}
+
 const checkHistory = (t: Suite): void => {
   const quarter = toI32(UNDO_BYTES / 4)
   const buffer = opened(t, '')
@@ -334,6 +427,8 @@ const checkHistory = (t: Suite): void => {
 
   checkSwap(t)
   checkDropped(t)
+  checkSizes(t)
+  checkLargeSteps(t)
 
   const small = opened(t, '')
   let count: i32 = 0
@@ -352,6 +447,7 @@ export const main = (): i32 => {
   checkOwnBreaks(t)
   checkNothing(t)
   checkMany(t)
+  checkLeftOpen(t)
   checkHistory(t)
   return t.done()
 }

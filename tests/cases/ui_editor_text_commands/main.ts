@@ -134,6 +134,8 @@ const checkTyping = (t: Suite): void => {
   check(t, 'a back quote', '|', Key.Type, '`', '`|`')
   check(t, 'a quote after a word', 'don|', Key.Type, "'", "don'|")
   check(t, 'a quote after an escape', '"\\|"', Key.Type, '"', '"\\"|"')
+  check(t, 'a quote after an escaped backslash', "'\\\\|'", Key.Type, "'", "'\\\\'|")
+  check(t, 'and after one more', "'\\\\\\|'", Key.Type, "'", "'\\\\\\'|'")
   check(t, 'a quote after a quote', '""|', Key.Type, '"', '"""|')
   check(t, 'a quote over its own', '"a|"', Key.Type, '"', '"a"|')
   check(t, 'a round pair around a selection', 'a <b> c', Key.Type, '(', 'a (<b>) c')
@@ -196,6 +198,7 @@ const checkIndent = (t: Suite): void => {
   check(t, 'with the cursor in the indent', ' |   a', Key.Unindent, '  ', '|  a')
   check(t, 'lines with and without', '<  a\nb\n\tc>', Key.Unindent, '  ', '<a\nb\nc>')
   check(t, 'nothing to take', 'a|', Key.Unindent, '  ', 'a|')
+  check(t, 'by a step that is none', '\ta|', Key.Unindent, 'x', '\ta|')
 }
 
 const checkComment = (t: Suite): void => {
@@ -274,6 +277,8 @@ const checkRefusals = (t: Suite): void => {
   refuse(t, 'no room for a new line', full, 1, 1, Key.NewLine, '  ', 'Bytes')
   const deep = opened(t, `${repeated(32, 600000)}{}`)
   refuse(t, 'no room for two deep indents', deep, 600001, 600001, Key.NewLine, '  ', 'Bytes')
+  const blank = opened(t, repeated(32, MAX_BYTES))
+  refuse(t, 'no room for one', blank, MAX_BYTES, MAX_BYTES, Key.NewLine, '  ', 'Bytes')
   refuse(t, 'no room for an indent', full, 0, 4, Key.Indent, '  ', 'Bytes')
   refuse(t, 'no room for a comment', full, 0, 4, Key.Comment, '', 'Bytes')
   refuse(t, 'no room to move a line', full, 4, 4, Key.Up, '', 'Bytes')

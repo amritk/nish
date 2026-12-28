@@ -46,6 +46,9 @@ const checkCharacters = (t: Suite): void => {
   checkPieces(t, 'a joiner between letters', ['a\u{200d}', 'b'])
   checkPieces(t, 'a joiner between a picture and a letter', ['👩\u{200d}', 'b'])
   checkPieces(t, 'marks of other scripts', ['नि', 'ก\u{e34}', 'ب\u{64e}', 'か\u{3099}'])
+  checkPieces(t, 'marks past the first block of a script', [
+    'ب\u{8f0}', 'ب\u{8ca}', 'क\u{1cd0}', 'क\u{a8e0}', 'а\u{2de0}', 'а\u{a674}', 'а\u{a69e}', 'а\u{1e08f}', 'ו\u{fb1e}',
+  ])
   checkPieces(t, 'CRLF', ['a', '\r\n', '\r\n', 'b'])
   checkPieces(t, 'a carriage return or a line feed alone', ['\r', '\r', 'a', '\n', '\n', '\r'])
   checkPieces(t, 'a mark after a line break', ['a', '\r\n', '\u{301}', '\n', '\u{301}', 'b'])
@@ -84,6 +87,12 @@ const checkWords = (t: Suite): void => {
   const marked = opened(t, 'a)\u{301}bc')
   t.eqStr('a mark stays with its character', walk(marked, Move.WordRight), '1 4 6')
   t.eqStr('back from the word after it', walk(marked, Move.WordLeft), '4 1 0')
+  const row = opened(t, '=)\u{301}=')
+  t.eqStr('a mark does not end a run of punctuation', walk(row, Move.WordRight), '5')
+  t.eqStr('back too', walk(row, Move.WordLeft), '0')
+  const gap = opened(t, 'a \u{301}b')
+  t.eqStr('nor is one over a blank a word', walk(gap, Move.WordRight), '1 5')
+  t.eqStr('back too', walk(gap, Move.WordLeft), '4 0')
   t.eqStr('nothing to go over', walk(opened(t, ''), Move.WordRight), '')
 }
 
@@ -167,31 +176,41 @@ const checkSelecting = (t: Suite): void => {
   t.ok('any other move leaves nothing selected', cursor.isEmpty() && cursor.head === 13)
 }
 
-// Every move from every place, and whether each ends where a character starts.
-const moveAll = (buffer: TextBuffer, cursor: Selection): boolean => {
+// Every move from every one of these places, and whether each ends at one of them.
+const moveAll = (buffer: TextBuffer, cursor: Selection, stops: readonly i32[]): boolean => {
   const moves: readonly Move[] = [
     Move.Left, Move.Right, Move.WordLeft, Move.WordRight, Move.LineStart, Move.LineEnd, Move.Up, Move.Down,
     Move.PageUp, Move.PageDown, Move.FileStart, Move.FileEnd,
   ]
   let isAtStart = true
-  for (let at: i32 = 0; at <= buffer.length(); at++) {
+  for (const at of stops) {
     for (const move of moves) {
-      cursor.place(buffer.boundary(at))
+      cursor.place(at)
       moveSelection(buffer, cursor, move, (at & 1) === 0, PAGE)
-      isAtStart = isAtStart && buffer.boundary(cursor.head) === cursor.head
+      isAtStart = isAtStart && stops.includes(cursor.head)
     }
   }
   return isAtStart
 }
 
 const checkArena = (t: Suite): void => {
-  const buffer = opened(t, 'let é = "👩‍💻"\r\n\t🇫🇷🇯🇵 (x)\u{301}\n\nend')
+  const pieces: readonly string[] = [
+    'l', 'e\u{301}', 't', ' ', 'é', ' ', '=', ' ', '"', '👩‍💻', '"', '\r\n', '\t', '🇫🇷', '🇯🇵', ' ', '(', 'x', ')\u{301}',
+    '\n', '\n', 'e', 'n', 'd',
+  ]
+  const buffer = opened(t, pieces.join(''))
+  const stops: i32[] = [0]
+  let end: i32 = 0
+  for (const piece of pieces) {
+    end += toI32(piece.length)
+    stops.push(end)
+  }
   const cursor = new Selection()
-  moveAll(buffer, cursor)
+  moveAll(buffer, cursor, stops)
   const before = Arena.mark()
-  const isAtStart = moveAll(buffer, cursor)
+  const isAtStart = moveAll(buffer, cursor, stops)
   const isFree = Arena.mark() === before
-  t.ok('every move from every place ends at a character', isAtStart)
+  t.ok('every move from every visible character ends at one', isAtStart)
   t.ok('and allocates nothing', isFree)
 }
 

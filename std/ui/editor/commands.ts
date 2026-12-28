@@ -91,6 +91,17 @@ const isGapByte = (b: i32): boolean => b < 0 || isBlankByte(b) || isBreakByte(b)
 const isLoneQuote = (b: i32, before: i32): boolean =>
   isQuoteByte(b) && (before === 92 || before === b || isWordByte(before))
 
+// Whether a backslash escapes what is at a place: an odd number of them are before it.
+const isEscapedAt = (buffer: TextBuffer, at: i32): boolean => {
+  let isEscaped = false
+  let first = at
+  while (first > 0 && buffer.byteAt(bufferMinus(first, 1)) === 92) {
+    first = bufferMinus(first, 1)
+    isEscaped = !isEscaped
+  }
+  return isEscaped
+}
+
 // Whether this opening byte, typed between these two, brings its closer.
 const isPairedAt = (b: i32, before: i32, next: i32): boolean => isGapByte(next) && !isLoneQuote(b, before)
 
@@ -173,7 +184,7 @@ const breakOf = (buffer: TextBuffer, line: i32): string => {
  *
  * - with something selected, it goes around that, which stays selected;
  * - before the same closing bracket or quote, it only moves the cursor past it, unless a
- *   backslash is before a quote;
+ *   backslash escapes the quote;
  * - before a blank, a closing bracket, a quote or the end of a line, it brings the one
  *   that closes it. A quote after a word, a backslash or the same quote does not.
  *
@@ -200,7 +211,7 @@ export const typeText = (
   }
   const next = buffer.byteAt(to)
   const before = from > 0 ? buffer.byteAt(bufferMinus(from, 1)) : toI32(-1)
-  const isEscaped = isQuoteByte(typed) && before === 92
+  const isEscaped = isQuoteByte(typed) && isEscapedAt(buffer, from)
   if (from === to && typed === next && isCloserByte(typed) && !isEscaped) {
     buffer.endRun()
     selection.place(bufferPlus(to, 1))
@@ -348,8 +359,9 @@ export const newLine = (
   const lineBreak = breakOf(buffer, line)
   const step = isInside ? indentUnit(unit) : ""
   const each = bufferPlus(toI32(lineBreak.length), bufferMinus(marginEnd, margin))
-  // Two copies of an indent this long are over the cap before they are added.
-  if (isBetween && each > MAX_BYTES >> 1) {
+  // One copy of an indent this long, or two of half of it, are over the cap before they
+  // are added, and `bufferPlus` does not hold them.
+  if (each > (isBetween ? MAX_BYTES >> 1 : MAX_BYTES)) {
     return Err(BufferError.Bytes)
   }
   const added = bufferPlus(bufferPlus(each, isBetween ? each : 0), toI32(step.length))
@@ -427,7 +439,7 @@ export const unindentLines = (buffer: TextBuffer, selection: Selection, unit: st
   for (let line = first; line <= last && line < MAX_LINES; line++) {
     const from = buffer.lineStart(line)
     let to = from
-    if (buffer.byteAt(from) === 9) {
+    if (most > 0 && buffer.byteAt(from) === 9) {
       to = bufferPlus(from, 1)
     }
     for (let i: i32 = 0; i < most && buffer.byteAt(to) === 32 && buffer.byteAt(from) === 32; i++) {

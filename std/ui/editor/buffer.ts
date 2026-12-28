@@ -47,7 +47,10 @@ export const MAX_BYTES: i32 = 1048576
 /** The most lines a text can have. The empty text is one line. */
 export const MAX_LINES: i32 = 50000
 
-/** How many bytes of removed and added text the undo keeps: 256 KiB. */
+/**
+ * How many bytes of removed and added text the undo keeps: 256 KiB. It also keeps no more
+ * than the last 16,384 steps, and 65,536 edits.
+ */
 export const UNDO_BYTES: i32 = 262144
 
 /** The longest pause within one run of typing, in milliseconds. */
@@ -537,7 +540,8 @@ export class TextBuffer {
    * Starts an undo step. Every `replace` and `copy` until `commit` is part of it. A step
    * of typing or erasing joins the one before where that is a run of the same kind which
    * nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is
-   * elsewhere, `endRun`, an undo or an edit of another kind.
+   * elsewhere, `endRun`, an undo or an edit of another kind. A step that is still open
+   * ends first, with this selection as the one after it.
    *
    * @param selection The selection before the edit, which an undo gives back.
    * @param kind What the edit is.
@@ -545,6 +549,9 @@ export class TextBuffer {
    *   does not use it.
    */
   begin(selection: Selection, kind: EditKind, now: f64): void {
+    if (this.isOpen) {
+      this.commit(selection)
+    }
     const pause = now - this.runTime
     const isJoined =
       this.isRunning &&
