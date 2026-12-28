@@ -18,10 +18,12 @@ export const main = (): number => {
   let x: f32 = Math.fround(16777216)
   x = Math.fround(x + 1)
   console.log(`${x}`)
-  const old = [x, x = Math.fround(x - 1)][0]
+  const old = x
+  x = Math.fround(x - 1)
   console.log(`${old} ${x}`)
   let y: f32 = Math.fround(16777216)
-  const was = [y, y = Math.fround(y + 1)][0]
+  const was = y
+  y = Math.fround(y + 1)
   console.log(`${was} ${y}`)
   const c: f32 = Math.fround(0.1)
   const d: f64 = convert(c, "f32", "f64")

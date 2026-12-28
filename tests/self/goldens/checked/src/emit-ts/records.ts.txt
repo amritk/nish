@@ -112,14 +112,6 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: capturesNoMemory$arrow0
@@ -188,6 +180,22 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -476,6 +484,23 @@ function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (constant) => ... -> @keepsState$arrow0
+function some<string, (suffix) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.manifestLinkEndsIn$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkEndsIn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (suffix) => ... -> @manifestLinkEndsIn$arrow0
+function map<string, string, (suffix) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.30.manifestLinkFileProblem$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkFileProblem$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (suffix) => ... -> @manifestLinkFileProblem$arrow0
 function filter<Node, (spec) => ...>(xs: readonly Node[], pred: void): Node[] -> @nish.filter$$Node$fn.17.dynAliases$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynAliases$arrow0 nish_array_grow

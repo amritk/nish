@@ -1,5 +1,5 @@
-// A later `&&` operand that reassigns the path's root kills the path fact the
-// earlier operand proved. Run by tests/run.js: exit 1 with
+// A store between two conditions that reassigns the path's root kills the path
+// fact the first one proved. Run by tests/run.js: exit 1 with
 // "index out of range: 5 >= 1".
 class Holder {
   xs: i32[];
@@ -10,8 +10,11 @@ class Holder {
 
 const read = (a: Holder, b: Holder, i: i32): i32 => {
   let h = a;
-  if (i >= 0 && i < h.xs.length && (h = b) === b) {
-    return h.xs[i];
+  if (i >= 0 && i < h.xs.length) {
+    h = b;
+    if (h === b) {
+      return h.xs[i];
+    }
   }
   return -1;
 };

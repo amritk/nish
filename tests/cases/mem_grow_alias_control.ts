@@ -6,9 +6,7 @@
 // array a method and a function made for them: each is handed an object with
 // an array in it, which is not what they answer. `reset` grows one
 // from a function that may assign its array again. `asked` calls helpers that
-// only join `process.argv` into a string. `drained` and `measured` assign a
-// fresh array to a `let` where the assignment's value is only compared, or
-// read for its length.
+// only join `process.argv` into a string.
 class Lexer {
   calls: i32 = 0;
   marks: string[] = [];
@@ -112,28 +110,10 @@ const asked = (n: i32): i32 => {
   return isLoud() || isQuiet() ? 0 : t.length;
 };
 
-const upTo = (n: i32): i32[] | null => (n > 3 ? null : [n, n]);
-
-const drained = (): i32 => {
-  let got: i32[] | null = null;
-  let n = 0;
-  while ((got = upTo(n)) !== null) {
-    n++;
-  }
-  return got === null ? n : 0;
-};
-
-const measured = (n: i32): i32 => {
-  let got: i32[] = [];
-  const size = (got = [n, n, n]).length;
-  return size + got[0];
-};
-
 export const main = (): i32 => {
   const xs = [9, 1];
   console.log(`${reads(xs)} ${own(30)} ${ownLet(20)} ${pass(3)} ${xs.length}`);
   const lexer = new Lexer();
   console.log(`${lexed(lexer, 5)} ${split(lexer, 6)} ${reset(lexer, 7)} ${lexer.calls} ${asked(7)}`);
-  console.log(`${drained()} ${measured(4)}`);
   return 0;
 };

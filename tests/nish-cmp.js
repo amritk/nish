@@ -21877,12 +21877,6 @@ const DECLARED = [
     why: "the case is compiled under --compat and uses optional calls as statements, which `optional-chaining` admits; the seed has no such feature and refuses it",
   },
   {
-    program: "tests/link/compat_optional_skipped_enum/main.ts",
-    file: "exit",
-    changelog: "optional chaining and nullish coalescing under --compat",
-    why: "the program's package.json turns on `optional-chaining` and it uses an optional call as a statement, which that feature admits; the seed has no such feature and refuses it",
-  },
-  {
     program: "tests/cases/perf_compat_number_i32.ts",
     file: "perf_compat_number_i32.ll",
     changelog: "optional chaining and nullish coalescing under --compat",
@@ -36997,7 +36991,7 @@ const DECLARED = [
   })),
   ...FETCH_H2_ALPN_DECLARED,
   // An array grown through what a function answered counts as grown itself, so the function growing it opens no scope.
-  ...["argv", "call", "chain", "field", "function", "let", "loop", "map", "method", "object", "root", "wrapped"].map((name) => ({
+  ...["argv", "call", "field", "function", "let", "loop", "map", "method", "object", "root", "wrapped"].map((name) => ({
     program: `tests/cases/mem_grow_alias_${name}.ts`,
     file: `mem_grow_alias_${name}.ll`,
     changelog: "Keep an array grown through a helper's answer",

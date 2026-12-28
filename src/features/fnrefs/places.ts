@@ -177,9 +177,7 @@ class RefPass {
    * `Map<K, F | null>`'s `get` gives `(F | null) | undefined` (WP51 stage 2).
    */
   refType(node: Node): i32 {
-    // An assignment used as a value, `k(r = plus1)`, is the value it stores.
-    const typed = node.kind === NodeKind.Binary && isRefAssignment(node.text) ? node.children[1] : node
-    const type = this.stripType(this.typeOf(typed))
+    const type = this.stripType(this.typeOf(node))
     return this.table.isFnRef(type) ? type : -1
   }
 
@@ -358,23 +356,6 @@ class RefPass {
         if (node.text === "??" || node.text === "||" || node.text === "&&") {
           this.flow(node.children[0], target)
           this.flow(node.children[1], target)
-          return
-        }
-        if (isRefAssignment(node.text)) {
-          // `k(r = plus1)`: the value stored is the value passed on. Its
-          // target carries no type of its own, so the stored value goes
-          // through one place into both. `r ??= plus1` may keep what `r`
-          // held, so that is in the value too.
-          const value = this.newPlace(type)
-          this.flow(node.children[1], value)
-          const stored = this.target(node.children[0], type)
-          if (stored >= 0) {
-            this.storeFrom(stored, value, node)
-            if (node.text !== "=") {
-              this.storeFrom(value, stored, node)
-            }
-          }
-          this.storeFrom(target, value, node)
           return
         }
         break

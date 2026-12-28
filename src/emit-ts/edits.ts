@@ -45,10 +45,9 @@
 //   a read of a field or an element, which the node may change.
 //   `this.pos + this.read().orReturn()` reads `this.pos` first, and
 //   `a / b + f().orReturn()` may stop at the division first, so neither is
-//   hoisted. A read of a local blocks the hoist only when the node itself
-//   writes something (`n + g(n++).orReturn()`): an arrow is handed what it
-//   captures as an argument and may not assign to it, so no call can write a
-//   local, and an assignment to it before the node is an effect already.
+//   hoisted. A read of a local never blocks the hoist: an assignment is a
+//   statement, and an arrow is handed what it captures as an argument and may
+//   not assign to it, so nothing inside a statement can write a local.
 //
 // A hook that cannot hoist writes the node some other way; the control row
 // has one for every node it hoists.
@@ -343,8 +342,6 @@ export class Walk {
   hoistable: boolean
   /** An effect, a possible panic or a read of a field or an element ran in the current statement, and was not hoisted. */
   effects: boolean
-  /** A local was read in the current statement, outside what was hoisted. */
-  localsRead: boolean
 
   constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
     this.program = program
@@ -422,7 +419,6 @@ export class Walk {
     this.listAt = 0
     this.hoistable = false
     this.effects = false
-    this.localsRead = false
     this.lastOperands = null
     this.preludes = []
     this.temps = 0
@@ -998,44 +994,6 @@ const mayPanic = (walk: Walk, node: Node): boolean => {
 }
 
 /**
- * Whether child `i` of `node` reads a local. The target of a plain `=` is
- * written, not read.
- */
-const readsLocal = (walk: Walk, node: Node, i: i32): boolean => {
-  const child = node.children[i]
-  if (child.kind !== NodeKind.Ident || walk.program.nodeLocals[child.id] === null) {
-    return false
-  }
-  return !(i === 0 && node.kind === NodeKind.Binary && node.text === "=")
-}
-
-/**
- * Whether `node` assigns, increments or decrements anything, outside the
- * functions inside it. Hoisting it past an earlier read of a local would let
- * the read see a write to that local; a write to a field or an element blocks
- * the hoist too, which is more than it needs.
- */
-const writes = (node: Node): boolean => {
-  if (node.kind === NodeKind.Arrow || node.kind === NodeKind.FunctionDecl) {
-    return false
-  }
-  if (
-    hasEffect(node) &&
-    node.kind !== NodeKind.Call &&
-    node.kind !== NodeKind.New &&
-    node.kind !== NodeKind.VarDecl
-  ) {
-    return true
-  }
-  for (const child of node.children) {
-    if (writes(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
  * Whether child `i` of `node` reads a field or an element, which a call later
  * in the statement may change. The target of a plain `=` is written, not
  * read, and a member of an enum is a constant.
@@ -1065,15 +1023,12 @@ const readsState = (walk: Walk, node: Node, i: i32): boolean => {
 const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void => {
   const here = walk.hoistHere
   const effects = walk.effects
-  const localsRead = walk.localsRead
   const mark = walk.preludes.length
   walk.hoistHere = true
   walk.effects = false
-  walk.localsRead = false
   changedText(walk, stmt, out, slot)
   walk.hoistHere = here
   walk.effects = effects
-  walk.localsRead = localsRead
   if (walk.preludes.length === mark) {
     return
   }
@@ -1306,7 +1261,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   const callee = math.length > 0 ? math : temporalCallee(walk, node)
   const here = walk.hoistHere
   const effectsBefore = walk.effects
-  const localsBefore = walk.localsRead
   const operands = new Operands(node, walk.source.text)
   const walked = writtenChildren(node)
   const outerList = walk.list
@@ -1338,9 +1292,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
       if (readsState(walk, node, i)) {
         walk.effects = true
       }
-      if (readsLocal(walk, node, i)) {
-        walk.localsRead = true
-      }
     }
     // Statements stand in a Block, or in the List of a `case`. A moved
     // initializer lies outside its Block, and the names of a pattern
@@ -1370,7 +1321,7 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     operands.any = true
   }
   walk.hoistHere = here
-  walk.hoistable = here && !effectsBefore && !inOptionalChain(node) && !(localsBefore && writes(node))
+  walk.hoistable = here && !effectsBefore && !inOptionalChain(node)
   const hoisted = walk.preludes.length
   const choiceBefore = walk.instanceChoice
   walk.instanceChoice = false
@@ -1400,7 +1351,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     // What ran before this node ran before the statement now, so it is as if
     // nothing in the node had run yet.
     walk.effects = effectsBefore
-    walk.localsRead = localsBefore
   } else if (hasEffect(node) || mayPanic(walk, node)) {
     walk.effects = true
   }
@@ -1435,14 +1385,12 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
   const temps = walk.temps
   let tempsAfter = temps
   const effects = walk.effects
-  const localsRead = walk.localsRead
   // The first instance's texts, which every later one's are held to.
   const choicesFrom = walk.choiceNodes.length
   let firstChoices = choicesFrom
   while (k >= 0) {
     walk.temps = temps
     walk.effects = effects
-    walk.localsRead = localsRead
     program.enterInstance(walk.instances[k])
     walk.inInstance = true
     walk.repeat = !first

@@ -1,21 +1,17 @@
 // #182 for `expect`: the message is evaluated on the `Err` path only
-// (`emitExpect`), and that path exits. Here `r` is `Ok`, so the assignment in
-// the message never runs and `k` stays 100; the walk used to record
-// `k <= s.length` from it, and `i < k` then proved `s.charCodeAt(50)` on a
+// (`emitExpect`), and that path exits. Here `r` is `Ok`, so the checked read in
+// the message never runs and says nothing about `i`; a walk that took
+// `i < s.length` from it would prove the `s.charCodeAt(50)` below on a
 // three-byte string. Run by tests/run.js: exit 1 with
 // "index out of range: 50 >= 3" on stderr.
 const parse = (n: i32): Result<i32, string> => (n < 0 ? Err("negative") : Ok(n));
 
+const read = (s: string, i: i32): i32 => {
+  const v = parse(1).expect(`no value, ${s.charCodeAt(i)} bytes`);
+  return v + s.charCodeAt(i);
+};
+
 export const main = (): number => {
-  const s = "abc";
-  let k = 100;
-  const r = parse(1);
-  const v = r.expect(`no value, ${(k = s.length)} bytes`);
-  const i = 50;
-  let c = -1;
-  if (i >= 0 && i < k) {
-    c = s.charCodeAt(i);
-  }
-  console.log(`${v} ${c}`);
+  console.log(`${read("abc", 50)}`);
   return 0;
 };

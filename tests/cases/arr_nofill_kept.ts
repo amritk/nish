@@ -63,11 +63,14 @@ const closes = (n: i32): i32 => {
   return a[0]
 }
 
-/** The stored value lowers the bound, so the loop ends before the last slots. */
+/** The body lowers the bound after each store, so the loop ends before the last slots. */
 const assignsBound = (n: i32): i32[] => {
   let m = n
   const a = new Array<i32>(m)
-  for (let i: i32 = 0; i < m; i++) a[i] = m--
+  for (let i: i32 = 0; i < m; i++) {
+    a[i] = m
+    m--
+  }
   return a
 }
 

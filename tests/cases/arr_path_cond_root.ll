@@ -46,9 +46,9 @@ entry:
   %h.addr = alloca %struct.Holder*, align 8
   store %struct.Holder* %a, %struct.Holder** %h.addr, align 8
   %0 = icmp sge i32 %i, 0
-  br i1 %0, label %land.rhs.1, label %land.end.1
+  br i1 %0, label %land.rhs, label %land.end
 
-land.rhs.1:
+land.rhs:
   %1 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
   %2 = getelementptr inbounds %struct.Holder, %struct.Holder* %1, i32 0, i32 0
   %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !4
@@ -56,22 +56,19 @@ land.rhs.1:
   %5 = load i64, i64* %4, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %6 = trunc i64 %5 to i32
   %7 = icmp slt i32 %i, %6
-  br label %land.end.1
-
-land.end.1:
-  %8 = phi i1 [ false, %entry ], [ %7, %land.rhs.1 ]
-  br i1 %8, label %land.rhs, label %land.end
-
-land.rhs:
-  store %struct.Holder* %b, %struct.Holder** %h.addr, align 8
-  %9 = icmp eq %struct.Holder* %b, %b
   br label %land.end
 
 land.end:
-  %10 = phi i1 [ false, %land.end.1 ], [ %9, %land.rhs ]
-  br i1 %10, label %if.then, label %if.end
+  %8 = phi i1 [ false, %entry ], [ %7, %land.rhs ]
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
+  store %struct.Holder* %b, %struct.Holder** %h.addr, align 8
+  %9 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  %10 = icmp eq %struct.Holder* %9, %b
+  br i1 %10, label %if.then.1, label %if.end.1
+
+if.then.1:
   %11 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
   %12 = getelementptr inbounds %struct.Holder, %struct.Holder* %11, i32 0, i32 0
   %13 = load %struct.nish_array*, %struct.nish_array** %12, align 8, !tbaa !4
@@ -92,6 +89,9 @@ bounds.ok:
   %21 = getelementptr inbounds i32, i32* %20, i64 %14
   %22 = load i32, i32* %21, align 4, !alias.scope !9, !noalias !8, !tbaa !16
   ret i32 %22
+
+if.end.1:
+  br label %if.end
 
 if.end:
   ret i32 -1

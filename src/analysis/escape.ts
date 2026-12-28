@@ -979,8 +979,7 @@ class EscapeAnalysis {
    * `escapes` follows it into `x` the way `flow` already follows
    * `const x = <expr>`. A store through anything else (`o.f = v`, `a[i] = v`)
    * or into a parameter is not a local of this frame and keeps the
-   * conservative answer. So does an assignment whose own value is handed on:
-   * `o.f = x = v` stores `v` where following `x` would not find it.
+   * conservative answer.
    */
   assignedLocal(expr: Node): Local | null {
     let node = expr
@@ -1007,8 +1006,7 @@ class EscapeAnalysis {
         parent.kind !== NodeKind.Binary ||
         parent.children[1] !== node ||
         !isAssignmentOperator(parent.text) ||
-        parent.children[0].kind !== NodeKind.Ident ||
-        !this.endsHere(parent)
+        parent.children[0].kind !== NodeKind.Ident
       ) {
         return null
       }
@@ -1018,28 +1016,6 @@ class EscapeAnalysis {
       }
       return target
     }
-  }
-
-  /**
-   * Whether nothing past the expression around it holds the value of the
-   * assignment `node`: it is dropped, compared, or read for a field that is no
-   * pointer.
-   */
-  endsHere(node: Node): boolean {
-    if (classifyUse(this.unit, this.table, node).kind === USE_NONE) {
-      return true
-    }
-    let at = node
-    let parent = this.unit.parents.parentOf(at)
-    while (parent !== null && parent.kind === NodeKind.Paren) {
-      at = parent
-      parent = this.unit.parents.parentOf(at)
-    }
-    if (parent === null || parent.kind !== NodeKind.Member) {
-      return false
-    }
-    const type = this.unit.program.nodeTypes[parent.id]
-    return type >= 0 && !this.isPointerResult(type)
   }
 
   useOutcome(expr: Node, visiting: Local[]): Outcome {
@@ -1298,12 +1274,10 @@ class EscapeAnalysis {
       return null
     }
     let receiver: Node | null = null
-    // An assignment's value is its right-hand side, so `h.f = (xs[0] = v)`
-    // stores `v` twice: only a store standing as its own statement is carried.
     // A push answers the new length, a number, wherever it stands.
     if (parent.kind === NodeKind.Binary && parent.text === "=" && parent.children[1] === node) {
       const target = unwrapParens(parent.children[0])
-      if (target.kind === NodeKind.Index && this.standsAlone(parent)) {
+      if (target.kind === NodeKind.Index) {
         receiver = target.children[0]
       }
     } else if (parent.kind === NodeKind.List) {
@@ -1500,17 +1474,6 @@ class EscapeAnalysis {
       }
     }
     return true
-  }
-
-  /** `node` is a statement's whole expression, so its value is dropped. */
-  standsAlone(node: Node): boolean {
-    let at = node
-    let parent = this.unit.parents.parentOf(at)
-    while (parent !== null && parent.kind === NodeKind.Paren) {
-      at = parent
-      parent = this.unit.parents.parentOf(at)
-    }
-    return parent !== null && parent.kind === NodeKind.ExprStmt
   }
 
   /** `ref` is `xs[i] = v`, `xs.push(v)`, `xs.length`, a tested `xs[i]`, or `return xs`, and nothing else. */

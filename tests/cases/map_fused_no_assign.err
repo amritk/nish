@@ -1,0 +1,1 @@
+map_fused_no_assign.ts:6:30: error: `at++` is a statement, not a value: a call runs before the store, so read its answer into a `const` first; then read `at` into a `const`, write `at++` on the next line, and use the `const` here and for each read before it
