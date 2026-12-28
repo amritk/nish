@@ -10,8 +10,11 @@
 //   page.js            page/main.mjs bundled with CodeMirror and xterm.js
 //   build-worker.js    worker/build.mjs bundled: compiles and links on Run
 //   run-worker.js      worker/run.mjs bundled: runs one linked program
+//   check-worker.js    worker/check.mjs bundled: checks a program as it is typed
 //   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run;
 //                      one over FILE_LIMIT is <name>.gz, which that worker inflates
+//   phone-test/**      the phone test page (phone-test/README.md): main.ts compiled
+//                      with its loader, page.mjs bundled as page.js, and the font
 //   licenses/**        the licence text of everything above, and index.html, which lists them
 //   _headers           the response headers Cloudflare sends, and --serve too
 //   404.html           what Cloudflare answers a missing path with (wrangler.jsonc)
@@ -37,7 +40,8 @@
 //
 // Needs build/nish (npm run build) or --nish, clang and a WASI sysroot: WASI_SYSROOT,
 // or one of the places scripts/build.sh looks; and the page's packages
-// (npm ci --prefix playground), for esbuild and YoWASP.
+// (npm ci --prefix playground), for esbuild and YoWASP. scripts/build.sh links the
+// phone test page, so wasm-ld too.
 
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -296,6 +300,7 @@ const licenses = (out, bundled) => {
   const packages = [...new Set([...bundled, "@yowasp/clang", ...nested])].sort()
   const texts = [
     ["nish.txt", join(root, "LICENSE")],
+    ["fonts/LICENSE-jetbrains-mono.txt", join(here, "fonts", "LICENSE-jetbrains-mono")],
     ...walk(join(here, "licenses")).map((file) => [file, join(here, "licenses", file)]),
   ]
   for (const name of packages) {
@@ -336,7 +341,7 @@ const licenses = (out, bundled) => {
     <h1>Licences</h1>
     <p>
       The playground is nish and the third-party code below. <code>npm/</code> is the page's packages,
-      <code>std/</code> and <code>runtime/</code> the code nish's library and runtime are derived from, and
+      <code>fonts/</code> the phone test page's font, <code>std/</code> and <code>runtime/</code> the code nish's library and runtime are derived from, and
       <code>toolchain/</code> clang, wasm-ld, libc++, compiler-rt, wasi-libc and musl.
     </p>
     <ul>
@@ -348,10 +353,89 @@ ${links.map(([href, text]) => `      <li><a href="${href}">${text}</a></li>`).jo
   )
 }
 
+/** The commit the checkout is at, for the phone test page to print. */
+const commit = () => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 30_000,
+    }).trim()
+  } catch {
+    // A copy of the sources without their repository.
+    return "unknown"
+  }
+}
+
+/** `phone-test/`: its program as wasm with the loader beside it, its script bundled with the runner's, and its font. */
+const phoneTest = (out) => {
+  const from = join(here, "phone-test")
+  const to = join(out, "phone-test")
+  mkdirSync(to)
+  const work = mkdtempSync(join(tmpdir(), "nish-phone-test-"))
+  // The page has one memory, and no wasm-opt, so every machine writes the same bytes.
+  const options = {
+    cwd: root,
+    stdio: ["ignore", "ignore", "pipe"],
+    maxBuffer: 64 << 20,
+    timeout: 300_000,
+    env: { ...process.env, NISH_WASM_MEMORIES: "1", NISH_WASM_OPT: "0" },
+  }
+  try {
+    const ir = join(work, "ll")
+    mkdirSync(ir)
+    const types = join(work, "main.d.ts")
+    const wasm = join(work, "main.wasm")
+    execFileSync(
+      nish,
+      [
+        relative(root, join(from, "main.ts")),
+        ...["--target", "wasm32", "--deterministic", "--allow-panics", "--emit-dts", types, "-o", `${ir}/`],
+      ],
+      options
+    )
+    const units = walk(ir).map((file) => join(ir, file))
+    execFileSync(
+      "bash",
+      [
+        join(root, "scripts", "build.sh"),
+        ...units,
+        join(root, "runtime", "runtime-wasm.c"),
+        ...["-o", wasm, "--profile", "wasm-host"],
+      ],
+      options
+    )
+    copyFileSync(wasm, join(to, "main.wasm"))
+    copyFileSync(join(work, "main.mjs"), join(to, "main.mjs"))
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+  load("esbuild").buildSync({
+    entryPoints: [join(from, "page.mjs")],
+    outdir: to,
+    bundle: true,
+    // The runner loads the parts of itself that a page may not need.
+    splitting: true,
+    chunkNames: "chunks/[name]-[hash]",
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    minify: true,
+    legalComments: "none",
+    define: { PHONE_TEST_COMMIT: JSON.stringify(commit()) },
+    logLevel: "error",
+  })
+  for (const file of ["index.html", "style.css"]) {
+    copyFileSync(join(from, file), join(to, file))
+  }
+  copyFileSync(join(here, "fonts", "mono-subset.ttf"), join(to, "mono-subset.ttf"))
+}
+
 /**
  * The page: its HTML and CSS, the bundles, YoWASP's files, the licences, and
- * what the host reads. The build worker's cache name is `assetVersion` of the files already
- * in `out`, and it is told which of YoWASP's files are shipped gzipped.
+ * what the host reads. The build and check workers' cache name is `assetVersion` of the files already
+ * in `out`, and the build worker is told which of YoWASP's files are shipped gzipped.
  */
 const page = (out) => {
   const esbuild = load("esbuild")
@@ -377,6 +461,7 @@ const page = (out) => {
     ["page/main.mjs", "page.js"],
     ["worker/build.mjs", "build-worker.js"],
     ["worker/run.mjs", "run-worker.js"],
+    ["worker/check.mjs", "check-worker.js"],
   ]) {
     const { metafile } = esbuild.buildSync({
       entryPoints: [join(here, entry)],
@@ -399,6 +484,7 @@ const page = (out) => {
   copyFileSync(join(here, "playground.css"), join(out, "playground.css"))
   copyFileSync(join(here, "node_modules", "@xterm", "xterm", "css", "xterm.css"), join(out, "xterm.css"))
   licenses(out, packagesIn([...inputs, "node_modules/@xterm/xterm/css/xterm.css"]))
+  phoneTest(out)
   copyFileSync(join(here, "_headers"), join(out, "_headers"))
   copyFileSync(join(here, "404.html"), join(out, "404.html"))
 }
@@ -408,10 +494,12 @@ const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json",
   ".wasm": "application/wasm",
   ".ts": "text/plain; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+  ".ttf": "font/ttf",
 }
 
 /**

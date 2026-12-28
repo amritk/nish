@@ -1144,6 +1144,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-picture.mjs",
+      "runtime/page-gfx-screen.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
@@ -3541,6 +3542,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-picture.mjs",
+          "runtime/page-gfx-screen.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
@@ -3577,6 +3579,15 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/touch-time.ts",
           "tests/gfx/touch-time-app.ts",
           "tests/gfx/touch-time-page.mjs",
+          // tests/gfx/checks/screen.js runs one program natively, in a stand-in page and in Chromium.
+          "tests/gfx/checks/screen.js",
+          "tests/gfx/screen.c",
+          "tests/gfx/screen-app.ts",
+          "tests/gfx/screen-native.ts",
+          "tests/gfx/screen-files.mjs",
+          "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
+          "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -3626,6 +3637,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-picture.mjs",
+          "runtime/page-gfx-screen.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
@@ -3662,6 +3674,15 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/touch-time.ts",
           "tests/gfx/touch-time-app.ts",
           "tests/gfx/touch-time-page.mjs",
+          // tests/gfx/checks/screen.js runs one program natively, in a stand-in page and in Chromium.
+          "tests/gfx/checks/screen.js",
+          "tests/gfx/screen.c",
+          "tests/gfx/screen-app.ts",
+          "tests/gfx/screen-native.ts",
+          "tests/gfx/screen-files.mjs",
+          "tests/gfx/screen-page.mjs",
+          "tests/gfx/screen-pages.mjs",
+          "tests/gfx/screen-chromium.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -4497,9 +4518,9 @@ export const workflowPermissionsSections = async () => {
       "playground/cloudflare.sh",
       ...siteScripts,
       "install.sh",
-      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
-        ...importsOf(`playground/${f}`),
-      ]),
+      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/check.mjs", "worker/run.mjs"].flatMap(
+        (f) => [...importsOf(`playground/${f}`)]
+      ),
       ...["src", "std", "runtime"].flatMap((dir) => filesUnder(dir)),
       ...siteJoins.flatMap((f) => (fs.statSync(path.join(root, f)).isDirectory() ? filesUnder(f) : [f])),
       "package.json",

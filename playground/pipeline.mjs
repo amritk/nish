@@ -13,6 +13,9 @@
 //   4. The module runs under `web/wasi.mjs`, its stdout, stderr and exit
 //      status captured.
 //
+// `createChecker` stops after step 2, which is how `worker/check.mjs` finds
+// errors while a program is typed.
+//
 // Nothing here imports a `node:` module. What differs between a page and Node
 // is how bytes arrive, so the caller passes that in: the compiler module, the
 // YoWASP toolchain and a reader for `dist/`.
@@ -122,6 +125,60 @@ const runTool = async (tool, args, files) => {
 const since = (from) => performance.now() - from
 
 /**
+ * The compile step, which the builder and the checker share: the same flags
+ * and the same library, so what a check says is what a build would say.
+ *
+ * @param {object} deps
+ * @param {Uint8Array | WebAssembly.Module | string} deps.compiler `nish.wasm`: bytes, a module or a URL
+ * @param {(path: string) => Promise<Uint8Array | null>} deps.asset a file of `dist/` by its relative path, or null
+ */
+const createCompileStep = async ({ compiler, asset }) => {
+  await handle({ id: "load", wasm: compiler })
+  const libraryText = new Map()
+  const decoder = new TextDecoder()
+  const read = async (key) => {
+    if (!key.startsWith(`${STD_DIR}/`)) {
+      return null
+    }
+    if (!libraryText.has(key)) {
+      const bytes = await asset(key)
+      libraryText.set(key, bytes === null ? null : decoder.decode(bytes))
+    }
+    return libraryText.get(key)
+  }
+  return async ({ files, entry = "main.ts", flags = PAGE_FLAGS }) => {
+    const sources = await collectModules({ ...files }, read)
+    const {
+      status,
+      stdout,
+      stderr,
+      files: modules,
+    } = await handle({
+      id: "compile",
+      files: sources,
+      entry,
+      // A directory takes one module or many: the compiler says how many.
+      output: "out/",
+      args: [...NISH_FLAGS, ...flags],
+    })
+    return { checked: stopped("check", status, stderr, parseDiagnostics(`${stdout}\n${stderr}`)), modules }
+  }
+}
+
+/**
+ * Make a check: the build's compile step and nothing after it, so it needs
+ * neither YoWASP's toolchain nor the files a link reads. The IR is dropped.
+ *
+ * @param {Parameters<typeof createCompileStep>[0]} deps
+ * @returns {Promise<(program: Program) => Promise<Built>>} the build's answer for a
+ *   program it refuses; for one it accepts, stage `check`, status 0 and the warnings
+ */
+export const createChecker = async (deps) => {
+  const compile = await createCompileStep(deps)
+  return async (program) => (await compile(program)).checked
+}
+
+/**
  * Make the playground's build without its run: a page builds in one worker and
  * runs in another, so Stop can end a program without throwing away LLVM.
  *
@@ -133,7 +190,7 @@ const since = (from) => performance.now() - from
  * @returns {Promise<(program: Program) => Promise<Built>>}
  */
 export const createBuilder = async ({ compiler, toolchain, asset, fetchProgress = () => undefined }) => {
-  await handle({ id: "load", wasm: compiler })
+  const compileStep = await createCompileStep({ compiler, asset })
   // A tool's first run fetches the toolchain (100 MB), and YoWASP's clang
   // drops the caller's fetchProgress on the way, printing its own; a run with
   // no arguments only fetches, so it is done here, once, and quietly.
@@ -156,18 +213,6 @@ export const createBuilder = async ({ compiler, toolchain, asset, fetchProgress 
   }
   const runtime = manifest.runtime.map(baseName)
   const [crt1, ...libraries] = manifest.libs.map(baseName)
-  const libraryText = new Map()
-  const decoder = new TextDecoder()
-  const read = async (key) => {
-    if (!key.startsWith(`${STD_DIR}/`)) {
-      return null
-    }
-    if (!libraryText.has(key)) {
-      const bytes = await asset(key)
-      libraryText.set(key, bytes === null ? null : decoder.decode(bytes))
-    }
-    return libraryText.get(key)
-  }
 
   /**
    * @typedef {object} Program
@@ -185,27 +230,19 @@ export const createBuilder = async ({ compiler, toolchain, asset, fetchProgress 
    * @property {Uint8Array} [wasm] the linked module, when the link succeeded
    * @property {{ compile: number, link: number }} [times] milliseconds: the check and clang, then wasm-ld
    */
-  return async ({ files, entry = "main.ts", flags = PAGE_FLAGS }) => {
+  return async (program) => {
     const started = performance.now()
-    const sources = await collectModules({ ...files }, read)
-    const checked = await handle({
-      id: "compile",
-      files: sources,
-      entry,
-      // A directory takes one module or many: the compiler says how many.
-      output: "out/",
-      args: [...NISH_FLAGS, ...flags],
-    })
-    const diagnostics = parseDiagnostics(`${checked.stdout}\n${checked.stderr}`)
+    const { checked, modules } = await compileStep(program)
+    const { diagnostics } = checked
     if (checked.status !== 0) {
-      return stopped("check", checked.status, checked.stderr, diagnostics)
+      return checked
     }
 
     // Each run links from its own tree, so two runs in flight never share an
     // object's name.
     const inputs = { ...linkFiles }
     const objects = []
-    for (const [path, ir] of Object.entries(checked.files).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const [path, ir] of Object.entries(modules).sort(([a], [b]) => (a < b ? -1 : 1))) {
       const name = baseName(path)
       const object = `${name.replace(/\.ll$/, "")}.o`
       const compiled = await runTool(toolchain.commands.clang, [...COMPILE_FLAGS, "-c", name, "-o", object], {
