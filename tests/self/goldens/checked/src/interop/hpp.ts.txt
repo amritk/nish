@@ -39,6 +39,15 @@ function map<CppParam, string, (p) => ...>(xs: readonly CppParam[], f: void): st
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (p) => ... -> @heading$arrow0
+function map<CppParam, string, (p) => ...>(xs: readonly CppParam[], f: void): string[] -> @nish.map$$CppParam$str$fn.14.wrapper$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow wrapper$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (p) => ... -> @wrapper$arrow0
 function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.17.paramNames$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow paramNames$arrow0
@@ -4685,44 +4694,45 @@ function heading(table: TypeTable, fn: ExternalFunction, space: string, name: st
   callee +5:19 spaceAfter -> @spaceAfter
   callee +5:66 methodOwner -> @methodOwner
 function wrapper(table: TypeTable, fn: ExternalFunction, space: string): string[] -> @wrapper
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: space
-  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.resultByValue armOut cFunctionName cStructName cType comingOut cppParams heading memberName methodOwner nish_alloc_struct nish_array_grow nish_str_concat returned
+  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.resultByValue armOut cFunctionName cStructName cType comingOut cppParams heading memberName methodOwner nish.map$$CppParam$str$fn.14.wrapper$arrow0 nish_alloc_struct nish_array_grow nish_str_concat returned
   pointer table: size=248 writesThrough=false captured=false passedTo=cppParams#0 heading#0 TypeTable.kindOf#0 comingOut#0 cType#0 TypeTable.resultByValue#0 returned#0 armOut#0 TypeTable.errOf#0 TypeTable.okOf#0 armOut#0 TypeTable.okOf#0
   pointer fn: size=32 writesThrough=false captured=false passedTo=methodOwner#0 cppParams#1 memberName#0 heading#1 comingOut#1 returned#1 armOut#1 armOut#1
-  stackSites=1 stackLocals=1
+  stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig (const)
   local +1:9 owner: StructInfo | null (const)
   callee +1:17 methodOwner -> @methodOwner
   local +2:9 ident: string (const)
   callee +2:17 cFunctionName -> @cFunctionName
-  local +3:9 args: string[] (const)
-  local +7:14 p: CppParam (const)
-  callee +7:19 cppParams -> @cppParams
-  local +10:9 call: string (const)
-  local +11:9 className: string (const)
-  callee +11:43 cStructName -> @cStructName
-  local +12:9 name: string (const)
-  callee +12:58 memberName -> @memberName
-  local +13:9 lines: string[] (const)
-  callee +14:24 heading -> @heading
-  local +15:9 t: i32 (const)
-  callee +16:7 TypeTable.kindOf -> @TypeTable.kindOf
-  local +17:11 way: Crossing (const)
-  callee +17:17 comingOut -> @comingOut
-  callee +17:41 cType -> @cType
-  local +22:9 word: boolean (const)
-  callee +22:16 TypeTable.resultByValue -> @TypeTable.resultByValue
-  local +23:9 read: string (const)
-  local +24:9 whole: string (const)
-  callee +24:17 returned -> @returned
-  local +25:9 bad: Crossing (const)
-  callee +25:15 armOut -> @armOut
-  callee +25:33 TypeTable.errOf -> @TypeTable.errOf
-  callee +30:7 TypeTable.okOf -> @TypeTable.okOf
-  local +33:11 good: Crossing (const)
-  callee +33:18 armOut -> @armOut
-  callee +33:36 TypeTable.okOf -> @TypeTable.okOf
+  local +3:9 given: string[] (const)
+  callee +3:17 map<CppParam, string, (p) => ...> -> @nish.map$$CppParam$str$fn.14.wrapper$arrow0
+  callee +3:17 cppParams -> @cppParams
+  local +4:9 own: string (const)
+  local +5:9 call: string (const)
+  local +6:9 className: string (const)
+  callee +6:43 cStructName -> @cStructName
+  local +7:9 name: string (const)
+  callee +7:58 memberName -> @memberName
+  local +8:9 lines: string[] (const)
+  callee +9:24 heading -> @heading
+  local +10:9 t: i32 (const)
+  callee +11:7 TypeTable.kindOf -> @TypeTable.kindOf
+  local +12:11 way: Crossing (const)
+  callee +12:17 comingOut -> @comingOut
+  callee +12:41 cType -> @cType
+  local +17:9 word: boolean (const)
+  callee +17:16 TypeTable.resultByValue -> @TypeTable.resultByValue
+  local +18:9 read: string (const)
+  local +19:9 whole: string (const)
+  callee +19:17 returned -> @returned
+  local +20:9 bad: Crossing (const)
+  callee +20:15 armOut -> @armOut
+  callee +20:33 TypeTable.errOf -> @TypeTable.errOf
+  callee +25:7 TypeTable.okOf -> @TypeTable.okOf
+  local +28:11 good: Crossing (const)
+  callee +28:18 armOut -> @armOut
+  callee +28:36 TypeTable.okOf -> @TypeTable.okOf
 function armOut(table: TypeTable, fn: ExternalFunction, t: i32, space: string): Crossing -> @armOut
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: space t
@@ -5011,6 +5021,11 @@ function (p) => ...(p: CppParam): string -> @heading$arrow0
   stackSites=0 stackLocals=0
   local +0:11 t: string (const)
   callee +1:42 spaceAfter -> @spaceAfter
+function (p) => ...(p: CppParam): string -> @wrapper$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  pointer p: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function (name) => ...(name: string, taken: StringSet): string -> @paramNames$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via freeName
