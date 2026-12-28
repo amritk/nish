@@ -1,7 +1,7 @@
 # Licence of the Computer Language Benchmarks Game programs
 
-The n-body and spectral-norm programs in this directory, and `examples/nbody.ts`,
-are adapted from programs of the
+The n-body and spectral-norm programs in this directory, the programs in
+`blood/`, and `examples/nbody.ts` are adapted from programs of the
 [Computer Language Benchmarks Game](https://benchmarksgame-team.pages.debian.net/benchmarksgame/).
 They are not covered by this repository's own licence. Each file starts with a
 header naming the program it comes from and its contributors, and
@@ -11,6 +11,9 @@ header naming the program it comes from and its contributors, and
   contributed by Isaac Gouy, modified by Andrey Filatkin.
 - `bench/spectral.{ts,c,go,rs}`: spectral-norm, Node.js #1, contributed by Ian
   Osgood, modified by Isaac Gouy.
+- `bench/blood/*.ts`: n-body, spectral-norm, fannkuch-redux, mandelbrot and
+  binary-trees, through the Blood programs they are ported from, which are also
+  under the MIT License in [`blood/LICENSE`](blood/LICENSE).
 
 The C, Go and Rust files are twins of the Nish programs, with the same
 constants and the same expression order, so they carry the same notice.
