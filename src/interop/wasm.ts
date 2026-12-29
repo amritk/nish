@@ -57,6 +57,7 @@ import { seedsHashKey } from "../features/collections/emit"
 import { takesRange } from "../codegen/builtins"
 import { StringSet } from "../support/map"
 import { HOST_IMPORT_MODULE } from "../features/module-storage/page"
+import { isFreestandingWasmBuild } from "../checker/visibility"
 import { unwrapParens } from "../codegen/util"
 import { basename, dirname, relativePath, resolvePath } from "../support/paths"
 import { elementStride, FunctionSig, inlineElementStruct } from "../checker/program"
@@ -1124,10 +1125,13 @@ const anySeedsHashKey = (table: TypeTable, functions: FunctionSig[]): boolean =>
 /**
  * Whether the program has a `Map` or `Set` whose keys are hashed under a
  * random key, which the module asks its host for (`seedFromHost` in
- * `src/features/collections/emit.ts`). The loader of any other program does
- * not mention the import.
+ * `src/features/collections/emit.ts`). A program whose only such table is in
+ * code the emitter leaves out has a loader that answers an import the module
+ * does not have. The loader of any other program, or of a compile for the host
+ * or for WASI, does not mention it.
  */
 const seedsHashKeys = (compilation: Compilation): boolean =>
+  isFreestandingWasmBuild(compilation.opts) &&
   compilation.modules.some((unit) => anySeedsHashKey(compilation.table, unit.checker.program.functions))
 
 /** `entropy`, the loader's answer to `nish.entropy`: one random 32-bit word, or a throw. */

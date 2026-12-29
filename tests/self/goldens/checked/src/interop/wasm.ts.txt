@@ -4354,6 +4354,7 @@ import seedsHashKey from "../features/collections/emit" -> function @seedsHashKe
 import takesRange from "../codegen/builtins" -> function @takesRange
 import StringSet from "../support/map" -> struct StringSet
 import HOST_IMPORT_MODULE from "../features/module-storage/page" -> const HOST_IMPORT_MODULE
+import isFreestandingWasmBuild from "../checker/visibility" -> function @isFreestandingWasmBuild
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import basename from "../support/paths" -> function @basename
 import dirname from "../support/paths" -> function @dirname
@@ -4801,11 +4802,12 @@ function anySeedsHashKey(table: TypeTable, functions: FunctionSig[]): boolean ->
   callee +0:27 seedsHashKey -> @seedsHashKey
 function seedsHashKeys(compilation: Compilation): boolean -> @seedsHashKeys
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.some$$ModuleUnit$fn.20.seedsHashKeys$arrow0
+  calls: isFreestandingWasmBuild nish.some$$ModuleUnit$fn.20.seedsHashKeys$arrow0
   pointer compilation: size=344 writesThrough=false captured=false passedTo=seedsHashKeys$arrow0#1
   stackSites=0 stackLocals=0
-  callee +0:3 some<ModuleUnit, (unit) => ...> -> @nish.some$$ModuleUnit$fn.20.seedsHashKeys$arrow0
-  callee +0:38 anySeedsHashKey -> @anySeedsHashKey
+  callee +0:3 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+  callee +1:3 some<ModuleUnit, (unit) => ...> -> @nish.some$$ModuleUnit$fn.20.seedsHashKeys$arrow0
+  callee +1:38 anySeedsHashKey -> @anySeedsHashKey
 function entropyLoader(): string[] -> @entropyLoader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

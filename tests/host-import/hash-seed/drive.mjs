@@ -60,8 +60,23 @@ for (const pair of process.argv.slice(2)) {
     starved === undefined ? [refused] : [0, 1].map(() => outcome(() => starved.distinct(numbers)))
   broken = false
 
+  // A host that calls `_initialize` itself, with a source that throws once.
+  let retried = null
+  if (WebAssembly.Module.exports(module).some((e) => e.name === "_initialize")) {
+    let calls = 0
+    const entropy = () => {
+      calls += 1
+      if (calls === 1) throw new Error("no entropy")
+      return crypto.getRandomValues(new Uint32Array(1))[0]
+    }
+    const raw = new WebAssembly.Instance(module, { host, nish: { panic() {}, entropy } }).exports
+    const first = outcome(() => raw._initialize())
+    raw._initialize()
+    retried = { first, key: raw.keyHalf(0, 0) }
+  }
+
   // A host that instantiates the module itself and leaves the import out.
   const bare = { host, nish: { panic() {} } }
   const withheld = outcome(() => new WebAssembly.Instance(module, bare) && "instantiated")
-  console.log(JSON.stringify({ imports, answers, words, keys, failures, withheld }))
+  console.log(JSON.stringify({ imports, answers, words, keys, failures, retried, withheld }))
 }

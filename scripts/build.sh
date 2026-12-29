@@ -36,8 +36,8 @@
 #   size   -Oz + LTO + section GC + strip + no unwind tables. Rust
 #          `opt-level="z"`, `panic="abort"`, `strip=true` equivalent.
 #   wasm   wasm32 freestanding module exporting every non-internal function
-#          (when the IR has a constructor, the hash key of a Map or Set, the
-#          runtime's are the five that wasm-host exports);
+#          (when the program asks its host for the hash key of a Map or Set,
+#          the runtime's are the five that wasm-host exports);
 #          load it from Node. Add runtime/runtime-wasm.c to the inputs when a
 #          function uses arrays (the arena and the array cold paths, no libc);
 #          strings and I/O still need a WASI runtime and are not available.
@@ -2080,20 +2080,20 @@ case "$profile${lib:+ library}" in
     # The wasm profile exports everything. --export-all exports the linker's own
     # __wasm_call_ctors too, and wasm-ld then takes the host to be the one that
     # runs the constructors: a Map's random hash key would stay all zeros
-    # behind a host that does not. IR with a constructor links
+    # behind a host that does not. A program that asks for a key, which names
+    # @nish_entropy (seedFromHost in src/features/collections/emit.ts) whether
+    # it is handed over as IR, bitcode, an object or an archive, links
     # --export-dynamic, which exports what the inputs define with default
     # visibility and leaves wasm-ld to run the constructors before each export,
     # as it does under wasm-host. The runtime's functions are hidden, so the
     # ones a loader calls are named.
     wasm_exports=(-Wl,--export-all)
     for i in ${inputs[@]+"${inputs[@]}"}; do
-      case "$i" in
-        *.ll) if grep -q '^@llvm\.global_ctors = ' "$i"; then
-            wasm_exports=(-Wl,--export-dynamic)
-            for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
-            break
-          fi ;;
-      esac
+      if LC_ALL=C grep -qa 'nish_entropy' "$i"; then
+        wasm_exports=(-Wl,--export-dynamic)
+        for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
+        break
+      fi
     done
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
     if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi

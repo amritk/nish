@@ -106,7 +106,7 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 | `src/interop/wasm.ts` | `wasmTypedIn`, `wasmPayloadWriter` and `refused`: where the generated wrapper checks each argument |
 | `src/features/collections/emit.ts` | `seedFromHost`: the constructor that fills a hash key from the `nish.entropy` import |
 | `src/interop/wasm.ts` | `seedsHashKeys`, `entropyLoader` and `guardedNamespace`: which loaders answer `nish.entropy`, and with what |
-| `scripts/build.sh` | `wasm_exports`: the `--profile wasm` link of IR with a constructor, which leaves `wasm-ld` to run it before each export |
+| `scripts/build.sh` | `wasm_exports`: the `--profile wasm` link of a program that names `@nish_entropy`, which leaves `wasm-ld` to run it before each export |
 | `src/codegen/strings.ts` | `emitHostWindow`: a window's bound in the module |
 | `src/analysis/attributes.ts` | `hostWindowProven`: when a window's bound is proven and the check is left out |
 | `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result) |
@@ -265,7 +265,10 @@ with one memory or two:
 - every link runs the constructor before the program's code: `wasm-ld` calls it
   from each export, or, with C linked, the loader calls `_initialize`. Under
   `--profile wasm`, `--export-all` would export `__wasm_call_ctors` and leave
-  the key all zeros, so IR with a constructor links `--export-dynamic` there;
+  the key all zeros, so a program that names the import, as IR, bitcode or an
+  object, links `--export-dynamic` there. `_initialize` counts as run only once
+  the constructors have returned, so a source that throws once does not leave
+  the zero key to a host that calls it again;
 - under `--threads` a worker's loader answers no import, so a worker that
   arrives before the page has filled the key throws, and one that arrives later
   reads the page's.

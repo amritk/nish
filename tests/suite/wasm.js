@@ -254,12 +254,12 @@ const hashSeedChecks = async () => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const at = (name) => path.join(dir, name)
-  // An `f64` key hashes its bits under no key, so this program asks for none.
-  fs.writeFileSync(
-    at("unkeyed.ts"),
+  // A key of each type: an `f64` hashes its bits under no key, so that program
+  // asks for none, and an `i32` one needs no more of the runtime than the arena.
+  const counting = (type) =>
     [
-      "export const distinct = (xs: f64[]): i32 => {",
-      "  const seen = new Set<f64>()",
+      `export const distinct = (xs: ${type}[]): i32 => {`,
+      `  const seen = new Set<${type}>()`,
       "  for (const x of xs) {",
       "    seen.add(x)",
       "  }",
@@ -267,7 +267,8 @@ const hashSeedChecks = async () => {
       "}",
       "",
     ].join("\n")
-  )
+  fs.writeFileSync(at("unkeyed.ts"), counting("f64"))
+  fs.writeFileSync(at("numbers.ts"), counting("i32"))
   const one = ["--memories", "1"]
   const programs = [
     { as: "repro1", file: source("repro.ts"), flags: one },
@@ -276,13 +277,16 @@ const hashSeedChecks = async () => {
     { as: "keys2", file: source("keys.ts"), flags: [] },
     { as: "hosted", file: source("hosted.ts"), flags: ["--host", source("host.ts")] },
     { as: "unkeyed", file: at("unkeyed.ts"), flags: one },
+    { as: "numbers", file: at("numbers.ts"), flags: one },
     { as: "threaded", file: source("threaded.ts"), flags: ["--threads"] },
     { as: "wasi", file: source("repro.ts"), flags: [], target: "wasm32-wasi" },
+    { as: "native", file: source("repro.ts"), flags: [], target: null },
   ]
   const compiled = await pool(programs, defaultJobs(), ({ as, file, flags, target = "wasm32" }) => {
     fs.mkdirSync(at(as), { recursive: true })
-    const types = target === "wasm32" ? ["--emit-dts", at(`${as}/main.d.ts`)] : []
-    return spawnAsync(NISH, [file, "--target", target, ...flags, ...types, "-o", `${at(as)}${path.sep}`], {
+    const triple = target === null ? [] : ["--target", target]
+    const types = ["--emit-dts", at(`${as}/main.d.ts`)]
+    return spawnAsync(NISH, [file, ...triple, ...flags, ...types, "-o", `${at(as)}${path.sep}`], {
       cwd: root,
       encoding: "utf8",
     })
@@ -327,6 +331,10 @@ const hashSeedChecks = async () => {
     "wasm-hash-seed: a program whose keys no secret hashes has no entropy import and a loader that does not mention one",
     !irOf("unkeyed").includes("entropy") && !fs.readFileSync(loaderOf("unkeyed"), "utf8").includes("entropy")
   )
+  check(
+    "wasm-hash-seed: the loader of a compile for WASI or for the host does not mention the entropy import",
+    ["wasi", "native"].every((as) => !fs.readFileSync(loaderOf(as), "utf8").includes("entropy"))
+  )
 
   const probe = source("probe.c")
   const page = ["--profile", "wasm-host"]
@@ -341,6 +349,34 @@ const hashSeedChecks = async () => {
     { name: "two memories, its keys read", as: "keys2", c: [probe], flags: page },
     { name: "beside a host module", as: "hosted", flags: page },
   ]
+  // IR handed to build.sh as bitcode and as objects, which it links too.
+  if (HAS_LLVM_AS) {
+    const forms = units("numbers").map((ll) => [ll, `${ll}.bc`, `${ll}.o`])
+    const made = forms.flatMap(([ll, bitcode, object]) => [
+      spawnSync("llvm-as", [ll, "-o", bitcode], { encoding: "utf8" }),
+      spawnSync("clang", ["--target=wasm32-unknown-unknown", "-mbulk-memory", "-c", bitcode, "-o", object], {
+        encoding: "utf8",
+      }),
+    ])
+    check(
+      "wasm-hash-seed: the modules assemble to bitcode and to objects",
+      made.every((r) => r.status === 0),
+      made.map(shown).join("\n")
+    )
+    for (const [column, form] of [
+      [1, "bitcode"],
+      [2, "objects"],
+    ]) {
+      links.push({
+        name: `--profile wasm from ${form}`,
+        as: "numbers",
+        main: forms.map((files) => files[column]),
+        flags: plain,
+      })
+    }
+  } else {
+    skip("wasm-hash-seed: no llvm-as: the links from bitcode and from objects are not made")
+  }
   // C the compile never heard of: the loader still calls the `_initialize`
   // that runs the constructors of a page with C.
   if (WASI_SYSROOT) {
@@ -349,12 +385,12 @@ const hashSeedChecks = async () => {
     skip("wasm-hash-seed: no WASI sysroot (set WASI_SYSROOT): a page with C linked in is not run")
   }
   const env = WASI_SYSROOT ? { ...process.env, WASI_SYSROOT } : process.env
-  const link = ({ as, c = [], flags }, out) =>
-    spawnAsync(
-      "bash",
-      ["scripts/build.sh", ...units(as), "runtime/runtime-wasm.c", ...c, "-o", out, ...flags],
-      { cwd: root, encoding: "utf8", env }
-    )
+  const link = ({ as, main = units(as), c = [], flags }, out) =>
+    spawnAsync("bash", ["scripts/build.sh", ...main, "runtime/runtime-wasm.c", ...c, "-o", out, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+    })
   const wasmOf = (i) => at(`link${i}.wasm`)
   const others = [
     { as: "unkeyed", flags: plain },
@@ -419,7 +455,7 @@ const hashSeedChecks = async () => {
     a.keys.flat().every((half) => half !== 0) && a.keys.flat().every((half, i) => half !== b.keys.flat()[i])
   for (const [i, it] of links.entries()) {
     const [a, b] = [rows[0][i], rows[1][i]]
-    const words = it.as === "hosted" ? 4 : 8
+    const words = it.as === "hosted" || it.as === "numbers" ? 4 : 8
     check(
       `wasm-hash-seed: ${it.name}: counts 3 distinct numbers, and draws each key once, four random words`,
       a.imports.includes("entropy") && a.answers.every((n) => n === 3) && a.words === words,
@@ -430,6 +466,13 @@ const hashSeedChecks = async () => {
       a.failures.every((f) => String(f).includes("no entropy")) && a.withheld.startsWith("LinkError"),
       JSON.stringify(a)
     )
+    if (it.name === "with C linked in") {
+      check(
+        "wasm-hash-seed: with C linked in: a second _initialize after a source that threw fills the key",
+        a.retried !== null && a.retried.first.includes("no entropy") && a.retried.key !== 0,
+        JSON.stringify(a)
+      )
+    }
     if (a.keys !== null) {
       check(
         `wasm-hash-seed: ${it.name}: both keys are filled, and differ between two processes`,

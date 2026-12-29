@@ -405,7 +405,8 @@ defines itself; a module fills only the one its key types need. A
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
 newline to stderr and exits with status 1, before `main` and before any of the
-program's code runs. A `--target wasm32` module has no such panic: a host
+program's code runs. A `--target wasm32` module has no such panic, though
+`--emit-panics` lists the call there too: a host
 without `nish.entropy` cannot instantiate it, and an exception the import throws
 comes out of the export call that wanted the key, before that export's own code
 runs, or out of `load` where the module links C

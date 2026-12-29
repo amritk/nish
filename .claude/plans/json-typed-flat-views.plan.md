@@ -240,7 +240,7 @@ With the import in the IR, only a program that seeds a key has it, and the impor
 - A loader mentions the import only for a program that hashes a keyed `Map` or `Set`.
 - A host that withholds it fails at instantiation with a `LinkError`, never with a fixed key.
 
-**The link has to run the constructor.** `--export-all` exports `__wasm_call_ctors`, and `wasm-ld` then leaves the constructors to the host, so under `--profile wasm` the key would stay all zeros. `scripts/build.sh` links IR that has a constructor with `--export-dynamic` and the arena's entry points by name instead. A page that links C exports `_initialize`, which the loader calls.
+**The link has to run the constructor.** `--export-all` exports `__wasm_call_ctors`, and `wasm-ld` then leaves the constructors to the host, so under `--profile wasm` the key would stay all zeros. `scripts/build.sh` links a program that names `@nish_entropy`, as IR, bitcode or an object, with `--export-dynamic` and the arena's entry points by name instead. A page that links C exports `_initialize`, which the loader calls.
 
 **The compile names the target.** A host compile's IR calls `getentropy` whatever it is linked as, so a page's program is compiled with `--target wasm32`.
 
