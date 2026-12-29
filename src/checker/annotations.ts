@@ -334,7 +334,7 @@ const heldLayout = (
   if (info === null || seen.has(info.symbol)) {
     return null
   }
-  if (info.layout && (!marked || info.byteBody)) {
+  if (marked ? info.byteBody : info.layout) {
     return info
   }
   seen.add(info.symbol)

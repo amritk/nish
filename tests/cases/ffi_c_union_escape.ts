@@ -22,6 +22,18 @@ declare class Event {
   type: i32
   data: EvKey | EvTxt
 }
+interface NumShort {
+  readonly type: Tag.KEY
+  n: i32
+}
+interface NumLong {
+  readonly type: Tag.TXT
+  t: i64
+}
+declare class Reading {
+  type: i32
+  data: NumShort | NumLong
+}
 class Link {
   code: i32
   next: Link | null
@@ -40,6 +52,17 @@ const total = (ev: Event): i32 => {
   if (e.type === Tag.KEY) {
     const known: Tag = e.type
     return e.key.code + e.key.row + (known === Tag.KEY ? 1 : 0)
+  }
+  return 0
+}
+
+// A tag held by itself is a number too, not the copy it came from.
+const narrowed = (ev: Event): i32 => {
+  const e = ev.data
+  if (e.type === Tag.KEY) {
+    const kept = e.type
+    const known: Tag = kept
+    return known === Tag.KEY ? e.key.code : 0
   }
   return 0
 }
@@ -72,6 +95,15 @@ const lastRead = (ev: Event, passes: i32): i32 => {
   return last.type === Tag.KEY ? last.key.code : 0
 }
 
+// So is the last pass's copy of a union that holds only numbers.
+const lastOf = (r: Reading, passes: i32): i32 => {
+  let last = r.data
+  for (let i: i32 = 0; i < passes; i++) {
+    last = r.data
+  }
+  return last.type === Tag.KEY ? last.n : 0
+}
+
 // So is the last pass's member.
 const lastKey = (ev: Event, passes: i32): i32 => {
   let last = new KeyInfo()
@@ -99,6 +131,10 @@ const walk = (ev: Event, head: Link): i32 => {
   return keys + at.code
 }
 
+const put = (r: Reading, d: NumShort | NumLong): void => {
+  r.data = d
+}
+
 export const run = (): i32 => {
   const ev = new Event()
   ev_key(ev, 2)
@@ -108,6 +144,10 @@ export const run = (): i32 => {
   ev_key(ev, 1)
   console.log(`kept ${key === null ? 0 : key.code}, later ${read()}`)
   console.log(`last ${lastRead(ev, 5)}, last key ${lastKey(ev, 7)}`)
+  const r = new Reading()
+  const short: NumShort = { type: Tag.KEY, n: 9 }
+  put(r, short)
+  console.log(`narrowed ${narrowed(ev)}, last of ${lastOf(r, 3)}`)
   console.log(`walked ${walk(ev, new Link(1, new Link(2, new Link(3, null))))}`)
   return 0
 }

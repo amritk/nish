@@ -121,6 +121,7 @@ const MARKED = Object.fromEntries([
   ["PackedDeep", { packed: true, fields: ["i32", "AlignedNested"] }],
   ["BitsByteWide", { aligned: 2, fields: ["u8:1", "u8:7"] }],
   ["NumReals", { union: true, fields: ["f32", "f64"] }],
+  ["NumRealsBack", { union: true, fields: ["f64", "f32"] }],
   ["NumOne", { union: true, fields: ["f64"] }],
   ["HoldsNumOne", { fields: ["NumOne"] }],
 ])
@@ -340,14 +341,14 @@ const nishType = (field) => {
     : `Record<integer<0, ${length - 1}>, ${SCALARS[type].nish}>`
 }
 
-/** The class: a union's members are placed, its bitfield by its first bit. One member alone needs no placing. */
+/** The class: a union's members are placed, its bitfield by its first bit. */
 const nishClass = (name, shape) => {
   const { fields, packed, aligned, union } = formOf(shape)
   const markers = [...(packed ? ["CPacked"] : []), ...(aligned ? [`CAligned<${aligned}>`] : [])]
   const said = markers.length > 0 ? ` implements ${markers.join(", ")}` : ""
   const placed = (field) => {
     const type = nishType(field)
-    if (!union || fields.length === 1) {
+    if (!union) {
       return type
     }
     return field.includes(":") ? type.replace(">", ", 0>") : `CAt<${type}, 0>`
@@ -448,7 +449,7 @@ const isMarked = (shapes, shape) => {
   return (
     packed === true ||
     aligned !== undefined ||
-    (union === true && fields.length > 1) ||
+    union === true ||
     fields
       .map(parseField)
       .some(({ type, bits }) => bits !== null || (type in shapes && isMarked(shapes, shapes[type])))

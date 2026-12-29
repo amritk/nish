@@ -10,6 +10,21 @@ struct Mixed (class) size=16 align=8
 struct Holder (class) size=24 align=8
   field tag: u8 index=0 offset=0
   field inner: Mixed index=1 offset=8
+struct After (class) size=4 align=4
+  field a: u32 index=0 offset=0
+  field b: u32 index=1 offset=0
+struct UpperHalf (class) size=8 align=4
+  field f: f32 index=0 offset=4
+function after_total(a: After): i32 -> @after_total
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer a: size=4 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function upper_half(u: UpperHalf): f32 -> @upper_half
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer u: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function mixed_total(m: Mixed): i64 -> @mixed_total
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
@@ -29,10 +44,14 @@ function show(m: Mixed): void -> @show
 function run(): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via show
-  calls: holder_total mixed_total nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_from_i64 nish_str_from_u64 show
-  stackSites=2 stackLocals=2
+  calls: after_total holder_total mixed_total nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_from_f64 nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 show upper_half
+  stackSites=4 stackLocals=4
   local +0:9 m: Mixed (const)
   callee +11:3 show -> @show
   callee +15:15 mixed_total -> @mixed_total
   local +16:9 h: Holder (const)
   callee +22:15 holder_total -> @holder_total
+  local +23:9 after: After (const)
+  callee +26:15 after_total -> @after_total
+  local +27:9 upper: UpperHalf (const)
+  callee +29:15 upper_half -> @upper_half

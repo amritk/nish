@@ -13,6 +13,15 @@ struct EvTxt (interface) size=16 align=8
 struct Event (class) size=16 align=8
   field type: i32 index=0 offset=0
   field data: EvKey | EvTxt index=1 offset=8
+struct NumShort (interface) size=8 align=4
+  field type: Tag.KEY index=0 offset=0 readonly
+  field n: i32 index=1 offset=4
+struct NumLong (interface) size=16 align=8
+  field type: Tag.TXT index=0 offset=0 readonly
+  field t: i64 index=1 offset=8
+struct Reading (class) size=16 align=8
+  field type: i32 index=0 offset=0
+  field data: NumShort | NumLong index=1 offset=8
 struct Link (class) size=16 align=8
   field code: i32 index=0 offset=0
   field next: Link | null index=1 offset=8
@@ -35,6 +44,14 @@ function total(ev: Event): i32 -> @total
   stackSites=0 stackLocals=0
   local +0:9 e: EvKey | EvTxt (const)
   local +2:11 known: Tag (const)
+function narrowed(ev: Event): i32 -> @narrowed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_alloc_struct nish_arena_mark nish_arena_release nish_panic
+  pointer ev: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 e: EvKey | EvTxt (const)
+  local +2:11 kept: Tag.KEY (const)
+  local +3:11 known: Tag (const)
 function named(ev: Event, names: string[]): string -> @named
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_alloc_struct nish_arena_mark nish_arena_release nish_panic nish_panic_index
@@ -64,6 +81,13 @@ function lastRead(ev: Event, passes: i32): i32 -> @lastRead
   local -2:7 last: EvKey | EvTxt (let)
   local -1:12 i: i32 (let)
   callee +0:5 ev_key -> @ev_key
+function lastOf(r: Reading, passes: i32): i32 -> @lastOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_alloc_struct nish_panic
+  pointer r: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 last: NumShort | NumLong (let)
+  local +1:12 i: i32 (let)
 function lastKey(ev: Event, passes: i32): i32 -> @lastKey
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -85,11 +109,17 @@ function walk(ev: Event, head: Link): i32 -> @walk
   local +1:7 keys: i32 (let)
   local +2:12 i: i32 (let)
   local +3:11 next: Link | null (const)
+function put(r: Reading, d: NumShort | NumLong): void -> @put
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: d
+  pointer r: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function run(): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:61
-  calls: $ref.0.fr0.i32.0 Link.constructor ev_key keyOf lastKey lastRead later named nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 total walk
-  stackSites=1 stackLocals=0
+  calls: $ref.0.fr0.i32.0 Link.constructor ev_key keyOf lastKey lastOf lastRead later named narrowed nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 put total walk
+  stackSites=2 stackLocals=1
   local -6:9 ev: Event (const)
   callee -5:3 ev_key -> @ev_key
   callee -4:24 total -> @total
@@ -102,10 +132,15 @@ function run(): i32 -> @run [exported]
   callee +0:61 $ref.0.fr0.i32.0 -> @$ref.0.fr0.i32.0
   callee +1:23 lastRead -> @lastRead
   callee +1:52 lastKey -> @lastKey
-  callee +2:25 walk -> @walk
-  callee +2:34 new Link -> @Link.constructor
-  callee +2:46 new Link -> @Link.constructor
-  callee +2:58 new Link -> @Link.constructor
+  local +2:9 r: Reading (const)
+  local +3:9 short: NumShort (const)
+  callee +4:3 put -> @put
+  callee +5:27 narrowed -> @narrowed
+  callee +5:52 lastOf -> @lastOf
+  callee +6:25 walk -> @walk
+  callee +6:34 new Link -> @Link.constructor
+  callee +6:46 new Link -> @Link.constructor
+  callee +6:58 new Link -> @Link.constructor
 function () => ...(e: EvKey | EvTxt): i32 -> @later$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

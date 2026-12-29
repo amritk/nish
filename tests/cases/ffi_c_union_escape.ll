@@ -2,6 +2,9 @@
 %struct.EvKey = type { i32, %struct.KeyInfo* }
 %struct.EvTxt = type { i32, i64 }
 %struct.Event = type { [16 x i8] }
+%struct.NumShort = type { i32, i32 }
+%struct.NumLong = type { i32, i64 }
+%struct.Reading = type { [16 x i8] }
 %struct.Link = type { i32, %struct.Link* }
 %struct.nish_array = type { i64, i64, i8* }
 %union.tagged = type { i32 }
@@ -9,16 +12,19 @@
 
 @.str.0 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"`Event.data` was read while `type` names no member of the union\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
-@.str.2 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"total \00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", named \00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"zero\00" }, align 8
-@.str.5 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"one\00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"two\00" }, align 8
-@.str.7 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"kept \00" }, align 8
-@.str.8 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", later \00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"last \00" }, align 8
-@.str.10 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c", last key \00" }, align 8
-@.str.11 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"walked \00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [66 x i8] } { i64 65, [66 x i8] c"`Reading.data` was read while `type` names no member of the union\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"total \00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", named \00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"zero\00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"one\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"two\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"kept \00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", later \00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"last \00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c", last key \00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"narrowed \00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c", last of \00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"walked \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @ev_key(%struct.Event*, i32)
@@ -176,6 +182,96 @@ if.end:
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
   unreachable
+}
+
+define internal noundef i32 @narrowed(%struct.Event* noundef nonnull readonly align 8 dereferenceable(16) nocapture %ev) #1 {
+entry:
+  %e.addr = alloca %union.tagged*, align 8
+  %kept.addr = alloca i32, align 4
+  %known.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = getelementptr inbounds %struct.Event, %struct.Event* %ev, i32 0, i32 0, i64 0
+  %1 = bitcast i8* %0 to i32*
+  %2 = load i32, i32* %1, align 4
+  switch i32 %2, label %union.unknown [
+    i32 1, label %union.member
+    i32 2, label %union.member.1
+  ]
+
+union.unknown:
+  call void @nish_panic(i8* bitcast ({ i64, [64 x i8] }* @.str.0 to i8*))
+  unreachable
+
+union.member:
+  %3 = getelementptr inbounds %struct.Event, %struct.Event* %ev, i32 0, i32 0, i64 8
+  %4 = bitcast i8* %3 to %struct.KeyInfo*
+  %5 = bitcast %struct.KeyInfo* %4 to i8*
+  %6 = call i8* @nish_alloc_struct(i64 8)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %6, i8* align 8 %5, i64 8, i1 false)
+  %7 = bitcast i8* %6 to %struct.KeyInfo*
+  %8 = call i8* @nish_alloc_struct(i64 16)
+  %9 = bitcast i8* %8 to %struct.EvKey*
+  %10 = getelementptr inbounds %struct.EvKey, %struct.EvKey* %9, i32 0, i32 0
+  store i32 1, i32* %10, align 4
+  %11 = getelementptr inbounds %struct.EvKey, %struct.EvKey* %9, i32 0, i32 1
+  store %struct.KeyInfo* %7, %struct.KeyInfo** %11, align 8
+  %12 = bitcast %struct.EvKey* %9 to %union.tagged*
+  br label %union.read
+
+union.member.1:
+  %13 = getelementptr inbounds %struct.Event, %struct.Event* %ev, i32 0, i32 0, i64 8
+  %14 = bitcast i8* %13 to i64*
+  %15 = load i64, i64* %14, align 8
+  %16 = call i8* @nish_alloc_struct(i64 16)
+  %17 = bitcast i8* %16 to %struct.EvTxt*
+  %18 = getelementptr inbounds %struct.EvTxt, %struct.EvTxt* %17, i32 0, i32 0
+  store i32 2, i32* %18, align 4
+  %19 = getelementptr inbounds %struct.EvTxt, %struct.EvTxt* %17, i32 0, i32 1
+  store i64 %15, i64* %19, align 8
+  %20 = bitcast %struct.EvTxt* %17 to %union.tagged*
+  br label %union.read
+
+union.read:
+  %21 = phi %union.tagged* [ %12, %union.member ], [ %20, %union.member.1 ]
+  store %union.tagged* %21, %union.tagged** %e.addr, align 8
+  %22 = load %union.tagged*, %union.tagged** %e.addr, align 8
+  %23 = getelementptr inbounds %union.tagged, %union.tagged* %22, i32 0, i32 0
+  %24 = load i32, i32* %23, align 4
+  %25 = icmp eq i32 %24, 1
+  br i1 %25, label %if.then, label %if.end
+
+if.then:
+  %26 = load %union.tagged*, %union.tagged** %e.addr, align 8
+  %27 = bitcast %union.tagged* %26 to %struct.EvKey*
+  %28 = getelementptr inbounds %struct.EvKey, %struct.EvKey* %27, i32 0, i32 0
+  %29 = load i32, i32* %28, align 4
+  store i32 %29, i32* %kept.addr, align 4
+  %30 = load i32, i32* %kept.addr, align 4
+  store i32 %30, i32* %known.addr, align 4
+  %31 = load i32, i32* %known.addr, align 4
+  %32 = icmp eq i32 %31, 1
+  br i1 %32, label %cond.true, label %cond.false
+
+cond.true:
+  %33 = load %union.tagged*, %union.tagged** %e.addr, align 8
+  %34 = bitcast %union.tagged* %33 to %struct.EvKey*
+  %35 = getelementptr inbounds %struct.EvKey, %struct.EvKey* %34, i32 0, i32 1
+  %36 = load %struct.KeyInfo*, %struct.KeyInfo** %35, align 8
+  %37 = getelementptr inbounds %struct.KeyInfo, %struct.KeyInfo* %36, i32 0, i32 0
+  %38 = load i32, i32* %37, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %39 = phi i32 [ %38, %cond.true ], [ 0, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %39
+
+if.end:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 0
 }
 
 define internal noundef nonnull align 8 i8* @named(%struct.Event* noundef nonnull readonly align 8 dereferenceable(16) nocapture %ev, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %names) #1 {
@@ -523,6 +619,131 @@ cond.end:
   ret i32 %59
 }
 
+define internal noundef i32 @lastOf(%struct.Reading* noundef nonnull readonly align 8 dereferenceable(16) nocapture %r, i32 noundef %passes) #1 {
+entry:
+  %last.addr = alloca %union.tagged*, align 8
+  %i.addr = alloca i32, align 4
+  %0 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 0
+  %1 = bitcast i8* %0 to i32*
+  %2 = load i32, i32* %1, align 4
+  switch i32 %2, label %union.unknown [
+    i32 1, label %union.member
+    i32 2, label %union.member.1
+  ]
+
+union.unknown:
+  call void @nish_panic(i8* bitcast ({ i64, [66 x i8] }* @.str.2 to i8*))
+  unreachable
+
+union.member:
+  %3 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %4 = bitcast i8* %3 to i32*
+  %5 = load i32, i32* %4, align 4
+  %6 = call i8* @nish_alloc_struct(i64 8)
+  %7 = bitcast i8* %6 to %struct.NumShort*
+  %8 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %7, i32 0, i32 0
+  store i32 1, i32* %8, align 4
+  %9 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %7, i32 0, i32 1
+  store i32 %5, i32* %9, align 4
+  %10 = bitcast %struct.NumShort* %7 to %union.tagged*
+  br label %union.read
+
+union.member.1:
+  %11 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %12 = bitcast i8* %11 to i64*
+  %13 = load i64, i64* %12, align 8
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  %15 = bitcast i8* %14 to %struct.NumLong*
+  %16 = getelementptr inbounds %struct.NumLong, %struct.NumLong* %15, i32 0, i32 0
+  store i32 2, i32* %16, align 4
+  %17 = getelementptr inbounds %struct.NumLong, %struct.NumLong* %15, i32 0, i32 1
+  store i64 %13, i64* %17, align 8
+  %18 = bitcast %struct.NumLong* %15 to %union.tagged*
+  br label %union.read
+
+union.read:
+  %19 = phi %union.tagged* [ %10, %union.member ], [ %18, %union.member.1 ]
+  store %union.tagged* %19, %union.tagged** %last.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %20 = load i32, i32* %i.addr, align 4
+  %21 = icmp slt i32 %20, %passes
+  br i1 %21, label %for.body, label %for.end
+
+for.body:
+  %22 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 0
+  %23 = bitcast i8* %22 to i32*
+  %24 = load i32, i32* %23, align 4
+  switch i32 %24, label %union.unknown.1 [
+    i32 1, label %union.member.2
+    i32 2, label %union.member.3
+  ]
+
+union.unknown.1:
+  call void @nish_panic(i8* bitcast ({ i64, [66 x i8] }* @.str.2 to i8*))
+  unreachable
+
+union.member.2:
+  %25 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %26 = bitcast i8* %25 to i32*
+  %27 = load i32, i32* %26, align 4
+  %28 = call i8* @nish_alloc_struct(i64 8)
+  %29 = bitcast i8* %28 to %struct.NumShort*
+  %30 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %29, i32 0, i32 0
+  store i32 1, i32* %30, align 4
+  %31 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %29, i32 0, i32 1
+  store i32 %27, i32* %31, align 4
+  %32 = bitcast %struct.NumShort* %29 to %union.tagged*
+  br label %union.read.1
+
+union.member.3:
+  %33 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %34 = bitcast i8* %33 to i64*
+  %35 = load i64, i64* %34, align 8
+  %36 = call i8* @nish_alloc_struct(i64 16)
+  %37 = bitcast i8* %36 to %struct.NumLong*
+  %38 = getelementptr inbounds %struct.NumLong, %struct.NumLong* %37, i32 0, i32 0
+  store i32 2, i32* %38, align 4
+  %39 = getelementptr inbounds %struct.NumLong, %struct.NumLong* %37, i32 0, i32 1
+  store i64 %35, i64* %39, align 8
+  %40 = bitcast %struct.NumLong* %37 to %union.tagged*
+  br label %union.read.1
+
+union.read.1:
+  %41 = phi %union.tagged* [ %32, %union.member.2 ], [ %40, %union.member.3 ]
+  store %union.tagged* %41, %union.tagged** %last.addr, align 8
+  br label %for.inc
+
+for.inc:
+  %42 = load i32, i32* %i.addr, align 4
+  %43 = add nsw i32 %42, 1
+  store i32 %43, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %44 = load %union.tagged*, %union.tagged** %last.addr, align 8
+  %45 = getelementptr inbounds %union.tagged, %union.tagged* %44, i32 0, i32 0
+  %46 = load i32, i32* %45, align 4
+  %47 = icmp eq i32 %46, 1
+  br i1 %47, label %cond.true, label %cond.false
+
+cond.true:
+  %48 = load %union.tagged*, %union.tagged** %last.addr, align 8
+  %49 = bitcast %union.tagged* %48 to %struct.NumShort*
+  %50 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %49, i32 0, i32 1
+  %51 = load i32, i32* %50, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %52 = phi i32 [ %51, %cond.true ], [ 0, %cond.false ]
+  ret i32 %52
+}
+
 define internal noundef i32 @lastKey(%struct.Event* noundef nonnull align 8 dereferenceable(16) nocapture %ev, i32 noundef %passes) #1 {
 entry:
   %last.addr = alloca %struct.KeyInfo*, align 8
@@ -739,6 +960,46 @@ ovf.fail:
   unreachable
 }
 
+define internal void @put(%struct.Reading* noundef nonnull align 8 dereferenceable(16) nocapture %r, %union.tagged* noundef %d) #0 {
+entry:
+  %0 = getelementptr inbounds %union.tagged, %union.tagged* %d, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4
+  switch i32 %1, label %union.none [
+    i32 1, label %union.store
+    i32 2, label %union.store.1
+  ]
+
+union.none:
+  unreachable
+
+union.store:
+  %2 = bitcast %union.tagged* %d to %struct.NumShort*
+  %3 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %2, i32 0, i32 1
+  %4 = load i32, i32* %3, align 4
+  %5 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %6 = bitcast i8* %5 to i32*
+  store i32 %4, i32* %6, align 4
+  %7 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 0
+  %8 = bitcast i8* %7 to i32*
+  store i32 1, i32* %8, align 4
+  br label %union.written
+
+union.store.1:
+  %9 = bitcast %union.tagged* %d to %struct.NumLong*
+  %10 = getelementptr inbounds %struct.NumLong, %struct.NumLong* %9, i32 0, i32 1
+  %11 = load i64, i64* %10, align 8
+  %12 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 8
+  %13 = bitcast i8* %12 to i64*
+  store i64 %11, i64* %13, align 8
+  %14 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 0
+  %15 = bitcast i8* %14 to i32*
+  store i32 2, i32* %15, align 4
+  br label %union.written
+
+union.written:
+  ret void
+}
+
 define noundef i32 @run() #1 {
 entry:
   %ev.addr = alloca %struct.Event*, align 8
@@ -746,6 +1007,9 @@ entry:
   %arr.data = alloca [3 x i8*], align 8
   %key.addr = alloca %struct.KeyInfo*, align 8
   %read.addr = alloca { i32, [1 x i64] }, align 8
+  %r.addr = alloca %struct.Reading*, align 8
+  %Reading.obj = alloca %struct.Reading, align 8
+  %short.addr = alloca %struct.NumShort*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.Event*
@@ -757,8 +1021,8 @@ entry:
   %4 = load %struct.Event*, %struct.Event** %ev.addr, align 8
   %5 = call i32 @total(%struct.Event* %4)
   %6 = call i8* @nish_str_from_i32(i32 %5)
-  %7 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.2 to i8*), i8* %6)
-  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [9 x i8] }* @.str.3 to i8*))
+  %7 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*), i8* %6)
+  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [9 x i8] }* @.str.4 to i8*))
   %9 = load %struct.Event*, %struct.Event** %ev.addr, align 8
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 3, i64* %10, align 8, !alias.scope !10, !noalias !11, !tbaa !15
@@ -769,11 +1033,11 @@ entry:
   store i8* %12, i8** %13, align 8, !alias.scope !10, !noalias !11, !tbaa !16
   %14 = bitcast i8* %12 to i8**
   %15 = getelementptr inbounds i8*, i8** %14, i64 0
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8** %15, align 8, !alias.scope !11, !noalias !10, !tbaa !18
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i8** %15, align 8, !alias.scope !11, !noalias !10, !tbaa !18
   %16 = getelementptr inbounds i8*, i8** %14, i64 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.5 to i8*), i8** %16, align 8, !alias.scope !11, !noalias !10, !tbaa !18
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.6 to i8*), i8** %16, align 8, !alias.scope !11, !noalias !10, !tbaa !18
   %17 = getelementptr inbounds i8*, i8** %14, i64 2
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.6 to i8*), i8** %17, align 8, !alias.scope !11, !noalias !10, !tbaa !18
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.7 to i8*), i8** %17, align 8, !alias.scope !11, !noalias !10, !tbaa !18
   %18 = call i64 @nish_arena_mark()
   %19 = call i8* @named(%struct.Event* %9, %struct.nish_array* %arr.hdr)
   %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
@@ -803,8 +1067,8 @@ cond.false:
 cond.end:
   %32 = phi i32 [ 0, %cond.true ], [ %31, %cond.false ]
   %33 = call i8* @nish_str_from_i32(i32 %32)
-  %34 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*), i8* %33)
-  %35 = call i8* @nish_str_concat(i8* %34, i8* bitcast ({ i64, [9 x i8] }* @.str.8 to i8*))
+  %34 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.8 to i8*), i8* %33)
+  %35 = call i8* @nish_str_concat(i8* %34, i8* bitcast ({ i64, [9 x i8] }* @.str.9 to i8*))
   %36 = load { i32, [1 x i64] }, { i32, [1 x i64] }* %read.addr, align 8
   %37 = call i32 @$ref.0.fr0.i32.0({ i32, [1 x i64] } %36)
   %38 = call i8* @nish_str_from_i32(i32 %37)
@@ -813,27 +1077,51 @@ cond.end:
   %40 = load %struct.Event*, %struct.Event** %ev.addr, align 8
   %41 = call i32 @lastRead(%struct.Event* %40, i32 5)
   %42 = call i8* @nish_str_from_i32(i32 %41)
-  %43 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.9 to i8*), i8* %42)
-  %44 = call i8* @nish_str_concat(i8* %43, i8* bitcast ({ i64, [12 x i8] }* @.str.10 to i8*))
+  %43 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.10 to i8*), i8* %42)
+  %44 = call i8* @nish_str_concat(i8* %43, i8* bitcast ({ i64, [12 x i8] }* @.str.11 to i8*))
   %45 = load %struct.Event*, %struct.Event** %ev.addr, align 8
   %46 = call i32 @lastKey(%struct.Event* %45, i32 7)
   %47 = call i8* @nish_str_from_i32(i32 %46)
   %48 = call i8* @nish_str_concat(i8* %44, i8* %47)
   call void @nish_print(i8* %48)
-  %49 = load %struct.Event*, %struct.Event** %ev.addr, align 8
-  %50 = call i8* @nish_alloc_struct(i64 16)
-  %51 = bitcast i8* %50 to %struct.Link*
-  %52 = call i8* @nish_alloc_struct(i64 16)
-  %53 = bitcast i8* %52 to %struct.Link*
-  %54 = call i8* @nish_alloc_struct(i64 16)
-  %55 = bitcast i8* %54 to %struct.Link*
-  call void @Link.constructor(%struct.Link* %55, i32 3, %struct.Link* null)
-  call void @Link.constructor(%struct.Link* %53, i32 2, %struct.Link* %55)
-  call void @Link.constructor(%struct.Link* %51, i32 1, %struct.Link* %53)
-  %56 = call i32 @walk(%struct.Event* %49, %struct.Link* %51)
-  %57 = call i8* @nish_str_from_i32(i32 %56)
-  %58 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.11 to i8*), i8* %57)
-  call void @nish_print(i8* %58)
+  %49 = bitcast %struct.Reading* %Reading.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %49, i8 0, i64 16, i1 false)
+  store %struct.Reading* %Reading.obj, %struct.Reading** %r.addr, align 8
+  %50 = call i8* @nish_alloc_struct(i64 8)
+  %51 = bitcast i8* %50 to %struct.NumShort*
+  %52 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %51, i32 0, i32 0
+  store i32 1, i32* %52, align 4
+  %53 = getelementptr inbounds %struct.NumShort, %struct.NumShort* %51, i32 0, i32 1
+  store i32 9, i32* %53, align 4
+  store %struct.NumShort* %51, %struct.NumShort** %short.addr, align 8
+  %54 = load %struct.Reading*, %struct.Reading** %r.addr, align 8
+  %55 = load %struct.NumShort*, %struct.NumShort** %short.addr, align 8
+  %56 = bitcast %struct.NumShort* %55 to %union.tagged*
+  call void @put(%struct.Reading* %54, %union.tagged* %56)
+  %57 = load %struct.Event*, %struct.Event** %ev.addr, align 8
+  %58 = call i32 @narrowed(%struct.Event* %57)
+  %59 = call i8* @nish_str_from_i32(i32 %58)
+  %60 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.12 to i8*), i8* %59)
+  %61 = call i8* @nish_str_concat(i8* %60, i8* bitcast ({ i64, [11 x i8] }* @.str.13 to i8*))
+  %62 = load %struct.Reading*, %struct.Reading** %r.addr, align 8
+  %63 = call i32 @lastOf(%struct.Reading* %62, i32 3)
+  %64 = call i8* @nish_str_from_i32(i32 %63)
+  %65 = call i8* @nish_str_concat(i8* %61, i8* %64)
+  call void @nish_print(i8* %65)
+  %66 = load %struct.Event*, %struct.Event** %ev.addr, align 8
+  %67 = call i8* @nish_alloc_struct(i64 16)
+  %68 = bitcast i8* %67 to %struct.Link*
+  %69 = call i8* @nish_alloc_struct(i64 16)
+  %70 = bitcast i8* %69 to %struct.Link*
+  %71 = call i8* @nish_alloc_struct(i64 16)
+  %72 = bitcast i8* %71 to %struct.Link*
+  call void @Link.constructor(%struct.Link* %72, i32 3, %struct.Link* null)
+  call void @Link.constructor(%struct.Link* %70, i32 2, %struct.Link* %72)
+  call void @Link.constructor(%struct.Link* %68, i32 1, %struct.Link* %70)
+  %73 = call i32 @walk(%struct.Event* %66, %struct.Link* %68)
+  %74 = call i8* @nish_str_from_i32(i32 %73)
+  %75 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.14 to i8*), i8* %74)
+  call void @nish_print(i8* %75)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

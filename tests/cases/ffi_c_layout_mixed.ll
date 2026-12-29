@@ -1,16 +1,22 @@
 %struct.Mixed = type { [16 x i8] }
 %struct.Holder = type { [24 x i8] }
+%struct.After = type { [4 x i8] }
+%struct.UpperHalf = type { [8 x i8] }
 
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 
+declare i32 @after_total(%struct.After*)
+declare float @upper_half(double)
 declare i64 @mixed_total(%struct.Mixed*)
 declare i64 @holder_total(%struct.Holder*)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
+declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
@@ -68,6 +74,11 @@ entry:
   %Mixed.obj = alloca %struct.Mixed, align 8
   %h.addr = alloca %struct.Holder*, align 8
   %Holder.obj = alloca %struct.Holder, align 8
+  %after.addr = alloca %struct.After*, align 8
+  %After.obj = alloca %struct.After, align 8
+  %upper.addr = alloca %struct.UpperHalf*, align 8
+  %UpperHalf.obj = alloca %struct.UpperHalf, align 8
+  %UpperHalf.copy = alloca [1 x i64], align 16
   %arena.mark = call i64 @nish_arena_mark()
   %0 = bitcast %struct.Mixed* %Mixed.obj to i8*
   call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 16, i1 false)
@@ -339,6 +350,52 @@ ovf.ok.2:
   %235 = call i64 @holder_total(%struct.Holder* %234)
   %236 = call i8* @nish_str_from_i64(i64 %235)
   call void @nish_print(i8* %236)
+  %237 = bitcast %struct.After* %After.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %237, i8 0, i64 4, i1 false)
+  store %struct.After* %After.obj, %struct.After** %after.addr, align 8
+  %238 = load %struct.After*, %struct.After** %after.addr, align 8
+  %239 = trunc i32 5 to i8
+  %240 = getelementptr inbounds %struct.After, %struct.After* %238, i32 0, i32 0, i64 0
+  %241 = lshr i8 -1, 5
+  %242 = and i8 %239, %241
+  %243 = xor i8 %241, -1
+  %244 = load i8, i8* %240, align 1
+  %245 = and i8 %244, %243
+  %246 = or i8 %245, %242
+  store i8 %246, i8* %240, align 1
+  %247 = load %struct.After*, %struct.After** %after.addr, align 8
+  %248 = trunc i32 19 to i8
+  %249 = getelementptr inbounds %struct.After, %struct.After* %247, i32 0, i32 0, i64 0
+  %250 = lshr i8 -1, 3
+  %251 = and i8 %248, %250
+  %252 = shl i8 %250, 3
+  %253 = shl i8 %251, 3
+  %254 = xor i8 %252, -1
+  %255 = load i8, i8* %249, align 1
+  %256 = and i8 %255, %254
+  %257 = or i8 %256, %253
+  store i8 %257, i8* %249, align 1
+  %258 = load %struct.After*, %struct.After** %after.addr, align 8
+  %259 = call i32 @after_total(%struct.After* %258)
+  %260 = call i8* @nish_str_from_i32(i32 %259)
+  call void @nish_print(i8* %260)
+  %261 = bitcast %struct.UpperHalf* %UpperHalf.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %261, i8 0, i64 8, i1 false)
+  store %struct.UpperHalf* %UpperHalf.obj, %struct.UpperHalf** %upper.addr, align 8
+  %262 = load %struct.UpperHalf*, %struct.UpperHalf** %upper.addr, align 8
+  %263 = getelementptr inbounds %struct.UpperHalf, %struct.UpperHalf* %262, i32 0, i32 0, i64 4
+  %264 = bitcast i8* %263 to float*
+  store float 0x4004000000000000, float* %264, align 4
+  %265 = load %struct.UpperHalf*, %struct.UpperHalf** %upper.addr, align 8
+  %266 = bitcast [1 x i64]* %UpperHalf.copy to i8*
+  %267 = bitcast %struct.UpperHalf* %265 to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %266, i8* align 1 %267, i64 8, i1 false)
+  %268 = bitcast i8* %266 to double*
+  %269 = load double, double* %268, align 8
+  %270 = call float @upper_half(double %269)
+  %271 = fpext float %270 to double
+  %272 = call i8* @nish_str_from_f64(double %271)
+  call void @nish_print(i8* %272)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 

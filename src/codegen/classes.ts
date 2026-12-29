@@ -761,8 +761,8 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   emitRangedStore(emitter, expr, value)
   let store = ptr
   if (kept.base !== null || kept.dropped) {
-    const again = retakeReceiver(emitter, kept)
-    store = bits ? again : structFieldPointer(emitter, info, again, field)
+    // Never a bitfield's: no array holds a `declare class` inline.
+    store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
   }
   if (bits) {
     storeBits(emitter, info, store, field, value)

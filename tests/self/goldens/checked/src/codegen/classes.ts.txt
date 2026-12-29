@@ -305,14 +305,6 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
-function some<FieldInfo, (payload) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsWide$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: holdsWide$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (payload) => ... -> @holdsWide$arrow0
 function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.17.resultText$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow resultText$arrow0
@@ -4987,7 +4979,7 @@ function emitFieldAssignment(emitter: Emitter, expr: Node): string -> @emitField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
   calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf FieldInfo.inline IRFunction.emit IRFunction.emitValue StructInfo.field TypeTable.stripNull accessSuffix compoundIntegerOpcode emitBitwiseCombine emitBoxedArrayAssignment emitFloatArithmetic emitInlineArrayAssignment emitIntBinary emitRangedStore emitStoreReceiver fieldTbaa finishReceiver guardKeep internalErrorFor isBitwiseAssignment isFloat isGuardedAccess loadBits loadField nish_exit nish_panic_index nish_str_concat nish_str_eq placeAlign retakeReceiver storeBits storeCUnion storeField structFieldPointer structInfoOf withoutEquals
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=structInfoOf#0 Emitter.typeOf#0 emitInlineArrayAssignment#0 emitBoxedArrayAssignment#0 emitStoreReceiver#0 Emitter.emitExpression#0 retakeReceiver#0 loadField#0 storeField#0 guardKeep#0 finishReceiver#0 storeCUnion#0 storeField#0 finishReceiver#0 structFieldPointer#0 Emitter.llvm#0 accessSuffix#0 fieldTbaa#0 loadBits#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 retakeReceiver#0 structFieldPointer#0 storeBits#0 finishReceiver#0
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=structInfoOf#0 Emitter.typeOf#0 emitInlineArrayAssignment#0 emitBoxedArrayAssignment#0 emitStoreReceiver#0 Emitter.emitExpression#0 retakeReceiver#0 loadField#0 storeField#0 guardKeep#0 finishReceiver#0 storeCUnion#0 storeField#0 finishReceiver#0 structFieldPointer#0 Emitter.llvm#0 accessSuffix#0 fieldTbaa#0 loadBits#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 structFieldPointer#0 retakeReceiver#0 storeBits#0 finishReceiver#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitInlineArrayAssignment#1 emitBoxedArrayAssignment#1 emitFloatArithmetic#5 emitIntBinary#5 emitRangedStore#1
   stackSites=0 stackLocals=0
   local +0:9 target: Node (const)
@@ -5043,9 +5035,8 @@ function emitFieldAssignment(emitter: Emitter, expr: Node): string -> @emitField
   callee +67:11 compoundIntegerOpcode -> @compoundIntegerOpcode
   callee +74:3 emitRangedStore -> @emitRangedStore
   local +75:7 store: string (let)
-  local +77:11 again: string (const)
-  callee +77:19 retakeReceiver -> @retakeReceiver
-  callee +78:28 structFieldPointer -> @structFieldPointer
+  callee +78:13 structFieldPointer -> @structFieldPointer
+  callee +78:47 retakeReceiver -> @retakeReceiver
   callee +81:5 storeBits -> @storeBits
   callee +83:5 IRFunction.emit -> @IRFunction.emit
   callee +85:3 finishReceiver -> @finishReceiver

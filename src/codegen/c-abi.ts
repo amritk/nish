@@ -359,42 +359,31 @@ const homogeneousFloats = (leaves: CLeaf[], size: i32): i32 => {
 /** The `count` floats of an HFA as one array. */
 const floatsPart = (leaves: CLeaf[], count: i32): CPart => new CPart(`[${count} x ${leaves[0].type}]`, 0)
 
-/** Whether a member, at any depth, is aligned to 16 bytes or more, which only a nested marked struct is. */
+/**
+ * Whether a member is aligned to 16 bytes or more, which only a nested marked
+ * struct is. A tagged union's payload is not asked: with its tag beside it, it
+ * is past the 16 bytes a register takes.
+ */
 const holdsWide = (info: StructInfo): boolean => {
   if (info.cPacked) {
     return false
   }
   for (const field of info.fields) {
     const nested = field.nested
-    if ((nested !== null && nested.align >= 16) || field.tagged.some((payload) => wideMember(payload))) {
+    if (nested !== null && nested.align >= 16) {
       return true
     }
   }
   return false
-}
-
-const wideMember = (payload: FieldInfo): boolean => {
-  const nested = payload.nested
-  return nested !== null && nested.align >= 16
 }
 
 /**
  * Whether the struct is one scalar that fills it, nested or in an array of one
- * or not. A field placed by `CAt` is a union's member, and clang never takes a
- * union for its member.
+ * or not. The only member of a union counts as well: clang takes a union of one
+ * scalar for that scalar, and one of several, which has a leaf for each, for none.
  */
 const isOneScalar = (info: StructInfo, leaves: CLeaf[]): boolean =>
-  leaves.length === 1 && !holdsPlaced(info) && leaves[0].width === info.size
-
-const holdsPlaced = (info: StructInfo): boolean => {
-  for (const field of info.fields) {
-    const nested = field.nested
-    if (field.cOffset >= 0 || field.tagged.length > 0 || (nested !== null && holdsPlaced(nested))) {
-      return true
-    }
-  }
-  return false
-}
+  leaves.length === 1 && leaves[0].width === info.size
 
 const inOneScalar = (leaves: CLeaf[]): CPassing => inParts([new CPart(leaves[0].type, 0)], "")
 

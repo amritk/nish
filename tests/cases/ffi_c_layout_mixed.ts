@@ -14,6 +14,20 @@ declare class Holder {
   inner: Mixed
 }
 
+// A natural bitfield goes on in the bits a placed one leaves of its byte.
+declare class After {
+  a: CBits<u32, 3, 0>
+  b: CBits<u32, 5>
+}
+
+// Only the second half of the eight bytes is a field, and C still passes them
+// all in one floating-point register.
+declare class UpperHalf {
+  f: CAt<f32, 4>
+}
+
+declare function after_total(a: After): i32
+declare function upper_half(u: ByValue<UpperHalf>): f32
 declare function mixed_total(m: Mixed): i64
 declare function holder_total(h: Holder): i64
 
@@ -45,5 +59,12 @@ export const run = (): i32 => {
   h.inner.last = 2
   h.inner.last -= 1
   console.log(holder_total(h))
+  const after = new After()
+  after.a = 5
+  after.b = 19
+  console.log(after_total(after))
+  const upper = new UpperHalf()
+  upper.f = 2.5
+  console.log(upper_half(upper))
   return 0
 }
