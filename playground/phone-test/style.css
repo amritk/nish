@@ -79,8 +79,8 @@ body {
   font: 16px / 22px "phone-test", monospace;
 }
 
-/* With the keyboard open, the text would cover the box. */
-body:has(#plain:focus) #stage {
+/* While the browser's own box is used, the text would cover it; see `makeRoom` in page.mjs. */
+#stage.aside {
   position: relative;
 }
 

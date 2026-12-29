@@ -22,7 +22,8 @@ const status = byId("status")
 const tally = startTally()
 // Both before `startMirror`, which writes to the box when it is told of an input.
 const deletions = watchBackspace(box)
-const plainDeletions = watchBackspace(byId("plain"))
+const plain = byId("plain")
+const plainDeletions = watchBackspace(plain)
 const frames = watchFrames()
 let runnerStats = { waits: 0 }
 const answers = CHECKS.map(() => null)
@@ -61,7 +62,7 @@ const copyReport = async () => {
     times: [
       ["Longest held Backspace in the text above", deletions.lines()],
       ["Longest held Backspace in the browser's own box", plainDeletions.lines()],
-      ["Frames in which the text scrolled", frames.lines(runnerStats.waits)],
+      ["Scrolling the text by touch", frames.lines(runnerStats.waits)],
     ],
   })
   // Shown as well as copied, since a browser can refuse the clipboard.
@@ -169,6 +170,23 @@ const keepAboveKeyboard = () => {
   box.addEventListener("blur", place)
 }
 
+/**
+ * Lets the text scroll away with the page while the browser's own box is used,
+ * which it would cover. It sticks to the top again once the text is used, or once
+ * it is at its own place: any sooner, it would drop onto what a finger is tapping.
+ */
+const makeRoom = () => {
+  const back = () => {
+    if (document.activeElement !== plain && stage.getBoundingClientRect().top >= 0) {
+      stage.classList.remove("aside")
+    }
+  }
+  plain.addEventListener("focus", () => stage.classList.add("aside"))
+  plain.addEventListener("blur", back)
+  window.addEventListener("scroll", back, { passive: true })
+  box.addEventListener("focus", () => stage.classList.remove("aside"))
+}
+
 const run = async () => {
   const [runner, font] = await Promise.all([
     startGfx(canvas, "./main.wasm", {
@@ -202,23 +220,26 @@ const run = async () => {
     throw new Error("the font did not load")
   }
 
-  const mirror = startMirror(box, documentOf(module))
+  const mirror = startMirror(box, documentOf(module), deletions.pointed)
   openOnTap(module)
   keepAboveKeyboard()
+  makeRoom()
 
   let version = -1
   let width = 0
   let height = 0
   const frame = (now) => {
-    frames.see(now, module.scrolled())
+    frames.see(now, module.scrolled(), module.scrolling())
     if (canvas.clientWidth > 0) {
       const scale = canvas.width / canvas.clientWidth
       module.setScale(scale)
       module.setSight(Math.round(stage.clientHeight * scale))
     }
     if (canvas.width !== width || canvas.height !== height) {
-      // Each one empties the canvas for a frame.
-      tally.add({ type: "canvas resize" })
+      // Each one empties the canvas for a frame. The first is only its start.
+      if (width > 0) {
+        tally.add({ type: "canvas resize" })
+      }
       version = -1
       width = canvas.width
       height = canvas.height

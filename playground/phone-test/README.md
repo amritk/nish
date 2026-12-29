@@ -19,7 +19,8 @@ Nothing links to the page, and search engines are asked not to list it.
 
 `playground/build.mjs` builds it into `dist/phone-test/`. The font is
 [`playground/fonts/mono-subset.ttf`](../fonts/README.md). The checks are
-`tests/playground/phone-test.mjs`, in `node tests/run.js playground`.
+`tests/playground/phone-test.mjs`, in `node tests/run.js playground`, and
+`tests/playground/scroll-time.mjs` measures how long the frames of a scroll take.
 
 The page prints the commit it was built from, and so does its report.
 
@@ -37,10 +38,20 @@ line here, and that deploys it.
 - A finger that lands on coasting text stops it, and now also scrolls it when it
   goes on to drag. That whole drag did nothing before, so of two quick flicks the
   second was lost.
+- A slow frame just before a finger lifts no longer throws the text too far. The
+  finger's speed was told from at most eight steps of time, however long the frame.
 - An open keyboard covers the end of the canvas and no longer changes its size.
   A canvas that takes a new size is empty until the next frame, and that was the
   flash when the box lost the focus and when it got it back.
+- With so little in sight that a row and the room under it do not fit, the text
+  stays where it is while a keyboard slides in. It moved up and down before.
+- A box of the browser's own is under the checklist, for the same keyboard
+  without this page's drawing. The text makes room while that box is used, and
+  keeps clear of a tap on an answer right after.
 - The report says how the longest held Backspace came, in the drawn text and in
-  a box of the browser's own under the checklist, and how long the frames of a
-  scroll took. Why Backspace did not speed up is not known yet: if both boxes
-  show the same, it is the keyboard, and if not, it is this page.
+  the browser's own box. Why Backspace did not speed up is not known yet: if both
+  boxes show the same, it is the keyboard, and if not, it is this page. The
+  longest wait is "not known" when no `keydown` came.
+- The report says how evenly a scroll moved the text, each move timed from the
+  one before. A finger that rests or creeps for less than 150 ms counts as time
+  too; one that does so for longer counts as a stop.

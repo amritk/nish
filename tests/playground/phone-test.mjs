@@ -77,6 +77,10 @@ const N = {
   handleRoom: "a selection brought into sight leaves its handle clear of the edge that scrolls",
   fastHold: "on a 144 Hz screen, and on a busy page, a held finger selects its word",
   fastCoast: "on a 144 Hz screen the coasting ends, and the next tap moves the cursor",
+  thrown: "a slow frame before the finger lifts throws the text no farther than the finger went",
+  tells: "the report shows a turned phone, a page put away, slow frames, a finger that rests and a screen that is behind",
+  aside: "with the browser's own box in use, the text stays clear of a tap on an answer until it is back at its place",
+  narrow: "the text keeps its place while less than the cursor's row is in sight",
   evenCoast: "a coasting text moves on every frame, by as much as the frame took",
   movedPicture: "a scroll paints only what came in at the edge, and shows what painting it all would",
   placed: "a place chosen while the text coasts ends the coasting",
@@ -241,21 +245,28 @@ const pureChecks = (record) => {
 }
 
 const timesCheck = (record) => {
-  const handlers = {}
-  const box = {
-    value: "x".repeat(200),
-    addEventListener: (kind, handler) => {
-      handlers[kind] = handler
-    },
-  }
-  const watch = watchBackspace(box)
-  // Times still to come, so that no event has waited.
-  let now = performance.now() + 1e6
-  const press = (after, characters, key = "Backspace") => {
-    now += after
-    handlers.keydown({ type: "keydown", key, timeStamp: now })
-    box.value = characters < 0 ? `${box.value}y` : box.value.slice(characters)
-    handlers.input({ timeStamp: now })
+  /** A box, its watch and a finger on Backspace. `behind` is how late the page is told of a key. */
+  const startHold = () => {
+    const handlers = {}
+    const box = {
+      value: "x".repeat(200),
+      addEventListener: (kind, handler) => {
+        handlers[kind] = handler
+      },
+    }
+    let now = 1e6
+    let late = 0
+    const watch = watchBackspace(box, () => now + late)
+    const press = (after, characters, { key = "Backspace", behind = 0 } = {}) => {
+      now += after
+      late = behind
+      if (key !== null) {
+        handlers.keydown({ type: "keydown", key, timeStamp: now })
+      }
+      box.value = characters < 0 ? `${box.value}y` : box.value.slice(characters)
+      handlers.input({ timeStamp: now + behind })
+    }
+    return { box, watch, press }
   }
   const lines = (...counts) =>
     [
@@ -269,9 +280,10 @@ const timesCheck = (record) => {
       "changes to the box by the page",
       "longest wait for the page in ms",
     ].map((what, i) => `  ${what}: ${counts[i]}`)
-  const seen = [["no hold", watch.lines(), lines(0, 0, 0, 0, 0, 0, 0, 0, 0)]]
+  const { box, watch, press } = startHold()
+  const seen = [["no hold", watch.lines(), lines(0, 0, 0, 0, 0, 0, 0, 0, "not known")]]
   for (const [after, characters, key] of [[0, 1], [400, 1], [100, 1], [100, 1, "Unidentified"], [40, 5], [40, 5], [40, 5]]) {
-    press(after, characters, key)
+    press(after, characters, { key })
   }
   const first = lines(7, 19, 5, 720, 100, 40, 6, 0, 0)
   seen.push(["a hold that speeds up", watch.lines(), first])
@@ -289,17 +301,69 @@ const timesCheck = (record) => {
   press(50, 1)
   seen.push(["the page wrote during one", watch.lines(), lines(8, 8, 1, 350, 50, 50, 8, 1, 0)])
 
-  const frames = watchFrames()
-  let time = 100
-  for (const [ms, at] of [[0, 0], [500, 0], ...Array.from({ length: 19 }, (_, i) => [16, i + 1]), [90, 20], [300, 20], [5000, 21]]) {
-    time += ms
-    frames.see(time, at)
+  const pointed = startHold()
+  pointed.press(0, 1)
+  pointed.watch.pointed()
+  pointed.press(50, 1)
+  pointed.press(50, 1)
+  seen.push(["the page moved the cursor during one", pointed.watch.lines(), lines(3, 3, 1, 100, 50, 50, 3, 1, 0)])
+
+  // The keys come evenly, and the page is told of the third 700 ms late and of the next two still late.
+  const stalled = startHold()
+  for (const behind of [0, 0, 700, 650, 600, 0]) {
+    stalled.press(50, 1, { behind })
   }
-  seen.push([
-    "the frames",
-    frames.lines(3).map((line) => Number(/\d+$/.exec(line)[0])),
-    [21, 16, 90, 1000, 3],
-  ])
+  seen.push(["the page stalled during one", stalled.watch.lines(), lines(6, 6, 1, 250, 50, 50, 6, 0, 700)])
+
+  const keyless = startHold()
+  for (let i = 0; i < 3; i++) {
+    keyless.press(50, 1, { key: null, behind: 20 })
+  }
+  seen.push(["no keys told of", keyless.watch.lines(), lines(3, 3, 1, 100, 50, 50, 0, 0, "not known")])
+
+  /** The figures for frames given as the time since the one before, the text's place and what scrolls it. */
+  const timed = (list) => {
+    const frames = watchFrames()
+    let time = 0
+    for (const [ms, at, scrolling] of list) {
+      time += ms
+      frames.see(time, at, scrolling)
+    }
+    return frames.lines(3).map((line) => Number(/\d+$/.exec(line)[0]))
+  }
+  const rests = (count, at, scrolling) => Array.from({ length: count }, () => [16, at, scrolling])
+  const steady = Array.from({ length: 19 }, (_, i) => [16, i + 1, 2])
+  seen.push(
+    [
+      "every frame moves the text",
+      timed([[100, 0, 2], [500, 0, 2], ...steady, [90, 20, 2], [300, 20, 2], [5000, 21, 2]]),
+      [21, 16, 90, 1000, 0, 3],
+    ],
+    [
+      "one frame in seven does",
+      timed([[100, 0, 1], ...Array.from({ length: 10 }, (_, i) => [...rests(6, i, 1), [16, i + 1, 1]]).flat()]),
+      [10, 112, 112, 112, 0, 3],
+    ],
+    [
+      "a finger rests, a coast stands still, and typing moves the text",
+      timed([
+        [100, 0, 0],
+        [16, 1, 1],
+        [16, 2, 1],
+        ...rests(20, 2, 1),
+        [16, 3, 1],
+        [16, 4, 2],
+        ...rests(12, 4, 2),
+        [16, 5, 2],
+        [16, 6, 0],
+        [16, 20, 0],
+        [16, 30, 0],
+        [16, 31, 1],
+      ]),
+      [6, 16, 208, 208, 1, 3],
+    ],
+    ["one frame is slow", timed([[100, 0, 0], [16, 1, 1], [400, 2, 1]]), [2, 16, 400, 400, 0, 3]]
+  )
   compare(record, N.times, seen)
 }
 
@@ -625,6 +689,27 @@ const browserChecks = async (record, browser, url, head) => {
     return pace.late()
   }
 
+  /** The report's counts, by section and by what each is of. */
+  const reported = async (page) => {
+    const text = await page.evaluate(() => {
+      document.getElementById("copy").click()
+      const report = document.getElementById("report")
+      report.hidden = true
+      return report.textContent
+    })
+    const [events, ours, theirs, scrolling] = text
+      .split("\n\n")
+      .slice(2)
+      .map((section) =>
+        Object.fromEntries(
+          [...section.matchAll(/^ {2}(.+): (.+)$/gm)].map(([, what, count]) => [what, Number(count)])
+        )
+      )
+    return { events, ours, theirs, scrolling }
+  }
+  // What `N.tells` compares, from more than one page.
+  const told = []
+
   /** Waits until the coasting is over. */
   const still = async ({ state }) => {
     let had = -1
@@ -730,6 +815,190 @@ const browserChecks = async (record, browser, url, head) => {
       ["the ways it went", seen.map(({ moved }) => Math.sign(moved)), seen.map(({ by }) => Math.sign(by))],
       ["the rows painted", seen.map(({ painted }) => painted), seen.map(({ moved }) => Math.abs(moved))],
       ["what painting it all gives", seen.map(({ whole }) => whole), seen.map(() => ({ changed: 0, painted: 0 }))],
+    ])
+  }
+
+  /** A frame of half a second under a finger and one in a coast, then a finger that rests, then a screen that is behind. */
+  const slowFramesCheck = async ({ fast, still, whileCoasting }) => {
+    const { page, touch } = fast
+    const frameTakes = (ms) =>
+      page.evaluate((took) => {
+        globalThis.frameTook = took
+      }, ms)
+    const go = async (y, by, count) => {
+      for (let i = 1; i <= count; i++) {
+        await touch("touchMove", [200, y + by * i])
+        await wait(16)
+      }
+      return y + by * count
+    }
+    const land = async () => {
+      await touch("touchStart", [200, 480])
+      await wait(40)
+      return go(480, -15, 3)
+    }
+    const scrolling = async () => (await reported(page)).scrolling
+    const before = await scrolling()
+
+    const swipe = async () => {
+      await page.evaluate(() => globalThis.kit.open(`|${"some words\n".repeat(300)}`))
+      const pace = startPace()
+      const y = await land()
+      await page.evaluate(() => {
+        const { module } = globalThis.phoneTest
+        // Not while the finger could still be a long press, which half a second makes it.
+        if (module.scrolling() !== 1) {
+          throw new Error("the finger does not scroll the text")
+        }
+        globalThis.thrown = { from: module.scrolled(), had: module.scrolled(), most: 0 }
+        globalThis.onFrame = () => {
+          const { thrown } = globalThis
+          const at = module.scrolled()
+          if (globalThis.frameTook === 500) {
+            thrown.shown()
+          }
+          globalThis.frameTook = thrown.slow ? 500 : undefined
+          thrown.slow = false
+          if (module.scrolling() === 1) {
+            thrown.most = Math.max(thrown.most, at - thrown.had)
+            thrown.from = at
+          }
+          thrown.had = at
+        }
+      })
+      const last = await go(y, -25, 9)
+      // The frame that shows the last move is the slow one, whichever that is,
+      // and the finger lifts after it.
+      await page.evaluate(() => {
+        const { thrown } = globalThis
+        thrown.done = new Promise((resolve) => {
+          thrown.shown = resolve
+        })
+        const slow = () => {
+          thrown.slow = true
+        }
+        document.addEventListener("pointermove", slow, { once: true, capture: true })
+      })
+      await go(last, -50, 1)
+      await page.evaluate(() => globalThis.thrown.done)
+      await touch("touchEnd")
+      await pace.wait(100)
+      await still(fast)
+      const seen = await page.evaluate(() => {
+        globalThis.onFrame = undefined
+        const { from, most } = globalThis.thrown
+        return { from, most, over: globalThis.phoneTest.module.scrolled() }
+      })
+      // A finger that no frame saw move before it lifted threw nothing.
+      const late = seen.over > seen.from ? pace.late() : Number.POSITIVE_INFINITY
+      return { late, went: seen.over - seen.from, most: seen.most }
+    }
+    const { went, most } = await whileCoasting(swipe)
+    // A coast goes 60 times a speed, and half a second is 60 of the steps that a speed is over.
+    record(N.thrown, went > most * 0.1 && went <= most * 1.05, `${went} after a frame of at most ${most}`)
+
+    const flick = await land()
+    await page.evaluate(() => {
+      const { module } = globalThis.phoneTest
+      let coasted = 0
+      globalThis.onFrame = () => {
+        if (globalThis.frameTook === 500) {
+          globalThis.onFrame = undefined
+          globalThis.frameTook = undefined
+        } else if (module.scrolling() === 2 && ++coasted === 5) {
+          globalThis.frameTook = 500
+        }
+      }
+    })
+    await go(flick, -25, 10)
+    await touch("touchEnd")
+    await still(fast)
+    const slow = await scrolling()
+
+    const y = await land()
+    await frameTakes(50)
+    await wait(600)
+    await frameTakes(undefined)
+    await go(y, -15, 3)
+    await wait(100)
+    await touch("touchEnd")
+    await still(fast)
+    const rested = await scrolling()
+
+    await page.evaluate(() => {
+      globalThis.workDone = GPUQueue.prototype.onSubmittedWorkDone
+      GPUQueue.prototype.onSubmittedWorkDone = function () {
+        return globalThis.workDone.call(this).then(() => globalThis.kit.rest(250))
+      }
+    })
+    await go(await land(), -15, 10)
+    await touch("touchEnd")
+    await page.evaluate(() => {
+      GPUQueue.prototype.onSubmittedWorkDone = globalThis.workDone
+    })
+    await still(fast)
+    const behind = await scrolling()
+
+    const [longest, stops, skipped] = [
+      "ms for the longest",
+      "stops with the finger down",
+      "turns skipped while the screen was behind",
+    ]
+    told.push(
+      ["the scrolls so far", before.moves > 0 && before[longest] < 500, true],
+      ["a frame of half a second", slow[longest] >= 500, true],
+      ["a finger that rests", rested[stops] > slow[stops], true],
+      ["a screen that is behind", behind[skipped] >= rested[skipped] + 3, true]
+    )
+  }
+
+  const narrowCheck = async ({ page }) => {
+    const places = await page.evaluate(async () => {
+      const { module } = globalThis.phoneTest
+      await globalThis.kit.open(`${"some words\n".repeat(50)}|${"some words\n".repeat(50)}`)
+      // As a keyboard that slides over most of the page changes it, a frame each.
+      return [30, 36, 30, 36, 30].map((sight) => {
+        module.setSight(sight)
+        return module.scrolled()
+      })
+    })
+    compare(record, N.narrow, [
+      ["where the text is", places, places.map(() => places[0])],
+      ["it is scrolled", places[0] > 0, true],
+    ])
+  }
+
+  const asideCheck = async ({ second, tapAt }) => {
+    const { page } = second
+    await page.evaluate(() => globalThis.moveViewport({ height: innerHeight, offsetTop: 0 }))
+    const placed = () => page.evaluate(() => getComputedStyle(document.getElementById("stage")).position)
+    const tapped = []
+    for (const line of [6, 8]) {
+      // Where the text would lie if it stuck to the top.
+      const [x, y] = await page.evaluate((i) => {
+        document.getElementById("plain").focus({ preventScroll: true })
+        const answer = document.querySelector(`input[name="check-${i}"]`)
+        window.scrollBy(0, answer.getBoundingClientRect().top - 60)
+        const { left, top, width, height } = answer.getBoundingClientRect()
+        return [left + width / 2, top + height / 2]
+      }, line)
+      await wait(200)
+      await tapAt(second, x, y)
+      tapped.push(await page.evaluate((i) => document.querySelector(`input[name="check-${i}"]`).checked, line))
+    }
+    const after = await placed()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await wait(200)
+    const back = await placed()
+    await page.evaluate(() => {
+      document.getElementById("plain").focus()
+      globalThis.kit.box().focus({ preventScroll: true })
+    })
+    compare(record, N.aside, [
+      ["the answers tapped", tapped, [true, true]],
+      ["the text after them", after, "relative"],
+      ["the text once the page is at the top", back, "sticky"],
+      ["the text once it is used", await placed(), "sticky"],
     ])
   }
 
@@ -1327,7 +1596,7 @@ const browserChecks = async (record, browser, url, head) => {
     const top = ({ scrolled, width }) => {
       const cols = colsIn(width)
       const rows = Math.ceil(300 / cols)
-      const row = Math.floor(scrolled / ROW + 0.01)
+      const row = Math.floor(scrolled / ROW + 1e-6)
       return { at: Math.floor(row / rows) * 301 + (row % rows) * cols, cols }
     }
     const had = await state()
@@ -1456,7 +1725,8 @@ const browserChecks = async (record, browser, url, head) => {
       return { late: pace.late(), had, held, got: await state() }
     }
     const { had, held, got } = await whileCoasting(scroll)
-    const dragged = held.scrolled - had.scrolled
+    // To the pixel: a text that was scrolled before is not at a whole one.
+    const dragged = Math.round(held.scrolled - had.scrolled)
     record(
       N.scroll,
       // The finger went 200; the gesture is known after its first 10 or so.
@@ -1658,7 +1928,50 @@ const browserChecks = async (record, browser, url, head) => {
         .slice(1)
         .map((line) => Number(/\d+$/.exec(line)[0]))
     )
+    // Longer holds, in each of which something goes wrong that the report has to show.
+    const longer = (value, times, each) =>
+      page.evaluate(
+        async ([text, count, what]) => {
+          const { kit, phoneTest } = globalThis
+          await kit.open(text)
+          // A letter, so that the hold before is over.
+          kit.input(0, "y", "insertText")
+          for (let i = 0; i < count; i++) {
+            const key = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true })
+            if (what === "stall" && i === 9) {
+              for (const until = performance.now() + 200; performance.now() < until; ) {}
+            }
+            kit.box().dispatchEvent(key)
+            kit.input(1, "", "deleteContentBackward")
+            if (what === "point" && i === 9) {
+              const at = phoneTest.module.selectionHead() - 1
+              phoneTest.module.chooseRange(at, at)
+            }
+            if (i % 100 === 9) {
+              await kit.rest(50)
+            }
+          }
+        },
+        [value, times, each]
+      )
+    await longer(`${"some words\n".repeat(5)}|`, 19, "stall")
+    const { ours: stalled } = await reported(page)
+    await longer(`${"some words\n".repeat(5)}|`, 20, "point")
+    const { ours: moved } = await reported(page)
+    await longer(`${"some words\n".repeat(300)}|`, 1900, "refill")
+    const { ours: refilled } = await reported(page)
+    const how = (hold) => [
+      hold.deletions,
+      hold["characters taken"],
+      hold["most characters at once"],
+      hold["changes to the box by the page"] > 0,
+    ]
+    const longestWait = "longest wait for the page in ms"
     compare(record, N.repeat, [
+      ["a page that stalls", how(stalled), [19, 19, 1, false]],
+      ["its longest wait, and none before", stalled[longestWait] >= 200 && counts[0][8] < 100, true],
+      ["a page that moves the cursor", how(moved), [20, 20, 1, true]],
+      ["a page that fills the box again", how(refilled), [1900, 1900, 1, true]],
       ...["the drawn text", "the browser's box"].flatMap((what, i) => {
         const [deletions, characters, most, all, first, last, named, changed] = counts[i]
         return [
@@ -1895,11 +2208,11 @@ const browserChecks = async (record, browser, url, head) => {
       ["the button's pastes were counted", /^ {2}paste button: \d+$/m.test(copied), true],
       [
         "only counts after them",
-        lines.slice(16, -1).filter((line) => line !== "" && !/^ {2}[a-zA-Z ]+: \d+$/.test(line)),
+        lines.slice(16, -1).filter((line) => line !== "" && !/^ {2}([a-zA-Z ]+: \d+|longest wait for the page in ms: not known)$/.test(line)),
         [
           "Longest held Backspace in the text above:",
           "Longest held Backspace in the browser's own box:",
-          "Frames in which the text scrolled:",
+          "Scrolling the text by touch:",
         ],
       ],
       ["words that were typed", typed.filter((word) => copied.includes(word)), []],
@@ -1954,6 +2267,11 @@ const browserChecks = async (record, browser, url, head) => {
     await second.page.evaluate(() => document.activeElement.blur())
     await wait(400)
     const closed = await second.state()
+    const { events } = await reported(second.page)
+    told.push(
+      ["the canvas before the phone is turned", events["canvas resize"], undefined],
+      ["the keyboard", events["viewport resize"], 1]
+    )
     compare(record, N.keyboard, [
       ["focus from the tap", before.focused, true],
       ["the cursor was low", before.y + ROW > 300, true],
@@ -1974,6 +2292,7 @@ const browserChecks = async (record, browser, url, head) => {
     await second.page.setViewportSize({ width: 390, height: 844 })
     await wait(600)
     const back = await second.state()
+    told.push(["turned and back", (await reported(second.page)).events["canvas resize"] >= 2, true])
     compare(record, N.turning, [
       ["the width", turned.width, 844],
       ["the cursor", [turned.head, back.head], [before.head, before.head]],
@@ -1984,6 +2303,10 @@ const browserChecks = async (record, browser, url, head) => {
     ])
   }
   await noFlashCheck({ second, tapAt })
+  {
+    const { events } = await reported(second.page)
+    told.push(["a page put away once", [events["page hidden"], events["page visible"]], [1, 1]])
+  }
   await secondChecks({ second, drag, still, tapAt })
   {
     // A word on the last row in sight, then a keyboard that takes the rows under the middle.
@@ -2013,6 +2336,8 @@ const browserChecks = async (record, browser, url, head) => {
       ["its handle above the last row", last.y + ROW + HANDLE <= last.height - ROW, true],
     ])
   }
+  await narrowCheck(second)
+  await asideCheck({ second, tapAt })
   await second.context.close()
 
   const fast = await open(fastScreen)
@@ -2051,8 +2376,17 @@ const browserChecks = async (record, browser, url, head) => {
             const { module } = globalThis.phoneTest
             const seen = []
             let had = null
+            let left = 150
             globalThis.onFrame = (time) => {
               const at = module.scrolled()
+              // Frames of unlike lengths, and an end to them for a coast that is over too soon.
+              globalThis.frameTook = [7, 4, 10, 5][left % 4]
+              if (seen.length === 30 || --left === 0) {
+                globalThis.onFrame = undefined
+                globalThis.frameTook = undefined
+                resolve(seen)
+                return
+              }
               // The runner leaves a frame out while the GPU has two in hand.
               if (had !== null && at === had.at) {
                 return
@@ -2061,10 +2395,6 @@ const browserChecks = async (record, browser, url, head) => {
                 seen.push((at - had.at) / (time - had.time))
               }
               had = { at, time }
-              if (seen.length === 30) {
-                globalThis.onFrame = undefined
-                resolve(seen)
-              }
             }
           })
       )
@@ -2075,7 +2405,7 @@ const browserChecks = async (record, browser, url, head) => {
     // It loses 0.2 % a millisecond, so 1.4 % over a frame and 13 % over ten left out.
     record(
       N.evenCoast,
-      speeds.slice(1).every((speed, i) => speed < speeds[i] * 1.01 && speed > speeds[i] * 0.85),
+      speeds.length === 30 && speeds.slice(1).every((speed, i) => speed < speeds[i] * 1.01 && speed > speeds[i] * 0.85),
       JSON.stringify(speeds)
     )
     await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
@@ -2086,6 +2416,8 @@ const browserChecks = async (record, browser, url, head) => {
       ["on the row of the tap", Math.abs(got.y - 5 * ROW) <= ROW, true],
     ])
   }
+  await slowFramesCheck({ fast, still, whileCoasting })
+  compare(record, N.tells, told)
   await fast.context.close()
 }
 

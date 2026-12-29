@@ -115,15 +115,16 @@ if (dists.length === 0) {
   process.exit(2)
 }
 const sides = dists.map((dist) => ({ dist, rounds: [], server: serve(builder, path.resolve(dist)) }))
-const browser = await chromium.launch({ args: WEBGPU_FLAGS })
+let browser = null
 try {
+  browser = await chromium.launch({ args: WEBGPU_FLAGS })
   for (let round = 0; round < ROUNDS; round++) {
     for (const side of sides) {
       side.rounds.push(await measure(browser, await side.server.url))
     }
   }
 } finally {
-  await browser.close()
+  await browser?.close().catch(() => {})
   for (const { server } of sides) {
     server.stop()
   }

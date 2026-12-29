@@ -6,7 +6,7 @@
 
 import { copyBytes } from "nish/bytes"
 import { Font, parseFont } from "nish/font/ttf"
-import { App, runApp } from "nish/gfx"
+import { App, frameTimeMs, runApp } from "nish/gfx"
 import { GFX_RUN_WAIT_EVENTS, requestRedraw } from "nish/gfx/clock"
 import { GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "nish/gfx/framebuffer"
 import {
@@ -193,7 +193,9 @@ const reveal = (e: Editor): void => {
   const top = toF64(rowOf(e.head)) * rowHeight(e)
   const under = e.anchor === e.head ? PAD * e.scale : handleRoom(e)
   const bottom = top + rowHeight(e) + PAD * e.scale + under
-  if (top < e.scroll) {
+  // With less in sight than all of that, the row goes first: each change of what
+  // is in sight would move the text to the other end otherwise.
+  if (top < e.scroll || bottom - top > bottomEdge(e)) {
     scrollTo(e, top)
   } else if (bottom > e.scroll + bottomEdge(e)) {
     scrollTo(e, bottom - bottomEdge(e))
@@ -378,8 +380,11 @@ const follow = (e: Editor, steps: f64): void => {
     scrollTo(e, e.scroll - drag.dy)
     // The first frame after a sleep takes no time, and has no speed to tell.
     if (steps > 0) {
-      const kept = Math.pow(1.0 - SMOOTH, steps)
-      e.speed = e.speed * kept - (drag.dy / steps) * (1.0 - kept)
+      // A finger goes as far in a slow frame as in all of the time it took, which
+      // `steps` and the frame's own seconds cut short.
+      const took = frameTimeMs() / STEP_MS
+      const kept = Math.pow(1.0 - SMOOTH, took)
+      e.speed = e.speed * kept - (drag.dy / took) * (1.0 - kept)
     }
   } else if (e.gesture === Gesture.Cursor) {
     // Sideways means along the cursor's row; a finger never holds a level line.
@@ -768,6 +773,14 @@ export const cursorY = (): f64 => yOf(theEditor(), theEditor().head)
 export const cursorX = (): f64 => xOf(theEditor(), theEditor().head)
 /** How far the text is scrolled, in canvas pixels. */
 export const scrolled = (): f64 => theEditor().scroll
+/** What scrolls the text now: 1 for a finger, 2 for its own speed after one, 0 for neither. */
+export const scrolling = (): i32 => {
+  const e = theEditor()
+  if (e.gesture === Gesture.Scroll) {
+    return 1
+  }
+  return e.gesture === Gesture.Idle && e.speed !== 0 ? 2 : 0
+}
 
 /**
  * Whether the finger that lifts now asks for the keyboard. The page has to know

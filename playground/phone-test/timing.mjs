@@ -3,6 +3,11 @@
 
 /** The longest pause inside one hold. A key held on a phone waits up to half a second before it repeats. */
 const PAUSE_MS = 600
+/**
+ * A text that stands still this long under a finger, over more than one frame,
+ * is a finger that rests; for less, nothing tells the two apart.
+ */
+const REST_MS = 150
 /** Above this, frames and gaps are counted as this long, so that what is kept has a size. */
 const LONGEST_MS = 1000
 
@@ -26,7 +31,7 @@ const startTimes = () => {
   }
 }
 
-const startRun = () => ({ deletions: 0, characters: 0, most: 0, named: 0, changed: 0, wait: 0, ms: 0, gaps: [] })
+const startRun = () => ({ deletions: 0, characters: 0, most: 0, named: 0, changed: 0, wait: null, ms: 0, gaps: [] })
 
 const middle = (gaps) => (gaps.length > 0 ? gaps.slice().sort((a, b) => a - b)[gaps.length >> 1] : 0)
 
@@ -34,15 +39,19 @@ const middle = (gaps) => (gaps.length > 0 ? gaps.slice().sort((a, b) => a - b)[g
  * Watches the deletions in a `<textarea>` and keeps the longest run of them.
  * Attached before anything that writes to the box when it is told of an input,
  * so that such a write counts as the page's and not as the keyboard's.
+ *
+ * Only a `keydown` carries the time the browser got the key. An `input` carries
+ * the time the page was told, which on a page that is behind is too late to show it.
  */
-export const watchBackspace = (box) => {
+export const watchBackspace = (box, clock = () => performance.now()) => {
   let longest = startRun()
   let run = startRun()
   // What the box held after the last event, and how much before this one.
   let held = box.value
   let length = held.length
   let last = Number.NEGATIVE_INFINITY
-  let named = false
+  // The key since the last input: whether it had a name, when it came and how long it waited.
+  let key = null
   // Whether the page has written to the box since the last input.
   let changed = false
   const before = (event) => {
@@ -52,7 +61,7 @@ export const watchBackspace = (box) => {
     }
     length = box.value.length
     if (event.type === "keydown") {
-      named = event.key === "Backspace"
+      key = { named: event.key === "Backspace", at: event.timeStamp, wait: clock() - event.timeStamp }
     }
   }
   box.addEventListener("keydown", before)
@@ -61,14 +70,15 @@ export const watchBackspace = (box) => {
     const taken = length - box.value.length
     held = box.value
     length = held.length
-    const [byKey, byPage] = [named, changed]
-    named = false
+    const [by, byPage] = [key, changed]
+    key = null
     changed = false
     if (taken <= 0) {
       last = Number.NEGATIVE_INFINITY
       return
     }
-    const gap = event.timeStamp - last
+    const at = by?.at ?? event.timeStamp
+    const gap = Math.max(0, at - last)
     if (gap > PAUSE_MS) {
       run = startRun()
     } else {
@@ -79,19 +89,25 @@ export const watchBackspace = (box) => {
         run.gaps.push(gap)
       }
     }
-    last = event.timeStamp
+    last = at
     run.deletions++
     run.characters += taken
     run.most = Math.max(run.most, taken)
-    run.named += byKey ? 1 : 0
-    run.wait = Math.max(run.wait, performance.now() - event.timeStamp)
+    if (by !== null) {
+      run.named += by.named ? 1 : 0
+      run.wait = Math.max(run.wait ?? 0, by.wait)
+    }
     if (run.deletions > longest.deletions) {
       longest = run
     }
   })
   return {
+    /** Told by whatever moves the box's cursor for the page: a keyboard moves it too, so it cannot be seen here. */
+    pointed: () => {
+      changed = true
+    },
     lines: () => {
-      const { deletions, characters, most, named: byKey, changed: byPage, wait, ms, gaps } = longest
+      const { deletions, characters, most, named, changed: byPage, wait, ms, gaps } = longest
       const half = gaps.length >> 1
       return Object.entries({
         deletions,
@@ -100,33 +116,53 @@ export const watchBackspace = (box) => {
         "ms in all": ms,
         "ms between two at first": middle(gaps.slice(0, half)),
         "ms between two at last": middle(gaps.slice(half)),
-        "with a key named Backspace": byKey,
+        "with a key named Backspace": named,
         "changes to the box by the page": byPage,
         "longest wait for the page in ms": wait,
-      }).map(([what, count]) => `  ${what}: ${Math.round(count)}`)
+      }).map(([what, count]) => `  ${what}: ${count === null ? "not known" : Math.round(count)}`)
     },
   }
 }
 
-/** Times the frames in which the text moved, given each frame's time and where the text is. */
+/**
+ * Times the moves of a text scrolled by touch, each from the move before it: a
+ * text that moves on only some of the frames shows as slower than the frames are.
+ */
 export const watchFrames = () => {
   const times = startTimes()
+  let stops = 0
   let last = 0
   let place = 0
+  // When the text last moved in this scroll, or null.
+  let moved = null
+  let coasting = false
   return {
-    see: (now, at) => {
-      if (at !== place && last > 0) {
-        times.add(now - last)
+    /** Given at each frame its time, where the text is, and `scrolling` of main.ts. */
+    see: (now, at, scrolling) => {
+      // The last move of a coast comes with the end of the scrolling.
+      if (at !== place && last > 0 && (scrolling !== 0 || moved !== null)) {
+        const since = now - (moved ?? last)
+        if (!coasting && since > REST_MS && since > now - last) {
+          stops++
+        } else {
+          times.add(since)
+        }
+        moved = now
       }
+      if (scrolling === 0) {
+        moved = null
+      }
+      coasting = scrolling === 2
       last = now
       place = at
     },
     /** `skipped` is the runner's count of turns that drew nothing, the last pictures not being on the screen yet. */
     lines: (skipped) => [
-      `  frames: ${times.total()}`,
-      `  ms for half of them: ${times.within(0.5)}`,
+      `  moves: ${times.total()}`,
+      `  ms from one to the next for half of them: ${times.within(0.5)}`,
       `  ms for all but a twentieth: ${times.within(0.95)}`,
       `  ms for the longest: ${times.within(1)}`,
+      `  stops with the finger down: ${stops}`,
       `  turns skipped while the screen was behind: ${skipped}`,
     ],
   }
