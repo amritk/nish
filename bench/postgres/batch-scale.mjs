@@ -34,10 +34,11 @@
 //   the bench's own arrays together.
 //
 // Each figure is the median over the runs, with its min and max. Under the
-// table, per mode, the flatness of the wall time: the median at 65536
-// requests over the median at 1024, the noise band beside it, the widest
+// table, per mode, the flatness of the wall and of the CPU time: the median at
+// 65536 requests over the median at 1024, the noise band beside it, the widest
 // (max - min) / median of those two cells, and whether the ratio is inside
-// it: no more than 1 plus the band.
+// it: no more than 1 plus the band. The CPU time is the batcher's own figure;
+// the wall time also moves with the server and the socket, in every mode.
 //
 // With --base, a table of the build against the base follows, for the wall
 // and the CPU time of every cell: each side's median (min–max), the change of
@@ -261,23 +262,25 @@ for (const mode of MODES) {
   }
 }
 
-console.log("\nwall ns/request, 65536 over 1024 requests per take:\n")
+const FIGURES = [
+  ["wall", (o) => o.ns / o.keys],
+  ["client CPU", (o) => (o.cpu * 1000) / o.keys],
+]
+const spread = (xs) => (Math.max(...xs) - Math.min(...xs)) / median(xs)
+console.log("\nns/request, 65536 over 1024 requests per take:\n")
 for (const mode of MODES) {
-  const at = (n) => results[0].get(`${mode} ${n}`).map((o) => o.ns / o.keys)
-  const band = (xs) => (Math.max(...xs) - Math.min(...xs)) / median(xs)
-  const ratio = median(at(65536)) / median(at(1024))
-  const noise = Math.max(band(at(65536)), band(at(1024)))
-  const verdict = ratio <= 1 + noise ? "inside the band" : "OUTSIDE the band"
-  console.log(
-    `- ${mode}: ${ratio.toFixed(2)}x, noise band ${(noise * 100).toFixed(0)}% (max - min over median): ${verdict}`
-  )
+  for (const [name, of] of FIGURES) {
+    const [small, large] = [1024, 65536].map((n) => results[0].get(`${mode} ${n}`).map(of))
+    const ratio = median(large) / median(small)
+    const noise = Math.max(spread(small), spread(large))
+    const verdict = ratio <= 1 + noise ? "inside the band" : "OUTSIDE the band"
+    console.log(
+      `- ${mode}, ${name}: ${ratio.toFixed(2)}x, noise band ${(noise * 100).toFixed(0)}% (max - min over median): ${verdict}`
+    )
+  }
 }
 
 if (baseSpec !== null) {
-  const FIGURES = [
-    ["wall", (o) => o.ns / o.keys],
-    ["client CPU", (o) => (o.cpu * 1000) / o.keys],
-  ]
   console.log(`\nthe build against the base, ns/request, ${runs} interleaved runs; median (min–max)\n`)
   console.log("| keys | requests per take | time | base | build | change | noise band | verdict |")
   console.log("| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |")

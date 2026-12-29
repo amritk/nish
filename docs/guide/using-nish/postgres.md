@@ -773,11 +773,12 @@ waiting, and `queueBytes` (64 KiB) their text keys; `runs` (16) the
 executions in flight at once. A cap out of range, an empty `name` or
 `select`, or a NUL in them or in `orderBy` panics in the constructor.
 
-**Large batches.** A take's cost per request stays flat as `maxRequests`
-grows, whatever the keys: finding a key's duplicate stops after 32 occupied
-slots, past which the key is simply bound again. The arrays `take` works in
-grow with the most requests one take has bound, not with the cap or with the
-requests waiting, and never shrink.
+**Large batches.** The CPU time your program spends per request stays
+flat as `maxRequests` grows, whatever the keys: finding a key's
+duplicate stops after 32 occupied slots, past which the key is simply
+bound again. The arrays `take` works in grow with the most requests one
+take has bound, not with the cap or with the requests waiting, and never
+shrink.
 
 For a take of thousands of requests, raise the other caps with it:
 `queueSize` to at least `maxRequests`, `maxBytes` to fit every key's text
