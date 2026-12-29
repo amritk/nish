@@ -58,7 +58,12 @@ const TIMEOUT_MS = 300_000
  * key cannot vouch for one, since the same key gave two results.
  */
 export const FLAKY = new Map([
+  [
+    "net_grpc_interop",
+    "it expects a held call to be held until a 50 ms deadline that a stalled machine passes",
+  ],
   ["net_handler_bomb", "its arena is not always flat after forty requests on a loaded machine"],
+  ["net_http_fetch", "it gives a name lookup 300 ms to fail, and a stalled machine takes longer"],
   ["net_http1_server", "it compares the clock with a deadline that a stalled machine passes"],
   ["net_http1_server_f64", "it compares the clock with a deadline that a stalled machine passes"],
   [
@@ -72,10 +77,20 @@ const READ_LATER = new Set(Object.values(SECTION_LINKS).flat())
 
 /**
  * A read that starts from the working directory, which is the checkout: the
- * program can reach any file of it, and no string of its own says which.
+ * program can reach any file of it, and no string of its own says which. A name
+ * given the directory counts as a read, wherever the name goes.
  */
-const FROM_CWD =
-  /\b\w+Sync\(\s*["'`]\.{1,2}\/?["'`]|\bglobExpand\([^)]*["'`]\.{1,2}\/?["'`]|\bprocess\.cwd\(|\/proc\/self\/cwd/
+const FROM_CWD = new RegExp(
+  [
+    /\b(?:\w+Sync|opendir)\(\s*["'`]\.{1,2}\/?["'`]/,
+    /(?<![=!<>])=\s*["'`]\.{1,2}\/?["'`]/,
+    /\bglobExpand\([^)]*["'`]\.{1,2}\/?["'`]/,
+    /\bprocess\.cwd\(|\bgetcwd\(/,
+    /\/proc\/self\/cwd/,
+  ]
+    .map((r) => r.source)
+    .join("|")
+)
 
 /**
  * A stand-in for the C compiler. It writes down its working directory and
@@ -252,12 +267,15 @@ const namedPaths = (tree, dirs) => {
       if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
         continue
       }
-      // An import is the compile's to follow, and a comment reads nothing.
-      const lines = fs
+      // An import is the compile's to follow, and a comment reads nothing. Only
+      // the import's own string goes, as the rest of its line may read a file.
+      const text = fs
         .readFileSync(file, "latin1")
         .split("\n")
-        .filter((l) => !/^\s*(?:\/\/|\/?\*)|\bfrom\s*["']|^\s*import\s*["']/.test(l))
-      for (const m of lines.join("\n").matchAll(tree.rooted())) {
+        .filter((l) => !/^\s*(?:\/\/|\/?\*)/.test(l))
+        .map((l) => l.replace(/\bfrom\s*(["']).*?\1|^\s*import\s*(["']).*?\2/g, ""))
+        .join("\n")
+      for (const m of text.matchAll(tree.rooted())) {
         const rel = (m[1] ?? m[2]).replace(/[/.]+$/, "")
         if (tree.has(rel)) {
           found.add(rel)
@@ -295,9 +313,10 @@ const readsOf = (tree, name) => {
     return none(refusal)
   }
   for (const dir of dirs) {
-    for (const f of entriesUnder(path.join(tree.top, dir)).filter((x) => x.endsWith(".ts"))) {
+    for (const f of entriesUnder(path.join(tree.top, dir))) {
       const file = path.join(tree.top, dir, f)
-      if (fs.existsSync(file) && FROM_CWD.test(fs.readFileSync(file, "utf8"))) {
+      const isFile = fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true
+      if (isFile && FROM_CWD.test(fs.readFileSync(file, "latin1"))) {
         return none(`${dir}/${f} reads from the working directory`)
       }
     }
@@ -382,11 +401,15 @@ const linkedSources = async (tree, log, clean) => {
   return { lines: lines.sort(), files: [...new Set(parts)].sort() }
 }
 
-/** The files of the checkout a C source's compile reads, itself included, or null. */
+/**
+ * The files of the checkout a C source's compile reads, itself included, or null
+ * when they cannot be told. The recorded line's own `-DNDEBUG` is in `flags`, so
+ * the profile here is the one that adds none.
+ */
 const dependsOn = async (tree, file, flags) => {
   const r = await run(
     "bash",
-    [path.join(tree.top, "scripts", "build.sh"), "--link-depends", file, ...flags],
+    [path.join(tree.top, "scripts", "build.sh"), "--profile", "debug", "--link-depends", file, ...flags],
     {
       cwd: path.dirname(file),
       encoding: "utf8",
@@ -396,12 +419,17 @@ const dependsOn = async (tree, file, flags) => {
   if (r.status !== 0 || tree.within(file) === null) {
     return null
   }
-  // A make rule: `<object>: <file> <file> \`, one long line continued.
-  const listed = r.stdout.replace(/\\\n/g, " ").split(/\s+/).slice(1)
+  // A make rule: `<object>: <file> <file> \`, one long line continued, where a
+  // blank or a `#` in a name follows a backslash and a `$` is doubled.
+  const listed = (r.stdout.replace(/\\\n/g, " ").match(/(?:\\\s|\S)+/g) ?? [])
+    .slice(1)
+    .map((f) => path.resolve(path.dirname(file), f.replace(/\\([\s#])/g, "$1").replaceAll("$$", "$")))
+  if (listed.some((f) => !fs.existsSync(f))) {
+    return null
+  }
   return (
     listed
-      .filter((f) => f !== "")
-      .map((f) => tree.within(path.resolve(path.dirname(file), f)))
+      .map((f) => tree.within(f))
       // What is under `build/` a compile wrote, so `output` holds it.
       .filter((f) => f !== null && !f.startsWith("build/"))
   )
@@ -494,9 +522,11 @@ export const outputKey = async (checkout, compiler, name) => {
         refusal: `the build failed, exit ${failed.status}: ${clean(failed.stderr).trim().slice(0, 300)}`,
       }
     }
-    // `args` may send a header or a sidecar to `build/`, outside the scratch directory.
+    // `args` may send a header or a sidecar to `build/`, outside the scratch
+    // directory, and `--emit-dts` writes the module beside the declarations it names.
     const sent = Object.values(compiles)
       .flat()
+      .flatMap((a) => (a.endsWith(".d.ts") ? [a, a.replace(/\.d\.ts$/, ".mjs")] : [a]))
       .filter(
         (a) =>
           a.startsWith("build/") && fs.statSync(path.join(tree.top, a), { throwIfNoEntry: false })?.isFile()

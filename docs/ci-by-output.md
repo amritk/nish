@@ -164,8 +164,8 @@ A program without a key always runs. On the tree of 28 December, 1,472 of the
 | read files from the working directory | 4 |
 | name a path outside the checkout | 2 |
 
-Four programs were found flaky after that count, by the replay below, and have
-no key either. Compiling all 2,369 for their keys takes 303 s with four jobs on
+Six programs that count as having a key were taken out after it, because they are
+flaky ([below](#the-past-failures-it-would-have-caught)). Compiling all 2,369 for their keys takes 303 s with four jobs on
 a 4-core machine. The same tree checked out at two paths gave every program the
 same `output`.
 
@@ -235,8 +235,8 @@ both sides.
 
 ### The past failures it would have caught
 
-Every failed CI run from 29 November to 28 December was read: 579 runs, 1,961
-failed jobs and 683 logs of `test` jobs. In them, 65 commits failed a link
+The logs of the `test` jobs were read, in every failed CI run from 29 November to
+28 December: 579 runs and 683 logs. In them, 65 commits failed a link
 program, 59 on pull requests and 6 on `main` or a release, which makes 348 pairs
 of a commit and a program. Each pair was replayed against the commit's base.
 
@@ -254,7 +254,22 @@ The first, the second and the last are in `FLAKY`, so they have no key and alway
 run. `net_http1_server` is there too, because it shares its checks with
 `net_http1_server_f64`. `net_proto_getsum` is not, since its fault is fixed.
 
-In the table the commit is the one CI tested, and the version is the one in its
+**One other job runs the link programs, and the replay did not read it.** "The
+golden cases, in Nish" runs `tests/nish/run.ts`, only when CI runs everything, so
+the key is never asked there. A further 270 pairs failed in it. In 259 the
+compiler refuses the program, which has no key. The other 11 are four programs:
+
+| Program | Pairs | Why it failed |
+| --- | ---: | --- |
+| `region_file_io` | 7 | A fault of that runner, fixed in `c4d339b20` |
+| `net_relay_no_poll` | 2 | That runner ignored the program's `ulimit` file, fixed in `c0db29d0e` |
+| `net_http_fetch` | 1 | It gives a name lookup 300 ms to fail, which a stalled machine passes |
+| `net_grpc_interop` | 1 | It expects a call to be held until a 50 ms deadline, which a stalled machine passes. This is read from the source |
+
+None of the 11 shows an input the key lacks. The last two can fail in a `test` job
+as well, so they are in `FLAKY` too.
+
+In the table below the commit is the one CI tested, and the version is the one in its
 `package.json`. The four file counts are what it changed against its base. "No
 key" counts 10 pairs whose program got no key when it was compiled, and 32 that
 needed no compile to tell.

@@ -29,7 +29,8 @@ const PROGRAMS = {
     '  console.log(readFileSync("examples/data.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("./std/license.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("package.json").unwrapOr(""))\n' +
-    '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n}\n',
+    '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n' +
+    '  console.log(readFileSync("std/quoted.txt").unwrapOr("")) // copied from "std"\n}\n',
   "shelf/notes.txt": "notes\n",
   // Imports a module of std/ by its path, which is the compile's to follow.
   "direct/main.ts":
@@ -42,9 +43,12 @@ const PROGRAMS = {
   "lib/twice.ts": "export const twice = (n: i32): i32 => n * 2\n",
   "wasm/main.ts": MAIN,
   "wasm/args": "--target wasm32-unknown-unknown\n",
-  // `--emit-header` writes to the checkout's own build/, outside the compile's directory.
+  // Names its own profile, so the harness adds none.
+  "sized/main.ts": MAIN,
+  "sized/args": "--profile size\n",
+  // Both flags write to the checkout's own build/, outside the compile's directory.
   "sent/main.ts": `export const same = (n: i32): i32 => n\n\n${MAIN}`,
-  "sent/args": "--emit-header build/test/link/sent/nish.h\n",
+  "sent/args": "--emit-header build/test/link/sent/nish.h --emit-dts build/test/link/sent/nish.d.ts\n",
   "sent/package.json":
     '{ "name": "sent", "private": true, "nish": { "link": { "sources": ["probe.c"], "includeDirs": ["inc"] } } }\n',
   "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n#include "probe.h"\n',
@@ -52,8 +56,9 @@ const PROGRAMS = {
   // The recipe asks the compiler itself which C++ library to link.
   "cxx/main.ts": MAIN,
   "cxx/package.json":
-    '{ "name": "cxx", "private": true, "nish": { "link": { "sources": ["probe.cpp"] } } }\n',
+    '{ "name": "cxx", "private": true, "nish": { "link": { "sources": ["probe.cpp", "other.cc"] } } }\n',
   "cxx/probe.cpp": "int probe() { return 1; }\n",
+  "cxx/other.cc": "int other() { return 1; }\n",
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
   // Each of these files changes the compiles the harness makes.
@@ -71,9 +76,22 @@ const PROGRAMS = {
     'import { x } from "../../../examples/x"\n\nexport const main = (): void => {\n  x()\n}\n',
   "outside/main.ts":
     'import { isDirectorySync } from "nish:fs"\n\nexport const main = (): void => {\n  console.log(isDirectorySync("../../../../else") ? 1 : 0)\n}\n',
-  "cwd/main.ts":
-    'import { readdirSync } from "nish:fs"\n\nexport const main = (): void => {\n  console.log(readdirSync(".").isOk() ? 1 : 0)\n}\n',
+  // Every way a program reads the working directory, none of which has to compile.
+  "cwd/main.ts": 'readdirSync(".")\n',
+  "cwd-named/main.ts": 'const here: string = "."\nreaddirSync(here)\n',
+  "cwd-glob/main.ts": 'globExpand("*.md", ".")\n',
+  "cwd-process/main.ts": "process.cwd()\n",
+  "cwd-proc/main.ts": 'readFileSync("/proc/self/cwd/package.json")\n',
+  "cwd-module/main.ts": MAIN,
+  "cwd-module/read.ts": 'readdirSync(".")\n',
+  "cwd-c/main.ts": MAIN,
+  "cwd-c/probe.c": 'opendir(".");\n',
+  "cwd-getcwd/main.ts": MAIN,
+  "cwd-getcwd/probe.c": "getcwd(at, size);\n",
 }
+
+/** Appended to a source every program links: a header only a build without `NDEBUG` reads. */
+const DEBUG_ONLY = '#ifndef NDEBUG\n#include "debug-only.h"\n#endif\n'
 
 /**
  * An edit that puts the real compiler behind a script, which runs `then` after a
@@ -112,13 +130,17 @@ const makeTree = (top) => {
     ...Object.fromEntries(Object.entries(PROGRAMS).map(([f, text]) => [`tests/link/${f}`, text])),
     "examples/data.txt": "data\n",
     "examples/x.ts": "export const x = (): void => {}\n",
+    "examples/same.txt": "data\n",
     "std/license.txt": "terms\n",
+    "std/quoted.txt": "quoted\n",
+    "runtime/debug-only.h": "#define DEBUG_ONLY 1\n",
     "docs/prose.md": "prose\n",
   }
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(top, rel)), { recursive: true })
     fs.writeFileSync(path.join(top, rel), text)
   }
+  fs.appendFileSync(path.join(top, "runtime/runtime-text.c"), DEBUG_ONLY)
   fs.symlinkSync("../../../examples/data.txt", path.join(top, "tests/link/portable/linked.txt"))
   fs.symlinkSync(".", path.join(top, "tests/link/portable/itself"))
   fs.mkdirSync(path.join(top, "build"))
@@ -142,6 +164,10 @@ const twinOf = (from, to) => {
   return {
     top: to,
     write,
+    link: (rel, target) => {
+      fs.rmSync(at(rel))
+      fs.symlinkSync(target, at(rel))
+    },
     append: (rel, text) => write(rel, fs.readFileSync(at(rel), "utf8") + text),
     edit: (rel, was, now) => {
       const text = fs.readFileSync(at(rel), "utf8")
@@ -218,6 +244,18 @@ const EDITS = [
     compilerThat("*", 'echo "// moved" >> build/test/link/sent/nish.h'),
   ],
   [
+    "the module `--emit-dts` writes beside what `args` names",
+    "sent",
+    "output",
+    compilerThat("*", 'echo "// moved" >> build/test/link/sent/nish.mjs'),
+  ],
+  [
+    "the compiler's answer to `--profile debug`, for a program that names its profile",
+    "sized",
+    null,
+    compilerThat('*" --profile debug "*', "echo moved >&2"),
+  ],
+  [
     "a std/ module's code",
     "prog",
     "output",
@@ -247,6 +285,12 @@ const EDITS = [
     (t) => t.append("examples/data.txt", "moved\n"),
   ],
   [
+    "where a link in the program's directory points, at a file that holds the same",
+    "portable",
+    "link",
+    (t) => t.link("tests/link/portable/linked.txt", "../../../examples/same.txt"),
+  ],
+  [
     "a comment in a directory the program imports",
     "prog",
     "link",
@@ -266,6 +310,12 @@ const EDITS = [
   ],
   ["a header of a C source", "prog", "link", (t) => t.append("runtime/nish.h", "/* moved */\n")],
   [
+    "a header a C source reads only in a debug build",
+    "prog",
+    "link",
+    (t) => t.append("runtime/debug-only.h", "/* moved */\n"),
+  ],
+  [
     "runtime/page.mjs, for a wasm32 program",
     "wasm",
     "link",
@@ -284,6 +334,12 @@ const EDITS = [
     (t) => t.append("tests/link/shelf/notes.txt", "moved\n"),
   ],
   ["a path under std/ the program names", "prog", "link", (t) => t.append("std/license.txt", "moved\n")],
+  [
+    "a path the program names on a line that also says `from`",
+    "prog",
+    "link",
+    (t) => t.append("std/quoted.txt", "moved\n"),
+  ],
   ["package.json, where the program names it", "prog", "link", (t) => t.append("package.json", "\n")],
   [
     "a flag the compiler gives the C compiler",
@@ -295,6 +351,12 @@ const EDITS = [
         '#!/bin/sh\nNISH_SQLITE_CFLAGS=-DMOVED exec "$(dirname "$0")/nish" "$@"\n',
         0o755
       ),
+  ],
+  [
+    "the directory the C compiler runs in",
+    "prog",
+    "link",
+    (t) => t.write("build/moved", '#!/bin/sh\ncd "$(dirname "$0")" && exec ./nish "$@"\n', 0o755),
   ],
   ["scripts/build.sh", "prog", "link", (t) => t.append("scripts/build.sh", "# moved\n")],
   [
@@ -333,6 +395,17 @@ const EDITS = [
         'export const KEYED_SECTIONS = [\n  "moved",\n'
       ),
   ],
+  [
+    "the harness's table of dealt sections",
+    "prog",
+    null,
+    (t) =>
+      t.edit(
+        "tests/suite/harness.js",
+        "export const DEALT_SECTIONS = {\n",
+        'export const DEALT_SECTIONS = {\n  moved: { name: "moved", selected: false },\n'
+      ),
+  ],
 ]
 
 /** The programs with no key, and what the reason has to say. */
@@ -341,7 +414,11 @@ const REFUSALS = {
   broken: /build failed, exit 1/,
   reaches: /imports/,
   outside: /outside the checkout/,
-  cwd: /reads from the working directory/,
+  ...Object.fromEntries(
+    ["cwd", "cwd-named", "cwd-glob", "cwd-process", "cwd-proc", "cwd-module", "cwd-c", "cwd-getcwd"].map(
+      (name) => [name, /reads from the working directory/]
+    )
+  ),
   absent: /no such program/,
 }
 
@@ -360,7 +437,7 @@ export const outputKeySections = async () => {
   makeTree(base)
   const nish = (top) => path.join(top, "build", "nish")
 
-  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite", "direct", "cxx"]
+  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite", "direct", "cxx", "sized"]
   const keys = await pool(names, defaultJobs(), (name) => outputKey(base, nish(base), name))
   const before = Object.fromEntries(names.map((name, i) => [name, keys[i]]))
   for (const name of names) {
@@ -380,6 +457,12 @@ export const outputKeySections = async () => {
     "output-key: a header found through a package's include directory is listed, and not all of runtime/",
     "tests/link/sent" in before.sent.inputs && !("runtime" in before.sent.inputs),
     Object.keys(before.sent.inputs).join("\n")
+  )
+
+  check(
+    "output-key: a C++ source is listed, whichever way its name ends",
+    ["probe.cpp", "other.cc"].every((f) => `tests/link/cxx/${f}` in before.cxx.inputs),
+    Object.keys(before.cxx.inputs).join("\n")
   )
 
   // `sqlite` is compiled in a temporary directory with a new name each time.
@@ -413,11 +496,16 @@ export const outputKeySections = async () => {
   })
 
   // The compiler writes how deep the entry is into the symbols of std/, so a
-  // checkout at another depth compiles to other text for the same program.
-  const deep = path.join(scratch, "three", "levels", "down")
+  // checkout at another depth compiles to other text for the same program. The
+  // blank, the `#` and the `$` are what clang escapes in the list of headers.
+  const deep = path.join(scratch, "three", "levels #2", "down $3")
   fs.mkdirSync(path.dirname(deep), { recursive: true })
   const deeper = movedBy(before.prog, await outputKey(twinOf(base, deep).top, nish(deep), "prog"))
-  check("output-key: a checkout at another depth gives the same key", deeper === null, JSON.stringify(deeper))
+  check(
+    "output-key: a checkout at another depth, at a path clang escapes, gives the same key",
+    deeper === null,
+    JSON.stringify(deeper)
+  )
 
   // A source whose headers cannot be listed stands for all of runtime/, so a
   // file no compile reads moves the key then, and only then.
@@ -431,6 +519,53 @@ export const outputKeySections = async () => {
     unlisted.refusal === null && "runtime" in unlisted.inputs && unlisted.link !== reread.link,
     JSON.stringify({ unlisted, reread })
   )
+
+  const gone = twinOf(base, path.join(scratch, "gone"))
+  gone.edit(
+    "scripts/build.sh",
+    "    --link-depends)\n",
+    '    --link-depends) echo "x.o: /no/such/header.h"; exit 0 ;;\n    --link-depends-moved)\n'
+  )
+  const missing = await outputKey(gone.top, nish(gone.top), "prog")
+  check(
+    "output-key: a list of headers with a file that is not there stands for all of runtime/",
+    missing.refusal === null && "runtime" in missing.inputs,
+    JSON.stringify(missing)
+  )
+
+  // Two bytes that are both bad utf8 read as one character there.
+  const byte = async (octal) => {
+    const tree = twinOf(base, path.join(scratch, `byte-${octal}`))
+    compilerThat(
+      '*" --link "*',
+      `for a in "$@"; do case "$a" in */out/) printf '\\${octal}' >> "$a/main.ll" ;; esac; done`
+    )(tree)
+    return outputKey(tree.top, path.join(tree.top, "build", "moved"), "prog")
+  }
+  const bytes = movedBy(await byte("376"), await byte("377"))
+  check(
+    "output-key: one byte of a file the compiler writes is a new `output`",
+    bytes?.because === "output",
+    JSON.stringify(bytes)
+  )
+
+  // The recipe's questions go to the compiler the caller's `CC` names.
+  const asked = path.join(scratch, "asked")
+  fs.writeFileSync(path.join(scratch, "cc"), `#!/bin/sh\necho "$1" >> '${asked}'\nexec clang "$@"\n`, {
+    mode: 0o755,
+  })
+  const wasCc = process.env.CC
+  process.env.CC = path.join(scratch, "cc")
+  try {
+    await outputKey(base, nish(base), "cxx")
+  } finally {
+    if (wasCc === undefined) {
+      delete process.env.CC
+    } else {
+      process.env.CC = wasCc
+    }
+  }
+  check("output-key: a question about the C compiler goes to the one `CC` names", fs.existsSync(asked), asked)
 
   // A variable the link recipe reads is an input; one it does not read is not.
   const withEnv = async (name) => {
@@ -453,6 +588,9 @@ export const outputKeySections = async () => {
     read?.because === "link" && unread === null,
     JSON.stringify({ read, unread })
   )
+
+  const strays = [...FLAKY.keys()].filter((name) => !fs.existsSync(path.join(root, "tests", "link", name)))
+  check("output-key: every program called flaky is in tests/link", strays.length === 0, strays.join(", "))
 
   // The programs it cannot vouch for, each with the reason it gives.
   const refused = twinOf(base, path.join(scratch, "refused"))
@@ -511,9 +649,10 @@ export const outputKeySections = async () => {
     nish(head.top),
   ]
   const list = script(...trees)
+  const cwds = "cwd,cwd-c,cwd-getcwd,cwd-glob,cwd-module,cwd-named,cwd-proc,cwd-process"
   check(
     "output-moved: lists the programs that moved, are new or have no key, for `--links`",
-    list.status === 0 && list.stdout === "added,broken,cwd,outside,prog,reaches,refused\n",
+    list.status === 0 && list.stdout === `added,broken,${cwds},outside,prog,reaches,refused\n`,
     shown(list)
   )
   const json = script(...trees, "--json", "--links", "prog,wasm,added")
@@ -530,6 +669,18 @@ export const outputKeySections = async () => {
         ],
       }),
     shown(json)
+  )
+  const odd = script(...trees, "--links", "prog,wasm", "--jobs", "4x")
+  check(
+    "output-moved: a `--jobs` that is no number is the default, as it is to tests/run.js",
+    odd.status === 0 && odd.stdout === "prog\n",
+    shown(odd)
+  )
+  const nobody = script(...trees, "--links", "prog,sqlite")
+  check(
+    "output-moved: exits 2 for a name in `--links` the tree has no program for",
+    nobody.status === 2 && nobody.stderr.includes("no such name: sqlite"),
+    shown(nobody)
   )
   const bare = script()
   check(

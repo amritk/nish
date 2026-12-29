@@ -11,11 +11,13 @@
  * has no key in either: a new program, a refusal, one the key cannot vouch for.
  * A program that is not on it would build and run in `--tree` as it did in
  * `--base`, so a pass there holds here. A program that is gone from `--tree`
- * is not listed, since there is nothing to run.
+ * is not listed, since there is nothing to run. When nothing moved the line is
+ * empty, and there is nothing to pass on: `node tests/run.js --links ""` exits 2.
  *
  * `--compiler` is `build/nish-test` of `--tree`, the compiler `tests/run.js`
  * builds, and each compiler has to be in the `build/` of its own tree.
- * `--links` looks at those programs only.
+ * `--links` looks at those programs only, and a name `--tree` has no program for
+ * is an error, as it is to `tests/run.js`.
  *
  * `--json` prints an object in its place: `programs` is how many were looked
  * at, `keyed` how many had a key on both sides, and `moved` has an entry for
@@ -32,7 +34,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { Tree, outputKey } from "../tests/output-key.js"
-import { defaultJobs, pool } from "../tests/pool.js"
+import { defaultJobs, jobsFrom, pool } from "../tests/pool.js"
 
 /** The programs of a checkout: each directory of `tests/link` with a `main.ts`. */
 const programsOf = (tree) =>
@@ -71,7 +73,12 @@ export const movedBy = (was, now) => {
 export const outputMoved = async (base, head, { links, jobs = defaultJobs() } = {}) => {
   const was = new Tree(base.tree)
   const now = new Tree(head.tree)
-  const names = programsOf(now).filter((name) => links === undefined || links.includes(name))
+  const all = programsOf(now)
+  const unknown = (links ?? []).filter((name) => !all.includes(name))
+  if (unknown.length > 0) {
+    throw new Error(`--links: no such name: ${unknown.join(", ")}`)
+  }
+  const names = all.filter((name) => links === undefined || links.includes(name))
   const moves = await pool(names, jobs, async (name) => {
     const key = await outputKey(now, head.compiler, name)
     // Without a key here it runs whatever the base says, so the base is not asked.
@@ -109,7 +116,7 @@ const main = async () => {
     { tree: values.tree, compiler: values.compiler ?? path.join(values.tree, "build", "nish-test") },
     {
       links: values.links?.split(",").filter((n) => n !== ""),
-      jobs: values.jobs === undefined ? undefined : Number(values.jobs),
+      jobs: jobsFrom(["--jobs", values.jobs]),
     }
   )
   process.stdout.write(
