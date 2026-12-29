@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 63 modules.
+Drawing into a frame of pixels and making short sounds: 66 modules.
 
 </scalar-card>
 
@@ -242,7 +242,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
 | [`nish/ui/editor/buffer`](ui/editor/buffer.md) | A program's text, held so that an edit anywhere in it is cheap, with its lines and its undo. |
 | [`nish/ui/editor/commands`](ui/editor/commands.md) | What the keys of a code editor do to a `nish/ui/editor/buffer`: typing with its pairs, erasing, a new line, and moving, copying, indenting and commenting whole lines. |
+| [`nish/ui/editor/complete`](ui/editor/complete.md) | The names that go on from what is typed. |
+| [`nish/ui/editor/expand`](ui/editor/expand.md) | Selects the next larger thing round a selection, and goes back. |
 | [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
+| [`nish/ui/editor/tokens`](ui/editor/tokens.md) | The kind of each word in a `nish/ui/editor/buffer`, and the partner of each bracket. |
 | [`nish/ui/events`](ui/events.md) | Brings a pointer, a wheel and a keyboard to the nodes of a tree. |
 | [`nish/ui/focus`](ui/focus.md) | Which node of a tree gets the keys. |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
