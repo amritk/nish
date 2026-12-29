@@ -118,11 +118,7 @@ const build = (compiler, name, step) => {
   const bin = path.join(outDir, name)
   fs.rmSync(bin, { force: true })
   const ir = `${path.join(outDir, `${name}.ir`)}${path.sep}`
-  run(
-    compiler.cmd,
-    compileArgv(compiler, [path.join(here, "batch-scale.ts"), "-o", ir, "--link", bin]),
-    step
-  )
+  run(compiler.cmd, compileArgv(compiler, [path.join(here, "batch-scale.ts"), "-o", ir, "--link", bin]), step)
   return bin
 }
 const bins = [build(nishc, "batch-scale", "the Nish build")]
@@ -291,7 +287,8 @@ if (baseSpec !== null) {
         const [now, base, copy] = results.map((m) => m.get(`${mode} ${n}`).map(of))
         const change = median(now) / median(base) - 1
         const noise = median(copy.map((x, r) => Math.abs(x / base[r] - 1)))
-        const verdict = Math.abs(change) <= noise ? "within" : change > 0 ? "SLOWER" : "faster"
+        const beyond = change > 0 ? "SLOWER" : "faster"
+        const verdict = Math.abs(change) <= noise ? "within" : beyond
         const percent = `${change > 0 ? "+" : ""}${(change * 100).toFixed(1)}%`
         console.log(
           `| ${mode} | ${n.toLocaleString("en")} | ${name} | ${show(base, 0)} | ${show(now, 0)} | ${percent} | ±${(noise * 100).toFixed(1)}% | ${verdict} |`

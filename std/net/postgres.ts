@@ -5801,7 +5801,7 @@ export class PgBatcher {
         }
         probes += 1
         // Steps of 1, 2, 3, ...: over a power of two they reach every slot once.
-        slot = (slot + probes) & mask
+        slot = toI32((toI64(slot) + toI64(probes)) & toI64(mask))
       }
       if (probes >= PG_BATCH_PROBES) {
         slot = -1
@@ -5867,11 +5867,10 @@ export class PgBatcher {
     // The requests grouped by key, each key's in the order they were added.
     if (toI32(run.tags.length) < taken) {
       // Grown together: `first` holds one more than `tags`, which bounds the keys too.
-      const room: i32 = this.room(taken)
-      run.tags = new Array<i32>(room)
-      run.first = new Array<i32>(toI32(toI64(room) + toI64(1)))
+      run.tags = new Array<i32>(toI32(takenKeys.length))
+      run.first = new Array<i32>(toI32(toI64(takenKeys.length) + toI64(1)))
       if (!this.sorted) {
-        run.had = new Array<boolean>(room)
+        run.had = new Array<boolean>(toI32(takenKeys.length))
       }
     }
     const first: i32[] = run.first
@@ -5940,23 +5939,10 @@ export class PgBatcher {
   }
 
   /**
-   * The entries the arrays of a take of `need` requests get: `need` rounded up
-   * to a power of two, at least `PG_BATCH_MIN_GROWTH` and at most
-   * `maxRequests`, so a batcher grows few times and never holds arrays the
-   * size of its cap for small takes.
-   */
-  private room(need: i32): i32 {
-    let size: i32 = PG_BATCH_MIN_GROWTH
-    while (size > 0 && size < need && size < 65536) {
-      size *= 2
-    }
-    return size > this.maxRequests ? this.maxRequests : size
-  }
-
-  /**
    * Grows `take`'s arrays past the requests they hold, which fill them, with
-   * the take's first `keys` keys kept; the table to at least twice as many
-   * slots, so it is at most half full. Called for each request `take` finds no
+   * the take's first `keys` keys kept: to the next power of two, at least
+   * `PG_BATCH_MIN_GROWTH` and at most `maxRequests`, and the table to at least
+   * twice that, so it is at most half full. Called for each request `take` finds no
    * room for, not once for all that wait: `maxBytes` or the connection can stop
    * a take after a few of a long queue.
    */
@@ -5964,7 +5950,13 @@ export class PgBatcher {
     const oldEntries: i32[] = this.keyEntries
     const oldCounts: i32[] = this.keyCounts
     const oldTaken: i32[] = this.takenKeys
-    const size: i32 = this.room(toI32(toI64(oldTaken.length) + toI64(1)))
+    let size: i32 = PG_BATCH_MIN_GROWTH
+    while (size > 0 && size <= toI32(oldTaken.length) && size < 65536) {
+      size *= 2
+    }
+    if (size > this.maxRequests) {
+      size = this.maxRequests
+    }
     // Twice `size`, rounded up to a power of two: at most 2^17.
     let tableSize: i32 = 2
     while (tableSize > 0 && tableSize / 2 < size && tableSize < 131072) {
@@ -5979,7 +5971,7 @@ export class PgBatcher {
       taken[i] = oldTaken[i]
     }
     const hashes: i32[] = this.qHashes
-    const mask: i32 = tableSize - 1
+    const mask: i32 = toI32(table.length) - 1
     for (let k: i32 = 0; k < keys; k++) {
       // `k` is one of the keys the old arrays hold; the tests state that for the prover.
       if (
@@ -6009,7 +6001,7 @@ export class PgBatcher {
           slots[k] = slot
           break
         }
-        slot = (slot + probes) & mask
+        slot = toI32((toI64(slot) + toI64(probes)) & toI64(mask))
       }
     }
     this.table = table
