@@ -806,6 +806,21 @@ export const outputKeySections = async () => {
       other.moved[1].startsWith("wasm: output: "),
     JSON.stringify(other.moved)
   )
+  // Both say the same first 300 characters, which is as much as a refusal quotes.
+  const ending = (word) => {
+    compilerThat("*", `printf '%0400d ${word}' 0 >&2`)(head)
+    const named = path.join(head.top, "build", `ends-${word}`)
+    fs.renameSync(path.join(head.top, "build", "moved"), named)
+    return { tree: head.top, compiler: named }
+  }
+  const one = ending("one")
+  const late = await compareKeys(one, ending("two"), { links: ["broken"] })
+  const alike = await compareKeys(one, one, { links: ["broken"] })
+  check(
+    "output-key: two refusals that differ only past what is quoted moved, and the same one twice did not",
+    late.moved[0]?.because === "output" && alike.moved[0]?.because === "no key",
+    JSON.stringify([late.moved, alike.moved])
+  )
   const odd = script(...trees, "--links", "prog,wasm", "--jobs", "4x")
   check(
     "output-moved: a `--jobs` that is no number is the default, as it is to tests/run.js",
