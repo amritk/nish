@@ -305,6 +305,7 @@ shown).
 | [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
+| [`nish/sound/room`](game-sound.md#rooms-and-echoes) | `Room`, `Reverb` and `Echoes`: the tail of a place and the first echoes of the ground and up to five walls, which `nish/sound/mixer` uses |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |

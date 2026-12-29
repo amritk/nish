@@ -518,6 +518,80 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Rooms and echoes
+
+`world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
+tail, and far sounds more of one than near ones. A world starts in `Room.None`,
+which has neither tails nor echoes. This is how long each tail takes to die away
+by 60 decibels, which is a thousandth of where it started:
+
+| `Room` | seconds | what it is |
+| --- | ---: | --- |
+| `OpenGround` | 0.8 | a field, with a very faint tail |
+| `Street` | 1.4 | between buildings |
+| `SmallRoom` | 0.4 | a furnished room |
+| `Hall` | 2.4 | a large hall with hard walls |
+| `Tunnel` | 3.2 | a long tunnel of concrete |
+| `Container` | 1.0 | a shipping container, bright and ringing |
+
+A room changes over half a second, or as long as you say, so the player can walk
+out of a tunnel while a shot still rings in it. What was already in the air stays
+there and dies away.
+
+The first **echo** tells a listener how near the walls are. In a room, the eight
+loudest sounds with a place each give one off the ground, which `setGround` puts
+at a height. Name up to five walls with `setWall`, by a place on the wall and the
+way it faces, and they give one off each wall as well. Your game knows its walls,
+so keep naming the nearest ones as the player goes about:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Room } from "nish/sound/room"
+
+/** The loudest sample of the next `blocks` blocks, in thousandths. */
+const loudest = (world: SoundWorld, out: Float32Array, blocks: i32): f64 => {
+  let peak: f64 = 0.0
+  for (let k: i32 = 0; k < blocks; k++) {
+    world.mix(out, 128)
+    for (const sample of out) {
+      peak = Math.max(peak, toF64(Math.abs(sample)))
+    }
+  }
+  return Math.round(peak * 1000.0)
+}
+
+/** Fire one shot in a room, and say what is heard a fifth of a second after it. */
+const shoot = (name: string, room: Room): void => {
+  const world = new SoundWorld()
+  const click: f32[] = [0.9, -0.9, 0.6, -0.6, 0.3, -0.3]
+  const SHOT = world.add(click)
+  world.setRoom(room, 0.0)
+  world.setGround(-1.7) // the ears are 1.7 metres up
+  world.setWall(0, 6.0, 0.0, 0.0, -1.0, 0.0, 0.0) // a wall 6 metres to the right
+  world.playAt(SHOT, 0.0, 0.0, -3.0, 1.0, SOUND_NOW)
+  const out = new Float32Array(256)
+  loudest(world, out, 75)
+  console.log(`${name}: ${loudest(world, out, 75) > 0.0 ? "it still rings" : "silence"}`)
+}
+
+export const main = (): i32 => {
+  shoot("nowhere", Room.None)
+  shoot("in a tunnel", Room.Tunnel)
+  return 0
+}
+```
+
+```
+nowhere: silence
+in a tunnel: it still rings
+```
+
+A wall has no edges, so clear one with `clearWall` when the player has gone past
+its end. Notes and music are not in the room. `setSend(voice, 0.3)` puts one
+there, and for a sound with a place it says how much more or less of it the room
+hears.
+
 ### When there are too many sounds
 
 A world plays up to 256 voices, and up to 64 of them are heard. When more could

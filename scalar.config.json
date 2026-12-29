@@ -2948,6 +2948,21 @@
                                 }
                               ]
                             }
+                          },
+                          "/room": {
+                            "type": "page",
+                            "title": "room",
+                            "filepath": "docs/reference/sound/room.md",
+                            "head": {
+                              "title": "room · Nish",
+                              "meta": [{ "property": "og:title", "content": "room" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/room"
+                                }
+                              ]
+                            }
                           }
                         }
                       },

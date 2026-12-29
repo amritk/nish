@@ -1,0 +1,99 @@
+PASS  open ground: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  a street: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  a small room: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  a hall: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  a tunnel: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  a metal container: the tail falls by 60 dB in the time it says, on the left
+PASS  and on the right
+PASS  its highs fall sooner
+PASS  it never grows
+PASS  and it ends
+PASS  no room has no tail
+PASS  a reverb in no room adds nothing
+PASS  it is open from when a room is asked for
+PASS  the two sides of a tail have little in common
+PASS  and are as loud
+PASS  no pitch stands out of a hall
+PASS  a change over half a second has no click over -60 dB, hall to container
+PASS  nor street to tunnel
+PASS  nor into no room
+PASS  nor out of it
+PASS  a tunnel gives back three quarters
+PASS  only the last change asked for starts, and is half way at half its time
+PASS  one asked for during it waits
+PASS  and then comes
+PASS  a tail is over with its room
+PASS  and leaves silence
+PASS  the ground: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a wall is named
+PASS  a wall on the right: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a wall on the left, the last of the five: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a listener who has turned round: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a wall at a slant: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a wall between the two gives nothing back
+PASS  five walls and the ground are six echoes
+PASS  a voice by itself echoes
+PASS  so does the eighth
+PASS  a ninth that is quieter does not
+PASS  one that is louder takes a place
+PASS  and so does one that is as loud and starts
+PASS  each shot of a burst has its echo, long after it
+PASS  a wall that leaps has no click over -60 dB
+PASS  nor has one that is taken away
+PASS  nor has a change of room
+PASS  nor has a listener who turns
+PASS  nor has a voice that loses its echoes to a louder one
+PASS  nor has a wall on its way
+PASS  a sound is more in the room the further it is
+PASS  a send of 2 is twice as much
+PASS  and one of 0 is none
+PASS  a note is not in the room
+PASS  unless it is sent there
+PASS  a send that is not a number is none
+PASS  a bus that is faded out has no tail and no echo
+PASS  a world with a room is heard in it
+PASS  and one that has left it is not, bit for bit
+PASS  through headphones an echo is as late, to the width of a head
+PASS  a change in no number of seconds is made at once
+PASS  a sample that is no number is not heard in the room
+PASS  a block that is too long, too short or empty does nothing
+PASS  a wall that is nowhere, or is a sixth, is refused
+PASS  and changes nothing: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  no seat is taken at first
+PASS  a voice is given a seat
+PASS  it is not another's
+PASS  it keeps it
+PASS  and is nowhere past the last
+nish/sound/room: 98 passed, 0 failed, 0 skipped
