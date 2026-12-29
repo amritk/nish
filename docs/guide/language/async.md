@@ -173,22 +173,61 @@ It prints `first`, `second`, then `done`. The program exits once `main` has
 returned and no task is waiting. `readable` and `writable` have no deadline:
 a socket whose peer never sends and never closes keeps its task, and the
 program, waiting. `readableWithin(fd, ms)` and `writableWithin(fd, ms)` give
-up after `ms` milliseconds and answer `false`.
+up after `ms` milliseconds, and answer a `WaitOutcome` that says how the wait
+ended:
 
-`readable`, `writable`, `readableWithin` and `writableWithin` also answer
-`false` when the system cannot make the poller they wait on, or when the
-poller's wait fails: every task waiting on a socket wakes with `false`, and
-the timers keep running. Treat that `false` as you would a closed socket. None
-of them is a [panic site](../../reference/language/semantics-decisions/panic-sites.md),
+| Answer | The wait ended because |
+| --- | --- |
+| `WaitOutcome.Ready` | the socket is ready |
+| `WaitOutcome.TimedOut` | `ms` milliseconds passed |
+| `WaitOutcome.Cancelled` | the task was cancelled, below |
+| `WaitOutcome.Failed` | the wait could not be made, as on a closed socket |
+
+<!-- nish:ok -->
+```ts
+import { readableWithin, WaitOutcome } from "nish:async";
+import { netRead } from "nish:net";
+
+const greet = async (fd: i32): Promise<void> => {
+  const outcome = await readableWithin(fd, 500);
+  if (outcome === WaitOutcome.TimedOut) {
+    console.log("nothing in half a second");
+    return;
+  }
+  if (outcome !== WaitOutcome.Ready) {
+    console.log("cancelled, or a socket that cannot be waited on");
+    return;
+  }
+  const buf: u8[] = new Array<u8>(4);
+  console.log(netRead(fd, buf, 0, 4));
+};
+
+export const main = async (): Promise<void> => {
+  await greet(0);
+};
+```
+
+The answer is not a `boolean`, so `if (outcome)` does not compile: compare it
+with the outcome you want. `TimedOut` says the time
+passed, not that nothing had arrived: data that comes just as the limit passes
+can still be answered `TimedOut`.
+
+When the system cannot make the poller these waits use, the wait fails at
+once, and when the poller's own wait fails, every task waiting on a socket
+wakes: `readable` and `writable` answer `false`, the bounded two
+`WaitOutcome.Failed`, and the timers keep running.
+Treat that as you would a closed socket. None of the four is a [panic site](../../reference/language/semantics-decisions/panic-sites.md),
 so a program that awaits one builds without `--allow-panics`.
 
 A task can also be cancelled. `taskId()` answers the running task's handle;
 `cancel(handle)` cancels it now and `cancelAfter(handle, ms)` later. A
 cancelled task is not stopped mid-line: every wait it is parked on, and every
-one it makes later, answers `false` at once, so it runs on to its end, and
-`cancelled()` tells it why. `main` is never cancelled. Because those waits
-answer at once, a loop that awaits must stop when one answers `false` or
-`cancelled()` is true: it would otherwise run without ever giving way to
+one it makes later, answers at once, so it runs on to its end. `sleep`,
+`readable` and `writable` answer `false`, and `cancelled()` tells the task
+why; a bounded wait answers `WaitOutcome.Cancelled`. `main` is never
+cancelled. Because those waits answer at once, a loop that awaits must stop
+when one answers `false` or `WaitOutcome.Cancelled`, or when `cancelled()` is
+true: it would otherwise run without ever giving way to
 another task.
 
 <!-- nish:ok -->
@@ -556,4 +595,4 @@ spawned tasks print can differ
 on a socket with `readable` or `writable` cannot be written out that way yet,
 and `nish --emit-ts` refuses it (NL4017); so does one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter` (NL4018).
+`cancelAfter`, or imports `WaitOutcome` (NL4018).

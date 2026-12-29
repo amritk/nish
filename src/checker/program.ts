@@ -27,6 +27,7 @@ import { FLAG_ASYNC, FLAG_FOREIGN, Node, NodeKind } from "../syntax/nodes"
 import { packageSymbolPrefix } from "../driver/packages"
 import { PanicSite } from "../analysis/panics"
 import {
+  isAsyncModule,
   isCollectionsModule,
   isFailureModule,
   isJsonTypedModule,
@@ -2545,6 +2546,8 @@ export class CheckedProgram {
   mathLibrary: boolean
   /** `isFailure()`, decided once, as `collectionsLibrary` is. */
   failureLibrary: boolean
+  /** Whether this module is `std/async.ts`, the source of `nish:async`'s `WaitOutcome`, decided once, as `collectionsLibrary` is. */
+  asyncLibrary: boolean
   /**
    * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
    * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
@@ -2857,6 +2860,7 @@ export class CheckedProgram {
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
     this.failureLibrary = isFailureModule(packageName, source.path)
+    this.asyncLibrary = isAsyncModule(packageName, source.path)
     this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
@@ -3059,8 +3063,9 @@ export class CheckedProgram {
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
    * `std/sort.ts`, `std/array.ts`, `std/secret.ts`, `std/region.ts`,
    * `std/failure.ts` and `nish:string`'s source, whose code is copied into each
-   * module that uses it, and `std/map.ts`, whose every call is lowered in place
-   * at the call (docs/wp32-map.md §4.1, §9.2).
+   * module that uses it, `std/map.ts`, whose every call is lowered in place
+   * at the call (docs/wp32-map.md §4.1, §9.2), and `std/async.ts`, which is one
+   * enum and has no code.
    */
   writesNoOutput(): boolean {
     return (
@@ -3070,7 +3075,8 @@ export class CheckedProgram {
       this.regionLibrary ||
       this.builderLibrary ||
       this.mathLibrary ||
-      this.failureLibrary
+      this.failureLibrary ||
+      this.asyncLibrary
     )
   }
 

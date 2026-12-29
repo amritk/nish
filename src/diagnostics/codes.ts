@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1162
+export const RULE_COUNT: i32 = 1164
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -233,6 +233,8 @@ const diagnosticRules = (): string[] => [
   "NL2429",
   " and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it",
   "NL2367",
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
+  "NL4018",
   "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there",
   "NL2352",
   "`, and only its `[Symbol.dispose]` may call it on the pointer the object owns: the `using` block closes it at every exit, so a close written here would be followed by a use after close and a second close",
@@ -269,8 +271,6 @@ const diagnosticRules = (): string[] => [
   "NL2421",
   " holds a function reference that code outside this program can reach: a reference is a tag this program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows",
   "NL2733",
-  "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
-  "NL4018",
   " = p` as a statement at the top of the constructor, where `p` is a parameter of its type or a handle opened right there: any other write would drop a handle the object owns or own one twice",
   "NL2825",
   ", and the array is older than the block: a `push` moves the array's storage into the arena, which the block releases when it ends (push only onto a `const` the block binds to a fresh array)",
@@ -426,7 +426,7 @@ const diagnosticRules = (): string[] => [
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
   "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines",
-  "NL2957",
+  "NL2959",
   "; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes",
   "NL3022",
   ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
@@ -513,6 +513,8 @@ const diagnosticRules = (): string[] => [
   "NL3045",
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
   "NL2540",
+  "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`",
+  "NL2957",
   "` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name",
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
@@ -651,6 +653,8 @@ const diagnosticRules = (): string[] => [
   "NL1068",
   "` an argument, which only `fs.read` and `fs.write` (a directory), `process.spawn` (a program) and `net` (a host) take: grant `",
   "NL3048",
+  "` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`",
+  "NL2692",
   "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`",
   "NL2912",
   "` cannot have a default or be a rest parameter: a call names the function it passes, and that is what instantiates the callee",
@@ -710,7 +714,7 @@ const diagnosticRules = (): string[] => [
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`",
-  "NL2958",
+  "NL2960",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
   "NL2369",
   "` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns",
@@ -787,8 +791,6 @@ const diagnosticRules = (): string[] => [
   "NL2639",
   "` is a mask type and has no constructor: a mask is what a lane-wise compare (`eq`, `lt` and the rest) answers",
   "NL2621",
-  "` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false",
-  "NL2692",
   "Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name",
   "NL2773",
   "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement",
@@ -2006,6 +2008,8 @@ const diagnosticRules = (): string[] => [
   "NL2313",
   "` must return a value of type ",
   "NL2093",
+  "`: import `WaitOutcome` from `",
+  "NL2958",
   "`bigint` type is forbidden in ",
   "NL1017",
   "`in` operator is forbidden in ",

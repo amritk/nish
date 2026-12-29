@@ -2023,8 +2023,8 @@ The struct is copied in each direction. What C writes to its parameter does not
 change yours, and a result is a new object your program owns. A result
 written `DivT` alone is refused, because it would read as a pointer into
 memory C owns (NL2742); `ByValue` anywhere but on a `declare function` is
-refused too (NL2957), and so is `ByValue` of anything but a `declare class`
-with fields (NL2958). The rules, and where each target puts the struct, are in
+refused too (NL2959), and so is `ByValue` of anything but a `declare class`
+with fields (NL2960). The rules, and where each target puts the struct, are in
 [Structs by value](../../reference/language/declarations.md#structs-by-value).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`

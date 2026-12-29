@@ -7,6 +7,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { openLinkGroups, readGroups } from "../link-groups.js"
 import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -27,6 +28,7 @@ import {
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
+  SHARE,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
@@ -51,6 +53,7 @@ import {
   linkTests,
   llFilesIn,
   only,
+  reportCase,
   reportLink,
   root,
   runLinkProgram,
@@ -67,7 +70,15 @@ import {
   pickedLinkTests,
   picks,
 } from "./harness.js"
-import { INDEX_OF_ANY_EDGES, TEXT_EDGES, TEXT_REFUSALS, withoutExact } from "./sections.js"
+import { openSharing } from "./link-groups.js"
+import {
+  INDEX_OF_ANY_EDGES,
+  LINK_SERIAL,
+  TEXT_EDGES,
+  TEXT_REFUSALS,
+  withoutExact,
+  withoutShare,
+} from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
@@ -264,28 +275,6 @@ export const stdTemporalTzdataSections = () => {
 
 export const poolLinkSelectedSections = async () => {
   const LINK_RESULTS_FILE = linkResultsAt >= 0 ? path.resolve(process.argv[linkResultsAt + 1] ?? "") : null
-  /**
-   * The link programs that run alone, one at a time, after the pool has drained,
-   * each with why. A program belongs here when other programs beside it change
-   * what it measures (a wall-clock bound, a resident size), not when it shares a
-   * file or a port: no program does (see `runLinkProgram`).
-   *
-   * Every other program stays in the pool, including the ones that look serial:
-   * fixed ports (the literal ports in tests/link are a server's argument or
-   * trace bytes; sockets bind port 0), timing (their bounds are not tighter than
-   * a loaded machine meets), panic-once programs (they write only under their
-   * own name) and the `thread_` and `par_` programs (each runs its own thread
-   * counts inside one program, `NISH_NUM_THREADS` handed to that spawn alone).
-   * A program that stops holding for one of these is added here with its
-   * reason, not made to retry.
-   */
-  const LINK_SERIAL = new Map([
-    [
-      "net_relay_soak",
-      "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
-    ],
-  ])
-
   // Each program is reported as soon as every program before it has been, so the
   // log moves while the pool runs. A program of `LINK_SERIAL` holds the report
   // at its place until the pool has drained and it has run alone; the programs
@@ -300,13 +289,42 @@ export const poolLinkSelectedSections = async () => {
     base:
       LINK_RESULTS_FILE === null
         ? ""
-        : linkResultsBase({ nish: NISH, argv: withoutExact(process.argv.slice(2)) }),
+        : linkResultsBase({ nish: NISH, argv: withoutShare(withoutExact(process.argv.slice(2))) }),
     never: LINK_READ_LATER,
   })
+  // `--share`: a program that replays is not built at all, so what is left is
+  // what shares. A shared run keeps no record, because a record says that the
+  // program built alone passes.
+  const replays = new Map()
+  const replayOf = (name) => {
+    if (!replays.has(name)) {
+      replays.set(name, linkResults.lookup(name))
+    }
+    return replays.get(name)
+  }
+  const sharing =
+    SHARE.size === 0
+      ? null
+      : await openSharing({
+          rules: openLinkGroups(),
+          groups: readGroups(),
+          names: new Set(linkSelected.filter((name) => SHARE.has(name) && replayOf(name) === null)),
+          outDir: path.join(buildDir, "link-groups"),
+          alone: runLinkProgram,
+        })
+  if (sharing !== null) {
+    console.log(`link groups: ${sharing.tests} test(s) in ${sharing.built} shared program(s)`)
+    for (const program of sharing.programs) {
+      reportCase(program)
+    }
+  }
   const runOrReplay = async (name) => {
-    const kept = linkResults.lookup(name)
+    const kept = replayOf(name)
     if (kept !== null) {
       return { ...kept, name }
+    }
+    if (sharing?.has(name)) {
+      return sharing.run(name)
     }
     const record = await runLinkProgram(name)
     linkResults.keep(name, record, path.join(buildDir, "link", name))
