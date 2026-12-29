@@ -200,8 +200,6 @@ export class VirtualList {
   readonly count: Signal<i32>
   /** The rows there are, in no order. @internal */
   readonly rows: Row[] = []
-  private readonly ui: Ui
-  private readonly body: UiNode
   private readonly scope: Scope
   private readonly each: f64
   private readonly heights: Heights | null
@@ -215,14 +213,12 @@ export class VirtualList {
 
   /** @internal */
   constructor(ui: Ui, count: Signal<i32>, height: i32, isMeasured: boolean, build: BuildRow) {
-    this.ui = ui
     this.count = count
     this.build = build
     this.each = Math.max(LEAST, toF64(height))
     this.heights = isMeasured ? new Heights(this.each) : null
     this.scope = new Scope(ui.rt)
-    this.body = ui.column().absolute().left(0).right(0).top(0)
-    this.scroll = scrollView(ui, this.body)
+    this.scroll = scrollView(ui, ui.column().absolute().left(0).right(0).top(0))
     this.view = this.scroll.view
   }
 
@@ -327,14 +323,15 @@ export class VirtualList {
   }
 
   private grow(need: i32, n: i32): void {
-    const { body, rows, scope, ui } = this
+    const { rows, scope } = this
+    const { body, view } = this.scroll
     const size = Math.min(need, Math.min(n, MOST_ROWS))
     if (toI32(rows.length) >= size || !scope.enter()) {
       return
     }
     const build = this.build
     while (toI32(rows.length) < size) {
-      const row = new Row(ui)
+      const row = new Row(view.ui)
       if (this.heights === null) {
         row.slot.height(toI32(this.each))
       }
@@ -348,9 +345,10 @@ export class VirtualList {
   // Item `i` is always on the same row while the number of rows stays, so one that stays in
   // view keeps its row.
   private point(from: i32, size: i32): void {
-    const { body, rows, ui } = this
+    const { rows, view } = this
+    const { ui } = view
     const all = toI32(rows.length)
-    const order = body.children
+    const order = this.scroll.body.children
     const { input } = ui.routing
     for (let k: i32 = 0; k < all && k < MOST_ROWS && from >= 0 && from < MOST_ITEMS; k++) {
       const i = from + k
@@ -361,7 +359,7 @@ export class VirtualList {
         const item = k < size ? i : NO_ITEM
         if (row.index.peek() !== item) {
           if (input !== null) {
-            input.drop(slot, this.view)
+            input.drop(slot, view)
           }
           row.since = ui.dirty.rounds
           if (this.heights !== null) {
@@ -384,7 +382,8 @@ export class VirtualList {
 
   /** Takes the heights that the layout gave, and keeps what is in view where it is. @internal */
   measure(): void {
-    const { heights, rows, ui } = this
+    const { heights, rows } = this
+    const { dirty } = this.view.ui
     const { down } = this.scroll
     const y = down.at.peek()
     if (this.wanted >= 0 && y !== this.aimed && y !== down.near(this.aimed)) {
@@ -401,8 +400,8 @@ export class VirtualList {
         // One that got its item after the layout still has the height of the item before.
         if (
           i >= 0 &&
-          row.since < ui.dirty.rounds &&
-          heights.put(i, Math.max(LEAST, ui.dirty.tall(row.slot)))
+          row.since < dirty.rounds &&
+          heights.put(i, Math.max(LEAST, dirty.tall(row.slot)))
         ) {
           isOther = true
         }

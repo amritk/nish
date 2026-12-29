@@ -350,13 +350,15 @@ export class Dirty {
     }
     empty(this.layoutDirty)
     const { shifted } = this
-    for (let n = takeLast(shifted); n !== null; n = takeLast(shifted)) {
+    // In order, so that a list has moved before its rows go to their places in it.
+    for (const n of shifted) {
       n.isShifted = false
       // One that was never laid out goes to its place when it is.
       if (places.isDone(n.id)) {
         places.shift(n, this.moved)
       }
     }
+    empty(shifted)
     for (const n of this.moved) {
       if (n.mark === Mark.None && !places.isLaidOut(n.id)) {
         n.mark = Mark.Paint

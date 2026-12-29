@@ -286,6 +286,14 @@ export class UiApp {
   // The runner keeps the fingers apart from the mouse, each with what it did since the last
   // read. Those that were down before go first: one that lifted makes way for one that landed.
   private touches(read: GfxInput): void {
+    let isUsed = false
+    for (let i = toI32(0); i < GFX_TOUCHES; i += 1) {
+      const t = read.touch(i)
+      isUsed = isUsed || (t !== null && (t.down || t.released))
+    }
+    if (!isUsed) {
+      return
+    }
     const { input } = this
     const now = clock()
     const across = this.stretchX()

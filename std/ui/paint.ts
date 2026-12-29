@@ -484,7 +484,7 @@ export class Paint {
     let top = getLength(looks, cell(id, SIDES, 1))
     let right = getLength(looks, cell(id, SIDES, RIGHT))
     let bottom = getLength(looks, cell(id, SIDES, BOTTOM))
-    if (this.ui.hasClip && this.isAtHome(n)) {
+    if (this.ui.hasClip && !this.isHurt(left, top, right, bottom) && this.isAtHome(n)) {
       let p = n.parent
       while (p !== null) {
         if (this.word(p.id, CLIP) !== 0) {
@@ -497,6 +497,21 @@ export class Paint {
       }
     }
     this.hurt(left, top, right, bottom)
+  }
+
+  // Whether one damage rectangle has all of it already, as where a view was scrolled.
+  private isHurt(left: f64, top: f64, right: f64, bottom: f64): boolean {
+    for (let i: i32 = 0; i < this.damageCount && i < RECTS; i++) {
+      if (
+        toF64(this.side(i, 0)) <= left &&
+        toF64(this.side(i, 1)) <= top &&
+        toF64(this.side(i, 2)) >= right &&
+        toF64(this.side(i, 3)) >= bottom
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   // Whether each node from this one up has the parent it was drawn in.

@@ -39,7 +39,8 @@
  * **The view needs a size.** Give it a `height`, or a `grow` in a parent that has one. The
  * child is as wide as the view, unless you give it a `width`.
  *
- * Moving the child lays out nothing. The handlers belong to the scope or effect that made
+ * Moving the child lays out nothing, but each node in the child takes part in the step: give
+ * a long list to `nish/ui/virtual-list` instead. The handlers belong to the scope or effect that made
  * the view, and when that ends the view stays where it is.
  */
 
@@ -55,11 +56,8 @@ import {
   KEY_PAGE_UP,
   KEY_RIGHT,
   KEY_UP,
-  MOD_ALT,
-  MOD_CTRL,
-  MOD_SUPER,
 } from "../term"
-import { isNode } from "./events"
+import { isChord, isNode } from "./events"
 import { Ui, UiNode } from "./node"
 
 const NONE: f64 = 0
@@ -350,10 +348,8 @@ const reach = (a: Axis, start: f64, size: f64): void => {
   const first = a.base + start
   const last = first + size
   const now = a.now()
-  if (first >= now && last <= now + a.room) {
-    return
-  }
-  if (first <= now && last >= now + a.room) {
+  const end = now + a.room
+  if ((first >= now && last <= end) || (first <= now && last >= end)) {
     return
   }
   a.at.set(a.near(first < now || size > a.room ? first : last - a.room))
@@ -439,7 +435,7 @@ const steer = (s: Scroll): void => {
   const { event } = s.view.ui
   const main = down.end > 0 ? down : across
   let isMoved = false
-  if ((event.modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) === 0) {
+  if (!isChord(event.modifiers)) {
     switch (event.key) {
       case KEY_LEFT:
         isMoved = across.go(-LINE)
@@ -523,12 +519,11 @@ const glide = (s: Scroll): void => {
 const reveal = (s: Scroll): void => {
   const { across, body, down, view } = s
   const { shown } = view.ui.routing
-  const x = shown.left - body.x()
-  const y = shown.top - body.y()
-  s.show(x, y, shown.right - shown.left, shown.bottom - shown.top)
+  const { bottom, left, right, top } = shown
+  s.show(left - body.x(), top - body.y(), right - left, bottom - top)
   // Where it will be, for the view that this one is in.
-  const toX = view.x() + view.edge(0) + across.base + x - across.now() - shown.left
-  const toY = view.y() + view.edge(1) + down.base + y - down.now() - shown.top
+  const toX = view.x() + view.edge(0) + across.base - across.now() - body.x()
+  const toY = view.y() + view.edge(1) + down.base - down.now() - body.y()
   shown.left += toX
   shown.right += toX
   shown.top += toY

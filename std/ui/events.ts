@@ -247,6 +247,9 @@ export class Routing {
   input: Input | null = null
 }
 
+/** Whether a key is held that makes the others a command of the program. @internal */
+export const isChord = (modifiers: i32): boolean => (modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) !== 0
+
 /** Whether two are the same node, or both none. @internal */
 export const isNode = (a: UiNode | null, b: UiNode | null): boolean => {
   if (a === null || b === null) {
@@ -465,7 +468,10 @@ export class Input {
     for (let i = toI32(order.length) - 1; i >= 0; i--) {
       if (i < toI32(order.length)) {
         const n = order[i]
-        if (sides.box(n).has(x, y) && !isThrough(n) && (!hasClip || sides.of(n).has(x, y))) {
+        const left = n.x()
+        const top = n.y()
+        const isIn = x >= left && y >= top && x < left + n.w() && y < top + n.h()
+        if (isIn && !isThrough(n) && (!hasClip || sides.of(n).has(x, y))) {
           return n
         }
       }
@@ -618,8 +624,7 @@ export class Input {
     const dragged = routing.dragged
     if (dragged !== null) {
       routing.dragged = null
-      this.drag(px, py, ACTION_RELEASE)
-      this.dragTo(dragged)
+      this.dragTo(dragged, px, py, ACTION_RELEASE)
     } else if (!this.isCatch) {
       this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
     }
@@ -693,7 +698,7 @@ export class Input {
         return
       }
     }
-    if ((modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) !== 0) {
+    if (isChord(modifiers)) {
       return
     }
     if (key === KEY_TAB) {
@@ -765,13 +770,11 @@ export class Input {
     const { routing } = ui
     const { dragged } = routing
     if (dragged !== null) {
-      this.drag(px, py, ACTION_MOVE)
-      this.dragTo(dragged)
+      this.dragTo(dragged, px, py, ACTION_MOVE)
       return
     }
     const slop = TOUCH_SLOP * ui.scale
     if (Math.abs(px - this.fromX) >= slop || Math.abs(py - this.fromY) >= slop) {
-      const { fromX, fromY } = this
       this.drag(px, py, ACTION_PRESS)
       let at = this.touched
       while (at !== null) {
@@ -781,6 +784,8 @@ export class Input {
           this.hold(null)
           this.hover(null)
           routing.dragged = at
+          this.fromX = px
+          this.fromY = py
           return
         }
         if (input !== null && input.move !== null && !this.isCatch) {
@@ -788,8 +793,6 @@ export class Input {
         }
         at = at.parent
       }
-      this.fromX = fromX
-      this.fromY = fromY
     }
     if (!this.isCatch) {
       this.pointer(px, py, MOUSE_NONE, 0, ACTION_MOVE)
@@ -805,12 +808,13 @@ export class Input {
     event.y = py / ui.scale
     event.dragX = (px - this.fromX) / ui.scale
     event.dragY = (py - this.fromY) / ui.scale
-    this.fromX = px
-    this.fromY = py
   }
 
   // The node that took a drag has all of it, so passing it on does nothing.
-  private dragTo(n: UiNode): void {
+  private dragTo(n: UiNode, px: f64, py: f64, action: i32): void {
+    this.drag(px, py, action)
+    this.fromX = px
+    this.fromY = py
     const h = handlerOf(n, On.Drag)
     if (h !== null) {
       h.fire()
