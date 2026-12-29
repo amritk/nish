@@ -4049,7 +4049,7 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
   callee -1:18 new Paint -> @nish.Paint.constructor
   callee +2:7 requestRedraw -> @nish.requestRedraw
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: $ref.6.fr1.$Dirty.void.23 $ref.6.fr1.$TermEvent.void.22 $ref.6.fr1.$Ui.void.24 nish.Dirty.frame nish.Focus.place nish.Input.tick nish.Input.wheel nish.UiApp.again nish.UiApp.present nish.UiApp.route nish.UiApp.stretchX nish.UiApp.stretchY nish.UiApp.touches nish.clock nish.gfxReadInput nish.requestRedraw nish.ringFree
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.UiApp.route#0 nish.UiApp.touches#0 nish.UiApp.stretchX#0 nish.UiApp.stretchY#0 nish.UiApp.again#0 nish.UiApp.present#0
@@ -4149,7 +4149,7 @@ function UiApp.stretchY(this: UiApp): f64 -> @nish.UiApp.stretchY [exported meth
   stackSites=0 stackLocals=0
   callee +0:36 stretchOf -> @nish.stretchOf
 function UiApp.present(this: UiApp): void -> @nish.UiApp.present [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.CpuPainter.resize
   calls: nish.CpuPainter.repaint nish.CpuPainter.resize nish.Framebuffer.pixelData nish.Paint.update nish.gfxPresentPixels nish.rasterFrame nish.shrinkFor nish.shrunk nish.sidePixels
   pointer this: size=72 writesThrough=false captured=false
@@ -15441,10 +15441,10 @@ function Paint.damageBottom(this: Paint, i: i32): i32 -> @nish.Paint.damageBotto
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow nish_panic_index
+  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
@@ -15464,7 +15464,7 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   callee +10:11 Paint.span -> @nish.Paint.span
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
-  callee +15:11 Paint.span -> @nish.Paint.span
+  callee +16:11 Paint.span -> @nish.Paint.span
   callee +17:24 Paint.side -> @nish.Paint.side
   callee +18:23 Paint.side -> @nish.Paint.side
   callee +19:25 Paint.side -> @nish.Paint.side
@@ -16372,7 +16372,7 @@ function CpuPainter.draw(this: CpuPainter, list: DisplayList): void -> @nish.Cpu
   callee +2:5 CpuPainter.run -> @nish.CpuPainter.run
   callee +3:5 CpuPainter.unwind -> @nish.CpuPainter.unwind
 function CpuPainter.repaint(this: CpuPainter, paint: Paint): void -> @nish.CpuPainter.repaint [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.CpuPainter.begin
   calls: nish.CpuPainter.begin nish.CpuPainter.clear nish.CpuPainter.limit nish.CpuPainter.run nish.Paint.damageBottom nish.Paint.damageLeft nish.Paint.damageRight nish.Paint.damageTop nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.CpuPainter.begin#0 nish.CpuPainter.limit#0 nish.CpuPainter.clear#0 nish.CpuPainter.run#0 nish.CpuPainter.limit#0
@@ -17777,7 +17777,7 @@ function has(width: f64, height: f64): boolean -> @has
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function presents(t: Suite): void -> @presents
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: has nish.Rt.constructor nish.Suite.ok nish.Ui.row nish.Ui.viewport nish.UiApp.constructor nish.UiApp.draw nish.UiNode.background nish.UiNode.height nish.UiNode.width nish.makeUi nish_alloc_struct start
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0
@@ -17822,7 +17822,7 @@ function presents(t: Suite): void -> @presents
   callee +12:3 Suite.ok -> @nish.Suite.ok
   callee +12:56 has -> @has
 function fills(t: Suite): void -> @fills
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: has nish.Rt.constructor nish.Suite.ok nish.Ui.row nish.Ui.viewport nish.UiApp.constructor nish.UiApp.draw nish.UiNode.background nish.UiNode.height nish.UiNode.width nish.makeUi nish_alloc_struct start
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0
@@ -17848,7 +17848,7 @@ function fills(t: Suite): void -> @fills
   callee +10:3 Suite.ok -> @nish.Suite.ok
   callee +10:52 has -> @has
 function kept(app: UiApp, isDrag: boolean): i32 -> @kept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.UiApp.draw nish_arena_mark
   pointer app: size=72 writesThrough=true captured=false passedTo=nish.UiApp.draw#0
@@ -17858,7 +17858,7 @@ function kept(app: UiApp, isDrag: boolean): i32 -> @kept
   local +1:11 before: i64 (const)
   callee +2:5 UiApp.draw -> @nish.UiApp.draw
 function resizes(t: Suite): void -> @resizes
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: kept nish.Paint.damageRight nish.Rt.constructor nish.Suite.ok nish.Ui.row nish.UiApp.constructor nish.UiNode.background nish.UiNode.height nish.UiNode.width nish.makeUi nish_alloc_struct
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0
@@ -17879,7 +17879,7 @@ function resizes(t: Suite): void -> @resizes
   callee +5:3 Suite.ok -> @nish.Suite.ok
   callee +5:78 Paint.damageRight -> @nish.Paint.damageRight
 function caps(t: Suite): void -> @caps
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: $ref.0.fr2.i32.i32.bool.0 nish.DisplayList.num nish.Rt.constructor nish.Suite.ok nish.Ui.row nish.UiApp.constructor nish.UiApp.draw nish.UiNode.background nish.UiNode.child nish.UiNode.h nish.UiNode.height nish.UiNode.w nish.UiNode.width nish.makeUi nish_alloc_struct
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0
@@ -17921,7 +17921,7 @@ function caps(t: Suite): void -> @caps
   callee +9:59 UiNode.w -> @nish.UiNode.w
   callee +9:81 UiNode.h -> @nish.UiNode.h
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via presents
   calls: caps fills nish.Suite.constructor nish.Suite.done presents resizes
   stackSites=1 stackLocals=1

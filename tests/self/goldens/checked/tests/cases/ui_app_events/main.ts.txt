@@ -6213,7 +6213,7 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
   callee -1:18 new Paint -> @nish.Paint.constructor
   callee +2:7 requestRedraw -> @nish.requestRedraw
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: $ref.9.fr1.$Dirty.void.22 $ref.9.fr1.$TermEvent.void.21 $ref.9.fr1.$Ui.void.23 nish.Dirty.frame nish.Focus.place nish.Input.tick nish.Input.wheel nish.UiApp.again nish.UiApp.present nish.UiApp.route nish.UiApp.stretchX nish.UiApp.stretchY nish.UiApp.touches nish.clock nish.gfxReadInput nish.requestRedraw nish.ringFree
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.UiApp.route#0 nish.UiApp.touches#0 nish.UiApp.stretchX#0 nish.UiApp.stretchY#0 nish.UiApp.again#0 nish.UiApp.present#0
@@ -6313,7 +6313,7 @@ function UiApp.stretchY(this: UiApp): f64 -> @nish.UiApp.stretchY [exported meth
   stackSites=0 stackLocals=0
   callee +0:36 stretchOf -> @nish.stretchOf
 function UiApp.present(this: UiApp): void -> @nish.UiApp.present [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.CpuPainter.resize
   calls: nish.CpuPainter.repaint nish.CpuPainter.resize nish.Framebuffer.pixelData nish.Paint.update nish.gfxPresentPixels nish.rasterFrame nish.shrinkFor nish.shrunk nish.sidePixels
   pointer this: size=72 writesThrough=false captured=false
@@ -6339,7 +6339,7 @@ function UiApp.present(this: UiApp): void -> @nish.UiApp.present [exported metho
   callee +13:24 rasterFrame -> @nish.rasterFrame
   callee +13:36 Framebuffer.pixelData -> @nish.Framebuffer.pixelData
 function $ref.9.fr1.$TermEvent.void.21($t: i32, $a0: TermEvent): void -> @$ref.9.fr1.$TermEvent.void.21
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via press
   escaping: $t
   calls: nested press
@@ -15443,10 +15443,10 @@ function Paint.damageBottom(this: Paint, i: i32): i32 -> @nish.Paint.damageBotto
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow nish_panic_index
+  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
@@ -15466,7 +15466,7 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   callee +10:11 Paint.span -> @nish.Paint.span
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
-  callee +15:11 Paint.span -> @nish.Paint.span
+  callee +16:11 Paint.span -> @nish.Paint.span
   callee +17:24 Paint.side -> @nish.Paint.side
   callee +18:23 Paint.side -> @nish.Paint.side
   callee +19:25 Paint.side -> @nish.Paint.side
@@ -16374,7 +16374,7 @@ function CpuPainter.draw(this: CpuPainter, list: DisplayList): void -> @nish.Cpu
   callee +2:5 CpuPainter.run -> @nish.CpuPainter.run
   callee +3:5 CpuPainter.unwind -> @nish.CpuPainter.unwind
 function CpuPainter.repaint(this: CpuPainter, paint: Paint): void -> @nish.CpuPainter.repaint [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.CpuPainter.begin
   calls: nish.CpuPainter.begin nish.CpuPainter.clear nish.CpuPainter.limit nish.CpuPainter.run nish.Paint.damageBottom nish.Paint.damageLeft nish.Paint.damageRight nish.Paint.damageTop nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.CpuPainter.begin#0 nish.CpuPainter.limit#0 nish.CpuPainter.clear#0 nish.CpuPainter.run#0 nish.CpuPainter.limit#0
@@ -17807,7 +17807,7 @@ function press(e: TermEvent): void -> @press
   callee +8:7 Signal<i32>.set -> @nish.Signal$i32.set
   callee +11:5 tell -> @tell
 function nested(_e: TermEvent): void -> @nested
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tell
   calls: nish.UiApp.draw tell
   pointer _e: size=80 writesThrough=false captured=false
@@ -17831,7 +17831,7 @@ function fillRing(): void -> @fillRing
   stackSites=0 stackLocals=0
   callee +0:10 gfxPushInput -> @nish.gfxPushInput
 function drawOften(app: UiApp): void -> @drawOften
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.UiApp.draw
   calls: nish.UiApp.draw
   pointer app: size=72 writesThrough=true captured=false passedTo=nish.UiApp.draw#0
@@ -17839,7 +17839,7 @@ function drawOften(app: UiApp): void -> @drawOften
   local +0:12 i: i32 (let)
   callee +1:5 UiApp.draw -> @nish.UiApp.draw
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: drawOften fillRing nish.Rt.constructor nish.Signal$i32.set nish.Suite.constructor nish.Suite.done nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.Ui.row nish.UiApp.constructor nish.UiApp.draw nish.UiNode.bindGap nish.gfxPushInput nish.gfxReadInput nish.gfxTakeRedraw nish.makeUi nish.signal$i32 nish_alloc_struct nish_arena_mark nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from spaceKey
   stackSites=1 stackLocals=1

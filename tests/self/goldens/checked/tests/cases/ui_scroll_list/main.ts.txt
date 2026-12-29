@@ -14439,9 +14439,9 @@ function Heights.at(this: Heights, i: i32): f64 -> @nish.Heights.at [method]
   local +3:14 bit: i32 (let)
   local +4:13 next: i32 (const)
 function Heights.find(this: Heights, place: f64, n: i32): i32 -> @nish.Heights.find [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
-  calls: llvm.fptosi.sat.i32.f64 llvm.smax.i32 llvm.smin.i32 nish.Heights.at nish_floor nish_panic_overflow
+  calls: llvm.fptosi.sat.i32.f64 llvm.smax.i32 llvm.smin.i32 nish.Heights.at nish_floor
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.Heights.at#0 nish.Heights.at#0
   stackSites=0 stackLocals=0
   local +0:11 each: f64 (const)
@@ -14528,9 +14528,9 @@ function VirtualList.startOf(this: VirtualList, i: i32): f64 -> @nish.VirtualLis
   stackSites=0 stackLocals=0
   callee +0:12 Heights.at -> @nish.Heights.at
 function VirtualList.rowAt(this: VirtualList, place: f64, n: i32): i32 -> @nish.VirtualList.rowAt [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n place
-  calls: llvm.fptosi.sat.i32.f64 nish.Heights.find nish_panic_overflow
+  calls: llvm.fptosi.sat.i32.f64 nish.Heights.find
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 each: f64 (const)

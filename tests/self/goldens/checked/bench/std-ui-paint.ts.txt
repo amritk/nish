@@ -13470,10 +13470,10 @@ function Paint.damageBottom(this: Paint, i: i32): i32 -> @nish.Paint.damageBotto
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish.___std_ui_paint$.cell nish.___std_ui_paint$.larger nish.___std_ui_paint$.smaller nish.getLength nish_array_grow nish_panic_index
+  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish.___std_ui_paint$.cell nish.___std_ui_paint$.larger nish.___std_ui_paint$.smaller nish.getLength nish_array_grow
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
@@ -13493,7 +13493,7 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   callee +10:11 Paint.span -> @nish.Paint.span
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
-  callee +15:11 Paint.span -> @nish.Paint.span
+  callee +16:11 Paint.span -> @nish.Paint.span
   callee +17:24 Paint.side -> @nish.Paint.side
   callee +18:23 Paint.side -> @nish.Paint.side
   callee +19:25 Paint.side -> @nish.Paint.side
@@ -14401,7 +14401,7 @@ function CpuPainter.draw(this: CpuPainter, list: DisplayList): void -> @nish.Cpu
   callee +2:5 CpuPainter.run -> @nish.CpuPainter.run
   callee +3:5 CpuPainter.unwind -> @nish.CpuPainter.unwind
 function CpuPainter.repaint(this: CpuPainter, paint: Paint): void -> @nish.CpuPainter.repaint [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.CpuPainter.begin
   calls: nish.CpuPainter.begin nish.CpuPainter.clear nish.CpuPainter.limit nish.CpuPainter.run nish.Paint.damageBottom nish.Paint.damageLeft nish.Paint.damageRight nish.Paint.damageTop nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.CpuPainter.begin#0 nish.CpuPainter.limit#0 nish.CpuPainter.clear#0 nish.CpuPainter.run#0 nish.CpuPainter.limit#0
