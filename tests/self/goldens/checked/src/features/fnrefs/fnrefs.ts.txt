@@ -4733,10 +4733,20 @@ function outerReference(ctx: CheckContext, name: string): boolean -> @outerRefer
   callee +4:14 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +4:32 TypeTable.stripNull -> @TypeTable.stripNull
   callee +4:52 Scope.typeOf -> @Scope.typeOf
-function hostReferenceMessage(what: string): string -> @hostReferenceMessage
+function hostReferenceMessage(what: string, why: string): string -> @hostReferenceMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
+function hostExportHint(ctx: CheckContext, sig: FunctionSig): string -> @hostExportHint
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.typeName nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer sig: size=344 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 program: CheckedProgram (const)
+  local +4:9 owner: StructInfo | null (const)
+  local +5:9 name: string (const)
+  callee +5:33 TypeTable.typeName -> @TypeTable.typeName
 function holdsFnRef(table: TypeTable, type: i32): boolean -> @holdsFnRef
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -4773,6 +4783,20 @@ function classesOf(table: TypeTable, type: i32, into: i32[]): void -> @classesOf
   callee -2:5 classesOf -> @classesOf
   callee -2:22 TypeTable.errOf -> @TypeTable.errOf
   callee -1:14 TypeTable.isStruct -> @TypeTable.isStruct
+function closeOverFields(contexts: CheckContext[], reached: i32[], from: i32): void -> @closeOverFields
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via classesOf
+  escaping: from
+  calls: classesOf nish_panic_index
+  pointer contexts: size=0 writesThrough=false captured=false
+  pointer reached: size=0 writesThrough=true captured=false passedTo=classesOf#2
+  stackSites=0 stackLocals=0
+  local +0:7 k: i32 (let)
+  local +2:11 cls: i32 (const)
+  local +3:16 ctx: CheckContext (const)
+  local +4:18 info: StructInfo (const)
+  local +6:22 field: FieldInfo (const)
+  callee +7:13 classesOf -> @classesOf
 function paramList(decl: Node): Node | null -> @paramList
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -4796,58 +4820,63 @@ function refuseCharSign(contexts: CheckContext[], mode: BuildMode): void -> @ref
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign
-  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher TypeTable.isCallback classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList refuseCharSign rejectDynAcrossAbi
-  pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0
+  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher TypeTable.isCallback classesOf closeOverFields fieldNode holdsFnRef hostExportHint hostReferenceMessage hostVisible nish_array_grow nish_panic_index nish_str_concat nish_str_eq paramList refuseCharSign rejectDynAcrossAbi
+  pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0 closeOverFields#0 closeOverFields#0
   pointer mode: size=16 writesThrough=false captured=false passedTo=refuseCharSign#1 hostVisible#0
-  stackSites=1 stackLocals=1
+  stackSites=5 stackLocals=4
   callee +0:3 refuseCharSign -> @refuseCharSign
   local +1:9 reached: i32[] (const)
-  local +2:14 ctx: CheckContext (const)
-  local +3:11 program: CheckedProgram (const)
-  local +4:11 table: TypeTable (const)
-  local +8:11 rootPackage: boolean (const)
-  local +9:16 sig: FunctionSig (const)
-  local +10:13 owner: StructInfo | null (const)
-  local +11:13 exported: boolean (const)
-  local +12:13 main: FunctionSig | null (const)
-  local +13:13 entry: boolean (const)
-  callee +15:10 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +16:9 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
-  callee +17:9 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
-  callee +18:11 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +18:46 hostVisible -> @hostVisible
-  local +22:13 params: Node | null (const)
-  callee +22:22 paramList -> @paramList
-  local +23:11 i: i32 (let)
-  callee +25:14 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  local +26:17 at: Node (const)
-  local +29:17 callback: boolean (const)
-  callee +29:28 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +29:45 TypeTable.isCallback -> @TypeTable.isCallback
-  callee +30:28 holdsFnRef -> @holdsFnRef
-  callee +31:13 CheckContext.error -> @CheckContext.error
-  callee +31:27 hostReferenceMessage -> @hostReferenceMessage
-  callee +35:13 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +42:11 classesOf -> @classesOf
-  local +46:13 returnAt: Node (const)
-  callee +50:11 holdsFnRef -> @holdsFnRef
-  callee +51:9 CheckContext.error -> @CheckContext.error
-  callee +51:29 hostReferenceMessage -> @hostReferenceMessage
-  callee +54:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +56:7 classesOf -> @classesOf
-  local +60:7 k: i32 (let)
-  local +62:11 cls: i32 (const)
-  local +63:16 ctx: CheckContext (const)
-  local +64:18 info: StructInfo (const)
-  local +66:22 field: FieldInfo (const)
-  callee +67:13 classesOf -> @classesOf
-  local +74:14 ctx: CheckContext (const)
-  local +75:16 info: StructInfo (const)
-  local +79:18 field: FieldInfo (const)
-  callee +80:13 holdsFnRef -> @holdsFnRef
-  callee +81:11 CheckContext.error -> @CheckContext.error
-  callee +82:13 fieldNode -> @fieldNode
-  callee +83:13 hostReferenceMessage -> @hostReferenceMessage
+  local +2:9 hintedTypes: i32[] (const)
+  local +3:9 hintedWhy: string[] (const)
+  local +4:14 ctx: CheckContext (const)
+  local +5:11 program: CheckedProgram (const)
+  local +6:11 table: TypeTable (const)
+  local +10:11 rootPackage: boolean (const)
+  local +11:16 sig: FunctionSig (const)
+  local +12:13 owner: StructInfo | null (const)
+  local +13:13 exported: boolean (const)
+  local +14:13 main: FunctionSig | null (const)
+  local +15:13 entry: boolean (const)
+  callee +17:10 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +18:9 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
+  callee +19:9 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
+  callee +20:11 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +20:46 hostVisible -> @hostVisible
+  local +24:13 why: string (const)
+  callee +24:19 hostExportHint -> @hostExportHint
+  local +25:13 into: i32[] (const)
+  local +26:13 params: Node | null (const)
+  callee +26:22 paramList -> @paramList
+  local +27:11 i: i32 (let)
+  callee +29:14 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  local +30:17 at: Node (const)
+  local +33:17 callback: boolean (const)
+  callee +33:28 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +33:45 TypeTable.isCallback -> @TypeTable.isCallback
+  callee +34:28 holdsFnRef -> @holdsFnRef
+  callee +35:13 CheckContext.error -> @CheckContext.error
+  callee +37:15 hostReferenceMessage -> @hostReferenceMessage
+  callee +42:13 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +49:11 classesOf -> @classesOf
+  local +53:13 returnAt: Node (const)
+  callee +57:11 holdsFnRef -> @holdsFnRef
+  callee +58:9 CheckContext.error -> @CheckContext.error
+  callee +58:29 hostReferenceMessage -> @hostReferenceMessage
+  callee +61:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +63:7 classesOf -> @classesOf
+  local +65:20 type: i32 (const)
+  callee +74:3 closeOverFields -> @closeOverFields
+  local +75:9 hints: string[] (const)
+  local +79:7 k: i32 (let)
+  callee +83:7 closeOverFields -> @closeOverFields
+  local +90:14 ctx: CheckContext (const)
+  local +91:16 info: StructInfo (const)
+  local +92:13 at: i32 (const)
+  local +96:18 field: FieldInfo (const)
+  callee +97:13 holdsFnRef -> @holdsFnRef
+  callee +98:11 CheckContext.error -> @CheckContext.error
+  callee +99:13 fieldNode -> @fieldNode
+  callee +100:13 hostReferenceMessage -> @hostReferenceMessage
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq

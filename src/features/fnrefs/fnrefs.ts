@@ -577,10 +577,35 @@ export const outerReference = (ctx: CheckContext, name: string): boolean => {
   return false
 }
 
-/** The refusal for a function reference that code outside the program could hold or hand in (§5.2). */
-const hostReferenceMessage = (what: string): string =>
+/**
+ * The refusal for a function reference that code outside the program could hold
+ * or hand in (§5.2). `why` is `hostExportHint` of the function that lets a host
+ * reach it.
+ */
+const hostReferenceMessage = (what: string, why: string): string =>
   `${what} holds a function reference that code outside this program can reach: a reference is a tag this ` +
-  "program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows"
+  `program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows${why}`
+
+/**
+ * What a refusal adds when a host reaches the reference only because `sig` is
+ * exported from a module other than the entry: often an export meant for this
+ * program's own files, which no entry signature shows (#4383). Empty for the
+ * entry's own functions, whose export is the host API, and under
+ * `--no-strict-exports`, where a host can call a function with no `export` too.
+ */
+const hostExportHint = (ctx: CheckContext, sig: FunctionSig): string => {
+  const program = ctx.program
+  if (program.isEntry || !ctx.strictExports) {
+    return ""
+  }
+  const owner = sig.owner
+  const name = owner !== null ? ctx.table.typeName(owner.type) : sig.sourceName
+  return (
+    `; \`${name}\` is exported from ${program.source.path}, which is not the entry, but this build lets a host ` +
+    "call every export of this package: drop the `export` if no other file uses it, or move the module into a " +
+    "dependency package"
+  )
+}
 
 /** Whether `type` holds a reference: is one, or an array, nullable, maybe or `Result` of one. */
 const holdsFnRef = (table: TypeTable, type: i32): boolean => {
@@ -614,6 +639,24 @@ const classesOf = (table: TypeTable, type: i32, into: i32[]): void => {
     classesOf(table, table.errOf(type), into)
   } else if (table.isStruct(type) && into.indexOf(type) < 0) {
     into.push(type)
+  }
+}
+
+/** Adds to `reached` every class a field of one at `from` or later names, and so on through theirs. */
+const closeOverFields = (contexts: CheckContext[], reached: i32[], from: i32): void => {
+  let k = from
+  while (k < reached.length) {
+    const cls = reached[k]
+    for (const ctx of contexts) {
+      for (const info of ctx.program.structList) {
+        if (info.type === cls) {
+          for (const field of info.fields) {
+            classesOf(ctx.table, field.type, reached)
+          }
+        }
+      }
+    }
+    k = k + 1
   }
 }
 
@@ -657,10 +700,18 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
  *
  * It is the pass that knows both the whole program and the build's target, so
  * it also refuses a `c-import` module written for the other plain `char`.
+ *
+ * A field is refused where it is declared, which need not be where a host
+ * reaches its class, so each class remembers the hint of a signature that
+ * reached it. The classes a signature without a hint reaches are settled
+ * first: a class the entry hands out is the host's whatever another module's
+ * export does.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   refuseCharSign(contexts, mode)
   const reached: i32[] = []
+  const hintedTypes: i32[] = []
+  const hintedWhy: string[] = []
   for (const ctx of contexts) {
     const program = ctx.program
     const table = ctx.table
@@ -681,6 +732,8 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       ) {
         continue
       }
+      const why = hostExportHint(ctx, sig)
+      const into: i32[] = why === "" ? reached : []
       const params = paramList(sig.decl)
       let i = 0
       while (i < sig.paramTypes.length) {
@@ -690,7 +743,10 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           // pointer, given an address and never a tag (WP66 S6).
           const callback = sig.foreign() && table.isCallback(sig.paramTypes[i])
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
-            ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
+            ctx.error(
+              at,
+              hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``, why)
+            )
           }
           // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
           if (table.hasDyn) {
@@ -701,7 +757,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
               at
             )
           }
-          classesOf(table, sig.paramTypes[i], reached)
+          classesOf(table, sig.paramTypes[i], into)
         }
         i = i + 1
       }
@@ -710,39 +766,49 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           ? sig.decl.children[2]
           : sig.decl
       if (holdsFnRef(table, sig.returnType)) {
-        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``, why))
       }
       if (table.hasDyn) {
         rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
       }
-      classesOf(table, sig.returnType, reached)
+      classesOf(table, sig.returnType, into)
+      if (why !== "") {
+        for (const type of into) {
+          hintedTypes.push(type)
+          hintedWhy.push(why)
+        }
+      }
     }
   }
-  // The classes those signatures reach, and the classes their fields reach.
+  // The classes those signatures reach, and the classes their fields reach,
+  // with the hint each was reached under beside it.
+  closeOverFields(contexts, reached, 0)
+  const hints: string[] = []
+  while (hints.length < reached.length) {
+    hints.push("")
+  }
   let k = 0
-  while (k < reached.length) {
-    const cls = reached[k]
-    for (const ctx of contexts) {
-      for (const info of ctx.program.structList) {
-        if (info.type === cls) {
-          for (const field of info.fields) {
-            classesOf(ctx.table, field.type, reached)
-          }
-        }
+  while (k < hintedTypes.length && k < hintedWhy.length) {
+    if (reached.indexOf(hintedTypes[k]) < 0) {
+      reached.push(hintedTypes[k])
+      closeOverFields(contexts, reached, hints.length)
+      while (hints.length < reached.length) {
+        hints.push(hintedWhy[k])
       }
     }
     k = k + 1
   }
   for (const ctx of contexts) {
     for (const info of ctx.program.structList) {
-      if (info.origin !== ctx.program.source || reached.indexOf(info.type) < 0) {
+      const at = reached.indexOf(info.type)
+      if (info.origin !== ctx.program.source || at < 0 || at >= hints.length) {
         continue
       }
       for (const field of info.fields) {
         if (holdsFnRef(ctx.table, field.type)) {
           ctx.error(
             fieldNode(info, field.name),
-            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``)
+            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``, hints[at])
           )
         }
       }
