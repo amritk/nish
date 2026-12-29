@@ -109,6 +109,27 @@ stages:
       - id: big3d-s6-fix
         content: Bring each row that misses its target inside it, or record the cause; done when no big row is over without a written reason — see WP114 S6
         status: pending
+  - id: big3d-s7-mirror
+    title: WP114 S7 — a page call copies only the storage it touches
+    goal: A call into a page module copies in and out only the large storage it touches, so the length of an array a frame does not use costs that frame nothing, and the page and the module see what they see today.
+    verification: node tests/run.js wasm-memories && node tests/run.js wasm-host && node tests/run.js wasm-size && node tests/run.js persist && node tests/run.js page-c && node tests/run.js gfx && node tests/run.js realtime-bench && node tests/run.js budget && node tests/run.js c-symbols && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && NISH=build/nish bash docs/cookbook/regen.sh --check && node scripts/security-scope.mjs && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check && node tests/nish-cmp.js --no-sidecars && node docs/check-links.mjs && npm run check && npm run lint && npm run lint:dead
+    issue: 4445
+    todos:
+      - id: big3d-s7-runtime
+        content: Give each large storage a hull in runtime/runtime-wasm.c and a third field in the table scripts/build.sh writes; done when a driver calls a raw export that touches no large storage, writes a view, calls nish_exchange_reset and still reads its write, which main overwrites — see WP114 S7
+        status: pending
+      - id: big3d-s7-touch
+        content: Touch a large storage at the entry of each function that names it and give that function a write effect; done when tests/module-storage/lazy.ts answers alike over one memory and two for every row of the rules table, and taking out the touch or the effect fails it — see WP114 S7
+        status: pending
+      - id: big3d-s7-elements
+        content: Touch GFX_PASS_COMMANDS and GFX_PASS_UNIFORMS by element; done when a page write to the last command survives a call that records two draws, and a program that lends the array to a function gets the whole copy and equal answers — see WP114 S7
+        status: pending
+      - id: big3d-s7-imports
+        content: Carry the hulls across a host import; done when the hosted driver writes an untouched, a touched and a lent storage inside an import and the module reads all three, and the case of a host function that throws is pinned — see WP114 S7
+        status: pending
+      - id: big3d-s7-measure
+        content: Update the wp59 note, the wp7 row and docs/security/wasm-host.md, and time draw-data on main, on this branch and on this branch with the S2 branch merged; done when the last is no slower than main, encoding and a user-style loop are inside their bands, and no ceiling is raised — see WP114 S7
+        status: pending
 ---
 
 ## Context
@@ -136,7 +157,7 @@ Why each limit is there:
 
 ```mermaid
 flowchart LR
-  A[WP113 S1 and S2 images] --> S1[S1 meshes to the GPU] --> S2[S2 512 draws] --> S3[S3 skeletons] --> S4[S4 moving meshes] --> S6[S6 full-size scene]
+  A[WP113 S1 and S2 images] --> S1[S1 meshes to the GPU] --> S7[S7 copy only what is used] --> S2[S2 512 draws] --> S3[S3 skeletons] --> S4[S4 moving meshes] --> S6[S6 full-size scene]
   B[WP113 S3 maths] --> S3
   S5[S5 saves]
 ```
@@ -218,7 +239,7 @@ A build with no page and no shim gets the weak 0 every `nish/gfx/page` function 
 
 **Owns:** `std/gfx/pass.ts`, `std/gfx/mesh.ts`, `std/gfx.ts`, `runtime/page-gfx.mjs`, `tests/gfx/checks/{passes,compute,write}.js`, `tests/gfx/passes*`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/gfx-shaders.md`, `docs/wp89-gfx.md`
 
-**Starts after** S1.
+**Starts after** S1. **Merges after** S7, since 2026-12-29.
 
 - **The limits.** `GFX_MAX_DRAWS` goes from 64 to 512 and `GFX_MAX_COMMANDS` from 256 to 2,048. The page keeps its own copies, `PASS_MAX_DRAWS` and `PASS_MAX_COMMANDS` in `runtime/page-gfx.mjs`, and they move together.
 - **What it costs.** `GFX_PASS_UNIFORMS` goes from 16 KiB to 128 KiB and `GFX_PASS_COMMANDS` from 24 KiB to 192 KiB, so every program that uses passes takes 280 KiB more memory. It is zeroed storage, so the download does not grow. S1 gave back 256 KiB to a program with meshes.
@@ -408,6 +429,36 @@ The stage measures first and fixes second: the scene and its rows are committed 
 
 **CI must not wait on it.** `realtime-bench` in `tests/suite/bench.js` runs `bench/realtime/run.mjs --quick` under one five-minute limit. The plain `--quick` leaves the `big` group out and says so, and a second check runs `--quick --only big` under a limit of its own, set from the slowest of five readings. As with the other rows, CI checks that the group answers and not how fast.
 
+## WP114 S7 — a page call copies only the storage it touches
+
+**Owns:** `src/features/module-storage/mirror.ts` (new), `src/codegen/arrays.ts`, `src/codegen/ir.ts`, `src/codegen/emit.ts`, `src/analysis/attributes.ts`, `runtime/runtime-wasm.c`, `scripts/build.sh`, `tests/suite/wasm.js`, `tests/wasm-memories/lazy.mjs` (new), `tests/module-storage/lazy.ts` (new), `tests/host-import/wasm-memories/hosted/**`, `tests/runtime-budgets.js`, `docs/wp59-wasm-arena-memory.md`, `docs/wp7-runtime.md`, `docs/security/wasm-host.md`
+
+**Merges before** S2, whose pull request (#4361) waits for it. Added 2026-12-29 by the owner's decision on #4148.
+
+A page build has two memories. The program's module storage is in memory 0, and the page reads and writes a copy of it in memory 1. The runtime copies every storage, whole, in at each exported call and out at its return, and the same around each host import (`nish_mirror` in `runtime/runtime-wasm.c`). S2's longer arrays add 280 KiB to that, about 40 µs a call, and the bench scene already moves 3.3 MB each way. The design below was read from the code, not built or timed. Where a reading or a test disagrees with it, the test wins, and the pull request says what changed.
+
+- **A hull for each large storage.** A storage over 4,096 bytes gets `[lo, hi)`: the bytes that are current in memory 0 during this call. Smaller storages are copied whole, as today. An entry copies the small ones in and empties every hull. A return or a trap copies the small ones and the hulls out, then empties the hulls. Before a host import the hulls go out, and after it they come back in and are kept.
+- **The compiler marks the use.** A function that names a large storage touches the whole of it at the function's entry, through one inlined test that calls the runtime only the first time in a call. Reading `.length` does not touch. The touch prints after the entry block's allocas, so none leaves that block. It is emitted only where `crossesPage` holds.
+- **Two arrays are touched by element.** `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` are named in a compiler table, matched by package and module as `bytesWalkOf` in `src/features/simd/kernels.ts` does. An index into one touches that element only, after the bounds check and the right-hand side. Any other use of them touches the whole. The table changes speed and never an answer.
+- **A touch is a write.** `src/analysis/attributes.ts` gives a function that names a large storage a write effect, so it and its callers are not `readonly`.
+- **Nothing public changes.** No new name, flag or builtin. The loader, `layout`, `views()` and the output over one memory stay as they are, and the page still cannot reach memory 0.
+
+What must stay true, and the program that would break it:
+
+| Rule | The program |
+| --- | --- |
+| Bytes outside a hull are never copied out | the page writes `S[9]`, an export that touches only `T` runs, and the write survives |
+| Widening a hull copies the gap in first | the page writes `C[5000]`, and the module writes `C[0]` and `C[9000]` |
+| A touch comes before every use | a storage named only in a branch, in a loop, in `S[i]++`, through `uncheckedGet`, or lent to a window |
+| A hull survives a host import | a function given `BIG` calls a host function that writes `BIG`, then reads its parameter |
+| A touch is a write effect | `const peek = (i) => BIG[i]` called on both sides of an import |
+| An element's touch follows the right-hand side | `C[i] = host()`, where `host` writes `C` |
+
+- **One case may differ from today, and is decided.** When a host function writes a view and then throws, the closing copy overwrites that write now. With hulls the write stays in a storage the call never touched. The module is dead by then, a build over one memory already keeps the write, and `docs/LANGUAGE.md` promises delivery only when the host function returns. A test pins the new answer.
+- **No ceiling is raised.** The crossing code has a ceiling in `tests/runtime-budgets.js`, from the decision on #1953. The file is owned for its rows, not to move that ceiling. If the change does not fit, the pull request opens with `Blocked:` and the measurement.
+- **Hot loops.** A small function that indexes a large storage gains a load and a branch a call. Time the `encoding` row, and a user-style loop over a storage of 64 KiB, against `main`. If either is slower outside its band, raise the 4,096-byte threshold rather than lengthen the table.
+- **Rejected.** Working out which exports reach which storage still copies the whole of an array an export might draw with. Marking a storage as one-way is unsound, because either side may write any storage. A used length set in `std/gfx/pass.ts` misses user code that indexes the array. Finding what the page wrote means reading all of memory 1. Listing fewer storages is #4384, which waits for its own decision.
+
 ## Decisions
 
 - **Approved:** by the owner, 2026-12-26, against main @ 5b49d877bac881cdeb4b56ced46d50e4d80edfd6
@@ -420,6 +471,7 @@ The stage measures first and fixes second: the scene and its rows are committed 
 - **Assumed:** on a page the page's option names the save, and on the desktop the program's `saveOpen` does. A program calls `saveOpen` in both, so forgetting it fails in both.
 - **Assumed:** the folders in S5's table, which are where each system keeps a program's data, with a `nish` folder between, as `nish/break` has for its settings.
 - **Asked, 2026-12-28:** a frame holds 512 draws, not the 256 this plan first said. The other option was to keep 256 and have the game merge more of its meshes. Changes S2 only.
+- **Asked, 2026-12-29:** S2 does not merge while its longer arrays make a page call slower. The copy they lengthen is fixed first, in S7, which the owner chose over merging S2 and fixing the copy later. The decision is on #4148.
 - **Assumed:** 1,024 meshes and 1,024 joints. Each is at least twice what the measured game uses.
 - **Assumed:** the module names `nish/gfx/skin` and `nish/host/save`, and the number WP114.
 - **S1 waits for WP113 S1 and S2, however long they take.** Building the same path twice would cost more than the wait. S5 is the stage to start meanwhile. If both are still open when S5 has merged, the run closes with the other stages open, and `/pickup` takes them later.
