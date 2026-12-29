@@ -111,14 +111,13 @@ const main = async ({ read, rounds, docs, log }) => {
   const built = (name) => import(`./${name}`)
   const { calibrate, timeSides } = await built("harness.mjs")
   const { load } = await built("openapi-table.mjs")
-  const random32 = () => crypto.getRandomValues(new Uint32Array(1))[0]
   const text = new TextDecoder()
   const module = await WebAssembly.compile(await read("json-views-table/openapi-table.wasm"))
   const js = await built("side-2.mjs")
   const sides = [{ label: "js:parse+check", code: js, get: (b) => js.coerceApi(JSON.parse(text.decode(b))) }]
   for (const [k, label] of ["table", "table'"].entries()) {
     const code = await built(`side-${k}.mjs`)
-    const wasm = await load(module, { bench: { random32 } })
+    const wasm = await load(module)
     const table = (b) => {
       const n = wasm.decodeDirect(b)
       if (n < 0) {

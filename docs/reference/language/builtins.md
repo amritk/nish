@@ -5080,9 +5080,20 @@ before `main`, so a program's input cannot choose keys that share a bucket.
 of one program hash under two keys. Iteration is still insertion order, so
 nothing a program prints depends on the key. When the entropy source fails
 the program panics before `main`: `` Map: the system's entropy source
-failed ``. On wasm32 the key comes from WASI's `random_get`, and a reactor
-module is keyed only once its host calls `_initialize`
-(docs/security/json.md, JSON-13).
+failed ``. Under `--target wasm32-wasi` the key comes from WASI's
+`random_get`, and a reactor module is keyed only once its host calls
+`_initialize` (docs/security/json.md, JSON-13). Under `--target wasm32` the
+module asks its host for it: it imports `nish.entropy`, a function of no
+arguments that answers 32 random bits, and calls it four times for each of
+the two keys its programs use, once, before the first export it runs. The
+loader `--emit-dts` writes answers it from `crypto.getRandomValues`. There is
+no fixed key to fall back to: a host that leaves the import out cannot
+instantiate the module, and an exception the import throws ends the call that
+asked, or the load of a module that links C. A module with no keyed `Map` or
+`Set` does not have the import (`tests/host-import/hash-seed`;
+docs/security/wasm-host.md, "A map's hash key comes from the host"). A
+compile without `--target wasm32` reads `getentropy` whatever its `.ll` is
+linked as, so `scripts/build.sh` cannot link that `.ll` for a page.
 
 **An integer, `boolean` or enum key is hashed under a per-process random
 key too**, drawn the same way: a key of 32 bits or fewer by
@@ -5091,7 +5102,7 @@ folded 128-bit multiply. 8192 `i32` keys built to collide under 0.28's
 unkeyed `fmix32` run within 8 times of as many ordinary keys, where 0.28
 ran them about 215 times slower (`tests/cases/map_key_int_collide`). The
 `i64` hash is keyed but not provably universal, and before `_initialize` a
-wasm32 reactor hashes every key of 32 bits or fewer to one bucket
+WASI reactor hashes every key of 32 bits or fewer to one bucket
 (docs/security/json.md, JSON-15). **A float key and a class instance key
 are not keyed**: a float hashes its canonical bits with `fmix64` and an
 instance its address, so a program keying a table by floats a peer chose

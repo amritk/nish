@@ -11,10 +11,11 @@ import zlib from "node:zlib"
 import { createRequire } from "node:module"
 import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
-import { run as spawnAsync } from "../pool.js"
+import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import { runPageJoltChecks } from "../page-jolt/check.js"
+import { runWasmSymbolChecks } from "../wasm-symbols/check.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
@@ -36,6 +37,7 @@ import {
   shown,
   skip,
   spawnNish,
+  stdModuleFiles,
   stripHeader,
   wasmHostCompile,
   wasmHostLink,
@@ -235,6 +237,268 @@ export const nishRunnerSections = () => {
       `${popCases.length} cases, without a line: ${untimed.join(", ")}`
     )
   }
+}
+
+/**
+ * A page's module that hashes the keys of a `Map` or `Set` gets its two hash
+ * keys from the page, through the import `nish.entropy` (#3693). The programs
+ * are tests/host-import/hash-seed, built as a page builds them and run in Node
+ * through the loaders the compiler wrote, two processes each.
+ */
+const hashSeedChecks = async () => {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-hash-seed: ${why}`)
+    return
+  }
+  const source = (name) => path.join(root, "tests", "host-import", "hash-seed", name)
+  const dir = path.join(buildDir, "wasm-hash-seed")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const at = (name) => path.join(dir, name)
+  // A key of each type: an `f64` hashes its bits under no key, so that program
+  // asks for none, and an `i32` one needs no more of the runtime than the arena.
+  const counting = (type) =>
+    [
+      `export const distinct = (xs: ${type}[]): i32 => {`,
+      `  const seen = new Set<${type}>()`,
+      "  for (const x of xs) {",
+      "    seen.add(x)",
+      "  }",
+      "  return seen.size",
+      "}",
+      "",
+    ].join("\n")
+  fs.writeFileSync(at("unkeyed.ts"), counting("f64"))
+  fs.writeFileSync(at("numbers.ts"), counting("i32"))
+  const one = ["--memories", "1"]
+  const programs = [
+    { as: "repro1", file: source("repro.ts"), flags: one },
+    { as: "repro2", file: source("repro.ts"), flags: [] },
+    { as: "keys1", file: source("keys.ts"), flags: one },
+    { as: "keys2", file: source("keys.ts"), flags: [] },
+    { as: "hosted", file: source("hosted.ts"), flags: ["--host", source("host.ts")] },
+    { as: "unkeyed", file: at("unkeyed.ts"), flags: one },
+    { as: "numbers", file: at("numbers.ts"), flags: one },
+    { as: "threaded", file: source("threaded.ts"), flags: ["--threads"] },
+    { as: "wasi", file: source("repro.ts"), flags: [], target: "wasm32-wasi" },
+    { as: "native", file: source("repro.ts"), flags: [], target: null },
+  ]
+  const compiled = await pool(programs, defaultJobs(), ({ as, file, flags, target = "wasm32" }) => {
+    fs.mkdirSync(at(as), { recursive: true })
+    const triple = target === null ? [] : ["--target", target]
+    const types = ["--emit-dts", at(`${as}/main.d.ts`)]
+    // strict: a page's library with a keyed Map or Set builds under the default, as #3693's did.
+    return spawnAsync(NISH, [file, ...triple, ...flags, ...types, "-o", `${at(as)}${path.sep}`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+  })
+  const built = compiled.every((r) => r.status === 0)
+  check(
+    "wasm-hash-seed: programs with a keyed Map or Set compile for a page and for WASI",
+    built,
+    compiled.map(shown).join("\n")
+  )
+  if (!built) {
+    return
+  }
+  const units = (as) =>
+    fs
+      .readdirSync(at(as))
+      .filter((f) => f.endsWith(".ll"))
+      .sort()
+      .map((f) => at(`${as}/${f}`))
+  const irOf = (as) =>
+    units(as)
+      .map((f) => fs.readFileSync(f, "utf8"))
+      .join("\n")
+  const loaderOf = (as) => at(`${as}/main.mjs`)
+  const entropyImport = /^attributes #\d+ = \{ "wasm-import-module"="nish" "wasm-import-name"="entropy" \}$/m
+  check(
+    "wasm-hash-seed: a page's module defines both keys and fills them from nish.entropy, and a WASI one from getentropy",
+    ["repro1", "repro2"].every(
+      (as) =>
+        /^@nish_hash_key = linkonce_odr global /m.test(irOf(as)) &&
+        entropyImport.test(irOf(as)) &&
+        !irOf(as).includes("getentropy")
+    ) &&
+      irOf("wasi").includes("call i32 @getentropy(") &&
+      !irOf("wasi").includes("nish_entropy"),
+    irOf("repro2")
+      .split("\n")
+      .filter((line) => /hash_key = |entropy/.test(line))
+      .join("\n")
+  )
+  check(
+    "wasm-hash-seed: a program whose keys no secret hashes has no entropy import and a loader that does not mention one",
+    !irOf("unkeyed").includes("entropy") && !fs.readFileSync(loaderOf("unkeyed"), "utf8").includes("entropy")
+  )
+  check(
+    "wasm-hash-seed: the loader of a compile for WASI or for the host does not mention the entropy import",
+    ["wasi", "native"].every((as) => !fs.readFileSync(loaderOf(as), "utf8").includes("entropy"))
+  )
+
+  const probe = source("probe.c")
+  const page = ["--profile", "wasm-host"]
+  const plain = ["--profile", "wasm"]
+  const links = [
+    { name: "--profile wasm", as: "repro1", flags: plain },
+    { name: "--profile wasm-host, one memory", as: "repro1", flags: [...page, ...one] },
+    { name: "--profile wasm-host, two memories", as: "repro2", flags: page },
+    { name: "--profile wasm, its keys read", as: "keys1", c: [probe], flags: plain },
+    { name: "--profile wasm -g, its keys read", as: "keys1", c: [probe], flags: [...plain, "-g"] },
+    { name: "one memory, its keys read", as: "keys1", c: [probe], flags: [...page, ...one] },
+    { name: "two memories, its keys read", as: "keys2", c: [probe], flags: page },
+    { name: "beside a host module", as: "hosted", flags: page },
+  ]
+  // IR handed to build.sh as bitcode and as objects, which it links too.
+  if (HAS_LLVM_AS) {
+    const forms = units("numbers").map((ll) => [ll, `${ll}.bc`, `${ll}.o`])
+    const made = forms.flatMap(([ll, bitcode, object]) => [
+      spawnSync("llvm-as", [ll, "-o", bitcode], { encoding: "utf8" }),
+      spawnSync("clang", ["--target=wasm32-unknown-unknown", "-mbulk-memory", "-c", bitcode, "-o", object], {
+        encoding: "utf8",
+      }),
+    ])
+    check(
+      "wasm-hash-seed: the modules assemble to bitcode and to objects",
+      made.every((r) => r.status === 0),
+      made.map(shown).join("\n")
+    )
+    for (const [column, form] of [
+      [1, "bitcode"],
+      [2, "objects"],
+    ]) {
+      links.push({
+        name: `--profile wasm from ${form}`,
+        as: "numbers",
+        main: forms.map((files) => files[column]),
+        flags: plain,
+      })
+    }
+  } else {
+    skip("wasm-hash-seed: no llvm-as: the links from bitcode and from objects are not made")
+  }
+  // C the compile never heard of: the loader still calls the `_initialize`
+  // that runs the constructors of a page with C.
+  if (WASI_SYSROOT) {
+    links.push({ name: "with C linked in", as: "keys2", flags: [...page, "--link-source", probe] })
+  } else {
+    skip("wasm-hash-seed: no WASI sysroot (set WASI_SYSROOT): a page with C linked in is not run")
+  }
+  const env = WASI_SYSROOT ? { ...process.env, WASI_SYSROOT } : process.env
+  const link = ({ as, main = units(as), c = [], flags }, out) =>
+    spawnAsync("bash", ["scripts/build.sh", ...main, "runtime/runtime-wasm.c", ...c, "-o", out, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+    })
+  const wasmOf = (i) => at(`link${i}.wasm`)
+  const others = [
+    { as: "unkeyed", flags: plain },
+    { as: "unkeyed", flags: [...page, ...one] },
+    { as: "threaded", c: [probe], flags: [...page, "--threads"] },
+  ]
+  const linked = await pool([...links, ...others], defaultJobs(), (it, i) => link(it, wasmOf(i)))
+  for (const [i, it] of links.entries()) {
+    check(
+      `wasm-hash-seed: ${it.name}: links with nothing beside the runtime to define the key`,
+      linked[i].status === 0,
+      shown(linked[i])
+    )
+  }
+  if (linked.some((r) => r.status !== 0)) {
+    check("wasm-hash-seed: the unkeyed and threaded modules link", false, linked.map(shown).join("\n"))
+    return
+  }
+  const importsOf = (i) =>
+    WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(wasmOf(i)))).map(
+      (it) => `${it.module}.${it.name}`
+    )
+  const unkeyed = [importsOf(links.length), importsOf(links.length + 1)]
+  check(
+    "wasm-hash-seed: the unkeyed module imports nothing under --profile wasm or wasm-host",
+    unkeyed.every((names) => names.length === 0),
+    JSON.stringify(unkeyed)
+  )
+
+  // The last pair is the mutant: keys2's loader answering one constant word.
+  const loader = fs.readFileSync(loaderOf("keys2"), "utf8")
+  const constant = loader.replace("crypto.getRandomValues(new Uint32Array(1))[0]", "7")
+  fs.writeFileSync(at("constant.mjs"), constant)
+  const keyed = links.findIndex((it) => it.as === "keys2")
+  const pairs = [
+    ...links.map((it, i) => `${loaderOf(it.as)}=${wasmOf(i)}`),
+    `${at("constant.mjs")}=${wasmOf(keyed)}`,
+  ]
+  const node = (args) => spawnAsync(process.execPath, args, { cwd: dir, encoding: "utf8", timeout: 60000 })
+  const [first, second, shared] = await Promise.all([
+    node([source("drive.mjs"), ...pairs]),
+    node([source("drive.mjs"), ...pairs]),
+    node([source("shared.mjs"), loaderOf("threaded"), wasmOf(links.length + 2)]),
+  ])
+  const ran = first.status === 0 && second.status === 0
+  check(
+    "wasm-hash-seed: every module loads and runs in Node, in two processes",
+    ran,
+    `${shown(first)}\n${shown(second)}`
+  )
+  if (!ran) {
+    return
+  }
+  const rows = [first, second].map((r) =>
+    r.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+  )
+  /** Whether both keys are filled, every half of them, and no half is the same in the two processes. */
+  const fresh = (a, b) =>
+    a.keys.flat().every((half) => half !== 0) && a.keys.flat().every((half, i) => half !== b.keys.flat()[i])
+  for (const [i, it] of links.entries()) {
+    const [a, b] = [rows[0][i], rows[1][i]]
+    const words = it.as === "hosted" || it.as === "numbers" ? 4 : 8
+    check(
+      `wasm-hash-seed: ${it.name}: counts 3 distinct numbers, and draws each key once, four random words`,
+      a.imports.includes("entropy") && a.answers.every((n) => n === 3) && a.words === words,
+      JSON.stringify(a)
+    )
+    check(
+      `wasm-hash-seed: ${it.name}: runs under no fixed key when the source throws or the host withholds it`,
+      a.failures.every((f) => String(f).includes("no entropy")) && a.withheld.startsWith("LinkError"),
+      JSON.stringify(a)
+    )
+    if (it.name === "with C linked in") {
+      check(
+        "wasm-hash-seed: with C linked in: a second _initialize after a source that threw fills the key",
+        a.retried !== null && a.retried.first.includes("no entropy") && a.retried.key !== 0,
+        JSON.stringify(a)
+      )
+    }
+    if (a.keys !== null) {
+      check(
+        `wasm-hash-seed: ${it.name}: both keys are filled, and differ between two processes`,
+        fresh(a, b),
+        JSON.stringify([a.keys, b.keys])
+      )
+    }
+  }
+  const [fixedA, fixedB] = rows.map((r) => r[links.length])
+  check(
+    "wasm-hash-seed: a loader that answers a constant gives two processes one key, which the check above refuses",
+    constant !== loader && fixedA.keys !== null && !fresh(fixedA, fixedB),
+    JSON.stringify([fixedA.keys, fixedB.keys])
+  )
+  const sides = shared.status === 0 ? JSON.parse(shared.stdout) : null
+  check(
+    "wasm-hash-seed: --threads: a worker makes no key of its own, and reads the page's once it is filled",
+    sides !== null &&
+      sides.early === "a worker reached a page import" &&
+      sides.page.every((half) => half !== 0) &&
+      String(sides.page) === String(sides.worker),
+    shown(shared)
+  )
 }
 
 export const wasiLinksSections = async () => {
@@ -3823,6 +4087,9 @@ export const wasiLinksSections = async () => {
     // overflow agrees with BigInt's. It is linked as an archive member is, only when
     // called: a module with no such multiply has no `__multi3`, and a program that
     // brings its own keeps it.
+    if (!only || ["wasm-hash-seed", "wasm-host", "host-import"].some((name) => name.includes(only))) {
+      await hashSeedChecks()
+    }
     if (!only || "wasm-multi3".includes(only)) {
       const why = wasmHostTools()
       if (why !== null) {
@@ -8436,4 +8703,27 @@ export const pageJoltSections = async () => {
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const wasmSymbolsSections = async () => {
+  if (!picks("wasmSymbols")) {
+    return
+  }
+  // ---- wasm-symbols: what a page module links of the runtime -------------------
+  //
+  // The compiler can lower a program, or a `std/` module, to a runtime function no
+  // page profile links, and only the linker would say so. These hold the runtime
+  // table and the whole library to that. The checks are tests/wasm-symbols/check.js.
+  if (!selects("wasm-symbols")) {
+    return
+  }
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-symbols: ${why}`)
+    return
+  }
+  const out = path.join(buildDir, "wasm-symbols")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  await runWasmSymbolChecks({ root, nish: NISH, out, std: stdModuleFiles(), check, shown })
 }
