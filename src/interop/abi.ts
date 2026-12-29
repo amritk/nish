@@ -26,6 +26,7 @@
 import { analyzeFunctions, AnalysisUnit, FunctionFacts } from "../analysis/attributes"
 import { CLI } from "../driver/branding"
 import { Compilation, ModuleUnit } from "../driver/compilation"
+import { Options } from "../driver/options"
 import { privateAbi } from "../codegen/result"
 import { firstHolder, holdsBuilder } from "../features/builder/check"
 import {
@@ -41,7 +42,15 @@ import { ROOT_PACKAGE } from "../driver/packages"
 import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
-import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
+import {
+  CheckedProgram,
+  EnumInfo,
+  FieldInfo,
+  FunctionSig,
+  STRUCT_CLASS,
+  StructInfo,
+  TemplateInfo,
+} from "../checker/program"
 import { splitByte, StringBuilder } from "../support/strings"
 import {
   K_ARRAY,
@@ -143,12 +152,54 @@ export const withoutHandles = (fns: ExternalFunction[]): ExternalFunction[] =>
   fns.filter((fn) => !fn.namesHandle)
 
 /**
+ * Whether `sig`, one of `program`'s functions, is one a host may be handed: the
+ * test `externalFunctions` lists by. The emitter asks it too, for the
+ * `; nish.exports` line `scripts/build.sh` takes a `wasm-host` module's export
+ * list from, so the module exports what the sidecars describe.
+ */
+export const handedToHost = (opts: Options, program: CheckedProgram, sig: FunctionSig): boolean => {
+  // WP21 S1: a dependency package's `export` is an export to an Nish
+  // consumer, not a promise to a C host -- wp21-packages.md sections 1 and 4
+  // are explicit that a package's artifact rows are a narrowed projection of
+  // what an Nish consumer sees, and that the projection is the embedding
+  // program's to choose. So the foreign surface is the root package's, which
+  // for every single-package program is all of it and changes nothing.
+  //
+  // Re-exporting a dependency's function from the root package is how it
+  // should reach the C ABI, and that needs `export { f } from`, which the
+  // language does not have. So it waits on that construct rather than on a
+  // stage of WP21: none of S3, S4 or S5 owns it (wp21-packages.md 10d).
+  //
+  // WP50 S2: a host module's functions are the page's, imported by the
+  // module, never exported from it.
+  if (program.packageName !== ROOT_PACKAGE || program.source.host) {
+    return false
+  }
+  const entryMain = program.entryMain
+  if (!sig.definedIn(program.source) || (entryMain !== null && sig === entryMain)) {
+    return false
+  }
+  // WP89 S3b: an exported `declare function` is a C function this program
+  // calls, offered to the modules that import it, not a symbol it defines for
+  // a host. A sidecar declaring it would describe C's own function as the
+  // program's (`export_declare_header`).
+  //
+  // A private function is `internal`, so no host can name it (the linkage
+  // condition, WP31 §9).
+  //
+  // WP29: an instantiation that was given a function, or an arrow lifted out
+  // of one, is a symbol of the compiled program and nothing a host can call by
+  // name, so no sidecar describes it.
+  return !sig.foreign() && !privateAbi(opts, sig.exported) && !sig.compileTimeOnly()
+}
+
+/**
  * Every function of the *root package* that is an external symbol of the final
  * link, in module and source order: exported functions always, non-exported
  * ones unless `--strict-exports` made them `internal`. The entry
  * `export function main` is excluded: it is emitted as `@nish_main` behind the
  * process entry wrapper and is not a library call, and since WP21 S1 a
- * dependency package's exports are excluded too -- see the comment in the loop.
+ * dependency package's exports are excluded too (`handedToHost`).
  *
  * An imported signature is skipped as well. Pass 1b appends it to the
  * importer's `functions` (`src/program.ts`), where stage0's `src/` leaves that list
@@ -168,48 +219,8 @@ export const externalFunctions = (compilation: Compilation): ExternalFunction[] 
   const out: ExternalFunction[] = []
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    const entryMain = program.entryMain
-    // WP21 S1: a dependency package's `export` is an export to an Nish
-    // consumer, not a promise to a C host -- wp21-packages.md sections 1 and 4
-    // are explicit that a package's artifact rows are a narrowed projection of
-    // what an Nish consumer sees, and that the projection is the embedding
-    // program's to choose. So the foreign surface is the root package's, which
-    // for every single-package program is all of it and changes nothing.
-    //
-    // Re-exporting a dependency's function from the root package is how it
-    // should reach the C ABI, and that needs `export { f } from`, which the
-    // language does not have. So it waits on that construct rather than on a
-    // stage of WP21: none of S3, S4 or S5 owns it (wp21-packages.md 10d).
-    if (program.packageName !== ROOT_PACKAGE) {
-      continue
-    }
-    // WP50 S2: a host module's functions are the page's, imported by the
-    // module, never exported from it.
-    if (program.source.host) {
-      continue
-    }
     for (const sig of program.functions) {
-      if (!sig.definedIn(program.source)) {
-        continue
-      }
-      if (entryMain !== null && sig === entryMain) {
-        continue
-      }
-      // WP89 S3b: an exported `declare function` is a C function this
-      // program calls, offered to the modules that import it, not a symbol it
-      // defines for a host. A sidecar declaring it would describe C's own
-      // function as the program's (`export_declare_header`).
-      if (sig.foreign()) {
-        continue
-      }
-      // `internal`, so no host can name it (the linkage condition, WP31 §9).
-      if (privateAbi(compilation.opts, sig.exported)) {
-        continue
-      }
-      // WP29: an instantiation that was given a function, or an arrow lifted
-      // out of one, is a symbol of the compiled program and nothing a host can
-      // call by name, so no sidecar describes it.
-      if (sig.compileTimeOnly()) {
+      if (!handedToHost(compilation.opts, program, sig)) {
         continue
       }
       const written = writtenArrayParams(compilation.table, sig, facts.get(sig.name))
