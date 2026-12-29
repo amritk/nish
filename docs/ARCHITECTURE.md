@@ -243,10 +243,10 @@ own source until the seed compiles it, which is the next release.
    using `tests/driver.c`'s `test()` or an `export const main`), at least one
    `reject_*` case, and `.args` for flags. A new positive case moves the
    generated `tests/self/goldens/checked/<module>.txt` files, rewritten with
-   `node tests/self/goldens.js --update` and never by hand; a case the last
-   release compiles differently, or refuses, needs its `DECLARED` entry in
-   a file of its own under `tests/nish-cmp/`. A new builtin touches more files
-   than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
+   `node tests/self/goldens.js --update` and never by hand; a case the pull
+   request's base commit compiles differently, or refuses, needs its `DECLARED`
+   entry in a file of its own under `tests/nish-cmp/`. A new builtin touches more
+   files than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
    all, the capability row in `src/capabilities/capabilities.ts` included.
 10. **Docs.** Add the rule to [LANGUAGE.md](LANGUAGE.md) with the test-case
     citation, and a snippet to `docs/cookbook/` with a marker in
@@ -736,7 +736,7 @@ intrinsics become libm calls for non-constant arguments).
 | `debug` | clang defaults, `-lm` | the "before" number; symbols kept |
 | `speed` | `-O3 -flto -DNDEBUG -ffunction-sections -fdata-sections -fomit-frame-pointer -fno-asynchronous-unwind-tables -fno-unwind-tables [-fno-plt] -Wl,--gc-sections -Wl,--as-needed -Wl,-O2 -s`, plus `-Wl,--lto-partitions=<cores>` under lld on a target without control-flow landing pads | Rust `--release` |
 | `size` | `speed` (one LTO partition) plus `-Oz -fvisibility=hidden` | Rust `opt-level="z"`, `panic="abort"`, `strip=true` |
-| `wasm` | `--target=wasm32-unknown-unknown -Oz -nostdlib -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections` | freestanding module for modules that do not use the C runtime |
+| `wasm` | `--target=wasm32-unknown-unknown -Oz -nostdlib -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections` | freestanding module for modules that do not use the C runtime. A module that asks its host for a hash key (it names `@nish_entropy`) links `--export-dynamic` and the arena entry points by name instead of `--export-all`, which exports `__wasm_call_ctors` and so leaves the constructors to a host that never runs them |
 | `wasm-host` | `wasm`'s flags with `-Wl,--export=<name>` for each function the `.ll`'s `; nish.exports` line names (the root package's, as `handedToHost` in `src/interop/abi.ts` lists them for the sidecars; each external `define` when the `.ll` has no such line) and each module storage's data in place of `--export-all`, `-Wl,-z,stack-size=65536`, `--memory <MiB>` fixing initial and maximum memory, then `wasm-opt -Oz` when it is on PATH. Two memories by default: `-mmultimemory` and `runtime-wasm.c` always linked, for the helpers that copy between them; after `wasm-ld`, `runtime/wasm-memories.mjs` adds memory 1 (the copy of module storage, then the exchange area, `--exchange <MiB>` at the start) and exports it as `memory`, leaving memory 0 (arena, stack, module storage) unexported. The arena entry points are exported when the program itself needs `runtime-wasm.c`, or its loader calls them (`; nish.arena` in the `.ll`). `--memories 1`, `NISH_WASM_MEMORIES=1`, `--threads`, or `.ll` compiled for one memory when neither the flag nor the variable is given, links one, exported as `memory`, with `runtime-wasm.c` and the arena entry points only where the program needs them. `--memories 2` (or `NISH_WASM_MEMORIES=2`) on `.ll` compiled for one memory still links two, with a warning | a module a page inlines and instantiates with `loadSync`; see [wp50-wasm-host.md](wp50-wasm-host.md) and [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) |
 | `napi` | `speed` (one LTO partition) plus `-shared -fPIC -I<node headers> -I runtime` (`-Wl,-undefined,dynamic_lookup` on macOS) | a `.node` addon |
 | `wasi` | `--target=wasm32-wasi --sysroot=<WASI sysroot> -Oz -DNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all`, plus `-nodefaultlibs -lc <libclang_rt.builtins-wasm32.a>` when clang has no wasm32 compiler-rt of its own | a WASI command module (`_start` runs `main`; `node examples/wasi-host.mjs`, `wasmtime`); see [wp7-runtime.md](wp7-runtime.md#wasi-target) |
@@ -831,9 +831,11 @@ the skip count is the number to read, not only the exit code.
   `tests/parser-oracle.js` compare `src/`'s lexer and parser with the
   `typescript` package, which is a devDependency: the published package has
   no runtime dependency.
-  `tests/nish-cmp.js` compiles the corpus with the last *released* compiler
-  and with HEAD and compares the IR and the sidecars, so a change to codegen
-  is visible as a diff against what users have installed.
+  `tests/nish-cmp.js` compiles the corpus with a reference compiler and with
+  HEAD and compares the IR and the sidecars. In a pull request's CI run the
+  reference is its base commit, so the diff is that change's alone; on the
+  Release PR it is the last *released* compiler, so a change to codegen is
+  visible against what users have installed.
 - **Link tests** (`tests/link/<name>/`): whole programs built with `--link`,
   expected exit code and stdout, `declare`/`define` attribute agreement,
   `expected.ir` fragments (`--strict-exports`).

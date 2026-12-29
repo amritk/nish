@@ -699,7 +699,10 @@ class EscapeAnalysis {
       // so a call of one is no allocation site. Counting it gave every
       // function that holds a C handle an arena scope, a mark and a release
       // around the call that the same C program does not pay.
-      const foreignPointer = callee.foreign() && this.table.stripNull(callee.returnType) !== T_STRING
+      // A `ByValue<T>` result is the exception: `emitByValueResult` copies it
+      // into an object of this function's arena, as a `string` result is.
+      const foreignPointer =
+        callee.foreign() && !callee.byValueResult && this.table.stripNull(callee.returnType) !== T_STRING
       if (!byValue && !foreignPointer && this.isPointerResult(callee.returnType)) {
         const site = new Site(call, false)
         // WP27 S3.2: a `string` from a `declare function` is copied into this

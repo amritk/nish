@@ -51,8 +51,9 @@ tree without a window or with a painter of its own.
 
 **What a node draws**, in this order: its background, its border in the colour
 of its text, its image, and its text, in the font of the node or else in
-`nish/raster`'s. Its children are drawn over it, in order, and may be outside its
-box. A tree is drawn over the ones whose top was made before its own.
+`nish/raster`'s. `rounded` curves the corners of the first three. Its children are
+drawn over it, in order, and may be outside its box. A tree is drawn over the ones
+whose top was made before its own.
 
 </scalar-detail>
 

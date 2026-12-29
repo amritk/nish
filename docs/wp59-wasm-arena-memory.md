@@ -344,6 +344,11 @@ Under WP59:
 The cost is one extra copy of the elements. The JavaScript `set` it follows
 already costs the same order.
 
+A string argument (WP97 S10) crosses the same way, through
+`nish_string_from(offset, n)`. Its block is three bytes for each UTF-16 unit,
+the most `encodeInto` can need, so the module gives it back as it copies, and
+the next string argument of the call reuses it.
+
 ### 5.2 An export's array result, and copy-back
 
 `nish_export_out(hdr)` copies the elements into the exchange area and
@@ -837,6 +842,10 @@ What S2 built differs from the plan above in these places:
   `nish_string_out` only the returned string, each once; anything else, and
   a second copy of the same value, panics (S3 shortens the text to "not
   lent to the page", to save its bytes in every module that crosses values).
+  An export that returns a `Result<string, E>` names it with
+  `nish_lend_arms(r, shape)` instead, which keeps a copy of the live arm for
+  `nish_arms_out(r)` and lends the string or array that arm holds. The other
+  arm is arena memory nothing wrote, so the object itself is never copied out.
   `nish_exchange_reset` clears the record when the call
   ends. `nish_alloc_array_from` refuses a block below the exchange area or
   past its mark, an element size of 0 or over 16, and a length whose bytes

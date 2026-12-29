@@ -1,1 +1,1 @@
---emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native

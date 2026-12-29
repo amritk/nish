@@ -1,0 +1,18 @@
+// What the page's own `tsc` makes of the generated .d.ts. Each `@ts-expect-error`
+// fails the check if the declaration under it stops being refused.
+import type { HostHandle } from "nish"
+import type { Exports } from "./app"
+
+export const read = (m: Exports): string => {
+  const described = m.describe(1)
+  if (!described.ok) {
+    const handle: HostHandle<"shape"> = described.error
+    return `${handle}`
+  }
+  const text: string = described.value
+  // @ts-expect-error: a null has to be handled before the text is read
+  const unchecked: string = m.label(1)
+  // @ts-expect-error: the ok arm has no error
+  const error = described.error
+  return `${text}${unchecked}${error}`
+}

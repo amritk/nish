@@ -1,1 +1,1 @@
-export const square = (n: number): number => n * n
+export const square = (n: i32): i32 => n * n

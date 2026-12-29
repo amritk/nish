@@ -3075,7 +3075,7 @@ it throws; refused at compile time on a freestanding wasm32 target. Capability: 
 ```ts
 import { readStdin, setRawMode, waitStdin } from "nish:term";
 
-export const main = (): number => {
+export const main = (): i32 => {
   setRawMode(true);
   const keys: u8[] = new Array<u8>(16);
   let running = true;
@@ -5804,8 +5804,10 @@ multiply-add-shift; if the entropy source fails the program panics before
 
 A float key and a class instance key are not keyed, so a program keying a
 table by floats a peer chose converts them to a string or a scaled integer
-first. On wasm32 the key comes from WASI's `random_get`, and a reactor module
-is keyed only once its host calls `_initialize`. A pair of `i32`s is one
+first. A WASI build's key comes from `random_get`, and a reactor module is
+keyed only once its host calls `_initialize`; a `--target wasm32` module asks
+its page for one through the import `nish.entropy`, which the generated loader
+answers. A pair of `i32`s is one
 `i64` key: `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `nish/map` adds
 `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
 call for. A module that declares or imports its own `Map` gets no implicit
@@ -6162,6 +6164,30 @@ const crypto: { ... }
 | `getRandomValues(bytes: u8[]): Result<u8[], i32>` | Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux, looping over `EINTR` and short reads; `getentropy(3)` in 256-byte chunks on macOS); at most 65,536 bytes a call. A `u8[]` only, where the Web API takes any integer typed array: the byte is the unit a key or a nonce is written in, and anything else is refused at compile time (NL2402). An empty array is filled with nothing and answers `Ok`.<br><br>The array is written, so a `readonly u8[]` is refused (and, inside a `scope()` region, an array a task may read). It never exits: more than 65,536 bytes answers `Err(22)` (`EINVAL`) having drawn nothing, and a source that fails answers `Err` with its errno, which may leave a prefix of `bytes` written. Nothing weaker is ever substituted. It is no panic site, so code built without `--allow-panics` calls it and turns the `Err` into its own; like every `Result`, it must be handled. It is the source for a key. `crypto` has no other member (NL2403, for example `crypto.randomUUID`). Refused at compile time on wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain `u8[]` too and answers the same `Result`; without the prelude it takes only a typed array. Capability: entropy. |
 
 ## Types
+
+### ByValue
+
+`ByValue<T>`: a C struct a `declare function` takes or returns by value
+(docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+It is written only as the whole type of a parameter or of the result, and a
+plain `T` there stays C's `struct T *`.
+
+```ts
+declare class Point {
+  x: f64;
+  y: f64;
+}
+declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+```
+
+The call copies the fields both ways. C gets its own copy of an argument, so
+nothing it writes reaches the caller, and a result is a new object the
+program owns. The compiler passes the copy the way the target's C compiler
+does, in registers or on the stack.
+
+```ts
+type ByValue<T> = T
+```
 
 ### HostHandle
 

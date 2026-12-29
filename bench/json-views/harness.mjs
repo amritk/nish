@@ -107,16 +107,15 @@ export const CASES = {
  * `sidecode` holds six separately loaded copies of the case's reader file,
  * one per side; `modules` holds three wasm modules, one for each wasm side
  * that owns an instance (wasm:json and wasm:calls share one, wasm:flat and
- * wasm:flat' have their own); `loadSync` is the loader's and `imports` the
- * instance's own imports.
+ * wasm:flat' have their own); `loadSync` is the loader's.
  */
-export const makeSides = ({ kase, mode, sidecode, modules, loadSync, imports = {} }) => {
+export const makeSides = ({ kase, mode, sidecode, modules, loadSync }) => {
   const c = CASES[kase]
   const utf8 = new TextDecoder("utf-8", { ignoreBOM: true })
   const check = c.check[mode]
-  const shared = loadSync(modules[0], imports)
-  const flatA = loadSync(modules[1], imports)
-  const flatB = loadSync(modules[2], imports)
+  const shared = loadSync(modules[0])
+  const flatA = loadSync(modules[1])
+  const flatB = loadSync(modules[2])
   const into = (api, bytes) => {
     const inbox = api.views().storage.INBOX
     if (bytes.length > inbox.length) {
@@ -270,7 +269,7 @@ export const runRow = ({ sides, kase, mode, doc, bytes, reader, rounds, targetMs
  * The whole run for one environment.
  *
  * `cases` maps a case name to `{ sidecode, modulesFor(mode), loadSync,
- * imports, docs }`, where `docs` is a list of `{ name, bytes(mode) }`;
+ * docs }`, where `docs` is a list of `{ name, bytes(mode) }`;
  * `log` hears one line per finished row. A row's work runs after a zero
  * timeout so a page stays responsive.
  */
@@ -292,7 +291,6 @@ export const runAll = async ({
         sidecode: it.sidecode,
         modules: it.modulesFor(mode),
         loadSync: it.loadSync,
-        imports: it.imports,
       })
       for (const doc of it.docs) {
         const bytes = doc.bytes(mode)
@@ -312,11 +310,6 @@ export const runAll = async ({
     }
   }
   return rows
-}
-
-/** The imports openapi's wasm needs: hashkey-wasm.c's entropy, from Web Crypto. */
-const openapiImports = {
-  bench: { random32: () => crypto.getRandomValues(new Uint32Array(1))[0] },
 }
 
 /**
@@ -340,7 +333,6 @@ export const makeCases = ({ which, sizes, orders, openapi }) => {
   if (which.includes("openapi")) {
     cases.openapi = {
       ...openapi,
-      imports: openapiImports,
       modulesFor: (mode) => [openapi.modules[mode], openapi.modules[mode], openapi.modules[mode]],
       docs: openapi.docs.map((d) => ({ name: d.name, bytes: () => d.bytes })),
     }

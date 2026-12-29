@@ -1,4 +1,4 @@
-export const main = (): number => {
+export const main = (): i32 => {
   if (writeFileSync("out.txt", "hello\n").isErr()) {
     return 1
   }

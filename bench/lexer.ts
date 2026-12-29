@@ -79,7 +79,7 @@ const sortTimes = (times: f64[]): void => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error("usage: lexer <file.ts>")
     return 2

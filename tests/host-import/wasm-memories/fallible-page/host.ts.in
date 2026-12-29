@@ -1,0 +1,12 @@
+// The page's half of tests/host-import/wasm-memories/fallible-page.
+import type { HostHandle, i32 } from "nish"
+
+export type Shape = HostHandle<"shape">
+
+export function shapeOf(n: i32): Shape {
+  return (100 + n) as Shape
+}
+
+export function say(s: string): void {
+  console.log(`say ${JSON.stringify(s)}`)
+}

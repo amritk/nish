@@ -22,10 +22,10 @@ import {
 import { GPU_FILTER_NEAREST, createBindGroup, createSampler, createTexture } from "nish/gpu/texture"
 import { GPU_INDEX_U16, beginFrame, createRenderTarget } from "nish/gpu/frame"
 
-const SIDE: number = 32
+const SIDE: i32 = 32
 // The bytes of one SIDE x SIDE RGBA frame.
-const FRAME_BYTES: number = 4096
-const FRAMES: number = 120
+const FRAME_BYTES: i32 = 4096
+const FRAMES: i32 = 120
 
 const WGSL: string = `
 struct Uniforms { scale: vec4<f32> }
@@ -54,7 +54,7 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
 `
 
 /** The RGBA bytes of pixel (x, y) of a SIDE x SIDE frame. */
-const pixel = (pixels: u8[], x: number, y: number): string => {
+const pixel = (pixels: u8[], x: i32, y: i32): string => {
   const at = (y * SIDE + x) * 4
   if (at < 0 || at + 3 >= pixels.length) {
     return "outside"
@@ -63,7 +63,7 @@ const pixel = (pixels: u8[], x: number, y: number): string => {
 }
 
 /** Channel `c` (0 red to 3 alpha) of pixel (x, y) of a SIDE x SIDE frame, or -1 outside it. */
-const channel = (pixels: u8[], x: number, y: number, c: number): number => {
+const channel = (pixels: u8[], x: i32, y: i32, c: i32): i32 => {
   if (x < 0 || x >= SIDE || y < 0 || y >= SIDE || c < 0 || c > 3) {
     return -1
   }
@@ -75,7 +75,7 @@ const channel = (pixels: u8[], x: number, y: number, c: number): number => {
 }
 
 /** Whether channel `lead` of pixel (x, y) is above both of its other colour channels. */
-const leads = (pixels: u8[], x: number, y: number, lead: number): boolean => {
+const leads = (pixels: u8[], x: i32, y: i32, lead: i32): boolean => {
   const v = channel(pixels, x, y, lead)
   for (let c = 0; c < 3; c++) {
     if (c !== lead && channel(pixels, x, y, c) >= v) {
@@ -86,7 +86,7 @@ const leads = (pixels: u8[], x: number, y: number, lead: number): boolean => {
 }
 
 /** Whether every colour channel of pixel (x, y) is within 12 of `want`. */
-const near = (pixels: u8[], x: number, y: number, want: number): boolean => {
+const near = (pixels: u8[], x: i32, y: i32, want: i32): boolean => {
   for (let c = 0; c < 3; c++) {
     const v = channel(pixels, x, y, c)
     if (v < want - 12 || v > want + 12) {
@@ -114,7 +114,7 @@ const check = (pixels: u8[]): boolean => {
  * Opens everything the triangle draws with on `gpu` and draws `frames` frames;
  * offscreen, it reads the last back into `pixels`.
  */
-const draw = (gpu: GpuContext, frames: number, pixels: u8[]): Result<boolean, GpuError> => {
+const draw = (gpu: GpuContext, frames: i32, pixels: u8[]): Result<boolean, GpuError> => {
   using vertices = createBuffer(gpu, 60, GPU_BUFFER_VERTEX).orReturn()
   // x, y, then r, g, b: red bottom left, green bottom right, blue at the top.
   const corners: f32[] = [-0.8, -0.8, 1.0, 0.0, 0.0, 0.8, -0.8, 0.0, 1.0, 0.0, 0.0, 0.8, 0.0, 0.0, 1.0]
@@ -158,7 +158,7 @@ const draw = (gpu: GpuContext, frames: number, pixels: u8[]): Result<boolean, Gp
 }
 
 /** Opens the context, draws, and checks the frame offscreen; the exit status is its Ok. */
-const run = (offscreen: boolean): Result<number, GpuError> => {
+const run = (offscreen: boolean): Result<i32, GpuError> => {
   using gpu = (offscreen ? openOffscreenGpu(SIDE, SIDE) : openGpu("triangle", 512, 512, true)).orReturn()
   if (gpu.lost()) {
     const e = gpu.nextError()
@@ -183,7 +183,7 @@ const run = (offscreen: boolean): Result<number, GpuError> => {
   return Ok(ok ? 0 : 1)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const args = process.argv
   const r = run(args.length > 1 && args[1] === "--offscreen")
   if (r.isErr()) {

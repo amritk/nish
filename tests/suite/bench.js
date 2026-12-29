@@ -2165,8 +2165,9 @@ export const benchSections = async () => {
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
     // answers unsupported; nish/host/save's, whose native half writes under the
     // user's home; the .windows.ts and .darwin.ts twins, built only for
-    // targets no counted run has) raises it with its line.
-    const EXEMPT_LINES = 51
+    // targets no counted run has; std/async.ts, which is one enum) raises it
+    // with its line.
+    const EXEMPT_LINES = 52
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -2195,6 +2196,10 @@ export const benchSections = async () => {
         }
         // Each compiled function names its module; only those fields count.
         const { functions } = JSON.parse(fs.readFileSync(report, "utf8"))
+        // An entry in std/ spells itself, and what it imports by a relative path, in full.
+        for (const f of functions) {
+          f.module = path.isAbsolute(f.module) ? path.relative(root, f.module) : f.module
+        }
         return new Set(functions.map((f) => f.module).filter((m) => /^std\/.+\.ts$/.test(m)))
       } finally {
         fs.rmSync(out, { recursive: true, force: true })

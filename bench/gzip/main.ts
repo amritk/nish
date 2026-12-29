@@ -60,7 +60,7 @@ const readOrNull = (path: string): u8[] | null => {
   return read.isOk() ? read.value : null
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const path: string = process.argv.length > 1 ? process.argv[1] : "bench/gzip/feed.json"
   const read: Result<u8[], i32> = readBytesSync(path)
   if (read.isErr()) {

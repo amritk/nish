@@ -1,5 +1,5 @@
 class Defaults {
-  n: number = 42
+  n: i32 = 42
   flag: boolean = true
   name: string = "anon"
 }

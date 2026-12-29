@@ -1,0 +1,1 @@
+`nish/async` is the builtin module `nish:async`: import `WaitOutcome` from `nish:async`

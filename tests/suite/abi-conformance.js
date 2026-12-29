@@ -1,0 +1,292 @@
+/**
+ * WP99 S5: a struct passed or returned by value reaches C as clang passes it.
+ * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`.
+ */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+import { chosen, random } from "../abi-conformance/shapes.js"
+import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
+import {
+  HAS_CLANG,
+  HOST_TRIPLE,
+  WASI_SYSROOT,
+  buildDir,
+  check,
+  dealtHere,
+  has,
+  linkNative,
+  root,
+  shown,
+  skip,
+  spawnNish,
+} from "./harness.js"
+
+/** Every triple the compiler takes (`supportedTargets` in src/), each with the C ABI it is held to. */
+const TARGETS = [
+  ["x86_64-unknown-linux-gnu", "SysV"],
+  ["x86_64-apple-darwin", "SysV"],
+  ["aarch64-unknown-linux-gnu", "AAPCS64"],
+  ["aarch64-apple-darwin", "Apple arm64"],
+  ["x86_64-w64-windows-gnu", "Windows x64"],
+  ["wasm32-unknown-unknown", "wasm32 Basic"],
+  ["wasm32-wasi", "wasm32 Basic"],
+]
+
+/** The first line `ran` printed that `expected` has not, for a failure that would print the whole output. */
+const firstDifference = (ran, expected) => {
+  if (ran.status !== 0) {
+    return shown(ran)
+  }
+  const got = String(ran.stdout).split("\n")
+  const want = expected.split("\n")
+  const at = want.findIndex((line, i) => line !== got[i])
+  return `line ${at + 1}: got ${got[at]}, expected ${want[at]}`
+}
+
+/** `table` written under `dir`, and the IR both compilers make of it for each triple. */
+const compileFor = (dir, triple) => {
+  const ours = path.join(dir, `${triple}.ll`)
+  const theirs = path.join(dir, `${triple}.c.ll`)
+  const nish = spawnNish([path.join(dir, "main.ts"), "--target", triple, "-o", ours], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const c = spawnSync(
+    "clang",
+    ["-w", `--target=${triple}`, "-S", "-emit-llvm", path.join(dir, "lib.c"), "-o", theirs],
+    { encoding: "utf8", timeout: 120000 }
+  )
+  const failed = [nish, c].find((run) => run.status !== 0)
+  return failed
+    ? { failed: shown(failed), ours, nish: new Map(), calls: new Map(), c: new Map() }
+    : {
+        failed: "",
+        ours,
+        nish: signaturesOf(fs.readFileSync(ours, "utf8"), "declare"),
+        calls: callsOf(fs.readFileSync(ours, "utf8")),
+        c: signaturesOf(fs.readFileSync(theirs, "utf8"), "define"),
+      }
+}
+
+/**
+ * libc's `div`, `toupper` and `tolower`, so that `--link` finds what the
+ * program calls: a struct of eight bytes is one register natively and memory
+ * on wasm32, and C extends a narrow result on wasm32 and x86-64 but not on
+ * AArch64 Linux.
+ */
+const WHICH_C = `declare class Div {
+  quot: i32
+  rem: i32
+}
+declare function div(a: i32, b: i32): ByValue<Div>
+declare function toupper(c: i8): i32
+declare function tolower(c: i32): i8
+export const leftOver = (a: i32, b: i32): i32 => {
+  const d = div(a, b)
+  return d.rem + toupper(4) + toI32(tolower(3))
+}
+export const main = (): i32 => leftOver(7, 2) - 8
+`
+
+/**
+ * Each set of outputs a build can ask for beside `--emit-dts`, and whether the
+ * C it calls is then the page's, compiled for wasm32, or this machine's.
+ */
+const OUTPUTS = [
+  [["--emit-dts", "a.d.ts"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--emit-link", "a.link"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--emit-link", "a.link"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--target", "wasm32-wasi"], "wasm32"],
+  [["--emit-header", "a.h"], "native"],
+  [["--emit-napi", "a.c"], "native"],
+  [["--link", "a"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-napi", "a.c"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-napi-async", "a.c", "--threads"], "native"],
+  [["--emit-dts", "a.d.ts", "--link", "a"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--lib", "static", "--link", "a.a"], "native"],
+]
+
+/** A target whose C leaves a narrow result unextended, which neither x86-64 nor wasm32 does. */
+const UNEXTENDED = "aarch64-unknown-linux-gnu"
+
+/** Whichever outputs a build writes, it calls C by the convention of the C it is linked with. */
+const checkOutputs = () => {
+  const dir = path.join(buildDir, "abi-conformance", "outputs")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const program = path.join(dir, "main.ts")
+  fs.writeFileSync(program, WHICH_C)
+  /** The lines of the IR `flags` give that say how the C functions are reached. */
+  const reached = (name, flags) => {
+    const ll = path.join(dir, name, "main.ll")
+    fs.mkdirSync(path.dirname(ll))
+    const ran = spawnNish([program, "-o", ll, ...flags], {
+      cwd: path.dirname(ll),
+      encoding: "utf8",
+      timeout: 120000,
+    })
+    if (ran.status !== 0) {
+      return shown(ran)
+    }
+    return fs
+      .readFileSync(ll, "utf8")
+      .split("\n")
+      .filter((line) => /@(?:div|toupper|tolower)\(/.test(line))
+      .join("\n")
+  }
+  const expected = {
+    native: reached("native", []),
+    wasm32: reached("wasm32", ["--target", "wasm32-unknown-unknown"]),
+  }
+  const unextended = { native: reached("unextended", ["--target", UNEXTENDED]), wasm32: expected.wasm32 }
+  const { native, wasm32 } = expected
+  check(
+    "abi-conformance: libc's `div` returns its struct in a register here and through memory on wasm32",
+    !native.includes("sret") &&
+      wasm32.includes("sret") &&
+      [native, wasm32].every((ir) => ir.split("\n").length === 6),
+    `native:\n${native}\nwasm32:\n${wasm32}`
+  )
+  check(
+    `abi-conformance: a narrow result of C is extended on wasm32 and not on ${UNEXTENDED}`,
+    unextended.native.includes("declare i8 @tolower(") && wasm32.includes("declare signext i8 @tolower("),
+    `${UNEXTENDED}:\n${unextended.native}\nwasm32:\n${wasm32}`
+  )
+  OUTPUTS.forEach(([flags, which], i) => {
+    const got = reached(`outputs-${i}`, flags)
+    const written = flags.filter((flag) => flag.startsWith("--")).join(" ")
+    check(`abi-conformance: \`${written}\` calls ${which} C`, got === expected[which], got)
+    // A row that links needs this machine's C, and one that names a target has its own.
+    if (flags.includes("--link") || flags.includes("--target")) {
+      return
+    }
+    const cross = reached(`unextended-${i}`, [...flags, "--target", UNEXTENDED])
+    check(
+      `abi-conformance: \`${written}\` for ${UNEXTENDED} calls ${which} C`,
+      cross === unextended[which],
+      cross
+    )
+  })
+}
+
+/** The calls of a table of structs, held to clang's functions and run through them. */
+const checkShapes = () => {
+  // The chosen shapes name what the classification can get wrong. The random
+  // ones, the same on every run, mix them where nobody thought to.
+  for (const [name, table] of [
+    ["chosen", chosen()],
+    ["random", random(1, 60)],
+  ]) {
+    const dir = path.join(buildDir, "abi-conformance", name)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
+    fs.writeFileSync(path.join(dir, "lib.c"), table.c)
+
+    // A machine this run is not on cannot be asked by running the program, so
+    // the call Nish writes is held to the function clang defines for it. A
+    // wrong register is memory corruption and no error, on every one of them.
+    const built = new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)]))
+    for (const [triple, abi] of TARGETS) {
+      const { failed, nish, calls, c } = built.get(triple)
+      // The `declare` alone would leave the operands unread: LLVM takes a call
+      // whose own function type differs from it, and passes what the call says.
+      const written = (fn) => [nish.get(fn), ...(calls.get(fn) ?? [undefined])]
+      const wrong = table.signatures.filter(
+        ({ name: fn }) => !written(fn).every((sig) => passesAlike(sig, c.get(fn)))
+      )
+      check(
+        `abi-conformance: ${name}, ${triple} (${abi}): all ${table.signatures.length} calls pass their structs as clang does`,
+        failed === "" && wrong.length === 0,
+        failed ||
+          wrong
+            .slice(0, 5)
+            .map(({ name: fn }) => `${fn}\n  nish  ${written(fn).join("\n  call  ")}\n  clang ${c.get(fn)}`)
+            .join("\n")
+      )
+    }
+    // Without this a reader of the IR that found nothing to compare, or that
+    // dropped what differs, would pass every row above.
+    const linux = built.get("x86_64-unknown-linux-gnu")
+    const others = ["aarch64-unknown-linux-gnu", "x86_64-w64-windows-gnu", "wasm32-wasi"].map((triple) => {
+      const { c } = built.get(triple)
+      return table.signatures.filter(({ name: fn }) => !passesAlike(linux.nish.get(fn), c.get(fn))).length
+    })
+    check(
+      `abi-conformance: ${name}: the comparison tells x86-64 Linux calls from another target's functions`,
+      others.every((count) => count > table.signatures.length / 4),
+      `calls that differ: ${others.join(", ")} of ${table.signatures.length}`
+    )
+
+    // The round trip: C reads every leaf, overwrites its own copy and answers
+    // fresh values. At -O0 clang spills what it was passed, and at -O2 it
+    // relies on it, so a call that is wrong in one way can pass the other.
+    if (HOST_TRIPLE === undefined) {
+      skip(`abi-conformance: ${name}: no native triple for ${process.platform} ${process.arch}`)
+    } else {
+      for (const level of ["-O0", "-O2"]) {
+        const object = path.join(dir, `lib${level}.o`)
+        const exe = path.join(dir, `run${level}`)
+        const compiled = spawnSync("clang", ["-w", level, "-c", path.join(dir, "lib.c"), "-o", object], {
+          encoding: "utf8",
+          timeout: 120000,
+        })
+        const linked =
+          compiled.status === 0 ? linkNative(exe, built.get(HOST_TRIPLE).ours, { driver: object }) : compiled
+        const ran = linked.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : linked
+        check(
+          `abi-conformance: ${name}: structs round-trip through C built with clang ${level} on this host`,
+          ran.status === 0 && ran.stdout === table.expected,
+          firstDifference(ran, table.expected)
+        )
+      }
+    }
+
+    if (WASI_SYSROOT && has("wasm-ld")) {
+      const module = path.join(dir, "run.wasm")
+      const linked = spawnSync(
+        "bash",
+        [
+          "scripts/build.sh",
+          built.get("wasm32-wasi").ours,
+          "runtime/runtime.c",
+          path.join(dir, "lib.c"),
+          "-o",
+          module,
+          "--profile",
+          "wasi",
+        ],
+        { cwd: root, encoding: "utf8", timeout: 120000 }
+      )
+      const ran =
+        linked.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : linked
+      check(
+        `abi-conformance: ${name}: structs round-trip through C on wasm32 (sysroot ${WASI_SYSROOT})`,
+        ran.status === 0 && ran.stdout === table.expected,
+        firstDifference(ran, table.expected)
+      )
+    } else {
+      skip(`abi-conformance: ${name}: the wasm32 round trip needs wasm-ld and a WASI sysroot`)
+    }
+  }
+}
+
+export const abiConformanceSections = () => {
+  if (dealtHere("abiConformance")) {
+    if (HAS_CLANG) {
+      checkOutputs()
+      checkShapes()
+    } else {
+      skip("abi-conformance: clang not found")
+    }
+  }
+}

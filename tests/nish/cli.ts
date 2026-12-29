@@ -383,14 +383,14 @@ class Cli {
 const writeFixtures = (): void => {
   put(
     `${WORK}/${FIXTURE_OK}`,
-    ["export const main = (): number => {", "  return 0;", "};", ""].join("\n")
+    ["export const main = (): i32 => {", "  return 0;", "};", ""].join("\n")
   );
   // Two errors, one per line, so the object count and their order are both claims
   // this file can make: a string plus an i32, then an i32 initialised with a string.
   put(
     `${WORK}/${FIXTURE_BAD}`,
     [
-      "export const test = (): number => {",
+      "export const test = (): i32 => {",
       '  const a = "x" + 1;',
       '  const b: i32 = "y";',
       "  return 0;",
@@ -429,7 +429,7 @@ const writeFixtures = (): void => {
   put(
     `${WORK}/${FIXTURE_WARN}`,
     [
-      "export const test = (): number => {",
+      "export const test = (): i32 => {",
       "  let total = 0;",
       "  let i = 0;",
       "  while (i < 4) {",
@@ -626,7 +626,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
 
   // A syntax error is an error: its label is red like `error:`.
   const syntax = `${WORK}/colour-syntax.ts`;
-  put(syntax, ["export const test = (): number => {", "  const x: i32 = (1;", "  return 0;", "};", ""].join("\n"));
+  put(syntax, ["export const test = (): i32 => {", "  const x: i32 = (1;", "  return 0;", "};", ""].join("\n"));
   const syntaxPlain = cli.run("colour_syntax_plain", plainEnv, [syntax, "-o", `${WORK}/colour.ll`]);
   const syntaxPainted = cli.run("colour_syntax", forced, [syntax, "-o", `${WORK}/colour.ll`]);
   t.containsAll("a syntax error's label is red", syntaxPainted.stderr, [
@@ -637,7 +637,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
 
   // Past the cap of 20, the cut-off line is faint like the count under it.
   const many = `${WORK}/colour-many.ts`;
-  const manyLines = ["export const test = (): number => {"];
+  const manyLines = ["export const test = (): i32 => {"];
   for (let i = 0; i < 22; i++) {
     manyLines.push(`  const v${i}: i32 = "s";`);
   }
@@ -676,7 +676,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
   const wide = `${WORK}/colour-wide.ts`;
   put(
     wide,
-    ["export const test = (): number => {", '\tconst e = "\u00e9"; const x: i32 = e;', "  return 0;", "};", ""].join("\n")
+    ["export const test = (): i32 => {", '\tconst e = "\u00e9"; const x: i32 = e;', "  return 0;", "};", ""].join("\n")
   );
   const widePlain = cli.run("colour_wide_plain", plainEnv, [wide, "-o", `${WORK}/colour.ll`]);
   const widePainted = cli.run("colour_wide", forced, [wide, "-o", `${WORK}/colour.ll`]);
@@ -1093,7 +1093,7 @@ const checkCapabilityPolicy = (t: Suite, cli: Cli, env: boolean): void => {
   put(
     `${WORK}/policy_two.ts`,
     [
-      "export const main = (): number => {",
+      "export const main = (): i32 => {",
       '  const home = getenv("HOME");',
       "  return Date.now() > 0 && home !== null ? 0 : 1;",
       "};",
@@ -1803,7 +1803,7 @@ const hexOf = (bytes: u8[]): string => {
 const writeRunFixture = (path: string): void => {
   put(
     path,
-    ["export const main = (): number => {", '  console.log("cli-sec ran");', "  return 7;", "};", ""].join("\n")
+    ["export const main = (): i32 => {", '  console.log("cli-sec ran");', "  return 7;", "};", ""].join("\n")
   );
 };
 
@@ -1817,7 +1817,7 @@ const checkRunQuiet = (t: Suite, cli: Cli, cache: string): void => {
   put(
     script,
     [
-      "export const main = (): number => {",
+      "export const main = (): i32 => {",
       "  let total = 0;",
       "  for (let i = 0; i < 4; i++) {",
       "    const row = new Array<i32>(3 + i);",
@@ -2008,13 +2008,13 @@ const checkPackageRoot = (t: Suite, cli: Cli): void => {
   }
   const marker = `${planted}/build-sh-ran`;
   put(`${planted}/scripts/build.sh`, `touch '${marker}'\nexit 0\n`);
-  put(`${planted}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
-  put(`${planted}/main.ts`, ["export const main = (): number => {", "  return 0;", "};", ""].join("\n"));
+  put(`${planted}/std/planted.ts`, "export const plantedOnly = (): i32 => 1;\n");
+  put(`${planted}/main.ts`, ["export const main = (): i32 => {", "  return 0;", "};", ""].join("\n"));
   put(
     `${planted}/uses-std.ts`,
     [
       'import { plantedOnly } from "nish/planted";',
-      "export const main = (): number => {",
+      "export const main = (): i32 => {",
       "  return plantedOnly();",
       "};",
       "",
@@ -2249,13 +2249,13 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   // must not read it from the refused root's `std/`, and must say why rather
   // than report a module that is not there.
   mkdirSync(`${pkg}/std`).isOk();
-  put(`${pkg}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
+  put(`${pkg}/std/planted.ts`, "export const plantedOnly = (): i32 => 1;\n");
   const usesStd = `${abs}/sec-shared-std.ts`;
   put(
     usesStd,
     [
       'import { plantedOnly } from "nish/planted";',
-      "export const main = (): number => {",
+      "export const main = (): i32 => {",
       "  return plantedOnly();",
       "};",
       "",
@@ -2333,7 +2333,7 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   t.eqBool("CLI-9: the first executable one does", readFileSync(marker).isOk(), true);
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const spec = process.argv.length > 1 ? process.argv[1] : DEFAULT_CLI;
   mkdirSync("build").isOk();
   if (!mkdirSync(WORK).isOk()) {

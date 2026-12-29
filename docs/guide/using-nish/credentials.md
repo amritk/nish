@@ -135,7 +135,7 @@ secrets in the user's own keychain:
 ```ts
 import { CRED_BACKEND_KEYCHAIN, CRED_OK, CredentialStore } from "nish/credential"
 
-export function main(): number {
+export function main(): i32 {
   const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_KEYCHAIN)
   console.log(store.delete("alice") === CRED_OK ? "deleted" : store.detail())
   return 0
@@ -184,7 +184,7 @@ store, which GNOME Keyring and KWallet provide:
 ```ts
 import { CRED_BACKEND_SECRET_SERVICE, CRED_OK, CredentialStore } from "nish/credential"
 
-export function main(): number {
+export function main(): i32 {
   const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_SECRET_SERVICE)
   console.log(store.delete("alice") === CRED_OK ? "deleted" : store.detail())
   return 0

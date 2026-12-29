@@ -120,7 +120,7 @@ it; it handles the failure or passes it on:
 
 <!-- nish:ok -->
 ```ts
-const size = (path: string): Result<number, i32> => {
+const size = (path: string): Result<i32, i32> => {
   const text = readFileSync(path).orReturn()
   return Ok(text.length)
 }
@@ -165,7 +165,7 @@ decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
 `writeFileSync(path, bytes)` are the route that is exact everywhere.
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const r = readBytesSync("logo.png");
   if (!r.ok) {
     console.log(`read failed: ${r.error}`);
@@ -194,7 +194,7 @@ one already closed. The buffer is yours, so memory stays the size of the
 window:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const opened = fileOpen("big.log");
   if (opened.isErr()) {
     console.log(`open failed: ${opened.error}`);
@@ -3847,6 +3847,15 @@ for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
 both, so most programs import only the controls. See
 [Controls](ui.md#controls).
 
+## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
+
+The `Theme` that controls are drawn with, the reader of W3C design token files that
+makes one, and the program that writes a theme module from such a file:
+[Themes and design tokens](ui-theming.md). The declarations are under
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md) and
+[`nish/ui/import-tokens`](../../reference/ui/import-tokens.md).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
@@ -3880,7 +3889,7 @@ import { makeBuffer, Selection } from "nish/ui/editor/buffer";
 import { newLine, typeText } from "nish/ui/editor/commands";
 import { Move, moveSelection } from "nish/ui/editor/moves";
 
-export function main(): number {
+export function main(): i32 {
   const made = makeBuffer("");
   if (!made.ok) {
     return 1;
@@ -3909,6 +3918,63 @@ break or an edit of another kind.
 `moveSelection` steps over an accent, an emoji of several code points, a flag or a
 CRLF line end whole. It knows these cases and not all of Unicode's rules, so some
 scripts take more than one step for what a reader sees as one character.
+
+## `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete`
+
+What a code editor knows of the Nish program in a `TextBuffer`: the kind of each word,
+the partner of each bracket, the next larger thing to select and the names that go on
+from what is typed. All of it works in a text that does not parse:
+
+```ts
+import { makeBuffer, Selection } from "nish/ui/editor/buffer";
+import { Completer } from "nish/ui/editor/complete";
+import { Expander } from "nish/ui/editor/expand";
+import { Highlighter, LineTokens, TokenKind } from "nish/ui/editor/tokens";
+
+export function main(): number {
+  const made = makeBuffer("const counter = add(1, 2)\nlog(cou");
+  if (!made.ok) {
+    return 1;
+  }
+  const buffer = made.value;
+  const highlighter = new Highlighter();
+  highlighter.update(buffer, 0, 40);
+
+  const tokens = new LineTokens();
+  highlighter.tokens(buffer, 0, tokens);
+  const isKeyword = tokens.kindOf(0) === TokenKind.Keyword;
+  console.log(`${tokens.count} tokens, a keyword first: ${isKeyword}`);
+  console.log(`the bracket at 19 closes at ${highlighter.partnerOf(buffer, 19)}`);
+
+  const completer = new Completer(buffer, highlighter);
+  if (completer.complete(buffer.length()) > 0) {
+    console.log(`cou: ${completer.text(0)}`);
+  }
+
+  const cursor = new Selection();
+  const expander = new Expander(buffer, highlighter);
+  cursor.place(20);
+  expander.expand(cursor);
+  expander.expand(cursor);
+  console.log(buffer.slice(cursor.start(), cursor.end()));
+  return 0;
+}
+```
+
+Call `update` after each edit, with the lines in view, and in each frame until it
+answers true. It lexes from the first line that changed until a line starts as it did
+before, and at most 2,000 lines a call. The other two read what it left, so call it
+before them. Until it answers true they can be wrong about what is a comment or a
+string.
+
+`expand` goes from the word to the calls and members round it, the expression, what is
+between the brackets, the brackets, the lines, the block and the file. It does not know
+which operator binds more tightly, so from `b` in `a * b + c` it selects all of that.
+
+`complete` puts the nearest names in the file first, then keywords and built-in types.
+`gC` finds `getCount`. It knows no types, so after a dot it offers the names in the file
+and not the fields of that object. When few names match it reads the whole file,
+but not past a line with more than 8,192 tokens (`LINE_TOKENS`).
 
 ## `nish/credential`
 

@@ -914,7 +914,7 @@ export const termSections = async () => {
       // under Node's WASI would answer false.
       fs.writeFileSync(
         path.join(wasiDir, "term_wait0.ts"),
-        "export const main = (): number => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
+        "export const main = (): i32 => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
       )
       for (const [name, feed, want] of [
         ["term_calls", "printf abcd", "4\ntrue\nfalse\nfalse\n2 -25 0\n-25\n0\n"],
@@ -976,7 +976,7 @@ export const spawnFdsSections = () => {
     const fdsDir = path.join(buildDir, "spawn-fds-prelude")
     fs.mkdirSync(fdsDir, { recursive: true })
     const entry = path.join(fdsDir, "spawn-with-fds.ts")
-    fs.writeFileSync(entry, 'export const main = (): number => spawnWithFds(["true"], [0]);\n')
+    fs.writeFileSync(entry, 'export const main = (): i32 => spawnWithFds(["true"], [0]);\n')
     const loud = runUnderPrelude(entry, [])
     check(
       "spawn_fds: under the prelude spawnWithFds fails loudly rather than answering",
@@ -1757,10 +1757,9 @@ export const cliChecksSections = () => {
         addDts
       )
       check(
-        "strings.d.ts comments out every string function",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS"
-        ) && !/^\s*pick\(/m.test(stringsDts),
+        "strings.d.ts declares every string function",
+        stringsDts.includes("  pick(flag: boolean, a: string, b: string): string;") &&
+          !stringsDts.includes("not exported to JS"),
         stringsDts
       )
       for (const stem of ["add", "strings"]) {
@@ -3338,11 +3337,11 @@ export const main = (): i32 => {
       // The regression guard, and the general one: a `.d.ts` may not promise a function
       // its loader omits. Before the fix `interop-unsigned.mjs` had none of these ten.
       // The expected count is spelled out so a generator that started declaring nothing
-      // could not pass this by having nothing to miss (strings.d.ts really declares none:
-      // every one of its functions is commented out).
+      // could not pass this by having nothing to miss. It takes in `nish_reset_arena` and
+      // `nish_free_arena` where the module links the arena, as the three of `strings` do.
       for (const [stem, declares] of [
         ["add", 1],
-        ["strings", 0],
+        ["strings", 5],
         ["arrays", 9],
         ["res_wasm", 3],
         ["interop-unsigned", 10],
@@ -3362,10 +3361,9 @@ export const main = (): i32 => {
           `declared ${declaredExports.length}, expected ${declares}; declared but not loaded: ${missing.join(", ")}`
         )
       }
-      // Both halves of the skip message. No corpus program has a function whose
-      // arguments all cross and whose *result* does not, so that one is written here.
-      // A `string` result crosses since WP50 stage 4, so `spell` is declared and
-      // `names`, whose `string[]` result still needs the full runtime, is skipped.
+      // Both halves of the skip message: `names`, whose `string[]` result needs the full
+      // runtime, and `among`, whose second argument does. A `string` crosses either way
+      // (WP50 stage 4, WP97 S10), so `spell` is declared.
       const skipSrc = path.join(interopDir, "skip_reasons.ts")
       fs.writeFileSync(
         skipSrc,
@@ -3394,6 +3392,7 @@ export const main = (): i32 => {
           "  }",
           "  return n;",
           "};",
+          "export const among = (name: string, names: string[]): boolean => names.indexOf(name) >= 0;",
           "export const widest = (names: string[]): i32 => {",
           "  return names.length;",
           "};",
@@ -3405,14 +3404,14 @@ export const main = (): i32 => {
       const skipMjs = skippedDts.status === 0 ? fs.readFileSync(sidecar("skip_reasons", "mjs"), "utf8") : ""
       check(
         "a skipped function names the argument or the result, and the type, that stopped it",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS: argument 2 (a) is `string`,"
+        skipDts.includes(
+          "  // among(name: string, names: string[]): boolean  -- not exported to JS: argument 2 (names) is `string[]`,"
         ) &&
           skipDts.includes(
             "  // names(n: number): string[]  -- not exported to JS: the result is `string[]`,"
           ) &&
           skipDts.includes("  spell(n: number): string;"),
-        stringsDts + skipDts
+        skipDts
       )
       check(
         "an element type with no typed array is still declined, and named (boolean[], string[])",
@@ -8108,15 +8107,9 @@ export const main = (): i32 => {
         // An edit is a new program: the IR changes, so the key does, and the old
         // entry is left where it is rather than overwritten under a running copy.
         const script = path.join(runDir, "script.ts")
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("one");\n  return 0;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("one");\n  return 0;\n};\n')
         const before = nishRun([script])
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("two");\n  return 5;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("two");\n  return 5;\n};\n')
         const after = nishRun([script])
         check(
           "nish run: an edited script is rebuilt, and the run answers the new program",
@@ -8128,7 +8121,7 @@ export const main = (): i32 => {
         const stdin = path.join(runDir, "stdin.ts")
         fs.writeFileSync(
           stdin,
-          'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
+          'export const main = (): i32 => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
         )
         const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
         const piped = spawnNish(["run", stdin], {
@@ -8146,7 +8139,7 @@ export const main = (): i32 => {
         )
 
         const panics = path.join(runDir, "panics.ts")
-        fs.writeFileSync(panics, 'export const main = (): number => {\n  panic("stopped");\n};\n')
+        fs.writeFileSync(panics, 'export const main = (): i32 => {\n  panic("stopped");\n};\n')
         const panicked = nishRun([panics])
         check(
           "nish run: a program that panics answers its own exit 1 and its own message",
@@ -9035,7 +9028,7 @@ export const runCacheSections = async () => {
         const writeMain = (n) =>
           fs.writeFileSync(
             main,
-            `import { square } from "./math"\n\nexport const main = (): number => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
+            `import { square } from "./math"\n\nexport const main = (): i32 => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
           )
         fs.writeFileSync(path.join(app, "math.ts"), "export const square = (n: number): number => n * n\n")
         const run = (flags = []) =>
@@ -9269,7 +9262,7 @@ export const runCacheSections = async () => {
           const writeLinkMain = (n) =>
             fs.writeFileSync(
               linkMain,
-              `import { scale } from "s4_pkg"\n\nexport const main = (): number => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
+              `import { scale } from "s4_pkg"\n\nexport const main = (): i32 => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
             )
           writeLinkMain(2)
           const linkWith = (out, xdg, flags = ["--profile", "debug"]) => {
@@ -9582,6 +9575,35 @@ export const runCacheSections = async () => {
           greet.out + greet.err
         )
 
+        // A module of the standard library is watched like a file of the program's own.
+        const importer = startWatch(["nish/ui/import-tokens", "--help"])
+        const importerRan = await importer.until((s) => s.err.includes("exited with status 0"))
+        await importer.interrupt()
+        await groupGone(importer.pgid)
+        check(
+          "nish run --watch: a program of the standard library runs by the name of its module",
+          importerRan && importer.out.includes("usage: import-tokens"),
+          importer.out + importer.err
+        )
+        const library = startWatch(["nish/ui/theme"])
+        const libraryRefused = await library.until((s) => s.err.includes("watch: the build failed"))
+        await library.interrupt()
+        await groupGone(library.pgid)
+        check(
+          "nish run --watch: a module of the standard library with no main is refused",
+          libraryRefused && library.err.includes("main"),
+          library.out + library.err
+        )
+        const unknown = startWatch(["nish/ui/import-token"])
+        await unknown.until(() => false, 20000)
+        await groupGone(unknown.pgid)
+        check(
+          "nish run --watch: a name the standard library does not have is a usage error",
+          unknown.status === 2 &&
+            unknown.err.includes("`nish/ui/import-token` is not a file here or a module of the standard"),
+          `${unknown.status}: ${unknown.err}`
+        )
+
         // `--json` reaches each build, so a failed one prints its diagnostics as JSON lines.
         fs.writeFileSync(path.join(watchDir, "bad.ts"), 'export const main = (): i32 => "x"\n')
         const json = startWatch(["--json", "bad.ts"])
@@ -9633,7 +9655,7 @@ export const runCacheSections = async () => {
             "  }\n" +
             "}\n" +
             "\n" +
-            "export const main = (): number => {\n" +
+            "export const main = (): i32 => {\n" +
             '  const listener: i32 = tcpListenFlags("127.0.0.1", parseInt(process.argv[1]), 128, 1)\n' +
             "  if (listener < 0) {\n" +
             "    console.error(`listen: ${listener}`)\n" +
@@ -10127,7 +10149,7 @@ export const runCacheSections = async () => {
           return keys
         }
 
-        export const main = (): number => {
+        export const main = (): i32 => {
           const t: Suite = new Suite("oidc")
           const o: OidcOptions = new OidcOptions()
           const loop: OidcOptions = new OidcOptions()
@@ -10603,7 +10625,7 @@ server.listen(0, "127.0.0.1", () =>
             const BASE: string = ${JSON.stringify(base)}
             const NOW: i64 = ${fx.NOW}
 
-            export const main = (): number => {
+            export const main = (): i32 => {
               const t: Suite = new Suite("oidc loopback")
               const o: OidcOptions = new OidcOptions()
               o.allowLoopbackHttp = true
@@ -10743,7 +10765,7 @@ server.listen(0, "127.0.0.1", () => console.log(server.address().port))
             probe,
             `import { releaseBaseAllowed, releaseCacheRead, releaseCompare, releaseIsNewer, releaseParseVersion, releaseTagFromLocation, releaseValidVersion } from "nish/release"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const b = "https://github.com/o/r"
   console.log(\`\${releaseValidVersion("0.40.0")} \${releaseValidVersion("1.0.0-rc.1+b.2")} \${releaseValidVersion("1.0.0/../x")} \${releaseValidVersion("0.40.0?x")} \${releaseValidVersion("1.0.0%2f")}\`)
   console.log(\`\${releaseCompare("1.0.0-rc.1", "1.0.0")} \${releaseCompare("0.10.0", "0.9.0")} \${releaseCompare("1.0.0+a", "1.0.0+b")}\`)
@@ -10837,7 +10859,7 @@ export const main = (): number => {
   const show = (c: ReleaseCache | null): string => (c === null ? "null" : \`\${c.checkedMs}/\${c.latest}\`)
   const orNull = (s: string | null): string => (s === null ? "null" : s)
 
-  export const main = (): number => {
+  export const main = (): i32 => {
     const d = ${q(cacheDir)}
     console.log(\`\${releaseCacheWrite(\`\${d}/w/c\`, "99.0.0", 1000)} \${show(releaseCacheRead(\`\${d}/w/c\`))} \${releaseCacheWrite(\`\${d}/s/c\`, "1.0.0", 3)} \${show(releaseCacheRead(\`\${d}/s/c\`))}\`)
     const c = releaseCacheParse("checked 1000\\nlatest 99.0.0\\n")
@@ -11149,10 +11171,7 @@ export const main = (): number => {
               return { status: r.status, out: (r.stdout || "").replace(/\r/g, "") }
             }
             const hello = path.join(upDir, "hello.ts")
-            fs.writeFileSync(
-              hello,
-              'export const main = (): number => {\n  console.log("hi")\n  return 0\n}\n'
-            )
+            fs.writeFileSync(hello, 'export const main = (): i32 => {\n  console.log("hi")\n  return 0\n}\n')
             const lines = (out) => out.split("\n").filter((l) => l === notice).length
             plant(Date.now())
             const quiet = tty("--version", { NISH_NO_UPDATE_CHECK: "1" })

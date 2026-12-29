@@ -460,6 +460,8 @@ export class TypeTable {
   stringEnumTexts: string[][]
   /** The member names of `stringEnums[i]`, by ordinal, for a refusal that names one. */
   stringEnumNames: string[][]
+  /** `WaitOutcome` of `std/async.ts`, the type of a bounded wait's answer, or `T_ERROR` while no module of the program declares it. */
+  waitOutcome: i32
   /** The enum `enumMemberOf` last looked up and its `memberTables` index: runs ask for one enum. */
   lastMemberEnum: i32
   lastMemberAt: i32
@@ -562,6 +564,7 @@ export class TypeTable {
     this.stringEnums = []
     this.stringEnumTexts = []
     this.stringEnumNames = []
+    this.waitOutcome = T_ERROR
     this.memberTables = []
     this.lastMemberEnum = -1
     this.lastMemberAt = -1
@@ -898,6 +901,11 @@ export class TypeTable {
       return type
     }
     return this.isEnumMemberType(type) ? this.refs[type] : -1
+  }
+
+  /** Whether `type` is what a bounded wait answers: `WaitOutcome`, or one of its members a value was narrowed to. */
+  isWaitOutcome(type: i32): boolean {
+    return this.waitOutcome !== T_ERROR && this.enumBase(type) === this.waitOutcome
   }
 
   /**

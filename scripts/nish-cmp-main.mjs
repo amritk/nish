@@ -107,8 +107,8 @@ const render = ({ found, tag, commit, commits, run }) => {
   ]
   if (differences.size + unnamed.length > 0) {
     lines.push(
-      "**This is `main`'s problem, not a pull request's.** Every pull request up to date with `main` " +
-        "can fail `nish-cmp` on what is listed below until `main` declares it.",
+      "**This is `main`'s problem, not a pull request's.** The Release PR fails `nish-cmp` " +
+        "on what is listed below until `main` declares it.",
       "",
       "To fix it, open one pull request that adds the declarations `tests/nish-cmp/README.md` describes, each " +
         "with the release-note words of the change that made the difference. A difference nobody intended " +

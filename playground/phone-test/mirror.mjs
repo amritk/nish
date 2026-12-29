@@ -121,8 +121,11 @@ export const editBetween = (was, now) => {
   return { from, to: was.length - kept, text: now.slice(from, now.length - kept) }
 }
 
-/** Keeps `box` and `doc` the same from now on; see the top of the file. */
-export const startMirror = (box, doc) => {
+/**
+ * Keeps `box` and `doc` the same from now on; see the top of the file. `pointed`
+ * is told each time this moves the box's cursor, which leaves no other trace.
+ */
+export const startMirror = (box, doc, pointed = () => {}) => {
   // The box as it was last seen, and where in the document it begins.
   let base = 0
   let text = ""
@@ -148,6 +151,7 @@ export const startMirror = (box, doc) => {
     // Setting what is set already would still end an iPhone's suggestions.
     if (box.selectionStart !== start || box.selectionEnd !== end || box.selectionDirection !== direction) {
       box.setSelectionRange(start, end, direction)
+      pointed()
     }
   }
 

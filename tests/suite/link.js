@@ -7,7 +7,9 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
+import { openLinkGroups, readGroups } from "../link-groups.js"
+import { baseKey as linkResultsBase, keysFrom, openLinkResults, reasonsLine } from "../link-results.js"
+import { Tree, outputKey } from "../output-key.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
@@ -27,6 +29,7 @@ import {
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
+  SHARE,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
@@ -45,12 +48,14 @@ import {
   linkDir,
   linkProfile,
   linkReported,
+  linkKeysAt,
   linkResultsAt,
   linkShard,
   linkSpecimens,
   linkTests,
   llFilesIn,
   only,
+  reportCase,
   reportLink,
   root,
   runLinkProgram,
@@ -67,7 +72,15 @@ import {
   pickedLinkTests,
   picks,
 } from "./harness.js"
-import { INDEX_OF_ANY_EDGES, TEXT_EDGES, TEXT_REFUSALS, withoutExact } from "./sections.js"
+import { openSharing } from "./link-groups.js"
+import {
+  INDEX_OF_ANY_EDGES,
+  LINK_SERIAL,
+  TEXT_EDGES,
+  TEXT_REFUSALS,
+  withoutExact,
+  withoutShare,
+} from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
@@ -262,54 +275,93 @@ export const stdTemporalTzdataSections = () => {
   }
 }
 
+/**
+ * Which of `names` a shared program is built of: those `replayOf` has no record
+ * for. A program that replays is not built at all.
+ */
+export const leftToShare = async (names, replayOf) => {
+  const left = new Set()
+  for (const name of names) {
+    if ((await replayOf(name)) === null) {
+      left.add(name)
+    }
+  }
+  return left
+}
+
 export const poolLinkSelectedSections = async () => {
   const LINK_RESULTS_FILE = linkResultsAt >= 0 ? path.resolve(process.argv[linkResultsAt + 1] ?? "") : null
-  /**
-   * The link programs that run alone, one at a time, after the pool has drained,
-   * each with why. A program belongs here when other programs beside it change
-   * what it measures (a wall-clock bound, a resident size), not when it shares a
-   * file or a port: no program does (see `runLinkProgram`).
-   *
-   * Every other program stays in the pool, including the ones that look serial:
-   * fixed ports (the literal ports in tests/link are a server's argument or
-   * trace bytes; sockets bind port 0), timing (their bounds are not tighter than
-   * a loaded machine meets), panic-once programs (they write only under their
-   * own name) and the `thread_` and `par_` programs (each runs its own thread
-   * counts inside one program, `NISH_NUM_THREADS` handed to that spawn alone).
-   * A program that stops holding for one of these is added here with its
-   * reason, not made to retry.
-   */
-  const LINK_SERIAL = new Map([
-    [
-      "net_relay_soak",
-      "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
-    ],
-  ])
-
   // Each program is reported as soon as every program before it has been, so the
   // log moves while the pool runs. A program of `LINK_SERIAL` holds the report
   // at its place until the pool has drained and it has run alone; the programs
   // after it are reported then, in order, with it.
   const linkSelected = pickedLinkTests.filter((name) => linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
-  // `--link-results`: a program whose every input matches a run in which all
-  // its checks passed replays that run's record (tests/link-results.js). An
+  // `--link-results`: a program whose output key matches a run in which all its
+  // checks passed replays that run's record (tests/link-results.js). An
   // `--update-link-goldens` run writes goldens, so it neither reads nor keeps.
+  const linkTree = new Tree(root)
   const linkResults = openLinkResults({
     file: UPDATE_LINK_GOLDENS ? null : LINK_RESULTS_FILE,
     base:
       LINK_RESULTS_FILE === null
         ? ""
-        : linkResultsBase({ nish: NISH, argv: withoutExact(process.argv.slice(2)) }),
+        : linkResultsBase({ argv: withoutShare(withoutExact(process.argv.slice(2))) }),
+    keyOf:
+      linkKeysAt >= 0 ? keysFrom(process.argv[linkKeysAt + 1]) : (name) => outputKey(linkTree, NISH, name),
     never: LINK_READ_LATER,
+    shares: SHARE,
   })
+  // Every answer has to be in before the programs are grouped.
+  const replays = new Map()
+  const replayOf = (name) => {
+    if (!replays.has(name)) {
+      replays.set(name, linkResults.lookup(name))
+    }
+    return replays.get(name)
+  }
+  const mayShare = linkSelected.filter((name) => SHARE.has(name))
+  await pool(mayShare, LINK_JOBS, replayOf)
+  const groups = SHARE.size === 0 ? {} : readGroups()
+  const rules = openLinkGroups()
+  const names = await leftToShare(mayShare, replayOf)
+  const sharing =
+    SHARE.size === 0
+      ? null
+      : await openSharing({
+          rules,
+          groups,
+          names,
+          outDir: path.join(buildDir, "link-groups"),
+          alone: runLinkProgram,
+        })
+  if (sharing !== null) {
+    console.log(`link groups: ${sharing.tests} test(s) in ${sharing.built} shared program(s)`)
+    for (const program of sharing.programs) {
+      reportCase(program)
+    }
+  }
+  // Each shared program's own steps with its tests' records, which are kept
+  // together once all are in. A program that did not build has its tests here
+  // too: they pass alone, and replaying them would leave it out of the next run.
+  const sharedRuns = rules.plan(groups, names).map(({ members }, at) => ({
+    steps: sharing.programs[at].steps,
+    members,
+    records: new Map(),
+  }))
+  const sharedRunOf = new Map(sharedRuns.flatMap((run) => run.members.map((name) => [name, run])))
   const runOrReplay = async (name) => {
-    const kept = linkResults.lookup(name)
+    const kept = await replayOf(name)
     if (kept !== null) {
       return { ...kept, name }
     }
-    const record = await runLinkProgram(name)
-    linkResults.keep(name, record, path.join(buildDir, "link", name))
+    const record = await (sharing?.has(name) ? sharing.run(name) : runLinkProgram(name))
+    const shared = sharedRunOf.get(name)
+    if (shared === undefined) {
+      await linkResults.keep(name, record)
+    } else {
+      shared.records.set(name, record)
+    }
     return record
   }
   await pool(linkSelected, LINK_JOBS, async (name, at) => {
@@ -326,16 +378,16 @@ export const poolLinkSelectedSections = async () => {
     const at = linkReported
     reportLink(linkRuns[at].serial ? await runOrReplay(linkSelected[at]) : linkRuns[at])
   }
+  for (const { steps, records } of sharedRuns) {
+    await linkResults.keepShared(steps, records)
+  }
   if (LINK_RESULTS_FILE !== null && !UPDATE_LINK_GOLDENS) {
     linkResults.save()
-    const refusedWhy = new Map()
-    for (const why of linkResults.refused.values()) {
-      refusedWhy.set(why, (refusedWhy.get(why) ?? 0) + 1)
-    }
     console.log(
       `link results: ${linkResults.replayed.length} of ${linkSelected.length} program(s) replayed, ` +
-        `${linkResults.kept.length} built and kept, ${linkResults.refused.size} not kept` +
-        (refusedWhy.size > 0 ? ` (${[...refusedWhy].map(([why, n]) => `${n}: ${why}`).join("; ")})` : "") +
+        `${linkResults.kept.length} built and kept, ` +
+        `${linkResults.refused.size} not kept${reasonsLine(linkResults.refused)}, ` +
+        `${linkResults.unkeyed.size} given no key${reasonsLine(linkResults.unkeyed)}` +
         ` -> ${path.relative(root, LINK_RESULTS_FILE)}`
     )
   }
@@ -5298,15 +5350,16 @@ export const main = (): i32 => {
       // change that binds less, types less or makes a bound call cost more
       // than C's fails here. A call is at C's cost when its caller's IR names
       // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
-      // two costs left are the copy a `const char *` result is made into a
-      // `string` with, which is what keeps it valid after C frees it, and the
-      // two counters a call that hands C a function moves, which are how a
-      // call C makes later is caught. S25 raised the untyped ceilings: they
+      // three costs left are the copy a `const char *` result is made into a
+      // `string` with, which is what keeps it valid after C frees it, the
+      // object a by-value struct result is copied to (S5), and the two counters
+      // a call that hands C a function moves, which are how a call C makes
+      // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
       // hold a `CPtr`, and no function bound before it gained one.
       const INTEROP_PINS = {
         "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 30, typed: 22, untypedPositions: 10, atCost: 28 },
+        "tests/c-import/survey.h": { bound: 32, typed: 24, untypedPositions: 10, atCost: 29 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5339,12 +5392,14 @@ export const main = (): i32 => {
           )
         )
         check(
-          `interop survey: every bound ${header} call is measured, and only a string result or a callback costs more than C's call`,
+          `interop survey: every bound ${header} call is measured, and only a string result, a struct result or a callback costs more than C's call`,
           row !== undefined &&
             row.atCost + row.costs.length === row.bound &&
             row.costs.every(
               (c) =>
                 (c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)) ||
+                (c.cost === "calls @nish_alloc_struct, @nish_arena_mark, @nish_arena_release" &&
+                  c.result.startsWith("ByValue<")) ||
                 /^calls (@interop_callback_\d+\$\.cb\.(depth|live)(, |$))+$/.test(c.cost)
             ),
           JSON.stringify(row === undefined ? null : row.costs)
@@ -5352,7 +5407,7 @@ export const main = (): i32 => {
       }
       const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
       check(
-        "interop survey: survey.h's opaque handle and out classes call at C's cost, survey_name copies its string and survey_on_event counts its callback",
+        "interop survey: survey.h's opaque handle, out classes and by-value argument call at C's cost, survey_name and survey_pt_make copy their results and survey_on_event counts its callback",
         surveyRow !== undefined &&
           [
             "survey_lock_new",
@@ -5361,8 +5416,9 @@ export const main = (): i32 => {
             "survey_open",
             "survey_count",
             "survey_norm",
+            "survey_pt_len",
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
-          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_on_event",
+          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_pt_make,survey_on_event",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
       )
 
@@ -5436,6 +5492,64 @@ int main(void) { return run(); }
         "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
         charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
         shown(charsRun)
+      )
+
+      // WP99 S5: `tests/c-import/by-value.h` for this host, linked with C that
+      // defines what it declares and with the companion the import wrote. Each
+      // struct crosses in the registers or memory clang chose for that C.
+      const byValueModule = path.join(cImportDir, "by-value.ts")
+      const byValue = cImport(["by-value.h", "-o", byValueModule])
+      const byValueText = byValue.status === 0 ? fs.readFileSync(byValueModule, "utf8") : ""
+      fs.writeFileSync(
+        byValueModule,
+        `${byValueText}
+export const run = (): i32 => {
+  const p = make_pair(7, 2.5)
+  const w = wrap(p)
+  const f = flip(new anon_pt())
+  console.log(\`\${p.a} \${p.b} \${pair_a_inline(p)} \${pair_sum(p, p)}\`)
+  console.log(\`\${f.x} \${f.y} \${w.p.a} \${w.p.b} \${w.tail[0]} \${w.tail[2]}\`)
+  return 0
+}
+`
+      )
+      const byValueC = path.join(cImportDir, "by-value-lib.c")
+      fs.writeFileSync(
+        byValueC,
+        `#include ${JSON.stringify(path.join(fixtures, "by-value.h"))}
+pair make_pair(int32_t a, double b) { pair p = {a, b}; return p; }
+double pair_sum(pair p, const pair *q) { return p.a + p.b + q->a + q->b; }
+anon_pt flip(anon_pt p) { anon_pt r = {p.y + 1.5f, p.x - 0.25f}; return r; }
+struct outer wrap(const pair p) { struct outer o = {{p.a + 1, p.b * 2}, {9, 8, 200}}; return o; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const byValueLl = path.join(cImportDir, "by-value.ll")
+      const byValueBuilt = spawnNish([byValueModule, "-o", byValueLl], { encoding: "utf8" })
+      const byValueExe = path.join(cImportDir, "by-value")
+      const byValueLinked =
+        byValueBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                byValueLl,
+                path.join(root, "runtime", "runtime.c"),
+                byValueC,
+                path.join(cImportDir, "by-value.c"),
+                "-o",
+                byValueExe,
+              ],
+              { encoding: "utf8", env: { ...process.env, CPATH: fixtures } }
+            )
+          : byValueBuilt
+      const byValueRun =
+        byValueLinked.status === 0 ? spawnSync(byValueExe, [], { encoding: "utf8" }) : byValueLinked
+      check(
+        "c-import: a struct a C function takes or returns by value crosses with its fields, through the header's functions and an inline one's companion",
+        byValueRun.status === 0 && byValueRun.stdout === "7 2.5 7 19\n1.5 -0.25 8 5 9 200\n",
+        shown(byValueRun)
       )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")
@@ -5517,6 +5631,37 @@ int main(void) { return run(); }
           constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
           shortOnX86.status === 0,
         [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
+      )
+      // WP99 S5: `--emit-dts` alone types a page's module, whose C is wasm32's
+      // and signs `char`. Beside `--emit-header` it types a native library, and
+      // C for aarch64 Linux does not sign it.
+      const letterHeader = path.join(cImportDir, "letter.h")
+      const letterModule = path.join(cImportDir, "letter.ts")
+      fs.writeFileSync(letterHeader, "char letter_of(int at);\n")
+      const letter = cImport([letterHeader, "--target", "wasm32-wasi", "-o", letterModule])
+      const typed = (...flags) =>
+        spawnNish(
+          [
+            letterModule,
+            "--target",
+            arm[1],
+            "-o",
+            path.join(cImportDir, "typed.ll"),
+            "--emit-dts",
+            path.join(cImportDir, "typed.d.ts"),
+            ...flags,
+          ],
+          { encoding: "utf8" }
+        )
+      const page = typed()
+      const library = typed("--emit-header", path.join(cImportDir, "typed.h"))
+      check(
+        "c-import: --emit-dts takes a module of signed plain char for its page, and refuses it beside --emit-header for a native target that does not sign char",
+        letter.status === 0 &&
+          page.status === 0 &&
+          library.status === 1 &&
+          library.stderr.includes("a target whose plain `char` is signed, and this build's is unsigned"),
+        [letter, page, library].map(shown).join("\n")
       )
       // C variables of the small signed types (S8): a plain `char` that only a
       // variable binds still records the sign, so the other target refuses it.

@@ -70,9 +70,9 @@ import {
 } from "./types"
 
 const SUPPORTED_REFERENCES: string =
-  "(supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+  "(supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
 const SUPPORTED_TYPES: string =
-  "(Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+  "(Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 
 /** The element type of a typed-array alias, or -1 when `name` is not one. */
 export const typedArrayElement = (name: string): i32 => {
@@ -501,6 +501,54 @@ export const promiseArgument = (annotation: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
+/** The global type a C struct passed or returned by value is written with (WP99 S5). */
+const BY_VALUE: string = "ByValue"
+
+/** `ByValue<T>` anywhere but the whole type of a C function's parameter or result. */
+const BY_VALUE_PLACE_MESSAGE: string =
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
+
+/** `ByValue` with other than one C struct. */
+const BY_VALUE_FORM_MESSAGE: string =
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
+
+/**
+ * Whether the program declares or imports a type `ByValue` of its own, which
+ * takes the global's place. `typeNames` holds every imported name.
+ */
+const declaresByValue = (ctx: CheckContext): boolean =>
+  ctx.program.typeNames.has(BY_VALUE) ||
+  ctx.program.enumNamed(BY_VALUE) !== null ||
+  ctx.program.alias(BY_VALUE) !== null ||
+  ctx.program.structTemplate(BY_VALUE) !== null
+
+/** The type argument list of `annotation` when it is the global `ByValue<…>`, or `null`. */
+export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
+  if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
+    return null
+  }
+  const args = annotation.children[0]
+  return args.kind !== NodeKind.List || declaresByValue(ctx) ? null : args
+}
+
+/**
+ * The C struct `args`, the arguments of a `ByValue<…>`, names, or `T_ERROR`
+ * with the refusal reported at `annotation`.
+ */
+export const resolveByValue = (args: Node, annotation: Node, ctx: CheckContext): i32 => {
+  if (args.children.length !== 1) {
+    return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+  }
+  const type = resolveType(args.children[0], ctx)
+  // An opaque class is a `declare class` too, but C keeps its fields, so there
+  // is nothing to copy.
+  const struct = layoutClass(ctx.program, ctx.table, type) !== null && !ctx.table.isOpaque(type)
+  if (type === T_ERROR || struct) {
+    return type
+  }
+  return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+}
+
 /** A named type, with or without type arguments. */
 const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   const name = node.text
@@ -618,6 +666,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === "Promise") {
       return ctx.errorType(node, PROMISE_HERE_MESSAGE)
     }
+    if (name === BY_VALUE && !declaresByValue(ctx)) {
+      return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+    }
     return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
   }
 
@@ -717,6 +768,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Promise") {
     return ctx.errorType(node, PROMISE_HERE_MESSAGE)
+  }
+  if (name === BY_VALUE) {
+    return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
