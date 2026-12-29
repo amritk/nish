@@ -34266,13 +34266,6 @@ const DECLARED = [
     changelog: "capture-free arrows in value position",
     why: "a case new in this change: it keeps an arrow that captures nothing as a function reference, which the reference refuses as an arrow in value position (NL2336)",
   })),
-  // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
-  {
-    program: "tests/link/std_relative_import/main.ts",
-    file: "exit",
-    changelog: "keep a std/ module's relative import of std/ in package nish",
-    why: "a case new in this change: it closes nish/gpu's handle classes with `using`, which the reference refuses (`GpuContext` cannot declare `[Symbol.dispose]`), and the candidate compiles it",
-  },
   // #3376 (WP66 S9): an unproved string argument is tested for NUL by @nish.ffi.nul, a returned C string is copied after one strchr.
   ...[
     ["tests/cases/caps_ffi_handle.ts", "caps_ffi_handle.ll"],
@@ -37056,6 +37049,19 @@ const DECLARED = [
   ),
 ]
 
+/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
+const TWO_STDS_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
+
+/**
+ * The refusal of a program whose `args` name the checkout's own host module
+ * (`--host std/gpu/web.ts`). A reference installed elsewhere reads its own
+ * `nish/gpu/context` against that file from the other copy, so `GpuContext` is
+ * no handle class to it and may not declare its disposal.
+ */
+const TWO_STDS_HOST_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: `GpuContext` cannot declare `\[Symbol\.dispose\]`:/
+
 /**
  * The programs that reach one `std/` module by two routes: by a relative path
  * into the checkout's `std/` (`../../../std/term`), and through another `std/`
@@ -37065,30 +37071,27 @@ const DECLARED = [
  * program declares `Screen` twice, and the seed refuses it as two packages
  * declaring one class. That is where each compiler is installed, not what it
  * does, so no release retires it and these are not `DECLARED` entries: each is
- * set aside only for that one refusal (`TWO_STDS_REFUSAL`), counted in the
+ * set aside only for the one refusal it is listed with, counted in the
  * summary, and a full run notes one that stops needing it.
  */
-const TWO_STDS = new Set([
-  "tests/link/break_game/main.ts",
-  "tests/link/std_json_tokenizer/main.ts",
-  "tests/link/std_yaml_conformance/main.ts",
-  "tests/link/std_yaml_write/main.ts",
+const TWO_STDS = new Map([
+  ["tests/link/break_game/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_json_tokenizer/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_relative_import/main.ts", TWO_STDS_HOST_REFUSAL],
+  ["tests/link/std_yaml_conformance/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_yaml_write/main.ts", TWO_STDS_REFUSAL],
 ])
-
-/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
-const TWO_STDS_REFUSAL =
-  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
 
 /**
  * Whether one difference is the two-copies refusal in a program `TWO_STDS` names.
  *
  * @param {string} program the program, relative to the repository root
  * @param {{ surface: string, detail: string }} difference one difference `compare` reported
- * @param {Set<string>} allowed the programs allowed it
+ * @param {Map<string, RegExp>} allowed the programs allowed one, each with its refusal
  * @returns {boolean} true only for that refusal in a listed program
  */
 const isTwoStds = (program, difference, allowed = TWO_STDS) =>
-  allowed.has(program) && difference.surface === "exit" && TWO_STDS_REFUSAL.test(difference.detail)
+  difference.surface === "exit" && allowed.get(program)?.test(difference.detail) === true
 
 /** Differing files printed in full before the rest are only counted. */
 const MAX_ROWS = 20
@@ -37588,10 +37591,13 @@ const selfCheckDeclarations = () => {
   }
   // The two-copies allowance is a second door past `DECLARED`, so its edges are
   // driven too: only the one refusal, only on the exit, only in a listed program.
-  const listed = new Set(["tests/link/x/main.ts"])
+  const listed = new Map([["tests/link/x/main.ts", TWO_STDS_REFUSAL]])
   const twice =
     "the candidate compiles it and the reference refuses it (reference: error: Class `Screen` is declared in " +
     "package `nish` and again in package the program itself; a class or interface name is still program-wide)"
+  const hosted =
+    "the candidate compiles it and the reference refuses it (reference: error: `GpuContext` cannot declare " +
+    "`[Symbol.dispose]`: in this version `using` takes only `scope()`)"
   const doors = [
     ["tests/link/x/main.ts", { surface: "exit", detail: twice }, true],
     ["tests/link/y/main.ts", { surface: "exit", detail: twice }, false],
@@ -37605,9 +37611,13 @@ const selfCheckDeclarations = () => {
       false,
     ],
     ["tests/link/x/main.ts", { surface: "exit", detail: "the candidate refuses it: error: x" }, false],
+    // The real list: each program is excused its own refusal and not another's.
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: hosted }, true, TWO_STDS],
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: twice }, false, TWO_STDS],
+    ["tests/link/break_game/main.ts", { surface: "exit", detail: hosted }, false, TWO_STDS],
   ]
-  for (const [program, difference, want] of doors) {
-    if (isTwoStds(program, difference, listed) !== want) {
+  for (const [program, difference, want, allowed = listed] of doors) {
+    if (isTwoStds(program, difference, allowed) !== want) {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
@@ -38388,7 +38398,7 @@ const main = async (argv) => {
     }
   }
   if (named.length === 0) {
-    for (const program of TWO_STDS) {
+    for (const program of TWO_STDS.keys()) {
       if (!twoStds.includes(program)) {
         process.stdout.write(`note: ${program} no longer reaches two copies of std/; it can leave TWO_STDS\n`)
       }

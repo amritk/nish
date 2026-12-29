@@ -364,6 +364,13 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
     )
     const idle = undoing.replace("after", "never written")
     expectBase(
+      "an undo beside another the base has under the same note is an added one",
+      against({ "a.js": idle }, { "a.js": idle, "b.js": undoing }),
+      0,
+      ["declared: 1 × every program — undone"],
+      [NOTHING]
+    )
+    expectBase(
       "an added undo that turns nothing back fails the run",
       against({}, { ...moved, "b.js": idle }),
       1,
