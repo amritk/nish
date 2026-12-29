@@ -1,0 +1,96 @@
+# CI by output
+
+The measurements behind [the plan](../.claude/plans/ci-by-output.plan.md): one heading per stage.
+
+## What CI cost from 21 to 28 December 2026
+
+The baseline: what CI cost before any stage of the plan, over eight whole UTC
+days. The command prints it, and a later period is compared by changing the
+dates:
+
+```sh
+node scripts/ci-cost.mjs --since 2026-12-21 --until 2026-12-29
+```
+
+It was read from the Actions API on 29 December at 01:12 UTC, with no page
+missing and no run still going. The figures are counts over every run of the
+period, not samples. The comment at the head of the script says what each one
+counts.
+
+| Per merged pull request | Figure |
+| --- | ---: |
+| merged pull requests | 353 |
+| machine minutes of its own runs, median | 475 |
+| machine minutes of its own runs, mean | 692 |
+| all machine minutes, divided by merges | 769 |
+| runs, mean | 14.3 |
+| runs of `ci.yml`, mean | 3.8 |
+
+A pull request's own runs are those on its branch from the moment it was opened
+to its merge, and the two run counts are of those too. "All machine minutes" is
+everything CI ran in the period, for unmerged pull requests, releases and
+schedules as well.
+
+| Runs | Count | Machine hours | In failed | In cancelled | In either |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| every workflow | 5867 | 4526 | 19.3% | 20.4% | 39.7% |
+| `ci.yml` on pull requests | 1251 | 3787 | 21.2% | 15.5% | 36.7% |
+
+Most machines in use at once: 41, at 2026-12-21T09:05:52Z.
+Jobs cancelled before a machine took them, so with no wait below: 3539.
+
+The plan was written from an earlier count: 311 merges, about 12 machine hours
+and 3.7 CI runs each, and 40% of pull-request CI hours in failed or cancelled
+runs. This table finds 353 merges, 11.5 hours and 3.8 runs each, and 36.7%.
+Compare a later report with this table, because the same script made both.
+
+The jobs that failed five times or more, or took 50 machine hours or more. The
+command lists all 112. `ci-gate` fails whenever a job it waits for fails or is cancelled, so
+its failures are not faults of its own.
+
+| Job | Ran | Failed | Cancelled | Machine hours | Queue median (s) | Queue p90 (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ci-gate | 1487 | 683 | 0 | 2.4 | 18 | 598 |
+| test (ubuntu-latest, shard *) | 11629 | 258 | 1713 | 3051.3 | 87 | 1670 |
+| nish-cmp (x86_64-linux) | 1225 | 118 | 125 | 284.4 | 126 | 1792 |
+| nish-cmp (aarch64-linux) | 1015 | 92 | 104 | 168.7 | 75 | 761 |
+| the golden cases, in Nish (shard *) | 429 | 34 | 73 | 30.2 | 176 | 940 |
+| lint | 1417 | 19 | 14 | 26.7 | 22 | 985 |
+| conventional title | 1497 | 13 | 57 | 8.2 | 18 | 530 |
+| gfx (macos-latest, Metal) | 841 | 9 | 97 | 106.0 | 121 | 1746 |
+| windows (windows-latest, native) | 621 | 8 | 4 | 8.4 | 22 | 601 |
+| gfx (ubuntu-latest, lavapipe) | 806 | 7 | 61 | 91.4 | 184 | 1945 |
+| credentials in the macOS Keychain (macos-latest) | 149 | 6 | 3 | 13.0 | 4 | 297 |
+| nish-cmp elision (x86_64-linux) | 962 | 2 | 44 | 77.1 | 227 | 1950 |
+| examples | 1370 | 2 | 41 | 72.2 | 24 | 1030 |
+| fuzz-smoke | 1244 | 1 | 50 | 114.9 | 56 | 1701 |
+| bootstrap (x86_64-linux) | 961 | 0 | 49 | 74.0 | 241 | 1895 |
+
+The wait of every job, by the hour it began to queue in:
+
+| Queued in hour (UTC) | Jobs | Queue median (s) | Queue p90 (s) |
+| --- | ---: | ---: | ---: |
+| 00 | 1738 | 235 | 1733 |
+| 01 | 1674 | 68 | 2331 |
+| 02 | 1036 | 74 | 1450 |
+| 03 | 1323 | 45 | 1196 |
+| 04 | 1353 | 112 | 1301 |
+| 05 | 1363 | 61 | 1499 |
+| 06 | 1778 | 18 | 1207 |
+| 07 | 2428 | 85 | 1306 |
+| 08 | 2269 | 86 | 1379 |
+| 09 | 2304 | 131 | 1569 |
+| 10 | 1610 | 129 | 1816 |
+| 11 | 1646 | 50 | 631 |
+| 12 | 1519 | 47 | 1257 |
+| 13 | 940 | 8 | 257 |
+| 14 | 1026 | 8 | 196 |
+| 15 | 896 | 7 | 393 |
+| 16 | 1465 | 18 | 424 |
+| 17 | 1363 | 14 | 652 |
+| 18 | 1396 | 21 | 586 |
+| 19 | 1773 | 67 | 831 |
+| 20 | 1839 | 168 | 1605 |
+| 21 | 1786 | 318 | 2130 |
+| 22 | 1671 | 98 | 1925 |
+| 23 | 1774 | 258 | 1602 |
