@@ -666,15 +666,14 @@ export class Paint {
     this.draw(n)
     if (n.isClip) {
       const { scale, box } = this
-      const { layout } = this.ui
       const x = Math.round(n.x() * scale)
       const y = Math.round(n.y() * scale)
       const w = Math.round((n.x() + n.w()) * scale) - x
       const h = Math.round((n.y() + n.h()) * scale) - y
-      const left = larger(layout.length(n.id, slot(BORDER, 0)), NOTHING) * scale
-      const top = larger(layout.length(n.id, slot(BORDER, 1)), NOTHING) * scale
-      const right = larger(layout.length(n.id, slot(BORDER, 2)), NOTHING) * scale
-      const bottom = larger(layout.length(n.id, slot(BORDER, 3)), NOTHING) * scale
+      const left = n.edge(0) * scale
+      const top = n.edge(1) * scale
+      const right = n.edge(2) * scale
+      const bottom = n.edge(3) * scale
       this.list.pushClip(box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING)))
       // `walk` looks inside where the sides meet the damage.
       this.reach(x, y, w, h)

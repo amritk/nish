@@ -333,6 +333,8 @@ const steer = (c: Control): void => {
       value.set(s.near(max))
       break
     default:
+      // A scroll around the slider may have a use for it.
+      s.node.ui.event.pass()
       break
   }
 }

@@ -39,10 +39,11 @@
 
 import { requestRedraw } from "../gfx/clock"
 import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
-import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
+import { GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
+import { monotonicNanos } from "nish:process"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
 import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
 import { Ui, UiNode } from "./node"
@@ -86,6 +87,8 @@ const move = (from: UiNode[], to: UiNode[]): void => {
     n = takeLast(from)
   }
 }
+
+const clock = (): f64 => toF64(monotonicNanos()) / 1000000.0
 
 const wake = (_dirty: Dirty): void => {
   requestRedraw()
@@ -222,10 +225,14 @@ export class UiApp {
         }
         this.route(events, i)
       }
+      if (this.ui.routing.isUsed) {
+        this.touches(input)
+      }
       if (input.wheelX !== 0 || input.wheelY !== 0) {
         this.input.wheel(input.wheelX * this.stretchX(), input.wheelY * this.stretchY())
       }
     }
+    const isGliding = this.ui.routing.glide !== null && this.input.tick(clock())
     dirty.frame()
     // The ring goes where this frame put the node, so a node that moved costs a second pass.
     if (this.input.focus.place()) {
@@ -233,7 +240,7 @@ export class UiApp {
     }
     dirty.requestRedraw = ask
     // What a measure function marked waits for the next frame, and asked `already` for it.
-    if (dirty.waiting) {
+    if (dirty.waiting || isGliding) {
       ask(dirty)
     }
     const painter = this.painter
@@ -273,6 +280,29 @@ export class UiApp {
       this.input.pointer(x, y, e.button, e.modifiers, e.action)
     } else {
       this.input.take(e)
+    }
+  }
+
+  // The runner keeps the fingers apart from the mouse, each with what it did since the last
+  // read. Those that were down before go first: one that lifted makes way for one that landed.
+  private touches(read: GfxInput): void {
+    const { input } = this
+    const now = clock()
+    const across = this.stretchX()
+    const down = this.stretchY()
+    for (let turn = toI32(0); turn < 2; turn += 1) {
+      for (let i = toI32(0); i < GFX_TOUCHES; i += 1) {
+        const t = read.touch(i)
+        if (t === null || t.pressed !== (turn === 1) || !(t.down || t.released)) {
+          continue
+        }
+        const x = windowToPicture(t.x, across)
+        const y = windowToPicture(t.y, down)
+        input.touch(t.id, x, y, t.pressed ? ACTION_PRESS : ACTION_MOVE, now)
+        if (t.released) {
+          input.touch(t.id, x, y, ACTION_RELEASE, now)
+        }
+      }
     }
   }
 

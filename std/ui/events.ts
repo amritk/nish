@@ -40,14 +40,22 @@
  * last frame laid it out. A child is found outside its parent's box too, because it
  * is drawn there. A node with an opacity of 0, one with `pointerEvents(false)`, and
  * all that is in one of those are passed over, and nothing is found outside the
- * window that `Ui.viewport` gave.
+ * window that `Ui.viewport` gave. What a node with `clip(true)` cuts off is not
+ * drawn, so it is not found either.
  *
  * **One handler gets each event**: that of the nearest node, from the one found
- * upwards, that has a handler for it.
+ * upwards, that has a handler for it. A handler that has no use for the event
+ * calls `UiEvent.pass`, and the next one up gets it.
  *
  * **The left button captures.** Until it comes up, moves and other buttons go to the
  * node that took the press, wherever the pointer is. The click follows when the button
  * comes up over that node or something in it.
+ *
+ * **A finger is a pointer that drags.** `Input.touch` gives the first finger down to the
+ * nodes as the left button. When it has moved `TOUCH_SLOP` pixels, the nearest node with
+ * an `onDrag` handler that wants the drag takes it: the press ends without a click, and
+ * the node gets the moves wherever the finger is. A node with an `onPointerMove` handler
+ * keeps a finger that landed on it, as a slider does. A mouse never drags in this way.
  *
  * **An event is one record, written over.** A handler reads it from `Ui.event`, and
  * copies out what it wants to keep. Nothing here allocates for an event.
@@ -79,6 +87,9 @@ import { empty, takeLast } from "./dirty"
 import { Focus } from "./focus"
 import { Ui, UiNode } from "./node"
 
+/** How far a finger moves, in the pixels of `UiNode.x`, before the press becomes a drag. */
+export const TOUCH_SLOP: f64 = 8
+
 /** The event a handler was called for. The next event overwrites it. */
 export class UiEvent {
   /**
@@ -109,6 +120,24 @@ export class UiEvent {
   wheelX: f64 = 0
   /** How far the wheel moved down. */
   wheelY: f64 = 0
+  /**
+   * How far the finger moved to the right since the last event of a drag, in the pixels of
+   * `UiNode.x`. The first event of a drag has all of it since the press. 0 for other events.
+   */
+  dragX: f64 = 0
+  /** How far the finger moved down since then. */
+  dragY: f64 = 0
+  /** Whether the handler asked for the next one up. @internal */
+  isPassed: boolean = false
+
+  /**
+   * Gives the event to the next handler up as well, as if the node had none. Call it from
+   * the handler of an event the node has no use for. A key that is passed still does what
+   * the node's handler left undone: Tab moves the focus, and Enter clicks.
+   */
+  pass(): void {
+    this.isPassed = true
+  }
 
   /** Clears what the last event left, but for where the pointer is and the modifiers. @internal */
   start(action: i32): void {
@@ -118,12 +147,17 @@ export class UiEvent {
     this.code = 0
     this.wheelX = 0
     this.wheelY = 0
+    this.dragX = 0
+    this.dragY = 0
   }
 }
 
 /** What the pointer and the keyboard do to one node, to bind its looks to. */
 export class NodeStates {
-  /** Whether the pointer is over the node or something in it, as of the last pointer event. */
+  /**
+   * Whether the pointer is over the node or something in it, as of the last pointer or
+   * wheel event. A node that moves under a still pointer changes nothing until the next.
+   */
   readonly hovered: Signal<boolean>
   /** Whether the node or something in it took a press that has not ended. */
   readonly pressed: Signal<boolean>
@@ -145,12 +179,53 @@ export class NodeInput {
   move: Handler | null = null
   key: Handler | null = null
   wheel: Handler | null = null
+  drag: Handler | null = null
+  /** Scrolls so that `Routing.shown` is in view, and moves that to where it ends up. */
+  reveal: Handler | null = null
   states: NodeStates | null = null
   /** Whether the pointer goes through the node and all that is in it. */
   isThrough: boolean = false
   /** Whether `tabIndex` was called. Without it, a handler decides whether the node takes the focus. */
   hasTab: boolean = false
   tab: i32 = 0
+}
+
+/** The sides of a rectangle, in the pixels of `UiNode.x`. It is empty when two of them have met. @internal */
+export class Sides {
+  left: f64 = 0
+  top: f64 = 0
+  right: f64 = 0
+  bottom: f64 = 0
+
+  /** Takes the box of a node, as the last frame laid it out. */
+  box(n: UiNode): Sides {
+    this.left = n.x()
+    this.top = n.y()
+    this.right = this.left + n.w()
+    this.bottom = this.top + n.h()
+    return this
+  }
+
+  /** Takes the part of a node's box that no node it is in cuts off. */
+  of(n: UiNode): Sides {
+    this.box(n)
+    let at: UiNode | null = n.ui.hasClip ? n.parent : null
+    while (at !== null) {
+      if (at.isClip) {
+        this.left = Math.max(this.left, at.x() + at.edge(0))
+        this.top = Math.max(this.top, at.y() + at.edge(1))
+        this.right = Math.min(this.right, at.x() + at.w() - at.edge(2))
+        this.bottom = Math.min(this.bottom, at.y() + at.h() - at.edge(3))
+      }
+      at = at.parent
+    }
+    return this
+  }
+
+  /** Whether a point is in it. */
+  has(x: f64, y: f64): boolean {
+    return x >= this.left && y >= this.top && x < this.right && y < this.bottom
+  }
 }
 
 /** Which nodes the devices are on. A `Ui` has it, so that `UiNode.states` can start right. @internal */
@@ -160,6 +235,16 @@ export class Routing {
   over: UiNode | null = null
   held: UiNode | null = null
   focused: UiNode | null = null
+  /** The node that took the finger's drag. */
+  dragged: UiNode | null = null
+  /** What moves on by itself after a drag. It is called for each frame while it is here. */
+  glide: Handler | null = null
+  /** When the touch or the frame being handled was, in milliseconds. */
+  now: f64 = 0
+  /** What `Ui.reveal` is to bring into view. */
+  readonly shown: Sides = new Sides()
+  /** The tree's `Input`, the last one made. */
+  input: Input | null = null
 }
 
 /** Whether two are the same node, or both none. @internal */
@@ -248,6 +333,7 @@ enum On {
   Move = 3,
   Key = 4,
   Wheel = 5,
+  Drag = 6,
 }
 
 const handlerOf = (n: UiNode, on: On): Handler | null => {
@@ -267,18 +353,26 @@ const handlerOf = (n: UiNode, on: On): Handler | null => {
       return input.move
     case On.Key:
       return input.key
-    default:
+    case On.Wheel:
       return input.wheel
+    default:
+      return input.drag
   }
 }
 
-// Calls the handler of the nearest node from `n` upwards that has one.
+// Whether the handler ran and kept the event.
+const keeps = (event: UiEvent, h: Handler): boolean => {
+  event.isPassed = false
+  h.fire()
+  return !event.isPassed
+}
+
+// Calls the handler of the nearest node from `n` upwards that has one, and the next while they pass.
 const fire = (n: UiNode | null, on: On): void => {
   let at = n
   while (at !== null) {
     const h = handlerOf(at, on)
-    if (h !== null) {
-      h.fire()
+    if (h !== null && keeps(at.ui.event, h)) {
       return
     }
     at = at.parent
@@ -327,6 +421,15 @@ export class Input {
   private lastX: f64 = 0
   private lastY: f64 = 0
   private isIn: boolean = false
+  private readonly sides: Sides = new Sides()
+  // The finger that is followed, or -1, and where it was when it last did something.
+  private finger: i32 = -1
+  private fromX: f64 = 0
+  private fromY: f64 = 0
+  // What the finger landed on.
+  private touched: UiNode | null = null
+  // Whether the finger stopped something that was gliding, so that it clicks nothing.
+  private isCatch: boolean = false
 
   /**
    * Starts with the pointer over nothing and the focus nowhere. Make one for each `Ui`.
@@ -337,6 +440,7 @@ export class Input {
     this.ui = ui
     this.event = ui.event
     this.focus = new Focus(ui)
+    ui.routing.input = this
   }
 
   /**
@@ -347,8 +451,8 @@ export class Input {
    * @returns the node that is drawn last there, or `null`.
    */
   hit(px: f64, py: f64): UiNode | null {
-    const { ui, order } = this
-    const { scale, windowW, windowH } = ui
+    const { ui, order, sides } = this
+    const { scale, windowW, windowH, hasClip } = ui
     // The middle of the device pixel: an edge is on a pixel only up to a rounding.
     const x = (px + 0.5) / scale
     const y = (py + 0.5) / scale
@@ -359,9 +463,7 @@ export class Input {
     for (let i = toI32(order.length) - 1; i >= 0; i--) {
       if (i < toI32(order.length)) {
         const n = order[i]
-        const left = n.x()
-        const top = n.y()
-        if (x >= left && y >= top && x < left + n.w() && y < top + n.h() && !isThrough(n)) {
+        if (sides.box(n).has(x, y) && !isThrough(n) && (!hasClip || sides.of(n).has(x, y))) {
           return n
         }
       }
@@ -428,6 +530,9 @@ export class Input {
   pointer(px: f64, py: f64, button: i32, modifiers: i32, action: i32): void {
     const { event, ui } = this
     const { routing } = ui
+    if (action === ACTION_PRESS) {
+      this.rest()
+    }
     event.x = px / ui.scale
     event.y = py / ui.scale
     event.start(action)
@@ -471,6 +576,76 @@ export class Input {
   }
 
   /**
+   * Follows a finger. Only one at a time is followed, the first that landed.
+   *
+   * @param id - the finger's number, from 0, which it keeps until it lifts.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
+   * @param action - `ACTION_PRESS`, `ACTION_MOVE` or `ACTION_RELEASE`.
+   * @param now - when it was, in milliseconds on the clock that `tick` is given. How fast
+   *   the finger moves is how far a view goes on after it lifts.
+   */
+  touch(id: i32, px: f64, py: f64, action: i32, now: f64): void {
+    const { routing } = this.ui
+    if (action === ACTION_PRESS) {
+      if (this.finger === id) {
+        this.leave()
+      }
+      if (this.finger < 0 && id >= 0) {
+        routing.now = now
+        this.finger = id
+        this.fromX = px
+        this.fromY = py
+        this.touched = this.hit(px, py)
+        this.isCatch = this.rest()
+        if (!this.isCatch) {
+          this.pointer(px, py, MOUSE_LEFT, 0, ACTION_PRESS)
+        }
+      }
+      return
+    }
+    if (this.finger < 0 || this.finger !== id) {
+      return
+    }
+    routing.now = now
+    if (action === ACTION_MOVE) {
+      this.pull(px, py)
+      return
+    }
+    this.finger = -1
+    const dragged = routing.dragged
+    if (dragged !== null) {
+      routing.dragged = null
+      this.drag(px, py, ACTION_RELEASE)
+      this.dragTo(dragged)
+    } else if (!this.isCatch) {
+      this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
+    }
+    this.isIn = false
+    this.hover(null)
+  }
+
+  /**
+   * Moves on what goes on by itself after a finger lifted. `UiApp` calls it for each frame.
+   *
+   * @param now - the time in milliseconds, on the clock that `touch` is given.
+   * @returns whether something still moves, so that another frame is wanted. `false` is the
+   *   answer from the frame in which it stops.
+   */
+  tick(now: f64): boolean {
+    const { routing } = this.ui
+    const { glide } = routing
+    if (glide === null) {
+      return false
+    }
+    routing.now = now
+    if (!glide.fire()) {
+      routing.glide = null
+    }
+    return routing.glide !== null
+  }
+
+  /**
    * Turns the wheel where the pointer was last, over what the last frame put there.
    *
    * @param dx - how far to the right, in device pixels.
@@ -481,6 +656,7 @@ export class Input {
     event.start(0)
     event.wheelX = dx / ui.scale
     event.wheelY = dy / ui.scale
+    this.rest()
     if (this.isIn) {
       this.hover(this.hit(this.lastX, this.lastY))
       fire(ui.routing.over, On.Wheel)
@@ -507,6 +683,7 @@ export class Input {
     event.modifiers = modifiers
     event.key = key
     event.code = code
+    this.rest()
     const { focused } = ui.routing
     if (focused !== null && isDrawn(focused)) {
       fire(focused, On.Key)
@@ -533,11 +710,109 @@ export class Input {
     }
   }
 
-  /** Ends a press without a click, and takes the pointer off every node, as when the window loses the focus. */
+  /**
+   * Ends a press without a click, takes the pointer off every node and lets go of a finger,
+   * as when the window loses the focus.
+   */
   leave(): void {
     this.isIn = false
+    this.finger = -1
+    this.touched = null
+    this.ui.routing.dragged = null
     this.hold(null)
     this.hover(null)
+  }
+
+  /**
+   * Takes the pointer, a press, a drag and the focus off a node that is to show something
+   * else, and off all that is in it. A press ends without a click.
+   *
+   * @param row - the node.
+   * @param view - what gets the focus in place of the node, or the nearest node it is in that can.
+   * @internal
+   */
+  drop(row: UiNode, view: UiNode): void {
+    const { routing } = this.ui
+    if (holds(row, routing.dragged)) {
+      routing.dragged = null
+      this.finger = -1
+    }
+    if (holds(row, routing.held)) {
+      this.hold(null)
+    }
+    if (holds(row, routing.over)) {
+      this.hover(null)
+    }
+    if (holds(row, routing.focused)) {
+      this.focus.take(view)
+    }
+  }
+
+  // Stops what goes on by itself, and answers whether there was any.
+  private rest(): boolean {
+    const { routing } = this.ui
+    const was = routing.glide !== null
+    routing.glide = null
+    return was
+  }
+
+  // The finger moved. It drags, or it is not far enough from where it landed, or nothing
+  // there wants the drag: then it is a pointer still, and may drag something further on.
+  private pull(px: f64, py: f64): void {
+    const { event, ui } = this
+    const { routing } = ui
+    const { dragged } = routing
+    if (dragged !== null) {
+      this.drag(px, py, ACTION_MOVE)
+      this.dragTo(dragged)
+      return
+    }
+    const slop = TOUCH_SLOP * ui.scale
+    if (Math.abs(px - this.fromX) >= slop || Math.abs(py - this.fromY) >= slop) {
+      const { fromX, fromY } = this
+      this.drag(px, py, ACTION_PRESS)
+      let at = this.touched
+      while (at !== null) {
+        const input = at.input
+        const wants: Handler | null = input === null ? null : input.drag
+        if (wants !== null && keeps(event, wants)) {
+          this.hold(null)
+          this.hover(null)
+          routing.dragged = at
+          return
+        }
+        if (input !== null && input.move !== null && !this.isCatch) {
+          break
+        }
+        at = at.parent
+      }
+      this.fromX = fromX
+      this.fromY = fromY
+    }
+    if (!this.isCatch) {
+      this.pointer(px, py, MOUSE_NONE, 0, ACTION_MOVE)
+    }
+  }
+
+  // Fills the event for a step of a drag.
+  private drag(px: f64, py: f64, action: i32): void {
+    const { event, ui } = this
+    event.start(action)
+    event.modifiers = 0
+    event.x = px / ui.scale
+    event.y = py / ui.scale
+    event.dragX = (px - this.fromX) / ui.scale
+    event.dragY = (py - this.fromY) / ui.scale
+    this.fromX = px
+    this.fromY = py
+  }
+
+  // The node that took a drag has all of it, so passing it on does nothing.
+  private dragTo(n: UiNode): void {
+    const h = handlerOf(n, On.Drag)
+    if (h !== null) {
+      h.fire()
+    }
   }
 
   private capture(over: UiNode | null): void {

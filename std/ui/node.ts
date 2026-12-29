@@ -1359,9 +1359,12 @@ export class UiNode {
    * @internal
    */
   inset(side: i32): f64 {
-    const { id } = this
-    const { layout } = this.ui
-    return amount(layout.length(id, slot(BORDER, side))) + amount(layout.length(id, slot(PAD, side)))
+    return this.edge(side) + amount(this.ui.layout.length(this.id, slot(PAD, side)))
+  }
+
+  /** How thick the border is on one side: 0 is the left, then the top, the right and the bottom. @internal */
+  edge(side: i32): f64 {
+    return amount(this.ui.layout.length(this.id, slot(BORDER, side)))
   }
 
   /**
@@ -1490,7 +1493,9 @@ export class UiNode {
 
   /**
    * Keeps the handler that a key fires while the node, or one in it, has the focus.
-   * It is called for a press and for each repeat. With it, the node takes the focus.
+   * It is called for a press and for each repeat. With it, the node takes the focus. For a
+   * key it has no use for, the handler calls `UiEvent.pass`: a scroll the node is in may
+   * have one.
    *
    * @param h - the handler, in place of any before.
    * @returns the node.
@@ -1501,13 +1506,35 @@ export class UiNode {
   }
 
   /**
-   * Keeps the handler that the wheel fires over the node.
+   * Keeps the handler that the wheel fires over the node. One that does nothing with the
+   * event calls `UiEvent.pass`, so that a scroll the node is in gets it.
    *
    * @param h - the handler, in place of any before.
    * @returns the node.
    */
   onWheel(h: Handler): UiNode {
     this.inputs().wheel = h
+    return this
+  }
+
+  /**
+   * Keeps the handler that a finger fires when it lands on the node, or in it, and moves
+   * away. `UiEvent.dragX` and `dragY` say how far. The `action` is `ACTION_PRESS` for the
+   * first event: the handler calls `UiEvent.pass` when it does not want this drag, and a
+   * node further out may then take it. Once it did not, it gets `ACTION_MOVE` for each move
+   * and `ACTION_RELEASE` as the finger lifts, unless the window loses the focus before that.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onDrag(h: Handler): UiNode {
+    this.inputs().drag = h
+    return this
+  }
+
+  /** Keeps the handler that brings `Routing.shown` into view. @internal */
+  onReveal(h: Handler): UiNode {
+    this.inputs().reveal = h
     return this
   }
 
@@ -2686,6 +2713,31 @@ export class Ui {
     }
     const { owner } = this
     return owner !== null && owner.enter() ? owner : null
+  }
+
+  /**
+   * Scrolls the views a node is in, no further than it takes to show the node. A view it
+   * does not fit in shows its start. It goes by the last frame, so a node that no frame has
+   * laid out yet moves nothing. `Focus.focus` and Tab call it.
+   *
+   * @param n - the node.
+   */
+  reveal(n: UiNode): void {
+    if (!this.hasClip || !(n.w() > 0) || !(n.h() > 0)) {
+      return
+    }
+    this.routing.shown.box(n)
+    let at = n.parent
+    while (at !== null) {
+      const { input } = at
+      if (input !== null) {
+        const { reveal } = input
+        if (reveal !== null) {
+          reveal.fire()
+        }
+      }
+      at = at.parent
+    }
   }
 
   /**
