@@ -33,12 +33,18 @@ export const declared = [
     changelog: "numeric enums for closed families of kind constants",
     why: "a program new in this change that reaches std/net, whose state and kind enums the header writes as `int32_t` typedefs where the release wrote `int32_t`",
   },
-  ...["tests/link/async_lane_cancel/main.ts", "tests/link/async_lane_probe/main.ts"].map((program) => ({
-    program,
+  {
+    program: "tests/link/async_lane_cancel/main.ts",
+    file: "exit",
+    changelog: "Bounded waits answer a WaitOutcome, and std reads it",
+    why: "a program new in this change that imports `WaitOutcome` from nish:async, which the release does not export, so only the candidate compiles it",
+  },
+  {
+    program: "tests/link/async_lane_probe/main.ts",
     file: "main.d.ts",
     changelog: "page passes a string to a wasm export",
     why: "a program new in this change with an export that takes a string, which is declared where the reference lists it as a comment",
-  })),
+  },
   {
     program: "tests/link/async_lane_probe/main.ts",
     file: "main.mjs",
