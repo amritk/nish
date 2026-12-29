@@ -35,11 +35,8 @@ const STRIP = {
       .replace(/^ *static readonly json = \{ coerce: true \}\n/gm, ""),
 }
 
-/**
- * Compiles and links one case in both modes into `out`, and writes its loader.
- * `extra` are C files linked in besides runtime-wasm.c.
- */
-const buildCase = ({ name, out, work, nishc, extra = [], log }) => {
+/** Compiles and links one case in both modes into `out`, and writes its loader. */
+const buildCase = ({ name, out, work, nishc, log }) => {
   const source = fs.readFileSync(path.join(here, `${name}.ts`), "utf8")
   const variants = { coerce: source, strict: STRIP[name](source) }
   // The comments may still say "coerce"; no option may.
@@ -84,7 +81,6 @@ const buildCase = ({ name, out, work, nishc, extra = [], log }) => {
         path.join(root, "scripts", "build.sh"),
         ...ir,
         path.join(root, "runtime", "runtime-wasm.c"),
-        ...extra.map((f) => path.join(here, f)),
         "-o",
         wasm,
         "--profile",
@@ -115,8 +111,7 @@ export const bundle = ({ out, nishc, log = console.error }) => {
   fs.mkdirSync(out, { recursive: true })
   const work = path.join(out, ".work")
   buildCase({ name: "orders", out, work, nishc, log })
-  // openapi.ts holds `Map<string, V>`s, whose hash key the wasm-host runtime lacks.
-  buildCase({ name: "openapi", out, work, nishc, extra: ["hashkey-wasm.c"], log })
+  buildCase({ name: "openapi", out, work, nishc, log })
   for (const [from, to] of [
     ["sidecode.mjs", "side"],
     ["openapi-side.mjs", "openapi-side"],
