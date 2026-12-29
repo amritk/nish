@@ -3,8 +3,9 @@
 // `Err` has just woken: its sleep runs its time out and `cancelled()` is false
 // in it. `early`, spawned before the cancel, sleeps on through it, and the call
 // that spawned it is still in its own lane, or its wait would last a minute. A
-// spawned call that never waits is not a task: it runs in the caller's lane, as
-// a plain call does, and reads as cancelled there.
+// spawned function with no `await` in it is not a task: it runs in the caller's
+// lane, as a plain call does, and reads as cancelled there. One that holds an
+// `await` it does not reach is a task, and is not cancelled.
 import { awaitAll, cancelled, sleep, spawn } from "nish:async"
 
 import { fails } from "./lib"
@@ -15,15 +16,24 @@ async function child(name: string, ms: i32): Promise<void> {
   console.log(`${name}: slept ${slept}, cancelled() ${before} then ${cancelled()}`)
 }
 
-async function neverWaits(): Promise<void> {
-  console.log(`never waits: cancelled() ${cancelled()}`)
+async function hasNoAwait(): Promise<void> {
+  console.log(`no await: cancelled() ${cancelled()}`)
+}
+
+async function returnsFirst(early: boolean): Promise<void> {
+  if (early) {
+    console.log(`returns before its await: cancelled() ${cancelled()}`)
+    return
+  }
+  await sleep(1)
 }
 
 async function spawns(): Promise<Result<i32, string>> {
   spawn(child("early", 100))
   const slept = await sleep(60000)
   spawn(child("late", 400))
-  spawn(neverWaits())
+  spawn(hasNoAwait())
+  spawn(returnsFirst(true))
   return slept ? Ok(1) : Err("spawner cancelled")
 }
 

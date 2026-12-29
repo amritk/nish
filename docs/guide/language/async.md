@@ -178,9 +178,9 @@ This ends after a millisecond, not a minute.
   answer. A call that had finished keeps the answer it gave.
 - Only the calls of that `awaitAll`, and the calls they await, are cancelled.
   The function that wrote it carries on, and so does a task one of them
-  started with `spawn`. A spawned call that never waits is not a task: it runs
-  at once, inside the call that spawned it, so `cancelled()` reads `true` there
-  too once that call is cancelled.
+  started with `spawn`. A spawned function with no `await` in it is not a task:
+  it runs at once, inside the call that spawned it, so `cancelled()` reads
+  `true` there too once that call is cancelled.
 - To let the others run to their end, make one call answer something other
   than a `Result`: then nothing is cancelled.
 

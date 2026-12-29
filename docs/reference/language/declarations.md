@@ -3335,8 +3335,9 @@ first statement.
 
 **The cancel stays inside the join.** It reaches the calls of the join
 and what they await: not the caller, not a call joined elsewhere, and not a
-task a call `spawn`ed. A spawned call that never waits is a plain call and not
-a task, so it reads its spawner's cancel (both
+task a call `spawn`ed, even one that returns before the `await` it holds. A
+spawned function with no `await` in it is a plain call and not a task, so it
+reads its spawner's cancel (all three
 `tests/link/async_lane_spawn`). A deadline a cancelled call set with
 `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 

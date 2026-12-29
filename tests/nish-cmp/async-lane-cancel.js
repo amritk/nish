@@ -22,6 +22,12 @@ export const declared = [
     why: "a case new in this change: it joins calls that answer a Result, so its frame holds a lane record per call and its code enters, leaves and cancels lanes, which the reference never does",
   })),
   {
+    program: "docs/cookbook/runtime-prelude.ts",
+    file: "runtime-prelude.ll",
+    changelog: LANE_CANCEL,
+    why: "the prelude declares every runtime function, so it gains `nish_async_lane_enter`, `nish_async_lane_leave` and `nish_async_lane_cancel`",
+  },
+  {
     program: "tests/link/net_fetch_async_sibling/main.ts",
     file: "fetch.ll",
     changelog: "Bounded waits answer a WaitOutcome, and std reads it",

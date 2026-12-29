@@ -5,7 +5,7 @@
  * and a `FetchSyncClient` does the same while keeping one connection alive
  * between fetches. `await fetch(url, init)` is the async one: it parks its task,
  * not the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two, and the
- * first to fail cancels the other if it still waits (`HTTP_E_CANCELLED`).
+ * first to fail cancels the other (`HTTP_E_CANCELLED` at its next wait).
  *
  *     import { fetch } from "nish/net/fetch";
  *
@@ -6418,8 +6418,8 @@ const httpClientFetchAsync = async (
 /**
  * Fetches `url` without blocking the process: the task waits on the executor
  * for the connect, the request and the response, so other tasks run meanwhile
- * and `awaitAll(fetch(a), fetch(b))` overlaps the two. If one fails, the other,
- * if still waiting, answers `HTTP_E_CANCELLED`. The name lookup does not block
+ * and `awaitAll(fetch(a), fetch(b))` overlaps the two. If one fails, the other
+ * answers `HTTP_E_CANCELLED` at its next wait. The name lookup does not block
  * either: it runs on non-blocking sockets within `connectTimeoutMs`. An https
  * URL gets the TLS handshake and checks `fetchSync` gives it. The body is read
  * whole, up to `maxBodyBytes`, before the answer comes. Policy, proxy, redirect

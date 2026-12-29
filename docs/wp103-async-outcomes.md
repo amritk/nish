@@ -497,7 +497,7 @@ The refusal can be lifted later without breaking a program.
   has been left, so there is none to save. (The C probes in `tests/link` call
   both too, outside any lane.)
 
-  A spawned call that never suspends is not a task. `emitSpawn` runs it to its
+  A spawned function that cannot suspend is not a task. `emitSpawn` runs it to its
   end in place, as a plain call, so it keeps the lane and `cancelled()` in it
   answers for the lane. It already answers for its caller this way: in a
   spawned task that has called `cancel(taskId())`, a leaf it spawns printed
@@ -641,7 +641,7 @@ it refuses, so S2 and S4 each moved it with its pins, and S5 will.
 | A lane record | each call of an all-`Result` `awaitAll` or a `raceAll` | 16 bytes of frame |
 | Enter, leave and the answer test | the same joins | not measured |
 | The cancel's scan | a join that cancels | linear in the wait slots |
-| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 166 bytes |
+| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 160 bytes |
 
 `runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
 and S4 to 4,580 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
@@ -690,8 +690,8 @@ This note adds two more, both from the spike and both S2's to build:
 
 It also settles two cases the plan leaves open, both for S4:
 
-- A spawned call that never suspends keeps its caller's lane, because it is a
-  call and not a task.
+- A spawned function that cannot suspend keeps its caller's lane, because it is
+  a call and not a task.
 - `orReturn()` in the arguments of any call after a join's first is refused, in
   a plain join too. S5 holds `raceAll` to the same rule.
 

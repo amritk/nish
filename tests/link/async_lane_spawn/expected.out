@@ -1,4 +1,5 @@
-never waits: cancelled() true
+no await: cancelled() true
+returns before its await: cancelled() false
 join: spawner cancelled, refused
 early: slept true, cancelled() false then false
 late: slept true, cancelled() false then false
