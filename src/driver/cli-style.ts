@@ -41,6 +41,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.line("")
   menu.usage("<file.ts> [more.ts ...] [flags]", "compile to LLVM IR")
   menu.usage("run [flags] <file.ts> [args ...]", "build, cache and run it")
+  menu.usage("run nish/<module> [args ...]", "run a standard library program")
   menu.usage("run --watch <file.ts> [args ...]", "rebuild and rerun it on each edit")
   menu.usage("upgrade [<version>] [--check]", "install a newer release")
   menu.usage("proto <file.proto> -o <out.ts>", "write message classes from .proto")

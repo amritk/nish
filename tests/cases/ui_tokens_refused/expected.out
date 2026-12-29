@@ -1,0 +1,145 @@
+PASS  no text
+PASS  cut short
+PASS  not an object
+PASS  a name twice
+PASS  sixty groups deep
+PASS  seventy groups deep
+PASS  nesting without end
+PASS  an empty file
+PASS  a file under 4 MiB
+PASS  a file past 4 MiB
+PASS  a value outside a token
+PASS  $extends
+PASS  a name with a dot
+PASS  a name with a brace
+PASS  an empty name
+PASS  a token in a token
+PASS  a $root that is a group
+PASS  a $type that is no string
+PASS  a $deprecated of 3
+PASS  no type anywhere
+PASS  an unknown type
+PASS  a long path
+PASS  nothing at the path
+PASS  a group at the path
+PASS  itself
+PASS  a cycle of two
+PASS  a cycle past the start
+PASS  a cycle of pointers
+PASS  a cycle through a part
+PASS  a pointer to its own value
+PASS  a pointer to another file
+PASS  a pointer that is a number
+PASS  a pointer with a dot in a part
+PASS  a pointer to an item by three digits
+PASS  a pointer to an item by "00"
+PASS  a pointer to an item by "-1"
+PASS  a pointer to no part
+PASS  an index out of range
+PASS  sixty references
+PASS  seventy references
+PASS  a long name shared
+PASS  a long name shared by thousands
+PASS  sixty references shared by thousands
+PASS  a long pointer shared
+PASS  a long pointer shared by thousands
+PASS  a colour name
+PASS  five digits
+PASS  four digits, whose alpha is first or last
+PASS  eight digits, whose alpha is first or last
+PASS  a colour as a function
+PASS  a digit that is not one
+PASS  two components
+PASS  a component over 1
+PASS  a component below 0
+PASS  a component of text
+PASS  an alpha over 1
+PASS  an alpha below 0
+PASS  components by name
+PASS  an unknown space
+PASS  another space with no hex
+PASS  another space with a hex of three
+PASS  an unknown unit
+PASS  a length with no unit
+PASS  a length of two numbers
+PASS  a length of two numbers with no unit
+PASS  a length of text
+PASS  a length of a unit alone
+PASS  a length past every f64
+PASS  a length past the cap in rem
+PASS  a duration in px
+PASS  a number of text
+PASS  a weight of 1001
+PASS  a weight of no name
+PASS  no family
+PASS  sixteen families
+PASS  too many families
+PASS  a family of 3
+PASS  a shadow of text
+PASS  no layers
+PASS  sixteen layers
+PASS  too many layers
+PASS  a shadow with no offset
+PASS  a blur below 0
+PASS  an inset of 1
+PASS  a text style of text
+PASS  a text style with no weight
+PASS  a value of too many members
+PASS  a line height of "24"
+PASS  a text style with a line height of "24"
+PASS  a line height of "1.5"
+PASS  a text style with a line height of "1.5"
+PASS  a line height of "24px"
+PASS  a text style with a line height of "24px"
+PASS  a line height of "1.5rem"
+PASS  a text style with a line height of "1.5rem"
+PASS  a line height of "normal"
+PASS  a text style with a line height of "normal"
+PASS  a line height of "AUTO"
+PASS  a text style with a line height of "AUTO"
+PASS  a line height of { "value": 24, "unit": "px" }
+PASS  a text style with a line height of { "value": 24, "unit": "px" }
+PASS  a line height of 24
+PASS  a line height of a number token
+PASS  a line height in the theme
+PASS  a text style with a line height that is a dimension
+PASS  a text style with a line height that is a spacing
+PASS  a text style with a line height that is a sizing
+PASS  a text style with a line height of 1.5
+PASS  a text style with a line height of nothing
+PASS  a text style with a line height that goes round
+PASS  two families in one text
+PASS  two families in the text of a text style
+PASS  a comma in a name of a list
+PASS  two corners
+PASS  two corners with no unit
+PASS  a space of AUTO
+PASS  a size in em
+PASS  a size of a share
+PASS  a sum
+PASS  an opacity of text
+PASS  an opacity past the cap
+PASS  a share of no digits
+PASS  a letter spacing at the cap
+PASS  a letter spacing past the cap
+PASS  a letter spacing past the cap below 0
+PASS  a line height that is a number of a dimension
+PASS  a line height through a token of no type
+PASS  a line height that is a dimension of a number
+PASS  a length for a colour
+PASS  a colour seen through
+PASS  a colour seen through, of its own
+PASS  a space below 0
+PASS  a space past the cap
+PASS  a number for a radius
+PASS  a length for a shadow
+PASS  a number for a weight
+PASS  a line height below 0
+PASS  a duration below 0
+PASS  a length for a family
+PASS  a number for a duration
+PASS  an escape in a path
+PASS  an escape in a type
+PASS  a cut before a character
+PASS  a long name
+ui tokens refused: 144 passed, 0 failed, 0 skipped

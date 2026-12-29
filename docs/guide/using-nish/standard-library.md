@@ -3847,6 +3847,15 @@ for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
 both, so most programs import only the controls. See
 [Controls](ui.md#controls).
 
+## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
+
+The `Theme` that controls are drawn with, the reader of W3C design token files that
+makes one, and the program that writes a theme module from such a file:
+[Themes and design tokens](ui-theming.md). The declarations are under
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md) and
+[`nish/ui/import-tokens`](../../reference/ui/import-tokens.md).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
