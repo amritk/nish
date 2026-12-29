@@ -303,9 +303,28 @@ export const withoutExact = (argv) => {
 }
 
 /**
+ * The list `given` as the names in it, or null when it is `@<file>` and the file
+ * cannot be read. A file holds a name on each line, and an empty one no name.
+ */
+const listedIn = (given) => {
+  if (!given.startsWith("@")) {
+    return given === "" ? [] : given.split(",")
+  }
+  try {
+    return fs
+      .readFileSync(given.slice(1), "utf8")
+      .split("\n")
+      .filter((line) => line !== "")
+  } catch {
+    return null
+  }
+}
+
+/**
  * The names after `flag` in `argv`, as a set that is empty without the flag, or
  * the `error` the run stops with. A name is taken whole and has to be one of
- * `known`; `*` as the whole list is every one of them.
+ * `known`; `*` as the whole list is every one of them, and `@<file>` is the
+ * names in that file, because the 2,400 link programs do not fit in an argument.
  */
 const namesAfter = (argv, flag, known) => {
   if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
@@ -319,7 +338,10 @@ const namesAfter = (argv, flag, known) => {
     return { error: `${flag} is given twice; name everything in one list` }
   }
   const given = at < 0 ? "" : argv[at + 1]
-  const listed = given === "" ? [] : given.split(",")
+  const listed = listedIn(given)
+  if (listed === null) {
+    return { error: `${flag}: cannot read the list ${given.slice(1) || '""'}` }
+  }
   const names = given === "*" ? known : listed
   const unknown = names.filter((name) => !known.includes(name))
   return unknown.length > 0
@@ -334,7 +356,7 @@ const namesAfter = (argv, flag, known) => {
  * `known`, so a misspelt name never passes as a run that checked nothing. One
  * list may be empty (`--sections ""`) as long as another is not, and `*` as a
  * whole list is every name there is: all 4,400 cases would not fit in the one
- * environment variable CI passes a list in.
+ * environment variable CI passes a list in. `@<file>` reads a list from a file.
  *
  * @param {string[]} argv the suite's arguments
  * @param {{ sections: string[], links: string[], cases: string[] }} known every name there is

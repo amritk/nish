@@ -1,0 +1,29 @@
+PASS  an empty file is the light theme, which marks nothing
+PASS  nor does a colour no control reads
+PASS  nor a shadow
+PASS  the accent paints what is filled with it
+PASS  and lays nothing out
+PASS  and it is the colour of the file
+PASS  the ink paints the text
+PASS  and lays nothing out
+PASS  a radius paints
+PASS  and lays nothing out
+PASS  a font size lays out the text of controls and what holds it
+PASS  and it is the size of the file
+PASS  but not one that no control reads
+PASS  a space lays out the button that is padded by it
+PASS  on either side
+PASS  the dark theme lays nothing out
+PASS  and nothing is marked by the same theme made again
+PASS  a computed is the first to read the theme
+PASS  and follows the next one
+PASS  the ring is drawn
+PASS  and is square around a square node
+PASS  and stays where it is
+PASS  it has the colour of the theme
+PASS  and of the next one
+PASS  a new corner alone moves the ring
+PASS  which is rounder than the node
+PASS  a control follows the theme after the scope of the first control
+PASS  and after the scope that made the ui
+ui tokens swap: 28 passed, 0 failed, 0 skipped

@@ -19,6 +19,7 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | a property that follows a signal | [its bind setter](#a-tree-that-follows-its-state): `bindGap(gap.ref)` |
 | what a click does | [`onClick`](#a-tree-that-follows-its-state) |
 | a button, a checkbox, a slider | [`makeControls`](#controls) |
+| dark mode, or your brand's colours and sizes | [`ui.theme`](ui-theming.md) from [Themes and design tokens](ui-theming.md) |
 | a node that answers the mouse or the keys | [`onPointerDown`, `onKey` and the others](#what-a-node-is-told) |
 | to choose which node gets the keys | [`tabIndex`](#the-keyboard), and `input.focus` |
 | to know when to draw, and what | [`ui.dirty`](#what-a-change-touches) |
@@ -35,6 +36,8 @@ Every declaration is in the library reference, under
 [`nish/ui/controls`](../../reference/ui/controls.md),
 [`nish/ui/events`](../../reference/ui/events.md),
 [`nish/ui/focus`](../../reference/ui/focus.md),
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md),
 [`nish/ui/dirty`](../../reference/ui/dirty.md),
 [`nish/ui/layout`](../../reference/ui/layout.md),
 [`nish/ui/paint`](../../reference/ui/paint.md),
@@ -501,7 +504,7 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 
 | Make | What it is |
 | --- | --- |
-| `make.text(words)` | a text in black, or the `color` you set |
+| `make.text(words)` | a text in the theme's text colour, or the `color` you set |
 | `make.button(label)` | a button. Say what it does with `onClick` |
 | `make.checkbox(on)` | a box that is checked while `on` is `true`. A click turns `on` over |
 | `make.toggle(on)` | the same, as a switch |
@@ -512,7 +515,11 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
   its signal over, so do that in your handler.
 - **Colour a control's background with `bindBackground`.** A button, a checkbox and
   a toggle bind their own, so one you set with `background` lasts only until the
-  signal behind it changes. The same goes for a checkbox's `color`.
+  signal behind it changes. The same goes for the `color` of a checkbox, for the colour
+  and size of a text, and for a button's colour, text size, padding and corners.
+- **The theme gives a control its look**: the colour and size of its text, its background,
+  its padding and its corners. [Set another theme](ui-theming.md#change-the-theme) and
+  every control follows.
 - **`fit(Fit.Contain)` keeps an image's shape** when its box has another one.
   `Fit.Cover` keeps it too and cuts off what does not fit. The default,
   `Fit.Fill`, stretches it.
@@ -530,9 +537,10 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 A handler reads what happened from `ui.event`: `x` and `y` from
 the picture's corner in the same pixels as `node.x()`, `button`, `key`, `code`,
 `modifiers`, and `wheelX` and `wheelY`. It is one record that the next event writes
-again, so copy what you want to keep. The picture's corner is the window's. In a window
-larger than `ui.viewport`, `x` and `y` are where the pointer is on the stretched picture,
-while `app.onEvent` is given pixels of the window.
+again, so copy what you want to keep. The picture's corner is the window's. When you
+draw the frames yourself, with `app.painter`, these are the pixels of the window. When
+you do not, a window larger than `ui.viewport` stretches the picture, and `x` and `y` are
+where the pointer is on it, while `app.onEvent` is given pixels of the window.
 
 - **The node on top is asked first**, then the node it is in, and so on up to one
   with a handler for that event. `pointerEvents(false)` lets the pointer through a node
