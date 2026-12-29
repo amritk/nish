@@ -3286,7 +3286,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
 - **A wasm module's function is not named `memory`.** The module exports its
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
-  (`--profile wasm-host` with an export list of the module's exported
+  (or `--export-dynamic`, for a module that seeds a hash key;
+  `--profile wasm-host` with an export list of the module's exported
   functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
@@ -9964,7 +9965,7 @@ exception:
   `[{ kind, at }]` with one entry per panic site, indexed by `site`. Passed to
   `load` (parsed), it ends each message with ` at path:line:col`; without it
   the message is the native text alone. Under `--profile wasm` the module
-  imports nothing and each panic is a bare trap, with no message and no
+  has no panic import and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
 - **A panic ends the module.** `memory` survives for a page that reads it:
@@ -16415,9 +16416,20 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   of one program hash under two keys. Iteration is still insertion order, so
   nothing a program prints depends on the key. When the entropy source fails
   the program panics before `main`: `` Map: the system's entropy source
-  failed ``. On wasm32 the key comes from WASI's `random_get`, and a reactor
-  module is keyed only once its host calls `_initialize`
-  (docs/security/json.md, JSON-13).
+  failed ``. Under `--target wasm32-wasi` the key comes from WASI's
+  `random_get`, and a reactor module is keyed only once its host calls
+  `_initialize` (docs/security/json.md, JSON-13). Under `--target wasm32` the
+  module asks its host for it: it imports `nish.entropy`, a function of no
+  arguments that answers 32 random bits, and calls it four times for each of
+  the two keys its programs use, once, before the first export it runs. The
+  loader `--emit-dts` writes answers it from `crypto.getRandomValues`. There is
+  no fixed key to fall back to: a host that leaves the import out cannot
+  instantiate the module, and an exception the import throws ends the call that
+  asked, or the load of a module that links C. A module with no keyed `Map` or
+  `Set` does not have the import (`tests/host-import/hash-seed`;
+  docs/security/wasm-host.md, "A map's hash key comes from the host"). A
+  compile without `--target wasm32` reads `getentropy` whatever its `.ll` is
+  linked as, so `scripts/build.sh` cannot link that `.ll` for a page.
 - **An integer, `boolean` or enum key is hashed under a per-process random
   key too**, drawn the same way: a key of 32 bits or fewer by
   multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` key by a
@@ -16425,7 +16437,7 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   unkeyed `fmix32` run within 8 times of as many ordinary keys, where 0.28
   ran them about 215 times slower (`tests/cases/map_key_int_collide`). The
   `i64` hash is keyed but not provably universal, and before `_initialize` a
-  wasm32 reactor hashes every key of 32 bits or fewer to one bucket
+  WASI reactor hashes every key of 32 bits or fewer to one bucket
   (docs/security/json.md, JSON-15). **A float key and a class instance key
   are not keyed**: a float hashes its canonical bits with `fmix64` and an
   instance its address, so a program keying a table by floats a peer chose
@@ -20675,13 +20687,18 @@ key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
 each 128 bits and filled from `getentropy` by a constructor the compiled module
 registers to run before `main`: the string key, `nish_hash_key`, which the
 runtime defines, and the integer key, `nish_int_hash_key`, which the module
-defines itself; a module fills only the one its key types need.
+defines itself; a module fills only the one its key types need. A
+`--target wasm32` module defines each one it needs and fills it from its host's
+`nish.entropy` import.
 
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
-newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
-to the page's panic import, and a freestanding `wasm32` build traps), before
-`main` and before any of the program's code runs.
+newline to stderr and exits with status 1, before `main` and before any of the
+program's code runs. A `--target wasm32` module has no such panic: a host
+without `nish.entropy` cannot instantiate it, and an exception the import throws
+comes out of the export call that wanted the key, before that export's own code
+runs, or out of `load` where the module links C
+(`tests/host-import/hash-seed`).
 
 The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to

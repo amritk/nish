@@ -7,24 +7,24 @@ stages:
   - id: s1-wasm-hash-seed
     title: JSON views S1 — A wasm32 program that hashes links and seeds its key from the host
     goal: A wasm32 program whose Map or Set seeds a hash key links with no shim under --profile wasm and wasm-host, and gets its key from crypto.getRandomValues through one import that only such a program declares.
-    verification: node tests/run.js wasm-host && node tests/run.js host-import && node tests/run.js page && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && node examples/break-web/build.mjs --check && node examples/gfx/demos/build.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js wasm-hash-seed && node tests/run.js wasm-host && node tests/run.js host-import && node tests/run.js page && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && node examples/break-web/build.mjs --check && node examples/gfx/demos/build.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 3693
     todos:
       - id: s1-emit-seed
         content: Make the seeding emitter in src/features/collections/emit.ts, on a wasm32 target without WASI, define the key globals and declare the nish entropy import in the module's own IR instead of calling getentropy — see JSON views S1
-        status: pending
+        status: completed
       - id: s1-loader-import
-        content: Supply the entropy import in every loader generateWasmLoader in src/interop/wasm.ts writes (the plain path that passes no imports included) and in runtime/page-gfx.mjs, only when the module imports it — see JSON views S1
-        status: pending
+        content: Supply the entropy import in every loader generateWasmLoader in src/interop/wasm.ts writes (the plain path that passes no imports included), only for a program that hashes a keyed Map or Set — see JSON views S1
+        status: completed
       - id: s1-tests
         content: Add tests/run.js checks that a string-keyed and an integer-keyed Map program build for wasm and wasm-host and run through the generated loader with keys that differ between two runs, and that a program with no hashing collection declares no entropy import — see JSON views S1
-        status: pending
+        status: completed
       - id: s1-pins
         content: Regenerate examples/break-web and demos/manifest.json, add DECLARED entries for any wasm32 program nish-cmp moves, and add the import to docs/security/wasm-host.md citing the check that fails with a constant key — see JSON views S1
-        status: pending
+        status: completed
       - id: s1-bench-shim
         content: Delete bench/json-views/hashkey-wasm.c and the bench.random32 import from bundle.mjs and harness.mjs in bench/json-views and from build.mjs, run.mjs and check.mjs in bench/json-views/table — see JSON views S1
-        status: pending
+        status: completed
   - id: s2-flat-format
     title: JSON views S2 — The table format, written down and checked against the field kinds
     goal: docs/json-views.md fixes how the table holds every typed-JSON field kind and option, the header, the slot states an edit uses and the limits, and a check fails when a field kind has no row, so S3, S4 and S5 build one format from one page.
@@ -235,13 +235,18 @@ With the import in the IR, only a program that seeds a key has it, and the impor
 **Every host supplies the import when the module asks for it.**
 
 - Every loader that `generateWasmLoader` writes supplies `nish.entropy` as `() => crypto.getRandomValues(new Uint32Array(1))[0]`. Today a program with no guarded imports gets `imports = {}`, so that plain path changes too.
-- [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) instantiates game modules itself, so it supplies the import too.
-- Each supplies it only when `WebAssembly.Module.imports(module)` lists it.
+- [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) loads a game through its generated loader, so it does not change.
+- A `--threads` worker answers no page import. The page fills the shared key first, and a worker that arrives before it throws.
+- A loader mentions the import only for a program that hashes a keyed `Map` or `Set`.
 - A host that withholds it fails at instantiation with a `LinkError`, never with a fixed key.
+
+**The link has to run the constructor.** `--export-all` exports `__wasm_call_ctors`, and `wasm-ld` then leaves the constructors to the host, so under `--profile wasm` the key would stay all zeros. `scripts/build.sh` links IR that has a constructor with `--export-dynamic` and the arena's entry points by name instead. A page that links C exports `_initialize`, which the loader calls.
+
+**The compile names the target.** A host compile's IR calls `getentropy` whatever it is linked as, so a page's program is compiled with `--target wasm32`.
 
 **WASI and native targets do not change.** `wasm32-wasi` still reaches `getentropy` through `random_get`.
 
-**Tests** go in `tests/run.js`, beside the host-import checks:
+**Tests** are the `wasm-hash-seed` checks in `tests/suite/wasm.js` over `tests/host-import/hash-seed`:
 
 - A `Map<string, i32>` program and a `Map<i64, i32>` program each build under `--profile wasm` and `--profile wasm-host`. Each runs twice in Node through the generated loader and prints its key hash, and the two runs differ.
 - A mutant replaces the import with a constant. The two runs then agree, so the check fails.
@@ -250,14 +255,14 @@ With the import in the IR, only a program that seeds a key has it, and the impor
 **Pins this moves:**
 
 - [`examples/break-web/help.ts`](../../examples/break-web/help.ts) and `docs/site/break/`: regenerate with `node examples/break-web/build.mjs`.
-- [`demos/manifest.json`](../../demos/manifest.json): regenerate with `node examples/gfx/demos/build.mjs`, because `runtime/page-gfx.mjs` changes.
+- [`demos/manifest.json`](../../demos/manifest.json): regenerate with `node examples/gfx/demos/build.mjs`, because `scripts/build.sh` changes.
 - `DECLARED` entries in a file of its own under [`tests/nish-cmp/`](../../tests/nish-cmp/README.md): one for each wasm32 corpus program whose IR moves, and a `file: "exit"` entry for each that flips from refused to compiling.
 
 No runtime C file changes, so no `.text` budget moves.
 
 **Security record.** [`docs/security/wasm-host.md`](../../docs/security/wasm-host.md) records the import. It is what keeps a page's maps from being flooded with chosen colliding keys, so its row cites the constant-key check.
 
-**Collision with fallible-builtins.** [`fallible-builtins.plan.md`](fallible-builtins.plan.md)'s `ms-*` stages handle a hash-seed failure on native targets. On wasm32 the seed cannot fail at run time: either the import is there, or the module does not instantiate.
+**Collision with fallible-builtins.** [`fallible-builtins.plan.md`](fallible-builtins.plan.md)'s `ms-*` stages handle a hash-seed failure on native targets. On wasm32 the seed cannot fail inside the module: without the import it does not instantiate, and an exception the page's source throws ends the call that asked.
 
 ## JSON views S2 — The table format, written down and checked against the field kinds
 
@@ -369,7 +374,9 @@ export const decodeApi = (json: u8[]): JsonTable<Api> => {
 
 **Security record.** [`docs/security/json.md`](../../docs/security/json.md) gets rows for what a crafted document can now reach: colliding map keys (the keyed hash), the table's growth (its limit), and the repeated run for duplicate keys. Each cites the check that fails without its guard.
 
-### Decision needed
+### Decided — a JsonTable return type
+
+Option A (owner, 2026-12-29, on #3695).
 
 **How does a program say "send this to the page as views"?** The compiler generates views only for the classes the page reads, so something in the program has to name them.
 
@@ -450,7 +457,9 @@ api.components.schemas.set("Zone", { ... })      // a plain object as a new entr
 
 **Tests.** The prototype's `check.mjs --edits` moves into the interop section, over the generated views and every S2 kind: random edits on a view and on a plain object, compared field by field, as JSON text, and after decoding that text again. Two views of one record are held across each edit. Mutants, each of which must fail the check: a string's index written to the wrong side entry, a list's first change not seen by a second view, an empty list's first `push` lost, a deleted map key still found, a number stored without its range check, and no depth cap on a record assigned into itself.
 
-### Decision needed
+### Decided — nested objects the same, items new
+
+Option A (owner, 2026-12-29, on #3708).
 
 **Is `api.info` the same object each time it is read?** A view is made when it is read, so `api.info === api.info` is false in the prototype. That matters to React's `memo` and hook dependencies and to a `Map` keyed by objects.
 
@@ -484,7 +493,9 @@ It also says that a component that shows edited fields must read them when the v
 
 **Tests.** `tests/run.js` interop checks walk every generated prototype for the flag, and make each kind of edit in S5's table and expect one notification for each, and one for many inside `update`. A mutant that drops the flag and one that skips the signal in a map's `delete` must each fail.
 
-### Decision needed
+### Decided — the whole document
+
+Option A (owner, 2026-12-29, on #3697).
 
 **Should getters also report each read, for frameworks that track per field?**
 
@@ -499,6 +510,8 @@ It also says that a component that shows edited fields must read them when the v
 - `JSON.parse` plus the hand-written coercion and check, and wasm re-encoding plus `JSON.parse`, stay as the alternatives.
 - The flat-buffer prototype goes: its figures stay in this plan's Approach.
 - The orders case (small records of numbers) stays, because re-encoding may win there and the guide has to say so.
+
+**The bench does not build today.** 0.77.0 refuses `orders.ts` and `openapi.ts` (a `coerce` class decoded through `JsonDecoder`) and `table/openapi-table.ts` (`stringSpan` and `coerceMark`, which S3 adds), so this stage moves them to the shipped API first.
 
 One runner replaces `cli.mjs`, `browser.mjs` and `table/run.mjs`: `node build/json-views/run.mjs`, with `--browser` for Chromium. Its rows are reading every field, reading a few, the two edits and `JSON.stringify`.
 

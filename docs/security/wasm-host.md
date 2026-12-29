@@ -57,6 +57,11 @@ refuses to link root storage with it, so it has no kept graph and no trace,
 and what applies to it is that a window's view covers the arena (see "A window
 is lent with the exported memory around it" below).
 
+#3693 adds a second import from `nish`: `nish.entropy`, which a module that
+hashes a string, integer, `boolean` or enum key of a `Map` or `Set` asks for
+its hash keys. It adds no finding; what holds is "A map's hash key comes from
+the host, or the module does not run" below.
+
 There are twelve findings. Eight are fixed by the stage that found them,
 WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 
@@ -99,6 +104,9 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 | `runtime/runtime-wasm.c` | the `nish.panic` import (`nish_host_panic`, `NISH_DIE`) under `NISH_WASM_HOST` |
 | `src/interop/wasm.ts` | the generated loader: `panicText`, `panicOf`, `guardLoader` (`guarded`, `refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`hostFn`, `win`, `text`), `pushHostEntry`, and `layoutLoader` (`layout`, `views()`) |
 | `src/interop/wasm.ts` | `wasmTypedIn`, `wasmPayloadWriter` and `refused`: where the generated wrapper checks each argument |
+| `src/features/collections/emit.ts` | `seedFromHost`: the constructor that fills a hash key from the `nish.entropy` import |
+| `src/interop/wasm.ts` | `seedsHashKeys`, `entropyLoader` and `guardedNamespace`: which loaders answer `nish.entropy`, and with what |
+| `scripts/build.sh` | `wasm_exports`: the `--profile wasm` link of IR with a constructor, which leaves `wasm-ld` to run it before each export |
 | `src/codegen/strings.ts` | `emitHostWindow`: a window's bound in the module |
 | `src/analysis/attributes.ts` | `hostWindowProven`: when a window's bound is proven and the check is left out |
 | `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result) |
@@ -139,7 +147,9 @@ A win is any of:
 - a module run while it is already running, or after it panicked;
 - the loader reading a panic message outside the module's memory;
 - a host object reached through a handle no `add` answered;
-- time the page spends without a bound the input sets linearly.
+- time the page spends without a bound the input sets linearly;
+- a table whose keys are hashed under a secret the attacker knows, which every
+  copy of a module would share if the key were fixed.
 
 The page's code, the program and the compiler are trusted. A host function
 is handed a view of the whole exported memory (`win()`), so a page that
@@ -237,7 +247,41 @@ before the reporter runs. Pinned by "panic: panic(message) carries the program's
 
 **The panic import exists only under `--profile wasm-host`.** Under
 `--profile wasm`, `NISH_DIE` is `__builtin_trap()` and the module imports
-nothing from `nish`. Pinned by "panic: the wasm-host link imports nish.panic beside the host functions"; the `--profile wasm` side is verified by the wasm-size section's byte counts.
+no `nish.panic`. Pinned by "panic: the wasm-host link imports nish.panic beside the host functions"; the `--profile wasm` side is verified by the wasm-size section's byte counts.
+
+**A map's hash key comes from the host, or the module does not run.** A
+freestanding module has no `getentropy`, so its two hash keys (JSON-13 and
+JSON-15 in [json.md](json.md)) are filled by a constructor that calls
+`nish.entropy` four times for each, once per instance. The import takes no
+pointer and answers 32 bits, so it opens no way into the module's memory. No
+path of the generated loader falls back to a fixed key, under either profile and
+with one memory or two:
+
+- the generated loader answers from `crypto.getRandomValues`, and a source that
+  throws ends the call, or the load of a module that links C, before any word
+  is stored;
+- a host that leaves the import out gets a `LinkError` from
+  `WebAssembly.Instance`, or a `TypeError` where it has no `nish` at all;
+- every link runs the constructor before the program's code: `wasm-ld` calls it
+  from each export, or, with C linked, the loader calls `_initialize`. Under
+  `--profile wasm`, `--export-all` would export `__wasm_call_ctors` and leave
+  the key all zeros, so IR with a constructor links `--export-dynamic` there;
+- under `--threads` a worker's loader answers no import, so a worker that
+  arrives before the page has filled the key throws, and one that arrives later
+  reads the page's.
+
+Pinned by the "wasm-hash-seed:" checks, which run each link in Node in two
+processes: "both keys are filled, and differ between two processes", "runs
+under no fixed key when the source throws or the host withholds it", "a loader
+that answers a constant gives two processes one key, which the check above
+refuses" and "--threads: a worker makes no key of its own, and reads the page's
+once it is filled".
+
+What the key cannot reach is the host: one that answers `nish.entropy` with
+predictable words leaves the hash keyed with them, and one that loads a page
+with C linked without the generated loader, and skips `_initialize`, runs under
+the zero key. The page's code is trusted (threat model). In a one-memory build the page
+can also read the key in `memory`.
 
 **Handles are checked in constant time.** (WH-4, WH-6.)
 
@@ -426,6 +470,10 @@ the code, untested, and open until a check reaches it.
 - **A panic.** A native panic prints and ends the process. Under
   `--profile wasm-host` the loader throws `NishPanic` and refuses every later
   call; the module's memory survives, as it is, for a page that reads it.
+- **A hash key's source failing.** A native program panics before `main` with
+  `Map: the system's entropy source failed`. A module has no such panic: the
+  exception the host's source threw comes out of the call that wanted the key, or
+  out of the load of a module that links C.
 - **Re-entry.** A native program has no caller that can call back in. A
   module refuses one with `NishReentry` (WH-3).
 - **A window is lent with the exported memory around it.** A native `declare

@@ -233,7 +233,10 @@ flooding (JSON-13 in `docs/security/json.md`): `@nish_hash_key` is filled from
 `getentropy` before `main`, so whoever chooses the keys cannot choose their
 buckets (`map_hash_collide`), and `map_hash_kat` pins the hash to reference
 SipHash-1-3. Insertion order decides iteration order, so the key never reaches
-a program's output.
+a program's output. A freestanding wasm32 module has no `getentropy`, so it
+fills both keys from its host through the import `nish.entropy`
+(`seedFromHost` in `src/features/collections/emit.ts`;
+`docs/security/wasm-host.md`, "A map's hash key comes from the host").
 
 **Integer keys are keyed too.** A program that counts by user id, port or
 packet field takes integer keys from whoever sends them, and an unkeyed integer
@@ -301,7 +304,7 @@ source whose bytes have structure no longer hands the multiply a structured
 keys `i * 2654435761`, a run 263 times its baseline; spread, the same keys fill
 57914.
 
-Two limits carry over from the string key. A wasm32 reactor whose host calls an
+Two limits carry over from the string key. A WASI reactor whose host calls an
 export before `_initialize` runs the constructors probes under an all-zero key,
 which is JSON-13's open caveat in `docs/security/json.md`, now reaching integer
 keys too. And the 64-bit hash's 128-bit multiply is one instruction pair on

@@ -35,7 +35,9 @@
 #          lld, LTO code generation runs on every core.
 #   size   -Oz + LTO + section GC + strip + no unwind tables. Rust
 #          `opt-level="z"`, `panic="abort"`, `strip=true` equivalent.
-#   wasm   wasm32 freestanding module exporting every non-internal function;
+#   wasm   wasm32 freestanding module exporting every non-internal function
+#          (when the IR has a constructor, the hash key of a Map or Set, the
+#          runtime's are the five that wasm-host exports);
 #          load it from Node. Add runtime/runtime-wasm.c to the inputs when a
 #          function uses arrays (the arena and the array cold paths, no libc);
 #          strings and I/O still need a WASI runtime and are not available.
@@ -2073,6 +2075,26 @@ case "$profile${lib:+ library}" in
     # -mbulk-memory lowers llvm.memset/memcpy (`new Array<T>(n)`, `push` growth) to the
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown "${wasm_level[@]}" -nostdlib -mbulk-memory -ffp-contract=off)
+    # The runtime's entry points a loader calls.
+    arena_exports=(nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena)
+    # The wasm profile exports everything. --export-all exports the linker's own
+    # __wasm_call_ctors too, and wasm-ld then takes the host to be the one that
+    # runs the constructors: a Map's random hash key would stay all zeros
+    # behind a host that does not. IR with a constructor links
+    # --export-dynamic, which exports what the inputs define with default
+    # visibility and leaves wasm-ld to run the constructors before each export,
+    # as it does under wasm-host. The runtime's functions are hidden, so the
+    # ones a loader calls are named.
+    wasm_exports=(-Wl,--export-all)
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll) if grep -q '^@llvm\.global_ctors = ' "$i"; then
+            wasm_exports=(-Wl,--export-dynamic)
+            for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
+            break
+          fi ;;
+      esac
+    done
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
     if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
     if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
@@ -2225,7 +2247,7 @@ case "$profile${lib:+ library}" in
         esac
       done
       if [ "$runtime_linked" = 1 ] && [ "$page_only_runtime" = 0 ]; then
-        for name in nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena; do
+        for name in "${arena_exports[@]}"; do
           exports+=("-Wl,--export=$name")
         done
       fi
@@ -2415,12 +2437,12 @@ case "$profile${lib:+ library}" in
     elif [ "$debug" = 1 ]; then
       wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
       "$CC" --target=wasm32-unknown-unknown -nostdlib \
-        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
         "${objects[@]}" "${multi3_lib[@]}" -o "$out"
     else
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
-        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
         "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
     fi ;;
   wasi)
