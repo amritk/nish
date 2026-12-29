@@ -145,7 +145,7 @@ export const threadMakerMessage = (runner: string, fn: FunctionSig, facts: Facts
     : ""
 
 /**
- * What a task started by `runner` (`spawn` or `awaitAll`) is told when it makes
+ * What a task started by `runner` (`spawn`, `awaitAll` or `raceAll`) is told when it makes
  * a builder, or "" when it makes none. The stack is freed down to the depth a
  * scope opened at, so a task that is suspended while another opens and closes
  * a scope on the same thread would have its builder freed under it.
@@ -312,6 +312,12 @@ export const builderFindings = (
   }
   for (const call of program.awaitedLanes) {
     const maker = taskMakerMessage("awaitAll", call.sig, facts)
+    if (maker.length > 0) {
+      findings.push(new ScopeFinding(call.node, maker))
+    }
+  }
+  for (const call of program.racedLanes) {
+    const maker = taskMakerMessage("raceAll", call.sig, facts)
     if (maker.length > 0) {
       findings.push(new ScopeFinding(call.node, maker))
     }

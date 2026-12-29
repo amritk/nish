@@ -388,7 +388,7 @@ These come up often enough to know before you meet them:
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2946`: it walks from the last element | a `for` loop that counts down |
 | `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |
 | `String(n)`, `n.toString()` | `NL2247`: unknown function, `NL2249`: unknown method | `` `${n}` `` |
-| `promise.then(f)`, `Promise.all`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` ([Async functions](../language/async.md)) |
+| `promise.then(f)`, `Promise.all`, `Promise.race`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` or `raceAll` ([Async functions](../language/async.md)) |
 
 `nish --fix` rewrites `if (xs.length)`, `==` and `String(n)` / `n.toString()`
 for you, as

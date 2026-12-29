@@ -6084,10 +6084,11 @@ declare module "nish:string" {
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
-// (`src/features/async/check.ts`), and that `awaitAll` takes two to eight of them.
+// (`src/features/async/check.ts`), and that `awaitAll` and `raceAll` take two to
+// eight of them.
 /**
- * Tasks for `async` functions: start one and go on, or await two to eight at
- * once.
+ * Tasks for `async` functions: start one and go on, await two to eight at
+ * once, or race them.
  *
  *     import { awaitAll, spawn } from "nish:async";
  *
@@ -6104,10 +6105,10 @@ declare module "nish:string" {
  *       spawn(log(c + d));
  *     }
  *
- * All five are reached only through the import. Each argument to `awaitAll`
- * or `spawn` is a direct call to an `async` function, written where it is
- * made, which the checker holds it to (`src/features/async/check.ts`); `tsc` sees ordinary promises. A spawned
- * call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
+ * All of them are reached only through the import. Each argument to `awaitAll`,
+ * `raceAll` or `spawn` is a direct call to an `async` function, written where it
+ * is made, which the checker holds it to (`src/features/async/check.ts`); `tsc`
+ * sees ordinary promises. A spawned call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
  * task outlives the function that spawned it.
  *
  * `sleep(ms)`, `readable(fd)` and `writable(fd)` are the waits a task makes
@@ -6128,7 +6129,8 @@ declare module "nish:string" {
  * is `Promise.all` over its calls, and `spawn` starts its task without
  * awaiting it and keeps it, for the launcher to wait on before it exits. The
  * output resumes in Node's order, not the native one. An `awaitAll` whose
- * every call answers a `Result` cancels calls, which Node cannot, and is NL4018.
+ * every call answers a `Result`, and every `raceAll`, cancels calls, which Node
+ * cannot, and is NL4018.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#async-functions-async-and-await
  */
@@ -6297,6 +6299,174 @@ declare module "nish:async" {
     g: Promise<G>,
     h: Promise<H>,
   ): Promise<[A, B, C, D, E, F, G, H]>;
+  /**
+   * Race two calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B>(a: Promise<A>, b: Promise<B>): Promise<[i32, A, B]>;
+  /**
+   * Race three calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C>(a: Promise<A>, b: Promise<B>, c: Promise<C>): Promise<[i32, A, B, C]>;
+  /**
+   * Race four calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+  ): Promise<[i32, A, B, C, D]>;
+  /**
+   * Race five calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+  ): Promise<[i32, A, B, C, D, E]>;
+  /**
+   * Race six calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+  ): Promise<[i32, A, B, C, D, E, F]>;
+  /**
+   * Race seven calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+  ): Promise<[i32, A, B, C, D, E, F, G]>;
+  /**
+   * Race eight calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g, h] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @param h The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G, H>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+    h: Promise<H>,
+  ): Promise<[i32, A, B, C, D, E, F, G, H]>;
   /**
    * Suspend the task for `ms` milliseconds while the executor runs the
    * others. Written only as `await sleep(ms)` inside an `async` function
