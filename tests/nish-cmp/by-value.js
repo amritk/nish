@@ -12,8 +12,17 @@ const byValue = [
   "tests/cases/ffi_by_value_windows.ts",
 ]
 
+// The default run compiles with `--emit-dts` beside native sidecars. Without them neither program moves.
+const narrowTargets = ["aarch64", "windows"].map((os) => ({
+  program: `tests/cases/ffi_narrow_${os}.ts`,
+  file: `ffi_narrow_${os}.ll`,
+  changelog,
+  why: "an `--emit-dts` compile beside `--emit-header` or `--emit-napi` calls the C of the target it names, which leaves a narrow result unextended, so its `declare` claims no `signext` or `zeroext`; the reference took wasm32's convention for it",
+}))
+
 export const declared = [
   ...byValue.map((program) => ({ program, file: "exit", changelog, why })),
+  ...narrowTargets,
   // The modules new in this change import `src/analysis/parallel.ts`, so they move where their siblings do.
   ...["src/codegen/by-value.ts", "src/codegen/c-abi.ts"].map((program) => ({
     program,
