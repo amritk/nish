@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": false,
+  "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+      "modules": [
+        {
+          "path": "main.ts",
+          "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+              "witnesses": {
+                "entropy": [
+                  { "function": "main", "at": "main.ts:148:7", "calls": "runStep" },
+                  { "function": "runStep", "at": "main.ts:131:20", "calls": "saveWrite" },
+                  { "function": "saveWrite", "at": "std/host/save.ts:322:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:243:25", "calls": "tokenText" },
+                  { "function": "tokenText", "at": "std/host/save.ts:207:47", "calls": "drawToken" },
+                  { "function": "drawToken", "at": "std/host/save.ts:196:36", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "main", "at": "main.ts:146:17", "calls": "saveOpen" },
+                  { "function": "saveOpen", "at": "std/host/save.ts:280:39", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:126:33", "calls": "getenv" }
+                ],
+                "fs.read": [
+                  { "function": "main", "at": "main.ts:146:17", "calls": "saveOpen" },
+                  { "function": "saveOpen", "at": "std/host/save.ts:283:46", "calls": "readSave" },
+                  { "function": "readSave", "at": "std/host/save.ts:180:36", "calls": "fileOpen" }
+                ],
+                "fs.write": [
+                  { "function": "main", "at": "main.ts:148:7", "calls": "runStep" },
+                  { "function": "runStep", "at": "main.ts:139:17", "calls": "unlinkSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "index", "at": "main.ts:146:26", "proven": true },
+                { "kind": "overflow", "at": "main.ts:147:54", "proven": true },
+                { "kind": "index", "at": "main.ts:148:15", "proven": true }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+      "modules": [
+        {
+          "path": "std/host/save-place.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "saveFolders",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/host/save-place.ts:113:12", "allowed": true },
+                { "kind": "oom", "at": "std/host/save-place.ts:116:101", "allowed": true },
+                { "kind": "oom", "at": "std/host/save-place.ts:122:12", "allowed": true },
+                { "kind": "oom", "at": "std/host/save-place.ts:127:102", "allowed": true }
+              ]
+            },
+            {
+              "name": "saveNameOk",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/host/save-place.ts:55:35", "proven": true },
+                { "kind": "index", "at": "std/host/save-place.ts:56:26", "proven": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/host/save.ts",
+          "capabilities": ["entropy", "env", "fs.read", "fs.write"],
+          "functions": [
+            {
+              "name": "saveOpen",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "saveOpen", "at": "std/host/save.ts:280:39", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:126:33", "calls": "getenv" }
+                ],
+                "fs.read": [
+                  { "function": "saveOpen", "at": "std/host/save.ts:283:46", "calls": "readSave" },
+                  { "function": "readSave", "at": "std/host/save.ts:180:36", "calls": "fileOpen" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/host/save.ts:283:55", "allowed": true }
+              ]
+            },
+            {
+              "name": "saveRead",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "saveState",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "saveWrite",
+              "exported": true,
+              "capabilities": ["entropy", "env", "fs.write"],
+              "witnesses": {
+                "entropy": [
+                  { "function": "saveWrite", "at": "std/host/save.ts:322:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:243:25", "calls": "tokenText" },
+                  { "function": "tokenText", "at": "std/host/save.ts:207:47", "calls": "drawToken" },
+                  { "function": "drawToken", "at": "std/host/save.ts:196:36", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "saveWrite", "at": "std/host/save.ts:322:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:247:29", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:126:33", "calls": "getenv" }
+                ],
+                "fs.write": [
+                  { "function": "saveWrite", "at": "std/host/save.ts:322:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:253:7", "calls": "renameSync" }
+                ]
+              },
+              "panics": []
+            }
+          ]
+        },
+        {
+          "path": "std/host/text.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "textRead",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "slice", "at": "std/host/text.ts:91:10", "proven": true },
+                { "kind": "oom", "at": "std/host/text.ts:91:10", "allowed": true }
+              ]
+            },
+            {
+              "name": "textWrite",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/host/text.ts:42:36", "proven": true },
+                { "kind": "index", "at": "std/host/text.ts:50:5", "proven": true },
+                { "kind": "index", "at": "std/host/text.ts:50:19", "proven": true },
+                { "kind": "overflow", "at": "std/host/text.ts:51:9", "proven": true },
+                { "kind": "overflow", "at": "std/host/text.ts:52:9", "proven": true }
+              ]
+            },
+            {
+              "name": "textWriteF64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/host/text.ts:76:85", "allowed": true }
+              ]
+            },
+            {
+              "name": "textWriteInt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/host/text.ts:65:85", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/testing.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Suite.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:166:21", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.contains",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:359:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.containsAll",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:400:30", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:404:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.done",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:444:19", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:444:30", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:446:17", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqBool",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:242:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqF64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:292:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqI32",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:258:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqI64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:274:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqLines",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:429:50", "allowed": true },
+                { "kind": "index", "at": "std/testing.ts:429:54", "proven": true },
+                { "kind": "oom", "at": "std/testing.ts:430:45", "allowed": true },
+                { "kind": "index", "at": "std/testing.ts:430:49", "proven": true },
+                { "kind": "oom", "at": "std/testing.ts:431:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqStr",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:335:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.fail",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:193:5", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:194:17", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:196:19", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.nearF64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:317:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.ok",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Suite.pass",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:178:17", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.skip",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:211:17", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ stages:
   - id: rp-s2-loops
     title: Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
     goal: The prover keeps a loop counter's bound across a while loop whose condition is a conjunction, and bounds a counter that rises at most once per pass by the loop variable's range, so the router's segments, end and length guards are proved.
-    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
+    verification: node tests/run.js performance && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
     issue: 2222
     todos:
       - id: rp-s2-passbound
@@ -37,7 +37,7 @@ stages:
   - id: rp-s3-exit-facts
     title: Router perf S3 — facts that cross a call (callee exit facts)
     goal: A private method or module-local function whose every return leaves a fact on a field or out-parameter it writes lets the caller assume that fact after the call, so match, descend and staticRoute stop re-checking what enter() just established.
-    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
+    verification: node tests/run.js performance && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
     issue: 2223
     todos:
       - id: rp-s3-design
@@ -292,7 +292,7 @@ If CI's std-router figure after S5 is above 155,580,314, do not raise the gate: 
 4. Each new prover fact (S2's conjunct bound and per-pass counter, S3's exit facts) has a golden `tests/cases/` case with a `.ll`, and a negative that keeps its check.
 5. No exit fact crosses a public or exported function or a module boundary (a `tests/link` case pins it), and docs/wp15-performance.md §2.4 stands with S5's outcome recorded.
 6. The WP80 `s6-router` exception is removed, and docs/LANGUAGE.md "Panic sites" and the guide's panic-check page describe the new facts.
-7. No other row of `bench/instructions.json` rises, and `src/` gains no NL9007 warning (`node tests/run.js performance`).
+7. No other row of `bench/instructions.json` rises, and `src/` gains no NL9007 warning (`node tests/run.js selfhost`).
 8. S1's per-function table sums to within 5% of 6,724,002.
 
 ## Verification
@@ -302,6 +302,7 @@ For each `src/` stage, before pushing:
 ```bash
 npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
 node tests/run.js performance
+node tests/run.js selfhost
 WASI_SYSROOT=/usr node tests/run.js wasi
 node tests/run.js std-panics
 node tests/run.js instructions

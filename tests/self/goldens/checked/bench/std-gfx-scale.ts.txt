@@ -140,7 +140,13 @@ const GFX_APP_FULLSCREEN: i32 = 6 [exported]
 const GFX_APP_WIDTH: i32 = 7 [exported]
 const GFX_APP_HEIGHT: i32 = 8 [exported]
 const GFX_APP_MAX_PIXEL_RATIO: i32 = 15 [exported]
-const GFX_APP: f64[] = new Array<f64>(16) [exported]
+const GFX_APP_WINDOW_SAMPLES: i32 = 16 [exported]
+const GFX_APP_WINDOW_DEPTH: i32 = 17 [exported]
+const GFX_APP_WINDOW_SRGB: i32 = 18 [exported]
+const GFX_APP_STEP_AT: i32 = 19 [exported]
+const GFX_APP_KEEP_AWAKE: i32 = 20 [exported]
+const GFX_APP_LANDSCAPE: i32 = 21 [exported]
+const GFX_APP: f64[] = new Array<f64>(22) [exported]
 struct FrameClock (class) size=48 align=8 exported
   field stepsPerSecond: f64 index=0 offset=0 readonly
   field accumulator: f64 index=1 offset=8
@@ -152,6 +158,7 @@ struct FrameClock (class) size=48 align=8 exported
   constructor -> @nish.FrameClock.constructor
   method interval -> @nish.FrameClock.interval
   method advance -> @nish.FrameClock.advance
+  method stepAt -> @nish.FrameClock.stepAt
   method wake -> @nish.FrameClock.wake
 struct FrameScheduler (class) size=16 align=8 exported
   field clock: FrameClock index=0 offset=0 readonly
@@ -184,6 +191,13 @@ function FrameClock.advance(this: FrameClock, nowMs: f64): i32 -> @nish.FrameClo
   local -9:9 steps: i32 (let)
   local -8:9 frameMs: f64 (let)
   local -6:13 elapsed: f64 (const)
+function FrameClock.stepAt(this: FrameClock, step: i32, steps: i32): f64 -> @nish.FrameClock.stepAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.FrameClock.interval
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.FrameClock.interval#0
+  stackSites=0 stackLocals=0
+  local +0:11 after: f64 (const)
+  callee +1:51 FrameClock.interval -> @nish.FrameClock.interval
 function FrameClock.wake(this: FrameClock): void -> @nish.FrameClock.wake [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -216,6 +230,9 @@ function FrameScheduler.begin(this: FrameScheduler, nowMs: f64): i32 -> @nish.Fr
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:12 FrameClock.advance -> @nish.FrameClock.advance
+function gfxWindowKnown(samples: i32, depth: i32): boolean -> @nish.gfxWindowKnown [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function requestRedraw(): void -> @nish.requestRedraw [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

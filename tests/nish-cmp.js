@@ -6,12 +6,16 @@
  *   node tests/nish-cmp.js --reference <released nish> --candidate build/self/compile
  *   NISH_BOOTSTRAP=/usr/local/bin/nish node tests/nish-cmp.js
  *   node tests/nish-cmp.js -r <ref> -c <cand> tests/cases/str_concat.ts
+ *   node tests/nish-cmp.js --reference <base>/build/nish --base <base>
  *   node tests/nish-cmp.js -r <ref> -c <cand> --verbose --lines 10
  *
  * This is Go's `toolstash -cmp`. Compile the whole corpus with the compiler
- * that is trusted — the last released `nish` — and with the compiler HEAD
- * builds, and require every byte of every file they write to be the same. It
- * is the successor to `tests/self/ir_oracle.js` and
+ * that is trusted and with the compiler HEAD builds, and require every byte of
+ * every file they write to be the same. The trusted one is the last released
+ * `nish`, or, in a pull request's CI run, the compiler of the commit the pull
+ * request starts from (`--base`), so that run answers for its own change alone
+ * and the Release PR's answers for the whole release. It is the successor to
+ * `tests/self/ir_oracle.js` and
  * `tests/self/interop_oracle.js`, which compared stage0 with stage1 and were
  * deleted with stage0 (`docs/wp19-stage0-retirement.md` §2B), so it compares
  * what the two of them compared together: the IR of every module of every program, and
@@ -82,12 +86,15 @@
  *     it, `selfCheckVersions` drives it over fabricated inputs on every run,
  *     and the summary counts the files that needed it.
  *
- * **A difference must be named in the release notes.** `DECLARED` below is
- * how: an entry names the program and the file that may differ, the sentence
- * saying why, and the words the notes have to carry for the declaration to
- * hold. It names at least a program, a file or an `undo`: one naming none
- * would excuse every difference in every program, and `selfCheckDeclarations`
- * refuses it before anything is compiled. The notes are `CHANGELOG.md` for what has been released, and for what
+ * **A difference must be named in the release notes.** A declaration is how. A
+ * change writes its own in one new file under `tests/nish-cmp/`, whose
+ * `README.md` is the format; `DECLARED` below holds the ones written before
+ * that directory existed, and takes no new entries. An entry names the program
+ * and the file that may differ, the sentence saying why, and the words the
+ * notes have to carry for the declaration to hold. It names at least a program,
+ * a file or an `undo`: one naming none would excuse every difference in every
+ * program, and `selfCheckDeclarations` refuses it before anything is compiled.
+ * The notes are `CHANGELOG.md` for what has been released, and for what
  * has not, the section `scripts/changelog-gen.mjs` would render from the
  * commits since the last release tag — the words a pull request's own subject
  * will land as. `CHANGELOG.md` is written by that generator when a release is
@@ -95,9 +102,11 @@
  * the generator's pending section instead lets a pull request name its change
  * without touching the file. A difference no entry covers fails the run; an
  * entry whose words are in neither fails the run as well, so the release note
- * and the tool cannot drift apart. The intent is that the list stays short: it
- * is a record of intended output changes for one release, not an allowlist to
- * grow.
+ * and the tool cannot drift apart. Under `--base` only the entries the base
+ * does not have are in force, and one of them that no difference matches fails
+ * the run: it names a change this tree does not make. The intent is that the
+ * declarations stay few: they are a record of intended output changes for one
+ * release, not an allowlist to grow.
  */
 import fs from "node:fs"
 import os from "node:os"
@@ -105,6 +114,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { addedSince, archProblem, byRow, declaredDirectory, loadDeclared, thisRow } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -474,7 +484,8 @@ const declareStringExports = (moved, changelog, why) =>
 
 /**
  * Output differences that are decided rather than broken, each with the words
- * `CHANGELOG.md` must carry before this run can go green. Shape:
+ * `CHANGELOG.md` must carry before this run can go green. A new one goes in a
+ * file of its own under `tests/nish-cmp/`, not in this list. Shape:
  *
  *   {
  *     program: "tests/cases/str_concat.ts",  // omit only with a `file` or an `undo`
@@ -1459,6 +1470,50 @@ const udpBatch = () =>
     why: "the program calls `udpSendBatch` or `udpRecvBatch`, which are new in this release, so the seed refuses them as an unknown function or a missing `nish:net` export",
   }))
 
+/** The changelog words of WP111 S16's mark a message in `udpSendBatch`. */
+const UDP_BATCH_ECN = "udpSendBatch takes an ECN mark a message"
+const udpBatchEcn = () => [
+  ...[
+    "tests/cases/net_udp_batch.ts",
+    "tests/cases/net_udp_batch_gso.ts",
+    "docs/cookbook/builtin-net-udp-batch.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: UDP_BATCH_ECN,
+    why: "the program passes `udpSendBatch` the `ecns` array, which the seed's declaration does not take, so the seed refuses the call for its number of arguments",
+  })),
+  {
+    file: "http3-server.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "std/net/http3-server.ts queues every slot's datagrams into one marked `udpSendBatch` and sends them one at a time where the platform refuses the batch, so the module every importer writes gains `queue`, `drain` and `sendBatch`; no other corpus module has this file name",
+  },
+  ...["net_http3_server", "net_http3_server_f64"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "batch.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "batch.ts is new and drives `Http3Server`, whose fields and stream types the library's `Http3Server`, `QuicStream` and `QuicStreams` changed since the reference was released, so the module lays those types out differently",
+  })),
+  ...byFinding(UDP_BATCH_ECN)(
+    "`Http3Server` gains the arrays its batched sends fill, growing from 288 to 352 bytes, so each module and header that lays it out or borrows one changes",
+    {
+      "tests/link/net_http3_file_date/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_static_slow_reader/main.ts": [
+        "client.ll",
+        "main.ll",
+        "net_http_server_h1_tls_client.ll",
+        "net_http_server_h1_tls_rig.ll",
+        "net_http_server_h2c_preface_rig.ll",
+        "peers.ll",
+        "rig.ll",
+        "static.ll",
+        "taken.ll",
+      ],
+    }
+  ),
+]
+
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
 const TYPED_BUFFERS = "numeric typed arrays as buffers a declared C function borrows"
 const typedBuffers = () =>
@@ -2251,6 +2306,38 @@ const gfxNativeSize = () => [
   })),
 ]
 
+/** The changelog words of WP111 S5, shadow maps and the window pass. */
+const GFX_WINDOW_PASS = "shadow maps and an antialiased pass straight into the window"
+/**
+ * Each corpus program WP111 S5 moves. The `bench/gfx-*`, `bench/std-ui-app`
+ * and `ui_app_*` rows come from a `--no-sidecars` run: a default run reports
+ * those programs as refused by both for their sidecars.
+ */
+const gfxWindowPass = () => [
+  ...[
+    ["bench/gfx-arena/main.ts", "clock.ll"],
+    ["bench/gfx-idle/main.ts", "clock.ll"],
+    ["bench/gfx-sprites/main.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.d.ts"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.mjs"],
+    ["bench/std-ui-app.ts", "clock.ll"],
+    ["tests/cases/ui_app_events/main.ts", "clock.ll"],
+    ["tests/cases/ui_app_frame/main.ts", "clock.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx/clock's GFX_APP grows from 16 slots to 19 for the window's samples, depth and sRGB, and the module gains the check of those options, so its IR and the storage's type in the sidecars change",
+  })),
+  {
+    program: "bench/gfx-arena/main.ts",
+    file: "main.ll",
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx's App gains windowSamples, windowDepth and windowSrgb and moves pixels below them, so the struct the program lays out for it changes",
+  },
+]
+
 /** The changelog words of WP101 S1b, the framebuffer's lend without a copy. */
 const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a copy"
 /**
@@ -2293,6 +2380,27 @@ const gfxGameInput = () =>
       file,
       changelog: GFX_GAME_INPUT,
       why: "GfxInput gains wheelX, wheelY and a lost-focus flag, and GFX_INPUT_STATE a word, so std/gfx/input.ts's IR and the struct and dereferenceable size every module naming GfxInput declares move",
+    }))
+  )
+
+/** The changelog words of WP111 S9, pointer lock, the late look, physical keys and gyro in nish/gfx. */
+const GFX_LATE_LOOK = "late mouse look"
+/**
+ * Each corpus file WP111 S9 moves, from a `--no-sidecars` run: `GfxInput`
+ * gains the look, the lock, the orientation and the physical keys, and
+ * std/gfx.ts's drain asks the native shim for its relative mouse.
+ */
+const gfxLateLook = () =>
+  Object.entries({
+    "bench/gfx-arena/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+    "bench/gfx-idle/main.ts": ["gfx.ll", "main.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: GFX_LATE_LOOK,
+      why: "GfxInput gains the mouse look, the lock, the orientation and the physical keys, and std/gfx.ts declares nishgfx_relative_mouse, with which its drain plays the lock on the native window",
     }))
   )
 
@@ -2815,6 +2923,8 @@ const scramModule = () => [
 const COMPAT_SIGNATURES = "optional parameters, non-constant defaults and overload signatures under --compat"
 
 const PACKAGE_LINK = "A package links a C library or its own C sources"
+/** The changelog words of WP99 S11, which gives `nish.link` its other keys. */
+const PACKAGE_LINK_FLAGS = "A package links archives, objects, frameworks and what pkg-config answers"
 
 /** The changelog words of WP80 S1, which makes std's json-typed and cli modules panic-free. */
 const S1_PANIC_FREE = "json-typed, cli-args, cli-flags and cli panic-free"
@@ -3106,6 +3216,7 @@ const S2_REST_TESTING = [
   "tests/link/std_json_format/main.ts",
   "tests/link/std_json_number/main.ts",
   "tests/link/std_json_pointer/main.ts",
+  "tests/link/std_json_schema/main.ts",
   "tests/link/std_json_typed/main.ts",
   "tests/link/std_json_value/main.ts",
   "tests/link/std_json_value_ranges/main.ts",
@@ -3132,6 +3243,101 @@ const S2_REST_TESTING = [
   "tests/link/tfb_async_db/main.ts",
   "tests/link/tfb_async_entry/main.ts",
   "tests/link/tfb_entry/main.ts",
+]
+/** The changelog words of the fix that makes `Suite.eqLines` print its failure line under Node's prelude. */
+const EQLINES_F64 = "number the differing line in std/testing's eqLines as an f64"
+const eqLinesF64 = byFinding(EQLINES_F64)
+/** That fix's programs that no earlier entry names `testing.ll` for. */
+const EQLINES_TESTING = [
+  "tests/cases/signals_api/main.ts",
+  "tests/cases/signals_depth/main.ts",
+  "tests/cases/signals_effects/main.ts",
+  "tests/cases/signals_graph/main.ts",
+  "tests/cases/signals_guards/main.ts",
+  "tests/cases/signals_misuse/main.ts",
+  "tests/cases/signals_regress/main.ts",
+  "tests/cases/signals_scopes/main.ts",
+  "tests/cases/signals_strings/main.ts",
+  "tests/cases/signals_text/main.ts",
+  "tests/cases/signals_upstream/main.ts",
+  "tests/cases/ui_app_events/main.ts",
+  "tests/cases/ui_app_frame/main.ts",
+  "tests/link/crypto_aes_short/main.ts",
+  "tests/link/crypto_base64url_range/main.ts",
+  "tests/link/crypto_base64url_range_long_f64/main.ts",
+  "tests/link/crypto_mlkem/main.ts",
+  "tests/link/crypto_mlkem_f64/main.ts",
+  "tests/link/crypto_pki_public_suffix/main.ts",
+  "tests/link/crypto_sha3/main.ts",
+  "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/crypto_x25519_ten_limbs/main.ts",
+  "tests/link/json_coerce/main.ts",
+  "tests/link/json_coerce_differential/main.ts",
+  "tests/link/json_coerce_stops/main.ts",
+  "tests/link/json_optional_default/main.ts",
+  "tests/link/json_ref/main.ts",
+  "tests/link/json_rest/main.ts",
+  "tests/link/net_fetch_gzip_split_header/main.ts",
+  "tests/link/net_grpc_buffer/main.ts",
+  "tests/link/net_hpack_repeat/main.ts",
+  "tests/link/net_hpack_repeat_f64/main.ts",
+  "tests/link/net_http1_server_checked/main.ts",
+  "tests/link/net_http2_client/main.ts",
+  "tests/link/net_http2_client_errors/main.ts",
+  "tests/link/net_http2_client_errors_f64/main.ts",
+  "tests/link/net_http2_client_f64/main.ts",
+  "tests/link/net_http2_end_stream/main.ts",
+  "tests/link/net_http2_end_stream_f64/main.ts",
+  "tests/link/net_http2_end_stream_h2c/main.ts",
+  "tests/link/net_http2_end_stream_held/main.ts",
+  "tests/link/net_http3_file_date/main.ts",
+  "tests/link/net_http3_file_date_f64/main.ts",
+  "tests/link/net_http3_server_ctor_timeout/main.ts",
+  "tests/link/net_http3_server_listen_wide/main.ts",
+  "tests/link/net_http3_server_refused_config/main.ts",
+  "tests/link/net_http_server_flush/main.ts",
+  "tests/link/net_http_server_h1_tls/main.ts",
+  "tests/link/net_http_server_h2_stall/main.ts",
+  "tests/link/net_http_server_h3_zero_timeout/main.ts",
+  "tests/link/net_http_server_stream_freed/main.ts",
+  "tests/link/net_http_server_ws/main.ts",
+  "tests/link/net_media_type/main.ts",
+  "tests/link/net_multipart/main.ts",
+  "tests/link/net_multipart_random/main.ts",
+  "tests/link/net_multipart_read/main.ts",
+  "tests/link/net_prefork_try_supervise/main.ts",
+  "tests/link/net_proto_getsum/main.ts",
+  "tests/link/net_quic_stream_ready/main.ts",
+  "tests/link/net_quic_stream_ready_f64/main.ts",
+  "tests/link/net_relay_grant_window/main.ts",
+  "tests/link/net_sse/main.ts",
+  "tests/link/net_static_slow_reader/main.ts",
+  "tests/link/net_tls_rsa_server/main.ts",
+  "tests/link/net_url_encode/main.ts",
+  "tests/link/net_websocket_batch/main.ts",
+  "tests/link/region_file_io/main.ts",
+  "tests/link/schema_coerce/main.ts",
+  "tests/link/schema_decode/main.ts",
+  "tests/link/schema_discriminator/main.ts",
+  "tests/link/schema_refs/main.ts",
+  "tests/link/schema_unions/main.ts",
+  "tests/link/std_credential/main.ts",
+  "tests/link/std_credential_keychain/main.ts",
+  "tests/link/std_gzip_into/main.ts",
+  "tests/link/std_gzip_small/main.ts",
+  "tests/link/std_gzip_split_header/main.ts",
+  "tests/link/std_gzip_window_codes/main.ts",
+  "tests/link/std_host_byte_ring/main.ts",
+  "tests/link/std_host_datagram/main.ts",
+  "tests/link/std_host_datagram_wasm32/main.ts",
+  "tests/link/std_host_fetch/main.ts",
+  "tests/link/std_host_fetch_wasm32/main.ts",
+  "tests/link/std_host_socket/main.ts",
+  "tests/link/std_host_socket_wasm32/main.ts",
+  "tests/link/std_sqlite_expr_depth/main.ts",
+  "tests/link/std_text_replace_all/main.ts",
+  "tests/link/web_frameworks_entry/main.ts",
+  "tests/link/wp68_decimal_heads/main.ts",
 ]
 /** The changelog words of WP80 S6, which spells std/net's read windows as the panic prover reads them. */
 const S6_READ_WINDOWS = "read windows the prover reads"
@@ -11812,7 +12018,7 @@ const proverReadsDeclared = () => [
 const SERVER_TRAILERS = "Trailers on the nish/net/http-server façade's HTTP/2 answers"
 /** WP72 S2's negatives call `HttpServer.trailers`, which the seed's std/net does not have. */
 const serverTrailersDeclared = () =>
-  ["after_end", "ended", "fields", "h1", "h3", "short", "unstarted"].map((name) => ({
+  ["after_end", "ended", "fields", "short", "unstarted"].map((name) => ({
     program: `tests/link/net_http_server_trailers_${name}/main.ts`,
     file: "exit",
     changelog: SERVER_TRAILERS,
@@ -15906,6 +16112,490 @@ const FETCH_CONTENT_CODING_DECLARED = [
   },
 ]
 
+/** WP68 S2's release-note words, from its subject. */
+const HEX_ATOM = "hex decoder from std/atoms/hex.ts"
+
+/**
+ * WP68 S2: the hex decoders of std/ call std/atoms/hex.ts, so every program
+ * that reaches one writes that module's IR, which the reference's std/ does
+ * not have. A program with another module named `hex` writes both under their
+ * paths.
+ */
+const HEX_ATOM_DECLARED = [
+  ...["hex.ll", "std_atoms_hex.ll", "crypto_x509_hex.ll"].map((file) => ({
+    file,
+    changelog: HEX_ATOM,
+    why: "std/atoms/hex.ts is a new module the json, yaml, regex, url, router and HTTP/1 modules import, so a program that reaches one of them writes its IR and the reference writes none, and tests/link/crypto_x509/hex.ts, where a program reaches it too, is written under its path instead of as hex.ll",
+  })),
+  // The atom's table is module storage, which numbers the storage after it one higher.
+  ...Object.entries({
+    "bench/serve-plain/main.ts": ["gzip.ll", "main.mjs"],
+    "bench/std-net-static.ts": ["gzip.ll", "std-net-static.mjs"],
+    "src/analysis/compact-rule.ts": ["compact-rule.mjs"],
+    "src/analysis/fill-dead.ts": ["fault-eval.ll", "fill-dead.mjs"],
+    "src/checker/hygiene.ts": ["hygiene.mjs"],
+    "src/contracts/caller.ts": ["caller.mjs"],
+    "src/contracts/fault.ts": ["fault.mjs"],
+    "src/contracts/violation.ts": ["violation.mjs"],
+    "src/contracts/window.ts": ["window.mjs"],
+    "src/driver/upgrade.ts": ["upgrade.mjs"],
+    "src/emit-ts/failure.ts": ["failure.mjs"],
+    "src/features/accumulate/check.ts": ["check.mjs"],
+    "src/features/accumulate/emit.ts": ["emit.mjs"],
+    "src/features/builder/check.ts": ["check.mjs", "fault-eval.ll"],
+    "src/features/builder/emit.ts": ["emit.mjs", "fault-eval.ll"],
+    "src/features/builder/report.ts": ["report.mjs", "fault-eval.ll"],
+    "src/features/compat/compat.ts": ["compat.mjs"],
+    "src/features/compat/date.ts": ["date.mjs", "fault-eval.ll"],
+    "src/features/compat/defaults.ts": ["defaults.mjs"],
+    "src/features/compat/overloads.ts": ["overloads.mjs"],
+    "src/features/failure/failure.ts": ["failure.mjs"],
+    "src/features/failure/seams.ts": ["seams.mjs"],
+    "src/features/fnrefs/emit.ts": ["emit.mjs"],
+    "src/features/fnrefs/fnrefs.ts": ["fnrefs.mjs"],
+    "src/features/fnrefs/places.ts": ["places.mjs"],
+    "src/features/module-storage/root.ts": ["root.mjs"],
+    "src/features/simd/hints.ts": ["hints.mjs"],
+    "src/tools/proto/cli.ts": ["cli.mjs"],
+    "src/tools/schema/cli.ts": ["cli.mjs", "fault-eval.ll"],
+    "tests/link/module_target_std_twin/main.ts": ["main.mjs"],
+    "tests/link/net_grpc_buffer/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http1_commit_window/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_stream_freed/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_prefork_spread/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_proto_getsum/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_deadline_default/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_idle_record/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_many_bursts/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_rss_flat/main.ts": ["gzip.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "std/atoms/hex.ts keeps its table in module storage, which numbers the storage symbols after it one higher",
+    })),
+  ),
+  // These modules import the atom in place of a decoder of their own.
+  ...Object.entries({
+    "dns-config.ll": [
+      "bench/std-net-dns-config.ts",
+      "bench/std-release.ts",
+    ],
+    "json-tokenizer.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/tools/schema/constraints.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/json_zero_cost/main.ts",
+      "tests/link/net_prefork_spread/main.ts",
+    ],
+    "regex.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/analysis/fill-dead.ts",
+      "src/features/builder/check.ts",
+      "src/features/builder/emit.ts",
+      "src/features/builder/report.ts",
+      "src/tools/schema/constraints.ts",
+      "src/tools/schema/emit.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/schema_refs/main.ts",
+    ],
+    "router.ll": [
+      "bench/std-net-static.ts",
+      "tests/link/net_prefork_spread/main.ts",
+    ],
+  }).flatMap(([file, programs]) =>
+    programs.map((program) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "the module declares and calls std/atoms/hex.ts's decoder in place of its own",
+    })),
+  ),
+  ...[
+    "bench/wp68-hex.ts",
+    "tests/link/std_regex/main.ts",
+    "tests/link/std_regex_f64/main.ts",
+    "tests/link/std_regex_unicode/main.ts",
+    "tests/link/wp68_hex/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: HEX_ATOM,
+    why: "the program reaches nish/atoms/hex, a module the reference's std/ does not have, so the reference refuses it",
+  })),
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_prefork_spread/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: HEX_ATOM,
+    why: "nish/net/http1-codec's http1HexValue reads the table in std/atoms/hex.ts in place of three comparisons, so its declaration here is readonly where the reference's is readnone",
+  })),
+]
+
+const RETURNED_SORT_OR_WRAP = "keep a returned sort or wrap result for its caller"
+
+/**
+ * #3865: the receiver of a call the checker rewrites into a template call
+ * (`xs.sort(f)`, `e.wrap(code)`) is an argument of that call to the analyses,
+ * so what the template returns or keeps of it is seen. A function that keeps an
+ * argument only by returning it no longer makes it outlive the caller's scope.
+ */
+const RETURNED_SORT_OR_WRAP_DECLARED = [
+  ...[
+    ["tests/cases/arr_map.ts", "arr_map.ll"],
+    ["tests/cases/arr_map_template.ts", "arr_map_template.ll"],
+    ["tests/cases/wp95_map_filter_new.ts", "wp95_map_filter_new.ll"],
+    ["tests/cases/wp95_search_new.ts", "wp95_search_new.ll"],
+    ["docs/cookbook/arr-map.ts", "arr-map.ll"],
+    ["tests/link/crypto_rsa_der_refusals/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of a `map`, `filter` or search counts as handed to the template, which passes its elements to a callback, so the parameter it came from is no longer `readonly`",
+  })),
+  {
+    program: "tests/cases/arr_filter.ts",
+    file: "arr_filter.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of `filter` counts as handed to the template, so `show`'s parameter is no longer `readonly` and an array literal filtered in place is made in the arena, not in the frame",
+  },
+  ...[
+    ["tests/cases/err_chain_generic.ts", "err_chain_generic.ll"],
+    ["tests/cases/failure_query_has_code_enum.ts", "failure_query_has_code_enum.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error that `hasCode` or a cause search reads counts as handed to the template, so the parameter it came from is no longer `readonly`, or `nocapture` where the template keeps it",
+  })),
+  ...[
+    ["tests/cases/failure_query_generic.ts", "failure_query_generic.ll"],
+    ["tests/cases/failure_query_has_code.ts", "failure_query_has_code.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error built in place as the receiver of `hasCode` counts as handed to the template, so it is made in the arena, not in the frame",
+  })),
+  ...[
+    ["tests/cases/cls_implements.ts", "cls_implements.ll"],
+    ["tests/cases/mem_stack_escape.ts", "mem_stack_escape.ll"],
+    ["tests/cases/obj_spread_order.ts", "obj_spread_order.ll"],
+    ["tests/cases/dbg_generic.ts", "dbg_generic.ll"],
+    ["tests/cases/generic_interface_class_arg.ts", "generic_interface_class_arg.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "a function that only hands its argument back does not make it outlive the caller's scope, so the scope marks the arena and gives its memory back",
+  })),
+  {
+    program: "tests/cases/enum_member_type_inferred.ts",
+    file: "enum_member_type_inferred.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`wrap` keeps its array only by returning it, so the array literal it is handed is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/link/crypto_hkdf/main.ts", "checks.ll"],
+    ["tests/link/crypto_hkdf_f64/main.ts", "checks.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the salt `hkdfSalt` hands back is only read by the call it goes to, so an empty one is made in the frame, not in the arena",
+  })),
+  ...[
+    ["tests/cases/arr_sort_loop.ts", "arr_sort_loop.ll"],
+    ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],
+    ["tests/cases/arr_sort_loop_again_kept.ts", "arr_sort_loop_again_kept.ll"],
+    ["tests/cases/arr_sort_loop_answer.ts", "arr_sort_loop_answer.ll"],
+    ["tests/cases/arr_sort_loop_answer_kept.ts", "arr_sort_loop_answer_kept.ll"],
+    ["tests/cases/arr_sort_loop_chain.ts", "arr_sort_loop_chain.ll"],
+    ["tests/cases/arr_sort_loop_stack.ts", "arr_sort_loop_stack.ll"],
+    ["tests/cases/arr_sort_returned.ts", "arr_sort_returned.ll"],
+    ["tests/cases/error_wrap_loop_kept.ts", "error_wrap_loop_kept.ll"],
+    ["tests/cases/error_wrap_returned.ts", "error_wrap_returned.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "what `sort`, `wrap` or `wrapPublic` returns is its receiver or holds it, so a returned one is made in the arena, and a loop that drops one gives its pass's memory back",
+  })),
+  {
+    program: "tests/cases/arr_sort_loop_kept.ts",
+    file: "arr_sort_loop_kept.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an array a call sorts or hands back is not kept by it, so one whose answer is only read is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/cases/arr_grow.ts", "arr_grow.ll"],
+    ["tests/cases/arr_grow_bool.ts", "arr_grow_bool.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`grow` keeps its array only by returning it, so an array literal it grows is made in the frame, not in the arena",
+  })),
+  {
+    program: "tests/link/json_coerce/main.ts",
+    file: "json-constraints.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the copy each `jsonUnique` check sorts is dropped when it returns, so the function marks the arena and gives its memory back",
+  },
+  ...[
+    ["src/analysis/fill-dead.ts", "attributes.ll"],
+    ["src/features/builder/check.ts", "attributes.ll"],
+    ["src/features/builder/emit.ts", "attributes.ll"],
+    ["src/features/builder/report.ts", "attributes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`settleBuilderScopes` maps over `units`, which counts as handed to `map`'s template, so the parameter is no longer `readonly` there or in `analyzeFunctions`, which calls it",
+  })),
+  ...[
+    ["src/analysis/arena-report.ts", "arena-report.h"],
+    ["src/analysis/attributes.ts", "attributes.h"],
+    ["src/analysis/bounds.ts", "bounds.h"],
+    ["src/analysis/compact-rule.ts", "compact-rule.h"],
+    ["src/analysis/escape.ts", "escape.h"],
+    ["src/analysis/fill-dead.ts", "fill-dead.h"],
+    ["src/analysis/inline-arrays.ts", "inline-arrays.h"],
+    ["src/analysis/panics.ts", "panics.h"],
+    ["src/analysis/ranges.ts", "ranges.h"],
+    ["src/capabilities/report.ts", "report.h"],
+    ["src/checker/annotations.ts", "annotations.h"],
+    ["src/checker/arrays.ts", "arrays.h"],
+    ["src/checker/assignment.ts", "assignment.h"],
+    ["src/checker/builtins.ts", "builtins.h"],
+    ["src/checker/checker.ts", "checker.h"],
+    ["src/checker/constants.ts", "constants.h"],
+    ["src/checker/context.ts", "context.h"],
+    ["src/checker/declarations.ts", "declarations.h"],
+    ["src/checker/expressions.ts", "expressions.h"],
+    ["src/checker/generics.ts", "generics.h"],
+    ["src/checker/hygiene.ts", "hygiene.h"],
+    ["src/checker/loop-flow.ts", "loop-flow.h"],
+    ["src/checker/members.ts", "members.h"],
+    ["src/checker/program.ts", "program.h"],
+    ["src/checker/result.ts", "result.h"],
+    ["src/checker/statements.ts", "statements.h"],
+    ["src/checker/structs.ts", "structs.h"],
+    ["src/checker/validator.ts", "validator.h"],
+    ["src/checker/visibility.ts", "visibility.h"],
+    ["src/codegen/arrays.ts", "arrays.h"],
+    ["src/codegen/builtins.ts", "builtins.h"],
+    ["src/codegen/classes.ts", "classes.h"],
+    ["src/codegen/control.ts", "control.h"],
+    ["src/codegen/debug.ts", "debug.h"],
+    ["src/codegen/emit.ts", "emit.h"],
+    ["src/codegen/ops.ts", "ops.h"],
+    ["src/codegen/result.ts", "result.h"],
+    ["src/codegen/strings.ts", "strings.h"],
+    ["src/codegen/tbaa.ts", "tbaa.h"],
+    ["src/codegen/util.ts", "util.h"],
+    ["src/contracts/caller.ts", "caller.h"],
+    ["src/contracts/fault-eval.ts", "fault-eval.h"],
+    ["src/contracts/fault.ts", "fault.h"],
+    ["src/contracts/violation.ts", "violation.h"],
+    ["src/contracts/window.ts", "window.h"],
+    ["src/diagnostics/fix.ts", "fix.h"],
+    ["src/driver/build-cache.ts", "build-cache.h"],
+    ["src/driver/compilation.ts", "compilation.h"],
+    ["src/driver/options.ts", "options.h"],
+    ["src/driver/run-cache.ts", "run-cache.h"],
+    ["src/driver/upgrade.ts", "upgrade.h"],
+    ["src/driver/watch.ts", "watch.h"],
+    ["src/dump/checked.ts", "checked.h"],
+    ["src/dump/dump.ts", "dump.h"],
+    ["src/emit-ts/control.ts", "control.h"],
+    ["src/emit-ts/edits.ts", "edits.h"],
+    ["src/emit-ts/emit-ts.ts", "emit-ts.h"],
+    ["src/emit-ts/failure.ts", "failure.h"],
+    ["src/emit-ts/numbers.ts", "numbers.h"],
+    ["src/emit-ts/records.ts", "records.h"],
+    ["src/emit-ts/storage.ts", "storage.h"],
+    ["src/emit-ts/strings.ts", "strings.h"],
+    ["src/features/accumulate/check.ts", "check.h"],
+    ["src/features/accumulate/emit.ts", "emit.h"],
+    ["src/features/async/check.ts", "check.h"],
+    ["src/features/async/emit.ts", "emit.h"],
+    ["src/features/builder/check.ts", "check.h"],
+    ["src/features/builder/emit.ts", "emit.h"],
+    ["src/features/builder/report.ts", "report.h"],
+    ["src/features/collections/emit.ts", "emit.h"],
+    ["src/features/collections/fusion.ts", "fusion.h"],
+    ["src/features/compat/compat.ts", "compat.h"],
+    ["src/features/compat/date.ts", "date.h"],
+    ["src/features/compat/defaults.ts", "defaults.h"],
+    ["src/features/compat/overloads.ts", "overloads.h"],
+    ["src/features/failure/failure.ts", "failure.h"],
+    ["src/features/failure/seams.ts", "seams.h"],
+    ["src/features/fnrefs/emit.ts", "emit.h"],
+    ["src/features/fnrefs/fnrefs.ts", "fnrefs.h"],
+    ["src/features/fnrefs/places.ts", "places.h"],
+    ["src/features/handles/handles.ts", "handles.h"],
+    ["src/features/json/emit.ts", "emit.h"],
+    ["src/features/json/typed.ts", "typed.h"],
+    ["src/features/module-storage/root.ts", "root.h"],
+    ["src/features/module-storage/storage.ts", "storage.h"],
+    ["src/features/parallel/emit.ts", "emit.h"],
+    ["src/features/parallel/parallel.ts", "parallel.h"],
+    ["src/features/region/check.ts", "check.h"],
+    ["src/features/region/emit.ts", "emit.h"],
+    ["src/features/region/rules.ts", "rules.h"],
+    ["src/features/secret/emit.ts", "emit.h"],
+    ["src/features/secret/secret.ts", "secret.h"],
+    ["src/features/shm-window/emit.ts", "emit.h"],
+    ["src/features/shm-window/window.ts", "window.h"],
+    ["src/features/simd/hints.ts", "hints.h"],
+    ["src/features/simd/kernels.ts", "kernels.h"],
+    ["src/features/simd/simd.ts", "simd.h"],
+    ["src/interop/abi.ts", "abi.h"],
+    ["src/interop/dts.ts", "dts.h"],
+    ["src/interop/header.ts", "header.h"],
+    ["src/interop/napi.ts", "napi.h"],
+    ["src/interop/wasm.ts", "wasm.h"],
+    ["src/portability/numbers.ts", "numbers.h"],
+    ["src/portability/portability.ts", "portability.h"],
+    ["src/portability/records.ts", "records.h"],
+    ["src/portability/strings.ts", "strings.h"],
+    ["src/tools/proto/cli.ts", "cli.h"],
+    ["src/tools/schema/cli.ts", "cli.h"],
+    ["tests/link/module_target_std_twin/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`analyzeFunctions` takes `units` without `readonly`, as `settleBuilderScopes` hands it to `map`'s template, so the header declares the parameter without `const`",
+  })),
+]
+
+const FETCH_H2_ALPN = "h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch"
+
+/**
+ * WP76 S2: `nish/net/fetch` offers h2 and speaks it, so every program that
+ * fetches reaches `nish/net/http2-client`, and the client, the frame module and
+ * HPACK answer a `Result` where they had panicked.
+ */
+const FETCH_H2_ALPN_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "examples/http-get-json.ts",
+    "tests/link/crypto_jwt_wycheproof/main.ts",
+    "tests/link/crypto_jwt_wycheproof_f64/main.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http2-client.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "nish/net/fetch speaks HTTP/2 when the server picks it, so the program reaches this module, which the reference's fetch does not import",
+  })),
+  ...[
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+  ].flatMap((program) =>
+    ["fetch.ll", "main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
+    }))
+  ),
+  // The two programs hold no fetch struct, so only the module itself moves.
+  ...["tests/link/crypto_jwt_wycheproof/main.ts", "tests/link/crypto_jwt_wycheproof_f64/main.ts"].map((program) => ({
+    program,
+    file: "fetch.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so the module's structs and the functions over them grow",
+  })),
+  ...["http2-client.ll", "std-net-http2-client.ll", "std-net-http2-client.h"].map((file) => ({
+    program: "bench/std-net-http2-client.ts",
+    file,
+    changelog: FETCH_H2_ALPN,
+    why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+  })),
+  ...[
+    ["tests/link/net_http2_client/main.ts", "peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
+  ].flatMap(([program, peer]) => [
+    ...["checks.ll", peer, "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "Http2ClientConnection gains the fields a fetch reads, so its struct grows where the checks hold one and in the header that declares it",
+    })),
+    {
+      program,
+      file: "http2-client.ll",
+      changelog: FETCH_H2_ALPN,
+      why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+    },
+  ]),
+  ...["tests/link/net_http2_frame/main.ts", "tests/link/net_http2_frame_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FETCH_H2_ALPN,
+    why: "the checks call the http2Try functions, which the reference's nish/net/http2-frame does not have",
+  })),
+  {
+    program: "tests/link/net_http_fetch/main.ts",
+    file: "coding.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and FetchSyncClient keeps an HTTP/2 connection, so both structs grow where the checks hold one",
+  },
+  ...["tests/link/net_hpack/main.ts", "tests/link/net_hpack_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FETCH_H2_ALPN,
+    why: "the checks call hpackEncodeStaticField, which the reference's nish/net/hpack does not have",
+  })),
+  ...[
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["h2-site.ll", "http2-tls.ll"]],
+    ["tests/link/net_hpack_negative_decoder_limit/main.ts", ["main.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat_f64/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_http2_client/main.ts", ["net_http2_peer.ll"]],
+    ["tests/link/net_http2_client_f64/main.ts", ["net_http2_peer.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HpackDecoder gains copyFloor, so its struct grows by eight bytes where a module holds one and in the header that declares it",
+    }))
+  ),
+]
+
 const DECLARED = [
   // CRYPTO S10 first: `declaredFor` takes the first match, and older entries
   // name sha256.ll for every program. The programs are the 564 that write
@@ -16481,8 +17171,10 @@ const DECLARED = [
     changelog: "narrow the SHA-256 scalar gap to OpenSSL",
     why: "std/crypto/sha256.ts's sha256Majority is `y ^ ((x ^ y) & (y ^ z))` and its big sigmas are three nested rotates, so those helpers' bodies change in the nish/crypto/sha256 module and in nothing that calls them",
   })),
+  ...HEX_ATOM_DECLARED,
   ...FLIP_REAL_NAMES_DECLARED,
   ...FETCH_CONTENT_CODING_DECLARED,
+  ...RETURNED_SORT_OR_WRAP_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.
@@ -16582,6 +17274,18 @@ const DECLARED = [
     file: "exit",
     changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
     why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // PQ signatures M1: nish/crypto/mldsa is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mldsa/main.ts",
+    "tests/link/crypto_mldsa_f64/main.ts",
+    "tests/link/crypto_mldsa_proven/main.ts",
+    "bench/crypto/mldsa/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-DSA-65 verify in std/crypto/mldsa",
+    why: "the program imports nish/crypto/mldsa, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
   // so every program that links std/crypto/sha3 has a new sha3.ll.
@@ -19705,6 +20409,7 @@ const DECLARED = [
   ...protoClasses(),
   ...indexOperators(),
   ...typedBuffers(),
+  ...udpBatchEcn(),
   ...udpBatch(),
   ...failureCore(),
   ...failureCoreExitFacts(),
@@ -19774,7 +20479,9 @@ const DECLARED = [
   ...gpuCore(),
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
+  ...gfxWindowPass(),
   ...gfxGameInput(),
+  ...gfxLateLook(),
   ...gfxGameAudio(),
   ...gfxPresentLend(),
   ...storageIndex(),
@@ -19907,6 +20614,12 @@ const DECLARED = [
     file: "exit",
     changelog: PACKAGE_LINK,
     why: "the reference knows no `nish.link` key and refuses the package; the candidate reads it and refuses the entry only when it links",
+  },
+  {
+    program: "tests/link/pkg_link_flags/main.ts",
+    file: "exit",
+    changelog: PACKAGE_LINK_FLAGS,
+    why: "the reference knows only `libraries` and `sources` in `nish.link` and refuses the package; the candidate reads the directories, defines, archive and object it names",
   },
   {
     program: "tests/cases/compat_optional_params.ts",
@@ -20803,6 +21516,67 @@ const DECLARED = [
     changelog: "Two modules may each keep a private function or generic of one name",
     why: 'main.ts keeps a private `helper` and imports ../module_private_shared/u.ts, which keeps one too; the candidate spells them `@main$.helper` and `@___module_private_shared_u$.helper`, and the 0.42.0 seed refuses the pair ("Function `helper` is also defined in main.ts"), so only the candidate compiles it (WP57 S1)',
   },
+  // WP57 S3d: a private class or interface whose name another module declares is
+  // qualified by its module's path, so the 0.74.0 seed refuses these programs
+  // with its whole-program name rule and only the candidate compiles them.
+  ...[
+    ["class_clash_method", "NL3028"],
+    ["class_clash_constructor", "NL3028"],
+    ["class_clash_package", "NL3028"],
+    ["class_clash_package_after_root", "NL3009"],
+    ["class_clash_after_package", "NL3009"],
+    ["generic_class_clash", "NL3013"],
+    ["generic_class_clash_signature", "NL3013"],
+    ["generic_class_clash_after_package", "NL3009"],
+    ["package_generic_class_clash", "NL3009"],
+    ["two_packages_struct", "NL3009"],
+    ["class_private_c_names", "NL3028"],
+    ["class_private_json", "NL3028"],
+    ["class_private_package", "NL3009"],
+    ["class_private_pair", "NL3028"],
+    ["class_private_paths", "NL3028"],
+    ["class_private_reach", "NL3028"],
+    ["map_private_beside_global", "NL3030"],
+    ["temporal_global_own_class", "NL3009"],
+  ].map(([name, code]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
+  })),
+  // Three programs the seed already compiled: the parties are instantiated at
+  // different arguments, one is a generic class and the other is not, or one is
+  // the implementation of a global. Their private classes are qualified too,
+  // which moves only the spelling of the symbols.
+  ...[
+    ["class_private_stored_name", "other.ll"],
+    ["class_private_stored_name", "main.h"],
+    ["map_own_class", "main.ll"],
+    ["map_own_class", "main.h"],
+    ["package_generic_class", "main.ll"],
+    ["package_generic_class", "main.h"],
+    ["package_generic_class", "node_modules_pkg_a_index.ll"],
+    ["package_generic_class", "node_modules_pkg_b_index.ll"],
+  ].map(([name, file]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file,
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
+  })),
+  // WP57 S3e: a class or interface renamed on import, which the seed refuses.
+  ...[
+    "class_import_rename",
+    "class_import_rename_pair",
+    "class_import_rename_private",
+    "class_import_rename_swap",
+    "class_import_rename_uses",
+    "iface_import_rename",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "a class or interface may be renamed on import",
+    why: `${name} renames a class or interface on import, which the 0.75.0 seed refuses as NL2120; the candidate binds the local name to the declared class and compiles it (WP57 S3e)`,
+  })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
   {
@@ -21107,12 +21881,6 @@ const DECLARED = [
     file: "exit",
     changelog: "optional chaining and nullish coalescing under --compat",
     why: "the case is compiled under --compat and uses optional calls as statements, which `optional-chaining` admits; the seed has no such feature and refuses it",
-  },
-  {
-    program: "tests/link/compat_optional_skipped_enum/main.ts",
-    file: "exit",
-    changelog: "optional chaining and nullish coalescing under --compat",
-    why: "the program's package.json turns on `optional-chaining` and it uses an optional call as a statement, which that feature admits; the seed has no such feature and refuses it",
   },
   {
     program: "tests/cases/perf_compat_number_i32.ts",
@@ -22060,6 +22828,14 @@ const DECLARED = [
     file,
     changelog: "the X25519 ladder",
     why: "std/crypto/x25519.ts's decode, encode, ladder and multiply are split into helpers the disassembly check reads, so the module every importer of nish/crypto/x25519 writes, and ed25519.ll, which compiles that field arithmetic, gain functions and renumber; no importer's own module moves",
+  })),
+  // WP41 S2: std/crypto/x25519.ts wipes a `u64[]` for its five-limb field, so a
+  // program that reaches it before nish/crypto/sha3 makes that copy of `wipe` first.
+  ...["tests/link/net_tls_rfc8448/main.ts", "tests/link/net_tls_rfc8448_f64/main.ts"].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "on five 51-bit limbs where the wide multiply is native",
+    why: "std/crypto/x25519.ts now wipes u64[] storage, so this program makes nish:secret's u64[] copy of wipe before its u8[] one, and sha3.ll defines the same two functions in the other order; neither body changes",
   })),
   // std/text.ts gains split, asciiUpper, asciiLower, padStart and padEnd.
   {
@@ -27295,6 +28071,14 @@ const DECLARED = [
       why: "the program declares module storage of a class or null, which the seed refuses with NL2686 and the candidate keeps as root storage, so only the candidate compiles it",
     })
   ),
+  // WP59 S3: this loader too. It stands above the entry below, which names the same
+  // file for a difference the seed already has, because the first match is the one used.
+  {
+    program: "tests/cases/host_import_string.ts",
+    file: "host_import_string.mjs",
+    changelog: "two memories by default for the wasm-host profile",
+    why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
+  },
   // A guarded loader marks a failed release or keep a `trap` only when no
   // panic recorded its own kind first (guardLoader, src/interop/wasm.ts).
   ...[
@@ -27925,7 +28709,6 @@ const DECLARED = [
       "examples/relay/main.ts": ["bytes.ll", "frame.ll", "hpack.ll", "json.ll", "peers.ll"],
       "tests/cases/ovf_loop_guard.ts": ["ovf_loop_guard.ll"],
       "tests/cases/storage_lend_bytes.ts": ["storage_lend_bytes.ll"],
-      "tests/link/crypto_p384/main.ts": ["der.ll"],
       "tests/link/json_encode_keys/main.ts": ["bytes.ll"],
       "tests/link/json_enum_string/main.ts": ["bytes.ll"],
       "tests/link/json_merge_patch/main.ts": ["bytes.ll"],
@@ -30189,6 +30972,10 @@ const DECLARED = [
     "std/testing's `Suite` stops its tallies at the largest `i32` through `testingCount`, so testing.ll moves (WP87 S2)",
     Object.fromEntries(S2_REST_TESTING.map((program) => [program, ["testing.ll"]]))
   ),
+  ...eqLinesF64(
+    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
+    Object.fromEntries(EQLINES_TESTING.map((program) => [program, ["testing.ll"]]))
+  ),
   ...s2RestPanicFree(
     "std/base64's encoder proves its reads and writes in range and routes its length check through `base64EncodedLength`, so base64.ll's bodies and strings move (WP87 S2)",
     {
@@ -31681,7 +32468,9 @@ const DECLARED = [
       "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
       "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
       "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_arena/main.ts": ["bytes.ll"],
       "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_plain/main.ts": ["bytes.ll"],
     }
   ),
   {
@@ -32125,6 +32914,13 @@ const DECLARED = [
     file: "exit",
     changelog: "nish/host/datagram, WebTransport datagrams for a page",
     why: "a case new in this change: it imports nish/host/datagram, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  // WP111 S12: nish/host/fetch is a module the seed's standard library lacks.
+  ...["tests/link/std_host_fetch/main.ts", "tests/link/std_host_fetch_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/fetch, a bounded request from a page's module",
+    why: "a case new in this change: it imports nish/host/fetch, which the reference's standard library does not have, so the reference refuses it",
   })),
   // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
   ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
@@ -33470,13 +34266,6 @@ const DECLARED = [
     changelog: "capture-free arrows in value position",
     why: "a case new in this change: it keeps an arrow that captures nothing as a function reference, which the reference refuses as an arrow in value position (NL2336)",
   })),
-  // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
-  {
-    program: "tests/link/std_relative_import/main.ts",
-    file: "exit",
-    changelog: "keep a std/ module's relative import of std/ in package nish",
-    why: "a case new in this change: it closes nish/gpu's handle classes with `using`, which the reference refuses (`GpuContext` cannot declare `[Symbol.dispose]`), and the candidate compiles it",
-  },
   // #3376 (WP66 S9): an unproved string argument is tested for NUL by @nish.ffi.nul, a returned C string is copied after one strchr.
   ...[
     ["tests/cases/caps_ffi_handle.ts", "caps_ffi_handle.ll"],
@@ -34191,6 +34980,62 @@ const DECLARED = [
     changelog: "boolean[] elements as i8 slots",
     why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the typed-JSON decoder's boolean[] stores and the values after them renumber",
   })),
+  // WP59 S3: a wasm-host build without --threads links two memories by default.
+  ...[
+    ["tests/cases/compact_root_page.ts", "compact_root_page.ll"],
+    ["tests/cases/export_loader_names_no_storage.ts", "export_loader_names_no_storage.ll"],
+    ["tests/cases/ffi_handle_host.ts", "ffi_handle_host.ll"],
+    ["tests/cases/host_import_string.ts", "host_import_string.ll"],
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+    ["docs/cookbook/storage-module.ts", "storage-module.ll"],
+    ["docs/cookbook/storage-root.ts", "storage-root.ll"],
+    ["docs/cookbook/storage-window.ts", "storage-window.ll"],
+    ["tests/link/break_core_wasm/main.ts", "director.ll"],
+    ["tests/link/break_core_wasm/main.ts", "game.ll"],
+    ["tests/link/break_core_wasm/main.ts", "gfx.ll"],
+    ["tests/link/break_core_wasm/main.ts", "intro.ll"],
+    ["tests/link/break_core_wasm/main.ts", "levels.ll"],
+    ["tests/link/break_core_wasm/main.ts", "menu.ll"],
+    ["tests/link/closure_wasm32/main.ts", "main.ll"],
+    ["tests/link/closure_wasm32/main.ts", "ops.ll"],
+    ["tests/link/fnref_sidecar_wasm32/main.ts", "main.ll"],
+    ["tests/link/fnref_sidecar_wasm32/main.ts", "stages.ll"],
+    ["tests/link/gfx_mat4_wasm/main.ts", "main.ll"],
+    ["tests/link/gfx_mat4_wasm/main.ts", "mat4.ll"],
+    ["tests/link/package_target_wasm32/main.ts", "main.ll"],
+    ["tests/link/package_target_wasm32/main.ts", "wasm.ll"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "main.ll"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "ring.ll"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "socket.wasm32.ll"],
+    ["tests/link/std_host_datagram_wasm32/main.ts", "datagram.wasm32.ll"],
+    ["tests/link/std_host_datagram_wasm32/main.ts", "main.ll"],
+    ["tests/link/std_host_datagram_wasm32/main.ts", "ring.ll"],
+    ["tests/link/std_host_fetch_wasm32/main.ts", "fetch.wasm32.ll"],
+    ["tests/link/std_host_fetch_wasm32/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "two memories by default for the wasm-host profile",
+    why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it; a module whose exports pass arrays or strings gains a `; nish.crossing` line per helper those signatures need, and declares nish_lend_result where an export returns one; one with such a line, or with an export that takes a ranged integer, gains a `; nish.arena` line; one whose storage the page shares gains a `; nish.mirror` line per storage; one that calls a host import declares the nish_import_* crossing helpers and a __wrap_ function per import; and a loop pass that rewinds the arena always calls nish_arena_release, with no inline rewind",
+  })),
+  // WP59 S3: the loaders of the same builds.
+  ...[
+    ["tests/cases/ffi_handle_host.ts", "ffi_handle_host.mjs"],
+    ["tests/cases/host_import_call.ts", "host_import_call.mjs"],
+    ["docs/cookbook/storage-module.ts", "storage-module.mjs"],
+    ["docs/cookbook/storage-window.ts", "storage-window.mjs"],
+    ["tests/link/break_core_wasm/main.ts", "main.mjs"],
+    ["tests/link/std_host_game/main.ts", "main.mjs"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "main.mjs"],
+    ["tests/link/std_host_datagram_wasm32/main.ts", "main.mjs"],
+    ["tests/link/std_host_fetch_wasm32/main.ts", "main.mjs"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "two memories by default for the wasm-host profile",
+    why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
+  })),
   ...[
     ["bench/std-cli-flags.ts", "cli-flags.ll"],
     ["bench/std-release.ts", "dns-resolver.ll"],
@@ -34289,6 +35134,29 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
+  // WP62 S5 (#3610): JsonNumber.text() has no panic path left, which moves the nish/json-typed module of these programs.
+  ...[
+    "tests/link/class_private_json/main.ts",
+    "tests/link/json_check_no_panic/main.ts",
+    "tests/link/json_check_state/main.ts",
+    "tests/link/json_coerce/main.ts",
+    "tests/link/json_coerce_differential/main.ts",
+    "tests/link/json_coerce_stops/main.ts",
+    "tests/link/json_constraint_number_no_panic/main.ts",
+    // Compared only under `--no-sidecars`: with the sidecars on, both compilers refuse it.
+    "tests/link/schema_coerce/main.ts",
+    "tests/link/schema_presence/main.ts",
+  ].map((program) => ({
+    program,
+    file: "json-typed.ll",
+    changelog: "WP62 S5 — the schema corpus and the guide page",
+    why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
+  })),
+  // WP62 S5: schema_presence is new in this change and compiles nish/testing, which #3951 moved.
+  ...eqLinesF64(
+    "the program is new and compiles nish/testing whole, whose `eqLines` numbers the differing line as an `f64`",
+    { "tests/link/schema_presence/main.ts": ["testing.ll"] }
+  ),
   // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
   {
     program: "src/tools/schema/constraints.ts",
@@ -34390,6 +35258,33 @@ const DECLARED = [
     changelog: "interface method signatures and T extends I",
     why: "a snippet new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
   },
+  // WP99 S8 (#2799): programs new in this change, whose `declare const` and `declare let` the reference cannot parse.
+  ...[
+    "tests/cases/ffi_global.ts",
+    "docs/cookbook/decl-ffi-global.ts",
+    "tests/link/ffi_global_libc_variable/main.ts",
+    "tests/link/ffi_global_modules/main.ts",
+    "tests/link/ffi_global_private_function/main.ts",
+    "tests/link/ffi_global_threads_read/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "declare const and declare let bind a C global variable",
+    why: "a program new in this change: it declares a C variable with `declare const` or `declare let`, which the reference refuses as a syntax error at module level",
+  })),
+  // The same change: these programs now reach the emitter, through src/features/module-storage/c-global-rules.ts.
+  ...[
+    ["src/features/module-storage/c-global-rules.ts", "c-global-rules.h"],
+    ["src/features/module-storage/c-globals.ts", "c-globals.h"],
+    ["src/tools/c-import/c-import.ts", "c-import.h"],
+  ].flatMap(([program, header]) =>
+    ["abi.ll", "attributes.ll", "compilation.ll", header].map((file) => ({
+      program,
+      file,
+      changelog: RETURNED_SORT_OR_WRAP,
+      why: "the program now holds `analyzeFunctions`, whose `units` is no longer `readonly` (nor `const` in the header), as `settleBuilderScopes` hands it to `map`'s template",
+    })),
+  ),
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],
@@ -34477,6 +35372,47 @@ const DECLARED = [
     changelog: "std/ui/node and std/ui/dirty",
     why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // WP92 S6: programs that import `nish/ui/node` for its layout, which the reference does not have.
+  ...[
+    "bench/std-ui-layout.ts",
+    "bench/ui-layout/main.ts",
+    "tests/cases/ui_bind_styles/main.ts",
+    "tests/cases/ui_layout_absolute/main.ts",
+    "tests/cases/ui_layout_align/main.ts",
+    "tests/cases/ui_layout_aspect/main.ts",
+    "tests/cases/ui_layout_baseline/main.ts",
+    "tests/cases/ui_layout_box/main.ts",
+    "tests/cases/ui_layout_chrome/main.ts",
+    "tests/cases/ui_layout_content/main.ts",
+    "tests/cases/ui_layout_dirty/main.ts",
+    "tests/cases/ui_layout_flex/main.ts",
+    "tests/cases/ui_layout_gap/main.ts",
+    "tests/cases/ui_layout_justify/main.ts",
+    "tests/cases/ui_layout_lines/main.ts",
+    "tests/cases/ui_layout_margin/main.ts",
+    "tests/cases/ui_layout_measure/main.ts",
+    "tests/cases/ui_layout_mixed/main.ts",
+    "tests/cases/ui_layout_sizes/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/ui/layout",
+    why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // WP92 S6: programs the reference compiles since it has `nish/ui/node`, whose tree now carries a layout.
+  ...[
+    ["bench/std-ui-app.ts", ["app.ll", "std-ui-app.ll"]],
+    ["bench/std-ui-node.ts", ["std-ui-node.ll"]],
+    ["tests/cases/ui_app_events/main.ts", ["app.ll", "main.ll"]],
+    ["tests/cases/ui_app_frame/main.ts", ["app.ll", "main.ll"]],
+  ].flatMap(([program, own]) =>
+    [...own, "dirty.ll", "layout.ll", "node.ll", "signals.ll"].map((file) => ({
+      program,
+      file,
+      changelog: "std/ui/layout",
+      why: "nish/ui/node now imports the new nish/ui/layout and lays its tree out, so layout.ll is a module the reference does not write, and Ui, UiNode and Dirty gain the fields that hold the layout, which moves every module that names those types",
+    })),
+  ),
   // WP92 S4: programs that import `nish/ui/app`, which the reference does not have.
   ...[
     "bench/std-ui-app.ts",
@@ -34484,6 +35420,7 @@ const DECLARED = [
     "examples/ui/todos.ts",
     "tests/cases/ui_app_events/main.ts",
     "tests/cases/ui_app_frame/main.ts",
+    "tests/cases/ui_app_measure/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
@@ -34556,6 +35493,13 @@ const DECLARED = [
     file: "exit",
     changelog: "out-of-range numbers take their default",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export",
+  })),
+  // WP70 S6: the module and the programs over it are new.
+  ...["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/glob",
+    why: "a program new in this change: it imports nish/glob, which the reference does not have",
   })),
   // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
   ...[
@@ -34875,6 +35819,44 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP99 S2 (#2793): the programs that name `i8` or `i16`, which no released nish has.
+  ...[
+    "docs/cookbook/expr-small-signed.ts",
+    "tests/cases/ffi_global_small_signed.ts",
+    "tests/cases/ffi_narrow_aarch64.ts",
+    "tests/cases/ffi_narrow_windows.ts",
+    "tests/cases/ffi_small_signed.ts",
+    "tests/cases/ffi_small_signed_callback.ts",
+    "tests/cases/i8_i16_arith.ts",
+    "tests/cases/i8_i16_const_fold.ts",
+    "tests/cases/i8_i16_overflow.ts",
+    "tests/cases/i8_i16_places.ts",
+    "tests/cases/port_num_ushr_small_signed.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change and names i8 or i16, which the reference does not know, so the reference refuses it",
+  })),
+  {
+    program: "tests/link/c_import_char_sign/main.ts",
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the module records that it was written for an unsigned plain `char`, which the reference does not read and the candidate refuses (NL3073)",
+  },
+  {
+    program: "tests/link/struct_reach_ranged/main.ts",
+    file: "main.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change: the reference reads a range's low bound as a type id and declares a struct the module never reaches",
+  },
+  // Differs only when the comparison targets aarch64 Linux: on x86-64 both compilers write the attribute.
+  {
+    program: "tests/cases/ffi_narrow_zeroext.ts",
+    file: "ffi_narrow_zeroext.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "AArch64 Linux and Win64 promise no extension on a narrow result, so the `declare` and the `call` of a C function that returns a `u8` or a `boolean` drop the `zeroext` the reference writes there; the parameters keep theirs",
+  },
   // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
   ...Object.entries({
     "tests/link/net_http_server_flush/main.ts": [
@@ -35015,6 +35997,83 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  // `HttpRequest` carries the body bytes counted for it and `HttpHandler` their total, so each gains a field and the class two methods.
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_http_server_flush/main.ts",
+    "tests/link/net_prefork_spread/main.ts",
+    "tests/link/net_websocket_batch/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: "bound the static file bytes waiting to be sent",
+    why: "HttpRequest gains the field that counts its body bytes and HttpHandler the total with the methods that read and add to it, so both structs and the fields after them move",
+  })),
+  // The two cases that ship with it. The slow reader's client is refused by the seed; the stall is met by a std/ older than HEAD's.
+  {
+    program: "tests/link/net_static_slow_reader/main.ts",
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its client's `header` field is initialized with an array literal of nine numbers, which the reference refuses as an initializer that must be a literal; a default run hides this behind the sidecar build both compilers refuse",
+  },
+  ...byFinding("bound the static file bytes waiting to be sent")(
+    "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers, whose HttpRequest and HttpServerRequest count no body bytes, and whose modules lack exports added since",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "handler.ll",
+        "main.h",
+        "main.ll",
+        "main.mjs",
+        "net_http_server_carriers_client.ll",
+        "net_http_server_carriers_rig.ll",
+        "net_http_server_stream_client.ll",
+        "net_http_server_stream_rig.ll",
+        "rig.ll",
+        "rows.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  {
+    program: "tests/link/net_http_server_h2_stall/main.ts",
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["zlib.ll"] }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_common_client.ll",
+        "net_tls_resume_client.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
+  ...byFinding("smaller gzip bodies for small responses")(
+    "GzipCompressor gains compressSmall, so gzip.ll gains it and the declarations of Deflater.compressSmall, compressSmallRange and collectSmall, and the lines after them move",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["gzip.ll"] }
+  ),
+  ...byFinding("smaller gzip bodies for small responses")(
+    "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["http-compress.ll"] }
+  ),
   // WP109 S9 (#3764): tests/link/crypto_rsa_sign_proven is new, so it meets the std/crypto changes since the last release for the first time.
   {
     program: "tests/link/crypto_rsa_sign_proven/main.ts",
@@ -35065,6 +36124,75 @@ const DECLARED = [
       "tests/link/net_quic_stream_ready_f64/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
     }
   ),
+  ...[
+    "caps_same_name_nested",
+    "caps_same_name_relative",
+    "caps_same_name_unresolved",
+    "link_same_name_nested",
+    // Compared only under --no-sidecars.
+    "link_same_name_relative",
+    "link_same_name_unresolved",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a granted name, which the seed gives the grant of the first",
+  })),
+  {
+    program: "tests/link/caps_same_name_lock/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a name, which the seed holds to the lockfile row of the first",
+  },
+  {
+    program: "tests/link/caps_same_name_sibling/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
+  },
+  ...[
+    "caps_same_name_narrow_lock",
+    "caps_same_name_path_key",
+    "caps_same_name_sandbox",
+    "link_same_name_path_key",
+    // Compared only under --no-sidecars.
+    "link_same_name_alias",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+  })),
+  ...["caps_same_name_shared_narrow", "caps_same_name_shared_value"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a package uses a module that is in no package, which the seed takes for the root package's",
+  })),
+  ...["caps_same_name_inside_other", "caps_same_name_link_into"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
+  })),
+  {
+    program: "tests/link/caps_same_name_linked_path/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a linked package has its own copy of a granted name, which the seed gives the grant of the root's",
+  },
+  {
+    program: "tests/link/caps_same_name_alias/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by the name it is installed under, and the seed looks for the name in its manifest",
+  },
+  {
+    program: "tests/link/caps_same_name_lock_row/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the lockfile has a row for each of two packages of one name, and the seed reads one row per name",
+  },
   ...[
     ["src/compile.ts", "constraints.ll"],
     ["src/compile.ts", "json-number.ll"],
@@ -35143,6 +36271,132 @@ const DECLARED = [
     changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
   },
+  // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "nish/net/hpack gains the class `HpackRepeat` and `Http2Connection` holds two of them, so a module that lays out the connection or a header that names the class moves, and `HpackHuffman` fills a second table in the unused high bits of `symbols`, so a module that carries its constructor moves while its layout stays",
+    {
+      "bench/std-net-qpack.ts": ["std-net-qpack.h"],
+      "tests/link/net_http_server_flush/main.ts": ["peer.ll"],
+      "tests/link/net_http_server_h2_stall/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["peer.ll"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "the program tests `HpackRepeat`, which the seed's nish/net/hpack does not export, so only the candidate compiles it",
+    {
+      "tests/link/net_hpack_repeat/main.ts": ["exit"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "a case new in this change that imports nish/net/http2 or nish/net/http-server, and nish/bytes: the reference ships an older std/, whose HTTP/2 connection keeps no repeated header block and whose modules lack exports added since",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "checks.ll",
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_f64/main.ts": ["bytes.ll", "checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http2_cleartext_harness.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  // WP109 S8 (#3844): what the small gzip encoder moved, in the new WP109 S4 programs.
+  ...[
+    ["tests/link/net_http2_end_stream/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "ws.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "ws.ll", "CALLER_LL"],
+  ].map(([program, file, why]) => ({ program, file, changelog: GZIP_SMALL, why: GZIP_SMALL_WHY[why] })),
+  // WP95 S3 (#2480), WP68 S4 (#1963) and CRYPTO S4 (#832): what those changes moved, in the new WP109 S4 programs.
+  ...byFinding("for-of in place of index loops that only read the element")(
+    "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["http2-tls.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["http2-tls.ll"],
+    }
+  ),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["zlib.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "client.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_tcp_harness.ll",
+        "p384.ll",
+        "record.ll",
+        "server.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
   ...["main.h", "main.ll"].map((file) => ({
     program: "tests/link/std_yaml_deep_indent/main.ts",
@@ -35156,7 +36410,657 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S3 (#2042): the YAML loader's non-finite numbers and resolved keys, both off by default.
+  {
+    program: "tests/link/std_yaml_json_options/main.ts",
+    file: "exit",
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "a case new in this change: it reads `JSON_NUMBER_ERR_NAN` and sets two `YamlJsonLoader` options, none of which the reference's std/ has, so only the candidate compiles it",
+  },
+  ...[
+    ["tests/link/class_private_json/main.ts", "json-number.ll"],
+    ["tests/link/json_check_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/json_check_state/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-pointer.ll"],
+    ["tests/link/json_coerce/main.ts", "json-value.ll"],
+    ["tests/link/json_coerce_differential/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce_stops/main.ts", "json-number.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/schema_presence/main.ts", "json-number.ll"],
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    ["tests/link/schema_coerce/main.ts", "json-number.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "jsonNumberCompare orders `.inf` and `-.inf` and refuses `.nan`, and JsonDocument gains `isFinite` and reads and writes the three, so the two modules gain functions and strings, nish/json-pointer declares the new methods, and the numbering after them moves",
+  })),
+  // #3865: the TLS, certificate, JWT and Postgres checks, and the four link cases new with them.
+  {
+    program: "tests/link/std_postgres_sslmode/main.ts",
+    file: "exit",
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: it reads `PG_TARGET_BAD_SSLMODE`, which the reference's nish/net/postgres does not export, so only the candidate compiles it",
+  },
+  ...["jwt.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_jwt_reuse/main.ts",
+    file,
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: `JwtVerifier` gains the private method `clearClaims`, which jwt.ll defines and main.ll declares, so the lines after it move",
+  })),
+  ...byFinding("TLS, certificate, JWT and Postgres checks follow their documented rules")(
+    "`selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities, so its loop has a second condition and the labels and values after it renumber",
+    {
+      "tests/link/net_fetch_async_coding/main.ts": ["tls.ll"],
+      "tests/link/net_fetch_gzip_split_header/main.ts": ["tls.ll"],
+      "tests/link/net_http_fetch_no_panic/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["tls.ll"],
+      "tests/link/net_sse_fetch/main.ts": ["tls.ll"],
+      "tests/link/net_static_slow_reader/main.ts": ["tls.ll"],
+      "tests/link/net_tls_psk_many/main.ts": ["tls.ll"],
+    }
+  ),
+  ...eqLinesF64("a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64`", {
+    "tests/link/crypto_jwt_reuse/main.ts": ["testing.ll"],
+    "tests/link/crypto_pki_dns_constraint/main.ts": ["testing.ll"],
+    "tests/link/net_tls_psk_many/main.ts": ["testing.ll"],
+  }),
+  // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
+  ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "jsonc-parser's recovery, as @stoplight/json drives it",
+    why: "a program new in this change: it imports nish/json-recover, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  // WP77 S2: the programs that use the byte-range forms of nish/crypto/base64url or the Keychain backend.
+  ...["tests/link/crypto_base64url_range/main.ts", "tests/link/crypto_base64url_range_long_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports the byte-range forms, which the reference's nish/crypto/base64url does not have",
+  })),
+  {
+    program: "tests/link/std_credential_keychain/main.ts",
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  },
+  // WP76 S1 (#2086): the five programs that import nish/net/http2-client, a module new in this change.
+  ...[
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "bench/std-net-http2-client.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/net/http2-client, a sans-IO HTTP/2 client connection",
+    why: "a program new in this change: it imports `nish/net/http2-client`, a module the reference refuses as no part of its standard library",
+  })),
+  // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
+  // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
+  ...[
+    ["bench/http1-conn/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_into/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.ll"],
+    ["tests/link/std_http_compress_window/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "gzip header and text replacement cost",
+    why: "nish/compress/gzip gains `GzipHeaderScan`, which its two readers hold, so the struct lines, the header reader and the numbering after them move wherever the module is reached",
+  })),
+  {
+    program: "tests/link/std_gzip_split_header/main.ts",
+    file: "bytes.ll",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it links nish/bytes, which has moved since the reference's release",
+  },
+  {
+    program: "tests/link/net_fetch_gzip_split_header/main.ts",
+    file: "exit",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
+  },
+  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
+  // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
+  {
+    changelog: "end a regex search's group pass where the match ends",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so, and a C header that prints the class prints its fields so; those lines are the only ones this excuses",
+    undo: (text) =>
+      text
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
+          "$1, i1 noundef zeroext)$2",
+        )
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.addThread\(%struct\.Regex\* noundef nonnull) align/gm,
+          "$1 readonly align",
+        )
+        .replace(
+          /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
+          "$1, i32, double, double, i32,",
+        )
+        .replace(
+          /^( {2}double innerWaste;\n {2}double innerGain;\n)( {2}int32_t dPrefOff;\n)( {2}int32_t \w+;\n) {2}uint32_t visits;\n/gm,
+          "$2$1$3",
+        ),
+  },
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/tools/schema/constraints.ts",
+    "src/tools/schema/emit.ts",
+    "docs/cookbook/json-constraints.ts",
+    "bench/std-json-constraints.ts",
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    "tests/link/json_check_threads/main.ts",
+    "tests/link/json_constraints/main.ts",
+    "tests/link/schema_refs/main.ts",
+  ].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
+  // WP41 S4 (#2061): the two programs that compile `mulHigh` for wasm32.
+  ...[
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a cheaper wasm32 lowering for mulHigh",
+    why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
+  })),
+  // std/net/buffer-pool.ts: a misused give answers false, where the reference's panics.
+  ...[
+    "tests/link/net_buffer_pool/main.ts",
+    "tests/link/net_buffer_pool_bad_give/main.ts",
+    "tests/link/net_buffer_pool_bad_length/main.ts",
+    "tests/link/net_buffer_pool_bad_used/main.ts",
+    "tests/link/net_buffer_pool_bad_used_negative/main.ts",
+    "tests/link/net_buffer_pool_misgiven/main.ts",
+    "tests/link/net_buffer_pool_spent/main.ts",
+    "tests/link/net_tls_wipes/main.ts",
+    "tests/link/net_tls_wipes_f64/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "it reads the boolean a give answers, where the reference's `give` and `giveSecret` answer nothing, so only the candidate compiles it",
+  })),
+  ...[
+    "bench/serve-plain/main.ts",
+    "bench/std-net-quic-streams.ts",
+    "bench/std-net-static.ts",
+    "bench/std-release.ts",
+    "tests/link/crypto_jwt_wycheproof/main.ts",
+    "tests/link/crypto_jwt_wycheproof_f64/main.ts",
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_grpc_buffer/main.ts",
+    "tests/link/net_hpack_repeat/main.ts",
+    "tests/link/net_hpack_repeat_f64/main.ts",
+    "tests/link/net_http1_commit_window/main.ts",
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "tests/link/net_http2_end_stream/main.ts",
+    "tests/link/net_http2_end_stream_f64/main.ts",
+    "tests/link/net_http2_end_stream_h2c/main.ts",
+    "tests/link/net_http2_end_stream_held/main.ts",
+    "tests/link/net_http3_file_date/main.ts",
+    "tests/link/net_http3_file_date_f64/main.ts",
+    "tests/link/net_http_server_flush/main.ts",
+    "tests/link/net_http_server_h2_stall/main.ts",
+    "tests/link/net_http_server_h2c_lazy_cost/main.ts",
+    "tests/link/net_http_server_h2c_lazy_mixed/main.ts",
+    "tests/link/net_http_server_h2c_lazy_refused/main.ts",
+    "tests/link/net_http_server_h2c_lazy_reuse/main.ts",
+    "tests/link/net_http_server_lazy_pool/main.ts",
+    "tests/link/net_http_server_lazy_slots/main.ts",
+    "tests/link/net_http_server_stream_freed/main.ts",
+    "tests/link/net_prefork_spread/main.ts",
+    "tests/link/net_proto_getsum/main.ts",
+    "tests/link/net_quic_stream_ready/main.ts",
+    "tests/link/net_quic_stream_ready_f64/main.ts",
+    "tests/link/net_serve_deadline_default/main.ts",
+    "tests/link/net_serve_many_bursts/main.ts",
+    "tests/link/net_serve_slow_handlers/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+    "tests/link/net_static_slow_reader/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_websocket_batch/main.ts",
+    "tests/link/std_postgres_async_reconnect/main.ts",
+    "tests/link/std_postgres_async_tls_panic/main.ts",
+    "tests/link/net_handler_lifo/main.ts",
+    "tests/link/net_handler_shed/main.ts",
+    "tests/link/std_postgres_async_handshake/main.ts",
+    "tests/link/std_postgres_sslmode/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+  ].map((program) => ({
+    program,
+    file: "buffer-pool.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`give` and `giveSecret` return a boolean and lose their panics and the messages those built, so the module loses strings and renumbers",
+  })),
+  ...[
+    ["tests/link/crypto_jwt_wycheproof/main.ts", "fetch.ll"],
+    ["tests/link/crypto_jwt_wycheproof/main.ts", "record.ll"],
+    ["tests/link/crypto_jwt_wycheproof_f64/main.ts", "fetch.ll"],
+    ["tests/link/crypto_jwt_wycheproof_f64/main.ts", "record.ll"],
+    ["tests/link/net_buffer_pool_size_zero/main.ts", "main.ll"],
+    ["tests/link/net_buffer_pool_try_take/main.ts", "main.ll"],
+    ["tests/link/net_fetch_async_coding/main.ts", "fetch.ll"],
+    ["tests/link/net_fetch_async_coding/main.ts", "record.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "fetch.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "main.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "record.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "checks.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "peer.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "record.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "checks.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "peer.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "record.ll"],
+    ["tests/link/net_http2_client/main.ts", "checks.ll"],
+    ["tests/link/net_http2_client/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client/main.ts", "peer.ll"],
+    ["tests/link/net_http2_client_errors/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_errors/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "checks.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http3_file_date/main.ts", "record.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "record.ll"],
+    ["tests/link/net_http_fetch/main.ts", "coding.ll"],
+    ["tests/link/net_serve_slow_handlers/main.ts", "record.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "fetch.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "main.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "client.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "http2-tls.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "main.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h1_tls_client.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h1_tls_rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h2c_preface_rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "peers.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "static.ll"],
+    ["tests/link/net_fetch_async_https_flat/main.ts", "limits.ll"],
+    ["tests/link/net_http_fetch_no_panic/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "taken.ll"],
+    ["tests/link/std_postgres_async_reconnect/main.ts", "record.ll"],
+    ["tests/link/std_postgres_async_tls_panic/main.ts", "record.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "h2-site.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "http2-tls.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "limits.ll"],
+    ["tests/link/net_handler_lifo/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_handler_lifo/main.ts", "record.ll"],
+    ["tests/link/net_handler_shed/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_handler_shed/main.ts", "record.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2-limits.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2-site.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "http2-tls.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "limits.ll"],
+    ["tests/link/std_postgres_async_handshake/main.ts", "record.ll"],
+    ["tests/link/std_postgres_sslmode/main.ts", "main.ll"],
+    ["tests/link/std_postgres_sslmode/main.ts", "record.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "the methods that give a borrowed buffer back (`Http2Connection.giveInput`, `TlsRecordReader.reset` and their siblings) return a boolean, and `QuicStreams` gains a field that records a refused give, so each module that declares them, lays that class out or prints it in a header moves and renumbers",
+  })),
+  // Two causes at once, and neither alone is the whole difference: this change's
+  // `QuicStreams` field, and #3949's `Http3Server` batch fields, which the
+  // 0.75.0 seed's std/ lacks.
+  ...[
+    ["tests/link/net_http3_file_date/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date/main.ts", "peer.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "peer.ll"],
+    ["tests/link/net_http3_server_bad_config/main.ts", "loopback.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "loopback.ll"],
+    ["tests/link/net_relay/main.ts", "open.ll"],
+    ["tests/link/net_relay_f64/main.ts", "open.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`QuicStreams` gains a field that records a refused give, and `Http3Server` gains the fields that hold a batch of sends (#3949), so each module that lays the two out or prints them in a header moves and renumbers",
+  })),
+  // A case new in this change. The reference builds it against its own std/, so
+  // each file differs as `tests/link/net_relay`'s file of that name does.
+  ...[
+    "buffer-pool.ll",
+    "main.h",
+    "main.ll",
+    "net_webtransport_peer.ll",
+    "record.ll",
+    "relay.ll",
+    "rig.ll",
+    "webtransport.ll",
+  ].map((file) => ({
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a relay case new in this change: the reference's std/ has a give that panics, no `QuicStreams` field for a refused give and no batch fields in `Http3Server` (#3949), so the pool, the modules that give and the modules that lay those classes out all differ",
+  })),
+  {
+    program: "examples/relay/main.ts",
+    file: "exit",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "the relay drops its --allow-panics opt-out, and the reference's `openHttp3Server`, `Http3Server.receive` and `Http3Server.flush` can panic, so its strict build refuses the program",
+  },
+  // The case's own copy of nish/testing, and `selectTicket`'s second condition (#3963).
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "testing.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64` (#3747)",
+  },
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "tls.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that links nish/net/tls, whose `selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities (#3963), so its loop has a second condition and the labels and values after it renumber",
+  },
+  // `main`'s own omission, not this change's: tests/nish-cmp/mldsa-certificate-chains.js lists the sibling programs.
+  {
+    program: "tests/link/std_postgres_async_reconnect/main.ts",
+    file: "mldsa.ll",
+    changelog: "ML-DSA-65 certificate chains in x509 and pki",
+    why: "std/crypto/x509.ts checks an ML-DSA-65 certificate signature through nish/crypto/mldsa, and this program links it, so it now writes that module",
+  },
+  ...["buffer-pool.ll", "bytes.ll", "main.ll", "net_tls_resume_client.ll", "record.ll"].map((file) => ({
+    program: "tests/link/net_tls_psk_many/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`give` and `giveSecret` return a boolean and lose their panics, and the TLS record methods that give a buffer back return one too, so the pool, the record layer and the modules that declare their methods move and renumber",
+  })),
+  // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
+  ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
+    (program) =>
+      byFinding("an HTTP server makes slots and requests when first used")(
+        "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
+        {
+          [program]: [
+            "client.ll",
+            "ct.ll",
+            "gzip.ll",
+            "handler.ll",
+            "hkdf.ll",
+            "hmac.ll",
+            "http-compress.ll",
+            "http2-tls.ll",
+            "main.ll",
+            "mlkem.ll",
+            "net_tls_record_common_bytes.ll",
+            "p384.ll",
+            "peer.ll",
+            "peers.ll",
+            "quic-conn-cid.ll",
+            "record.ll",
+            "rig.ll",
+            "rsa-sign.ll",
+            "std_bytes.ll",
+            "taken.ll",
+            "tls.ll",
+            "zlib.ll",
+          ],
+        }
+      )
+  ),
+  // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
+  ...Object.entries({
+    class_private_json: ["json-typed.ll"],
+    json_check_no_panic: ["json-typed.ll"],
+    json_check_state: ["json-typed.ll"],
+    json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
+    json_coerce_differential: ["json-typed.ll", "main.ll"],
+    json_coerce_stops: ["json-typed.ll"],
+    net_static_slow_reader: ["handler.ll"],
+    schema_coerce: ["main.ll"],
+    schema_presence: ["main.ll"],
+    std_json_writer_arena: ["main.ll"],
+    std_json_writer_plain: ["main.ll"],
+  }).flatMap(([dir, files]) =>
+    files.map((file) => ({
+      program: `tests/link/${dir}/main.ts`,
+      file,
+      changelog: "a faster JSON writer",
+      why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
+    }))
+  ),
+  // WP59 S3: `src/codegen/emit.ts` imports `src/interop/`, so more programs hold its modules.
+  ...[
+    ...[
+      "src/analysis/arena-report.ts",
+      "src/analysis/attributes.ts",
+      "src/analysis/bounds.ts",
+      "src/analysis/compact-rule.ts",
+      "src/analysis/escape.ts",
+      "src/analysis/fill-dead.ts",
+      "src/analysis/inline-arrays.ts",
+      "src/analysis/panics.ts",
+      "src/analysis/ranges.ts",
+      "src/checker/annotations.ts",
+      "src/checker/arrays.ts",
+      "src/checker/assignment.ts",
+      "src/checker/builtins.ts",
+      "src/checker/checker.ts",
+      "src/checker/constants.ts",
+      "src/checker/context.ts",
+      "src/checker/declarations.ts",
+      "src/checker/expressions.ts",
+      "src/checker/generics.ts",
+      "src/checker/hygiene.ts",
+      "src/checker/loop-flow.ts",
+      "src/checker/members.ts",
+      "src/checker/program.ts",
+      "src/checker/result.ts",
+      "src/checker/statements.ts",
+      "src/checker/structs.ts",
+      "src/checker/validator.ts",
+      "src/checker/visibility.ts",
+      "src/codegen/arrays.ts",
+      "src/codegen/builtins.ts",
+      "src/codegen/classes.ts",
+      "src/codegen/control.ts",
+      "src/codegen/debug.ts",
+      "src/codegen/emit.ts",
+      "src/codegen/ops.ts",
+      "src/codegen/result.ts",
+      "src/codegen/strings.ts",
+      "src/codegen/tbaa.ts",
+      "src/codegen/util.ts",
+      "src/contracts/caller.ts",
+      "src/contracts/fault-eval.ts",
+      "src/contracts/fault.ts",
+      "src/contracts/violation.ts",
+      "src/contracts/window.ts",
+      "src/driver/options.ts",
+      "src/features/accumulate/check.ts",
+      "src/features/accumulate/emit.ts",
+      "src/features/async/check.ts",
+      "src/features/async/emit.ts",
+      "src/features/builder/check.ts",
+      "src/features/builder/emit.ts",
+      "src/features/builder/report.ts",
+      "src/features/collections/emit.ts",
+      "src/features/collections/fusion.ts",
+      "src/features/compat/compat.ts",
+      "src/features/compat/date.ts",
+      "src/features/compat/defaults.ts",
+      "src/features/compat/overloads.ts",
+      "src/features/failure/failure.ts",
+      "src/features/failure/seams.ts",
+      "src/features/fnrefs/emit.ts",
+      "src/features/fnrefs/fnrefs.ts",
+      "src/features/fnrefs/places.ts",
+      "src/features/handles/handles.ts",
+      "src/features/json/emit.ts",
+      "src/features/json/typed.ts",
+      "src/features/module-storage/root.ts",
+      "src/features/module-storage/storage.ts",
+      "src/features/parallel/emit.ts",
+      "src/features/parallel/parallel.ts",
+      "src/features/region/check.ts",
+      "src/features/region/emit.ts",
+      "src/features/region/rules.ts",
+      "src/features/secret/emit.ts",
+      "src/features/secret/secret.ts",
+      "src/features/shm-window/emit.ts",
+      "src/features/shm-window/window.ts",
+      "src/features/simd/hints.ts",
+      "src/features/simd/kernels.ts",
+      "src/features/simd/simd.ts",
+      "src/portability/numbers.ts",
+      "src/portability/portability.ts",
+      "src/portability/records.ts",
+      "src/portability/strings.ts",
+    ].flatMap((program) => [
+      [program, "abi.ll"],
+      [program, "compilation.ll"],
+    ]),
+    ...[
+      "src/capabilities/report.ts",
+      "src/diagnostics/fix.ts",
+      "src/driver/build-cache.ts",
+      "src/driver/compilation.ts",
+      "src/driver/run-cache.ts",
+      "src/driver/upgrade.ts",
+      "src/driver/watch.ts",
+      "src/dump/checked.ts",
+      "src/dump/dump.ts",
+      "src/tools/proto/cli.ts",
+      "src/tools/schema/cli.ts",
+      "tests/link/module_target_std_twin/main.ts",
+    ].map((program) => [program, "abi.ll"]),
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the emitter now imports `src/interop/`, so the program holds this module, whose declaration of `analyzeFunctions` takes `units` without `readonly`, as `settleBuilderScopes` hands it to `map`'s template",
+  })),
+  // The same change in two programs only the IR-only pass (--no-sidecars) compares: both compilers refuse their sidecars.
+  ...[
+    ["tests/link/net_static_slow_reader/main.ts", "handler.ll"],
+    ["tests/link/schema_coerce/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a faster JSON writer",
+    why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
+  })),
+  ...FETCH_H2_ALPN_DECLARED,
+  // An array grown through what a function answered counts as grown itself, so the function growing it opens no scope.
+  ...["answer", "argv", "call", "field", "function", "let", "loop", "map", "method", "object", "root", "wrapped"].map((name) => ({
+    program: `tests/cases/mem_grow_alias_${name}.ts`,
+    file: `mem_grow_alias_${name}.ll`,
+    changelog: "Keep an array grown through a helper's answer",
+    why: "the functions that grow an array the caller can reach through a second name open no arena scope, so the grown buffer lives as long as the caller's array",
+  })),
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/codegen/checked-strings.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/features/dyn/dispatch.ts",
+    "src/features/dyn/emit.ts",
+    "src/features/dyn/places.ts",
+    "src/features/dyn/refuse.ts",
+    "src/features/handles/ties.ts",
+    "src/features/module-storage/c-global-rules.ts",
+    "src/features/module-storage/c-globals.ts",
+    "src/interop/hpp.ts",
+    "src/tools/c-import/c-import.ts",
+    "src/tools/c-import/cpp-import.ts",
+  ].map((program) => ({
+    program,
+    file: "parallel.ll",
+    changelog: "Keep an array grown through a helper's answer",
+    why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+  })),
+  // Two new gRPC programs: what a server's memory does over many calls, and a reply read through a slow window.
+  ...Object.entries({
+    "tests/link/net_grpc_memory/main.ts": ["grpc.ll", "main.ll", "peers.ll", "rig.ll", "taken.ll"],
+    "tests/link/net_grpc_window/main.ts": ["grpc.ll", "main.h", "main.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "Keep a gRPC server's memory flat over any number of calls",
+      why: "a program new in this change, compared against the older std/ the reference ships: `GrpcServer` here keeps its reply buffers in fields, and the HTTP server's structs it lays out have grown since",
+    }))
+  ),
+  ...Object.entries({
+    "tests/link/net_grpc_memory/main.ts": [
+      "buffer-pool.ll",
+      "http2-tls.ll",
+      "net_tls_record_common_bytes.ll",
+      "peer.ll",
+      "record.ll",
+    ],
+    "tests/link/net_grpc_window/main.ts": ["buffer-pool.ll", "http2-tls.ll", "peer.ll", "record.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "BufferPool.give and giveSecret answer false for a misused give",
+      why: "the reference's `BufferPool.give` panics on a misused give, where here it and the methods that give a borrowed buffer back return a boolean, so the pool, the record layer and the modules that declare them move and renumber",
+    }))
+  ),
 ]
+
+/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
+const TWO_STDS_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
+
+/**
+ * The refusal of a program whose `args` name the checkout's own host module
+ * (`--host std/gpu/web.ts`). A reference installed elsewhere reads its own
+ * `nish/gpu/context` against that file from the other copy, so `GpuContext` is
+ * no handle class to it and may not declare its disposal.
+ */
+const TWO_STDS_HOST_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: `GpuContext` cannot declare `\[Symbol\.dispose\]`:/
 
 /**
  * The programs that reach one `std/` module by two routes: by a relative path
@@ -35167,30 +37071,27 @@ const DECLARED = [
  * program declares `Screen` twice, and the seed refuses it as two packages
  * declaring one class. That is where each compiler is installed, not what it
  * does, so no release retires it and these are not `DECLARED` entries: each is
- * set aside only for that one refusal (`TWO_STDS_REFUSAL`), counted in the
+ * set aside only for the one refusal it is listed with, counted in the
  * summary, and a full run notes one that stops needing it.
  */
-const TWO_STDS = new Set([
-  "tests/link/break_game/main.ts",
-  "tests/link/std_json_tokenizer/main.ts",
-  "tests/link/std_yaml_conformance/main.ts",
-  "tests/link/std_yaml_write/main.ts",
+const TWO_STDS = new Map([
+  ["tests/link/break_game/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_json_tokenizer/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_relative_import/main.ts", TWO_STDS_HOST_REFUSAL],
+  ["tests/link/std_yaml_conformance/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_yaml_write/main.ts", TWO_STDS_REFUSAL],
 ])
-
-/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
-const TWO_STDS_REFUSAL =
-  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
 
 /**
  * Whether one difference is the two-copies refusal in a program `TWO_STDS` names.
  *
  * @param {string} program the program, relative to the repository root
  * @param {{ surface: string, detail: string }} difference one difference `compare` reported
- * @param {Set<string>} allowed the programs allowed it
+ * @param {Map<string, RegExp>} allowed the programs allowed one, each with its refusal
  * @returns {boolean} true only for that refusal in a listed program
  */
 const isTwoStds = (program, difference, allowed = TWO_STDS) =>
-  allowed.has(program) && difference.surface === "exit" && TWO_STDS_REFUSAL.test(difference.detail)
+  difference.surface === "exit" && allowed.get(program)?.test(difference.detail) === true
 
 /** Differing files printed in full before the rest are only counted. */
 const MAX_ROWS = 20
@@ -35634,19 +37535,42 @@ const selfCheckNotes = () => {
  * `undo` matches every difference in every program, a refusal included: with
  * it in the list nothing the candidate emits can fail the run. Its words being
  * in the release notes says the change was meant, not that this difference is
- * that change, so such an entry is refused however true its `why` is.
+ * that change, so such an entry is refused however true its `why` is. An `arch`
+ * no row has is refused too: every run would set that entry aside.
  */
 const declarationsProblem = (entries) => {
   for (const entry of entries) {
     if (entry.program === undefined && entry.file === undefined && entry.undo === undefined) {
       return `the declaration for "${entry.changelog}" names no program, file or undo, so it excuses every difference in every program`
     }
+    const problem = archProblem(entry)
+    if (problem !== null) {
+      return `the declaration for "${entry.changelog}" ${problem}`
+    }
   }
   return null
 }
 
 /**
- * `declarationsProblem` over fabricated lists, then over `DECLARED` itself, on
+ * The declarations the per-change files make, read once when this module loads
+ * so that everything below can stay synchronous. An error is kept, not thrown:
+ * `selfCheckDeclarations` answers with it, which stops a run before it compiles
+ * anything and fails the suite's check by name.
+ */
+const perChange = await loadDeclared(declaredDirectory, DECLARED)
+
+/**
+ * Every declaration. The per-change files come first because the first match
+ * wins: the shared list has entries for one file in every program, and behind
+ * those a narrow new entry would never be read.
+ */
+const EVERY_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+
+/** The declarations in force on this row, and the ones about the other row. */
+const { here: ALL_DECLARED, elsewhere: OTHER_ROW } = byRow(EVERY_DECLARED)
+
+/**
+ * `declarationsProblem` over fabricated lists, then over `EVERY_DECLARED`, on
  * every run, for the reason `selfCheckRoots` gives: an entry that covers
  * everything turns the comparison into a pass whatever HEAD emits. The
  * fabricated half first shows that such an entry really does excuse an
@@ -35663,6 +37587,9 @@ const selfCheckDeclarations = () => {
     [[{ ...words, program: "tests/cases/add.ts" }], true],
     [[{ ...words, file: "add.ll" }], true],
     [[{ ...words, undo: (text) => text }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64-linux" }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64" }], false],
+    [[{ ...words, arch: "aarch64-linux" }], false],
     [[], true],
     [[everything], false],
     [[{ ...words, program: "tests/cases/add.ts" }, everything], false],
@@ -35675,10 +37602,13 @@ const selfCheckDeclarations = () => {
   }
   // The two-copies allowance is a second door past `DECLARED`, so its edges are
   // driven too: only the one refusal, only on the exit, only in a listed program.
-  const listed = new Set(["tests/link/x/main.ts"])
+  const listed = new Map([["tests/link/x/main.ts", TWO_STDS_REFUSAL]])
   const twice =
     "the candidate compiles it and the reference refuses it (reference: error: Class `Screen` is declared in " +
     "package `nish` and again in package the program itself; a class or interface name is still program-wide)"
+  const hosted =
+    "the candidate compiles it and the reference refuses it (reference: error: `GpuContext` cannot declare " +
+    "`[Symbol.dispose]`: in this version `using` takes only `scope()`)"
   const doors = [
     ["tests/link/x/main.ts", { surface: "exit", detail: twice }, true],
     ["tests/link/y/main.ts", { surface: "exit", detail: twice }, false],
@@ -35692,13 +37622,17 @@ const selfCheckDeclarations = () => {
       false,
     ],
     ["tests/link/x/main.ts", { surface: "exit", detail: "the candidate refuses it: error: x" }, false],
+    // The real list: each program is excused its own refusal and not another's.
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: hosted }, true, TWO_STDS],
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: twice }, false, TWO_STDS],
+    ["tests/link/break_game/main.ts", { surface: "exit", detail: hosted }, false, TWO_STDS],
   ]
-  for (const [program, difference, want] of doors) {
-    if (isTwoStds(program, difference, listed) !== want) {
+  for (const [program, difference, want, allowed = listed] of doors) {
+    if (isTwoStds(program, difference, allowed) !== want) {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
-  return declarationsProblem(DECLARED)
+  return perChange.error ?? declarationsProblem(EVERY_DECLARED)
 }
 
 /**
@@ -35910,7 +37844,7 @@ const compare = (pair, work, file, options = {}) => {
   }
   const reference = compile(pair.reference, job.argv(job.referenceDir))
   const candidate = compile(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /**
@@ -35927,7 +37861,7 @@ const compareAsync = async (pair, work, file, options = {}) => {
   }
   const reference = await compileAsync(pair.reference, job.argv(job.referenceDir))
   const candidate = await compileAsync(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /** The output directories and the argv for one program, or `{ dump }` when it writes no artefact. */
@@ -35961,7 +37895,7 @@ const prepare = (work, file, options) => {
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
-const judge = (pair, job, reference, candidate, limit) => {
+const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = ALL_DECLARED }) => {
   const { referenceDir, candidateDir } = job
   if (reference.status !== 0 && candidate.status !== 0) {
     return { refused: firstLine(reference.stderr) || `exit ${reference.status}` }
@@ -36042,8 +37976,8 @@ const judge = (pair, job, reference, candidate, limit) => {
       }
       continue
     }
-    // The reference is the last release and the candidate is HEAD, which
-    // carries the next version from the commit that bumps it, so a `-g` build
+    // A reference that is the last release has an older version than HEAD, which
+    // carries the next one from the commit that bumps it, so a `-g` build
     // records a different `producer` on each side. Counted apart for the same
     // reason as the root.
     if (
@@ -36061,7 +37995,7 @@ const judge = (pair, job, reference, candidate, limit) => {
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back.
-    const undone = DECLARED.find(
+    const undone = entries.find(
       (entry) =>
         entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
     )
@@ -36083,7 +38017,7 @@ const judge = (pair, job, reference, candidate, limit) => {
  * the file, both optional, so a declaration says exactly as much as its author
  * meant it to and no more.
  */
-const declaredFor = (program, surface, entries = DECLARED) => {
+const declaredFor = (program, surface, entries = ALL_DECLARED) => {
   for (const entry of entries) {
     // An `undo` covers a file only when it turns one side into the other,
     // which `compare` decides with both texts in hand.
@@ -36112,13 +38046,11 @@ const corpus = () => [...programs(), ...linkPrograms().map((program) => program.
 /**
  * The compiler HEAD builds: `src/compile.ts` linked into `build/self/compile`
  * by the seed, which is the arrangement G3 puts in `scripts/bootstrap.sh`.
- * There is no second answer: this is only called with a reference in hand,
- * and the reference is the seed (R6 took out the stage0 fallback that used to
- * sit here, which nothing could reach). Always rebuilt rather than
- * reused: a stale binary from an earlier checkout would be compared against
- * the release and reported as agreement, which is the one answer this tool
- * must never give by accident. Pass `--candidate` to compare a binary you
- * built yourself and skip this.
+ * `main` passes the reference instead when `NISH_BOOTSTRAP` names no seed.
+ * Always rebuilt rather than reused: a stale binary from an earlier checkout
+ * would be compared against the reference and reported as agreement, which is
+ * the one answer this tool must never give by accident. Pass `--candidate` to
+ * compare a binary you built yourself and skip this.
  */
 const buildCandidate = (seedSpec) => {
   const out = path.join(root, "build", "self", "compile")
@@ -36139,10 +38071,21 @@ const HELP = `nish-cmp — compile the corpus with two compilers and compare eve
 usage: node tests/nish-cmp.js [options] [program.ts ...]
 
   -r, --reference <compiler>  the compiler that is trusted: the last released
-                              nish (default: $NISH_BOOTSTRAP; without one the
-                              run skips, because there is nothing to compare to)
+                              nish, or the compiler of the commit a pull
+                              request starts from (default: $NISH_BOOTSTRAP;
+                              without one the run skips, because there is
+                              nothing to compare to)
   -c, --candidate <compiler>  the compiler under test (default: src/ built into
-                              build/self/compile by the reference)
+                              build/self/compile by $NISH_BOOTSTRAP, or by the
+                              reference without one)
+      --base <tree>           the tree --reference was built from, when that is
+                              the commit a pull request starts from: only the
+                              declarations its tests/nish-cmp/ does not have
+                              are in force. One that no difference matches is
+                              looked for in the last release's output
+                              ($NISH_BOOTSTRAP), for the program it names and
+                              no other, and fails the run when that does not
+                              differ there either
       --changelog <file>      where a released difference is named (default:
                               CHANGELOG.md); an unreleased one is named by the
                               section scripts/changelog-gen.mjs would render
@@ -36153,6 +38096,12 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               cores, at most 8 and one per 3 GiB of half the
                               memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
+      --report <file>         also write what the run found as JSON: every
+                              undeclared difference, where the text above
+                              prints the first 20, every declaration the
+                              release notes do not name, and every program both
+                              compilers refuse. Written only by a run that
+                              compared; no file means no result
   -h, --help                  this text
 
 A compiler is a native binary, or a .js/.mjs/.cjs entry point run under node —
@@ -36160,16 +38109,54 @@ the same rule scripts/bootstrap.sh applies to NISH_BOOTSTRAP.
 
 With no programs named, the whole corpus is compared (tests/self/corpus.js).
 
-exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
-2 usage or a compiler that would not build`
+exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference
+or a declaration that does not hold, 2 usage or a compiler that would not build`
+
+// The entries of `entries` that the last release's output differs at, though the
+// base's does not: a pull request that declares, late, what an earlier one
+// moved. Only the programs they name are compared, so what else moved since the
+// release is never this run's to report. `error` is set when the release cannot
+// be compared with.
+const matchedByRelease = async (entries, inputs, candidate, jobs, sidecars) => {
+  const programs = new Set(entries.map((entry) => entry.program))
+  const files = inputs.filter((file) => programs.has(path.relative(root, file)))
+  const seed = seedFromEnvironment()
+  if (files.length === 0 || seed === null) {
+    return { late: new Set(), release: null }
+  }
+  const release = resolveCompiler(seed, "release")
+  if (release.error !== undefined) {
+    return { error: release.error }
+  }
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-cmp-release-"))
+  const pair = { reference: release, candidate }
+  const results = await pooled(files, jobs, (file, slot) =>
+    compareAsync(pair, path.join(work, String(slot)), file, { lines: 0, sidecars, entries: [] })
+  )
+  fs.rmSync(work, { recursive: true, force: true })
+  const moved = new Set()
+  for (const [index, file] of files.entries()) {
+    const program = path.relative(root, file)
+    for (const difference of results[index].differences ?? []) {
+      // Two copies of `std/` is no move, here as in the run itself.
+      if (!isTwoStds(program, difference)) {
+        moved.add(`${program} ${difference.surface}`)
+      }
+    }
+  }
+  const late = new Set(entries.filter((entry) => moved.has(`${entry.program} ${entry.file}`)))
+  return { late, release }
+}
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
   let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
+  let base = null
   let changelog = "CHANGELOG.md"
   let verbose = false
+  let report = null
   const named = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -36181,6 +38168,8 @@ const main = async (argv) => {
       referenceSpec = argv[++i]
     } else if (arg === "-c" || arg === "--candidate") {
       candidateSpec = argv[++i]
+    } else if (arg === "--base") {
+      base = argv[++i]
     } else if (arg === "--changelog") {
       changelog = argv[++i]
     } else if (arg === "--no-sidecars") {
@@ -36191,6 +38180,8 @@ const main = async (argv) => {
       jobs = Number(argv[++i])
     } else if (arg === "--verbose") {
       verbose = true
+    } else if (arg === "--report") {
+      report = argv[++i]
     } else if (arg.startsWith("-")) {
       process.stderr.write(`nish-cmp: unknown option: ${arg}\n${HELP}\n`)
       return 2
@@ -36201,6 +38192,8 @@ const main = async (argv) => {
   if (
     referenceSpec === undefined ||
     candidateSpec === undefined ||
+    base === undefined ||
+    report === undefined ||
     Number.isNaN(options.lines) ||
     !Number.isInteger(jobs) ||
     jobs < 1
@@ -36252,6 +38245,24 @@ const main = async (argv) => {
     return 2
   }
 
+  // Against a pull request's base, what the base declares moved nothing here:
+  // it neither excuses a difference nor is reported. A base whose list cannot
+  // be read stops the run, because every entry would look added or none would.
+  let inForce = ALL_DECLARED
+  let elsewhere = OTHER_ROW
+  let reworded = new Set()
+  if (base !== null) {
+    const theirs = await loadDeclared(path.join(path.resolve(base), "tests", "nish-cmp"))
+    if (theirs.error !== undefined) {
+      process.stderr.write(`nish-cmp: --base ${base}: ${theirs.error}\n`)
+      return 2
+    }
+    const added = addedSince(perChange, theirs)
+    ;({ here: inForce, elsewhere } = byRow(added.entries))
+    reworded = added.reworded
+  }
+  options.entries = inForce
+
   // The corpus is settled before a compiler is built, so that a mistyped
   // program name costs a message rather than the link that precedes it.
   const inputs = named.length > 0 ? named.map((file) => path.resolve(file)) : corpus()
@@ -36264,11 +38275,11 @@ const main = async (argv) => {
   }
 
   if (candidateSpec === null) {
-    // The seed builds HEAD: that is the arrangement G3 wires into CI, and it
-    // is why the reference is what gets passed on here. A seed too old to
-    // compile HEAD's `src/` fails here, naming itself, which is the G4 policy
-    // being enforced rather than discovered halfway through a comparison.
-    const built = buildCandidate(referenceSpec)
+    // The seed builds HEAD, whatever the reference is: that is the arrangement
+    // G3 wires into CI. A seed too old to compile HEAD's `src/` fails here,
+    // naming itself, which is the G4 policy being enforced rather than
+    // discovered halfway through a comparison.
+    const built = buildCandidate(seedFromEnvironment() ?? referenceSpec)
     if (built.error !== undefined) {
       process.stderr.write(`nish-cmp: ${built.error}\n`)
       return 2
@@ -36286,6 +38297,7 @@ const main = async (argv) => {
   const declared = []
   const dumps = []
   const refused = []
+  const refusedPrograms = []
   const twoStds = []
   let agreed = 0
   let files = 0
@@ -36305,13 +38317,14 @@ const main = async (argv) => {
       dumps.push(`${program}: ${result.dump}`)
     } else if (result.refused !== undefined) {
       refused.push(`${program}: both refuse it: ${result.refused}`)
+      refusedPrograms.push(program)
     } else if (result.differences !== undefined) {
       for (const difference of result.differences) {
         if (isTwoStds(program, difference)) {
           twoStds.push(program)
           continue
         }
-        const entry = difference.undone ?? declaredFor(program, difference.surface)
+        const entry = difference.undone ?? declaredFor(program, difference.surface, inForce)
         const row = { program, ...difference, declared: entry }
         ;(entry === null ? undeclared : declared).push(row)
       }
@@ -36356,11 +38369,95 @@ const main = async (argv) => {
     byReason.set(row.declared, (byReason.get(row.declared) ?? 0) + 1)
   }
   const reasons = [...byReason.keys()]
-  const pending = reasons.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
-  const unnamed = reasons.filter((r) => !isNamed(r.changelog, changelogText, pending))
+  // Two declarations can name one place, and only the first covers it. Where a
+  // per-change file is one of the two, the other is still live: its words are
+  // checked like the first one's, and it is not called stale.
+  const covered = new Map()
+  for (const entry of inForce) {
+    if (byReason.has(entry) || entry.program === undefined || entry.file === undefined) {
+      continue
+    }
+    const row = declared.find(
+      (r) =>
+        r.program === entry.program &&
+        r.surface === entry.file &&
+        (perChange.sources?.has(entry) || perChange.sources?.has(r.declared))
+    )
+    if (row !== undefined) {
+      covered.set(entry, row.declared)
+    }
+  }
+  // Against a pull request's base, an added entry that covers nothing claims a
+  // move this tree does not make, unless it declares one an earlier pull request
+  // made: then the last release still differs there, and the entry is accepted.
+  const unmatched = inForce.filter((entry) => !byReason.has(entry) && !covered.has(entry))
+  let late = new Set()
+  let release = null
+  let baseless = []
+  if (base !== null) {
+    // Whether this run could have matched the entry. A program both compilers
+    // refuse for its sidecars is compared by the IR-only pass over it, so its IR
+    // is that run's to answer for, and that run answers for nothing else.
+    const programsRun = new Set(inputs.map((file) => path.relative(root, file)))
+    const refusedHere = new Set(refusedPrograms)
+    const answersFor = (entry) => {
+      if (named.length > 0 && !programsRun.has(entry.program)) {
+        return false
+      }
+      const withoutSidecars =
+        entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
+      return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
+    }
+    const unfound = unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
+    const searched = await matchedByRelease(unfound, inputs, pair.candidate, jobs, options.sidecars)
+    if (searched.error !== undefined) {
+      process.stderr.write(`nish-cmp: the last release: ${searched.error}\n`)
+      return 2
+    }
+    ;({ late, release } = searched)
+    baseless = unfound.filter((entry) => !late.has(entry))
+  }
+  // Why the last release does not answer for a declaration the base does not.
+  const notInRelease = (entry) => {
+    if (entry.undo !== undefined) {
+      return ", and an undo names no program to compare with the last release (name the program and the file)"
+    }
+    return release === null
+      ? ", and it was not compared with the last release (NISH_BOOTSTRAP is unset, or the corpus has no such program)"
+      : ` or from the last release (${release.version})`
+  }
+  // An entry that corrects one the base has is in force: it excuses a difference
+  // at its place like any added one, and only its not matching is no failure. Its
+  // words are checked either way, this being the last run before the release that
+  // would read them.
+  const claims = [...reasons, ...covered.keys(), ...late, ...unmatched.filter((entry) => reworded.has(entry))]
+  const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
+  const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
   for (const [reason, count] of byReason) {
     const where = `${reason.program ?? "every program"} ${reason.file ?? ""}`.trim()
     process.stdout.write(`declared: ${count} × ${where} — ${reason.why}\n`)
+  }
+  for (const [entry, first] of covered) {
+    process.stdout.write(
+      `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
+    )
+  }
+  for (const entry of late) {
+    process.stdout.write(
+      `declared late: ${entry.program} ${entry.file} — ${entry.why} ` +
+        `(differs from the last release, ${release.version}, and not from the base)\n`
+    )
+  }
+  // Said, not judged: a reader of a green run must know that no row it ran on
+  // has looked at the claim. The `ci:full` label runs both.
+  for (const entry of elsewhere) {
+    if (named.length > 0 && !inputs.some((file) => path.relative(root, file) === entry.program)) {
+      continue
+    }
+    const where = entry.undo === undefined ? `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim() : "an undo"
+    process.stdout.write(
+      `not looked at here: ${where} — ${entry.why} (it is about ${entry.arch}, and this run is on ${thisRow})\n`
+    )
   }
   for (const reason of unnamed) {
     process.stdout.write(
@@ -36371,18 +38468,32 @@ const main = async (argv) => {
   if (unnamed.length > 0 && pending?.error !== undefined) {
     process.stdout.write(`  FAIL the pending release notes could not be read: ${pending.error}\n`)
   }
-  // A declaration that covers nothing is not a failure — a single-program run
-  // is entitled to match none of them — but it is worth saying on a full run,
-  // because an allowlist nobody prunes is how the next real difference gets
-  // waved through.
-  if (named.length === 0) {
-    for (const entry of DECLARED) {
-      if (!byReason.has(entry)) {
-        const where = `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim()
-        process.stdout.write(`note: nothing differs at ${where}; the declaration can go\n`)
-      }
+  const spelled = (entry) => {
+    const source = perChange.sources?.get(entry)
+    return {
+      where: `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim(),
+      from: source === undefined ? "" : ` in tests/${source}`,
     }
-    for (const program of TWO_STDS) {
+  }
+  for (const entry of baseless) {
+    const { where, from } = spelled(entry)
+    process.stdout.write(
+      `  FAIL nothing differs from the base at ${where}${notInRelease(entry)}: the declaration${from} ` +
+        `for "${entry.changelog}" names a change this tree does not make\n`
+    )
+  }
+  // Against a release, a declaration that covers nothing is not a failure: a
+  // single-program run is entitled to match none of them. It is worth saying on
+  // a full run, because an allowlist nobody prunes is how the next real
+  // difference gets waved through.
+  if (base === null && named.length === 0) {
+    for (const entry of unmatched) {
+      const { where, from } = spelled(entry)
+      process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
+    }
+  }
+  if (named.length === 0) {
+    for (const program of TWO_STDS.keys()) {
       if (!twoStds.includes(program)) {
         process.stdout.write(`note: ${program} no longer reaches two copies of std/; it can leave TWO_STDS\n`)
       }
@@ -36434,11 +38545,30 @@ const main = async (argv) => {
       `reference ${pair.reference.label}, candidate ${pair.candidate.label}` +
       `${refusedNote}${twoStdsNote}${dumpNote}${rootedNote}${versionedNote}${declaredNote}, ${undeclared.length} undeclared difference(s)\n`
   )
-  return undeclared.length === 0 && unnamed.length === 0 ? 0 : 1
+  if (report !== null) {
+    const found = {
+      reference: `${pair.reference.label} (${pair.reference.version})`,
+      compared,
+      undeclared: undeclared.map(({ program, surface, detail }) => ({ program, surface, detail })),
+      unnamed: unnamed.map((reason) => reason.changelog),
+      refused: refusedPrograms,
+    }
+    fs.writeFileSync(report, `${JSON.stringify(found, null, 2)}\n`)
+  }
+  return undeclared.length === 0 && unnamed.length === 0 && baseless.length === 0 ? 0 : 1
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(await main(process.argv.slice(2)))
+  // A reader that closes the pipe early (`| head`) has what it asked for: the
+  // verdict is still the comparison's, not an uncaught EPIPE.
+  process.stdout.on("error", (error) => {
+    if (error.code !== "EPIPE") {
+      throw error
+    }
+  })
+  // Not `process.exit`: a write to a pipe is asynchronous, and exiting drops
+  // whatever the reader has not taken yet, the summary line first (#3858).
+  process.exitCode = await main(process.argv.slice(2))
 }
 export {
   buildCandidate,

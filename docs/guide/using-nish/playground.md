@@ -21,7 +21,7 @@ files of its own, and what it writes is gone when it exits.
 
 <!-- nish:ok -->
 ```ts
-export function main(): number {
+export function main(): i32 {
   console.log(Math.sin(2.5));
   return 0;
 }
@@ -31,7 +31,7 @@ export function main(): number {
 panic, as `nish run --allow-panics` lets it; a panic ends the run with exit
 status 1, and a stack overflow with 134. Untick it to build strict, where the
 compiler refuses such code and says which guard it wants. See [Panic
-sites](../../reference/language/semantics-decisions.md#panic-sites).
+sites](../../reference/language/semantics-decisions/panic-sites.md).
 
 ## What it refuses
 
@@ -45,7 +45,7 @@ of a native program:
 ```ts
 async function wait(): Promise<void> {}
 
-export async function main(): Promise<number> {
+export async function main(): Promise<i32> {
   await wait();
   return 0;
 }
@@ -58,7 +58,7 @@ So are sockets (`nish:net`) and secure random bytes
 ```ts
 import { tcpListen } from "nish:net";
 
-export function main(): number {
+export function main(): i32 {
   console.log(tcpListen("127.0.0.1", 8080, 8));
   return 0;
 }

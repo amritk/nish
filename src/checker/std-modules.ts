@@ -10,6 +10,7 @@
 import { CLI, STD_PREFIX } from "../driver/branding"
 import { normalizePath } from "../support/paths"
 import { splitByte } from "../support/strings"
+import { ASYNC_SPECIFIER } from "./nish-modules"
 
 const SLASH: i32 = 47
 const DOT: i32 = 46
@@ -71,6 +72,19 @@ const WINDOWS_TWIN_EXTENSION: string = ".windows.ts"
 export const windowsTwinOf = (file: string): string =>
   file.endsWith(".ts") ? `${file.substring(0, file.length - 3)}${WINDOWS_TWIN_EXTENSION}` : file
 
+/** The file name a module's macOS twin ends in, in place of `.ts` (WP75 S2). */
+const DARWIN_TWIN_EXTENSION: string = ".darwin.ts"
+
+/**
+ * `std/crypto/pki-roots-host.ts` -> `std/crypto/pki-roots-host.darwin.ts`: the
+ * twin a macOS build, for either architecture, compiles in place of a library
+ * module, when the library ships one beside it. As for `wasmTwinOf`, applied
+ * to both the name and the path, and a name that does not end in `.ts` is
+ * answered unchanged.
+ */
+export const darwinTwinOf = (file: string): string =>
+  file.endsWith(".ts") ? `${file.substring(0, file.length - 3)}${DARWIN_TWIN_EXTENSION}` : file
+
 /**
  * Whether a module named `name` at `path` is a standard-library module: the
  * pair the two functions above answer for one specifier, under the library
@@ -115,7 +129,7 @@ export const isStdModuleName = (name: string): boolean => {
  * against `package.json`.
  */
 export const stdModuleNames = (): string =>
-  "array, base64, bytes, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, gfx, gfx/actions, gfx/audio, gfx/clock, gfx/framebuffer, gfx/input, gfx/mat4, gfx/mesh, gfx/pass, gfx/scale, gfx/sprite, gfx/texture, gfx/touch, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/game, host/ring, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/codec, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, random, raster, regex, region, release, secret, signals, sort, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/dirty, ui/node, yaml, yaml-json, yaml-lines, yaml-write"
+  "array, async, atoms/hex, base64, bytes, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mldsa, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/pki-roots-records, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, font/raster, font/ttf, fsm, gfx, gfx/actions, gfx/audio, gfx/bloom, gfx/clock, gfx/cull, gfx/ease, gfx/framebuffer, gfx/image, gfx/input, gfx/mat4, gfx/mesh, gfx/pass, gfx/picture, gfx/quat, gfx/ray, gfx/scale, gfx/shapes, gfx/sprite, gfx/stream, gfx/texture, gfx/touch, gfx/wgsl, glob, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/device, host/fetch, host/game, host/ring, host/save, host/save-place, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-recover, json-schema, json-schema-file, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-client, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/client-auth, net/tls/client12, net/tls/codec, net/tls/prf12, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/record12, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, png, property, random, raster, regex, region, release, secret, signals, sort, sound/ears, sound/effects, sound/foley, sound/mixer, sound/parts, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/atlas, ui/controls, ui/dirty, ui/display-list, ui/editor/buffer, ui/editor/commands, ui/editor/complete, ui/editor/expand, ui/editor/moves, ui/editor/tokens, ui/events, ui/focus, ui/import-tokens, ui/layout, ui/node, ui/paint, ui/paint-cpu, ui/text, ui/theme, ui/tokens, yaml, yaml-json, yaml-lines, yaml-write"
 
 /**
  * `nish/collections`: the module the global `Map` and `Set` are declared in
@@ -246,6 +260,31 @@ export const isJsonTypedModule = (packageName: string, name: string): boolean =>
  * `src/features/secret/secret.ts` have one name to be read under.
  */
 export const SECRET_STD_SPECIFIER: string = "nish/secret"
+
+/**
+ * `std/async.ts`, the source of `WaitOutcome`, the one export of `nish:async`
+ * that is a type. A program names it only through `nish:async`, and
+ * `Checker.importWaitOutcome` refuses this spelling.
+ */
+export const ASYNC_STD_SPECIFIER: string = "nish/async"
+
+/**
+ * The specifier a program wrote for the module `specifier` names, for a
+ * message: an import of `WaitOutcome` is bound to `nish/async`, a spelling the
+ * checker refuses, so a message that printed it would send the reader there.
+ *
+ * @param specifier The specifier an import is bound to.
+ * @returns `nish:async` for `nish/async`, and any other specifier unchanged.
+ */
+export const writtenSpecifier = (specifier: string): string =>
+  specifier === ASYNC_STD_SPECIFIER ? ASYNC_SPECIFIER : specifier
+
+/** The local `WaitOutcome` is bound under where the program imports a bounded wait but does not name its answer. */
+export const WAIT_OUTCOME_LOCAL: string = "WaitOutcome#library"
+
+/** Whether a module is the standard library's `std/async.ts`: the package is part of the test, as for `isCollectionsModule`. */
+export const isAsyncModule = (packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(ASYNC_STD_SPECIFIER)
 
 /**
  * `nish/text`: ordinary Nish but for one call, `indexOfAny`'s walk, which the
@@ -384,7 +423,8 @@ export const isSortModule = (packageName: string, name: string): boolean =>
 
 /**
  * `nish/array`: the loops `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`,
- * `xs.every(f)`, `xs.findIndex(f)`, `xs.forEach(f)` and `xs.slice(a, b)` compile to. Like
+ * `xs.every(f)`, `xs.find(f)`, `xs.findIndex(f)`, `xs.forEach(f)`,
+ * `xs.reduce(f, init)` and `xs.slice(a, b)` compile to. Like
  * `nish/sort` a call of one of those methods is what loads it (the checker's
  * `importArrayMethods`), and the call is checked as one to its template,
  * instantiated per callback; a program may import the templates by name too.
@@ -397,25 +437,39 @@ const isArrayMethod = (name: string): boolean =>
   name === "filter" ||
   name === "some" ||
   name === "every" ||
+  name === "find" ||
   name === "findIndex" ||
   name === "forEach" ||
+  name === "reduce" ||
   name === "slice"
 
 /**
+ * The index of `findScalar` among the templates of `find`: the pair for an
+ * array of scalars follows the pair for elements held by reference.
+ */
+export const FIND_SCALAR: i32 = 2
+
+/**
  * How many templates of `nish/array` a method `name` may become: a callback
- * method has one for a callback of one parameter and one, `<name>Indexed`, for
- * two; `slice` has one per argument count. 0 for any other name.
+ * method has one for a callback that takes no index and one, `<name>Indexed`,
+ * for one that does; `find` has that pair twice, for elements held by reference
+ * and for scalars; `slice` has one per argument count. 0 for any other name.
  */
 export const arrayMethodTemplateCount = (name: string): i32 => {
   if (name === "slice") {
     return 3
+  }
+  if (name === "find") {
+    return FIND_SCALAR + 2
   }
   return isArrayMethod(name) ? 2 : 0
 }
 
 /**
  * The `k`th template `arrayMethodTemplateCount` counts for `name`. Each answer
- * is a literal or `name` itself, so a loop over them allocates nothing.
+ * is a literal or `name` itself, so a loop over them allocates nothing. A
+ * method `isArrayMethod` gains without a line here is left with no indexed
+ * template to load, never with another method's.
  */
 export const arrayMethodTemplate = (name: string, k: i32): string => {
   if (name === "slice") {
@@ -439,7 +493,19 @@ export const arrayMethodTemplate = (name: string, k: i32): string => {
   if (name === "forEach") {
     return "forEachIndexed"
   }
-  return name === "every" ? "everyIndexed" : "findIndexIndexed"
+  if (name === "every") {
+    return "everyIndexed"
+  }
+  if (name === "findIndex") {
+    return "findIndexIndexed"
+  }
+  if (name === "find") {
+    if (k === FIND_SCALAR) {
+      return "findScalar"
+    }
+    return k === 1 ? "findIndexed" : "findScalarIndexed"
+  }
+  return name === "reduce" ? "reduceIndexed" : ""
 }
 
 /** The prefix of the local name a `nish/array` template is imported under. */
@@ -490,7 +556,7 @@ export const isCollectionForEachLocal = (local: string): boolean =>
   local === "Map.prototype.forEachValue" ||
   local === "Set.prototype.forEachElement"
 
-/** The suffix of a template for a callback of two parameters (`mapIndexed`). */
+/** The suffix of a template for a callback that takes the index (`mapIndexed`). */
 const INDEXED_SUFFIX: string = "Indexed"
 
 /**
@@ -509,6 +575,9 @@ export const arrayMethodOfLocal = (local: string): string => {
   const method = template.endsWith(INDEXED_SUFFIX)
     ? template.substring(0, template.length - INDEXED_SUFFIX.length)
     : template
+  if (method === "findScalar") {
+    return "find"
+  }
   return method !== "slice" && isArrayMethod(method) ? method : ""
 }
 

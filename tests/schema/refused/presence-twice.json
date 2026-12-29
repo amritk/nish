@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "nickname": {
+      "type": "string"
+    },
+    "Nickname": {
+      "type": "string"
+    }
+  },
+  "title": "User"
+}

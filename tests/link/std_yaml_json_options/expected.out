@@ -1,0 +1,247 @@
+PASS  .inf: is a number
+PASS  .inf: numberText
+PASS  .inf: f64
+PASS  .inf: isFinite isI64 isU64 isIntegral
+PASS  .inf: i64 u64
+PASS  .inf: range
+PASS  .Inf: is a number
+PASS  .Inf: numberText
+PASS  .Inf: f64
+PASS  .Inf: isFinite isI64 isU64 isIntegral
+PASS  .Inf: i64 u64
+PASS  .Inf: range
+PASS  +.INF: is a number
+PASS  +.INF: numberText
+PASS  +.INF: f64
+PASS  +.INF: isFinite isI64 isU64 isIntegral
+PASS  +.INF: i64 u64
+PASS  +.INF: range
+PASS  -.inf: is a number
+PASS  -.inf: numberText
+PASS  -.inf: f64
+PASS  -.inf: isFinite isI64 isU64 isIntegral
+PASS  -.inf: i64 u64
+PASS  -.inf: range
+PASS  -.INF: is a number
+PASS  -.INF: numberText
+PASS  -.INF: f64
+PASS  -.INF: isFinite isI64 isU64 isIntegral
+PASS  -.INF: i64 u64
+PASS  -.INF: range
+PASS  .nan: is a number
+PASS  .nan: numberText
+PASS  .nan: f64
+PASS  .nan: isFinite isI64 isU64 isIntegral
+PASS  .nan: i64 u64
+PASS  .nan: range
+PASS  .NaN: is a number
+PASS  .NaN: numberText
+PASS  .NaN: f64
+PASS  .NaN: isFinite isI64 isU64 isIntegral
+PASS  .NaN: i64 u64
+PASS  .NaN: range
+PASS  .NAN: is a number
+PASS  .NAN: numberText
+PASS  .NAN: f64
+PASS  .NAN: isFinite isI64 isU64 isIntegral
+PASS  .NAN: i64 u64
+PASS  .NAN: range
+PASS  !!float .inf: is a number
+PASS  !!float .inf: numberText
+PASS  !!float .inf: f64
+PASS  !!float .inf: isFinite isI64 isU64 isIntegral
+PASS  !!float .inf: i64 u64
+PASS  !!float .inf: range
+PASS  isFinite: every JSON number, 1e400 too, and nothing else
+PASS  isFinite: 1e400 reads as Infinity all the same
+PASS  compare: Infinity is above 1e400
+PASS  compare: 1e400 is below Infinity
+PASS  compare: -Infinity is below -1e400
+PASS  compare: -1e400 is above -Infinity
+PASS  compare: -Infinity is below Infinity
+PASS  compare: Infinity equals Infinity
+PASS  compare: -Infinity equals -Infinity
+PASS  compare: Infinity is above an exponent past the bound
+PASS  compare: an exponent past the bound is above -Infinity
+PASS  compare: NaN with 0
+PASS  compare: 0 with NaN
+PASS  compare: NaN with .inf
+PASS  compare: .inf with NaN
+PASS  compare: NaN with -.inf
+PASS  compare: -.inf with NaN
+PASS  compare: NaN with .nan
+PASS  compare: .nan with NaN
+PASS  compare: a text that is no number is still a syntax error
+PASS  compare: against NaN too
+PASS  compare: YAML's other spellings are not these
+PASS  multipleOf: Infinity is refused
+PASS  canonical: has none
+PASS  equal: Infinity equals Infinity
+PASS  equal: and hashes the same
+PASS  equal: Infinity is not -Infinity
+PASS  equal: Infinity is not 1e400
+PASS  equal: Infinity is not the string
+PASS  equal: NaN is not another NaN
+PASS  equal: NaN is not itself
+PASS  equal: an array holding NaN is not itself
+PASS  firstDuplicate: [.nan, .nan]
+PASS  firstDuplicate: [[.nan], [.nan]]
+PASS  firstDuplicate: [{a: .nan}, {a: .nan}]
+PASS  firstDuplicate: [.inf, -.inf, 1e400]
+PASS  firstDuplicate: [.inf, 1, .INF]
+PASS  firstDuplicate: [-.inf, -.INF]
+PASS  firstDuplicate: [.nan, 2, .nan, 2]
+PASS  stringify: null, as JSON.stringify writes
+PASS  write: refused by a strict writer
+PASS  yaml: the core schema's spellings
+PASS  yaml: loads back
+PASS  yaml: only with the option
+PASS  merge: the value
+PASS  merge: the anchor's range
+PASS  alias: the value
+PASS  alias: the range every alias copy has
+PASS  key 0x10
+PASS  key 0x10: its range
+PASS  key 0x10: the range without the option
+PASS  key 0o17
+PASS  key 0o17: its range
+PASS  key 0o17: the range without the option
+PASS  key 0x1fffffffffffff1
+PASS  key 0x1fffffffffffff1: its range
+PASS  key 0x1fffffffffffff1: the range without the option
+PASS  key 123456789012345678901234567890
+PASS  key 123456789012345678901234567890: its range
+PASS  key 123456789012345678901234567890: the range without the option
+PASS  key 007
+PASS  key 007: its range
+PASS  key 007: the range without the option
+PASS  key +5
+PASS  key +5: its range
+PASS  key +5: the range without the option
+PASS  key -0
+PASS  key -0: its range
+PASS  key -0: the range without the option
+PASS  key -0x10
+PASS  key -0x10: its range
+PASS  key -0x10: the range without the option
+PASS  key 1.0
+PASS  key 1.0: its range
+PASS  key 1.0: the range without the option
+PASS  key 1.50
+PASS  key 1.50: its range
+PASS  key 1.50: the range without the option
+PASS  key -0.0
+PASS  key -0.0: its range
+PASS  key -0.0: the range without the option
+PASS  key 1e3
+PASS  key 1e3: its range
+PASS  key 1e3: the range without the option
+PASS  key 1e21
+PASS  key 1e21: its range
+PASS  key 1e21: the range without the option
+PASS  key 1e-7
+PASS  key 1e-7: its range
+PASS  key 1e-7: the range without the option
+PASS  key 1e400
+PASS  key 1e400: its range
+PASS  key 1e400: the range without the option
+PASS  key 0.1
+PASS  key 0.1: its range
+PASS  key 0.1: the range without the option
+PASS  key !!float 0x10
+PASS  key !!float 0x10: its range
+PASS  key !!float 0x10: the range without the option
+PASS  key !!float 3
+PASS  key !!float 3: its range
+PASS  key !!float 3: the range without the option
+PASS  key .inf
+PASS  key .inf: its range
+PASS  key .inf: the range without the option
+PASS  key -.INF
+PASS  key -.INF: its range
+PASS  key -.INF: the range without the option
+PASS  key .nan
+PASS  key .nan: its range
+PASS  key .nan: the range without the option
+PASS  key ~
+PASS  key ~: its range
+PASS  key ~: the range without the option
+PASS  key null
+PASS  key null: its range
+PASS  key null: the range without the option
+PASS  key 
+PASS  key : its range
+PASS  key : the range without the option
+PASS  key True
+PASS  key True: its range
+PASS  key True: the range without the option
+PASS  key FALSE
+PASS  key FALSE: its range
+PASS  key FALSE: the range without the option
+PASS  key '0x10'
+PASS  key '0x10': its range
+PASS  key '0x10': the range without the option
+PASS  key !!str 1.0
+PASS  key !!str 1.0: its range
+PASS  key !!str 1.0: the range without the option
+PASS  key a
+PASS  key a: its range
+PASS  key a: the range without the option
+PASS  key [1.0, ~]
+PASS  key [1.0, ~]: its range
+PASS  key [1.0, ~]: the range without the option
+PASS  key 2001-01-01
+PASS  key 2001-01-01: its range
+PASS  key 2001-01-01: the range without the option
+PASS  keys: the default is the source text
+PASS  keys: a collection's text is the default's
+PASS  keys: a missing one is null
+PASS  keys: an alias is its anchor's value
+PASS  keys: a merged map's are settled by value
+PASS  repeat {0x10: 1, 16: 2}: refused
+PASS  repeat {0x10: 1, 16: 2}: at the second
+PASS  repeat {0x10: 1, 16: 2}: the last value
+PASS  repeat {~: 1, 'null': 2}: refused
+PASS  repeat {~: 1, 'null': 2}: at the second
+PASS  repeat {~: 1, 'null': 2}: the last value
+PASS  repeat {'16': 1, 0x10: 2}: refused
+PASS  repeat {'16': 1, 0x10: 2}: at the second
+PASS  repeat {'16': 1, 0x10: 2}: the last value
+PASS  repeat {true: 1, True: 2}: refused
+PASS  repeat {true: 1, True: 2}: at the second
+PASS  repeat {true: 1, True: 2}: the last value
+PASS  repeat {1.0: 1, 1: 2}: refused
+PASS  repeat {1.0: 1, 1: 2}: at the second
+PASS  repeat {1.0: 1, 1: 2}: the last value
+PASS  long: 256 hex digits are 309 decimal ones
+PASS  long: 257 are refused
+PASS  long: at the key
+PASS  long: a # key is a string
+PASS  long: a key's decimal text counts against the text limit
+PASS  long key 0: a copied map's
+PASS  long key 0: another document's
+PASS  long key 1: a copied map's
+PASS  long key 1: another document's
+PASS  long key 2: a copied map's
+PASS  long key 2: another document's
+PASS  long key 3: a copied map's
+PASS  long key 3: another document's
+PASS  long key 4: a copied map's
+PASS  long key 4: another document's
+PASS  long key 5: a copied map's
+PASS  long key 5: another document's
+PASS  long key 6: a copied map's
+PASS  long key 6: another document's
+PASS  long key: named by an alias
+PASS  cost: a merged map's long hex keys, in under a second
+PASS  cost: the last merged map
+PASS  cost: a copied map's long key, in under a second
+PASS  cost: every copy
+PASS  many: every key
+PASS  many: a late one by value
+PASS  many: a late repeat is refused
+PASS  parser {~: 1, "": 2}: refused
+PASS  parser {~: 1, "": 2}: two keys without its check
+PASS  parser {1.0: 1, "1.0": 2}: refused
+PASS  parser {1.0: 1, "1.0": 2}: two keys without its check
+std/yaml-json options: 246 passed, 0 failed, 0 skipped

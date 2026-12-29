@@ -1,6 +1,6 @@
-// A clause that the one above falls into is reached with either variant, so
-// the tag test of its own label does not narrow `s` there: reading `side`
-// is refused as it would be by TypeScript.
+// A body that a group of empty labels shares is reached with either variant,
+// so the label written next to it does not narrow `s` there: reading `side` is
+// refused as it would be by TypeScript.
 enum Kind {
   Circle,
   Square,
@@ -28,7 +28,6 @@ const size = (s: Shape): i32 => {
   let n: i32 = 0;
   switch (s.kind) {
     case Kind.Circle:
-      n += 1;
     case Kind.Square:
       n += s.side;
       break;

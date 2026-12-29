@@ -1,0 +1,6 @@
+a valid signature: valid
+another message: refused
+no key: refused
+no signature: refused
+a 256-byte context: refused
+zeros of the right sizes: refused

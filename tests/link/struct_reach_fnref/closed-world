@@ -1,0 +1,3 @@
+The exported class `Mover` holds a function reference in its field `place`,
+which only a closed-world `--link` build keeps from a host (WP51 §5.2), so the
+suite's `--emit-panics` compile of this program links as well.

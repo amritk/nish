@@ -1,0 +1,7 @@
+%struct.dep.index$.Node = type { i32 }
+%struct.dep.other$.Node = type { double }
+%struct.main$.Node = type {
+@dep.index$.Node.constructor(
+@dep.index$.Node.get(
+@dep.index$.Node.pick$i32(
+@dep.other$.Node.get(

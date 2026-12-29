@@ -8,7 +8,7 @@ const lengthTo = (xs: i32[], start: i32): i32 => {
   return i
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${lengthTo([3, 2, 1, 0], 0)}`)
   return 0
 }

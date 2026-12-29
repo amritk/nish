@@ -1,1 +1,1 @@
-const div = (a: number, b: number): number => a / b
+const div = (a: i32, b: i32): i32 => a / b

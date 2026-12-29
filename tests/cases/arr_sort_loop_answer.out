@@ -1,0 +1,13 @@
+rangedKept: flat true 3 3
+booleanKept: flat true 0 0
+enumKept: flat true 1 1
+textEnumKept: flat true 1 1
+constructed: flat true 7 582
+fieldKept: flat true 5 5
+literalKept: flat true 1 1
+otherKept: flat true 5 5
+namedInside: flat true 2 6
+namedReturned: flat true 1 1
+handedOn: flat true 5 11
+namedHandedOn: flat true 5 11
+sortedTwice: flat true 3 7

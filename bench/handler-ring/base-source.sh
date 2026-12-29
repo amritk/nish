@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The source ring-base builds: bench/handler-ring/server.ts without the lines
 # between each `// bench:batch begin` and `// bench:batch end`, which set
-# `HandlerLimits.minEvents` and `maxWaitMs` and print `batch ...`. A
-# --base-compiler from before those fields (0.45.1 and older) refuses them,
-# so ring-base runs the handler's plain wait and prints no `batch` line.
+# `HandlerLimits.minEvents`, `maxWaitMs`, `lifoAfterMs` and `shedAfterMs`,
+# run the --take loop and print `batch ...` and `policy ...`. A
+# --base-compiler from before those fields refuses them, so ring-base runs the
+# handler's plain wait and plain loop and prints neither line.
 # `node tests/run.js handler-ring` builds this output with the seed.
 #
 #   bash bench/handler-ring/base-source.sh <out.ts>
@@ -24,7 +25,7 @@ if [ "$begins" -eq 0 ] || [ "$begins" -ne "$ends" ]; then
   exit 1
 fi
 sed '/^ *\/\/ bench:batch begin$/,/^ *\/\/ bench:batch end$/d' "$src" >"$1"
-if grep -q 'limits\.\(minEvents\|maxWaitMs\)' "$1"; then
-  echo "base-source.sh: $1 still names a batch field" >&2
+if grep -q 'limits\.\(minEvents\|maxWaitMs\|lifoAfterMs\|shedAfterMs\)\|oldestWaitMs()\|\.shed()' "$1"; then
+  echo "base-source.sh: $1 still names a batch or an overload field" >&2
   exit 1
 fi

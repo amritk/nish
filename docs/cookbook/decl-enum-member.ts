@@ -20,7 +20,7 @@ const weight = (k: Kind): i32 => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const loop = new Loop()
   const k: Kind.While = loop.kind
   console.log(`weight = ${weight(k)}`)

@@ -124,11 +124,21 @@ class H2cSlot {
   got: i32 = 0
   /** Whether the slot's socket has ended and `endInput` was called for it. */
   ended: boolean = false
+  /** Whether the last read left the socket empty: `next` asks it for nothing more until it has answered `H2_NEED_MORE` or `readable` is called. */
+  drained: boolean = false
 
   constructor(at: i32, conn: Http2Connection) {
     this.at = at
     this.conn = conn
     this.preface = new Array<u8>(H2C_PREFACE_SIZE)
+  }
+
+  /** Starts the slot on a new connection that has read `got` of its preface. */
+  begin(got: i32): void {
+    this.got = got
+    this.since = monotonicNanos()
+    this.ended = false
+    this.drained = false
   }
 }
 
@@ -334,9 +344,7 @@ export class Http2CleartextServer {
     // `restart` gives back every buffer; the preface is read before any is borrowed.
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_ZERO
-    s.since = monotonicNanos()
-    s.ended = false
+    s.begin(H2C_ZERO)
     this.waiting += 1
     return s.at
   }
@@ -361,9 +369,7 @@ export class Http2CleartextServer {
     }
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_PREFACE_SIZE
-    s.since = monotonicNanos()
-    s.ended = false
+    s.begin(H2C_PREFACE_SIZE)
     s.conn.feed(preface, H2C_ZERO, H2C_PREFACE_SIZE)
     return s.at
   }
@@ -464,6 +470,10 @@ export class Http2CleartextServer {
    * @returns The slot's interest, as `flush` answers it; `H2C_DONE` for a free slot or one this call closed.
    */
   readable(slot: i32): i32 {
+    const s: H2cSlot | null = this.open(slot)
+    if (s !== null) {
+      s.drained = false
+    }
     this.admit(slot)
     const wants: i32 = this.flush(slot)
     this.rest(slot)
@@ -486,6 +496,9 @@ export class Http2CleartextServer {
    * Reads `slot`'s socket into its connection, as far as the connection has
    * room, and answers the connection's next event. A slot whose preface is
    * not whole reads that first and answers `H2_NEED_MORE` while it waits.
+   * Once a read comes back shorter than its room, no call reads again until
+   * one has answered `H2_NEED_MORE` or `readable` is called: call until then,
+   * and what came meanwhile is reported by the next `pollWait`.
    *
    * @param slot The slot to read, as `accept` answered it.
    * @returns The connection's next event, `H2_REQUEST` to `H2_GOAWAY` of `nish/net/http2`, read from
@@ -505,7 +518,7 @@ export class Http2CleartextServer {
     const conn: Http2Connection = s.conn
     // The socket is read straight into the connection's input, so a byte is
     // copied once on its way in.
-    while (!s.ended) {
+    while (!s.ended && !s.drained) {
       // `inputTail` compacts the input and answers the room past its end:
       // `input.length - end`, spelled here after the call so the prover
       // holds the read's window inside the input.
@@ -528,9 +541,14 @@ export class Http2CleartextServer {
         break
       }
       conn.received(n)
+      // A read shorter than its room took all there was. Asking again would
+      // answer "nothing yet"; what arrives later, the peer's end included,
+      // makes the socket readable again.
+      s.drained = n < toI32(input.length) - end
     }
     const event: i32 = conn.next()
     if (event === H2_NEED_MORE || event === H2_ERROR) {
+      s.drained = false
       this.flush(slot)
       this.rest(slot)
     }

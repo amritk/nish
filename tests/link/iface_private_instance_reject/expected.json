@@ -1,0 +1,1 @@
+{"file":"tests/link/iface_private_instance_reject/main.ts","line":19,"column":38,"endLine":19,"endColumn":44,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 1 of `read`: expected I<i32> (tests/link/iface_private_instance_reject/lib.ts), got Holder"}

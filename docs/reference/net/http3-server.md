@@ -68,7 +68,7 @@ const run = (quicConfig: QuicServerConfig, privateKey: u8[], rounds: i32): void 
 
 <scalar-card title="open​Http3​Server" icon="phosphor/regular/function" href="#openhttp3server">
 
-A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)` makes one, with a slot count out of range and an `idleTimeout` or `headTimeout` under 1, which that constructor panics on, answered as an `Err` before anything is built or `listenerEntropy` is touched.
+A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)` makes one, with everything that cannot serve answered as an `Err` before anything is built or `listenerEntropy` is touched: a configuration every slot's `Http3Connection` would refuse (`http3ConfigFault`: a cap out of range, an `idleTimeout` or `headTimeout` under 1, WebTransport without QUIC datagrams, a connection window too small for the request streams), which the constructor accepts and each connection then fails with H3_INTERNAL_ERROR; a slot count out of range, with which the constructor makes a server of no slots; and a worker pair no steered group has, on which the constructor panics.
 
 </scalar-card>
 
@@ -118,8 +118,11 @@ no_application_protocol (0x0178; RFC 9114 §3.1).
 <scalar-detail title="Sending">
 
 `flush` writes each touched slot's datagrams with
-`quicListenerTakeFlight`, a paced flight at a time in one `udpSendTo` with
-GSO where the platform has it and one datagram at a time where it does not.
+`quicListenerTakeFlight`, a paced flight at a time, and hands the flights of
+all the slots to the kernel together: one `udpSendBatch`, each flight a
+message with GSO, where the platform has it, and one datagram at a time where
+it does not. What the kernel refuses of a batch, and all that follows it, is
+sent flight by flight, so one slot's refused send never drops another's.
 Each flight goes with the ECN codepoint its connection marked it with
 (`QuicFlight.ecn`, RFC 9000 §13.4), so the peer's ACK_ECN counts are
 validated and a CE mark shrinks the window. Where the platform sends no ECN
@@ -197,14 +200,15 @@ implementation. Private names carry the `http3Server` prefix
 ### openHttp3Server
 
 A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
-makes one, with a slot count out of range and an `idleTimeout` or
-`headTimeout` under 1, which that constructor panics on, answered as an
-`Err` before anything is built or `listenerEntropy` is touched. So is a
-configuration every slot's `Http3Connection` would refuse
-(`http3ConfigFault`: a cap out of range, WebTransport without QUIC
+makes one, with everything that cannot serve answered as an `Err` before
+anything is built or `listenerEntropy` is touched: a configuration every
+slot's `Http3Connection` would refuse (`http3ConfigFault`: a cap out of
+range, an `idleTimeout` or `headTimeout` under 1, WebTransport without QUIC
 datagrams, a connection window too small for the request streams), which
 the constructor accepts and each connection then fails with
-H3_INTERNAL_ERROR.
+H3_INTERNAL_ERROR; a slot count out of range, with which the constructor
+makes a server of no slots; and a worker pair no steered group has, on
+which the constructor panics.
 
 ```ts
 const openHttp3Server: (
@@ -250,7 +254,8 @@ How many slots, 1 to 65536.
 <scalar-field name="returns" type="Result&lt;Http3Server, string&gt;">
 
 `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
-  break (its `idleTimeout` and `headTimeout` among them), then `size` out of range.
+  break (its `idleTimeout` and `headTimeout` among them), then `size` out of range, then
+  `quicConfig`'s worker pair (`quicWorkerFault`).
 
 </scalar-field>
 

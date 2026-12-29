@@ -78,7 +78,6 @@ cases/arr_bounds_returned_through_memo added after R6: no rewriter to freeze it 
 cases/arr_bounds_returned_through_param added after R6: no rewriter to freeze it with
 cases/arr_bounds_returned_through_return added after R6: no rewriter to freeze it with
 cases/arr_bounds_returned_through_store added after R6: no rewriter to freeze it with
-cases/arr_bounds_store_rhs added after R6: no rewriter to freeze it with
 cases/arr_bounds_unsigned_guard added after R6: no rewriter to freeze it with
 cases/arr_bounds_unsigned_guard_f64 added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_bound_moves added after R6: no rewriter to freeze it with
@@ -90,7 +89,17 @@ cases/arr_field_header_facts added after R6: no rewriter to freeze it with
 cases/arr_field_header_facts_interface added after R6: no rewriter to freeze it with
 cases/arr_field_loop_call added after R6: no rewriter to freeze it with
 cases/arr_filter added after R6: no rewriter to freeze it with
+cases/arr_find added after R6: no rewriter to freeze it with
+cases/arr_find_boxed added after R6: no rewriter to freeze it with
+cases/arr_find_callback_writes added after R6: no rewriter to freeze it with
+cases/arr_find_in_loop added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
+cases/arr_find_inline added after R6: no rewriter to freeze it with
+cases/arr_find_inline_calls added after R6: no rewriter to freeze it with
+cases/arr_find_inline_types added after R6: no rewriter to freeze it with
+cases/arr_find_reduce_generic added after R6: no rewriter to freeze it with
+cases/arr_find_reduce_lent added after R6: no rewriter to freeze it with
+cases/arr_find_widths added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with
 cases/arr_grow added after R6: no rewriter to freeze it with
 cases/arr_grow_bool added after R6: no rewriter to freeze it with
@@ -98,10 +107,16 @@ cases/arr_header_hoist_record_class added after R6: no rewriter to freeze it wit
 cases/arr_header_hoist_record_class_root added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_store added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_view added after R6: no rewriter to freeze it with
+cases/arr_includes added after R6: no rewriter to freeze it with
+cases/arr_includes_callback added after R6: no rewriter to freeze it with
+cases/arr_includes_fnref added after R6: no rewriter to freeze it with
+cases/arr_includes_lend added after R6: no rewriter to freeze it with
+cases/arr_includes_nan added after R6: no rewriter to freeze it with
+cases/arr_includes_nullable added after R6: no rewriter to freeze it with
+cases/arr_includes_scope added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise_rebound added after R6: no rewriter to freeze it with
 cases/arr_index_bitwise_rebound_compound added after R6: no rewriter to freeze it with
-cases/arr_index_bitwise_rewritten added after R6: no rewriter to freeze it with
 cases/arr_map added after R6: no rewriter to freeze it with
 cases/arr_map_f64 added after R6: no rewriter to freeze it with
 cases/arr_map_template added after R6: no rewriter to freeze it with
@@ -127,11 +142,7 @@ cases/arr_path_nullable added after R6: no rewriter to freeze it with
 cases/arr_path_reassign added after R6: no rewriter to freeze it with
 cases/arr_path_record_store added after R6: no rewriter to freeze it with
 cases/arr_path_root added after R6: no rewriter to freeze it with
-cases/arr_path_store_rhs added after R6: no rewriter to freeze it with
-cases/arr_path_store_rhs_compound added after R6: no rewriter to freeze it with
-cases/arr_path_store_rhs_field added after R6: no rewriter to freeze it with
 cases/arr_range_call added after R6: no rewriter to freeze it with
-cases/arr_range_call_arg_rebind added after R6: no rewriter to freeze it with
 cases/arr_range_call_arrow added after R6: no rewriter to freeze it with
 cases/arr_range_call_callee_pop added after R6: no rewriter to freeze it with
 cases/arr_range_call_countdown added after R6: no rewriter to freeze it with
@@ -142,9 +153,16 @@ cases/arr_range_call_no_proof added after R6: no rewriter to freeze it with
 cases/arr_range_call_rebind added after R6: no rewriter to freeze it with
 cases/arr_range_call_rebind_callee added after R6: no rewriter to freeze it with
 cases/arr_range_call_two_sites added after R6: no rewriter to freeze it with
+cases/arr_reduce added after R6: no rewriter to freeze it with
+cases/arr_reduce_f64 added after R6: no rewriter to freeze it with
+cases/arr_reduce_functions added after R6: no rewriter to freeze it with
+cases/arr_reduce_generic added after R6: no rewriter to freeze it with
+cases/arr_reduce_resize added after R6: no rewriter to freeze it with
+cases/arr_reduce_start added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_clone added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_dead added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_replace added after R6: no rewriter to freeze it with
+cases/arr_ref_unrelated added after R6: no rewriter to freeze it with
 cases/arr_slice added after R6: no rewriter to freeze it with
 cases/arr_slice_bounds added after R6: no rewriter to freeze it with
 cases/arr_slice_bulk added after R6: no rewriter to freeze it with
@@ -155,16 +173,31 @@ cases/arr_sort_cmp added after R6: no rewriter to freeze it with
 cases/arr_sort_cmp_f64 added after R6: no rewriter to freeze it with
 cases/arr_sort_cmp_record added after R6: no rewriter to freeze it with
 cases/arr_sort_edge added after R6: no rewriter to freeze it with
+cases/arr_sort_loop added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_again added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_again_kept added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_answer added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_answer_kept added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_async added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_chain added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_copy added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_kept added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_payload added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_stack added after R6: no rewriter to freeze it with
 cases/arr_sort_overflow added after R6: no rewriter to freeze it with
+cases/arr_sort_returned added after R6: no rewriter to freeze it with
 cases/arr_sum stale since R6: tests/cases/arr_sum.ts changed since the rewrite was frozen (db9b79bf0f0b86e7 -> dc44f5bae14ee81d)
 cases/arr_typed_push_pop added after R6: no rewriter to freeze it with
 cases/arr_with_capacity added after R6: no rewriter to freeze it with
 cases/asi_continuation added after R6: no rewriter to freeze it with
 cases/asi_statements added after R6: no rewriter to freeze it with
+cases/assign_statement added after R6: no rewriter to freeze it with
 cases/async_attributes added after R6: no rewriter to freeze it with
 cases/async_await_all added after R6: no rewriter to freeze it with
 cases/async_await_all_arrays added after R6: no rewriter to freeze it with
 cases/async_await_all_lanes_large added after R6: no rewriter to freeze it with
+cases/async_await_all_or_return added after R6: no rewriter to freeze it with
+cases/async_await_all_results added after R6: no rewriter to freeze it with
 cases/async_await_chain added after R6: no rewriter to freeze it with
 cases/async_await_single added after R6: no rewriter to freeze it with
 cases/async_cancel added after R6: no rewriter to freeze it with
@@ -172,6 +205,7 @@ cases/async_lend added after R6: no rewriter to freeze it with
 cases/async_lowered added after R6: no rewriter to freeze it with
 cases/async_main added after R6: no rewriter to freeze it with
 cases/async_mark_text added after R6: no rewriter to freeze it with
+cases/async_race_all added after R6: no rewriter to freeze it with
 cases/async_result added after R6: no rewriter to freeze it with
 cases/async_sleep added after R6: no rewriter to freeze it with
 cases/async_sleep_spawn_string added after R6: no rewriter to freeze it with
@@ -179,6 +213,7 @@ cases/async_spawn added after R6: no rewriter to freeze it with
 cases/async_spawn_fn_arg added after R6: no rewriter to freeze it with
 cases/async_spawn_handler_reach added after R6: no rewriter to freeze it with
 cases/async_spawn_shared added after R6: no rewriter to freeze it with
+cases/async_wait_outcome added after R6: no rewriter to freeze it with
 cases/attr_panic_charcodeat added after R6: no rewriter to freeze it with
 cases/bytes_fill added after R6: no rewriter to freeze it with
 cases/bytes_offset_float added after R6: no rewriter to freeze it with
@@ -215,6 +250,7 @@ cases/caps_signal added after R6: no rewriter to freeze it with
 cases/caps_tty added after R6: no rewriter to freeze it with
 cases/cf_label_dispose added after R6: no rewriter to freeze it with
 cases/cf_label_walks added after R6: no rewriter to freeze it with
+cases/cf_switch_leaves added after R6: no rewriter to freeze it with
 cases/cg_sec_element_store_moves added after R6: no rewriter to freeze it with
 cases/closure_async_body added after R6: no rewriter to freeze it with
 cases/closure_basic added after R6: no rewriter to freeze it with
@@ -319,11 +355,38 @@ cases/destructure_stack added after R6: no rewriter to freeze it with
 cases/destructure_zero_cost added after R6: no rewriter to freeze it with
 cases/deterministic_bits added after R6: no rewriter to freeze it with
 cases/deterministic_parse added after R6: no rewriter to freeze it with
+cases/dyn_argument_kept added after R6: no rewriter to freeze it with
+cases/dyn_async added after R6: no rewriter to freeze it with
+cases/dyn_debug_info added after R6: no rewriter to freeze it with
+cases/dyn_declared_order added after R6: no rewriter to freeze it with
+cases/dyn_eq added after R6: no rewriter to freeze it with
+cases/dyn_eq_no_fields added after R6: no rewriter to freeze it with
+cases/dyn_eq_one added after R6: no rewriter to freeze it with
+cases/dyn_member_direct added after R6: no rewriter to freeze it with
+cases/dyn_no_conversion added after R6: no rewriter to freeze it with
+cases/dyn_no_store added after R6: no rewriter to freeze it with
+cases/dyn_places added after R6: no rewriter to freeze it with
+cases/dyn_places_members added after R6: no rewriter to freeze it with
+cases/dyn_receiver_kept added after R6: no rewriter to freeze it with
+cases/dyn_shared_instance added after R6: no rewriter to freeze it with
+cases/dyn_unfollowed added after R6: no rewriter to freeze it with
 cases/entry_shebang added after R6: no rewriter to freeze it with
+cases/enum_count_effect added after R6: no rewriter to freeze it with
+cases/enum_count_keeps_length added after R6: no rewriter to freeze it with
+cases/enum_count_loop added after R6: no rewriter to freeze it with
+cases/enum_count_ternary added after R6: no rewriter to freeze it with
 cases/enum_loop_for_update added after R6: no rewriter to freeze it with
 cases/enum_loop_held_several added after R6: no rewriter to freeze it with
 cases/enum_loop_join_gap added after R6: no rewriter to freeze it with
 cases/enum_narrowing added after R6: no rewriter to freeze it with
+cases/enum_ordinal_dense added after R6: no rewriter to freeze it with
+cases/enum_ordinal_duplicate_value added after R6: no rewriter to freeze it with
+cases/enum_ordinal_edge_values added after R6: no rewriter to freeze it with
+cases/enum_ordinal_generic added after R6: no rewriter to freeze it with
+cases/enum_ordinal_indexed added after R6: no rewriter to freeze it with
+cases/enum_ordinal_sparse added after R6: no rewriter to freeze it with
+cases/enum_ordinal_string added after R6: no rewriter to freeze it with
+cases/enum_ordinal_zero_fill added after R6: no rewriter to freeze it with
 cases/err_chain_generic added after R6: no rewriter to freeze it with
 cases/err_chain_object added after R6: no rewriter to freeze it with
 cases/err_chain_text added after R6: no rewriter to freeze it with
@@ -337,6 +400,9 @@ cases/error_base_widen added after R6: no rewriter to freeze it with
 cases/error_tag_class added after R6: no rewriter to freeze it with
 cases/error_tag_failure added after R6: no rewriter to freeze it with
 cases/error_tag_prefixes added after R6: no rewriter to freeze it with
+cases/error_wrap_loop_kept added after R6: no rewriter to freeze it with
+cases/error_wrap_returned added after R6: no rewriter to freeze it with
+cases/error_wrap_returned_context added after R6: no rewriter to freeze it with
 cases/explain_memory added after R6: no rewriter to freeze it with
 cases/explain_memory_calls added after R6: no rewriter to freeze it with
 cases/export_loader_names_no_storage added after R6: no rewriter to freeze it with
@@ -389,6 +455,7 @@ cases/ffi_handle_class_template added after R6: no rewriter to freeze it with
 cases/ffi_handle_positions added after R6: no rewriter to freeze it with
 cases/ffi_owned_string added after R6: no rewriter to freeze it with
 cases/ffi_pointer stale since R6: tests/cases/ffi_pointer.ts changed since the rewrite was frozen (1193b1ec0373ec6c -> f84ebbd595f99a70)
+cases/ffi_string_async_loop added after R6: no rewriter to freeze it with
 cases/ffi_string_loops added after R6: no rewriter to freeze it with
 cases/ffi_string_param added after R6: no rewriter to freeze it with
 cases/ffi_string_return added after R6: no rewriter to freeze it with
@@ -469,6 +536,10 @@ cases/foreach_nested added after R6: no rewriter to freeze it with
 cases/generic_interface_class_arg added after R6: no rewriter to freeze it with
 cases/host_handle_native added after R6: no rewriter to freeze it with
 cases/hygiene_quiet added after R6: no rewriter to freeze it with
+cases/i8_i16_arith added after R6: no rewriter to freeze it with
+cases/i8_i16_const_fold added after R6: no rewriter to freeze it with
+cases/i8_i16_overflow added after R6: no rewriter to freeze it with
+cases/i8_i16_places added after R6: no rewriter to freeze it with
 cases/interop_rng_loop added after R6: no rewriter to freeze it with
 cases/io_create_exclusive added after R6: no rewriter to freeze it with
 cases/io_fd_results added after R6: no rewriter to freeze it with
@@ -511,7 +582,6 @@ cases/map_fused_guard_has added after R6: no rewriter to freeze it with
 cases/map_fused_guard_not_has added after R6: no rewriter to freeze it with
 cases/map_fused_literal_key added after R6: no rewriter to freeze it with
 cases/map_fused_no_alias added after R6: no rewriter to freeze it with
-cases/map_fused_no_assign added after R6: no rewriter to freeze it with
 cases/map_fused_no_call added after R6: no rewriter to freeze it with
 cases/map_fused_no_element_receiver added after R6: no rewriter to freeze it with
 cases/map_fused_no_else_branch added after R6: no rewriter to freeze it with
@@ -612,6 +682,19 @@ cases/mem_capture_read_scope added after R6: no rewriter to freeze it with
 cases/mem_capture_read_stack added after R6: no rewriter to freeze it with
 cases/mem_file_stream_flat added after R6: no rewriter to freeze it with
 cases/mem_getenv_scope stale since R6: tests/cases/mem_getenv_scope.ts changed since the rewrite was frozen (78d67350da7c2022 -> b8ddc3bec8825bb3)
+cases/mem_grow_alias_answer added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_argv added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_call added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_control added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_field added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_function added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_let added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_loop added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_map added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_method added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_object added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_root added after R6: no rewriter to freeze it with
+cases/mem_grow_alias_wrapped added after R6: no rewriter to freeze it with
 cases/mem_join_parts_alias added after R6: no rewriter to freeze it with
 cases/mem_join_parts_captured added after R6: no rewriter to freeze it with
 cases/mem_join_parts_forof added after R6: no rewriter to freeze it with
@@ -675,6 +758,7 @@ cases/nullish_nullable_default_context added after R6: no rewriter to freeze it 
 cases/nullish_nullable_default_null added after R6: no rewriter to freeze it with
 cases/nullish_nullable_escapes added after R6: no rewriter to freeze it with
 cases/nullish_nullable_field added after R6: no rewriter to freeze it with
+cases/number_warning added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default_bang added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default_wide added after R6: no rewriter to freeze it with
@@ -690,6 +774,7 @@ cases/obj_spread_order added after R6: no rewriter to freeze it with
 cases/obj_spread_override_type added after R6: no rewriter to freeze it with
 cases/obj_spread_twin added after R6: no rewriter to freeze it with
 cases/obj_spread_twin_written added after R6: no rewriter to freeze it with
+cases/optional_chain_array_method added after R6: no rewriter to freeze it with
 cases/optional_chain_bounds added after R6: no rewriter to freeze it with
 cases/optional_chain_field added after R6: no rewriter to freeze it with
 cases/optional_chain_generic added after R6: no rewriter to freeze it with
@@ -745,7 +830,7 @@ cases/perf_bounds_toi32_f64 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_loop added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_user added after R6: no rewriter to freeze it with
 cases/perf_clamp_order stale since R6: tests/cases/perf_clamp_order.ts changed since the rewrite was frozen (382c725bc7b38935 -> f72f66fef2b50a74)
-cases/perf_clamp_rebind stale since R6: tests/cases/perf_clamp_rebind.ts changed since the rewrite was frozen (c54ebd3ce3ab3bb7 -> f6f9405299cdb042)
+cases/perf_includes_loop added after R6: no rewriter to freeze it with
 cases/perf_kept_memory added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_direct added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_quiet added after R6: no rewriter to freeze it with
@@ -753,6 +838,7 @@ cases/perf_rng_counter added after R6: no rewriter to freeze it with
 cases/perf_rng_getbyte added after R6: no rewriter to freeze it with
 cases/perf_rng_loop added after R6: no rewriter to freeze it with
 cases/perf_rng_quiet added after R6: no rewriter to freeze it with
+cases/perf_unsafe_import added after R6: no rewriter to freeze it with
 cases/port_array_quiet added after R6: no rewriter to freeze it with
 cases/port_array_quiet_f64 added after R6: no rewriter to freeze it with
 cases/port_array_zero_fill added after R6: no rewriter to freeze it with
@@ -766,6 +852,7 @@ cases/port_num_ushr added after R6: no rewriter to freeze it with
 cases/port_num_ushr_const_quiet added after R6: no rewriter to freeze it with
 cases/port_num_ushr_count added after R6: no rewriter to freeze it with
 cases/port_num_ushr_quiet added after R6: no rewriter to freeze it with
+cases/port_num_ushr_small_signed added after R6: no rewriter to freeze it with
 cases/port_num_wide added after R6: no rewriter to freeze it with
 cases/port_num_wide_quiet added after R6: no rewriter to freeze it with
 cases/port_num_wrap added after R6: no rewriter to freeze it with
@@ -773,11 +860,13 @@ cases/port_num_wrap_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_alias_arrow_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_alias_copy added after R6: no rewriter to freeze it with
 cases/port_rec_alias_store added after R6: no rewriter to freeze it with
+cases/port_rec_includes_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_literal_twice added after R6: no rewriter to freeze it with
 cases/port_rec_pop_ref_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_push_never_written_quiet added after R6: no rewriter to freeze it with
 cases/port_rec_push_then_write added after R6: no rewriter to freeze it with
 cases/port_rec_slot_store_dead_ref_quiet added after R6: no rewriter to freeze it with
+cases/port_rec_slot_store_find added after R6: no rewriter to freeze it with
 cases/port_rec_slot_store_live_ref added after R6: no rewriter to freeze it with
 cases/port_record_alias_const added after R6: no rewriter to freeze it with
 cases/port_record_alias_const_quiet added after R6: no rewriter to freeze it with
@@ -904,6 +993,7 @@ cases/str_from_bytes added after R6: no rewriter to freeze it with
 cases/str_from_bytes_arrow added after R6: no rewriter to freeze it with
 cases/str_from_bytes_lifetime added after R6: no rewriter to freeze it with
 cases/str_from_bytes_ways added after R6: no rewriter to freeze it with
+cases/str_includes added after R6: no rewriter to freeze it with
 cases/str_index_of_from added after R6: no rewriter to freeze it with
 cases/str_index_of_from_port added after R6: no rewriter to freeze it with
 cases/str_join_byte_parts added after R6: no rewriter to freeze it with
@@ -941,6 +1031,8 @@ cases/union_switch_narrowed added after R6: no rewriter to freeze it with
 cases/union_switch_secret added after R6: no rewriter to freeze it with
 cases/union_types added after R6: no rewriter to freeze it with
 cases/unsafe_get_set added after R6: no rewriter to freeze it with
+cases/unsafe_import_quiet added after R6: no rewriter to freeze it with
+cases/unsafe_import_warns added after R6: no rewriter to freeze it with
 cases/unsafe_wrapping added after R6: no rewriter to freeze it with
 cases/wall_clock added after R6: no rewriter to freeze it with
 cases/wasm_math_std added after R6: no rewriter to freeze it with
@@ -987,5 +1079,6 @@ corpus/io_streams stale since R6: tests/differential/corpus/io_streams.ts change
 corpus/loops_break_continue stale since R6: tests/differential/corpus/loops_break_continue.ts changed since the rewrite was frozen (69df8f2383113c69 -> deae47131c413cd0)
 corpus/prng_lcg stale since R6: its flags moved: the store holds `--wrapping` and `corpus/prng_lcg.args` now says `(none)`
 corpus/recursion stale since R6: its flags moved: the store holds `--wrapping` and `corpus/recursion.args` now says `(none)`
+corpus/short_circuit stale since R6: tests/differential/corpus/short_circuit.ts changed since the rewrite was frozen (8eb72150331bd742 -> 835591eb8d9cd5c0)
 corpus/temporal_global added after R6: no rewriter to freeze it with
 corpus/u_div_cmp stale since R6: tests/differential/corpus/u_div_cmp.ts changed since the rewrite was frozen (125da26cb0a04763 -> ab00fdaba5a0e935)

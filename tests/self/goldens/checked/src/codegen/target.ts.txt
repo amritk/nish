@@ -7,6 +7,7 @@ const X86_64_WINDOWS_LAYOUT: string = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i6
 const WASM32_LAYOUT: string = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
 const WINDOWS_TRIPLE: string = "x86_64-w64-windows-gnu" [exported]
 const HARDENING_ATTRS: string = "\"probe-stack\"=\"inline-asm\"" [exported]
+const SIMD128_ATTRS: string = "\"target-features\"=\"+simd128\"" [exported]
 struct Target (class) size=16 align=8 exported
   field triple: string index=0 offset=0
   field datalayout: string index=1 offset=8
@@ -43,6 +44,13 @@ function zeroBasedLinks(target: string): boolean -> @zeroBasedLinks [exported]
   callee +0:16 hostTriple -> @hostTriple
   local +2:11 resolved: Target | null (const)
   callee +2:22 resolveTarget -> @resolveTarget
+function cExtendsNarrow(target: string): boolean -> @cExtendsNarrow [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: target
+  calls: nish_arena_mark nish_arena_release nish_str_eq resolveTarget
+  stackSites=0 stackLocals=0
+  local +0:9 resolved: Target | null (const)
+  callee +0:20 resolveTarget -> @resolveTarget
 function resolveTarget(spec: string): Target | null -> @resolveTarget [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: spec

@@ -61,8 +61,11 @@
  * no_application_protocol (0x0178; RFC 9114 §3.1).
  *
  * **Sending.** `flush` writes each touched slot's datagrams with
- * `quicListenerTakeFlight`, a paced flight at a time in one `udpSendTo` with
- * GSO where the platform has it and one datagram at a time where it does not.
+ * `quicListenerTakeFlight`, a paced flight at a time, and hands the flights of
+ * all the slots to the kernel together: one `udpSendBatch`, each flight a
+ * message with GSO, where the platform has it, and one datagram at a time where
+ * it does not. What the kernel refuses of a batch, and all that follows it, is
+ * sent flight by flight, so one slot's refused send never drops another's.
  * Each flight goes with the ECN codepoint its connection marked it with
  * (`QuicFlight.ecn`, RFC 9000 §13.4), so the peer's ACK_ECN counts are
  * validated and a CE mark shrinks the window. Where the platform sends no ECN
@@ -121,20 +124,24 @@
  * implementation. Private names carry the `http3Server` prefix
  * (`docs/wp26-stdlib.md` §3e).
  */
-import { udpRecvFrom, udpSendTo } from "nish:net"
+import { udpRecvFrom, udpSendBatch, udpSendTo } from "nish:net"
 import { Secret } from "nish:secret"
+import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
 import { HttpDate } from "nish/net/http1-server"
 import { Http3Config, Http3Connection, http3ConfigFault } from "nish/net/http3"
 import { H3_NO_ERROR, h3Count } from "nish/net/http3-frame"
 import {
   QUIC_CONN_CID_LENGTH,
+  QUIC_CONN_DATAGRAM_MAX,
   QUIC_CONN_DATAGRAM_SIZE,
   QUIC_CONN_ENTROPY_SIZE,
   QUIC_CONN_LOCAL_CIDS,
   QUIC_CONN_MAX_STREAM_DATA,
   QuicConnection,
   QuicServerConfig,
+  quicWorkerCheck,
+  quicWorkerFault,
 } from "nish/net/quic"
 import { QUIC_MAX_CID_LENGTH } from "nish/net/quic-packet"
 import { QuicStreamPools, quicStreamGrowFree } from "nish/net/quic-stream"
@@ -177,6 +184,24 @@ const H3_SERVER_RECEIVE_SIZE: i32 = 65536
 /** The bytes of the largest flight `flush` writes at once: `QUIC_LISTENER_FLIGHT_MAX` datagrams. */
 const H3_SERVER_FLIGHT_BYTES: i32 = QUIC_LISTENER_FLIGHT_MAX * QUIC_CONN_DATAGRAM_SIZE
 
+/**
+ * The most bytes the pacer of `nish/net/quic-listener` lets one flight take: its
+ * largest burst, the ten datagrams of the initial window, and one more for a path
+ * MTU probe, which is larger than the datagrams the credit was counted in.
+ */
+const H3_SERVER_FLIGHT_ROOM: i32 = 11 * QUIC_CONN_DATAGRAM_MAX
+
+/**
+ * The most messages `drain` hands the kernel at once. A longer batch saves few
+ * more system calls and makes the first client in it wait while the packets of
+ * every later one are sealed: at 64, a group of 16 got its answers later than
+ * with a call each (docs/wp111-realtime-3d-pages.md, section 9).
+ */
+const H3_SERVER_BATCH: i32 = 8
+
+/** The bytes of a full batch's addresses. */
+const H3_SERVER_BATCH_ADDRESSES: i32 = H3_SERVER_BATCH * H3_SERVER_ADDRESS
+
 /** Index entries per slot: its local connection IDs, then the client's original DCID. */
 const H3_SERVER_KEYS: i32 = QUIC_CONN_LOCAL_CIDS + 1
 
@@ -209,6 +234,26 @@ const http3ServerBucket = (time: i64): i32 => toI32(time % toI64(2048))
 
 /** The words of the wheel's bitmap: `H3_SERVER_WHEEL / 64`. */
 const H3_SERVER_WHEEL_WORDS: i32 = 32
+
+/**
+ * `udpSendBatch`, answering how many messages the kernel took and 0 for a batch
+ * it refused. The `Result` is arena memory, so it is released here: kept, it
+ * would cost a server 16 bytes a flush for as long as it runs.
+ */
+const sendBatch = (
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  to: readonly u8[],
+  toOffs: readonly i32[],
+  segs: readonly i32[],
+  ecns: readonly i32[],
+  count: i32
+): i32 => {
+  using _scope = arena()
+  return udpSendBatch(fd, buf, offs, lens, to, toOffs, segs, ecns, count).unwrapOr(H3_SERVER_ZERO)
+}
 
 /**
  * `count` copies of `value`, built by `push`, so a negative `count` gives an
@@ -737,9 +782,20 @@ export class Http3Server {
    * on the address a session started from keeps its own copy.
    */
   addresses: u8[][]
-  /** What `receive` reads into, and where `flush` writes a flight. */
+  /** What `receive` reads into, and where `flush` writes every slot's flights, one after another. */
   private rx: u8[]
   private tx: u8[]
+  /** The messages in `tx` not yet sent: where each starts, its length, segment size and ECN codepoint. */
+  private batchOffs: i32[]
+  private batchLens: i32[]
+  private batchSegs: i32[]
+  private batchEcns: i32[]
+  /** Each message's own copy of its address, since a slot is freed, or moves, before `drain` runs. */
+  private batchTo: u8[]
+  /** The address of the one message `drain` is sending by itself. */
+  private batchOne: u8[]
+  /** Where in `batchTo` each address starts: `H3_SERVER_ADDRESS` bytes apart, set once. */
+  private batchToOffs: i32[]
   private from: u8[]
   private meta: i32[]
   /**
@@ -780,6 +836,9 @@ export class Http3Server {
   private micros: i64 = -1
   /** The UDP socket every datagram is read from and sent on, as the constructor was given it. */
   fd: i32 = -1
+  /** The messages waiting in `tx`, and the bytes of it they fill. */
+  private batchCount: i32 = 0
+  private batchUsed: i32 = 0
   private readyHead: i32 = 0
   private readyCount: i32 = 0
   private dirtyCount: i32 = 0
@@ -825,26 +884,32 @@ export class Http3Server {
    * `quicConfig`'s `statelessResetKey` and `retryTokenKey` are the server's:
    * `stop` wipes them, so the configuration is this server's alone.
    * @param quicConfig The QUIC configuration, kept by reference and shared by the listener and every slot.
+   *   A worker pair outside 0 <= `workerIndex` < `workerCount` <= 255, other than the default (-1, 0) of
+   *   a server that is no worker, panics (`quicWorkerCheck`); `openHttp3Server` answers it as an `Err` instead.
    * @param config The HTTP/3 configuration, kept by reference; its `bodyChunk` and `maxFieldSectionSize`
    *   size the shared buffer pools.
-   *   An `idleTimeout` or `headTimeout` under 1 panics here, before a peer's first Initial reaches a slot;
-   *   `openHttp3Server` answers it and a `size` out of range as an `Err` instead, and a configuration
-   *   every slot's `Http3Connection` would refuse, which this constructor accepts.
+   *   One that every slot's `Http3Connection` would refuse (`http3ConfigFault`, an `idleTimeout` or
+   *   `headTimeout` under 1 among them) is accepted here, and each connection then fails with
+   *   H3_INTERNAL_ERROR; `openHttp3Server` answers it as an `Err` instead.
    * @param fd The bound UDP socket, kept; the server does not close it.
-   * @param size How many slots, 1 to 65536; any other panics, a contract of this constructor.
+   * @param size How many slots, 1 to 65536. Any other makes a server of no slots, whose `size()` is 0 and
+   *   which takes no connection; `openHttp3Server` answers it as an `Err` instead.
    * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array.
    */
   constructor(quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]) {
-    http3ServerCheckSize(size)
-    http3ServerCheckTimeouts(config)
+    // A constructor's first check is the one its caller can discharge
+    // (`src/contracts/fault.ts`), so the pair that would misroute a group's
+    // packets panics, and a slot count out of range makes no slot instead.
+    quicWorkerCheck(quicConfig)
+    const slots: i32 = http3ServerSizeFault(size).length > 0 ? H3_SERVER_ZERO : size
     this.quicConfig = quicConfig
     this.config = config
     this.fd = fd
-    this.slots = size
-    this.index = new Http3CidIndex(size, listenerEntropy)
-    this.listener = new QuicListener(quicConfig, listenerEntropy)
+    this.slots = slots
+    this.index = new Http3CidIndex(slots, listenerEntropy)
+    this.listener = http3ServerListener(quicConfig, listenerEntropy)
     this.answer = new QuicListenerAnswer(QUIC_LISTENER_ANSWER_SIZE)
-    this.wheel = new Http3Wheel(size)
+    this.wheel = new Http3Wheel(slots)
     this.quics = []
     this.conns = []
     this.date = new HttpDate()
@@ -852,12 +917,12 @@ export class Http3Server {
     this.date.current()
     this.addresses = []
     this.entropy = new Array<u8>(QUIC_CONN_ENTROPY_SIZE)
-    this.dataPool = new BufferPool("Http3Server.data", config.bodyChunk, size)
-    this.sectionPool = new BufferPool("Http3Server.section", config.maxFieldSectionSize, size)
+    this.dataPool = new BufferPool("Http3Server.data", config.bodyChunk, slots)
+    this.sectionPool = new BufferPool("Http3Server.section", config.maxFieldSectionSize, slots)
     // Room for every buffer each pool can lend, so that giving one back never grows the arena.
     const none: u8[] = []
-    quicStreamGrowFree(this.dataPool.free, size, none)
-    quicStreamGrowFree(this.sectionPool.free, size, none)
+    quicStreamGrowFree(this.dataPool.free, slots, none)
+    quicStreamGrowFree(this.sectionPool.free, slots, none)
     // The stream table every slot's connection will have, read from the
     // configuration as `QuicConnection` reads it: a shape outside its bounds
     // gets no pools, and a connection whose configuration does not fit has no
@@ -879,21 +944,31 @@ export class Http3Server {
       local <= most &&
       (bidi > 0 || uni > 0 || local > 0)
     ) {
-      this.streamPools = new QuicStreamPools(toI32(streamData), toI32(bidi + uni + local), size)
+      this.streamPools = new QuicStreamPools(toI32(streamData), toI32(bidi + uni + local), slots)
     }
     this.rx = new Array<u8>(H3_SERVER_RECEIVE_SIZE)
     this.tx = new Array<u8>(H3_SERVER_FLIGHT_BYTES)
+    this.batchOffs = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchLens = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchSegs = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchEcns = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchTo = new Array<u8>(H3_SERVER_BATCH_ADDRESSES)
+    this.batchOne = new Array<u8>(H3_SERVER_ADDRESS)
+    this.batchToOffs = []
+    for (let i: i32 = 0; i < H3_SERVER_BATCH; i++) {
+      this.batchToOffs.push(i * H3_SERVER_ADDRESS)
+    }
     this.from = new Array<u8>(H3_SERVER_ADDRESS)
     this.meta = [H3_SERVER_ZERO, H3_SERVER_ZERO]
     this.flight = new QuicFlight()
     this.signer = new TlsKeySigner(quicConfig.signatureScheme)
-    this.signatures = http3ServerZeroTimes(size)
-    this.state = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.readyRing = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.dirtyStack = http3ServerFilled(size, H3_SERVER_ZERO)
+    this.signatures = http3ServerZeroTimes(slots)
+    this.state = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.readyRing = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.dirtyStack = http3ServerFilled(slots, H3_SERVER_ZERO)
     // Released slots only: one never used is taken at `used`.
-    this.free = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.queued = http3ServerFilled(size, H3_SERVER_ZERO)
+    this.free = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.queued = http3ServerFilled(slots, H3_SERVER_ZERO)
   }
 
   /**
@@ -924,7 +999,12 @@ export class Http3Server {
     }
   }
 
-  /** `slot` when it is one of the pool's, built with every slot before it if it was not; 0 when it is out of range. */
+  /**
+   * `slot` when it is one of the pool's, built with every slot before it if
+   * it was not; 0 when it is out of range. A server of no slots builds slot 0
+   * too, since `connection` and `quic` must answer a connection; none is ever
+   * accepted into it.
+   */
   private slotAt(slot: i32): i32 {
     const at: i32 = slot >= 0 && slot < this.slots ? slot : H3_SERVER_ZERO
     while (toI32(this.quics.length) <= at) {
@@ -940,7 +1020,7 @@ export class Http3Server {
 
   /**
    * How many slots the pool has, built or not.
-   * @returns The constructor's `size`, 1 to 65536.
+   * @returns The constructor's `size`, or 0 when that was outside 1 to 65536.
    */
   size(): i32 {
     return this.slots
@@ -1193,7 +1273,7 @@ export class Http3Server {
     if (this.listener.handleWindow(buf, at, len, address, now, answer) !== QUIC_LISTEN_ACCEPT) {
       const reply: i32 = toI32(answer.reply.length)
       if (reply > 0) {
-        this.send(answer.reply, reply, address, H3_SERVER_ZERO, H3_SERVER_ZERO)
+        this.send(answer.reply, H3_SERVER_ZERO, reply, address, H3_SERVER_ZERO, H3_SERVER_ZERO)
       }
       return
     }
@@ -1452,16 +1532,16 @@ export class Http3Server {
   }
 
   /**
-   * Sends `buf[0 .. len)` to `to` with the ECN codepoint `ecn`, cut into
+   * Sends `buf[at .. at + len)` to `to` with the ECN codepoint `ecn`, cut into
    * `segment`-byte datagrams when it is above 0; answers whether it went.
    */
-  private send(buf: u8[], len: i32, to: u8[], segment: i32, ecn: i32): boolean {
-    if (len < 0 || len > toI32(buf.length)) {
-      // Never taken: every caller sends the first `len` bytes of `buf`, a
-      // count its writer answered for the buffer it wrote into.
+  private send(buf: u8[], at: i32, len: i32, to: u8[], segment: i32, ecn: i32): boolean {
+    if (at < 0 || len < 0 || at > toI32(buf.length) || len > toI32(buf.length) - at) {
+      // Never taken: every caller sends a window its writer answered for the
+      // buffer it wrote into.
       return false
     }
-    const sent: i32 = udpSendTo(this.fd, buf, 0, len, to, segment, ecn)
+    const sent: i32 = udpSendTo(this.fd, buf, at, len, to, segment, ecn)
     if (sent >= 0) {
       return true
     }
@@ -1477,17 +1557,17 @@ export class Http3Server {
       mark = H3_SERVER_ZERO
     }
     const step: i32 = segment > 0 ? segment : len
-    if (step <= 0 || len > toI32(buf.length)) {
-      // Never taken past an empty send: `len` was checked above and
-      // `udpSendTo` does not resize `buf`.
-      return len === 0
+    if (step <= 0) {
+      return true
     }
-    let p: i32 = 0
-    while (p >= 0 && p < len) {
-      // The datagram's end: `p + step` when that is short of `len`, so it fits an i32.
-      const q: i32 = p < len - step ? toI32(toI64(p) + toI64(step)) : len
+    // The window's end, which the guard above put inside `buf`, so it fits an i32.
+    const end: i32 = toI32(toI64(at) + toI64(len))
+    let p: i32 = at
+    while (p >= 0 && p < end) {
+      // The datagram's end: `p + step` when that is short of `end`, so it fits an i32.
+      const q: i32 = step < end - p ? toI32(toI64(p) + toI64(step)) : end
       if (q < p || q > toI32(buf.length)) {
-        // Never taken: `p <= q <= len`, and `len` fits `buf`.
+        // Never taken: `p <= q <= end`, and `end` fits `buf`.
         return false
       }
       let one: i32 = udpSendTo(this.fd, buf, p, q - p, to, H3_SERVER_ZERO, mark)
@@ -1512,6 +1592,108 @@ export class Http3Server {
     return true
   }
 
+  /**
+   * Leaves the `len` bytes just written at `tx[batchUsed]` for `drain` to send
+   * to `to`, and drains when `drainNow` is set or `tx` or the batch has no room for
+   * another. Between calls `tx` always has `H3_SERVER_FLIGHT_ROOM` bytes free
+   * from `batchUsed`, so what a slot sends is never cut short by what the
+   * slots before it left: neither a flight nor the single datagram of a
+   * PATH_RESPONSE or a CONNECTION_CLOSE. Answers whether the message went, true while it waits.
+   */
+  private queue(len: i32, to: u8[], segment: i32, ecn: i32, drainNow: boolean): boolean {
+    const { batchCount: i, batchUsed: used } = this
+    const { batchOffs: offs, batchLens: lens, batchSegs: segs, batchEcns: ecns, batchTo: all } = this
+    if (
+      i < 0 ||
+      i >= toI32(offs.length) ||
+      i >= toI32(lens.length) ||
+      i >= toI32(segs.length) ||
+      i >= toI32(ecns.length) ||
+      len < 0 ||
+      toI64(len) > toI64(H3_SERVER_FLIGHT_BYTES) - toI64(used) ||
+      !tryCopyBytes(all, toI32(toI64(i) * toI64(H3_SERVER_ADDRESS)), to, 0, H3_SERVER_ADDRESS)
+    ) {
+      // Never taken: a full batch was drained when it filled, `len` was written
+      // into what `tx` had left, and every address is `H3_SERVER_ADDRESS` bytes.
+      return false
+    }
+    offs[i] = used
+    lens[i] = len
+    segs[i] = segment
+    ecns[i] = ecn
+    this.batchCount = i + 1
+    this.batchUsed = toI32(toI64(used) + toI64(len))
+    if (
+      drainNow ||
+      this.batchCount >= H3_SERVER_BATCH ||
+      this.batchUsed > H3_SERVER_FLIGHT_BYTES - H3_SERVER_FLIGHT_ROOM
+    ) {
+      return this.drain()
+    }
+    return true
+  }
+
+  /**
+   * Sends every message waiting in `tx`, in one `udpSendBatch` as far as the
+   * kernel takes them, and answers whether the last one went.
+   *
+   * The kernel stops at the first message it refuses and says only how many
+   * went before it, so that one and every one after it go by `send`, each to
+   * its own answer: one client's unreachable address, or a full socket, costs
+   * the other clients' datagrams nothing, and each datagram that does not go is
+   * counted as it is without a batch. A platform that refuses a segmented or
+   * marked batch (Darwin) refuses it before sending any of it, and `send` then
+   * finds out which of the two it lacks.
+   */
+  private drain(): boolean {
+    const count: i32 = this.batchCount
+    this.batchCount = 0
+    this.batchUsed = 0
+    let i: i32 = 0
+    if (count > 1) {
+      i = sendBatch(
+        this.fd,
+        this.tx,
+        this.batchOffs,
+        this.batchLens,
+        this.batchTo,
+        this.batchToOffs,
+        this.batchSegs,
+        this.batchEcns,
+        count
+      )
+    }
+    if (i >= count) {
+      return true
+    }
+    const {
+      batchOffs: offs,
+      batchLens: lens,
+      batchSegs: segs,
+      batchEcns: ecns,
+      batchTo: all,
+      batchOne: to,
+    } = this
+    let went: boolean = true
+    while (
+      i >= 0 &&
+      i < count &&
+      i < toI32(offs.length) &&
+      i < toI32(lens.length) &&
+      i < toI32(segs.length) &&
+      i < toI32(ecns.length)
+    ) {
+      const from: i32 = toI32(toI64(i) * toI64(H3_SERVER_ADDRESS))
+      // Once a send found the platform marks nothing, the rest go unmarked.
+      const mark: i32 = this.ecn ? ecns[i] : H3_SERVER_ZERO
+      went =
+        tryCopyBytes(to, 0, all, from, H3_SERVER_ADDRESS) &&
+        this.send(this.tx, offs[i], lens[i], to, segs[i], mark)
+      i++
+    }
+    return went
+  }
+
   /** The platform sends no ECN: no slot's connection marks from now on. */
   unmark(): void {
     this.ecn = false
@@ -1534,6 +1716,7 @@ export class Http3Server {
       const count: i32 = this.dirtyCount
       // Past the first term, never taken: `dirty` pushes only below the stack's length.
       if (count <= 0 || count > toI32(stack.length)) {
+        this.drain()
         return
       }
       const top: i32 = count - 1
@@ -1576,9 +1759,9 @@ export class Http3Server {
     // there, alone (RFC 9000 §9.1); asking for it runs the connection's
     // timers first, so a validation that ran out has moved it back before
     // the flight below picks where it goes.
-    const probe: i32 = quic.takeProbeInto(this.tx, H3_SERVER_ZERO, now)
+    const probe: i32 = quic.takeProbeInto(this.tx, this.batchUsed, now)
     if (probe > 0) {
-      this.send(this.tx, probe, quic.probeAddress, H3_SERVER_ZERO, H3_SERVER_ZERO)
+      this.queue(probe, quic.probeAddress, H3_SERVER_ZERO, H3_SERVER_ZERO, false)
     }
     if (quic.pathKnown) {
       const current: u8[] = quic.sendAddress()
@@ -1587,13 +1770,14 @@ export class Http3Server {
       }
     }
     let retried: boolean = false
+    let first: boolean = true
     for (let guard: i32 = 0; guard < 64; guard++) {
       const n: i32 = quicListenerTakeFlight(
         quic,
         now,
         this.tx,
-        H3_SERVER_ZERO,
-        toI32(this.tx.length),
+        this.batchUsed,
+        toI32(toI64(H3_SERVER_FLIGHT_BYTES) - toI64(this.batchUsed)),
         this.flight
       )
       if (n <= 0 && !retried) {
@@ -1606,16 +1790,20 @@ export class Http3Server {
         break
       }
       const segment: i32 = this.flight.count > 1 ? this.flight.segment : H3_SERVER_ZERO
-      if (!this.send(this.tx, n, to, segment, this.flight.ecn)) {
+      // The first waits for the other slots'. From the second on each goes at
+      // once, so a connection with a lot to send stops taking packets, which
+      // its recovery counts as sent, as soon as the socket refuses one.
+      if (!this.queue(n, to, segment, this.flight.ecn, !first)) {
         break
       }
+      first = false
       retried = false
     }
     if (quic.closed()) {
       // The CONNECTION_CLOSE goes whatever the pacer says: nothing follows it.
-      const n: i32 = quic.takeDatagramInto(this.tx, H3_SERVER_ZERO, now)
+      const n: i32 = quic.takeDatagramInto(this.tx, this.batchUsed, now)
       if (n > 0) {
-        this.send(this.tx, n, to, H3_SERVER_ZERO, quic.datagramEcn)
+        this.queue(n, to, H3_SERVER_ZERO, quic.datagramEcn, false)
       }
       this.release(slot)
       return
@@ -1809,17 +1997,6 @@ export class Http3Server {
   }
 }
 
-/** Why `config`'s timeouts cannot make a server, or `""` when they can: an `idleTimeout` or `headTimeout` under 1. */
-const http3ServerTimeoutFault = (config: Http3Config): string => {
-  if (config.idleTimeout < 1) {
-    return `Http3Server: idleTimeout of ${config.idleTimeout}, outside 1 to 2147483647`
-  }
-  if (config.headTimeout < 1) {
-    return `Http3Server: headTimeout of ${config.headTimeout}, outside 1 to 2147483647`
-  }
-  return ""
-}
-
 /** Why `size` cannot be a server's slot count, or `""` when it can. */
 const http3ServerSizeFault = (size: i32): string => {
   if (size < 1 || size > 65536) {
@@ -1828,32 +2005,34 @@ const http3ServerSizeFault = (size: i32): string => {
   return ""
 }
 
-/** Panics unless `config`'s timeouts can make a server, at its construction: a timeout under 1 is the program's mistake. */
-const http3ServerCheckTimeouts = (config: Http3Config): void => {
-  const fault: string = http3ServerTimeoutFault(config)
+/**
+ * The listener of a server on `quicConfig`, for a caller whose
+ * `quicWorkerCheck` has already panicked on a bad worker pair. The test here
+ * repeats that check only so `QuicListener`'s own is discharged (the fault
+ * contract, `src/contracts/fault.ts`): its fault arm never runs, and asking
+ * again is the one ending that is neither a second panic site nor a listener
+ * on a pair the caller did not give. The recursion has no bound because it
+ * never starts: a caller that skipped `quicWorkerCheck` would not return.
+ */
+const http3ServerListener = (quicConfig: QuicServerConfig, entropy: u8[]): QuicListener => {
+  const fault: string = quicWorkerFault(quicConfig)
   if (fault.length > 0) {
-    panic(fault)
+    return http3ServerListener(quicConfig, entropy)
   }
-}
-
-/** Panics unless `size` can be a server's slot count: a count out of range is the program's mistake. */
-const http3ServerCheckSize = (size: i32): void => {
-  const fault: string = http3ServerSizeFault(size)
-  if (fault.length > 0) {
-    panic(fault)
-  }
+  return new QuicListener(quicConfig, entropy)
 }
 
 /**
  * A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
- * makes one, with a slot count out of range and an `idleTimeout` or
- * `headTimeout` under 1, which that constructor panics on, answered as an
- * `Err` before anything is built or `listenerEntropy` is touched. So is a
- * configuration every slot's `Http3Connection` would refuse
- * (`http3ConfigFault`: a cap out of range, WebTransport without QUIC
+ * makes one, with everything that cannot serve answered as an `Err` before
+ * anything is built or `listenerEntropy` is touched: a configuration every
+ * slot's `Http3Connection` would refuse (`http3ConfigFault`: a cap out of
+ * range, an `idleTimeout` or `headTimeout` under 1, WebTransport without QUIC
  * datagrams, a connection window too small for the request streams), which
  * the constructor accepts and each connection then fails with
- * H3_INTERNAL_ERROR.
+ * H3_INTERNAL_ERROR; a slot count out of range, with which the constructor
+ * makes a server of no slots; and a worker pair no steered group has, on
+ * which the constructor panics.
  * @param quicConfig The QUIC configuration, as the constructor keeps it.
  * @param config The HTTP/3 configuration, as the constructor keeps it.
  * @param fd The bound UDP socket, kept; the server does not close it.
@@ -1861,7 +2040,8 @@ const http3ServerCheckSize = (size: i32): void => {
  * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
  *   when the server is built.
  * @returns `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
- *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range.
+ *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range, then
+ *   `quicConfig`'s worker pair (`quicWorkerFault`).
  */
 export const openHttp3Server = (
   quicConfig: QuicServerConfig,
@@ -1870,21 +2050,18 @@ export const openHttp3Server = (
   size: i32,
   listenerEntropy: u8[]
 ): Result<Http3Server, string> => {
-  // First, so nothing stands between the timeout and size checks and the
-  // constructor whose guards they discharge. The connection's rule covers the
-  // timeouts with the same bounds, so a bad one is answered here, in its words;
-  // the timeout check below then never fails, and stays for the prover.
   const refused: string = http3ConfigFault(config, quicConfig)
   if (refused.length > 0) {
     return Err(refused)
   }
-  const timeouts: string = http3ServerTimeoutFault(config)
-  if (timeouts.length > 0) {
-    return Err(timeouts)
-  }
   const fault: string = http3ServerSizeFault(size)
   if (fault.length > 0) {
     return Err(fault)
+  }
+  // Last, so nothing stands between it and the constructor whose guard it discharges.
+  const worker: string = quicWorkerFault(quicConfig)
+  if (worker.length > 0) {
+    return Err(worker)
   }
   return Ok(new Http3Server(quicConfig, config, fd, size, listenerEntropy))
 }

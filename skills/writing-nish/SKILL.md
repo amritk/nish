@@ -41,7 +41,9 @@ nish --help                       # every flag
   compiler cannot prove it will not: an index, a sum, a division. Add the guard
   the message names. Never reach for `--allow-panics`, a `nish:unsafe` import
   or a guard that proves nothing (one whose `else` returns a made-up value the
-  caller cannot tell from a real one) to make the error go away.
+  caller cannot tell from a real one) to make the error go away. Importing a
+  `nish:unsafe` function that can break memory, such as `uncheckedGet`, warns
+  in the root package (NL9032): report the warning, do not silence it.
 - When it compiles, check the native build against the TypeScript reading:
   `nish program.ts --emit-ts out/` then `node out/entry.ts`; Node needs the
   `nish` package resolvable from `out/` (`npm install --no-save
@@ -112,7 +114,8 @@ export const main = (): i32 => {
 | `throw`, `try` / `catch` | `return Err(m)`, `isErr()`, or `panic(m)` |
 | `any`, `unknown`, `undefined` | name the real type; `T \| null` for absence |
 | `x as T`, `x!`, `typeof`, `instanceof` | there are no casts and no runtime types |
-| `xs.reduce`, `.find` | a `for` loop, or `findIndex`; `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
+| `xs.concat(ys)`, `.flat()` | a `for...of` loop that pushes |
+| `xs.reduce(f)`, `let x = xs.find(f)` | `xs.reduce(f, 0)`, which folds into a number or a boolean only; `xs.find(f) ?? d`, or `const x = xs.find(f)` then `if (x !== undefined)`; `includes`, `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
 | `s.split()`, `s.trim()`, `s.toUpperCase()` | `split(s, sep)`, `trim(s)`, `asciiUpper(s)` from `nish/text` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |
 | a closure over a `let` or `this` | bind it to a `const` first: an arrow that reads up to four `const` locals or parameters can be passed, stored in a variable or field, or returned; generic code may only pass it, to an array method, `Map` or `Set` `forEach`, or a parameter with its function type written out |

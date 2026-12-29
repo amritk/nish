@@ -1,0 +1,31 @@
+PASS  too long: the first token verifies
+PASS  too long: and its claims are there
+PASS  too long: the second is refused
+PASS  too long: and no claims are left
+PASS  too long: nor any time claim
+PASS  too long: and the first token verifies again
+PASS  not ASCII: the first token verifies
+PASS  not ASCII: and its claims are there
+PASS  not ASCII: the second is refused
+PASS  not ASCII: and no claims are left
+PASS  not ASCII: nor any time claim
+PASS  not ASCII: and the first token verifies again
+PASS  no parts: the first token verifies
+PASS  no parts: and its claims are there
+PASS  no parts: the second is refused
+PASS  no parts: and no claims are left
+PASS  no parts: nor any time claim
+PASS  no parts: and the first token verifies again
+PASS  expired: the first token verifies
+PASS  expired: and its claims are there
+PASS  expired: the second is refused
+PASS  expired: and no claims are left
+PASS  expired: nor any time claim
+PASS  expired: and the first token verifies again
+PASS  nbf as a string: the first token verifies
+PASS  nbf as a string: and its claims are there
+PASS  nbf as a string: the second is refused
+PASS  nbf as a string: and no claims are left
+PASS  nbf as a string: nor any time claim
+PASS  nbf as a string: and the first token verifies again
+nish/crypto/jwt reuse: 30 passed, 0 failed, 0 skipped

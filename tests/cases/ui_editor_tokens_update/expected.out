@@ -1,0 +1,86 @@
+PASS  each edit is read in one call
+PASS  each leaves the states of a full read
+PASS  each reads no line after the state is what it was
+PASS  each leaves the partners of a full read
+PASS  none allocates
+PASS  all read less than a third of 499008 lines
+PASS  a thousand lines are read at once
+PASS  each once
+PASS  and no more when nothing changed
+PASS  at all
+PASS  a letter costs its line
+PASS  a letter taken away too
+PASS  a line break costs two
+PASS  and one taken away one
+PASS  a comment that closes on its line costs it
+PASS  one that does not costs the rest
+PASS  and so does closing it
+PASS  the last line costs one
+PASS  undo is an edit
+PASS  another text of as many lines is read
+PASS  an empty one too
+PASS  seven thousand lines take more than one call
+PASS  which reads its share
+PASS  with those in view
+PASS  a bracket that is not read has no partner
+PASS  nor has the one that closes it
+PASS  a second
+PASS  a third
+PASS  and the fourth is the last
+PASS  a bracket then has one
+PASS  and so has the other
+PASS  a view of every line ends too
+PASS  a comment at the top is taken
+PASS  and read from there
+PASS  a template in view does not wait
+PASS  for the lines above it
+PASS  an edit above it
+PASS  leaves it as it was until then
+PASS  a text ends while letters are typed at its top
+PASS  which read 6 lines more than it has
+PASS  a bracket at its end has a partner
+PASS  a comment at its top is read to the end
+PASS  a comment opens at the top
+PASS  and closes
+PASS  a line behind it changes
+PASS  and the next one with it
+PASS  the end has the states of a full read
+PASS  a comment opens at the top
+PASS  the walk stops before the end
+PASS  a text opens in it
+PASS  a view past it keeps the comment
+PASS  the lines in view are read once
+PASS  a comment opens at the top
+PASS  it reaches the view
+PASS  and closes
+PASS  the line before the view changes
+PASS  the first line in view keeps its state
+PASS  another text comes
+PASS  a line that was never read is plain code
+PASS  a long line is read
+PASS  a walk goes into it
+PASS  up to the last that is kept
+PASS  and no further
+PASS  nor back into it
+PASS  many calls do not finish
+PASS  and the last leaves the states of a full read
+PASS  with its partners
+PASS  before the first read there are none
+PASS  a text is read
+PASS  a bracket closed three lines on
+PASS  and back
+PASS  a square one
+PASS  and back
+PASS  a dollar
+PASS  its brace
+PASS  and back
+PASS  a brace in it
+PASS  one in a string is none
+PASS  one that nothing opens
+PASS  one that nothing closes
+PASS  a name
+PASS  a place before the text
+PASS  a place past it
+PASS  a line the text does not have is empty
+PASS  a partner allocates nothing
+ui editor tokens update: 85 passed, 0 failed, 0 skipped

@@ -205,63 +205,6 @@ entry:
   ret i64 %6
 }
 
-define noundef i64 @p256FiatMulxU64Hi(i64 noundef %arg1, i64 noundef %arg2) #0 {
-entry:
-  %a0.addr = alloca i64, align 8
-  %a1.addr = alloca i64, align 8
-  %b0.addr = alloca i64, align 8
-  %b1.addr = alloca i64, align 8
-  %p00.addr = alloca i64, align 8
-  %p01.addr = alloca i64, align 8
-  %p10.addr = alloca i64, align 8
-  %p11.addr = alloca i64, align 8
-  %mid.addr = alloca i64, align 8
-  %0 = and i64 %arg1, 4294967295
-  store i64 %0, i64* %a0.addr, align 8
-  %1 = lshr i64 %arg1, 32
-  store i64 %1, i64* %a1.addr, align 8
-  %2 = and i64 %arg2, 4294967295
-  store i64 %2, i64* %b0.addr, align 8
-  %3 = lshr i64 %arg2, 32
-  store i64 %3, i64* %b1.addr, align 8
-  %4 = load i64, i64* %a0.addr, align 8
-  %5 = load i64, i64* %b0.addr, align 8
-  %6 = mul i64 %4, %5
-  store i64 %6, i64* %p00.addr, align 8
-  %7 = load i64, i64* %a0.addr, align 8
-  %8 = load i64, i64* %b1.addr, align 8
-  %9 = mul i64 %7, %8
-  store i64 %9, i64* %p01.addr, align 8
-  %10 = load i64, i64* %a1.addr, align 8
-  %11 = load i64, i64* %b0.addr, align 8
-  %12 = mul i64 %10, %11
-  store i64 %12, i64* %p10.addr, align 8
-  %13 = load i64, i64* %a1.addr, align 8
-  %14 = load i64, i64* %b1.addr, align 8
-  %15 = mul i64 %13, %14
-  store i64 %15, i64* %p11.addr, align 8
-  %16 = load i64, i64* %p00.addr, align 8
-  %17 = lshr i64 %16, 32
-  %18 = load i64, i64* %p01.addr, align 8
-  %19 = and i64 %18, 4294967295
-  %20 = add i64 %17, %19
-  %21 = load i64, i64* %p10.addr, align 8
-  %22 = and i64 %21, 4294967295
-  %23 = add i64 %20, %22
-  store i64 %23, i64* %mid.addr, align 8
-  %24 = load i64, i64* %p11.addr, align 8
-  %25 = load i64, i64* %p01.addr, align 8
-  %26 = lshr i64 %25, 32
-  %27 = add i64 %24, %26
-  %28 = load i64, i64* %p10.addr, align 8
-  %29 = lshr i64 %28, 32
-  %30 = add i64 %27, %29
-  %31 = load i64, i64* %mid.addr, align 8
-  %32 = lshr i64 %31, 32
-  %33 = add i64 %30, %32
-  ret i64 %33
-}
-
 define noundef i64 @p256FiatCmovznzU64(i64 noundef %arg1, i64 noundef %arg2, i64 noundef %arg3) #0 {
 entry:
   %0 = xor i64 %arg1, 0
@@ -609,878 +552,990 @@ entry:
   store i64 %118, i64* %x5.addr, align 8
   %119 = load i64, i64* %x4.addr, align 8
   %120 = load i64, i64* %arg2Limb3.addr, align 8
-  %121 = call i64 @p256FiatMulxU64Hi(i64 %119, i64 %120)
-  store i64 %121, i64* %x6.addr, align 8
-  %122 = load i64, i64* %x4.addr, align 8
-  %123 = load i64, i64* %arg2Limb2.addr, align 8
-  %124 = mul i64 %122, %123
-  store i64 %124, i64* %x7.addr, align 8
-  %125 = load i64, i64* %x4.addr, align 8
-  %126 = load i64, i64* %arg2Limb2.addr, align 8
-  %127 = call i64 @p256FiatMulxU64Hi(i64 %125, i64 %126)
-  store i64 %127, i64* %x8.addr, align 8
-  %128 = load i64, i64* %x4.addr, align 8
-  %129 = load i64, i64* %arg2Limb1.addr, align 8
-  %130 = mul i64 %128, %129
-  store i64 %130, i64* %x9.addr, align 8
-  %131 = load i64, i64* %x4.addr, align 8
-  %132 = load i64, i64* %arg2Limb1.addr, align 8
-  %133 = call i64 @p256FiatMulxU64Hi(i64 %131, i64 %132)
-  store i64 %133, i64* %x10.addr, align 8
-  %134 = load i64, i64* %x4.addr, align 8
-  %135 = load i64, i64* %arg2Limb0.addr, align 8
-  %136 = mul i64 %134, %135
-  store i64 %136, i64* %x11.addr, align 8
-  %137 = load i64, i64* %x4.addr, align 8
-  %138 = load i64, i64* %arg2Limb0.addr, align 8
-  %139 = call i64 @p256FiatMulxU64Hi(i64 %137, i64 %138)
-  store i64 %139, i64* %x12.addr, align 8
-  %140 = load i64, i64* %x12.addr, align 8
-  %141 = load i64, i64* %x9.addr, align 8
-  %142 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %140, i64 %141)
-  store i64 %142, i64* %x13.addr, align 8
-  %143 = load i64, i64* %x12.addr, align 8
-  %144 = load i64, i64* %x9.addr, align 8
-  %145 = load i64, i64* %x13.addr, align 8
-  %146 = call i64 @p256FiatAddcarryxU64Out2(i64 %143, i64 %144, i64 %145)
-  store i64 %146, i64* %x14.addr, align 8
-  %147 = load i64, i64* %x14.addr, align 8
-  %148 = load i64, i64* %x10.addr, align 8
-  %149 = load i64, i64* %x7.addr, align 8
-  %150 = call i64 @p256FiatAddcarryxU64(i64 %147, i64 %148, i64 %149)
-  store i64 %150, i64* %x15.addr, align 8
-  %151 = load i64, i64* %x10.addr, align 8
-  %152 = load i64, i64* %x7.addr, align 8
-  %153 = load i64, i64* %x15.addr, align 8
-  %154 = call i64 @p256FiatAddcarryxU64Out2(i64 %151, i64 %152, i64 %153)
-  store i64 %154, i64* %x16.addr, align 8
-  %155 = load i64, i64* %x16.addr, align 8
-  %156 = load i64, i64* %x8.addr, align 8
-  %157 = load i64, i64* %x5.addr, align 8
-  %158 = call i64 @p256FiatAddcarryxU64(i64 %155, i64 %156, i64 %157)
-  store i64 %158, i64* %x17.addr, align 8
-  %159 = load i64, i64* %x8.addr, align 8
-  %160 = load i64, i64* %x5.addr, align 8
-  %161 = load i64, i64* %x17.addr, align 8
+  %121 = zext i64 %119 to i128
+  %122 = zext i64 %120 to i128
+  %123 = mul i128 %121, %122
+  %124 = lshr i128 %123, 64
+  %125 = trunc i128 %124 to i64
+  store i64 %125, i64* %x6.addr, align 8
+  %126 = load i64, i64* %x4.addr, align 8
+  %127 = load i64, i64* %arg2Limb2.addr, align 8
+  %128 = mul i64 %126, %127
+  store i64 %128, i64* %x7.addr, align 8
+  %129 = load i64, i64* %x4.addr, align 8
+  %130 = load i64, i64* %arg2Limb2.addr, align 8
+  %131 = zext i64 %129 to i128
+  %132 = zext i64 %130 to i128
+  %133 = mul i128 %131, %132
+  %134 = lshr i128 %133, 64
+  %135 = trunc i128 %134 to i64
+  store i64 %135, i64* %x8.addr, align 8
+  %136 = load i64, i64* %x4.addr, align 8
+  %137 = load i64, i64* %arg2Limb1.addr, align 8
+  %138 = mul i64 %136, %137
+  store i64 %138, i64* %x9.addr, align 8
+  %139 = load i64, i64* %x4.addr, align 8
+  %140 = load i64, i64* %arg2Limb1.addr, align 8
+  %141 = zext i64 %139 to i128
+  %142 = zext i64 %140 to i128
+  %143 = mul i128 %141, %142
+  %144 = lshr i128 %143, 64
+  %145 = trunc i128 %144 to i64
+  store i64 %145, i64* %x10.addr, align 8
+  %146 = load i64, i64* %x4.addr, align 8
+  %147 = load i64, i64* %arg2Limb0.addr, align 8
+  %148 = mul i64 %146, %147
+  store i64 %148, i64* %x11.addr, align 8
+  %149 = load i64, i64* %x4.addr, align 8
+  %150 = load i64, i64* %arg2Limb0.addr, align 8
+  %151 = zext i64 %149 to i128
+  %152 = zext i64 %150 to i128
+  %153 = mul i128 %151, %152
+  %154 = lshr i128 %153, 64
+  %155 = trunc i128 %154 to i64
+  store i64 %155, i64* %x12.addr, align 8
+  %156 = load i64, i64* %x12.addr, align 8
+  %157 = load i64, i64* %x9.addr, align 8
+  %158 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %156, i64 %157)
+  store i64 %158, i64* %x13.addr, align 8
+  %159 = load i64, i64* %x12.addr, align 8
+  %160 = load i64, i64* %x9.addr, align 8
+  %161 = load i64, i64* %x13.addr, align 8
   %162 = call i64 @p256FiatAddcarryxU64Out2(i64 %159, i64 %160, i64 %161)
-  store i64 %162, i64* %x18.addr, align 8
-  %163 = load i64, i64* %x18.addr, align 8
-  %164 = load i64, i64* %x6.addr, align 8
-  %165 = add i64 %163, %164
-  store i64 %165, i64* %x19.addr, align 8
-  %166 = load i64, i64* %x11.addr, align 8
-  %167 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %168 = mul i64 %166, %167
-  store i64 %168, i64* %x20.addr, align 8
-  %169 = load i64, i64* %x11.addr, align 8
-  %170 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %171 = call i64 @p256FiatMulxU64Hi(i64 %169, i64 %170)
-  store i64 %171, i64* %x21.addr, align 8
-  %172 = load i64, i64* %x11.addr, align 8
-  %173 = mul i64 %172, 4294967295
-  store i64 %173, i64* %x22.addr, align 8
-  %174 = load i64, i64* %x11.addr, align 8
-  %175 = call i64 @p256FiatMulxU64Hi(i64 %174, i64 4294967295)
-  store i64 %175, i64* %x23.addr, align 8
-  %176 = load i64, i64* %x11.addr, align 8
-  %177 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %178 = mul i64 %176, %177
-  store i64 %178, i64* %x24.addr, align 8
-  %179 = load i64, i64* %x11.addr, align 8
-  %180 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %181 = call i64 @p256FiatMulxU64Hi(i64 %179, i64 %180)
-  store i64 %181, i64* %x25.addr, align 8
-  %182 = load i64, i64* %x25.addr, align 8
-  %183 = load i64, i64* %x22.addr, align 8
-  %184 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %182, i64 %183)
-  store i64 %184, i64* %x26.addr, align 8
-  %185 = load i64, i64* %x25.addr, align 8
-  %186 = load i64, i64* %x22.addr, align 8
-  %187 = load i64, i64* %x26.addr, align 8
-  %188 = call i64 @p256FiatAddcarryxU64Out2(i64 %185, i64 %186, i64 %187)
-  store i64 %188, i64* %x27.addr, align 8
-  %189 = load i64, i64* %x27.addr, align 8
-  %190 = load i64, i64* %x23.addr, align 8
-  %191 = add i64 %189, %190
-  store i64 %191, i64* %x28.addr, align 8
+  store i64 %162, i64* %x14.addr, align 8
+  %163 = load i64, i64* %x14.addr, align 8
+  %164 = load i64, i64* %x10.addr, align 8
+  %165 = load i64, i64* %x7.addr, align 8
+  %166 = call i64 @p256FiatAddcarryxU64(i64 %163, i64 %164, i64 %165)
+  store i64 %166, i64* %x15.addr, align 8
+  %167 = load i64, i64* %x10.addr, align 8
+  %168 = load i64, i64* %x7.addr, align 8
+  %169 = load i64, i64* %x15.addr, align 8
+  %170 = call i64 @p256FiatAddcarryxU64Out2(i64 %167, i64 %168, i64 %169)
+  store i64 %170, i64* %x16.addr, align 8
+  %171 = load i64, i64* %x16.addr, align 8
+  %172 = load i64, i64* %x8.addr, align 8
+  %173 = load i64, i64* %x5.addr, align 8
+  %174 = call i64 @p256FiatAddcarryxU64(i64 %171, i64 %172, i64 %173)
+  store i64 %174, i64* %x17.addr, align 8
+  %175 = load i64, i64* %x8.addr, align 8
+  %176 = load i64, i64* %x5.addr, align 8
+  %177 = load i64, i64* %x17.addr, align 8
+  %178 = call i64 @p256FiatAddcarryxU64Out2(i64 %175, i64 %176, i64 %177)
+  store i64 %178, i64* %x18.addr, align 8
+  %179 = load i64, i64* %x18.addr, align 8
+  %180 = load i64, i64* %x6.addr, align 8
+  %181 = add i64 %179, %180
+  store i64 %181, i64* %x19.addr, align 8
+  %182 = load i64, i64* %x11.addr, align 8
+  %183 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %184 = mul i64 %182, %183
+  store i64 %184, i64* %x20.addr, align 8
+  %185 = load i64, i64* %x11.addr, align 8
+  %186 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %187 = zext i64 %185 to i128
+  %188 = zext i64 %186 to i128
+  %189 = mul i128 %187, %188
+  %190 = lshr i128 %189, 64
+  %191 = trunc i128 %190 to i64
+  store i64 %191, i64* %x21.addr, align 8
   %192 = load i64, i64* %x11.addr, align 8
-  %193 = load i64, i64* %x24.addr, align 8
-  %194 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %192, i64 %193)
-  store i64 %194, i64* %x29.addr, align 8
-  %195 = load i64, i64* %x11.addr, align 8
-  %196 = load i64, i64* %x24.addr, align 8
-  %197 = load i64, i64* %x29.addr, align 8
-  %198 = call i64 @p256FiatAddcarryxU64Out2(i64 %195, i64 %196, i64 %197)
-  store i64 %198, i64* %x30.addr, align 8
-  %199 = load i64, i64* %x30.addr, align 8
-  %200 = load i64, i64* %x13.addr, align 8
-  %201 = load i64, i64* %x26.addr, align 8
-  %202 = call i64 @p256FiatAddcarryxU64(i64 %199, i64 %200, i64 %201)
-  store i64 %202, i64* %x31.addr, align 8
-  %203 = load i64, i64* %x13.addr, align 8
-  %204 = load i64, i64* %x26.addr, align 8
-  %205 = load i64, i64* %x31.addr, align 8
-  %206 = call i64 @p256FiatAddcarryxU64Out2(i64 %203, i64 %204, i64 %205)
-  store i64 %206, i64* %x32.addr, align 8
-  %207 = load i64, i64* %x32.addr, align 8
-  %208 = load i64, i64* %x15.addr, align 8
-  %209 = load i64, i64* %x28.addr, align 8
-  %210 = call i64 @p256FiatAddcarryxU64(i64 %207, i64 %208, i64 %209)
-  store i64 %210, i64* %x33.addr, align 8
-  %211 = load i64, i64* %x15.addr, align 8
-  %212 = load i64, i64* %x28.addr, align 8
-  %213 = load i64, i64* %x33.addr, align 8
-  %214 = call i64 @p256FiatAddcarryxU64Out2(i64 %211, i64 %212, i64 %213)
-  store i64 %214, i64* %x34.addr, align 8
-  %215 = load i64, i64* %x34.addr, align 8
-  %216 = load i64, i64* %x17.addr, align 8
-  %217 = load i64, i64* %x20.addr, align 8
-  %218 = call i64 @p256FiatAddcarryxU64(i64 %215, i64 %216, i64 %217)
-  store i64 %218, i64* %x35.addr, align 8
-  %219 = load i64, i64* %x17.addr, align 8
-  %220 = load i64, i64* %x20.addr, align 8
-  %221 = load i64, i64* %x35.addr, align 8
-  %222 = call i64 @p256FiatAddcarryxU64Out2(i64 %219, i64 %220, i64 %221)
-  store i64 %222, i64* %x36.addr, align 8
-  %223 = load i64, i64* %x36.addr, align 8
-  %224 = load i64, i64* %x19.addr, align 8
-  %225 = load i64, i64* %x21.addr, align 8
-  %226 = call i64 @p256FiatAddcarryxU64(i64 %223, i64 %224, i64 %225)
-  store i64 %226, i64* %x37.addr, align 8
-  %227 = load i64, i64* %x19.addr, align 8
-  %228 = load i64, i64* %x21.addr, align 8
-  %229 = load i64, i64* %x37.addr, align 8
-  %230 = call i64 @p256FiatAddcarryxU64Out2(i64 %227, i64 %228, i64 %229)
-  store i64 %230, i64* %x38.addr, align 8
-  %231 = load i64, i64* %x1.addr, align 8
-  %232 = load i64, i64* %arg2Limb3.addr, align 8
-  %233 = mul i64 %231, %232
-  store i64 %233, i64* %x39.addr, align 8
-  %234 = load i64, i64* %x1.addr, align 8
-  %235 = load i64, i64* %arg2Limb3.addr, align 8
-  %236 = call i64 @p256FiatMulxU64Hi(i64 %234, i64 %235)
-  store i64 %236, i64* %x40.addr, align 8
-  %237 = load i64, i64* %x1.addr, align 8
-  %238 = load i64, i64* %arg2Limb2.addr, align 8
-  %239 = mul i64 %237, %238
-  store i64 %239, i64* %x41.addr, align 8
-  %240 = load i64, i64* %x1.addr, align 8
-  %241 = load i64, i64* %arg2Limb2.addr, align 8
-  %242 = call i64 @p256FiatMulxU64Hi(i64 %240, i64 %241)
-  store i64 %242, i64* %x42.addr, align 8
-  %243 = load i64, i64* %x1.addr, align 8
-  %244 = load i64, i64* %arg2Limb1.addr, align 8
-  %245 = mul i64 %243, %244
-  store i64 %245, i64* %x43.addr, align 8
-  %246 = load i64, i64* %x1.addr, align 8
-  %247 = load i64, i64* %arg2Limb1.addr, align 8
-  %248 = call i64 @p256FiatMulxU64Hi(i64 %246, i64 %247)
-  store i64 %248, i64* %x44.addr, align 8
-  %249 = load i64, i64* %x1.addr, align 8
-  %250 = load i64, i64* %arg2Limb0.addr, align 8
-  %251 = mul i64 %249, %250
-  store i64 %251, i64* %x45.addr, align 8
-  %252 = load i64, i64* %x1.addr, align 8
-  %253 = load i64, i64* %arg2Limb0.addr, align 8
-  %254 = call i64 @p256FiatMulxU64Hi(i64 %252, i64 %253)
-  store i64 %254, i64* %x46.addr, align 8
-  %255 = load i64, i64* %x46.addr, align 8
-  %256 = load i64, i64* %x43.addr, align 8
-  %257 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %255, i64 %256)
-  store i64 %257, i64* %x47.addr, align 8
-  %258 = load i64, i64* %x46.addr, align 8
-  %259 = load i64, i64* %x43.addr, align 8
-  %260 = load i64, i64* %x47.addr, align 8
-  %261 = call i64 @p256FiatAddcarryxU64Out2(i64 %258, i64 %259, i64 %260)
-  store i64 %261, i64* %x48.addr, align 8
-  %262 = load i64, i64* %x48.addr, align 8
-  %263 = load i64, i64* %x44.addr, align 8
-  %264 = load i64, i64* %x41.addr, align 8
-  %265 = call i64 @p256FiatAddcarryxU64(i64 %262, i64 %263, i64 %264)
-  store i64 %265, i64* %x49.addr, align 8
-  %266 = load i64, i64* %x44.addr, align 8
-  %267 = load i64, i64* %x41.addr, align 8
-  %268 = load i64, i64* %x49.addr, align 8
-  %269 = call i64 @p256FiatAddcarryxU64Out2(i64 %266, i64 %267, i64 %268)
-  store i64 %269, i64* %x50.addr, align 8
-  %270 = load i64, i64* %x50.addr, align 8
-  %271 = load i64, i64* %x42.addr, align 8
-  %272 = load i64, i64* %x39.addr, align 8
-  %273 = call i64 @p256FiatAddcarryxU64(i64 %270, i64 %271, i64 %272)
-  store i64 %273, i64* %x51.addr, align 8
-  %274 = load i64, i64* %x42.addr, align 8
-  %275 = load i64, i64* %x39.addr, align 8
-  %276 = load i64, i64* %x51.addr, align 8
-  %277 = call i64 @p256FiatAddcarryxU64Out2(i64 %274, i64 %275, i64 %276)
-  store i64 %277, i64* %x52.addr, align 8
-  %278 = load i64, i64* %x52.addr, align 8
-  %279 = load i64, i64* %x40.addr, align 8
-  %280 = add i64 %278, %279
-  store i64 %280, i64* %x53.addr, align 8
-  %281 = load i64, i64* %x31.addr, align 8
-  %282 = load i64, i64* %x45.addr, align 8
-  %283 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %281, i64 %282)
-  store i64 %283, i64* %x54.addr, align 8
-  %284 = load i64, i64* %x31.addr, align 8
-  %285 = load i64, i64* %x45.addr, align 8
-  %286 = load i64, i64* %x54.addr, align 8
-  %287 = call i64 @p256FiatAddcarryxU64Out2(i64 %284, i64 %285, i64 %286)
-  store i64 %287, i64* %x55.addr, align 8
-  %288 = load i64, i64* %x55.addr, align 8
-  %289 = load i64, i64* %x33.addr, align 8
-  %290 = load i64, i64* %x47.addr, align 8
-  %291 = call i64 @p256FiatAddcarryxU64(i64 %288, i64 %289, i64 %290)
-  store i64 %291, i64* %x56.addr, align 8
-  %292 = load i64, i64* %x33.addr, align 8
-  %293 = load i64, i64* %x47.addr, align 8
-  %294 = load i64, i64* %x56.addr, align 8
-  %295 = call i64 @p256FiatAddcarryxU64Out2(i64 %292, i64 %293, i64 %294)
-  store i64 %295, i64* %x57.addr, align 8
-  %296 = load i64, i64* %x57.addr, align 8
-  %297 = load i64, i64* %x35.addr, align 8
-  %298 = load i64, i64* %x49.addr, align 8
-  %299 = call i64 @p256FiatAddcarryxU64(i64 %296, i64 %297, i64 %298)
-  store i64 %299, i64* %x58.addr, align 8
-  %300 = load i64, i64* %x35.addr, align 8
-  %301 = load i64, i64* %x49.addr, align 8
-  %302 = load i64, i64* %x58.addr, align 8
-  %303 = call i64 @p256FiatAddcarryxU64Out2(i64 %300, i64 %301, i64 %302)
-  store i64 %303, i64* %x59.addr, align 8
-  %304 = load i64, i64* %x59.addr, align 8
-  %305 = load i64, i64* %x37.addr, align 8
-  %306 = load i64, i64* %x51.addr, align 8
-  %307 = call i64 @p256FiatAddcarryxU64(i64 %304, i64 %305, i64 %306)
-  store i64 %307, i64* %x60.addr, align 8
-  %308 = load i64, i64* %x37.addr, align 8
-  %309 = load i64, i64* %x51.addr, align 8
-  %310 = load i64, i64* %x60.addr, align 8
-  %311 = call i64 @p256FiatAddcarryxU64Out2(i64 %308, i64 %309, i64 %310)
-  store i64 %311, i64* %x61.addr, align 8
-  %312 = load i64, i64* %x61.addr, align 8
-  %313 = load i64, i64* %x38.addr, align 8
-  %314 = load i64, i64* %x53.addr, align 8
-  %315 = call i64 @p256FiatAddcarryxU64(i64 %312, i64 %313, i64 %314)
-  store i64 %315, i64* %x62.addr, align 8
-  %316 = load i64, i64* %x38.addr, align 8
-  %317 = load i64, i64* %x53.addr, align 8
-  %318 = load i64, i64* %x62.addr, align 8
-  %319 = call i64 @p256FiatAddcarryxU64Out2(i64 %316, i64 %317, i64 %318)
-  store i64 %319, i64* %x63.addr, align 8
-  %320 = load i64, i64* %x54.addr, align 8
-  %321 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %322 = mul i64 %320, %321
-  store i64 %322, i64* %x64.addr, align 8
-  %323 = load i64, i64* %x54.addr, align 8
-  %324 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %325 = call i64 @p256FiatMulxU64Hi(i64 %323, i64 %324)
-  store i64 %325, i64* %x65.addr, align 8
-  %326 = load i64, i64* %x54.addr, align 8
-  %327 = mul i64 %326, 4294967295
-  store i64 %327, i64* %x66.addr, align 8
-  %328 = load i64, i64* %x54.addr, align 8
-  %329 = call i64 @p256FiatMulxU64Hi(i64 %328, i64 4294967295)
-  store i64 %329, i64* %x67.addr, align 8
+  %193 = mul i64 %192, 4294967295
+  store i64 %193, i64* %x22.addr, align 8
+  %194 = load i64, i64* %x11.addr, align 8
+  %195 = zext i64 %194 to i128
+  %196 = zext i64 4294967295 to i128
+  %197 = mul i128 %195, %196
+  %198 = lshr i128 %197, 64
+  %199 = trunc i128 %198 to i64
+  store i64 %199, i64* %x23.addr, align 8
+  %200 = load i64, i64* %x11.addr, align 8
+  %201 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %202 = mul i64 %200, %201
+  store i64 %202, i64* %x24.addr, align 8
+  %203 = load i64, i64* %x11.addr, align 8
+  %204 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %205 = zext i64 %203 to i128
+  %206 = zext i64 %204 to i128
+  %207 = mul i128 %205, %206
+  %208 = lshr i128 %207, 64
+  %209 = trunc i128 %208 to i64
+  store i64 %209, i64* %x25.addr, align 8
+  %210 = load i64, i64* %x25.addr, align 8
+  %211 = load i64, i64* %x22.addr, align 8
+  %212 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %210, i64 %211)
+  store i64 %212, i64* %x26.addr, align 8
+  %213 = load i64, i64* %x25.addr, align 8
+  %214 = load i64, i64* %x22.addr, align 8
+  %215 = load i64, i64* %x26.addr, align 8
+  %216 = call i64 @p256FiatAddcarryxU64Out2(i64 %213, i64 %214, i64 %215)
+  store i64 %216, i64* %x27.addr, align 8
+  %217 = load i64, i64* %x27.addr, align 8
+  %218 = load i64, i64* %x23.addr, align 8
+  %219 = add i64 %217, %218
+  store i64 %219, i64* %x28.addr, align 8
+  %220 = load i64, i64* %x11.addr, align 8
+  %221 = load i64, i64* %x24.addr, align 8
+  %222 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %220, i64 %221)
+  store i64 %222, i64* %x29.addr, align 8
+  %223 = load i64, i64* %x11.addr, align 8
+  %224 = load i64, i64* %x24.addr, align 8
+  %225 = load i64, i64* %x29.addr, align 8
+  %226 = call i64 @p256FiatAddcarryxU64Out2(i64 %223, i64 %224, i64 %225)
+  store i64 %226, i64* %x30.addr, align 8
+  %227 = load i64, i64* %x30.addr, align 8
+  %228 = load i64, i64* %x13.addr, align 8
+  %229 = load i64, i64* %x26.addr, align 8
+  %230 = call i64 @p256FiatAddcarryxU64(i64 %227, i64 %228, i64 %229)
+  store i64 %230, i64* %x31.addr, align 8
+  %231 = load i64, i64* %x13.addr, align 8
+  %232 = load i64, i64* %x26.addr, align 8
+  %233 = load i64, i64* %x31.addr, align 8
+  %234 = call i64 @p256FiatAddcarryxU64Out2(i64 %231, i64 %232, i64 %233)
+  store i64 %234, i64* %x32.addr, align 8
+  %235 = load i64, i64* %x32.addr, align 8
+  %236 = load i64, i64* %x15.addr, align 8
+  %237 = load i64, i64* %x28.addr, align 8
+  %238 = call i64 @p256FiatAddcarryxU64(i64 %235, i64 %236, i64 %237)
+  store i64 %238, i64* %x33.addr, align 8
+  %239 = load i64, i64* %x15.addr, align 8
+  %240 = load i64, i64* %x28.addr, align 8
+  %241 = load i64, i64* %x33.addr, align 8
+  %242 = call i64 @p256FiatAddcarryxU64Out2(i64 %239, i64 %240, i64 %241)
+  store i64 %242, i64* %x34.addr, align 8
+  %243 = load i64, i64* %x34.addr, align 8
+  %244 = load i64, i64* %x17.addr, align 8
+  %245 = load i64, i64* %x20.addr, align 8
+  %246 = call i64 @p256FiatAddcarryxU64(i64 %243, i64 %244, i64 %245)
+  store i64 %246, i64* %x35.addr, align 8
+  %247 = load i64, i64* %x17.addr, align 8
+  %248 = load i64, i64* %x20.addr, align 8
+  %249 = load i64, i64* %x35.addr, align 8
+  %250 = call i64 @p256FiatAddcarryxU64Out2(i64 %247, i64 %248, i64 %249)
+  store i64 %250, i64* %x36.addr, align 8
+  %251 = load i64, i64* %x36.addr, align 8
+  %252 = load i64, i64* %x19.addr, align 8
+  %253 = load i64, i64* %x21.addr, align 8
+  %254 = call i64 @p256FiatAddcarryxU64(i64 %251, i64 %252, i64 %253)
+  store i64 %254, i64* %x37.addr, align 8
+  %255 = load i64, i64* %x19.addr, align 8
+  %256 = load i64, i64* %x21.addr, align 8
+  %257 = load i64, i64* %x37.addr, align 8
+  %258 = call i64 @p256FiatAddcarryxU64Out2(i64 %255, i64 %256, i64 %257)
+  store i64 %258, i64* %x38.addr, align 8
+  %259 = load i64, i64* %x1.addr, align 8
+  %260 = load i64, i64* %arg2Limb3.addr, align 8
+  %261 = mul i64 %259, %260
+  store i64 %261, i64* %x39.addr, align 8
+  %262 = load i64, i64* %x1.addr, align 8
+  %263 = load i64, i64* %arg2Limb3.addr, align 8
+  %264 = zext i64 %262 to i128
+  %265 = zext i64 %263 to i128
+  %266 = mul i128 %264, %265
+  %267 = lshr i128 %266, 64
+  %268 = trunc i128 %267 to i64
+  store i64 %268, i64* %x40.addr, align 8
+  %269 = load i64, i64* %x1.addr, align 8
+  %270 = load i64, i64* %arg2Limb2.addr, align 8
+  %271 = mul i64 %269, %270
+  store i64 %271, i64* %x41.addr, align 8
+  %272 = load i64, i64* %x1.addr, align 8
+  %273 = load i64, i64* %arg2Limb2.addr, align 8
+  %274 = zext i64 %272 to i128
+  %275 = zext i64 %273 to i128
+  %276 = mul i128 %274, %275
+  %277 = lshr i128 %276, 64
+  %278 = trunc i128 %277 to i64
+  store i64 %278, i64* %x42.addr, align 8
+  %279 = load i64, i64* %x1.addr, align 8
+  %280 = load i64, i64* %arg2Limb1.addr, align 8
+  %281 = mul i64 %279, %280
+  store i64 %281, i64* %x43.addr, align 8
+  %282 = load i64, i64* %x1.addr, align 8
+  %283 = load i64, i64* %arg2Limb1.addr, align 8
+  %284 = zext i64 %282 to i128
+  %285 = zext i64 %283 to i128
+  %286 = mul i128 %284, %285
+  %287 = lshr i128 %286, 64
+  %288 = trunc i128 %287 to i64
+  store i64 %288, i64* %x44.addr, align 8
+  %289 = load i64, i64* %x1.addr, align 8
+  %290 = load i64, i64* %arg2Limb0.addr, align 8
+  %291 = mul i64 %289, %290
+  store i64 %291, i64* %x45.addr, align 8
+  %292 = load i64, i64* %x1.addr, align 8
+  %293 = load i64, i64* %arg2Limb0.addr, align 8
+  %294 = zext i64 %292 to i128
+  %295 = zext i64 %293 to i128
+  %296 = mul i128 %294, %295
+  %297 = lshr i128 %296, 64
+  %298 = trunc i128 %297 to i64
+  store i64 %298, i64* %x46.addr, align 8
+  %299 = load i64, i64* %x46.addr, align 8
+  %300 = load i64, i64* %x43.addr, align 8
+  %301 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %299, i64 %300)
+  store i64 %301, i64* %x47.addr, align 8
+  %302 = load i64, i64* %x46.addr, align 8
+  %303 = load i64, i64* %x43.addr, align 8
+  %304 = load i64, i64* %x47.addr, align 8
+  %305 = call i64 @p256FiatAddcarryxU64Out2(i64 %302, i64 %303, i64 %304)
+  store i64 %305, i64* %x48.addr, align 8
+  %306 = load i64, i64* %x48.addr, align 8
+  %307 = load i64, i64* %x44.addr, align 8
+  %308 = load i64, i64* %x41.addr, align 8
+  %309 = call i64 @p256FiatAddcarryxU64(i64 %306, i64 %307, i64 %308)
+  store i64 %309, i64* %x49.addr, align 8
+  %310 = load i64, i64* %x44.addr, align 8
+  %311 = load i64, i64* %x41.addr, align 8
+  %312 = load i64, i64* %x49.addr, align 8
+  %313 = call i64 @p256FiatAddcarryxU64Out2(i64 %310, i64 %311, i64 %312)
+  store i64 %313, i64* %x50.addr, align 8
+  %314 = load i64, i64* %x50.addr, align 8
+  %315 = load i64, i64* %x42.addr, align 8
+  %316 = load i64, i64* %x39.addr, align 8
+  %317 = call i64 @p256FiatAddcarryxU64(i64 %314, i64 %315, i64 %316)
+  store i64 %317, i64* %x51.addr, align 8
+  %318 = load i64, i64* %x42.addr, align 8
+  %319 = load i64, i64* %x39.addr, align 8
+  %320 = load i64, i64* %x51.addr, align 8
+  %321 = call i64 @p256FiatAddcarryxU64Out2(i64 %318, i64 %319, i64 %320)
+  store i64 %321, i64* %x52.addr, align 8
+  %322 = load i64, i64* %x52.addr, align 8
+  %323 = load i64, i64* %x40.addr, align 8
+  %324 = add i64 %322, %323
+  store i64 %324, i64* %x53.addr, align 8
+  %325 = load i64, i64* %x31.addr, align 8
+  %326 = load i64, i64* %x45.addr, align 8
+  %327 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %325, i64 %326)
+  store i64 %327, i64* %x54.addr, align 8
+  %328 = load i64, i64* %x31.addr, align 8
+  %329 = load i64, i64* %x45.addr, align 8
   %330 = load i64, i64* %x54.addr, align 8
-  %331 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %332 = mul i64 %330, %331
-  store i64 %332, i64* %x68.addr, align 8
-  %333 = load i64, i64* %x54.addr, align 8
-  %334 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %335 = call i64 @p256FiatMulxU64Hi(i64 %333, i64 %334)
-  store i64 %335, i64* %x69.addr, align 8
-  %336 = load i64, i64* %x69.addr, align 8
-  %337 = load i64, i64* %x66.addr, align 8
-  %338 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %336, i64 %337)
-  store i64 %338, i64* %x70.addr, align 8
-  %339 = load i64, i64* %x69.addr, align 8
-  %340 = load i64, i64* %x66.addr, align 8
-  %341 = load i64, i64* %x70.addr, align 8
-  %342 = call i64 @p256FiatAddcarryxU64Out2(i64 %339, i64 %340, i64 %341)
-  store i64 %342, i64* %x71.addr, align 8
-  %343 = load i64, i64* %x71.addr, align 8
-  %344 = load i64, i64* %x67.addr, align 8
-  %345 = add i64 %343, %344
-  store i64 %345, i64* %x72.addr, align 8
-  %346 = load i64, i64* %x54.addr, align 8
-  %347 = load i64, i64* %x68.addr, align 8
-  %348 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %346, i64 %347)
-  store i64 %348, i64* %x73.addr, align 8
-  %349 = load i64, i64* %x54.addr, align 8
-  %350 = load i64, i64* %x68.addr, align 8
-  %351 = load i64, i64* %x73.addr, align 8
-  %352 = call i64 @p256FiatAddcarryxU64Out2(i64 %349, i64 %350, i64 %351)
-  store i64 %352, i64* %x74.addr, align 8
-  %353 = load i64, i64* %x74.addr, align 8
-  %354 = load i64, i64* %x56.addr, align 8
-  %355 = load i64, i64* %x70.addr, align 8
-  %356 = call i64 @p256FiatAddcarryxU64(i64 %353, i64 %354, i64 %355)
-  store i64 %356, i64* %x75.addr, align 8
-  %357 = load i64, i64* %x56.addr, align 8
-  %358 = load i64, i64* %x70.addr, align 8
-  %359 = load i64, i64* %x75.addr, align 8
-  %360 = call i64 @p256FiatAddcarryxU64Out2(i64 %357, i64 %358, i64 %359)
-  store i64 %360, i64* %x76.addr, align 8
-  %361 = load i64, i64* %x76.addr, align 8
-  %362 = load i64, i64* %x58.addr, align 8
-  %363 = load i64, i64* %x72.addr, align 8
-  %364 = call i64 @p256FiatAddcarryxU64(i64 %361, i64 %362, i64 %363)
-  store i64 %364, i64* %x77.addr, align 8
-  %365 = load i64, i64* %x58.addr, align 8
-  %366 = load i64, i64* %x72.addr, align 8
-  %367 = load i64, i64* %x77.addr, align 8
-  %368 = call i64 @p256FiatAddcarryxU64Out2(i64 %365, i64 %366, i64 %367)
-  store i64 %368, i64* %x78.addr, align 8
-  %369 = load i64, i64* %x78.addr, align 8
-  %370 = load i64, i64* %x60.addr, align 8
-  %371 = load i64, i64* %x64.addr, align 8
-  %372 = call i64 @p256FiatAddcarryxU64(i64 %369, i64 %370, i64 %371)
-  store i64 %372, i64* %x79.addr, align 8
-  %373 = load i64, i64* %x60.addr, align 8
-  %374 = load i64, i64* %x64.addr, align 8
-  %375 = load i64, i64* %x79.addr, align 8
-  %376 = call i64 @p256FiatAddcarryxU64Out2(i64 %373, i64 %374, i64 %375)
-  store i64 %376, i64* %x80.addr, align 8
-  %377 = load i64, i64* %x80.addr, align 8
-  %378 = load i64, i64* %x62.addr, align 8
-  %379 = load i64, i64* %x65.addr, align 8
-  %380 = call i64 @p256FiatAddcarryxU64(i64 %377, i64 %378, i64 %379)
-  store i64 %380, i64* %x81.addr, align 8
-  %381 = load i64, i64* %x62.addr, align 8
-  %382 = load i64, i64* %x65.addr, align 8
-  %383 = load i64, i64* %x81.addr, align 8
-  %384 = call i64 @p256FiatAddcarryxU64Out2(i64 %381, i64 %382, i64 %383)
-  store i64 %384, i64* %x82.addr, align 8
-  %385 = load i64, i64* %x82.addr, align 8
-  %386 = load i64, i64* %x63.addr, align 8
-  %387 = add i64 %385, %386
-  store i64 %387, i64* %x83.addr, align 8
-  %388 = load i64, i64* %x2.addr, align 8
-  %389 = load i64, i64* %arg2Limb3.addr, align 8
-  %390 = mul i64 %388, %389
-  store i64 %390, i64* %x84.addr, align 8
-  %391 = load i64, i64* %x2.addr, align 8
-  %392 = load i64, i64* %arg2Limb3.addr, align 8
-  %393 = call i64 @p256FiatMulxU64Hi(i64 %391, i64 %392)
-  store i64 %393, i64* %x85.addr, align 8
-  %394 = load i64, i64* %x2.addr, align 8
-  %395 = load i64, i64* %arg2Limb2.addr, align 8
-  %396 = mul i64 %394, %395
-  store i64 %396, i64* %x86.addr, align 8
-  %397 = load i64, i64* %x2.addr, align 8
-  %398 = load i64, i64* %arg2Limb2.addr, align 8
-  %399 = call i64 @p256FiatMulxU64Hi(i64 %397, i64 %398)
-  store i64 %399, i64* %x87.addr, align 8
-  %400 = load i64, i64* %x2.addr, align 8
-  %401 = load i64, i64* %arg2Limb1.addr, align 8
-  %402 = mul i64 %400, %401
-  store i64 %402, i64* %x88.addr, align 8
-  %403 = load i64, i64* %x2.addr, align 8
-  %404 = load i64, i64* %arg2Limb1.addr, align 8
-  %405 = call i64 @p256FiatMulxU64Hi(i64 %403, i64 %404)
-  store i64 %405, i64* %x89.addr, align 8
-  %406 = load i64, i64* %x2.addr, align 8
-  %407 = load i64, i64* %arg2Limb0.addr, align 8
-  %408 = mul i64 %406, %407
-  store i64 %408, i64* %x90.addr, align 8
-  %409 = load i64, i64* %x2.addr, align 8
-  %410 = load i64, i64* %arg2Limb0.addr, align 8
-  %411 = call i64 @p256FiatMulxU64Hi(i64 %409, i64 %410)
-  store i64 %411, i64* %x91.addr, align 8
-  %412 = load i64, i64* %x91.addr, align 8
-  %413 = load i64, i64* %x88.addr, align 8
-  %414 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %412, i64 %413)
-  store i64 %414, i64* %x92.addr, align 8
-  %415 = load i64, i64* %x91.addr, align 8
-  %416 = load i64, i64* %x88.addr, align 8
-  %417 = load i64, i64* %x92.addr, align 8
-  %418 = call i64 @p256FiatAddcarryxU64Out2(i64 %415, i64 %416, i64 %417)
-  store i64 %418, i64* %x93.addr, align 8
-  %419 = load i64, i64* %x93.addr, align 8
-  %420 = load i64, i64* %x89.addr, align 8
-  %421 = load i64, i64* %x86.addr, align 8
-  %422 = call i64 @p256FiatAddcarryxU64(i64 %419, i64 %420, i64 %421)
-  store i64 %422, i64* %x94.addr, align 8
-  %423 = load i64, i64* %x89.addr, align 8
-  %424 = load i64, i64* %x86.addr, align 8
-  %425 = load i64, i64* %x94.addr, align 8
-  %426 = call i64 @p256FiatAddcarryxU64Out2(i64 %423, i64 %424, i64 %425)
-  store i64 %426, i64* %x95.addr, align 8
-  %427 = load i64, i64* %x95.addr, align 8
-  %428 = load i64, i64* %x87.addr, align 8
-  %429 = load i64, i64* %x84.addr, align 8
-  %430 = call i64 @p256FiatAddcarryxU64(i64 %427, i64 %428, i64 %429)
-  store i64 %430, i64* %x96.addr, align 8
-  %431 = load i64, i64* %x87.addr, align 8
-  %432 = load i64, i64* %x84.addr, align 8
-  %433 = load i64, i64* %x96.addr, align 8
-  %434 = call i64 @p256FiatAddcarryxU64Out2(i64 %431, i64 %432, i64 %433)
-  store i64 %434, i64* %x97.addr, align 8
-  %435 = load i64, i64* %x97.addr, align 8
-  %436 = load i64, i64* %x85.addr, align 8
-  %437 = add i64 %435, %436
-  store i64 %437, i64* %x98.addr, align 8
-  %438 = load i64, i64* %x75.addr, align 8
-  %439 = load i64, i64* %x90.addr, align 8
-  %440 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %438, i64 %439)
-  store i64 %440, i64* %x99.addr, align 8
-  %441 = load i64, i64* %x75.addr, align 8
-  %442 = load i64, i64* %x90.addr, align 8
-  %443 = load i64, i64* %x99.addr, align 8
-  %444 = call i64 @p256FiatAddcarryxU64Out2(i64 %441, i64 %442, i64 %443)
-  store i64 %444, i64* %x100.addr, align 8
-  %445 = load i64, i64* %x100.addr, align 8
-  %446 = load i64, i64* %x77.addr, align 8
-  %447 = load i64, i64* %x92.addr, align 8
-  %448 = call i64 @p256FiatAddcarryxU64(i64 %445, i64 %446, i64 %447)
-  store i64 %448, i64* %x101.addr, align 8
-  %449 = load i64, i64* %x77.addr, align 8
-  %450 = load i64, i64* %x92.addr, align 8
-  %451 = load i64, i64* %x101.addr, align 8
-  %452 = call i64 @p256FiatAddcarryxU64Out2(i64 %449, i64 %450, i64 %451)
-  store i64 %452, i64* %x102.addr, align 8
-  %453 = load i64, i64* %x102.addr, align 8
-  %454 = load i64, i64* %x79.addr, align 8
-  %455 = load i64, i64* %x94.addr, align 8
-  %456 = call i64 @p256FiatAddcarryxU64(i64 %453, i64 %454, i64 %455)
-  store i64 %456, i64* %x103.addr, align 8
-  %457 = load i64, i64* %x79.addr, align 8
-  %458 = load i64, i64* %x94.addr, align 8
-  %459 = load i64, i64* %x103.addr, align 8
-  %460 = call i64 @p256FiatAddcarryxU64Out2(i64 %457, i64 %458, i64 %459)
-  store i64 %460, i64* %x104.addr, align 8
-  %461 = load i64, i64* %x104.addr, align 8
-  %462 = load i64, i64* %x81.addr, align 8
-  %463 = load i64, i64* %x96.addr, align 8
-  %464 = call i64 @p256FiatAddcarryxU64(i64 %461, i64 %462, i64 %463)
-  store i64 %464, i64* %x105.addr, align 8
-  %465 = load i64, i64* %x81.addr, align 8
-  %466 = load i64, i64* %x96.addr, align 8
-  %467 = load i64, i64* %x105.addr, align 8
-  %468 = call i64 @p256FiatAddcarryxU64Out2(i64 %465, i64 %466, i64 %467)
-  store i64 %468, i64* %x106.addr, align 8
-  %469 = load i64, i64* %x106.addr, align 8
-  %470 = load i64, i64* %x83.addr, align 8
-  %471 = load i64, i64* %x98.addr, align 8
-  %472 = call i64 @p256FiatAddcarryxU64(i64 %469, i64 %470, i64 %471)
-  store i64 %472, i64* %x107.addr, align 8
-  %473 = load i64, i64* %x83.addr, align 8
-  %474 = load i64, i64* %x98.addr, align 8
-  %475 = load i64, i64* %x107.addr, align 8
-  %476 = call i64 @p256FiatAddcarryxU64Out2(i64 %473, i64 %474, i64 %475)
-  store i64 %476, i64* %x108.addr, align 8
-  %477 = load i64, i64* %x99.addr, align 8
-  %478 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %479 = mul i64 %477, %478
-  store i64 %479, i64* %x109.addr, align 8
-  %480 = load i64, i64* %x99.addr, align 8
-  %481 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %482 = call i64 @p256FiatMulxU64Hi(i64 %480, i64 %481)
-  store i64 %482, i64* %x110.addr, align 8
-  %483 = load i64, i64* %x99.addr, align 8
-  %484 = mul i64 %483, 4294967295
-  store i64 %484, i64* %x111.addr, align 8
-  %485 = load i64, i64* %x99.addr, align 8
-  %486 = call i64 @p256FiatMulxU64Hi(i64 %485, i64 4294967295)
-  store i64 %486, i64* %x112.addr, align 8
-  %487 = load i64, i64* %x99.addr, align 8
-  %488 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %489 = mul i64 %487, %488
-  store i64 %489, i64* %x113.addr, align 8
-  %490 = load i64, i64* %x99.addr, align 8
-  %491 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %492 = call i64 @p256FiatMulxU64Hi(i64 %490, i64 %491)
-  store i64 %492, i64* %x114.addr, align 8
-  %493 = load i64, i64* %x114.addr, align 8
-  %494 = load i64, i64* %x111.addr, align 8
-  %495 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %493, i64 %494)
-  store i64 %495, i64* %x115.addr, align 8
-  %496 = load i64, i64* %x114.addr, align 8
-  %497 = load i64, i64* %x111.addr, align 8
-  %498 = load i64, i64* %x115.addr, align 8
-  %499 = call i64 @p256FiatAddcarryxU64Out2(i64 %496, i64 %497, i64 %498)
-  store i64 %499, i64* %x116.addr, align 8
-  %500 = load i64, i64* %x116.addr, align 8
-  %501 = load i64, i64* %x112.addr, align 8
-  %502 = add i64 %500, %501
-  store i64 %502, i64* %x117.addr, align 8
-  %503 = load i64, i64* %x99.addr, align 8
-  %504 = load i64, i64* %x113.addr, align 8
-  %505 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %503, i64 %504)
-  store i64 %505, i64* %x118.addr, align 8
-  %506 = load i64, i64* %x99.addr, align 8
-  %507 = load i64, i64* %x113.addr, align 8
-  %508 = load i64, i64* %x118.addr, align 8
-  %509 = call i64 @p256FiatAddcarryxU64Out2(i64 %506, i64 %507, i64 %508)
-  store i64 %509, i64* %x119.addr, align 8
-  %510 = load i64, i64* %x119.addr, align 8
-  %511 = load i64, i64* %x101.addr, align 8
-  %512 = load i64, i64* %x115.addr, align 8
-  %513 = call i64 @p256FiatAddcarryxU64(i64 %510, i64 %511, i64 %512)
-  store i64 %513, i64* %x120.addr, align 8
-  %514 = load i64, i64* %x101.addr, align 8
-  %515 = load i64, i64* %x115.addr, align 8
-  %516 = load i64, i64* %x120.addr, align 8
-  %517 = call i64 @p256FiatAddcarryxU64Out2(i64 %514, i64 %515, i64 %516)
-  store i64 %517, i64* %x121.addr, align 8
-  %518 = load i64, i64* %x121.addr, align 8
-  %519 = load i64, i64* %x103.addr, align 8
-  %520 = load i64, i64* %x117.addr, align 8
-  %521 = call i64 @p256FiatAddcarryxU64(i64 %518, i64 %519, i64 %520)
-  store i64 %521, i64* %x122.addr, align 8
-  %522 = load i64, i64* %x103.addr, align 8
-  %523 = load i64, i64* %x117.addr, align 8
-  %524 = load i64, i64* %x122.addr, align 8
-  %525 = call i64 @p256FiatAddcarryxU64Out2(i64 %522, i64 %523, i64 %524)
-  store i64 %525, i64* %x123.addr, align 8
-  %526 = load i64, i64* %x123.addr, align 8
-  %527 = load i64, i64* %x105.addr, align 8
-  %528 = load i64, i64* %x109.addr, align 8
-  %529 = call i64 @p256FiatAddcarryxU64(i64 %526, i64 %527, i64 %528)
-  store i64 %529, i64* %x124.addr, align 8
-  %530 = load i64, i64* %x105.addr, align 8
-  %531 = load i64, i64* %x109.addr, align 8
-  %532 = load i64, i64* %x124.addr, align 8
-  %533 = call i64 @p256FiatAddcarryxU64Out2(i64 %530, i64 %531, i64 %532)
-  store i64 %533, i64* %x125.addr, align 8
-  %534 = load i64, i64* %x125.addr, align 8
-  %535 = load i64, i64* %x107.addr, align 8
-  %536 = load i64, i64* %x110.addr, align 8
-  %537 = call i64 @p256FiatAddcarryxU64(i64 %534, i64 %535, i64 %536)
-  store i64 %537, i64* %x126.addr, align 8
-  %538 = load i64, i64* %x107.addr, align 8
-  %539 = load i64, i64* %x110.addr, align 8
-  %540 = load i64, i64* %x126.addr, align 8
-  %541 = call i64 @p256FiatAddcarryxU64Out2(i64 %538, i64 %539, i64 %540)
-  store i64 %541, i64* %x127.addr, align 8
-  %542 = load i64, i64* %x127.addr, align 8
-  %543 = load i64, i64* %x108.addr, align 8
-  %544 = add i64 %542, %543
-  store i64 %544, i64* %x128.addr, align 8
-  %545 = load i64, i64* %x3.addr, align 8
-  %546 = load i64, i64* %arg2Limb3.addr, align 8
-  %547 = mul i64 %545, %546
-  store i64 %547, i64* %x129.addr, align 8
-  %548 = load i64, i64* %x3.addr, align 8
-  %549 = load i64, i64* %arg2Limb3.addr, align 8
-  %550 = call i64 @p256FiatMulxU64Hi(i64 %548, i64 %549)
-  store i64 %550, i64* %x130.addr, align 8
-  %551 = load i64, i64* %x3.addr, align 8
-  %552 = load i64, i64* %arg2Limb2.addr, align 8
-  %553 = mul i64 %551, %552
-  store i64 %553, i64* %x131.addr, align 8
-  %554 = load i64, i64* %x3.addr, align 8
-  %555 = load i64, i64* %arg2Limb2.addr, align 8
-  %556 = call i64 @p256FiatMulxU64Hi(i64 %554, i64 %555)
-  store i64 %556, i64* %x132.addr, align 8
-  %557 = load i64, i64* %x3.addr, align 8
-  %558 = load i64, i64* %arg2Limb1.addr, align 8
-  %559 = mul i64 %557, %558
-  store i64 %559, i64* %x133.addr, align 8
-  %560 = load i64, i64* %x3.addr, align 8
-  %561 = load i64, i64* %arg2Limb1.addr, align 8
-  %562 = call i64 @p256FiatMulxU64Hi(i64 %560, i64 %561)
-  store i64 %562, i64* %x134.addr, align 8
-  %563 = load i64, i64* %x3.addr, align 8
-  %564 = load i64, i64* %arg2Limb0.addr, align 8
-  %565 = mul i64 %563, %564
-  store i64 %565, i64* %x135.addr, align 8
-  %566 = load i64, i64* %x3.addr, align 8
-  %567 = load i64, i64* %arg2Limb0.addr, align 8
-  %568 = call i64 @p256FiatMulxU64Hi(i64 %566, i64 %567)
-  store i64 %568, i64* %x136.addr, align 8
-  %569 = load i64, i64* %x136.addr, align 8
-  %570 = load i64, i64* %x133.addr, align 8
-  %571 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %569, i64 %570)
-  store i64 %571, i64* %x137.addr, align 8
-  %572 = load i64, i64* %x136.addr, align 8
-  %573 = load i64, i64* %x133.addr, align 8
-  %574 = load i64, i64* %x137.addr, align 8
-  %575 = call i64 @p256FiatAddcarryxU64Out2(i64 %572, i64 %573, i64 %574)
-  store i64 %575, i64* %x138.addr, align 8
-  %576 = load i64, i64* %x138.addr, align 8
-  %577 = load i64, i64* %x134.addr, align 8
-  %578 = load i64, i64* %x131.addr, align 8
-  %579 = call i64 @p256FiatAddcarryxU64(i64 %576, i64 %577, i64 %578)
-  store i64 %579, i64* %x139.addr, align 8
-  %580 = load i64, i64* %x134.addr, align 8
-  %581 = load i64, i64* %x131.addr, align 8
-  %582 = load i64, i64* %x139.addr, align 8
+  %331 = call i64 @p256FiatAddcarryxU64Out2(i64 %328, i64 %329, i64 %330)
+  store i64 %331, i64* %x55.addr, align 8
+  %332 = load i64, i64* %x55.addr, align 8
+  %333 = load i64, i64* %x33.addr, align 8
+  %334 = load i64, i64* %x47.addr, align 8
+  %335 = call i64 @p256FiatAddcarryxU64(i64 %332, i64 %333, i64 %334)
+  store i64 %335, i64* %x56.addr, align 8
+  %336 = load i64, i64* %x33.addr, align 8
+  %337 = load i64, i64* %x47.addr, align 8
+  %338 = load i64, i64* %x56.addr, align 8
+  %339 = call i64 @p256FiatAddcarryxU64Out2(i64 %336, i64 %337, i64 %338)
+  store i64 %339, i64* %x57.addr, align 8
+  %340 = load i64, i64* %x57.addr, align 8
+  %341 = load i64, i64* %x35.addr, align 8
+  %342 = load i64, i64* %x49.addr, align 8
+  %343 = call i64 @p256FiatAddcarryxU64(i64 %340, i64 %341, i64 %342)
+  store i64 %343, i64* %x58.addr, align 8
+  %344 = load i64, i64* %x35.addr, align 8
+  %345 = load i64, i64* %x49.addr, align 8
+  %346 = load i64, i64* %x58.addr, align 8
+  %347 = call i64 @p256FiatAddcarryxU64Out2(i64 %344, i64 %345, i64 %346)
+  store i64 %347, i64* %x59.addr, align 8
+  %348 = load i64, i64* %x59.addr, align 8
+  %349 = load i64, i64* %x37.addr, align 8
+  %350 = load i64, i64* %x51.addr, align 8
+  %351 = call i64 @p256FiatAddcarryxU64(i64 %348, i64 %349, i64 %350)
+  store i64 %351, i64* %x60.addr, align 8
+  %352 = load i64, i64* %x37.addr, align 8
+  %353 = load i64, i64* %x51.addr, align 8
+  %354 = load i64, i64* %x60.addr, align 8
+  %355 = call i64 @p256FiatAddcarryxU64Out2(i64 %352, i64 %353, i64 %354)
+  store i64 %355, i64* %x61.addr, align 8
+  %356 = load i64, i64* %x61.addr, align 8
+  %357 = load i64, i64* %x38.addr, align 8
+  %358 = load i64, i64* %x53.addr, align 8
+  %359 = call i64 @p256FiatAddcarryxU64(i64 %356, i64 %357, i64 %358)
+  store i64 %359, i64* %x62.addr, align 8
+  %360 = load i64, i64* %x38.addr, align 8
+  %361 = load i64, i64* %x53.addr, align 8
+  %362 = load i64, i64* %x62.addr, align 8
+  %363 = call i64 @p256FiatAddcarryxU64Out2(i64 %360, i64 %361, i64 %362)
+  store i64 %363, i64* %x63.addr, align 8
+  %364 = load i64, i64* %x54.addr, align 8
+  %365 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %366 = mul i64 %364, %365
+  store i64 %366, i64* %x64.addr, align 8
+  %367 = load i64, i64* %x54.addr, align 8
+  %368 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %369 = zext i64 %367 to i128
+  %370 = zext i64 %368 to i128
+  %371 = mul i128 %369, %370
+  %372 = lshr i128 %371, 64
+  %373 = trunc i128 %372 to i64
+  store i64 %373, i64* %x65.addr, align 8
+  %374 = load i64, i64* %x54.addr, align 8
+  %375 = mul i64 %374, 4294967295
+  store i64 %375, i64* %x66.addr, align 8
+  %376 = load i64, i64* %x54.addr, align 8
+  %377 = zext i64 %376 to i128
+  %378 = zext i64 4294967295 to i128
+  %379 = mul i128 %377, %378
+  %380 = lshr i128 %379, 64
+  %381 = trunc i128 %380 to i64
+  store i64 %381, i64* %x67.addr, align 8
+  %382 = load i64, i64* %x54.addr, align 8
+  %383 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %384 = mul i64 %382, %383
+  store i64 %384, i64* %x68.addr, align 8
+  %385 = load i64, i64* %x54.addr, align 8
+  %386 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %387 = zext i64 %385 to i128
+  %388 = zext i64 %386 to i128
+  %389 = mul i128 %387, %388
+  %390 = lshr i128 %389, 64
+  %391 = trunc i128 %390 to i64
+  store i64 %391, i64* %x69.addr, align 8
+  %392 = load i64, i64* %x69.addr, align 8
+  %393 = load i64, i64* %x66.addr, align 8
+  %394 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %392, i64 %393)
+  store i64 %394, i64* %x70.addr, align 8
+  %395 = load i64, i64* %x69.addr, align 8
+  %396 = load i64, i64* %x66.addr, align 8
+  %397 = load i64, i64* %x70.addr, align 8
+  %398 = call i64 @p256FiatAddcarryxU64Out2(i64 %395, i64 %396, i64 %397)
+  store i64 %398, i64* %x71.addr, align 8
+  %399 = load i64, i64* %x71.addr, align 8
+  %400 = load i64, i64* %x67.addr, align 8
+  %401 = add i64 %399, %400
+  store i64 %401, i64* %x72.addr, align 8
+  %402 = load i64, i64* %x54.addr, align 8
+  %403 = load i64, i64* %x68.addr, align 8
+  %404 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %402, i64 %403)
+  store i64 %404, i64* %x73.addr, align 8
+  %405 = load i64, i64* %x54.addr, align 8
+  %406 = load i64, i64* %x68.addr, align 8
+  %407 = load i64, i64* %x73.addr, align 8
+  %408 = call i64 @p256FiatAddcarryxU64Out2(i64 %405, i64 %406, i64 %407)
+  store i64 %408, i64* %x74.addr, align 8
+  %409 = load i64, i64* %x74.addr, align 8
+  %410 = load i64, i64* %x56.addr, align 8
+  %411 = load i64, i64* %x70.addr, align 8
+  %412 = call i64 @p256FiatAddcarryxU64(i64 %409, i64 %410, i64 %411)
+  store i64 %412, i64* %x75.addr, align 8
+  %413 = load i64, i64* %x56.addr, align 8
+  %414 = load i64, i64* %x70.addr, align 8
+  %415 = load i64, i64* %x75.addr, align 8
+  %416 = call i64 @p256FiatAddcarryxU64Out2(i64 %413, i64 %414, i64 %415)
+  store i64 %416, i64* %x76.addr, align 8
+  %417 = load i64, i64* %x76.addr, align 8
+  %418 = load i64, i64* %x58.addr, align 8
+  %419 = load i64, i64* %x72.addr, align 8
+  %420 = call i64 @p256FiatAddcarryxU64(i64 %417, i64 %418, i64 %419)
+  store i64 %420, i64* %x77.addr, align 8
+  %421 = load i64, i64* %x58.addr, align 8
+  %422 = load i64, i64* %x72.addr, align 8
+  %423 = load i64, i64* %x77.addr, align 8
+  %424 = call i64 @p256FiatAddcarryxU64Out2(i64 %421, i64 %422, i64 %423)
+  store i64 %424, i64* %x78.addr, align 8
+  %425 = load i64, i64* %x78.addr, align 8
+  %426 = load i64, i64* %x60.addr, align 8
+  %427 = load i64, i64* %x64.addr, align 8
+  %428 = call i64 @p256FiatAddcarryxU64(i64 %425, i64 %426, i64 %427)
+  store i64 %428, i64* %x79.addr, align 8
+  %429 = load i64, i64* %x60.addr, align 8
+  %430 = load i64, i64* %x64.addr, align 8
+  %431 = load i64, i64* %x79.addr, align 8
+  %432 = call i64 @p256FiatAddcarryxU64Out2(i64 %429, i64 %430, i64 %431)
+  store i64 %432, i64* %x80.addr, align 8
+  %433 = load i64, i64* %x80.addr, align 8
+  %434 = load i64, i64* %x62.addr, align 8
+  %435 = load i64, i64* %x65.addr, align 8
+  %436 = call i64 @p256FiatAddcarryxU64(i64 %433, i64 %434, i64 %435)
+  store i64 %436, i64* %x81.addr, align 8
+  %437 = load i64, i64* %x62.addr, align 8
+  %438 = load i64, i64* %x65.addr, align 8
+  %439 = load i64, i64* %x81.addr, align 8
+  %440 = call i64 @p256FiatAddcarryxU64Out2(i64 %437, i64 %438, i64 %439)
+  store i64 %440, i64* %x82.addr, align 8
+  %441 = load i64, i64* %x82.addr, align 8
+  %442 = load i64, i64* %x63.addr, align 8
+  %443 = add i64 %441, %442
+  store i64 %443, i64* %x83.addr, align 8
+  %444 = load i64, i64* %x2.addr, align 8
+  %445 = load i64, i64* %arg2Limb3.addr, align 8
+  %446 = mul i64 %444, %445
+  store i64 %446, i64* %x84.addr, align 8
+  %447 = load i64, i64* %x2.addr, align 8
+  %448 = load i64, i64* %arg2Limb3.addr, align 8
+  %449 = zext i64 %447 to i128
+  %450 = zext i64 %448 to i128
+  %451 = mul i128 %449, %450
+  %452 = lshr i128 %451, 64
+  %453 = trunc i128 %452 to i64
+  store i64 %453, i64* %x85.addr, align 8
+  %454 = load i64, i64* %x2.addr, align 8
+  %455 = load i64, i64* %arg2Limb2.addr, align 8
+  %456 = mul i64 %454, %455
+  store i64 %456, i64* %x86.addr, align 8
+  %457 = load i64, i64* %x2.addr, align 8
+  %458 = load i64, i64* %arg2Limb2.addr, align 8
+  %459 = zext i64 %457 to i128
+  %460 = zext i64 %458 to i128
+  %461 = mul i128 %459, %460
+  %462 = lshr i128 %461, 64
+  %463 = trunc i128 %462 to i64
+  store i64 %463, i64* %x87.addr, align 8
+  %464 = load i64, i64* %x2.addr, align 8
+  %465 = load i64, i64* %arg2Limb1.addr, align 8
+  %466 = mul i64 %464, %465
+  store i64 %466, i64* %x88.addr, align 8
+  %467 = load i64, i64* %x2.addr, align 8
+  %468 = load i64, i64* %arg2Limb1.addr, align 8
+  %469 = zext i64 %467 to i128
+  %470 = zext i64 %468 to i128
+  %471 = mul i128 %469, %470
+  %472 = lshr i128 %471, 64
+  %473 = trunc i128 %472 to i64
+  store i64 %473, i64* %x89.addr, align 8
+  %474 = load i64, i64* %x2.addr, align 8
+  %475 = load i64, i64* %arg2Limb0.addr, align 8
+  %476 = mul i64 %474, %475
+  store i64 %476, i64* %x90.addr, align 8
+  %477 = load i64, i64* %x2.addr, align 8
+  %478 = load i64, i64* %arg2Limb0.addr, align 8
+  %479 = zext i64 %477 to i128
+  %480 = zext i64 %478 to i128
+  %481 = mul i128 %479, %480
+  %482 = lshr i128 %481, 64
+  %483 = trunc i128 %482 to i64
+  store i64 %483, i64* %x91.addr, align 8
+  %484 = load i64, i64* %x91.addr, align 8
+  %485 = load i64, i64* %x88.addr, align 8
+  %486 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %484, i64 %485)
+  store i64 %486, i64* %x92.addr, align 8
+  %487 = load i64, i64* %x91.addr, align 8
+  %488 = load i64, i64* %x88.addr, align 8
+  %489 = load i64, i64* %x92.addr, align 8
+  %490 = call i64 @p256FiatAddcarryxU64Out2(i64 %487, i64 %488, i64 %489)
+  store i64 %490, i64* %x93.addr, align 8
+  %491 = load i64, i64* %x93.addr, align 8
+  %492 = load i64, i64* %x89.addr, align 8
+  %493 = load i64, i64* %x86.addr, align 8
+  %494 = call i64 @p256FiatAddcarryxU64(i64 %491, i64 %492, i64 %493)
+  store i64 %494, i64* %x94.addr, align 8
+  %495 = load i64, i64* %x89.addr, align 8
+  %496 = load i64, i64* %x86.addr, align 8
+  %497 = load i64, i64* %x94.addr, align 8
+  %498 = call i64 @p256FiatAddcarryxU64Out2(i64 %495, i64 %496, i64 %497)
+  store i64 %498, i64* %x95.addr, align 8
+  %499 = load i64, i64* %x95.addr, align 8
+  %500 = load i64, i64* %x87.addr, align 8
+  %501 = load i64, i64* %x84.addr, align 8
+  %502 = call i64 @p256FiatAddcarryxU64(i64 %499, i64 %500, i64 %501)
+  store i64 %502, i64* %x96.addr, align 8
+  %503 = load i64, i64* %x87.addr, align 8
+  %504 = load i64, i64* %x84.addr, align 8
+  %505 = load i64, i64* %x96.addr, align 8
+  %506 = call i64 @p256FiatAddcarryxU64Out2(i64 %503, i64 %504, i64 %505)
+  store i64 %506, i64* %x97.addr, align 8
+  %507 = load i64, i64* %x97.addr, align 8
+  %508 = load i64, i64* %x85.addr, align 8
+  %509 = add i64 %507, %508
+  store i64 %509, i64* %x98.addr, align 8
+  %510 = load i64, i64* %x75.addr, align 8
+  %511 = load i64, i64* %x90.addr, align 8
+  %512 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %510, i64 %511)
+  store i64 %512, i64* %x99.addr, align 8
+  %513 = load i64, i64* %x75.addr, align 8
+  %514 = load i64, i64* %x90.addr, align 8
+  %515 = load i64, i64* %x99.addr, align 8
+  %516 = call i64 @p256FiatAddcarryxU64Out2(i64 %513, i64 %514, i64 %515)
+  store i64 %516, i64* %x100.addr, align 8
+  %517 = load i64, i64* %x100.addr, align 8
+  %518 = load i64, i64* %x77.addr, align 8
+  %519 = load i64, i64* %x92.addr, align 8
+  %520 = call i64 @p256FiatAddcarryxU64(i64 %517, i64 %518, i64 %519)
+  store i64 %520, i64* %x101.addr, align 8
+  %521 = load i64, i64* %x77.addr, align 8
+  %522 = load i64, i64* %x92.addr, align 8
+  %523 = load i64, i64* %x101.addr, align 8
+  %524 = call i64 @p256FiatAddcarryxU64Out2(i64 %521, i64 %522, i64 %523)
+  store i64 %524, i64* %x102.addr, align 8
+  %525 = load i64, i64* %x102.addr, align 8
+  %526 = load i64, i64* %x79.addr, align 8
+  %527 = load i64, i64* %x94.addr, align 8
+  %528 = call i64 @p256FiatAddcarryxU64(i64 %525, i64 %526, i64 %527)
+  store i64 %528, i64* %x103.addr, align 8
+  %529 = load i64, i64* %x79.addr, align 8
+  %530 = load i64, i64* %x94.addr, align 8
+  %531 = load i64, i64* %x103.addr, align 8
+  %532 = call i64 @p256FiatAddcarryxU64Out2(i64 %529, i64 %530, i64 %531)
+  store i64 %532, i64* %x104.addr, align 8
+  %533 = load i64, i64* %x104.addr, align 8
+  %534 = load i64, i64* %x81.addr, align 8
+  %535 = load i64, i64* %x96.addr, align 8
+  %536 = call i64 @p256FiatAddcarryxU64(i64 %533, i64 %534, i64 %535)
+  store i64 %536, i64* %x105.addr, align 8
+  %537 = load i64, i64* %x81.addr, align 8
+  %538 = load i64, i64* %x96.addr, align 8
+  %539 = load i64, i64* %x105.addr, align 8
+  %540 = call i64 @p256FiatAddcarryxU64Out2(i64 %537, i64 %538, i64 %539)
+  store i64 %540, i64* %x106.addr, align 8
+  %541 = load i64, i64* %x106.addr, align 8
+  %542 = load i64, i64* %x83.addr, align 8
+  %543 = load i64, i64* %x98.addr, align 8
+  %544 = call i64 @p256FiatAddcarryxU64(i64 %541, i64 %542, i64 %543)
+  store i64 %544, i64* %x107.addr, align 8
+  %545 = load i64, i64* %x83.addr, align 8
+  %546 = load i64, i64* %x98.addr, align 8
+  %547 = load i64, i64* %x107.addr, align 8
+  %548 = call i64 @p256FiatAddcarryxU64Out2(i64 %545, i64 %546, i64 %547)
+  store i64 %548, i64* %x108.addr, align 8
+  %549 = load i64, i64* %x99.addr, align 8
+  %550 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %551 = mul i64 %549, %550
+  store i64 %551, i64* %x109.addr, align 8
+  %552 = load i64, i64* %x99.addr, align 8
+  %553 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %554 = zext i64 %552 to i128
+  %555 = zext i64 %553 to i128
+  %556 = mul i128 %554, %555
+  %557 = lshr i128 %556, 64
+  %558 = trunc i128 %557 to i64
+  store i64 %558, i64* %x110.addr, align 8
+  %559 = load i64, i64* %x99.addr, align 8
+  %560 = mul i64 %559, 4294967295
+  store i64 %560, i64* %x111.addr, align 8
+  %561 = load i64, i64* %x99.addr, align 8
+  %562 = zext i64 %561 to i128
+  %563 = zext i64 4294967295 to i128
+  %564 = mul i128 %562, %563
+  %565 = lshr i128 %564, 64
+  %566 = trunc i128 %565 to i64
+  store i64 %566, i64* %x112.addr, align 8
+  %567 = load i64, i64* %x99.addr, align 8
+  %568 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %569 = mul i64 %567, %568
+  store i64 %569, i64* %x113.addr, align 8
+  %570 = load i64, i64* %x99.addr, align 8
+  %571 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %572 = zext i64 %570 to i128
+  %573 = zext i64 %571 to i128
+  %574 = mul i128 %572, %573
+  %575 = lshr i128 %574, 64
+  %576 = trunc i128 %575 to i64
+  store i64 %576, i64* %x114.addr, align 8
+  %577 = load i64, i64* %x114.addr, align 8
+  %578 = load i64, i64* %x111.addr, align 8
+  %579 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %577, i64 %578)
+  store i64 %579, i64* %x115.addr, align 8
+  %580 = load i64, i64* %x114.addr, align 8
+  %581 = load i64, i64* %x111.addr, align 8
+  %582 = load i64, i64* %x115.addr, align 8
   %583 = call i64 @p256FiatAddcarryxU64Out2(i64 %580, i64 %581, i64 %582)
-  store i64 %583, i64* %x140.addr, align 8
-  %584 = load i64, i64* %x140.addr, align 8
-  %585 = load i64, i64* %x132.addr, align 8
-  %586 = load i64, i64* %x129.addr, align 8
-  %587 = call i64 @p256FiatAddcarryxU64(i64 %584, i64 %585, i64 %586)
-  store i64 %587, i64* %x141.addr, align 8
-  %588 = load i64, i64* %x132.addr, align 8
-  %589 = load i64, i64* %x129.addr, align 8
-  %590 = load i64, i64* %x141.addr, align 8
-  %591 = call i64 @p256FiatAddcarryxU64Out2(i64 %588, i64 %589, i64 %590)
-  store i64 %591, i64* %x142.addr, align 8
-  %592 = load i64, i64* %x142.addr, align 8
-  %593 = load i64, i64* %x130.addr, align 8
-  %594 = add i64 %592, %593
-  store i64 %594, i64* %x143.addr, align 8
-  %595 = load i64, i64* %x120.addr, align 8
-  %596 = load i64, i64* %x135.addr, align 8
-  %597 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %595, i64 %596)
-  store i64 %597, i64* %x144.addr, align 8
-  %598 = load i64, i64* %x120.addr, align 8
-  %599 = load i64, i64* %x135.addr, align 8
-  %600 = load i64, i64* %x144.addr, align 8
+  store i64 %583, i64* %x116.addr, align 8
+  %584 = load i64, i64* %x116.addr, align 8
+  %585 = load i64, i64* %x112.addr, align 8
+  %586 = add i64 %584, %585
+  store i64 %586, i64* %x117.addr, align 8
+  %587 = load i64, i64* %x99.addr, align 8
+  %588 = load i64, i64* %x113.addr, align 8
+  %589 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %587, i64 %588)
+  store i64 %589, i64* %x118.addr, align 8
+  %590 = load i64, i64* %x99.addr, align 8
+  %591 = load i64, i64* %x113.addr, align 8
+  %592 = load i64, i64* %x118.addr, align 8
+  %593 = call i64 @p256FiatAddcarryxU64Out2(i64 %590, i64 %591, i64 %592)
+  store i64 %593, i64* %x119.addr, align 8
+  %594 = load i64, i64* %x119.addr, align 8
+  %595 = load i64, i64* %x101.addr, align 8
+  %596 = load i64, i64* %x115.addr, align 8
+  %597 = call i64 @p256FiatAddcarryxU64(i64 %594, i64 %595, i64 %596)
+  store i64 %597, i64* %x120.addr, align 8
+  %598 = load i64, i64* %x101.addr, align 8
+  %599 = load i64, i64* %x115.addr, align 8
+  %600 = load i64, i64* %x120.addr, align 8
   %601 = call i64 @p256FiatAddcarryxU64Out2(i64 %598, i64 %599, i64 %600)
-  store i64 %601, i64* %x145.addr, align 8
-  %602 = load i64, i64* %x145.addr, align 8
-  %603 = load i64, i64* %x122.addr, align 8
-  %604 = load i64, i64* %x137.addr, align 8
+  store i64 %601, i64* %x121.addr, align 8
+  %602 = load i64, i64* %x121.addr, align 8
+  %603 = load i64, i64* %x103.addr, align 8
+  %604 = load i64, i64* %x117.addr, align 8
   %605 = call i64 @p256FiatAddcarryxU64(i64 %602, i64 %603, i64 %604)
-  store i64 %605, i64* %x146.addr, align 8
-  %606 = load i64, i64* %x122.addr, align 8
-  %607 = load i64, i64* %x137.addr, align 8
-  %608 = load i64, i64* %x146.addr, align 8
+  store i64 %605, i64* %x122.addr, align 8
+  %606 = load i64, i64* %x103.addr, align 8
+  %607 = load i64, i64* %x117.addr, align 8
+  %608 = load i64, i64* %x122.addr, align 8
   %609 = call i64 @p256FiatAddcarryxU64Out2(i64 %606, i64 %607, i64 %608)
-  store i64 %609, i64* %x147.addr, align 8
-  %610 = load i64, i64* %x147.addr, align 8
-  %611 = load i64, i64* %x124.addr, align 8
-  %612 = load i64, i64* %x139.addr, align 8
+  store i64 %609, i64* %x123.addr, align 8
+  %610 = load i64, i64* %x123.addr, align 8
+  %611 = load i64, i64* %x105.addr, align 8
+  %612 = load i64, i64* %x109.addr, align 8
   %613 = call i64 @p256FiatAddcarryxU64(i64 %610, i64 %611, i64 %612)
-  store i64 %613, i64* %x148.addr, align 8
-  %614 = load i64, i64* %x124.addr, align 8
-  %615 = load i64, i64* %x139.addr, align 8
-  %616 = load i64, i64* %x148.addr, align 8
+  store i64 %613, i64* %x124.addr, align 8
+  %614 = load i64, i64* %x105.addr, align 8
+  %615 = load i64, i64* %x109.addr, align 8
+  %616 = load i64, i64* %x124.addr, align 8
   %617 = call i64 @p256FiatAddcarryxU64Out2(i64 %614, i64 %615, i64 %616)
-  store i64 %617, i64* %x149.addr, align 8
-  %618 = load i64, i64* %x149.addr, align 8
-  %619 = load i64, i64* %x126.addr, align 8
-  %620 = load i64, i64* %x141.addr, align 8
+  store i64 %617, i64* %x125.addr, align 8
+  %618 = load i64, i64* %x125.addr, align 8
+  %619 = load i64, i64* %x107.addr, align 8
+  %620 = load i64, i64* %x110.addr, align 8
   %621 = call i64 @p256FiatAddcarryxU64(i64 %618, i64 %619, i64 %620)
-  store i64 %621, i64* %x150.addr, align 8
-  %622 = load i64, i64* %x126.addr, align 8
-  %623 = load i64, i64* %x141.addr, align 8
-  %624 = load i64, i64* %x150.addr, align 8
+  store i64 %621, i64* %x126.addr, align 8
+  %622 = load i64, i64* %x107.addr, align 8
+  %623 = load i64, i64* %x110.addr, align 8
+  %624 = load i64, i64* %x126.addr, align 8
   %625 = call i64 @p256FiatAddcarryxU64Out2(i64 %622, i64 %623, i64 %624)
-  store i64 %625, i64* %x151.addr, align 8
-  %626 = load i64, i64* %x151.addr, align 8
-  %627 = load i64, i64* %x128.addr, align 8
-  %628 = load i64, i64* %x143.addr, align 8
-  %629 = call i64 @p256FiatAddcarryxU64(i64 %626, i64 %627, i64 %628)
-  store i64 %629, i64* %x152.addr, align 8
-  %630 = load i64, i64* %x128.addr, align 8
-  %631 = load i64, i64* %x143.addr, align 8
-  %632 = load i64, i64* %x152.addr, align 8
-  %633 = call i64 @p256FiatAddcarryxU64Out2(i64 %630, i64 %631, i64 %632)
-  store i64 %633, i64* %x153.addr, align 8
-  %634 = load i64, i64* %x144.addr, align 8
-  %635 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %636 = mul i64 %634, %635
-  store i64 %636, i64* %x154.addr, align 8
-  %637 = load i64, i64* %x144.addr, align 8
-  %638 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %639 = call i64 @p256FiatMulxU64Hi(i64 %637, i64 %638)
-  store i64 %639, i64* %x155.addr, align 8
-  %640 = load i64, i64* %x144.addr, align 8
-  %641 = mul i64 %640, 4294967295
-  store i64 %641, i64* %x156.addr, align 8
-  %642 = load i64, i64* %x144.addr, align 8
-  %643 = call i64 @p256FiatMulxU64Hi(i64 %642, i64 4294967295)
-  store i64 %643, i64* %x157.addr, align 8
-  %644 = load i64, i64* %x144.addr, align 8
-  %645 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %646 = mul i64 %644, %645
-  store i64 %646, i64* %x158.addr, align 8
-  %647 = load i64, i64* %x144.addr, align 8
-  %648 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %649 = call i64 @p256FiatMulxU64Hi(i64 %647, i64 %648)
-  store i64 %649, i64* %x159.addr, align 8
-  %650 = load i64, i64* %x159.addr, align 8
-  %651 = load i64, i64* %x156.addr, align 8
-  %652 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %650, i64 %651)
-  store i64 %652, i64* %x160.addr, align 8
-  %653 = load i64, i64* %x159.addr, align 8
-  %654 = load i64, i64* %x156.addr, align 8
-  %655 = load i64, i64* %x160.addr, align 8
-  %656 = call i64 @p256FiatAddcarryxU64Out2(i64 %653, i64 %654, i64 %655)
-  store i64 %656, i64* %x161.addr, align 8
-  %657 = load i64, i64* %x161.addr, align 8
-  %658 = load i64, i64* %x157.addr, align 8
-  %659 = add i64 %657, %658
-  store i64 %659, i64* %x162.addr, align 8
-  %660 = load i64, i64* %x144.addr, align 8
-  %661 = load i64, i64* %x158.addr, align 8
-  %662 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %660, i64 %661)
-  store i64 %662, i64* %x163.addr, align 8
-  %663 = load i64, i64* %x144.addr, align 8
-  %664 = load i64, i64* %x158.addr, align 8
-  %665 = load i64, i64* %x163.addr, align 8
-  %666 = call i64 @p256FiatAddcarryxU64Out2(i64 %663, i64 %664, i64 %665)
-  store i64 %666, i64* %x164.addr, align 8
-  %667 = load i64, i64* %x164.addr, align 8
-  %668 = load i64, i64* %x146.addr, align 8
-  %669 = load i64, i64* %x160.addr, align 8
-  %670 = call i64 @p256FiatAddcarryxU64(i64 %667, i64 %668, i64 %669)
-  store i64 %670, i64* %x165.addr, align 8
-  %671 = load i64, i64* %x146.addr, align 8
-  %672 = load i64, i64* %x160.addr, align 8
-  %673 = load i64, i64* %x165.addr, align 8
-  %674 = call i64 @p256FiatAddcarryxU64Out2(i64 %671, i64 %672, i64 %673)
-  store i64 %674, i64* %x166.addr, align 8
-  %675 = load i64, i64* %x166.addr, align 8
-  %676 = load i64, i64* %x148.addr, align 8
-  %677 = load i64, i64* %x162.addr, align 8
-  %678 = call i64 @p256FiatAddcarryxU64(i64 %675, i64 %676, i64 %677)
-  store i64 %678, i64* %x167.addr, align 8
-  %679 = load i64, i64* %x148.addr, align 8
-  %680 = load i64, i64* %x162.addr, align 8
-  %681 = load i64, i64* %x167.addr, align 8
-  %682 = call i64 @p256FiatAddcarryxU64Out2(i64 %679, i64 %680, i64 %681)
-  store i64 %682, i64* %x168.addr, align 8
-  %683 = load i64, i64* %x168.addr, align 8
-  %684 = load i64, i64* %x150.addr, align 8
-  %685 = load i64, i64* %x154.addr, align 8
-  %686 = call i64 @p256FiatAddcarryxU64(i64 %683, i64 %684, i64 %685)
-  store i64 %686, i64* %x169.addr, align 8
-  %687 = load i64, i64* %x150.addr, align 8
-  %688 = load i64, i64* %x154.addr, align 8
-  %689 = load i64, i64* %x169.addr, align 8
-  %690 = call i64 @p256FiatAddcarryxU64Out2(i64 %687, i64 %688, i64 %689)
-  store i64 %690, i64* %x170.addr, align 8
-  %691 = load i64, i64* %x170.addr, align 8
-  %692 = load i64, i64* %x152.addr, align 8
-  %693 = load i64, i64* %x155.addr, align 8
-  %694 = call i64 @p256FiatAddcarryxU64(i64 %691, i64 %692, i64 %693)
-  store i64 %694, i64* %x171.addr, align 8
-  %695 = load i64, i64* %x152.addr, align 8
-  %696 = load i64, i64* %x155.addr, align 8
-  %697 = load i64, i64* %x171.addr, align 8
-  %698 = call i64 @p256FiatAddcarryxU64Out2(i64 %695, i64 %696, i64 %697)
-  store i64 %698, i64* %x172.addr, align 8
-  %699 = load i64, i64* %x172.addr, align 8
-  %700 = load i64, i64* %x153.addr, align 8
-  %701 = add i64 %699, %700
-  store i64 %701, i64* %x173.addr, align 8
-  %702 = load i64, i64* %x165.addr, align 8
-  %703 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %704 = call i64 @p256FiatSubborrowxU64(i64 0, i64 %702, i64 %703)
-  store i64 %704, i64* %x174.addr, align 8
-  %705 = load i64, i64* %x165.addr, align 8
-  %706 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %707 = load i64, i64* %x174.addr, align 8
-  %708 = call i64 @p256FiatSubborrowxU64Out2(i64 %705, i64 %706, i64 %707)
-  store i64 %708, i64* %x175.addr, align 8
-  %709 = load i64, i64* %x175.addr, align 8
-  %710 = load i64, i64* %x167.addr, align 8
-  %711 = call i64 @p256FiatSubborrowxU64(i64 %709, i64 %710, i64 4294967295)
-  store i64 %711, i64* %x176.addr, align 8
-  %712 = load i64, i64* %x167.addr, align 8
-  %713 = load i64, i64* %x176.addr, align 8
-  %714 = call i64 @p256FiatSubborrowxU64Out2(i64 %712, i64 4294967295, i64 %713)
-  store i64 %714, i64* %x177.addr, align 8
-  %715 = load i64, i64* %x177.addr, align 8
-  %716 = load i64, i64* %x169.addr, align 8
-  %717 = call i64 @p256FiatSubborrowxU64(i64 %715, i64 %716, i64 0)
-  store i64 %717, i64* %x178.addr, align 8
-  %718 = load i64, i64* %x169.addr, align 8
-  %719 = load i64, i64* %x178.addr, align 8
-  %720 = call i64 @p256FiatSubborrowxU64Out2(i64 %718, i64 0, i64 %719)
-  store i64 %720, i64* %x179.addr, align 8
-  %721 = load i64, i64* %x179.addr, align 8
-  %722 = load i64, i64* %x171.addr, align 8
-  %723 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %724 = call i64 @p256FiatSubborrowxU64(i64 %721, i64 %722, i64 %723)
-  store i64 %724, i64* %x180.addr, align 8
-  %725 = load i64, i64* %x171.addr, align 8
-  %726 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %727 = load i64, i64* %x180.addr, align 8
-  %728 = call i64 @p256FiatSubborrowxU64Out2(i64 %725, i64 %726, i64 %727)
-  store i64 %728, i64* %x181.addr, align 8
-  %729 = load i64, i64* %x181.addr, align 8
-  %730 = load i64, i64* %x173.addr, align 8
-  %731 = call i64 @p256FiatSubborrowxU64(i64 %729, i64 %730, i64 0)
-  store i64 %731, i64* %x182.addr, align 8
-  %732 = load i64, i64* %x173.addr, align 8
-  %733 = load i64, i64* %x182.addr, align 8
-  %734 = call i64 @p256FiatSubborrowxU64Out2(i64 %732, i64 0, i64 %733)
-  store i64 %734, i64* %x183.addr, align 8
-  %735 = load i64, i64* %x183.addr, align 8
-  %736 = load i64, i64* %x174.addr, align 8
-  %737 = load i64, i64* %x165.addr, align 8
-  %738 = call i64 @p256FiatCmovznzU64(i64 %735, i64 %736, i64 %737)
-  store i64 %738, i64* %x184.addr, align 8
-  %739 = load i64, i64* %x183.addr, align 8
-  %740 = load i64, i64* %x176.addr, align 8
-  %741 = load i64, i64* %x167.addr, align 8
-  %742 = call i64 @p256FiatCmovznzU64(i64 %739, i64 %740, i64 %741)
-  store i64 %742, i64* %x185.addr, align 8
-  %743 = load i64, i64* %x183.addr, align 8
-  %744 = load i64, i64* %x178.addr, align 8
-  %745 = load i64, i64* %x169.addr, align 8
-  %746 = call i64 @p256FiatCmovznzU64(i64 %743, i64 %744, i64 %745)
-  store i64 %746, i64* %x186.addr, align 8
-  %747 = load i64, i64* %x183.addr, align 8
-  %748 = load i64, i64* %x180.addr, align 8
-  %749 = load i64, i64* %x171.addr, align 8
-  %750 = call i64 @p256FiatCmovznzU64(i64 %747, i64 %748, i64 %749)
-  store i64 %750, i64* %x187.addr, align 8
-  %751 = load i64, i64* %x184.addr, align 8
-  %752 = trunc i64 %751 to i32
-  %753 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %754 = load i8*, i8** %753, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %755 = bitcast i8* %754 to i32*
-  %756 = getelementptr inbounds i32, i32* %755, i64 0
-  store i32 %752, i32* %756, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %757 = load i64, i64* %x184.addr, align 8
-  %758 = lshr i64 %757, 32
-  %759 = trunc i64 %758 to i32
-  %760 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %761 = load i8*, i8** %760, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %762 = bitcast i8* %761 to i32*
-  %763 = getelementptr inbounds i32, i32* %762, i64 1
-  store i32 %759, i32* %763, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %764 = load i64, i64* %x185.addr, align 8
-  %765 = trunc i64 %764 to i32
-  %766 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %767 = load i8*, i8** %766, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %768 = bitcast i8* %767 to i32*
-  %769 = getelementptr inbounds i32, i32* %768, i64 2
-  store i32 %765, i32* %769, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %770 = load i64, i64* %x185.addr, align 8
-  %771 = lshr i64 %770, 32
-  %772 = trunc i64 %771 to i32
-  %773 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %774 = load i8*, i8** %773, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %775 = bitcast i8* %774 to i32*
-  %776 = getelementptr inbounds i32, i32* %775, i64 3
-  store i32 %772, i32* %776, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %777 = load i64, i64* %x186.addr, align 8
-  %778 = trunc i64 %777 to i32
-  %779 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %780 = load i8*, i8** %779, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %781 = bitcast i8* %780 to i32*
-  %782 = getelementptr inbounds i32, i32* %781, i64 4
-  store i32 %778, i32* %782, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %783 = load i64, i64* %x186.addr, align 8
-  %784 = lshr i64 %783, 32
-  %785 = trunc i64 %784 to i32
-  %786 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %787 = load i8*, i8** %786, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %788 = bitcast i8* %787 to i32*
-  %789 = getelementptr inbounds i32, i32* %788, i64 5
-  store i32 %785, i32* %789, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %790 = load i64, i64* %x187.addr, align 8
-  %791 = trunc i64 %790 to i32
-  %792 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %793 = load i8*, i8** %792, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %794 = bitcast i8* %793 to i32*
-  %795 = getelementptr inbounds i32, i32* %794, i64 6
-  store i32 %791, i32* %795, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %796 = load i64, i64* %x187.addr, align 8
-  %797 = lshr i64 %796, 32
-  %798 = trunc i64 %797 to i32
-  %799 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %800 = load i8*, i8** %799, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %801 = bitcast i8* %800 to i32*
-  %802 = getelementptr inbounds i32, i32* %801, i64 7
-  store i32 %798, i32* %802, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  store i64 %625, i64* %x127.addr, align 8
+  %626 = load i64, i64* %x127.addr, align 8
+  %627 = load i64, i64* %x108.addr, align 8
+  %628 = add i64 %626, %627
+  store i64 %628, i64* %x128.addr, align 8
+  %629 = load i64, i64* %x3.addr, align 8
+  %630 = load i64, i64* %arg2Limb3.addr, align 8
+  %631 = mul i64 %629, %630
+  store i64 %631, i64* %x129.addr, align 8
+  %632 = load i64, i64* %x3.addr, align 8
+  %633 = load i64, i64* %arg2Limb3.addr, align 8
+  %634 = zext i64 %632 to i128
+  %635 = zext i64 %633 to i128
+  %636 = mul i128 %634, %635
+  %637 = lshr i128 %636, 64
+  %638 = trunc i128 %637 to i64
+  store i64 %638, i64* %x130.addr, align 8
+  %639 = load i64, i64* %x3.addr, align 8
+  %640 = load i64, i64* %arg2Limb2.addr, align 8
+  %641 = mul i64 %639, %640
+  store i64 %641, i64* %x131.addr, align 8
+  %642 = load i64, i64* %x3.addr, align 8
+  %643 = load i64, i64* %arg2Limb2.addr, align 8
+  %644 = zext i64 %642 to i128
+  %645 = zext i64 %643 to i128
+  %646 = mul i128 %644, %645
+  %647 = lshr i128 %646, 64
+  %648 = trunc i128 %647 to i64
+  store i64 %648, i64* %x132.addr, align 8
+  %649 = load i64, i64* %x3.addr, align 8
+  %650 = load i64, i64* %arg2Limb1.addr, align 8
+  %651 = mul i64 %649, %650
+  store i64 %651, i64* %x133.addr, align 8
+  %652 = load i64, i64* %x3.addr, align 8
+  %653 = load i64, i64* %arg2Limb1.addr, align 8
+  %654 = zext i64 %652 to i128
+  %655 = zext i64 %653 to i128
+  %656 = mul i128 %654, %655
+  %657 = lshr i128 %656, 64
+  %658 = trunc i128 %657 to i64
+  store i64 %658, i64* %x134.addr, align 8
+  %659 = load i64, i64* %x3.addr, align 8
+  %660 = load i64, i64* %arg2Limb0.addr, align 8
+  %661 = mul i64 %659, %660
+  store i64 %661, i64* %x135.addr, align 8
+  %662 = load i64, i64* %x3.addr, align 8
+  %663 = load i64, i64* %arg2Limb0.addr, align 8
+  %664 = zext i64 %662 to i128
+  %665 = zext i64 %663 to i128
+  %666 = mul i128 %664, %665
+  %667 = lshr i128 %666, 64
+  %668 = trunc i128 %667 to i64
+  store i64 %668, i64* %x136.addr, align 8
+  %669 = load i64, i64* %x136.addr, align 8
+  %670 = load i64, i64* %x133.addr, align 8
+  %671 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %669, i64 %670)
+  store i64 %671, i64* %x137.addr, align 8
+  %672 = load i64, i64* %x136.addr, align 8
+  %673 = load i64, i64* %x133.addr, align 8
+  %674 = load i64, i64* %x137.addr, align 8
+  %675 = call i64 @p256FiatAddcarryxU64Out2(i64 %672, i64 %673, i64 %674)
+  store i64 %675, i64* %x138.addr, align 8
+  %676 = load i64, i64* %x138.addr, align 8
+  %677 = load i64, i64* %x134.addr, align 8
+  %678 = load i64, i64* %x131.addr, align 8
+  %679 = call i64 @p256FiatAddcarryxU64(i64 %676, i64 %677, i64 %678)
+  store i64 %679, i64* %x139.addr, align 8
+  %680 = load i64, i64* %x134.addr, align 8
+  %681 = load i64, i64* %x131.addr, align 8
+  %682 = load i64, i64* %x139.addr, align 8
+  %683 = call i64 @p256FiatAddcarryxU64Out2(i64 %680, i64 %681, i64 %682)
+  store i64 %683, i64* %x140.addr, align 8
+  %684 = load i64, i64* %x140.addr, align 8
+  %685 = load i64, i64* %x132.addr, align 8
+  %686 = load i64, i64* %x129.addr, align 8
+  %687 = call i64 @p256FiatAddcarryxU64(i64 %684, i64 %685, i64 %686)
+  store i64 %687, i64* %x141.addr, align 8
+  %688 = load i64, i64* %x132.addr, align 8
+  %689 = load i64, i64* %x129.addr, align 8
+  %690 = load i64, i64* %x141.addr, align 8
+  %691 = call i64 @p256FiatAddcarryxU64Out2(i64 %688, i64 %689, i64 %690)
+  store i64 %691, i64* %x142.addr, align 8
+  %692 = load i64, i64* %x142.addr, align 8
+  %693 = load i64, i64* %x130.addr, align 8
+  %694 = add i64 %692, %693
+  store i64 %694, i64* %x143.addr, align 8
+  %695 = load i64, i64* %x120.addr, align 8
+  %696 = load i64, i64* %x135.addr, align 8
+  %697 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %695, i64 %696)
+  store i64 %697, i64* %x144.addr, align 8
+  %698 = load i64, i64* %x120.addr, align 8
+  %699 = load i64, i64* %x135.addr, align 8
+  %700 = load i64, i64* %x144.addr, align 8
+  %701 = call i64 @p256FiatAddcarryxU64Out2(i64 %698, i64 %699, i64 %700)
+  store i64 %701, i64* %x145.addr, align 8
+  %702 = load i64, i64* %x145.addr, align 8
+  %703 = load i64, i64* %x122.addr, align 8
+  %704 = load i64, i64* %x137.addr, align 8
+  %705 = call i64 @p256FiatAddcarryxU64(i64 %702, i64 %703, i64 %704)
+  store i64 %705, i64* %x146.addr, align 8
+  %706 = load i64, i64* %x122.addr, align 8
+  %707 = load i64, i64* %x137.addr, align 8
+  %708 = load i64, i64* %x146.addr, align 8
+  %709 = call i64 @p256FiatAddcarryxU64Out2(i64 %706, i64 %707, i64 %708)
+  store i64 %709, i64* %x147.addr, align 8
+  %710 = load i64, i64* %x147.addr, align 8
+  %711 = load i64, i64* %x124.addr, align 8
+  %712 = load i64, i64* %x139.addr, align 8
+  %713 = call i64 @p256FiatAddcarryxU64(i64 %710, i64 %711, i64 %712)
+  store i64 %713, i64* %x148.addr, align 8
+  %714 = load i64, i64* %x124.addr, align 8
+  %715 = load i64, i64* %x139.addr, align 8
+  %716 = load i64, i64* %x148.addr, align 8
+  %717 = call i64 @p256FiatAddcarryxU64Out2(i64 %714, i64 %715, i64 %716)
+  store i64 %717, i64* %x149.addr, align 8
+  %718 = load i64, i64* %x149.addr, align 8
+  %719 = load i64, i64* %x126.addr, align 8
+  %720 = load i64, i64* %x141.addr, align 8
+  %721 = call i64 @p256FiatAddcarryxU64(i64 %718, i64 %719, i64 %720)
+  store i64 %721, i64* %x150.addr, align 8
+  %722 = load i64, i64* %x126.addr, align 8
+  %723 = load i64, i64* %x141.addr, align 8
+  %724 = load i64, i64* %x150.addr, align 8
+  %725 = call i64 @p256FiatAddcarryxU64Out2(i64 %722, i64 %723, i64 %724)
+  store i64 %725, i64* %x151.addr, align 8
+  %726 = load i64, i64* %x151.addr, align 8
+  %727 = load i64, i64* %x128.addr, align 8
+  %728 = load i64, i64* %x143.addr, align 8
+  %729 = call i64 @p256FiatAddcarryxU64(i64 %726, i64 %727, i64 %728)
+  store i64 %729, i64* %x152.addr, align 8
+  %730 = load i64, i64* %x128.addr, align 8
+  %731 = load i64, i64* %x143.addr, align 8
+  %732 = load i64, i64* %x152.addr, align 8
+  %733 = call i64 @p256FiatAddcarryxU64Out2(i64 %730, i64 %731, i64 %732)
+  store i64 %733, i64* %x153.addr, align 8
+  %734 = load i64, i64* %x144.addr, align 8
+  %735 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %736 = mul i64 %734, %735
+  store i64 %736, i64* %x154.addr, align 8
+  %737 = load i64, i64* %x144.addr, align 8
+  %738 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %739 = zext i64 %737 to i128
+  %740 = zext i64 %738 to i128
+  %741 = mul i128 %739, %740
+  %742 = lshr i128 %741, 64
+  %743 = trunc i128 %742 to i64
+  store i64 %743, i64* %x155.addr, align 8
+  %744 = load i64, i64* %x144.addr, align 8
+  %745 = mul i64 %744, 4294967295
+  store i64 %745, i64* %x156.addr, align 8
+  %746 = load i64, i64* %x144.addr, align 8
+  %747 = zext i64 %746 to i128
+  %748 = zext i64 4294967295 to i128
+  %749 = mul i128 %747, %748
+  %750 = lshr i128 %749, 64
+  %751 = trunc i128 %750 to i64
+  store i64 %751, i64* %x157.addr, align 8
+  %752 = load i64, i64* %x144.addr, align 8
+  %753 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %754 = mul i64 %752, %753
+  store i64 %754, i64* %x158.addr, align 8
+  %755 = load i64, i64* %x144.addr, align 8
+  %756 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %757 = zext i64 %755 to i128
+  %758 = zext i64 %756 to i128
+  %759 = mul i128 %757, %758
+  %760 = lshr i128 %759, 64
+  %761 = trunc i128 %760 to i64
+  store i64 %761, i64* %x159.addr, align 8
+  %762 = load i64, i64* %x159.addr, align 8
+  %763 = load i64, i64* %x156.addr, align 8
+  %764 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %762, i64 %763)
+  store i64 %764, i64* %x160.addr, align 8
+  %765 = load i64, i64* %x159.addr, align 8
+  %766 = load i64, i64* %x156.addr, align 8
+  %767 = load i64, i64* %x160.addr, align 8
+  %768 = call i64 @p256FiatAddcarryxU64Out2(i64 %765, i64 %766, i64 %767)
+  store i64 %768, i64* %x161.addr, align 8
+  %769 = load i64, i64* %x161.addr, align 8
+  %770 = load i64, i64* %x157.addr, align 8
+  %771 = add i64 %769, %770
+  store i64 %771, i64* %x162.addr, align 8
+  %772 = load i64, i64* %x144.addr, align 8
+  %773 = load i64, i64* %x158.addr, align 8
+  %774 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %772, i64 %773)
+  store i64 %774, i64* %x163.addr, align 8
+  %775 = load i64, i64* %x144.addr, align 8
+  %776 = load i64, i64* %x158.addr, align 8
+  %777 = load i64, i64* %x163.addr, align 8
+  %778 = call i64 @p256FiatAddcarryxU64Out2(i64 %775, i64 %776, i64 %777)
+  store i64 %778, i64* %x164.addr, align 8
+  %779 = load i64, i64* %x164.addr, align 8
+  %780 = load i64, i64* %x146.addr, align 8
+  %781 = load i64, i64* %x160.addr, align 8
+  %782 = call i64 @p256FiatAddcarryxU64(i64 %779, i64 %780, i64 %781)
+  store i64 %782, i64* %x165.addr, align 8
+  %783 = load i64, i64* %x146.addr, align 8
+  %784 = load i64, i64* %x160.addr, align 8
+  %785 = load i64, i64* %x165.addr, align 8
+  %786 = call i64 @p256FiatAddcarryxU64Out2(i64 %783, i64 %784, i64 %785)
+  store i64 %786, i64* %x166.addr, align 8
+  %787 = load i64, i64* %x166.addr, align 8
+  %788 = load i64, i64* %x148.addr, align 8
+  %789 = load i64, i64* %x162.addr, align 8
+  %790 = call i64 @p256FiatAddcarryxU64(i64 %787, i64 %788, i64 %789)
+  store i64 %790, i64* %x167.addr, align 8
+  %791 = load i64, i64* %x148.addr, align 8
+  %792 = load i64, i64* %x162.addr, align 8
+  %793 = load i64, i64* %x167.addr, align 8
+  %794 = call i64 @p256FiatAddcarryxU64Out2(i64 %791, i64 %792, i64 %793)
+  store i64 %794, i64* %x168.addr, align 8
+  %795 = load i64, i64* %x168.addr, align 8
+  %796 = load i64, i64* %x150.addr, align 8
+  %797 = load i64, i64* %x154.addr, align 8
+  %798 = call i64 @p256FiatAddcarryxU64(i64 %795, i64 %796, i64 %797)
+  store i64 %798, i64* %x169.addr, align 8
+  %799 = load i64, i64* %x150.addr, align 8
+  %800 = load i64, i64* %x154.addr, align 8
+  %801 = load i64, i64* %x169.addr, align 8
+  %802 = call i64 @p256FiatAddcarryxU64Out2(i64 %799, i64 %800, i64 %801)
+  store i64 %802, i64* %x170.addr, align 8
+  %803 = load i64, i64* %x170.addr, align 8
+  %804 = load i64, i64* %x152.addr, align 8
+  %805 = load i64, i64* %x155.addr, align 8
+  %806 = call i64 @p256FiatAddcarryxU64(i64 %803, i64 %804, i64 %805)
+  store i64 %806, i64* %x171.addr, align 8
+  %807 = load i64, i64* %x152.addr, align 8
+  %808 = load i64, i64* %x155.addr, align 8
+  %809 = load i64, i64* %x171.addr, align 8
+  %810 = call i64 @p256FiatAddcarryxU64Out2(i64 %807, i64 %808, i64 %809)
+  store i64 %810, i64* %x172.addr, align 8
+  %811 = load i64, i64* %x172.addr, align 8
+  %812 = load i64, i64* %x153.addr, align 8
+  %813 = add i64 %811, %812
+  store i64 %813, i64* %x173.addr, align 8
+  %814 = load i64, i64* %x165.addr, align 8
+  %815 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %816 = call i64 @p256FiatSubborrowxU64(i64 0, i64 %814, i64 %815)
+  store i64 %816, i64* %x174.addr, align 8
+  %817 = load i64, i64* %x165.addr, align 8
+  %818 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %819 = load i64, i64* %x174.addr, align 8
+  %820 = call i64 @p256FiatSubborrowxU64Out2(i64 %817, i64 %818, i64 %819)
+  store i64 %820, i64* %x175.addr, align 8
+  %821 = load i64, i64* %x175.addr, align 8
+  %822 = load i64, i64* %x167.addr, align 8
+  %823 = call i64 @p256FiatSubborrowxU64(i64 %821, i64 %822, i64 4294967295)
+  store i64 %823, i64* %x176.addr, align 8
+  %824 = load i64, i64* %x167.addr, align 8
+  %825 = load i64, i64* %x176.addr, align 8
+  %826 = call i64 @p256FiatSubborrowxU64Out2(i64 %824, i64 4294967295, i64 %825)
+  store i64 %826, i64* %x177.addr, align 8
+  %827 = load i64, i64* %x177.addr, align 8
+  %828 = load i64, i64* %x169.addr, align 8
+  %829 = call i64 @p256FiatSubborrowxU64(i64 %827, i64 %828, i64 0)
+  store i64 %829, i64* %x178.addr, align 8
+  %830 = load i64, i64* %x169.addr, align 8
+  %831 = load i64, i64* %x178.addr, align 8
+  %832 = call i64 @p256FiatSubborrowxU64Out2(i64 %830, i64 0, i64 %831)
+  store i64 %832, i64* %x179.addr, align 8
+  %833 = load i64, i64* %x179.addr, align 8
+  %834 = load i64, i64* %x171.addr, align 8
+  %835 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %836 = call i64 @p256FiatSubborrowxU64(i64 %833, i64 %834, i64 %835)
+  store i64 %836, i64* %x180.addr, align 8
+  %837 = load i64, i64* %x171.addr, align 8
+  %838 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %839 = load i64, i64* %x180.addr, align 8
+  %840 = call i64 @p256FiatSubborrowxU64Out2(i64 %837, i64 %838, i64 %839)
+  store i64 %840, i64* %x181.addr, align 8
+  %841 = load i64, i64* %x181.addr, align 8
+  %842 = load i64, i64* %x173.addr, align 8
+  %843 = call i64 @p256FiatSubborrowxU64(i64 %841, i64 %842, i64 0)
+  store i64 %843, i64* %x182.addr, align 8
+  %844 = load i64, i64* %x173.addr, align 8
+  %845 = load i64, i64* %x182.addr, align 8
+  %846 = call i64 @p256FiatSubborrowxU64Out2(i64 %844, i64 0, i64 %845)
+  store i64 %846, i64* %x183.addr, align 8
+  %847 = load i64, i64* %x183.addr, align 8
+  %848 = load i64, i64* %x174.addr, align 8
+  %849 = load i64, i64* %x165.addr, align 8
+  %850 = call i64 @p256FiatCmovznzU64(i64 %847, i64 %848, i64 %849)
+  store i64 %850, i64* %x184.addr, align 8
+  %851 = load i64, i64* %x183.addr, align 8
+  %852 = load i64, i64* %x176.addr, align 8
+  %853 = load i64, i64* %x167.addr, align 8
+  %854 = call i64 @p256FiatCmovznzU64(i64 %851, i64 %852, i64 %853)
+  store i64 %854, i64* %x185.addr, align 8
+  %855 = load i64, i64* %x183.addr, align 8
+  %856 = load i64, i64* %x178.addr, align 8
+  %857 = load i64, i64* %x169.addr, align 8
+  %858 = call i64 @p256FiatCmovznzU64(i64 %855, i64 %856, i64 %857)
+  store i64 %858, i64* %x186.addr, align 8
+  %859 = load i64, i64* %x183.addr, align 8
+  %860 = load i64, i64* %x180.addr, align 8
+  %861 = load i64, i64* %x171.addr, align 8
+  %862 = call i64 @p256FiatCmovznzU64(i64 %859, i64 %860, i64 %861)
+  store i64 %862, i64* %x187.addr, align 8
+  %863 = load i64, i64* %x184.addr, align 8
+  %864 = trunc i64 %863 to i32
+  %865 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %866 = load i8*, i8** %865, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %867 = bitcast i8* %866 to i32*
+  %868 = getelementptr inbounds i32, i32* %867, i64 0
+  store i32 %864, i32* %868, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %869 = load i64, i64* %x184.addr, align 8
+  %870 = lshr i64 %869, 32
+  %871 = trunc i64 %870 to i32
+  %872 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %873 = load i8*, i8** %872, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %874 = bitcast i8* %873 to i32*
+  %875 = getelementptr inbounds i32, i32* %874, i64 1
+  store i32 %871, i32* %875, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %876 = load i64, i64* %x185.addr, align 8
+  %877 = trunc i64 %876 to i32
+  %878 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %879 = load i8*, i8** %878, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %880 = bitcast i8* %879 to i32*
+  %881 = getelementptr inbounds i32, i32* %880, i64 2
+  store i32 %877, i32* %881, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %882 = load i64, i64* %x185.addr, align 8
+  %883 = lshr i64 %882, 32
+  %884 = trunc i64 %883 to i32
+  %885 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %886 = load i8*, i8** %885, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %887 = bitcast i8* %886 to i32*
+  %888 = getelementptr inbounds i32, i32* %887, i64 3
+  store i32 %884, i32* %888, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %889 = load i64, i64* %x186.addr, align 8
+  %890 = trunc i64 %889 to i32
+  %891 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %892 = load i8*, i8** %891, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %893 = bitcast i8* %892 to i32*
+  %894 = getelementptr inbounds i32, i32* %893, i64 4
+  store i32 %890, i32* %894, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %895 = load i64, i64* %x186.addr, align 8
+  %896 = lshr i64 %895, 32
+  %897 = trunc i64 %896 to i32
+  %898 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %899 = load i8*, i8** %898, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %900 = bitcast i8* %899 to i32*
+  %901 = getelementptr inbounds i32, i32* %900, i64 5
+  store i32 %897, i32* %901, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %902 = load i64, i64* %x187.addr, align 8
+  %903 = trunc i64 %902 to i32
+  %904 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %905 = load i8*, i8** %904, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %906 = bitcast i8* %905 to i32*
+  %907 = getelementptr inbounds i32, i32* %906, i64 6
+  store i32 %903, i32* %907, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %908 = load i64, i64* %x187.addr, align 8
+  %909 = lshr i64 %908, 32
+  %910 = trunc i64 %909 to i32
+  %911 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %912 = load i8*, i8** %911, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %913 = bitcast i8* %912 to i32*
+  %914 = getelementptr inbounds i32, i32* %913, i64 7
+  store i32 %910, i32* %914, align 4, !alias.scope !4, !noalias !3, !tbaa !12
   ret void
 }
 
@@ -1751,878 +1806,990 @@ entry:
   store i64 %62, i64* %x5.addr, align 8
   %63 = load i64, i64* %x4.addr, align 8
   %64 = load i64, i64* %arg1Limb3.addr, align 8
-  %65 = call i64 @p256FiatMulxU64Hi(i64 %63, i64 %64)
-  store i64 %65, i64* %x6.addr, align 8
-  %66 = load i64, i64* %x4.addr, align 8
-  %67 = load i64, i64* %arg1Limb2.addr, align 8
-  %68 = mul i64 %66, %67
-  store i64 %68, i64* %x7.addr, align 8
-  %69 = load i64, i64* %x4.addr, align 8
-  %70 = load i64, i64* %arg1Limb2.addr, align 8
-  %71 = call i64 @p256FiatMulxU64Hi(i64 %69, i64 %70)
-  store i64 %71, i64* %x8.addr, align 8
-  %72 = load i64, i64* %x4.addr, align 8
-  %73 = load i64, i64* %arg1Limb1.addr, align 8
-  %74 = mul i64 %72, %73
-  store i64 %74, i64* %x9.addr, align 8
-  %75 = load i64, i64* %x4.addr, align 8
-  %76 = load i64, i64* %arg1Limb1.addr, align 8
-  %77 = call i64 @p256FiatMulxU64Hi(i64 %75, i64 %76)
-  store i64 %77, i64* %x10.addr, align 8
-  %78 = load i64, i64* %x4.addr, align 8
-  %79 = load i64, i64* %arg1Limb0.addr, align 8
-  %80 = mul i64 %78, %79
-  store i64 %80, i64* %x11.addr, align 8
-  %81 = load i64, i64* %x4.addr, align 8
-  %82 = load i64, i64* %arg1Limb0.addr, align 8
-  %83 = call i64 @p256FiatMulxU64Hi(i64 %81, i64 %82)
-  store i64 %83, i64* %x12.addr, align 8
-  %84 = load i64, i64* %x12.addr, align 8
-  %85 = load i64, i64* %x9.addr, align 8
-  %86 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %84, i64 %85)
-  store i64 %86, i64* %x13.addr, align 8
-  %87 = load i64, i64* %x12.addr, align 8
-  %88 = load i64, i64* %x9.addr, align 8
-  %89 = load i64, i64* %x13.addr, align 8
-  %90 = call i64 @p256FiatAddcarryxU64Out2(i64 %87, i64 %88, i64 %89)
-  store i64 %90, i64* %x14.addr, align 8
-  %91 = load i64, i64* %x14.addr, align 8
-  %92 = load i64, i64* %x10.addr, align 8
-  %93 = load i64, i64* %x7.addr, align 8
-  %94 = call i64 @p256FiatAddcarryxU64(i64 %91, i64 %92, i64 %93)
-  store i64 %94, i64* %x15.addr, align 8
-  %95 = load i64, i64* %x10.addr, align 8
-  %96 = load i64, i64* %x7.addr, align 8
-  %97 = load i64, i64* %x15.addr, align 8
-  %98 = call i64 @p256FiatAddcarryxU64Out2(i64 %95, i64 %96, i64 %97)
-  store i64 %98, i64* %x16.addr, align 8
-  %99 = load i64, i64* %x16.addr, align 8
-  %100 = load i64, i64* %x8.addr, align 8
-  %101 = load i64, i64* %x5.addr, align 8
-  %102 = call i64 @p256FiatAddcarryxU64(i64 %99, i64 %100, i64 %101)
-  store i64 %102, i64* %x17.addr, align 8
-  %103 = load i64, i64* %x8.addr, align 8
-  %104 = load i64, i64* %x5.addr, align 8
-  %105 = load i64, i64* %x17.addr, align 8
+  %65 = zext i64 %63 to i128
+  %66 = zext i64 %64 to i128
+  %67 = mul i128 %65, %66
+  %68 = lshr i128 %67, 64
+  %69 = trunc i128 %68 to i64
+  store i64 %69, i64* %x6.addr, align 8
+  %70 = load i64, i64* %x4.addr, align 8
+  %71 = load i64, i64* %arg1Limb2.addr, align 8
+  %72 = mul i64 %70, %71
+  store i64 %72, i64* %x7.addr, align 8
+  %73 = load i64, i64* %x4.addr, align 8
+  %74 = load i64, i64* %arg1Limb2.addr, align 8
+  %75 = zext i64 %73 to i128
+  %76 = zext i64 %74 to i128
+  %77 = mul i128 %75, %76
+  %78 = lshr i128 %77, 64
+  %79 = trunc i128 %78 to i64
+  store i64 %79, i64* %x8.addr, align 8
+  %80 = load i64, i64* %x4.addr, align 8
+  %81 = load i64, i64* %arg1Limb1.addr, align 8
+  %82 = mul i64 %80, %81
+  store i64 %82, i64* %x9.addr, align 8
+  %83 = load i64, i64* %x4.addr, align 8
+  %84 = load i64, i64* %arg1Limb1.addr, align 8
+  %85 = zext i64 %83 to i128
+  %86 = zext i64 %84 to i128
+  %87 = mul i128 %85, %86
+  %88 = lshr i128 %87, 64
+  %89 = trunc i128 %88 to i64
+  store i64 %89, i64* %x10.addr, align 8
+  %90 = load i64, i64* %x4.addr, align 8
+  %91 = load i64, i64* %arg1Limb0.addr, align 8
+  %92 = mul i64 %90, %91
+  store i64 %92, i64* %x11.addr, align 8
+  %93 = load i64, i64* %x4.addr, align 8
+  %94 = load i64, i64* %arg1Limb0.addr, align 8
+  %95 = zext i64 %93 to i128
+  %96 = zext i64 %94 to i128
+  %97 = mul i128 %95, %96
+  %98 = lshr i128 %97, 64
+  %99 = trunc i128 %98 to i64
+  store i64 %99, i64* %x12.addr, align 8
+  %100 = load i64, i64* %x12.addr, align 8
+  %101 = load i64, i64* %x9.addr, align 8
+  %102 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %100, i64 %101)
+  store i64 %102, i64* %x13.addr, align 8
+  %103 = load i64, i64* %x12.addr, align 8
+  %104 = load i64, i64* %x9.addr, align 8
+  %105 = load i64, i64* %x13.addr, align 8
   %106 = call i64 @p256FiatAddcarryxU64Out2(i64 %103, i64 %104, i64 %105)
-  store i64 %106, i64* %x18.addr, align 8
-  %107 = load i64, i64* %x18.addr, align 8
-  %108 = load i64, i64* %x6.addr, align 8
-  %109 = add i64 %107, %108
-  store i64 %109, i64* %x19.addr, align 8
-  %110 = load i64, i64* %x11.addr, align 8
-  %111 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %112 = mul i64 %110, %111
-  store i64 %112, i64* %x20.addr, align 8
-  %113 = load i64, i64* %x11.addr, align 8
-  %114 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %115 = call i64 @p256FiatMulxU64Hi(i64 %113, i64 %114)
-  store i64 %115, i64* %x21.addr, align 8
-  %116 = load i64, i64* %x11.addr, align 8
-  %117 = mul i64 %116, 4294967295
-  store i64 %117, i64* %x22.addr, align 8
-  %118 = load i64, i64* %x11.addr, align 8
-  %119 = call i64 @p256FiatMulxU64Hi(i64 %118, i64 4294967295)
-  store i64 %119, i64* %x23.addr, align 8
-  %120 = load i64, i64* %x11.addr, align 8
-  %121 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %122 = mul i64 %120, %121
-  store i64 %122, i64* %x24.addr, align 8
-  %123 = load i64, i64* %x11.addr, align 8
-  %124 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %125 = call i64 @p256FiatMulxU64Hi(i64 %123, i64 %124)
-  store i64 %125, i64* %x25.addr, align 8
-  %126 = load i64, i64* %x25.addr, align 8
-  %127 = load i64, i64* %x22.addr, align 8
-  %128 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %126, i64 %127)
-  store i64 %128, i64* %x26.addr, align 8
-  %129 = load i64, i64* %x25.addr, align 8
-  %130 = load i64, i64* %x22.addr, align 8
-  %131 = load i64, i64* %x26.addr, align 8
-  %132 = call i64 @p256FiatAddcarryxU64Out2(i64 %129, i64 %130, i64 %131)
-  store i64 %132, i64* %x27.addr, align 8
-  %133 = load i64, i64* %x27.addr, align 8
-  %134 = load i64, i64* %x23.addr, align 8
-  %135 = add i64 %133, %134
-  store i64 %135, i64* %x28.addr, align 8
+  store i64 %106, i64* %x14.addr, align 8
+  %107 = load i64, i64* %x14.addr, align 8
+  %108 = load i64, i64* %x10.addr, align 8
+  %109 = load i64, i64* %x7.addr, align 8
+  %110 = call i64 @p256FiatAddcarryxU64(i64 %107, i64 %108, i64 %109)
+  store i64 %110, i64* %x15.addr, align 8
+  %111 = load i64, i64* %x10.addr, align 8
+  %112 = load i64, i64* %x7.addr, align 8
+  %113 = load i64, i64* %x15.addr, align 8
+  %114 = call i64 @p256FiatAddcarryxU64Out2(i64 %111, i64 %112, i64 %113)
+  store i64 %114, i64* %x16.addr, align 8
+  %115 = load i64, i64* %x16.addr, align 8
+  %116 = load i64, i64* %x8.addr, align 8
+  %117 = load i64, i64* %x5.addr, align 8
+  %118 = call i64 @p256FiatAddcarryxU64(i64 %115, i64 %116, i64 %117)
+  store i64 %118, i64* %x17.addr, align 8
+  %119 = load i64, i64* %x8.addr, align 8
+  %120 = load i64, i64* %x5.addr, align 8
+  %121 = load i64, i64* %x17.addr, align 8
+  %122 = call i64 @p256FiatAddcarryxU64Out2(i64 %119, i64 %120, i64 %121)
+  store i64 %122, i64* %x18.addr, align 8
+  %123 = load i64, i64* %x18.addr, align 8
+  %124 = load i64, i64* %x6.addr, align 8
+  %125 = add i64 %123, %124
+  store i64 %125, i64* %x19.addr, align 8
+  %126 = load i64, i64* %x11.addr, align 8
+  %127 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %128 = mul i64 %126, %127
+  store i64 %128, i64* %x20.addr, align 8
+  %129 = load i64, i64* %x11.addr, align 8
+  %130 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %131 = zext i64 %129 to i128
+  %132 = zext i64 %130 to i128
+  %133 = mul i128 %131, %132
+  %134 = lshr i128 %133, 64
+  %135 = trunc i128 %134 to i64
+  store i64 %135, i64* %x21.addr, align 8
   %136 = load i64, i64* %x11.addr, align 8
-  %137 = load i64, i64* %x24.addr, align 8
-  %138 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %136, i64 %137)
-  store i64 %138, i64* %x29.addr, align 8
-  %139 = load i64, i64* %x11.addr, align 8
-  %140 = load i64, i64* %x24.addr, align 8
-  %141 = load i64, i64* %x29.addr, align 8
-  %142 = call i64 @p256FiatAddcarryxU64Out2(i64 %139, i64 %140, i64 %141)
-  store i64 %142, i64* %x30.addr, align 8
-  %143 = load i64, i64* %x30.addr, align 8
-  %144 = load i64, i64* %x13.addr, align 8
-  %145 = load i64, i64* %x26.addr, align 8
-  %146 = call i64 @p256FiatAddcarryxU64(i64 %143, i64 %144, i64 %145)
-  store i64 %146, i64* %x31.addr, align 8
-  %147 = load i64, i64* %x13.addr, align 8
-  %148 = load i64, i64* %x26.addr, align 8
-  %149 = load i64, i64* %x31.addr, align 8
-  %150 = call i64 @p256FiatAddcarryxU64Out2(i64 %147, i64 %148, i64 %149)
-  store i64 %150, i64* %x32.addr, align 8
-  %151 = load i64, i64* %x32.addr, align 8
-  %152 = load i64, i64* %x15.addr, align 8
-  %153 = load i64, i64* %x28.addr, align 8
-  %154 = call i64 @p256FiatAddcarryxU64(i64 %151, i64 %152, i64 %153)
-  store i64 %154, i64* %x33.addr, align 8
-  %155 = load i64, i64* %x15.addr, align 8
-  %156 = load i64, i64* %x28.addr, align 8
-  %157 = load i64, i64* %x33.addr, align 8
-  %158 = call i64 @p256FiatAddcarryxU64Out2(i64 %155, i64 %156, i64 %157)
-  store i64 %158, i64* %x34.addr, align 8
-  %159 = load i64, i64* %x34.addr, align 8
-  %160 = load i64, i64* %x17.addr, align 8
-  %161 = load i64, i64* %x20.addr, align 8
-  %162 = call i64 @p256FiatAddcarryxU64(i64 %159, i64 %160, i64 %161)
-  store i64 %162, i64* %x35.addr, align 8
-  %163 = load i64, i64* %x17.addr, align 8
-  %164 = load i64, i64* %x20.addr, align 8
-  %165 = load i64, i64* %x35.addr, align 8
-  %166 = call i64 @p256FiatAddcarryxU64Out2(i64 %163, i64 %164, i64 %165)
-  store i64 %166, i64* %x36.addr, align 8
-  %167 = load i64, i64* %x36.addr, align 8
-  %168 = load i64, i64* %x19.addr, align 8
-  %169 = load i64, i64* %x21.addr, align 8
-  %170 = call i64 @p256FiatAddcarryxU64(i64 %167, i64 %168, i64 %169)
-  store i64 %170, i64* %x37.addr, align 8
-  %171 = load i64, i64* %x19.addr, align 8
-  %172 = load i64, i64* %x21.addr, align 8
-  %173 = load i64, i64* %x37.addr, align 8
-  %174 = call i64 @p256FiatAddcarryxU64Out2(i64 %171, i64 %172, i64 %173)
-  store i64 %174, i64* %x38.addr, align 8
-  %175 = load i64, i64* %x1.addr, align 8
-  %176 = load i64, i64* %arg1Limb3.addr, align 8
-  %177 = mul i64 %175, %176
-  store i64 %177, i64* %x39.addr, align 8
-  %178 = load i64, i64* %x1.addr, align 8
-  %179 = load i64, i64* %arg1Limb3.addr, align 8
-  %180 = call i64 @p256FiatMulxU64Hi(i64 %178, i64 %179)
-  store i64 %180, i64* %x40.addr, align 8
-  %181 = load i64, i64* %x1.addr, align 8
-  %182 = load i64, i64* %arg1Limb2.addr, align 8
-  %183 = mul i64 %181, %182
-  store i64 %183, i64* %x41.addr, align 8
-  %184 = load i64, i64* %x1.addr, align 8
-  %185 = load i64, i64* %arg1Limb2.addr, align 8
-  %186 = call i64 @p256FiatMulxU64Hi(i64 %184, i64 %185)
-  store i64 %186, i64* %x42.addr, align 8
-  %187 = load i64, i64* %x1.addr, align 8
-  %188 = load i64, i64* %arg1Limb1.addr, align 8
-  %189 = mul i64 %187, %188
-  store i64 %189, i64* %x43.addr, align 8
-  %190 = load i64, i64* %x1.addr, align 8
-  %191 = load i64, i64* %arg1Limb1.addr, align 8
-  %192 = call i64 @p256FiatMulxU64Hi(i64 %190, i64 %191)
-  store i64 %192, i64* %x44.addr, align 8
-  %193 = load i64, i64* %x1.addr, align 8
-  %194 = load i64, i64* %arg1Limb0.addr, align 8
-  %195 = mul i64 %193, %194
-  store i64 %195, i64* %x45.addr, align 8
-  %196 = load i64, i64* %x1.addr, align 8
-  %197 = load i64, i64* %arg1Limb0.addr, align 8
-  %198 = call i64 @p256FiatMulxU64Hi(i64 %196, i64 %197)
-  store i64 %198, i64* %x46.addr, align 8
-  %199 = load i64, i64* %x46.addr, align 8
-  %200 = load i64, i64* %x43.addr, align 8
-  %201 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %199, i64 %200)
-  store i64 %201, i64* %x47.addr, align 8
-  %202 = load i64, i64* %x46.addr, align 8
-  %203 = load i64, i64* %x43.addr, align 8
-  %204 = load i64, i64* %x47.addr, align 8
-  %205 = call i64 @p256FiatAddcarryxU64Out2(i64 %202, i64 %203, i64 %204)
-  store i64 %205, i64* %x48.addr, align 8
-  %206 = load i64, i64* %x48.addr, align 8
-  %207 = load i64, i64* %x44.addr, align 8
-  %208 = load i64, i64* %x41.addr, align 8
-  %209 = call i64 @p256FiatAddcarryxU64(i64 %206, i64 %207, i64 %208)
-  store i64 %209, i64* %x49.addr, align 8
-  %210 = load i64, i64* %x44.addr, align 8
-  %211 = load i64, i64* %x41.addr, align 8
-  %212 = load i64, i64* %x49.addr, align 8
-  %213 = call i64 @p256FiatAddcarryxU64Out2(i64 %210, i64 %211, i64 %212)
-  store i64 %213, i64* %x50.addr, align 8
-  %214 = load i64, i64* %x50.addr, align 8
-  %215 = load i64, i64* %x42.addr, align 8
-  %216 = load i64, i64* %x39.addr, align 8
-  %217 = call i64 @p256FiatAddcarryxU64(i64 %214, i64 %215, i64 %216)
-  store i64 %217, i64* %x51.addr, align 8
-  %218 = load i64, i64* %x42.addr, align 8
-  %219 = load i64, i64* %x39.addr, align 8
-  %220 = load i64, i64* %x51.addr, align 8
-  %221 = call i64 @p256FiatAddcarryxU64Out2(i64 %218, i64 %219, i64 %220)
-  store i64 %221, i64* %x52.addr, align 8
-  %222 = load i64, i64* %x52.addr, align 8
-  %223 = load i64, i64* %x40.addr, align 8
-  %224 = add i64 %222, %223
-  store i64 %224, i64* %x53.addr, align 8
-  %225 = load i64, i64* %x31.addr, align 8
-  %226 = load i64, i64* %x45.addr, align 8
-  %227 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %225, i64 %226)
-  store i64 %227, i64* %x54.addr, align 8
-  %228 = load i64, i64* %x31.addr, align 8
-  %229 = load i64, i64* %x45.addr, align 8
-  %230 = load i64, i64* %x54.addr, align 8
-  %231 = call i64 @p256FiatAddcarryxU64Out2(i64 %228, i64 %229, i64 %230)
-  store i64 %231, i64* %x55.addr, align 8
-  %232 = load i64, i64* %x55.addr, align 8
-  %233 = load i64, i64* %x33.addr, align 8
-  %234 = load i64, i64* %x47.addr, align 8
-  %235 = call i64 @p256FiatAddcarryxU64(i64 %232, i64 %233, i64 %234)
-  store i64 %235, i64* %x56.addr, align 8
-  %236 = load i64, i64* %x33.addr, align 8
-  %237 = load i64, i64* %x47.addr, align 8
-  %238 = load i64, i64* %x56.addr, align 8
-  %239 = call i64 @p256FiatAddcarryxU64Out2(i64 %236, i64 %237, i64 %238)
-  store i64 %239, i64* %x57.addr, align 8
-  %240 = load i64, i64* %x57.addr, align 8
-  %241 = load i64, i64* %x35.addr, align 8
-  %242 = load i64, i64* %x49.addr, align 8
-  %243 = call i64 @p256FiatAddcarryxU64(i64 %240, i64 %241, i64 %242)
-  store i64 %243, i64* %x58.addr, align 8
-  %244 = load i64, i64* %x35.addr, align 8
-  %245 = load i64, i64* %x49.addr, align 8
-  %246 = load i64, i64* %x58.addr, align 8
-  %247 = call i64 @p256FiatAddcarryxU64Out2(i64 %244, i64 %245, i64 %246)
-  store i64 %247, i64* %x59.addr, align 8
-  %248 = load i64, i64* %x59.addr, align 8
-  %249 = load i64, i64* %x37.addr, align 8
-  %250 = load i64, i64* %x51.addr, align 8
-  %251 = call i64 @p256FiatAddcarryxU64(i64 %248, i64 %249, i64 %250)
-  store i64 %251, i64* %x60.addr, align 8
-  %252 = load i64, i64* %x37.addr, align 8
-  %253 = load i64, i64* %x51.addr, align 8
-  %254 = load i64, i64* %x60.addr, align 8
-  %255 = call i64 @p256FiatAddcarryxU64Out2(i64 %252, i64 %253, i64 %254)
-  store i64 %255, i64* %x61.addr, align 8
-  %256 = load i64, i64* %x61.addr, align 8
-  %257 = load i64, i64* %x38.addr, align 8
-  %258 = load i64, i64* %x53.addr, align 8
-  %259 = call i64 @p256FiatAddcarryxU64(i64 %256, i64 %257, i64 %258)
-  store i64 %259, i64* %x62.addr, align 8
-  %260 = load i64, i64* %x38.addr, align 8
-  %261 = load i64, i64* %x53.addr, align 8
-  %262 = load i64, i64* %x62.addr, align 8
-  %263 = call i64 @p256FiatAddcarryxU64Out2(i64 %260, i64 %261, i64 %262)
-  store i64 %263, i64* %x63.addr, align 8
-  %264 = load i64, i64* %x54.addr, align 8
-  %265 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %266 = mul i64 %264, %265
-  store i64 %266, i64* %x64.addr, align 8
-  %267 = load i64, i64* %x54.addr, align 8
-  %268 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %269 = call i64 @p256FiatMulxU64Hi(i64 %267, i64 %268)
-  store i64 %269, i64* %x65.addr, align 8
-  %270 = load i64, i64* %x54.addr, align 8
-  %271 = mul i64 %270, 4294967295
-  store i64 %271, i64* %x66.addr, align 8
-  %272 = load i64, i64* %x54.addr, align 8
-  %273 = call i64 @p256FiatMulxU64Hi(i64 %272, i64 4294967295)
-  store i64 %273, i64* %x67.addr, align 8
+  %137 = mul i64 %136, 4294967295
+  store i64 %137, i64* %x22.addr, align 8
+  %138 = load i64, i64* %x11.addr, align 8
+  %139 = zext i64 %138 to i128
+  %140 = zext i64 4294967295 to i128
+  %141 = mul i128 %139, %140
+  %142 = lshr i128 %141, 64
+  %143 = trunc i128 %142 to i64
+  store i64 %143, i64* %x23.addr, align 8
+  %144 = load i64, i64* %x11.addr, align 8
+  %145 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %146 = mul i64 %144, %145
+  store i64 %146, i64* %x24.addr, align 8
+  %147 = load i64, i64* %x11.addr, align 8
+  %148 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %149 = zext i64 %147 to i128
+  %150 = zext i64 %148 to i128
+  %151 = mul i128 %149, %150
+  %152 = lshr i128 %151, 64
+  %153 = trunc i128 %152 to i64
+  store i64 %153, i64* %x25.addr, align 8
+  %154 = load i64, i64* %x25.addr, align 8
+  %155 = load i64, i64* %x22.addr, align 8
+  %156 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %154, i64 %155)
+  store i64 %156, i64* %x26.addr, align 8
+  %157 = load i64, i64* %x25.addr, align 8
+  %158 = load i64, i64* %x22.addr, align 8
+  %159 = load i64, i64* %x26.addr, align 8
+  %160 = call i64 @p256FiatAddcarryxU64Out2(i64 %157, i64 %158, i64 %159)
+  store i64 %160, i64* %x27.addr, align 8
+  %161 = load i64, i64* %x27.addr, align 8
+  %162 = load i64, i64* %x23.addr, align 8
+  %163 = add i64 %161, %162
+  store i64 %163, i64* %x28.addr, align 8
+  %164 = load i64, i64* %x11.addr, align 8
+  %165 = load i64, i64* %x24.addr, align 8
+  %166 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %164, i64 %165)
+  store i64 %166, i64* %x29.addr, align 8
+  %167 = load i64, i64* %x11.addr, align 8
+  %168 = load i64, i64* %x24.addr, align 8
+  %169 = load i64, i64* %x29.addr, align 8
+  %170 = call i64 @p256FiatAddcarryxU64Out2(i64 %167, i64 %168, i64 %169)
+  store i64 %170, i64* %x30.addr, align 8
+  %171 = load i64, i64* %x30.addr, align 8
+  %172 = load i64, i64* %x13.addr, align 8
+  %173 = load i64, i64* %x26.addr, align 8
+  %174 = call i64 @p256FiatAddcarryxU64(i64 %171, i64 %172, i64 %173)
+  store i64 %174, i64* %x31.addr, align 8
+  %175 = load i64, i64* %x13.addr, align 8
+  %176 = load i64, i64* %x26.addr, align 8
+  %177 = load i64, i64* %x31.addr, align 8
+  %178 = call i64 @p256FiatAddcarryxU64Out2(i64 %175, i64 %176, i64 %177)
+  store i64 %178, i64* %x32.addr, align 8
+  %179 = load i64, i64* %x32.addr, align 8
+  %180 = load i64, i64* %x15.addr, align 8
+  %181 = load i64, i64* %x28.addr, align 8
+  %182 = call i64 @p256FiatAddcarryxU64(i64 %179, i64 %180, i64 %181)
+  store i64 %182, i64* %x33.addr, align 8
+  %183 = load i64, i64* %x15.addr, align 8
+  %184 = load i64, i64* %x28.addr, align 8
+  %185 = load i64, i64* %x33.addr, align 8
+  %186 = call i64 @p256FiatAddcarryxU64Out2(i64 %183, i64 %184, i64 %185)
+  store i64 %186, i64* %x34.addr, align 8
+  %187 = load i64, i64* %x34.addr, align 8
+  %188 = load i64, i64* %x17.addr, align 8
+  %189 = load i64, i64* %x20.addr, align 8
+  %190 = call i64 @p256FiatAddcarryxU64(i64 %187, i64 %188, i64 %189)
+  store i64 %190, i64* %x35.addr, align 8
+  %191 = load i64, i64* %x17.addr, align 8
+  %192 = load i64, i64* %x20.addr, align 8
+  %193 = load i64, i64* %x35.addr, align 8
+  %194 = call i64 @p256FiatAddcarryxU64Out2(i64 %191, i64 %192, i64 %193)
+  store i64 %194, i64* %x36.addr, align 8
+  %195 = load i64, i64* %x36.addr, align 8
+  %196 = load i64, i64* %x19.addr, align 8
+  %197 = load i64, i64* %x21.addr, align 8
+  %198 = call i64 @p256FiatAddcarryxU64(i64 %195, i64 %196, i64 %197)
+  store i64 %198, i64* %x37.addr, align 8
+  %199 = load i64, i64* %x19.addr, align 8
+  %200 = load i64, i64* %x21.addr, align 8
+  %201 = load i64, i64* %x37.addr, align 8
+  %202 = call i64 @p256FiatAddcarryxU64Out2(i64 %199, i64 %200, i64 %201)
+  store i64 %202, i64* %x38.addr, align 8
+  %203 = load i64, i64* %x1.addr, align 8
+  %204 = load i64, i64* %arg1Limb3.addr, align 8
+  %205 = mul i64 %203, %204
+  store i64 %205, i64* %x39.addr, align 8
+  %206 = load i64, i64* %x1.addr, align 8
+  %207 = load i64, i64* %arg1Limb3.addr, align 8
+  %208 = zext i64 %206 to i128
+  %209 = zext i64 %207 to i128
+  %210 = mul i128 %208, %209
+  %211 = lshr i128 %210, 64
+  %212 = trunc i128 %211 to i64
+  store i64 %212, i64* %x40.addr, align 8
+  %213 = load i64, i64* %x1.addr, align 8
+  %214 = load i64, i64* %arg1Limb2.addr, align 8
+  %215 = mul i64 %213, %214
+  store i64 %215, i64* %x41.addr, align 8
+  %216 = load i64, i64* %x1.addr, align 8
+  %217 = load i64, i64* %arg1Limb2.addr, align 8
+  %218 = zext i64 %216 to i128
+  %219 = zext i64 %217 to i128
+  %220 = mul i128 %218, %219
+  %221 = lshr i128 %220, 64
+  %222 = trunc i128 %221 to i64
+  store i64 %222, i64* %x42.addr, align 8
+  %223 = load i64, i64* %x1.addr, align 8
+  %224 = load i64, i64* %arg1Limb1.addr, align 8
+  %225 = mul i64 %223, %224
+  store i64 %225, i64* %x43.addr, align 8
+  %226 = load i64, i64* %x1.addr, align 8
+  %227 = load i64, i64* %arg1Limb1.addr, align 8
+  %228 = zext i64 %226 to i128
+  %229 = zext i64 %227 to i128
+  %230 = mul i128 %228, %229
+  %231 = lshr i128 %230, 64
+  %232 = trunc i128 %231 to i64
+  store i64 %232, i64* %x44.addr, align 8
+  %233 = load i64, i64* %x1.addr, align 8
+  %234 = load i64, i64* %arg1Limb0.addr, align 8
+  %235 = mul i64 %233, %234
+  store i64 %235, i64* %x45.addr, align 8
+  %236 = load i64, i64* %x1.addr, align 8
+  %237 = load i64, i64* %arg1Limb0.addr, align 8
+  %238 = zext i64 %236 to i128
+  %239 = zext i64 %237 to i128
+  %240 = mul i128 %238, %239
+  %241 = lshr i128 %240, 64
+  %242 = trunc i128 %241 to i64
+  store i64 %242, i64* %x46.addr, align 8
+  %243 = load i64, i64* %x46.addr, align 8
+  %244 = load i64, i64* %x43.addr, align 8
+  %245 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %243, i64 %244)
+  store i64 %245, i64* %x47.addr, align 8
+  %246 = load i64, i64* %x46.addr, align 8
+  %247 = load i64, i64* %x43.addr, align 8
+  %248 = load i64, i64* %x47.addr, align 8
+  %249 = call i64 @p256FiatAddcarryxU64Out2(i64 %246, i64 %247, i64 %248)
+  store i64 %249, i64* %x48.addr, align 8
+  %250 = load i64, i64* %x48.addr, align 8
+  %251 = load i64, i64* %x44.addr, align 8
+  %252 = load i64, i64* %x41.addr, align 8
+  %253 = call i64 @p256FiatAddcarryxU64(i64 %250, i64 %251, i64 %252)
+  store i64 %253, i64* %x49.addr, align 8
+  %254 = load i64, i64* %x44.addr, align 8
+  %255 = load i64, i64* %x41.addr, align 8
+  %256 = load i64, i64* %x49.addr, align 8
+  %257 = call i64 @p256FiatAddcarryxU64Out2(i64 %254, i64 %255, i64 %256)
+  store i64 %257, i64* %x50.addr, align 8
+  %258 = load i64, i64* %x50.addr, align 8
+  %259 = load i64, i64* %x42.addr, align 8
+  %260 = load i64, i64* %x39.addr, align 8
+  %261 = call i64 @p256FiatAddcarryxU64(i64 %258, i64 %259, i64 %260)
+  store i64 %261, i64* %x51.addr, align 8
+  %262 = load i64, i64* %x42.addr, align 8
+  %263 = load i64, i64* %x39.addr, align 8
+  %264 = load i64, i64* %x51.addr, align 8
+  %265 = call i64 @p256FiatAddcarryxU64Out2(i64 %262, i64 %263, i64 %264)
+  store i64 %265, i64* %x52.addr, align 8
+  %266 = load i64, i64* %x52.addr, align 8
+  %267 = load i64, i64* %x40.addr, align 8
+  %268 = add i64 %266, %267
+  store i64 %268, i64* %x53.addr, align 8
+  %269 = load i64, i64* %x31.addr, align 8
+  %270 = load i64, i64* %x45.addr, align 8
+  %271 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %269, i64 %270)
+  store i64 %271, i64* %x54.addr, align 8
+  %272 = load i64, i64* %x31.addr, align 8
+  %273 = load i64, i64* %x45.addr, align 8
   %274 = load i64, i64* %x54.addr, align 8
-  %275 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %276 = mul i64 %274, %275
-  store i64 %276, i64* %x68.addr, align 8
-  %277 = load i64, i64* %x54.addr, align 8
-  %278 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %279 = call i64 @p256FiatMulxU64Hi(i64 %277, i64 %278)
-  store i64 %279, i64* %x69.addr, align 8
-  %280 = load i64, i64* %x69.addr, align 8
-  %281 = load i64, i64* %x66.addr, align 8
-  %282 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %280, i64 %281)
-  store i64 %282, i64* %x70.addr, align 8
-  %283 = load i64, i64* %x69.addr, align 8
-  %284 = load i64, i64* %x66.addr, align 8
-  %285 = load i64, i64* %x70.addr, align 8
-  %286 = call i64 @p256FiatAddcarryxU64Out2(i64 %283, i64 %284, i64 %285)
-  store i64 %286, i64* %x71.addr, align 8
-  %287 = load i64, i64* %x71.addr, align 8
-  %288 = load i64, i64* %x67.addr, align 8
-  %289 = add i64 %287, %288
-  store i64 %289, i64* %x72.addr, align 8
-  %290 = load i64, i64* %x54.addr, align 8
-  %291 = load i64, i64* %x68.addr, align 8
-  %292 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %290, i64 %291)
-  store i64 %292, i64* %x73.addr, align 8
-  %293 = load i64, i64* %x54.addr, align 8
-  %294 = load i64, i64* %x68.addr, align 8
-  %295 = load i64, i64* %x73.addr, align 8
-  %296 = call i64 @p256FiatAddcarryxU64Out2(i64 %293, i64 %294, i64 %295)
-  store i64 %296, i64* %x74.addr, align 8
-  %297 = load i64, i64* %x74.addr, align 8
-  %298 = load i64, i64* %x56.addr, align 8
-  %299 = load i64, i64* %x70.addr, align 8
-  %300 = call i64 @p256FiatAddcarryxU64(i64 %297, i64 %298, i64 %299)
-  store i64 %300, i64* %x75.addr, align 8
-  %301 = load i64, i64* %x56.addr, align 8
-  %302 = load i64, i64* %x70.addr, align 8
-  %303 = load i64, i64* %x75.addr, align 8
-  %304 = call i64 @p256FiatAddcarryxU64Out2(i64 %301, i64 %302, i64 %303)
-  store i64 %304, i64* %x76.addr, align 8
-  %305 = load i64, i64* %x76.addr, align 8
-  %306 = load i64, i64* %x58.addr, align 8
-  %307 = load i64, i64* %x72.addr, align 8
-  %308 = call i64 @p256FiatAddcarryxU64(i64 %305, i64 %306, i64 %307)
-  store i64 %308, i64* %x77.addr, align 8
-  %309 = load i64, i64* %x58.addr, align 8
-  %310 = load i64, i64* %x72.addr, align 8
-  %311 = load i64, i64* %x77.addr, align 8
-  %312 = call i64 @p256FiatAddcarryxU64Out2(i64 %309, i64 %310, i64 %311)
-  store i64 %312, i64* %x78.addr, align 8
-  %313 = load i64, i64* %x78.addr, align 8
-  %314 = load i64, i64* %x60.addr, align 8
-  %315 = load i64, i64* %x64.addr, align 8
-  %316 = call i64 @p256FiatAddcarryxU64(i64 %313, i64 %314, i64 %315)
-  store i64 %316, i64* %x79.addr, align 8
-  %317 = load i64, i64* %x60.addr, align 8
-  %318 = load i64, i64* %x64.addr, align 8
-  %319 = load i64, i64* %x79.addr, align 8
-  %320 = call i64 @p256FiatAddcarryxU64Out2(i64 %317, i64 %318, i64 %319)
-  store i64 %320, i64* %x80.addr, align 8
-  %321 = load i64, i64* %x80.addr, align 8
-  %322 = load i64, i64* %x62.addr, align 8
-  %323 = load i64, i64* %x65.addr, align 8
-  %324 = call i64 @p256FiatAddcarryxU64(i64 %321, i64 %322, i64 %323)
-  store i64 %324, i64* %x81.addr, align 8
-  %325 = load i64, i64* %x62.addr, align 8
-  %326 = load i64, i64* %x65.addr, align 8
-  %327 = load i64, i64* %x81.addr, align 8
-  %328 = call i64 @p256FiatAddcarryxU64Out2(i64 %325, i64 %326, i64 %327)
-  store i64 %328, i64* %x82.addr, align 8
-  %329 = load i64, i64* %x82.addr, align 8
-  %330 = load i64, i64* %x63.addr, align 8
-  %331 = add i64 %329, %330
-  store i64 %331, i64* %x83.addr, align 8
-  %332 = load i64, i64* %x2.addr, align 8
-  %333 = load i64, i64* %arg1Limb3.addr, align 8
-  %334 = mul i64 %332, %333
-  store i64 %334, i64* %x84.addr, align 8
-  %335 = load i64, i64* %x2.addr, align 8
-  %336 = load i64, i64* %arg1Limb3.addr, align 8
-  %337 = call i64 @p256FiatMulxU64Hi(i64 %335, i64 %336)
-  store i64 %337, i64* %x85.addr, align 8
-  %338 = load i64, i64* %x2.addr, align 8
-  %339 = load i64, i64* %arg1Limb2.addr, align 8
-  %340 = mul i64 %338, %339
-  store i64 %340, i64* %x86.addr, align 8
-  %341 = load i64, i64* %x2.addr, align 8
-  %342 = load i64, i64* %arg1Limb2.addr, align 8
-  %343 = call i64 @p256FiatMulxU64Hi(i64 %341, i64 %342)
-  store i64 %343, i64* %x87.addr, align 8
-  %344 = load i64, i64* %x2.addr, align 8
-  %345 = load i64, i64* %arg1Limb1.addr, align 8
-  %346 = mul i64 %344, %345
-  store i64 %346, i64* %x88.addr, align 8
-  %347 = load i64, i64* %x2.addr, align 8
-  %348 = load i64, i64* %arg1Limb1.addr, align 8
-  %349 = call i64 @p256FiatMulxU64Hi(i64 %347, i64 %348)
-  store i64 %349, i64* %x89.addr, align 8
-  %350 = load i64, i64* %x2.addr, align 8
-  %351 = load i64, i64* %arg1Limb0.addr, align 8
-  %352 = mul i64 %350, %351
-  store i64 %352, i64* %x90.addr, align 8
-  %353 = load i64, i64* %x2.addr, align 8
-  %354 = load i64, i64* %arg1Limb0.addr, align 8
-  %355 = call i64 @p256FiatMulxU64Hi(i64 %353, i64 %354)
-  store i64 %355, i64* %x91.addr, align 8
-  %356 = load i64, i64* %x91.addr, align 8
-  %357 = load i64, i64* %x88.addr, align 8
-  %358 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %356, i64 %357)
-  store i64 %358, i64* %x92.addr, align 8
-  %359 = load i64, i64* %x91.addr, align 8
-  %360 = load i64, i64* %x88.addr, align 8
-  %361 = load i64, i64* %x92.addr, align 8
-  %362 = call i64 @p256FiatAddcarryxU64Out2(i64 %359, i64 %360, i64 %361)
-  store i64 %362, i64* %x93.addr, align 8
-  %363 = load i64, i64* %x93.addr, align 8
-  %364 = load i64, i64* %x89.addr, align 8
-  %365 = load i64, i64* %x86.addr, align 8
-  %366 = call i64 @p256FiatAddcarryxU64(i64 %363, i64 %364, i64 %365)
-  store i64 %366, i64* %x94.addr, align 8
-  %367 = load i64, i64* %x89.addr, align 8
-  %368 = load i64, i64* %x86.addr, align 8
-  %369 = load i64, i64* %x94.addr, align 8
-  %370 = call i64 @p256FiatAddcarryxU64Out2(i64 %367, i64 %368, i64 %369)
-  store i64 %370, i64* %x95.addr, align 8
-  %371 = load i64, i64* %x95.addr, align 8
-  %372 = load i64, i64* %x87.addr, align 8
-  %373 = load i64, i64* %x84.addr, align 8
-  %374 = call i64 @p256FiatAddcarryxU64(i64 %371, i64 %372, i64 %373)
-  store i64 %374, i64* %x96.addr, align 8
-  %375 = load i64, i64* %x87.addr, align 8
-  %376 = load i64, i64* %x84.addr, align 8
-  %377 = load i64, i64* %x96.addr, align 8
-  %378 = call i64 @p256FiatAddcarryxU64Out2(i64 %375, i64 %376, i64 %377)
-  store i64 %378, i64* %x97.addr, align 8
-  %379 = load i64, i64* %x97.addr, align 8
-  %380 = load i64, i64* %x85.addr, align 8
-  %381 = add i64 %379, %380
-  store i64 %381, i64* %x98.addr, align 8
-  %382 = load i64, i64* %x75.addr, align 8
-  %383 = load i64, i64* %x90.addr, align 8
-  %384 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %382, i64 %383)
-  store i64 %384, i64* %x99.addr, align 8
-  %385 = load i64, i64* %x75.addr, align 8
-  %386 = load i64, i64* %x90.addr, align 8
-  %387 = load i64, i64* %x99.addr, align 8
-  %388 = call i64 @p256FiatAddcarryxU64Out2(i64 %385, i64 %386, i64 %387)
-  store i64 %388, i64* %x100.addr, align 8
-  %389 = load i64, i64* %x100.addr, align 8
-  %390 = load i64, i64* %x77.addr, align 8
-  %391 = load i64, i64* %x92.addr, align 8
-  %392 = call i64 @p256FiatAddcarryxU64(i64 %389, i64 %390, i64 %391)
-  store i64 %392, i64* %x101.addr, align 8
-  %393 = load i64, i64* %x77.addr, align 8
-  %394 = load i64, i64* %x92.addr, align 8
-  %395 = load i64, i64* %x101.addr, align 8
-  %396 = call i64 @p256FiatAddcarryxU64Out2(i64 %393, i64 %394, i64 %395)
-  store i64 %396, i64* %x102.addr, align 8
-  %397 = load i64, i64* %x102.addr, align 8
-  %398 = load i64, i64* %x79.addr, align 8
-  %399 = load i64, i64* %x94.addr, align 8
-  %400 = call i64 @p256FiatAddcarryxU64(i64 %397, i64 %398, i64 %399)
-  store i64 %400, i64* %x103.addr, align 8
-  %401 = load i64, i64* %x79.addr, align 8
-  %402 = load i64, i64* %x94.addr, align 8
-  %403 = load i64, i64* %x103.addr, align 8
-  %404 = call i64 @p256FiatAddcarryxU64Out2(i64 %401, i64 %402, i64 %403)
-  store i64 %404, i64* %x104.addr, align 8
-  %405 = load i64, i64* %x104.addr, align 8
-  %406 = load i64, i64* %x81.addr, align 8
-  %407 = load i64, i64* %x96.addr, align 8
-  %408 = call i64 @p256FiatAddcarryxU64(i64 %405, i64 %406, i64 %407)
-  store i64 %408, i64* %x105.addr, align 8
-  %409 = load i64, i64* %x81.addr, align 8
-  %410 = load i64, i64* %x96.addr, align 8
-  %411 = load i64, i64* %x105.addr, align 8
-  %412 = call i64 @p256FiatAddcarryxU64Out2(i64 %409, i64 %410, i64 %411)
-  store i64 %412, i64* %x106.addr, align 8
-  %413 = load i64, i64* %x106.addr, align 8
-  %414 = load i64, i64* %x83.addr, align 8
-  %415 = load i64, i64* %x98.addr, align 8
-  %416 = call i64 @p256FiatAddcarryxU64(i64 %413, i64 %414, i64 %415)
-  store i64 %416, i64* %x107.addr, align 8
-  %417 = load i64, i64* %x83.addr, align 8
-  %418 = load i64, i64* %x98.addr, align 8
-  %419 = load i64, i64* %x107.addr, align 8
-  %420 = call i64 @p256FiatAddcarryxU64Out2(i64 %417, i64 %418, i64 %419)
-  store i64 %420, i64* %x108.addr, align 8
-  %421 = load i64, i64* %x99.addr, align 8
-  %422 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %423 = mul i64 %421, %422
-  store i64 %423, i64* %x109.addr, align 8
-  %424 = load i64, i64* %x99.addr, align 8
-  %425 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %426 = call i64 @p256FiatMulxU64Hi(i64 %424, i64 %425)
-  store i64 %426, i64* %x110.addr, align 8
-  %427 = load i64, i64* %x99.addr, align 8
-  %428 = mul i64 %427, 4294967295
-  store i64 %428, i64* %x111.addr, align 8
-  %429 = load i64, i64* %x99.addr, align 8
-  %430 = call i64 @p256FiatMulxU64Hi(i64 %429, i64 4294967295)
-  store i64 %430, i64* %x112.addr, align 8
-  %431 = load i64, i64* %x99.addr, align 8
-  %432 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %433 = mul i64 %431, %432
-  store i64 %433, i64* %x113.addr, align 8
-  %434 = load i64, i64* %x99.addr, align 8
-  %435 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %436 = call i64 @p256FiatMulxU64Hi(i64 %434, i64 %435)
-  store i64 %436, i64* %x114.addr, align 8
-  %437 = load i64, i64* %x114.addr, align 8
-  %438 = load i64, i64* %x111.addr, align 8
-  %439 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %437, i64 %438)
-  store i64 %439, i64* %x115.addr, align 8
-  %440 = load i64, i64* %x114.addr, align 8
-  %441 = load i64, i64* %x111.addr, align 8
-  %442 = load i64, i64* %x115.addr, align 8
-  %443 = call i64 @p256FiatAddcarryxU64Out2(i64 %440, i64 %441, i64 %442)
-  store i64 %443, i64* %x116.addr, align 8
-  %444 = load i64, i64* %x116.addr, align 8
-  %445 = load i64, i64* %x112.addr, align 8
-  %446 = add i64 %444, %445
-  store i64 %446, i64* %x117.addr, align 8
-  %447 = load i64, i64* %x99.addr, align 8
-  %448 = load i64, i64* %x113.addr, align 8
-  %449 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %447, i64 %448)
-  store i64 %449, i64* %x118.addr, align 8
-  %450 = load i64, i64* %x99.addr, align 8
-  %451 = load i64, i64* %x113.addr, align 8
-  %452 = load i64, i64* %x118.addr, align 8
-  %453 = call i64 @p256FiatAddcarryxU64Out2(i64 %450, i64 %451, i64 %452)
-  store i64 %453, i64* %x119.addr, align 8
-  %454 = load i64, i64* %x119.addr, align 8
-  %455 = load i64, i64* %x101.addr, align 8
-  %456 = load i64, i64* %x115.addr, align 8
-  %457 = call i64 @p256FiatAddcarryxU64(i64 %454, i64 %455, i64 %456)
-  store i64 %457, i64* %x120.addr, align 8
-  %458 = load i64, i64* %x101.addr, align 8
-  %459 = load i64, i64* %x115.addr, align 8
-  %460 = load i64, i64* %x120.addr, align 8
-  %461 = call i64 @p256FiatAddcarryxU64Out2(i64 %458, i64 %459, i64 %460)
-  store i64 %461, i64* %x121.addr, align 8
-  %462 = load i64, i64* %x121.addr, align 8
-  %463 = load i64, i64* %x103.addr, align 8
-  %464 = load i64, i64* %x117.addr, align 8
-  %465 = call i64 @p256FiatAddcarryxU64(i64 %462, i64 %463, i64 %464)
-  store i64 %465, i64* %x122.addr, align 8
-  %466 = load i64, i64* %x103.addr, align 8
-  %467 = load i64, i64* %x117.addr, align 8
-  %468 = load i64, i64* %x122.addr, align 8
-  %469 = call i64 @p256FiatAddcarryxU64Out2(i64 %466, i64 %467, i64 %468)
-  store i64 %469, i64* %x123.addr, align 8
-  %470 = load i64, i64* %x123.addr, align 8
-  %471 = load i64, i64* %x105.addr, align 8
-  %472 = load i64, i64* %x109.addr, align 8
-  %473 = call i64 @p256FiatAddcarryxU64(i64 %470, i64 %471, i64 %472)
-  store i64 %473, i64* %x124.addr, align 8
-  %474 = load i64, i64* %x105.addr, align 8
-  %475 = load i64, i64* %x109.addr, align 8
-  %476 = load i64, i64* %x124.addr, align 8
-  %477 = call i64 @p256FiatAddcarryxU64Out2(i64 %474, i64 %475, i64 %476)
-  store i64 %477, i64* %x125.addr, align 8
-  %478 = load i64, i64* %x125.addr, align 8
-  %479 = load i64, i64* %x107.addr, align 8
-  %480 = load i64, i64* %x110.addr, align 8
-  %481 = call i64 @p256FiatAddcarryxU64(i64 %478, i64 %479, i64 %480)
-  store i64 %481, i64* %x126.addr, align 8
-  %482 = load i64, i64* %x107.addr, align 8
-  %483 = load i64, i64* %x110.addr, align 8
-  %484 = load i64, i64* %x126.addr, align 8
-  %485 = call i64 @p256FiatAddcarryxU64Out2(i64 %482, i64 %483, i64 %484)
-  store i64 %485, i64* %x127.addr, align 8
-  %486 = load i64, i64* %x127.addr, align 8
-  %487 = load i64, i64* %x108.addr, align 8
-  %488 = add i64 %486, %487
-  store i64 %488, i64* %x128.addr, align 8
-  %489 = load i64, i64* %x3.addr, align 8
-  %490 = load i64, i64* %arg1Limb3.addr, align 8
-  %491 = mul i64 %489, %490
-  store i64 %491, i64* %x129.addr, align 8
-  %492 = load i64, i64* %x3.addr, align 8
-  %493 = load i64, i64* %arg1Limb3.addr, align 8
-  %494 = call i64 @p256FiatMulxU64Hi(i64 %492, i64 %493)
-  store i64 %494, i64* %x130.addr, align 8
-  %495 = load i64, i64* %x3.addr, align 8
-  %496 = load i64, i64* %arg1Limb2.addr, align 8
-  %497 = mul i64 %495, %496
-  store i64 %497, i64* %x131.addr, align 8
-  %498 = load i64, i64* %x3.addr, align 8
-  %499 = load i64, i64* %arg1Limb2.addr, align 8
-  %500 = call i64 @p256FiatMulxU64Hi(i64 %498, i64 %499)
-  store i64 %500, i64* %x132.addr, align 8
-  %501 = load i64, i64* %x3.addr, align 8
-  %502 = load i64, i64* %arg1Limb1.addr, align 8
-  %503 = mul i64 %501, %502
-  store i64 %503, i64* %x133.addr, align 8
-  %504 = load i64, i64* %x3.addr, align 8
-  %505 = load i64, i64* %arg1Limb1.addr, align 8
-  %506 = call i64 @p256FiatMulxU64Hi(i64 %504, i64 %505)
-  store i64 %506, i64* %x134.addr, align 8
-  %507 = load i64, i64* %x3.addr, align 8
-  %508 = load i64, i64* %arg1Limb0.addr, align 8
-  %509 = mul i64 %507, %508
-  store i64 %509, i64* %x135.addr, align 8
-  %510 = load i64, i64* %x3.addr, align 8
-  %511 = load i64, i64* %arg1Limb0.addr, align 8
-  %512 = call i64 @p256FiatMulxU64Hi(i64 %510, i64 %511)
-  store i64 %512, i64* %x136.addr, align 8
-  %513 = load i64, i64* %x136.addr, align 8
-  %514 = load i64, i64* %x133.addr, align 8
-  %515 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %513, i64 %514)
-  store i64 %515, i64* %x137.addr, align 8
-  %516 = load i64, i64* %x136.addr, align 8
-  %517 = load i64, i64* %x133.addr, align 8
-  %518 = load i64, i64* %x137.addr, align 8
-  %519 = call i64 @p256FiatAddcarryxU64Out2(i64 %516, i64 %517, i64 %518)
-  store i64 %519, i64* %x138.addr, align 8
-  %520 = load i64, i64* %x138.addr, align 8
-  %521 = load i64, i64* %x134.addr, align 8
-  %522 = load i64, i64* %x131.addr, align 8
-  %523 = call i64 @p256FiatAddcarryxU64(i64 %520, i64 %521, i64 %522)
-  store i64 %523, i64* %x139.addr, align 8
-  %524 = load i64, i64* %x134.addr, align 8
-  %525 = load i64, i64* %x131.addr, align 8
-  %526 = load i64, i64* %x139.addr, align 8
+  %275 = call i64 @p256FiatAddcarryxU64Out2(i64 %272, i64 %273, i64 %274)
+  store i64 %275, i64* %x55.addr, align 8
+  %276 = load i64, i64* %x55.addr, align 8
+  %277 = load i64, i64* %x33.addr, align 8
+  %278 = load i64, i64* %x47.addr, align 8
+  %279 = call i64 @p256FiatAddcarryxU64(i64 %276, i64 %277, i64 %278)
+  store i64 %279, i64* %x56.addr, align 8
+  %280 = load i64, i64* %x33.addr, align 8
+  %281 = load i64, i64* %x47.addr, align 8
+  %282 = load i64, i64* %x56.addr, align 8
+  %283 = call i64 @p256FiatAddcarryxU64Out2(i64 %280, i64 %281, i64 %282)
+  store i64 %283, i64* %x57.addr, align 8
+  %284 = load i64, i64* %x57.addr, align 8
+  %285 = load i64, i64* %x35.addr, align 8
+  %286 = load i64, i64* %x49.addr, align 8
+  %287 = call i64 @p256FiatAddcarryxU64(i64 %284, i64 %285, i64 %286)
+  store i64 %287, i64* %x58.addr, align 8
+  %288 = load i64, i64* %x35.addr, align 8
+  %289 = load i64, i64* %x49.addr, align 8
+  %290 = load i64, i64* %x58.addr, align 8
+  %291 = call i64 @p256FiatAddcarryxU64Out2(i64 %288, i64 %289, i64 %290)
+  store i64 %291, i64* %x59.addr, align 8
+  %292 = load i64, i64* %x59.addr, align 8
+  %293 = load i64, i64* %x37.addr, align 8
+  %294 = load i64, i64* %x51.addr, align 8
+  %295 = call i64 @p256FiatAddcarryxU64(i64 %292, i64 %293, i64 %294)
+  store i64 %295, i64* %x60.addr, align 8
+  %296 = load i64, i64* %x37.addr, align 8
+  %297 = load i64, i64* %x51.addr, align 8
+  %298 = load i64, i64* %x60.addr, align 8
+  %299 = call i64 @p256FiatAddcarryxU64Out2(i64 %296, i64 %297, i64 %298)
+  store i64 %299, i64* %x61.addr, align 8
+  %300 = load i64, i64* %x61.addr, align 8
+  %301 = load i64, i64* %x38.addr, align 8
+  %302 = load i64, i64* %x53.addr, align 8
+  %303 = call i64 @p256FiatAddcarryxU64(i64 %300, i64 %301, i64 %302)
+  store i64 %303, i64* %x62.addr, align 8
+  %304 = load i64, i64* %x38.addr, align 8
+  %305 = load i64, i64* %x53.addr, align 8
+  %306 = load i64, i64* %x62.addr, align 8
+  %307 = call i64 @p256FiatAddcarryxU64Out2(i64 %304, i64 %305, i64 %306)
+  store i64 %307, i64* %x63.addr, align 8
+  %308 = load i64, i64* %x54.addr, align 8
+  %309 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %310 = mul i64 %308, %309
+  store i64 %310, i64* %x64.addr, align 8
+  %311 = load i64, i64* %x54.addr, align 8
+  %312 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %313 = zext i64 %311 to i128
+  %314 = zext i64 %312 to i128
+  %315 = mul i128 %313, %314
+  %316 = lshr i128 %315, 64
+  %317 = trunc i128 %316 to i64
+  store i64 %317, i64* %x65.addr, align 8
+  %318 = load i64, i64* %x54.addr, align 8
+  %319 = mul i64 %318, 4294967295
+  store i64 %319, i64* %x66.addr, align 8
+  %320 = load i64, i64* %x54.addr, align 8
+  %321 = zext i64 %320 to i128
+  %322 = zext i64 4294967295 to i128
+  %323 = mul i128 %321, %322
+  %324 = lshr i128 %323, 64
+  %325 = trunc i128 %324 to i64
+  store i64 %325, i64* %x67.addr, align 8
+  %326 = load i64, i64* %x54.addr, align 8
+  %327 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %328 = mul i64 %326, %327
+  store i64 %328, i64* %x68.addr, align 8
+  %329 = load i64, i64* %x54.addr, align 8
+  %330 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %331 = zext i64 %329 to i128
+  %332 = zext i64 %330 to i128
+  %333 = mul i128 %331, %332
+  %334 = lshr i128 %333, 64
+  %335 = trunc i128 %334 to i64
+  store i64 %335, i64* %x69.addr, align 8
+  %336 = load i64, i64* %x69.addr, align 8
+  %337 = load i64, i64* %x66.addr, align 8
+  %338 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %336, i64 %337)
+  store i64 %338, i64* %x70.addr, align 8
+  %339 = load i64, i64* %x69.addr, align 8
+  %340 = load i64, i64* %x66.addr, align 8
+  %341 = load i64, i64* %x70.addr, align 8
+  %342 = call i64 @p256FiatAddcarryxU64Out2(i64 %339, i64 %340, i64 %341)
+  store i64 %342, i64* %x71.addr, align 8
+  %343 = load i64, i64* %x71.addr, align 8
+  %344 = load i64, i64* %x67.addr, align 8
+  %345 = add i64 %343, %344
+  store i64 %345, i64* %x72.addr, align 8
+  %346 = load i64, i64* %x54.addr, align 8
+  %347 = load i64, i64* %x68.addr, align 8
+  %348 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %346, i64 %347)
+  store i64 %348, i64* %x73.addr, align 8
+  %349 = load i64, i64* %x54.addr, align 8
+  %350 = load i64, i64* %x68.addr, align 8
+  %351 = load i64, i64* %x73.addr, align 8
+  %352 = call i64 @p256FiatAddcarryxU64Out2(i64 %349, i64 %350, i64 %351)
+  store i64 %352, i64* %x74.addr, align 8
+  %353 = load i64, i64* %x74.addr, align 8
+  %354 = load i64, i64* %x56.addr, align 8
+  %355 = load i64, i64* %x70.addr, align 8
+  %356 = call i64 @p256FiatAddcarryxU64(i64 %353, i64 %354, i64 %355)
+  store i64 %356, i64* %x75.addr, align 8
+  %357 = load i64, i64* %x56.addr, align 8
+  %358 = load i64, i64* %x70.addr, align 8
+  %359 = load i64, i64* %x75.addr, align 8
+  %360 = call i64 @p256FiatAddcarryxU64Out2(i64 %357, i64 %358, i64 %359)
+  store i64 %360, i64* %x76.addr, align 8
+  %361 = load i64, i64* %x76.addr, align 8
+  %362 = load i64, i64* %x58.addr, align 8
+  %363 = load i64, i64* %x72.addr, align 8
+  %364 = call i64 @p256FiatAddcarryxU64(i64 %361, i64 %362, i64 %363)
+  store i64 %364, i64* %x77.addr, align 8
+  %365 = load i64, i64* %x58.addr, align 8
+  %366 = load i64, i64* %x72.addr, align 8
+  %367 = load i64, i64* %x77.addr, align 8
+  %368 = call i64 @p256FiatAddcarryxU64Out2(i64 %365, i64 %366, i64 %367)
+  store i64 %368, i64* %x78.addr, align 8
+  %369 = load i64, i64* %x78.addr, align 8
+  %370 = load i64, i64* %x60.addr, align 8
+  %371 = load i64, i64* %x64.addr, align 8
+  %372 = call i64 @p256FiatAddcarryxU64(i64 %369, i64 %370, i64 %371)
+  store i64 %372, i64* %x79.addr, align 8
+  %373 = load i64, i64* %x60.addr, align 8
+  %374 = load i64, i64* %x64.addr, align 8
+  %375 = load i64, i64* %x79.addr, align 8
+  %376 = call i64 @p256FiatAddcarryxU64Out2(i64 %373, i64 %374, i64 %375)
+  store i64 %376, i64* %x80.addr, align 8
+  %377 = load i64, i64* %x80.addr, align 8
+  %378 = load i64, i64* %x62.addr, align 8
+  %379 = load i64, i64* %x65.addr, align 8
+  %380 = call i64 @p256FiatAddcarryxU64(i64 %377, i64 %378, i64 %379)
+  store i64 %380, i64* %x81.addr, align 8
+  %381 = load i64, i64* %x62.addr, align 8
+  %382 = load i64, i64* %x65.addr, align 8
+  %383 = load i64, i64* %x81.addr, align 8
+  %384 = call i64 @p256FiatAddcarryxU64Out2(i64 %381, i64 %382, i64 %383)
+  store i64 %384, i64* %x82.addr, align 8
+  %385 = load i64, i64* %x82.addr, align 8
+  %386 = load i64, i64* %x63.addr, align 8
+  %387 = add i64 %385, %386
+  store i64 %387, i64* %x83.addr, align 8
+  %388 = load i64, i64* %x2.addr, align 8
+  %389 = load i64, i64* %arg1Limb3.addr, align 8
+  %390 = mul i64 %388, %389
+  store i64 %390, i64* %x84.addr, align 8
+  %391 = load i64, i64* %x2.addr, align 8
+  %392 = load i64, i64* %arg1Limb3.addr, align 8
+  %393 = zext i64 %391 to i128
+  %394 = zext i64 %392 to i128
+  %395 = mul i128 %393, %394
+  %396 = lshr i128 %395, 64
+  %397 = trunc i128 %396 to i64
+  store i64 %397, i64* %x85.addr, align 8
+  %398 = load i64, i64* %x2.addr, align 8
+  %399 = load i64, i64* %arg1Limb2.addr, align 8
+  %400 = mul i64 %398, %399
+  store i64 %400, i64* %x86.addr, align 8
+  %401 = load i64, i64* %x2.addr, align 8
+  %402 = load i64, i64* %arg1Limb2.addr, align 8
+  %403 = zext i64 %401 to i128
+  %404 = zext i64 %402 to i128
+  %405 = mul i128 %403, %404
+  %406 = lshr i128 %405, 64
+  %407 = trunc i128 %406 to i64
+  store i64 %407, i64* %x87.addr, align 8
+  %408 = load i64, i64* %x2.addr, align 8
+  %409 = load i64, i64* %arg1Limb1.addr, align 8
+  %410 = mul i64 %408, %409
+  store i64 %410, i64* %x88.addr, align 8
+  %411 = load i64, i64* %x2.addr, align 8
+  %412 = load i64, i64* %arg1Limb1.addr, align 8
+  %413 = zext i64 %411 to i128
+  %414 = zext i64 %412 to i128
+  %415 = mul i128 %413, %414
+  %416 = lshr i128 %415, 64
+  %417 = trunc i128 %416 to i64
+  store i64 %417, i64* %x89.addr, align 8
+  %418 = load i64, i64* %x2.addr, align 8
+  %419 = load i64, i64* %arg1Limb0.addr, align 8
+  %420 = mul i64 %418, %419
+  store i64 %420, i64* %x90.addr, align 8
+  %421 = load i64, i64* %x2.addr, align 8
+  %422 = load i64, i64* %arg1Limb0.addr, align 8
+  %423 = zext i64 %421 to i128
+  %424 = zext i64 %422 to i128
+  %425 = mul i128 %423, %424
+  %426 = lshr i128 %425, 64
+  %427 = trunc i128 %426 to i64
+  store i64 %427, i64* %x91.addr, align 8
+  %428 = load i64, i64* %x91.addr, align 8
+  %429 = load i64, i64* %x88.addr, align 8
+  %430 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %428, i64 %429)
+  store i64 %430, i64* %x92.addr, align 8
+  %431 = load i64, i64* %x91.addr, align 8
+  %432 = load i64, i64* %x88.addr, align 8
+  %433 = load i64, i64* %x92.addr, align 8
+  %434 = call i64 @p256FiatAddcarryxU64Out2(i64 %431, i64 %432, i64 %433)
+  store i64 %434, i64* %x93.addr, align 8
+  %435 = load i64, i64* %x93.addr, align 8
+  %436 = load i64, i64* %x89.addr, align 8
+  %437 = load i64, i64* %x86.addr, align 8
+  %438 = call i64 @p256FiatAddcarryxU64(i64 %435, i64 %436, i64 %437)
+  store i64 %438, i64* %x94.addr, align 8
+  %439 = load i64, i64* %x89.addr, align 8
+  %440 = load i64, i64* %x86.addr, align 8
+  %441 = load i64, i64* %x94.addr, align 8
+  %442 = call i64 @p256FiatAddcarryxU64Out2(i64 %439, i64 %440, i64 %441)
+  store i64 %442, i64* %x95.addr, align 8
+  %443 = load i64, i64* %x95.addr, align 8
+  %444 = load i64, i64* %x87.addr, align 8
+  %445 = load i64, i64* %x84.addr, align 8
+  %446 = call i64 @p256FiatAddcarryxU64(i64 %443, i64 %444, i64 %445)
+  store i64 %446, i64* %x96.addr, align 8
+  %447 = load i64, i64* %x87.addr, align 8
+  %448 = load i64, i64* %x84.addr, align 8
+  %449 = load i64, i64* %x96.addr, align 8
+  %450 = call i64 @p256FiatAddcarryxU64Out2(i64 %447, i64 %448, i64 %449)
+  store i64 %450, i64* %x97.addr, align 8
+  %451 = load i64, i64* %x97.addr, align 8
+  %452 = load i64, i64* %x85.addr, align 8
+  %453 = add i64 %451, %452
+  store i64 %453, i64* %x98.addr, align 8
+  %454 = load i64, i64* %x75.addr, align 8
+  %455 = load i64, i64* %x90.addr, align 8
+  %456 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %454, i64 %455)
+  store i64 %456, i64* %x99.addr, align 8
+  %457 = load i64, i64* %x75.addr, align 8
+  %458 = load i64, i64* %x90.addr, align 8
+  %459 = load i64, i64* %x99.addr, align 8
+  %460 = call i64 @p256FiatAddcarryxU64Out2(i64 %457, i64 %458, i64 %459)
+  store i64 %460, i64* %x100.addr, align 8
+  %461 = load i64, i64* %x100.addr, align 8
+  %462 = load i64, i64* %x77.addr, align 8
+  %463 = load i64, i64* %x92.addr, align 8
+  %464 = call i64 @p256FiatAddcarryxU64(i64 %461, i64 %462, i64 %463)
+  store i64 %464, i64* %x101.addr, align 8
+  %465 = load i64, i64* %x77.addr, align 8
+  %466 = load i64, i64* %x92.addr, align 8
+  %467 = load i64, i64* %x101.addr, align 8
+  %468 = call i64 @p256FiatAddcarryxU64Out2(i64 %465, i64 %466, i64 %467)
+  store i64 %468, i64* %x102.addr, align 8
+  %469 = load i64, i64* %x102.addr, align 8
+  %470 = load i64, i64* %x79.addr, align 8
+  %471 = load i64, i64* %x94.addr, align 8
+  %472 = call i64 @p256FiatAddcarryxU64(i64 %469, i64 %470, i64 %471)
+  store i64 %472, i64* %x103.addr, align 8
+  %473 = load i64, i64* %x79.addr, align 8
+  %474 = load i64, i64* %x94.addr, align 8
+  %475 = load i64, i64* %x103.addr, align 8
+  %476 = call i64 @p256FiatAddcarryxU64Out2(i64 %473, i64 %474, i64 %475)
+  store i64 %476, i64* %x104.addr, align 8
+  %477 = load i64, i64* %x104.addr, align 8
+  %478 = load i64, i64* %x81.addr, align 8
+  %479 = load i64, i64* %x96.addr, align 8
+  %480 = call i64 @p256FiatAddcarryxU64(i64 %477, i64 %478, i64 %479)
+  store i64 %480, i64* %x105.addr, align 8
+  %481 = load i64, i64* %x81.addr, align 8
+  %482 = load i64, i64* %x96.addr, align 8
+  %483 = load i64, i64* %x105.addr, align 8
+  %484 = call i64 @p256FiatAddcarryxU64Out2(i64 %481, i64 %482, i64 %483)
+  store i64 %484, i64* %x106.addr, align 8
+  %485 = load i64, i64* %x106.addr, align 8
+  %486 = load i64, i64* %x83.addr, align 8
+  %487 = load i64, i64* %x98.addr, align 8
+  %488 = call i64 @p256FiatAddcarryxU64(i64 %485, i64 %486, i64 %487)
+  store i64 %488, i64* %x107.addr, align 8
+  %489 = load i64, i64* %x83.addr, align 8
+  %490 = load i64, i64* %x98.addr, align 8
+  %491 = load i64, i64* %x107.addr, align 8
+  %492 = call i64 @p256FiatAddcarryxU64Out2(i64 %489, i64 %490, i64 %491)
+  store i64 %492, i64* %x108.addr, align 8
+  %493 = load i64, i64* %x99.addr, align 8
+  %494 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %495 = mul i64 %493, %494
+  store i64 %495, i64* %x109.addr, align 8
+  %496 = load i64, i64* %x99.addr, align 8
+  %497 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %498 = zext i64 %496 to i128
+  %499 = zext i64 %497 to i128
+  %500 = mul i128 %498, %499
+  %501 = lshr i128 %500, 64
+  %502 = trunc i128 %501 to i64
+  store i64 %502, i64* %x110.addr, align 8
+  %503 = load i64, i64* %x99.addr, align 8
+  %504 = mul i64 %503, 4294967295
+  store i64 %504, i64* %x111.addr, align 8
+  %505 = load i64, i64* %x99.addr, align 8
+  %506 = zext i64 %505 to i128
+  %507 = zext i64 4294967295 to i128
+  %508 = mul i128 %506, %507
+  %509 = lshr i128 %508, 64
+  %510 = trunc i128 %509 to i64
+  store i64 %510, i64* %x112.addr, align 8
+  %511 = load i64, i64* %x99.addr, align 8
+  %512 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %513 = mul i64 %511, %512
+  store i64 %513, i64* %x113.addr, align 8
+  %514 = load i64, i64* %x99.addr, align 8
+  %515 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %516 = zext i64 %514 to i128
+  %517 = zext i64 %515 to i128
+  %518 = mul i128 %516, %517
+  %519 = lshr i128 %518, 64
+  %520 = trunc i128 %519 to i64
+  store i64 %520, i64* %x114.addr, align 8
+  %521 = load i64, i64* %x114.addr, align 8
+  %522 = load i64, i64* %x111.addr, align 8
+  %523 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %521, i64 %522)
+  store i64 %523, i64* %x115.addr, align 8
+  %524 = load i64, i64* %x114.addr, align 8
+  %525 = load i64, i64* %x111.addr, align 8
+  %526 = load i64, i64* %x115.addr, align 8
   %527 = call i64 @p256FiatAddcarryxU64Out2(i64 %524, i64 %525, i64 %526)
-  store i64 %527, i64* %x140.addr, align 8
-  %528 = load i64, i64* %x140.addr, align 8
-  %529 = load i64, i64* %x132.addr, align 8
-  %530 = load i64, i64* %x129.addr, align 8
-  %531 = call i64 @p256FiatAddcarryxU64(i64 %528, i64 %529, i64 %530)
-  store i64 %531, i64* %x141.addr, align 8
-  %532 = load i64, i64* %x132.addr, align 8
-  %533 = load i64, i64* %x129.addr, align 8
-  %534 = load i64, i64* %x141.addr, align 8
-  %535 = call i64 @p256FiatAddcarryxU64Out2(i64 %532, i64 %533, i64 %534)
-  store i64 %535, i64* %x142.addr, align 8
-  %536 = load i64, i64* %x142.addr, align 8
-  %537 = load i64, i64* %x130.addr, align 8
-  %538 = add i64 %536, %537
-  store i64 %538, i64* %x143.addr, align 8
-  %539 = load i64, i64* %x120.addr, align 8
-  %540 = load i64, i64* %x135.addr, align 8
-  %541 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %539, i64 %540)
-  store i64 %541, i64* %x144.addr, align 8
-  %542 = load i64, i64* %x120.addr, align 8
-  %543 = load i64, i64* %x135.addr, align 8
-  %544 = load i64, i64* %x144.addr, align 8
+  store i64 %527, i64* %x116.addr, align 8
+  %528 = load i64, i64* %x116.addr, align 8
+  %529 = load i64, i64* %x112.addr, align 8
+  %530 = add i64 %528, %529
+  store i64 %530, i64* %x117.addr, align 8
+  %531 = load i64, i64* %x99.addr, align 8
+  %532 = load i64, i64* %x113.addr, align 8
+  %533 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %531, i64 %532)
+  store i64 %533, i64* %x118.addr, align 8
+  %534 = load i64, i64* %x99.addr, align 8
+  %535 = load i64, i64* %x113.addr, align 8
+  %536 = load i64, i64* %x118.addr, align 8
+  %537 = call i64 @p256FiatAddcarryxU64Out2(i64 %534, i64 %535, i64 %536)
+  store i64 %537, i64* %x119.addr, align 8
+  %538 = load i64, i64* %x119.addr, align 8
+  %539 = load i64, i64* %x101.addr, align 8
+  %540 = load i64, i64* %x115.addr, align 8
+  %541 = call i64 @p256FiatAddcarryxU64(i64 %538, i64 %539, i64 %540)
+  store i64 %541, i64* %x120.addr, align 8
+  %542 = load i64, i64* %x101.addr, align 8
+  %543 = load i64, i64* %x115.addr, align 8
+  %544 = load i64, i64* %x120.addr, align 8
   %545 = call i64 @p256FiatAddcarryxU64Out2(i64 %542, i64 %543, i64 %544)
-  store i64 %545, i64* %x145.addr, align 8
-  %546 = load i64, i64* %x145.addr, align 8
-  %547 = load i64, i64* %x122.addr, align 8
-  %548 = load i64, i64* %x137.addr, align 8
+  store i64 %545, i64* %x121.addr, align 8
+  %546 = load i64, i64* %x121.addr, align 8
+  %547 = load i64, i64* %x103.addr, align 8
+  %548 = load i64, i64* %x117.addr, align 8
   %549 = call i64 @p256FiatAddcarryxU64(i64 %546, i64 %547, i64 %548)
-  store i64 %549, i64* %x146.addr, align 8
-  %550 = load i64, i64* %x122.addr, align 8
-  %551 = load i64, i64* %x137.addr, align 8
-  %552 = load i64, i64* %x146.addr, align 8
+  store i64 %549, i64* %x122.addr, align 8
+  %550 = load i64, i64* %x103.addr, align 8
+  %551 = load i64, i64* %x117.addr, align 8
+  %552 = load i64, i64* %x122.addr, align 8
   %553 = call i64 @p256FiatAddcarryxU64Out2(i64 %550, i64 %551, i64 %552)
-  store i64 %553, i64* %x147.addr, align 8
-  %554 = load i64, i64* %x147.addr, align 8
-  %555 = load i64, i64* %x124.addr, align 8
-  %556 = load i64, i64* %x139.addr, align 8
+  store i64 %553, i64* %x123.addr, align 8
+  %554 = load i64, i64* %x123.addr, align 8
+  %555 = load i64, i64* %x105.addr, align 8
+  %556 = load i64, i64* %x109.addr, align 8
   %557 = call i64 @p256FiatAddcarryxU64(i64 %554, i64 %555, i64 %556)
-  store i64 %557, i64* %x148.addr, align 8
-  %558 = load i64, i64* %x124.addr, align 8
-  %559 = load i64, i64* %x139.addr, align 8
-  %560 = load i64, i64* %x148.addr, align 8
+  store i64 %557, i64* %x124.addr, align 8
+  %558 = load i64, i64* %x105.addr, align 8
+  %559 = load i64, i64* %x109.addr, align 8
+  %560 = load i64, i64* %x124.addr, align 8
   %561 = call i64 @p256FiatAddcarryxU64Out2(i64 %558, i64 %559, i64 %560)
-  store i64 %561, i64* %x149.addr, align 8
-  %562 = load i64, i64* %x149.addr, align 8
-  %563 = load i64, i64* %x126.addr, align 8
-  %564 = load i64, i64* %x141.addr, align 8
+  store i64 %561, i64* %x125.addr, align 8
+  %562 = load i64, i64* %x125.addr, align 8
+  %563 = load i64, i64* %x107.addr, align 8
+  %564 = load i64, i64* %x110.addr, align 8
   %565 = call i64 @p256FiatAddcarryxU64(i64 %562, i64 %563, i64 %564)
-  store i64 %565, i64* %x150.addr, align 8
-  %566 = load i64, i64* %x126.addr, align 8
-  %567 = load i64, i64* %x141.addr, align 8
-  %568 = load i64, i64* %x150.addr, align 8
+  store i64 %565, i64* %x126.addr, align 8
+  %566 = load i64, i64* %x107.addr, align 8
+  %567 = load i64, i64* %x110.addr, align 8
+  %568 = load i64, i64* %x126.addr, align 8
   %569 = call i64 @p256FiatAddcarryxU64Out2(i64 %566, i64 %567, i64 %568)
-  store i64 %569, i64* %x151.addr, align 8
-  %570 = load i64, i64* %x151.addr, align 8
-  %571 = load i64, i64* %x128.addr, align 8
-  %572 = load i64, i64* %x143.addr, align 8
-  %573 = call i64 @p256FiatAddcarryxU64(i64 %570, i64 %571, i64 %572)
-  store i64 %573, i64* %x152.addr, align 8
-  %574 = load i64, i64* %x128.addr, align 8
-  %575 = load i64, i64* %x143.addr, align 8
-  %576 = load i64, i64* %x152.addr, align 8
-  %577 = call i64 @p256FiatAddcarryxU64Out2(i64 %574, i64 %575, i64 %576)
-  store i64 %577, i64* %x153.addr, align 8
-  %578 = load i64, i64* %x144.addr, align 8
-  %579 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %580 = mul i64 %578, %579
-  store i64 %580, i64* %x154.addr, align 8
-  %581 = load i64, i64* %x144.addr, align 8
-  %582 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %583 = call i64 @p256FiatMulxU64Hi(i64 %581, i64 %582)
-  store i64 %583, i64* %x155.addr, align 8
-  %584 = load i64, i64* %x144.addr, align 8
-  %585 = mul i64 %584, 4294967295
-  store i64 %585, i64* %x156.addr, align 8
-  %586 = load i64, i64* %x144.addr, align 8
-  %587 = call i64 @p256FiatMulxU64Hi(i64 %586, i64 4294967295)
-  store i64 %587, i64* %x157.addr, align 8
-  %588 = load i64, i64* %x144.addr, align 8
-  %589 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %590 = mul i64 %588, %589
-  store i64 %590, i64* %x158.addr, align 8
-  %591 = load i64, i64* %x144.addr, align 8
-  %592 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %593 = call i64 @p256FiatMulxU64Hi(i64 %591, i64 %592)
-  store i64 %593, i64* %x159.addr, align 8
-  %594 = load i64, i64* %x159.addr, align 8
-  %595 = load i64, i64* %x156.addr, align 8
-  %596 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %594, i64 %595)
-  store i64 %596, i64* %x160.addr, align 8
-  %597 = load i64, i64* %x159.addr, align 8
-  %598 = load i64, i64* %x156.addr, align 8
-  %599 = load i64, i64* %x160.addr, align 8
-  %600 = call i64 @p256FiatAddcarryxU64Out2(i64 %597, i64 %598, i64 %599)
-  store i64 %600, i64* %x161.addr, align 8
-  %601 = load i64, i64* %x161.addr, align 8
-  %602 = load i64, i64* %x157.addr, align 8
-  %603 = add i64 %601, %602
-  store i64 %603, i64* %x162.addr, align 8
-  %604 = load i64, i64* %x144.addr, align 8
-  %605 = load i64, i64* %x158.addr, align 8
-  %606 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %604, i64 %605)
-  store i64 %606, i64* %x163.addr, align 8
-  %607 = load i64, i64* %x144.addr, align 8
-  %608 = load i64, i64* %x158.addr, align 8
-  %609 = load i64, i64* %x163.addr, align 8
-  %610 = call i64 @p256FiatAddcarryxU64Out2(i64 %607, i64 %608, i64 %609)
-  store i64 %610, i64* %x164.addr, align 8
-  %611 = load i64, i64* %x164.addr, align 8
-  %612 = load i64, i64* %x146.addr, align 8
-  %613 = load i64, i64* %x160.addr, align 8
-  %614 = call i64 @p256FiatAddcarryxU64(i64 %611, i64 %612, i64 %613)
-  store i64 %614, i64* %x165.addr, align 8
-  %615 = load i64, i64* %x146.addr, align 8
-  %616 = load i64, i64* %x160.addr, align 8
-  %617 = load i64, i64* %x165.addr, align 8
-  %618 = call i64 @p256FiatAddcarryxU64Out2(i64 %615, i64 %616, i64 %617)
-  store i64 %618, i64* %x166.addr, align 8
-  %619 = load i64, i64* %x166.addr, align 8
-  %620 = load i64, i64* %x148.addr, align 8
-  %621 = load i64, i64* %x162.addr, align 8
-  %622 = call i64 @p256FiatAddcarryxU64(i64 %619, i64 %620, i64 %621)
-  store i64 %622, i64* %x167.addr, align 8
-  %623 = load i64, i64* %x148.addr, align 8
-  %624 = load i64, i64* %x162.addr, align 8
-  %625 = load i64, i64* %x167.addr, align 8
-  %626 = call i64 @p256FiatAddcarryxU64Out2(i64 %623, i64 %624, i64 %625)
-  store i64 %626, i64* %x168.addr, align 8
-  %627 = load i64, i64* %x168.addr, align 8
-  %628 = load i64, i64* %x150.addr, align 8
-  %629 = load i64, i64* %x154.addr, align 8
-  %630 = call i64 @p256FiatAddcarryxU64(i64 %627, i64 %628, i64 %629)
-  store i64 %630, i64* %x169.addr, align 8
-  %631 = load i64, i64* %x150.addr, align 8
-  %632 = load i64, i64* %x154.addr, align 8
-  %633 = load i64, i64* %x169.addr, align 8
-  %634 = call i64 @p256FiatAddcarryxU64Out2(i64 %631, i64 %632, i64 %633)
-  store i64 %634, i64* %x170.addr, align 8
-  %635 = load i64, i64* %x170.addr, align 8
-  %636 = load i64, i64* %x152.addr, align 8
-  %637 = load i64, i64* %x155.addr, align 8
-  %638 = call i64 @p256FiatAddcarryxU64(i64 %635, i64 %636, i64 %637)
-  store i64 %638, i64* %x171.addr, align 8
-  %639 = load i64, i64* %x152.addr, align 8
-  %640 = load i64, i64* %x155.addr, align 8
-  %641 = load i64, i64* %x171.addr, align 8
-  %642 = call i64 @p256FiatAddcarryxU64Out2(i64 %639, i64 %640, i64 %641)
-  store i64 %642, i64* %x172.addr, align 8
-  %643 = load i64, i64* %x172.addr, align 8
-  %644 = load i64, i64* %x153.addr, align 8
-  %645 = add i64 %643, %644
-  store i64 %645, i64* %x173.addr, align 8
-  %646 = load i64, i64* %x165.addr, align 8
-  %647 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %648 = call i64 @p256FiatSubborrowxU64(i64 0, i64 %646, i64 %647)
-  store i64 %648, i64* %x174.addr, align 8
-  %649 = load i64, i64* %x165.addr, align 8
-  %650 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
-  %651 = load i64, i64* %x174.addr, align 8
-  %652 = call i64 @p256FiatSubborrowxU64Out2(i64 %649, i64 %650, i64 %651)
-  store i64 %652, i64* %x175.addr, align 8
-  %653 = load i64, i64* %x175.addr, align 8
-  %654 = load i64, i64* %x167.addr, align 8
-  %655 = call i64 @p256FiatSubborrowxU64(i64 %653, i64 %654, i64 4294967295)
-  store i64 %655, i64* %x176.addr, align 8
-  %656 = load i64, i64* %x167.addr, align 8
-  %657 = load i64, i64* %x176.addr, align 8
-  %658 = call i64 @p256FiatSubborrowxU64Out2(i64 %656, i64 4294967295, i64 %657)
-  store i64 %658, i64* %x177.addr, align 8
-  %659 = load i64, i64* %x177.addr, align 8
-  %660 = load i64, i64* %x169.addr, align 8
-  %661 = call i64 @p256FiatSubborrowxU64(i64 %659, i64 %660, i64 0)
-  store i64 %661, i64* %x178.addr, align 8
-  %662 = load i64, i64* %x169.addr, align 8
-  %663 = load i64, i64* %x178.addr, align 8
-  %664 = call i64 @p256FiatSubborrowxU64Out2(i64 %662, i64 0, i64 %663)
-  store i64 %664, i64* %x179.addr, align 8
-  %665 = load i64, i64* %x179.addr, align 8
-  %666 = load i64, i64* %x171.addr, align 8
-  %667 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %668 = call i64 @p256FiatSubborrowxU64(i64 %665, i64 %666, i64 %667)
-  store i64 %668, i64* %x180.addr, align 8
-  %669 = load i64, i64* %x171.addr, align 8
-  %670 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
-  %671 = load i64, i64* %x180.addr, align 8
-  %672 = call i64 @p256FiatSubborrowxU64Out2(i64 %669, i64 %670, i64 %671)
-  store i64 %672, i64* %x181.addr, align 8
-  %673 = load i64, i64* %x181.addr, align 8
-  %674 = load i64, i64* %x173.addr, align 8
-  %675 = call i64 @p256FiatSubborrowxU64(i64 %673, i64 %674, i64 0)
-  store i64 %675, i64* %x182.addr, align 8
-  %676 = load i64, i64* %x173.addr, align 8
-  %677 = load i64, i64* %x182.addr, align 8
-  %678 = call i64 @p256FiatSubborrowxU64Out2(i64 %676, i64 0, i64 %677)
-  store i64 %678, i64* %x183.addr, align 8
-  %679 = load i64, i64* %x183.addr, align 8
-  %680 = load i64, i64* %x174.addr, align 8
-  %681 = load i64, i64* %x165.addr, align 8
-  %682 = call i64 @p256FiatCmovznzU64(i64 %679, i64 %680, i64 %681)
-  store i64 %682, i64* %x184.addr, align 8
-  %683 = load i64, i64* %x183.addr, align 8
-  %684 = load i64, i64* %x176.addr, align 8
-  %685 = load i64, i64* %x167.addr, align 8
-  %686 = call i64 @p256FiatCmovznzU64(i64 %683, i64 %684, i64 %685)
-  store i64 %686, i64* %x185.addr, align 8
-  %687 = load i64, i64* %x183.addr, align 8
-  %688 = load i64, i64* %x178.addr, align 8
-  %689 = load i64, i64* %x169.addr, align 8
-  %690 = call i64 @p256FiatCmovznzU64(i64 %687, i64 %688, i64 %689)
-  store i64 %690, i64* %x186.addr, align 8
-  %691 = load i64, i64* %x183.addr, align 8
-  %692 = load i64, i64* %x180.addr, align 8
-  %693 = load i64, i64* %x171.addr, align 8
-  %694 = call i64 @p256FiatCmovznzU64(i64 %691, i64 %692, i64 %693)
-  store i64 %694, i64* %x187.addr, align 8
-  %695 = load i64, i64* %x184.addr, align 8
-  %696 = trunc i64 %695 to i32
-  %697 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %698 = load i8*, i8** %697, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %699 = bitcast i8* %698 to i32*
-  %700 = getelementptr inbounds i32, i32* %699, i64 0
-  store i32 %696, i32* %700, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %701 = load i64, i64* %x184.addr, align 8
-  %702 = lshr i64 %701, 32
-  %703 = trunc i64 %702 to i32
-  %704 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %705 = load i8*, i8** %704, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %706 = bitcast i8* %705 to i32*
-  %707 = getelementptr inbounds i32, i32* %706, i64 1
-  store i32 %703, i32* %707, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %708 = load i64, i64* %x185.addr, align 8
-  %709 = trunc i64 %708 to i32
-  %710 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %711 = load i8*, i8** %710, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %712 = bitcast i8* %711 to i32*
-  %713 = getelementptr inbounds i32, i32* %712, i64 2
-  store i32 %709, i32* %713, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %714 = load i64, i64* %x185.addr, align 8
-  %715 = lshr i64 %714, 32
-  %716 = trunc i64 %715 to i32
-  %717 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %718 = load i8*, i8** %717, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %719 = bitcast i8* %718 to i32*
-  %720 = getelementptr inbounds i32, i32* %719, i64 3
-  store i32 %716, i32* %720, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %721 = load i64, i64* %x186.addr, align 8
-  %722 = trunc i64 %721 to i32
-  %723 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %724 = load i8*, i8** %723, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %725 = bitcast i8* %724 to i32*
-  %726 = getelementptr inbounds i32, i32* %725, i64 4
-  store i32 %722, i32* %726, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %727 = load i64, i64* %x186.addr, align 8
-  %728 = lshr i64 %727, 32
-  %729 = trunc i64 %728 to i32
-  %730 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %731 = load i8*, i8** %730, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %732 = bitcast i8* %731 to i32*
-  %733 = getelementptr inbounds i32, i32* %732, i64 5
-  store i32 %729, i32* %733, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %734 = load i64, i64* %x187.addr, align 8
-  %735 = trunc i64 %734 to i32
-  %736 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %737 = load i8*, i8** %736, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %738 = bitcast i8* %737 to i32*
-  %739 = getelementptr inbounds i32, i32* %738, i64 6
-  store i32 %735, i32* %739, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %740 = load i64, i64* %x187.addr, align 8
-  %741 = lshr i64 %740, 32
-  %742 = trunc i64 %741 to i32
-  %743 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
-  %744 = load i8*, i8** %743, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %745 = bitcast i8* %744 to i32*
-  %746 = getelementptr inbounds i32, i32* %745, i64 7
-  store i32 %742, i32* %746, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  store i64 %569, i64* %x127.addr, align 8
+  %570 = load i64, i64* %x127.addr, align 8
+  %571 = load i64, i64* %x108.addr, align 8
+  %572 = add i64 %570, %571
+  store i64 %572, i64* %x128.addr, align 8
+  %573 = load i64, i64* %x3.addr, align 8
+  %574 = load i64, i64* %arg1Limb3.addr, align 8
+  %575 = mul i64 %573, %574
+  store i64 %575, i64* %x129.addr, align 8
+  %576 = load i64, i64* %x3.addr, align 8
+  %577 = load i64, i64* %arg1Limb3.addr, align 8
+  %578 = zext i64 %576 to i128
+  %579 = zext i64 %577 to i128
+  %580 = mul i128 %578, %579
+  %581 = lshr i128 %580, 64
+  %582 = trunc i128 %581 to i64
+  store i64 %582, i64* %x130.addr, align 8
+  %583 = load i64, i64* %x3.addr, align 8
+  %584 = load i64, i64* %arg1Limb2.addr, align 8
+  %585 = mul i64 %583, %584
+  store i64 %585, i64* %x131.addr, align 8
+  %586 = load i64, i64* %x3.addr, align 8
+  %587 = load i64, i64* %arg1Limb2.addr, align 8
+  %588 = zext i64 %586 to i128
+  %589 = zext i64 %587 to i128
+  %590 = mul i128 %588, %589
+  %591 = lshr i128 %590, 64
+  %592 = trunc i128 %591 to i64
+  store i64 %592, i64* %x132.addr, align 8
+  %593 = load i64, i64* %x3.addr, align 8
+  %594 = load i64, i64* %arg1Limb1.addr, align 8
+  %595 = mul i64 %593, %594
+  store i64 %595, i64* %x133.addr, align 8
+  %596 = load i64, i64* %x3.addr, align 8
+  %597 = load i64, i64* %arg1Limb1.addr, align 8
+  %598 = zext i64 %596 to i128
+  %599 = zext i64 %597 to i128
+  %600 = mul i128 %598, %599
+  %601 = lshr i128 %600, 64
+  %602 = trunc i128 %601 to i64
+  store i64 %602, i64* %x134.addr, align 8
+  %603 = load i64, i64* %x3.addr, align 8
+  %604 = load i64, i64* %arg1Limb0.addr, align 8
+  %605 = mul i64 %603, %604
+  store i64 %605, i64* %x135.addr, align 8
+  %606 = load i64, i64* %x3.addr, align 8
+  %607 = load i64, i64* %arg1Limb0.addr, align 8
+  %608 = zext i64 %606 to i128
+  %609 = zext i64 %607 to i128
+  %610 = mul i128 %608, %609
+  %611 = lshr i128 %610, 64
+  %612 = trunc i128 %611 to i64
+  store i64 %612, i64* %x136.addr, align 8
+  %613 = load i64, i64* %x136.addr, align 8
+  %614 = load i64, i64* %x133.addr, align 8
+  %615 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %613, i64 %614)
+  store i64 %615, i64* %x137.addr, align 8
+  %616 = load i64, i64* %x136.addr, align 8
+  %617 = load i64, i64* %x133.addr, align 8
+  %618 = load i64, i64* %x137.addr, align 8
+  %619 = call i64 @p256FiatAddcarryxU64Out2(i64 %616, i64 %617, i64 %618)
+  store i64 %619, i64* %x138.addr, align 8
+  %620 = load i64, i64* %x138.addr, align 8
+  %621 = load i64, i64* %x134.addr, align 8
+  %622 = load i64, i64* %x131.addr, align 8
+  %623 = call i64 @p256FiatAddcarryxU64(i64 %620, i64 %621, i64 %622)
+  store i64 %623, i64* %x139.addr, align 8
+  %624 = load i64, i64* %x134.addr, align 8
+  %625 = load i64, i64* %x131.addr, align 8
+  %626 = load i64, i64* %x139.addr, align 8
+  %627 = call i64 @p256FiatAddcarryxU64Out2(i64 %624, i64 %625, i64 %626)
+  store i64 %627, i64* %x140.addr, align 8
+  %628 = load i64, i64* %x140.addr, align 8
+  %629 = load i64, i64* %x132.addr, align 8
+  %630 = load i64, i64* %x129.addr, align 8
+  %631 = call i64 @p256FiatAddcarryxU64(i64 %628, i64 %629, i64 %630)
+  store i64 %631, i64* %x141.addr, align 8
+  %632 = load i64, i64* %x132.addr, align 8
+  %633 = load i64, i64* %x129.addr, align 8
+  %634 = load i64, i64* %x141.addr, align 8
+  %635 = call i64 @p256FiatAddcarryxU64Out2(i64 %632, i64 %633, i64 %634)
+  store i64 %635, i64* %x142.addr, align 8
+  %636 = load i64, i64* %x142.addr, align 8
+  %637 = load i64, i64* %x130.addr, align 8
+  %638 = add i64 %636, %637
+  store i64 %638, i64* %x143.addr, align 8
+  %639 = load i64, i64* %x120.addr, align 8
+  %640 = load i64, i64* %x135.addr, align 8
+  %641 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %639, i64 %640)
+  store i64 %641, i64* %x144.addr, align 8
+  %642 = load i64, i64* %x120.addr, align 8
+  %643 = load i64, i64* %x135.addr, align 8
+  %644 = load i64, i64* %x144.addr, align 8
+  %645 = call i64 @p256FiatAddcarryxU64Out2(i64 %642, i64 %643, i64 %644)
+  store i64 %645, i64* %x145.addr, align 8
+  %646 = load i64, i64* %x145.addr, align 8
+  %647 = load i64, i64* %x122.addr, align 8
+  %648 = load i64, i64* %x137.addr, align 8
+  %649 = call i64 @p256FiatAddcarryxU64(i64 %646, i64 %647, i64 %648)
+  store i64 %649, i64* %x146.addr, align 8
+  %650 = load i64, i64* %x122.addr, align 8
+  %651 = load i64, i64* %x137.addr, align 8
+  %652 = load i64, i64* %x146.addr, align 8
+  %653 = call i64 @p256FiatAddcarryxU64Out2(i64 %650, i64 %651, i64 %652)
+  store i64 %653, i64* %x147.addr, align 8
+  %654 = load i64, i64* %x147.addr, align 8
+  %655 = load i64, i64* %x124.addr, align 8
+  %656 = load i64, i64* %x139.addr, align 8
+  %657 = call i64 @p256FiatAddcarryxU64(i64 %654, i64 %655, i64 %656)
+  store i64 %657, i64* %x148.addr, align 8
+  %658 = load i64, i64* %x124.addr, align 8
+  %659 = load i64, i64* %x139.addr, align 8
+  %660 = load i64, i64* %x148.addr, align 8
+  %661 = call i64 @p256FiatAddcarryxU64Out2(i64 %658, i64 %659, i64 %660)
+  store i64 %661, i64* %x149.addr, align 8
+  %662 = load i64, i64* %x149.addr, align 8
+  %663 = load i64, i64* %x126.addr, align 8
+  %664 = load i64, i64* %x141.addr, align 8
+  %665 = call i64 @p256FiatAddcarryxU64(i64 %662, i64 %663, i64 %664)
+  store i64 %665, i64* %x150.addr, align 8
+  %666 = load i64, i64* %x126.addr, align 8
+  %667 = load i64, i64* %x141.addr, align 8
+  %668 = load i64, i64* %x150.addr, align 8
+  %669 = call i64 @p256FiatAddcarryxU64Out2(i64 %666, i64 %667, i64 %668)
+  store i64 %669, i64* %x151.addr, align 8
+  %670 = load i64, i64* %x151.addr, align 8
+  %671 = load i64, i64* %x128.addr, align 8
+  %672 = load i64, i64* %x143.addr, align 8
+  %673 = call i64 @p256FiatAddcarryxU64(i64 %670, i64 %671, i64 %672)
+  store i64 %673, i64* %x152.addr, align 8
+  %674 = load i64, i64* %x128.addr, align 8
+  %675 = load i64, i64* %x143.addr, align 8
+  %676 = load i64, i64* %x152.addr, align 8
+  %677 = call i64 @p256FiatAddcarryxU64Out2(i64 %674, i64 %675, i64 %676)
+  store i64 %677, i64* %x153.addr, align 8
+  %678 = load i64, i64* %x144.addr, align 8
+  %679 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %680 = mul i64 %678, %679
+  store i64 %680, i64* %x154.addr, align 8
+  %681 = load i64, i64* %x144.addr, align 8
+  %682 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %683 = zext i64 %681 to i128
+  %684 = zext i64 %682 to i128
+  %685 = mul i128 %683, %684
+  %686 = lshr i128 %685, 64
+  %687 = trunc i128 %686 to i64
+  store i64 %687, i64* %x155.addr, align 8
+  %688 = load i64, i64* %x144.addr, align 8
+  %689 = mul i64 %688, 4294967295
+  store i64 %689, i64* %x156.addr, align 8
+  %690 = load i64, i64* %x144.addr, align 8
+  %691 = zext i64 %690 to i128
+  %692 = zext i64 4294967295 to i128
+  %693 = mul i128 %691, %692
+  %694 = lshr i128 %693, 64
+  %695 = trunc i128 %694 to i64
+  store i64 %695, i64* %x157.addr, align 8
+  %696 = load i64, i64* %x144.addr, align 8
+  %697 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %698 = mul i64 %696, %697
+  store i64 %698, i64* %x158.addr, align 8
+  %699 = load i64, i64* %x144.addr, align 8
+  %700 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %701 = zext i64 %699 to i128
+  %702 = zext i64 %700 to i128
+  %703 = mul i128 %701, %702
+  %704 = lshr i128 %703, 64
+  %705 = trunc i128 %704 to i64
+  store i64 %705, i64* %x159.addr, align 8
+  %706 = load i64, i64* %x159.addr, align 8
+  %707 = load i64, i64* %x156.addr, align 8
+  %708 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %706, i64 %707)
+  store i64 %708, i64* %x160.addr, align 8
+  %709 = load i64, i64* %x159.addr, align 8
+  %710 = load i64, i64* %x156.addr, align 8
+  %711 = load i64, i64* %x160.addr, align 8
+  %712 = call i64 @p256FiatAddcarryxU64Out2(i64 %709, i64 %710, i64 %711)
+  store i64 %712, i64* %x161.addr, align 8
+  %713 = load i64, i64* %x161.addr, align 8
+  %714 = load i64, i64* %x157.addr, align 8
+  %715 = add i64 %713, %714
+  store i64 %715, i64* %x162.addr, align 8
+  %716 = load i64, i64* %x144.addr, align 8
+  %717 = load i64, i64* %x158.addr, align 8
+  %718 = call i64 @p256FiatAddcarryxU64(i64 0, i64 %716, i64 %717)
+  store i64 %718, i64* %x163.addr, align 8
+  %719 = load i64, i64* %x144.addr, align 8
+  %720 = load i64, i64* %x158.addr, align 8
+  %721 = load i64, i64* %x163.addr, align 8
+  %722 = call i64 @p256FiatAddcarryxU64Out2(i64 %719, i64 %720, i64 %721)
+  store i64 %722, i64* %x164.addr, align 8
+  %723 = load i64, i64* %x164.addr, align 8
+  %724 = load i64, i64* %x146.addr, align 8
+  %725 = load i64, i64* %x160.addr, align 8
+  %726 = call i64 @p256FiatAddcarryxU64(i64 %723, i64 %724, i64 %725)
+  store i64 %726, i64* %x165.addr, align 8
+  %727 = load i64, i64* %x146.addr, align 8
+  %728 = load i64, i64* %x160.addr, align 8
+  %729 = load i64, i64* %x165.addr, align 8
+  %730 = call i64 @p256FiatAddcarryxU64Out2(i64 %727, i64 %728, i64 %729)
+  store i64 %730, i64* %x166.addr, align 8
+  %731 = load i64, i64* %x166.addr, align 8
+  %732 = load i64, i64* %x148.addr, align 8
+  %733 = load i64, i64* %x162.addr, align 8
+  %734 = call i64 @p256FiatAddcarryxU64(i64 %731, i64 %732, i64 %733)
+  store i64 %734, i64* %x167.addr, align 8
+  %735 = load i64, i64* %x148.addr, align 8
+  %736 = load i64, i64* %x162.addr, align 8
+  %737 = load i64, i64* %x167.addr, align 8
+  %738 = call i64 @p256FiatAddcarryxU64Out2(i64 %735, i64 %736, i64 %737)
+  store i64 %738, i64* %x168.addr, align 8
+  %739 = load i64, i64* %x168.addr, align 8
+  %740 = load i64, i64* %x150.addr, align 8
+  %741 = load i64, i64* %x154.addr, align 8
+  %742 = call i64 @p256FiatAddcarryxU64(i64 %739, i64 %740, i64 %741)
+  store i64 %742, i64* %x169.addr, align 8
+  %743 = load i64, i64* %x150.addr, align 8
+  %744 = load i64, i64* %x154.addr, align 8
+  %745 = load i64, i64* %x169.addr, align 8
+  %746 = call i64 @p256FiatAddcarryxU64Out2(i64 %743, i64 %744, i64 %745)
+  store i64 %746, i64* %x170.addr, align 8
+  %747 = load i64, i64* %x170.addr, align 8
+  %748 = load i64, i64* %x152.addr, align 8
+  %749 = load i64, i64* %x155.addr, align 8
+  %750 = call i64 @p256FiatAddcarryxU64(i64 %747, i64 %748, i64 %749)
+  store i64 %750, i64* %x171.addr, align 8
+  %751 = load i64, i64* %x152.addr, align 8
+  %752 = load i64, i64* %x155.addr, align 8
+  %753 = load i64, i64* %x171.addr, align 8
+  %754 = call i64 @p256FiatAddcarryxU64Out2(i64 %751, i64 %752, i64 %753)
+  store i64 %754, i64* %x172.addr, align 8
+  %755 = load i64, i64* %x172.addr, align 8
+  %756 = load i64, i64* %x153.addr, align 8
+  %757 = add i64 %755, %756
+  store i64 %757, i64* %x173.addr, align 8
+  %758 = load i64, i64* %x165.addr, align 8
+  %759 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %760 = call i64 @p256FiatSubborrowxU64(i64 0, i64 %758, i64 %759)
+  store i64 %760, i64* %x174.addr, align 8
+  %761 = load i64, i64* %x165.addr, align 8
+  %762 = call i64 @p256FiatWord64(i32 4294967295, i32 4294967295)
+  %763 = load i64, i64* %x174.addr, align 8
+  %764 = call i64 @p256FiatSubborrowxU64Out2(i64 %761, i64 %762, i64 %763)
+  store i64 %764, i64* %x175.addr, align 8
+  %765 = load i64, i64* %x175.addr, align 8
+  %766 = load i64, i64* %x167.addr, align 8
+  %767 = call i64 @p256FiatSubborrowxU64(i64 %765, i64 %766, i64 4294967295)
+  store i64 %767, i64* %x176.addr, align 8
+  %768 = load i64, i64* %x167.addr, align 8
+  %769 = load i64, i64* %x176.addr, align 8
+  %770 = call i64 @p256FiatSubborrowxU64Out2(i64 %768, i64 4294967295, i64 %769)
+  store i64 %770, i64* %x177.addr, align 8
+  %771 = load i64, i64* %x177.addr, align 8
+  %772 = load i64, i64* %x169.addr, align 8
+  %773 = call i64 @p256FiatSubborrowxU64(i64 %771, i64 %772, i64 0)
+  store i64 %773, i64* %x178.addr, align 8
+  %774 = load i64, i64* %x169.addr, align 8
+  %775 = load i64, i64* %x178.addr, align 8
+  %776 = call i64 @p256FiatSubborrowxU64Out2(i64 %774, i64 0, i64 %775)
+  store i64 %776, i64* %x179.addr, align 8
+  %777 = load i64, i64* %x179.addr, align 8
+  %778 = load i64, i64* %x171.addr, align 8
+  %779 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %780 = call i64 @p256FiatSubborrowxU64(i64 %777, i64 %778, i64 %779)
+  store i64 %780, i64* %x180.addr, align 8
+  %781 = load i64, i64* %x171.addr, align 8
+  %782 = call i64 @p256FiatWord64(i32 4294967295, i32 1)
+  %783 = load i64, i64* %x180.addr, align 8
+  %784 = call i64 @p256FiatSubborrowxU64Out2(i64 %781, i64 %782, i64 %783)
+  store i64 %784, i64* %x181.addr, align 8
+  %785 = load i64, i64* %x181.addr, align 8
+  %786 = load i64, i64* %x173.addr, align 8
+  %787 = call i64 @p256FiatSubborrowxU64(i64 %785, i64 %786, i64 0)
+  store i64 %787, i64* %x182.addr, align 8
+  %788 = load i64, i64* %x173.addr, align 8
+  %789 = load i64, i64* %x182.addr, align 8
+  %790 = call i64 @p256FiatSubborrowxU64Out2(i64 %788, i64 0, i64 %789)
+  store i64 %790, i64* %x183.addr, align 8
+  %791 = load i64, i64* %x183.addr, align 8
+  %792 = load i64, i64* %x174.addr, align 8
+  %793 = load i64, i64* %x165.addr, align 8
+  %794 = call i64 @p256FiatCmovznzU64(i64 %791, i64 %792, i64 %793)
+  store i64 %794, i64* %x184.addr, align 8
+  %795 = load i64, i64* %x183.addr, align 8
+  %796 = load i64, i64* %x176.addr, align 8
+  %797 = load i64, i64* %x167.addr, align 8
+  %798 = call i64 @p256FiatCmovznzU64(i64 %795, i64 %796, i64 %797)
+  store i64 %798, i64* %x185.addr, align 8
+  %799 = load i64, i64* %x183.addr, align 8
+  %800 = load i64, i64* %x178.addr, align 8
+  %801 = load i64, i64* %x169.addr, align 8
+  %802 = call i64 @p256FiatCmovznzU64(i64 %799, i64 %800, i64 %801)
+  store i64 %802, i64* %x186.addr, align 8
+  %803 = load i64, i64* %x183.addr, align 8
+  %804 = load i64, i64* %x180.addr, align 8
+  %805 = load i64, i64* %x171.addr, align 8
+  %806 = call i64 @p256FiatCmovznzU64(i64 %803, i64 %804, i64 %805)
+  store i64 %806, i64* %x187.addr, align 8
+  %807 = load i64, i64* %x184.addr, align 8
+  %808 = trunc i64 %807 to i32
+  %809 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %810 = load i8*, i8** %809, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %811 = bitcast i8* %810 to i32*
+  %812 = getelementptr inbounds i32, i32* %811, i64 0
+  store i32 %808, i32* %812, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %813 = load i64, i64* %x184.addr, align 8
+  %814 = lshr i64 %813, 32
+  %815 = trunc i64 %814 to i32
+  %816 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %817 = load i8*, i8** %816, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %818 = bitcast i8* %817 to i32*
+  %819 = getelementptr inbounds i32, i32* %818, i64 1
+  store i32 %815, i32* %819, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %820 = load i64, i64* %x185.addr, align 8
+  %821 = trunc i64 %820 to i32
+  %822 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %823 = load i8*, i8** %822, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %824 = bitcast i8* %823 to i32*
+  %825 = getelementptr inbounds i32, i32* %824, i64 2
+  store i32 %821, i32* %825, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %826 = load i64, i64* %x185.addr, align 8
+  %827 = lshr i64 %826, 32
+  %828 = trunc i64 %827 to i32
+  %829 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %830 = load i8*, i8** %829, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %831 = bitcast i8* %830 to i32*
+  %832 = getelementptr inbounds i32, i32* %831, i64 3
+  store i32 %828, i32* %832, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %833 = load i64, i64* %x186.addr, align 8
+  %834 = trunc i64 %833 to i32
+  %835 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %836 = load i8*, i8** %835, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %837 = bitcast i8* %836 to i32*
+  %838 = getelementptr inbounds i32, i32* %837, i64 4
+  store i32 %834, i32* %838, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %839 = load i64, i64* %x186.addr, align 8
+  %840 = lshr i64 %839, 32
+  %841 = trunc i64 %840 to i32
+  %842 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %843 = load i8*, i8** %842, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %844 = bitcast i8* %843 to i32*
+  %845 = getelementptr inbounds i32, i32* %844, i64 5
+  store i32 %841, i32* %845, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %846 = load i64, i64* %x187.addr, align 8
+  %847 = trunc i64 %846 to i32
+  %848 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %849 = load i8*, i8** %848, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %850 = bitcast i8* %849 to i32*
+  %851 = getelementptr inbounds i32, i32* %850, i64 6
+  store i32 %847, i32* %851, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %852 = load i64, i64* %x187.addr, align 8
+  %853 = lshr i64 %852, 32
+  %854 = trunc i64 %853 to i32
+  %855 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out1, i64 0, i32 2
+  %856 = load i8*, i8** %855, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %857 = bitcast i8* %856 to i32*
+  %858 = getelementptr inbounds i32, i32* %857, i64 7
+  store i32 %854, i32* %858, align 4, !alias.scope !4, !noalias !3, !tbaa !12
   ret void
 }
 

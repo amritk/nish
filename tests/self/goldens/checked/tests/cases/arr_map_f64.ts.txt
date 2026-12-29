@@ -74,7 +74,7 @@ import Array.prototype.slice from "nish/array" -> generic function slice
 function show(xs: readonly f64[]): string -> @show
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$f64$str$fn.11.show$arrow0 nish_alloc_struct
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$f64$str$fn.11.show$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:49 map<f64, string, (x) => ...> -> @nish.map$f64$str$fn.11.show$arrow0
 function main(): i32 -> @nish_main [exported entry]

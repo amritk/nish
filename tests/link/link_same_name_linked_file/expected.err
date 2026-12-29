@@ -1,0 +1,1 @@
+the dependency `pkg_a` links the C library `a`, which the root package does not grant it

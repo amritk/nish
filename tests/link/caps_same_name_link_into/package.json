@@ -1,0 +1,13 @@
+{
+  "name": "caps-same-name-link-into",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_app": [
+          "net"
+        ]
+      }
+    }
+  }
+}

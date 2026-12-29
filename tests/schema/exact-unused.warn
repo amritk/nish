@@ -1,0 +1,1 @@
+schema: exact-unused.json: warning: #/$defs/Amount/description: it annotates no class or field, so no comment carries it

@@ -24,7 +24,7 @@ function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print
   calls: Bag.constructor Bag.size keep nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_from_i32
-  stackSites=3 stackLocals=3
+  stackSites=5 stackLocals=3
   local +0:9 a: i32[] (const)
   callee +0:13 keep -> @keep
   local +1:9 b: i32[] (const)

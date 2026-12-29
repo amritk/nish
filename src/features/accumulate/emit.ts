@@ -755,7 +755,7 @@ const blockNamed = (fn: IRFunction, label: string): IRBlock | null => {
 const LABEL_MARK: string = "label %"
 
 /** Where the value name starting at `from` in `line` ends. */
-const nameEnd = (line: string, from: number): number => {
+const nameEnd = (line: string, from: i32): i32 => {
   let end = from
   while (end >= 0 && end < line.length && continuesName(line.charCodeAt(end))) {
     end = end + 1
@@ -764,7 +764,7 @@ const nameEnd = (line: string, from: number): number => {
 }
 
 /** The placed block whose label `line` holds from `from` to `end`, or null. */
-const blockAt = (fn: IRFunction, line: string, from: number, end: number): IRBlock | null => {
+const blockAt = (fn: IRFunction, line: string, from: i32, end: i32): IRBlock | null => {
   for (const block of fn.blocks) {
     if (block.label.length === end - from && line.indexOf(block.label, from) === from) {
       return block
@@ -798,7 +798,7 @@ const definedBy = (line: string): string => {
 }
 
 /** Whether `code` continues an LLVM value name: a letter, a digit, `_` or `.`. */
-const continuesName = (code: number): boolean =>
+const continuesName = (code: i32): boolean =>
   (code >= 48 && code <= 57) ||
   (code >= 65 && code <= 90) ||
   (code >= 97 && code <= 122) ||
@@ -806,7 +806,7 @@ const continuesName = (code: number): boolean =>
   code === 46
 
 /** Where `value` (`%name`) is next used whole in `line` from `from`, or -1: `%n` is not in `%n.in` or `%n2`. */
-const findValue = (line: string, value: string, from: number): number => {
+const findValue = (line: string, value: string, from: i32): i32 => {
   let at = line.indexOf(value, from)
   while (at >= 0) {
     const end = at + value.length

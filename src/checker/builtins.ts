@@ -37,7 +37,7 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FunctionSig } from "./program"
+import { EnumInfo, FunctionSig } from "./program"
 import { checkSimdCall } from "../features/simd/simd"
 import { opaqueReferenceMessage } from "../features/fnrefs/fnrefs"
 import { routedBuiltinLocal } from "./std-modules"
@@ -54,6 +54,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -159,6 +161,12 @@ export const conversionTarget = (name: string): i32 => {
   }
   if (name === "toI64") {
     return T_I64
+  }
+  if (name === "toI8") {
+    return T_I8
+  }
+  if (name === "toI16") {
+    return T_I16
   }
   if (name === "toU8") {
     return T_U8
@@ -335,6 +343,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     isTermExport(name) ||
     isNetExport(name) ||
     isUnsafeExport(name) ||
+    name === "enumOrdinal" ||
+    name === "enumCount" ||
     name === "misuse"
   )
 }
@@ -445,6 +455,56 @@ const checkMulHighOperand = (ctx: CheckContext, arg: Node, scope: Scope, name: s
 }
 
 /**
+ * The enum whose type is `type`, wherever the program declares it: a generic
+ * body is checked in its own module, which need not import the enum it is
+ * instantiated over. `null` for a type that is no enum.
+ */
+const enumOfType = (ctx: CheckContext, type: i32): EnumInfo | null => {
+  const base = ctx.table.enumBase(type)
+  if (base < 0) {
+    return null
+  }
+  for (const info of ctx.program.enumList) {
+    if (info.type === base) {
+      return info
+    }
+  }
+  for (const peer of ctx.peers) {
+    for (const info of peer.program.enumList) {
+      if (info.type === base) {
+        return info
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * `enumOrdinal(k)`, the index of `k` among its enum's distinct values, and
+ * `enumCount(k)`, how many there are. The ordinal's type is the range it lands
+ * in. The count is recorded on either call for the prover, since an index or an
+ * operand is recorded at its base type and says nothing of its range, and for
+ * the emitter.
+ */
+const checkEnumBuiltin = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 => {
+  if (!checkBuiltinArity(ctx, call, name, args, 1)) {
+    return T_ERROR
+  }
+  const arg = args.children[0]
+  const got = checkExpression(ctx, arg, scope, -1)
+  if (got === T_ERROR) {
+    return T_ERROR
+  }
+  const info = enumOfType(ctx, got)
+  if (info === null) {
+    return ctx.errorType(arg, `\`${name}\` takes a value of an enum, got ${ctx.table.typeName(got)}`)
+  }
+  const count = info.distinctValues().length
+  ctx.program.nodeCaseValues[call.id] = toI64(count)
+  return name === "enumCount" ? T_I32 : ctx.table.rangedOf(0, count - 1)
+}
+
+/**
  * `wrappingAdd(a, b)`, `wrappingSub(a, b)` and `wrappingMul(a, b)`, from
  * `nish:unsafe`: both operands one type, and that type `i32` or `i64`, which
  * is also the answer. Only the signed words, because they are the ones whose
@@ -549,7 +609,7 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
     if (!ctx.table.isArray(array) || !isNumeric(ctx.table.refOf(array))) {
       ctx.error(
         receiver,
-        `\`${name}\` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
+        `\`${name}\` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
       )
     } else if (store && ctx.table.isReadonlyArray(array)) {
       ctx.error(receiver, readonlyWriteMessage(ctx, array, `\`${name}\` through`))
@@ -1223,7 +1283,7 @@ export const checkBuiltinFunctionNamed = (
       if (got !== T_ERROR && !isNumeric(got)) {
         ctx.error(
           args.children[0],
-          `\`${name}\` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
+          `\`${name}\` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
         )
       }
     }
@@ -1262,6 +1322,9 @@ export const checkBuiltinFunctionNamed = (
   if (name === "mulHighIsNative") {
     checkBuiltinArity(ctx, call, name, args, 0)
     return T_BOOL
+  }
+  if (name === "enumOrdinal" || name === "enumCount") {
+    return checkEnumBuiltin(ctx, call, scope, name, args)
   }
   // Reached only through a `nish:unsafe` import (`checkBuiltinFunction`), so
   // every call here is a site the module chose; each is recorded for the

@@ -34,7 +34,9 @@
 //         `-DNISH_THREADS`, with `-DNISH_ARENA_DEBUG` and for wasm32-wasi, and every one
 //         `runtime/runtime-wasm.c` defines or leaves undefined;
 //       - what the runtime calls only on Darwin and the BSDs, which no Linux
-//         run can list: `accept`, `getentropy`, `kevent`, `kqueue`, `pipe`;
+//         run can list: `accept`, `getentropy`, `kevent`, `kqueue`, `pipe`,
+//         and the `CF` and `Sec` names of the two Apple frameworks
+//         `runtime/runtime-keychain.c` reads the trust settings with;
 //       - the C library calls a program's own code reaches through LLVM: the
 //         libm functions behind the `Math` builtins and `%` on a float, in
 //         `double` and in `float` (LLVM narrows a `double` call whose result
@@ -103,8 +105,42 @@
 export const isCReservedSymbol = (name: string): boolean =>
   name.startsWith("_") || name.startsWith("napi_") || name.startsWith("node_api_") || isCLibrarySymbol(name)
 
+/**
+ * The variables among the C library's names. A Nish definition of one would
+ * replace C's, as a function's would; a `declare const` of one binds it.
+ */
+export const isCLibraryVariable = (name: string): boolean =>
+  name === "__CFConstantStringClassReference" ||
+  name === "__stderrp" ||
+  name === "environ" ||
+  name === "kSecPolicyAppleSSL" ||
+  name === "kSecPolicyOid" ||
+  name === "program_invocation_name" ||
+  name === "program_invocation_short_name" ||
+  name === "stderr"
+
 /** Whether a symbol of this name would replace one the C library defines for the runtime or the program. */
 export const isCLibrarySymbol = (name: string): boolean =>
+  isCLibraryVariable(name) ||
+  name === "CFArrayGetCount" ||
+  name === "CFArrayGetValueAtIndex" ||
+  name === "CFDataGetBytePtr" ||
+  name === "CFDataGetLength" ||
+  name === "CFDictionaryContainsKey" ||
+  name === "CFDictionaryGetTypeID" ||
+  name === "CFDictionaryGetValue" ||
+  name === "CFEqual" ||
+  name === "CFGetTypeID" ||
+  name === "CFNumberGetTypeID" ||
+  name === "CFNumberGetValue" ||
+  name === "CFRelease" ||
+  name === "SecCertificateCopyData" ||
+  name === "SecCertificateCopyNormalizedIssuerSequence" ||
+  name === "SecCertificateCopyNormalizedSubjectSequence" ||
+  name === "SecPolicyCopyProperties" ||
+  name === "SecPolicyGetTypeID" ||
+  name === "SecTrustSettingsCopyCertificates" ||
+  name === "SecTrustSettingsCopyTrustSettings" ||
   name === "_CLOCK_MONOTONIC" ||
   name === "__cmsg_nxthdr" ||
   name === "__errno_location" ||
@@ -115,7 +151,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "__multi3" ||
   name === "__sched_cpucount" ||
   name === "__stack_pointer" ||
-  name === "__stderrp" ||
   name === "__tls_get_addr" ||
   name === "_exit" ||
   name === "abort" ||
@@ -273,7 +308,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "dprintf" ||
   name === "dsqrtl" ||
   name === "dsubl" ||
-  name === "environ" ||
   name === "epoll_create1" ||
   name === "epoll_ctl" ||
   name === "epoll_wait" ||
@@ -603,8 +637,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "prctl" ||
   name === "pread" ||
   name === "printf" ||
-  name === "program_invocation_name" ||
-  name === "program_invocation_short_name" ||
   name === "pthread_atfork" ||
   name === "pthread_attr_destroy" ||
   name === "pthread_attr_init" ||
@@ -734,7 +766,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "stat64" ||
   name === "statvfs" ||
   name === "statvfs64" ||
-  name === "stderr" ||
   name === "stpcpy" ||
   name === "stpncpy" ||
   name === "strcasecmp" ||

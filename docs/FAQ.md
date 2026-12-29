@@ -13,9 +13,10 @@ runtime type tags, boxing, and dynamic dispatch, which is what a JavaScript
 engine provides and what Nish deliberately leaves out. The full list,
 with the guarantee each construct would break, is in
 [LANGUAGE.md: Forbidden constructs](LANGUAGE.md#forbidden-constructs-phase-0-validator).
-If it compiles, the layout is known. Dispatch over the classes that
-implement an interface, with a tag the compiler picks rather than a
-prototype, is proposed in [WP60](wp60-dyn-dispatch.md).
+If it compiles, the layout is known. When the class behind a value is only
+known at run time, [`Dyn<I>`](guide/language/dynamic-dispatch.md) dispatches
+over the classes the program puts in it, with a tag the compiler picks rather
+than a prototype.
 
 ### Why is `number` a 32-bit integer by default?
 
@@ -203,6 +204,25 @@ garbage-collected heap next to the arena. That erases the reasons to compile
 in the first place, so Nish deliberately has no such bridge. The
 supported direction is the reverse: Node does I/O, HTTP, and npm; Nish
 does math, parsing, data transforms, and hot loops; they meet once per batch.
+
+### Can Nish render my React, Vue or Svelte components?
+
+No, and it is not planned: no component rendering, server rendering or
+hydration in Nish, and no JSX or single-file components. A component is a
+program for its framework's own runtime (its reactivity, its hooks, its
+hydration format), and that runtime is JavaScript. To render one, Nish would
+have to run it, which is the bridge the answer above rules out.
+
+Also not planned: Next.js, webpack, Turbopack or Rspack, streaming request or
+response bodies through the route adapter, an HTML-escaping module in `std/`, a
+plugin per framework, a CLI flag that builds a Node addon, and LLVM inside the
+npm package.
+
+Let the framework render, and import Nish from the component: `nish/vite`
+compiles a Nish module to wasm for the page. Answering a framework's server
+routes from Nish, and a store that tells a component when a module's state
+changed, are designed and not built yet
+([WP97](wp97-web-frameworks.md)).
 
 ### What does an error look like?
 

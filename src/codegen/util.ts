@@ -13,6 +13,7 @@
 
 import { bufferSignature, isNetWrittenLetter } from "../checker/nish-modules"
 import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
+import { rewrittenArrayMethod } from "../checker/std-modules"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import { Local } from "../checker/symbols"
 import { T_STRING, TypeTable } from "../checker/types"
@@ -46,7 +47,7 @@ export const cArrayField = (program: CheckedProgram, table: TypeTable, receiver:
   if (!table.isStruct(inner)) {
     return null
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   if (info === null || !info.layout) {
     return null
   }
@@ -55,8 +56,8 @@ export const cArrayField = (program: CheckedProgram, table: TypeTable, receiver:
 }
 
 /**
- * Whether the `??` `coalesce` defaults a maybe (`m.get(k)`, or a `const` bound
- * to one) rather than a `T | null`. A `const` bound to `get` is a maybe even
+ * Whether the `??` `coalesce` defaults a maybe (`m.get(k)`, `xs.find(f)`, or a
+ * `const` bound to one) rather than a `T | null`. Such a `const` is a maybe even
  * where a test has narrowed it, as the checker's `maybeOperand` reads it, so
  * the local's own type decides, and the checker, the emitter and the escape
  * analysis all read the same answer.
@@ -65,6 +66,35 @@ export const coalescesMaybe = (program: CheckedProgram, table: TypeTable, coales
   const left = unwrapParens(coalesce.children[0])
   const local: Local | null = left.kind === NodeKind.Ident ? program.nodeLocals[left.id] : null
   return table.isMaybe(local !== null ? local.type : program.nodeTypes[left.id])
+}
+
+/**
+ * Whether `call` answers a maybe (`m.get(k)`, `xs.find(f)`). A `find` over
+ * scalars calls a template that answers a `Result`, but the call reads that
+ * answer where it stands (`emitMaybe`), so the escape analysis counts no
+ * object the caller builds for it, as it does for any other `Result` in a
+ * register. Counting one would give a loop that only searches an arena scope
+ * with nothing to release.
+ */
+export const answersMaybe = (program: CheckedProgram, table: TypeTable, call: Node): boolean =>
+  table.isMaybe(program.nodeTypes[call.id])
+
+/**
+ * The receiver of `link`, a member read, a call or an element read: the next
+ * link down its chain. An array method the checker rewrote into a call of its
+ * `nish/array` template (`checkAsTemplateCall`) holds the receiver as that
+ * call's first argument, so `h?.xs.findIndex(f)` is still a chain over `h`.
+ */
+export const chainReceiver = (link: Node): Node => {
+  const inner = link.children[0]
+  if (
+    link.kind === NodeKind.Call &&
+    inner.kind === NodeKind.Ident &&
+    rewrittenArrayMethod(inner.text) !== ""
+  ) {
+    return link.children[1].children[0]
+  }
+  return inner
 }
 
 /**
@@ -80,7 +110,7 @@ export const isOptionalChain = (expr: Node): boolean => {
     if ((node.flags & FLAG_OPTIONAL) !== 0) {
       return true
     }
-    node = node.children[0]
+    node = chainReceiver(node)
   }
   return false
 }
@@ -183,6 +213,11 @@ export const isAssignmentOperator = (op: string): boolean => {
   // `===`, `!==`, `<=`, `>=` end in `=` and write nothing.
   return op !== "===" && op !== "!==" && op !== "==" && op !== "!=" && op !== "<=" && op !== ">="
 }
+
+/** Whether `node` stores: an assignment, a compound assignment, `++` or `--`. */
+export const isStore = (node: Node): boolean =>
+  (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+  (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
 
 /** `expr` is the left operand of an assignment, so the value it names is written. */
 export const isAssignmentTarget = (parent: Node | null, node: Node): boolean => {
@@ -358,6 +393,7 @@ const isStringMethod = (name: string): boolean =>
   name === "substring" ||
   name === "slice" ||
   name === "indexOf" ||
+  name === "includes" ||
   name === "startsWith" ||
   name === "endsWith"
 

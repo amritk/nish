@@ -1,0 +1,2 @@
+%struct.Row = type { i32, i8* }
+%struct.Box$$Row = type { %struct.Row* }

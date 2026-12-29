@@ -1,9 +1,10 @@
-// A class of the program's own with the seal's name and method cannot be
-// declared at all: a class name is program-wide, so this `RouteSeal` clashes
-// with the one std/net/router.ts keeps to itself and the build is refused.
-// `net_router_handle_shaped` declares the same class under another name, which
-// the checker refuses nominally; `net_router_handle_sealed` refuses an object
-// literal and `net_router_handle_forged` the two-argument form.
+// A class of the program's own with the seal's name and method cannot stand in
+// for the one std/net/router.ts keeps to itself. The pair is legal since WP57
+// S3d (each `RouteSeal` is its own type), so the refusal is the constructor's
+// argument, and the message says whose `RouteSeal` it expected.
+// `net_router_handle_shaped` declares the same class under another name;
+// `net_router_handle_sealed` refuses an object literal and
+// `net_router_handle_forged` the two-argument form.
 import { RouteHandle, Router, RouterLimits, routerChecked } from "nish/net/router"
 
 class RouteSeal {

@@ -60,16 +60,19 @@ export class SwitchFrame {
  * until every struct of the module has its fields: whether it holds a
  * `declare class` (WP27 S4.1) is a walk through the records it names, and a
  * record declared further down has no fields yet (`checkExportedLayouts`).
+ * `foreign` is an exported `declare function`'s use, which no build accepts.
  */
 export class ExportedLayoutUse {
-  type: i32
   position: string
   node: Node
+  type: i32
+  foreign: boolean
 
-  constructor(type: i32, position: string, node: Node) {
-    this.type = type
+  constructor(type: i32, position: string, node: Node, foreign: boolean) {
     this.position = position
     this.node = node
+    this.type = type
+    this.foreign = foreign
   }
 }
 
@@ -210,8 +213,8 @@ export class CheckContext {
   wasmFreestanding: boolean
   /**
    * The build makes a module a page instantiates (`buildsPageModule`): a
-   * freestanding wasm build or an `--emit-dts` compile, where `declare
-   * function` is refused. Set with `wasm`, and false everywhere else.
+   * freestanding wasm build or an `--emit-dts` compile, where a C global and
+   * `cErrno` are refused. Set with `wasm`, and false everywhere else.
    */
   pageModule: boolean
   /**
@@ -732,17 +735,18 @@ export class CheckContext {
   }
 
   /**
-   * Report a deprecation warning against a node's own span: a call that still
-   * compiles, exactly as it did, and that the language is going to take away.
+   * Report a deprecation warning against a node's own span, with the edits
+   * that take it away: a form that still compiles, exactly as it did, and that
+   * the language is going to remove or keeps for ported code only.
    * Once per node, through `reportedOnce` as `errorOnce` does it: a template's
    * body is checked once per instantiation, and the call is still one call in
    * the source. The key is prefixed so it never answers for an error's.
    */
-  deprecation(node: Node, message: string): void {
+  deprecation(node: Node, message: string, edits: Edit[]): void {
     const key = `deprecation ${node.id}`
     if (!this.reportedOnce.has(key)) {
       this.reportedOnce.add(key)
-      this.sink.reportDeprecation(this.source, node.start, node.end, message)
+      this.sink.reportDeprecationFix(this.source, node.start, node.end, message, edits)
     }
   }
 
@@ -799,6 +803,27 @@ export class CheckContext {
       }
     }
     return false
+  }
+
+  /**
+   * The function `name` is bound to where it is a function parameter of a
+   * function around the arrow being checked, or `null` where it is anything
+   * else. A local of any of those functions wins over a function parameter,
+   * in the order `capturesOuter` looks.
+   */
+  outerFunction(name: string): FunctionSig | null {
+    for (const scope of this.arrowOuterScopes) {
+      if (scope.lookup(name) !== null) {
+        return null
+      }
+    }
+    for (const bindings of this.arrowOuterFunctions) {
+      const bound = bindings.get(name)
+      if (bound !== null) {
+        return bound
+      }
+    }
+    return null
   }
 
   /** The `CAPTURE_*` mode of the innermost arrow being checked, or `CAPTURE_NONE` (0) outside any. */

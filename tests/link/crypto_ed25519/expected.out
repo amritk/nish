@@ -38,4 +38,9 @@ PASS  S with bit 255 set is refused
 PASS  S of 2^253 or more is refused
 PASS  a key of order 2 verifies R = the identity, S = 0 when k is even
 PASS  a key of order 2 refuses R = the identity, S = 0 when k is odd
-ed25519: 40 passed, 0 failed, 0 skipped
+PASS  Wycheproof ed25519: 117 of 117 valid cases verify
+PASS  Wycheproof ed25519: 64 of 64 invalid cases are refused
+PASS  Wycheproof ed25519: 8 of 8 acceptable cases under a small-order key verify (ECC-5)
+PASS  Wycheproof ed25519: 21 of 21 acceptable cases under a mixed-order key verify (ECC-5)
+PASS  Wycheproof ed25519: 210 of 210 cases ran, 0 skipped
+ed25519: 45 passed, 0 failed, 0 skipped

@@ -11,14 +11,19 @@
 #
 # This is the one place a small container is accommodated. It patches limits,
 # image builds, where two counters are read and, on a kernel without IPv6 or
-# kernel TLS, the two sides that need them. It never patches a load shape or a
-# metric, and it prints the patch it applied. Rerunning it resets the checkout and builds
-# only the images that are missing or whose sources changed.
+# kernel TLS, the two sides that need them. It also moves one package of
+# genhttp-ioxide past a published advisory, on every machine, because that side
+# no longer builds as its commit pins it. It never patches a load shape or a
+# metric, and it prints the patch it applied. Rerunning it resets the checkout
+# and builds only the images that are missing or whose sources changed.
 set -euo pipefail
 
 HTTPARENA_COMMIT=3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9
 GCANNON_COMMIT=a7ab6f907f87688652931cf04a0e2d9cf79e8a4a
 SIDES=(nish rama libuvcpp genhttp-ioxide proa)
+# BUMP in board.mjs says the same two versions, and report.mjs --check compares them.
+YAMLDOTNET_PINNED=18.1.0
+YAMLDOTNET_BUILT=18.1.2
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ENTRY=$(dirname "$HERE")
@@ -127,6 +132,16 @@ replace() {
     grep -qF -- "$2" "$file" || { echo "$1 no longer has: $2" >&2; exit 1; }
     sed -i "s/$2/$3/g" "$file"
 }
+# The GenHTTP source genhttp-ioxide's Dockerfile clones pins a YamlDotNet that
+# GHSA-r5w3-c3gf-w53h names, so `dotnet restore` refuses it. The first fixed
+# version goes in; the audit stays an error. grep stops the build if the source
+# no longer pins the old one.
+genhttp=$ARENA/frameworks/genhttp-ioxide/Dockerfile
+conversion=/genhttp/Modules/Conversion/GenHTTP.Modules.Conversion.csproj
+package='Include="YamlDotNet" Version='
+bump="RUN grep -qF '$package\"$YAMLDOTNET_PINNED\"' $conversion && sed -i 's/$package\"$YAMLDOTNET_PINNED\"/$package\"$YAMLDOTNET_BUILT\"/' $conversion"
+grep -qx 'WORKDIR /src/app' "$genhttp" || { echo "genhttp-ioxide/Dockerfile no longer has: WORKDIR /src/app" >&2; exit 1; }
+sed -i "/^WORKDIR \/src\/app\$/i $bump" "$genhttp"
 if [ ! -e /proc/net/if_inet6 ]; then
     replace rama/src/server.rs 'default_ipv6(8443)' 'default_ipv4(8443)'
     replace genhttp-ioxide/Program.cs 'HttpProtocols.Http1);' 'HttpProtocols.Http1, dualStack: false);'

@@ -61,8 +61,8 @@ build/nish spends compiling the compiler's own source.
   fall or hold.
 - Its goldens are regenerated with `node tests/self/goldens.js --update` and
   read.
-- It adds `DECLARED` entries to `tests/nish-cmp.js` for each corpus program
-  whose IR it moves.
+- It adds `DECLARED` entries, in a file of its own under `tests/nish-cmp/`, for
+  each corpus program whose IR it moves.
 
 A construct that would make the compiler slower to compile itself stays out of
 `src/` until its lowering is fixed. The language holding it is not enough.

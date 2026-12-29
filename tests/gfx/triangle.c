@@ -52,6 +52,131 @@ static int drain(NishGfxDevice *dev) {
   return n;
 }
 
+/* nish/gfx/image's C half, which holds what std/gfx/image.ts checked to its
+ * own limits again. runtime/gfx/nish-gfx.c exports these to a linked program
+ * and to nothing that includes its header. */
+void *nishgfx_images_bind(NishGfxDevice *dev);
+void nishgfx_images_unbind(void *lend);
+int32_t nishgfx_images_levels(void);
+int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
+                            int32_t flags);
+int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
+                              int32_t y, int32_t width, int32_t height);
+
+/* NULL, or what the images did not refuse. */
+static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, NishGfxPipeline *pipeline) {
+  static const uint8_t px[64];
+  NishGfxBindGroup *g = nishgfx_bind_group_new(dev, pipeline, 0);
+  if (g == NULL) return "no group for the images";
+  if (nishPageGfxImageNew(0, 4, 4, 1, 0x16, 0) != 0 || nishPageGfxImageWrite(px, 0, 64, 0, 0, 0, 0, 4, 4) != 0 ||
+      nishgfx_bind_group_images(g, 0) != -1)
+    return "an image call before a device was lent was not refused";
+  if (nishgfx_images_bind(NULL) != NULL) return "a null device was lent";
+  void *lend = nishgfx_images_bind(dev);
+  if (lend == NULL || nishgfx_images_bind(dev) != NULL) return "a device was not lent once";
+  uint64_t before = nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES);
+  if (nishPageGfxImageNew(-1, 4, 4, 1, 0x16, 0) != 0 || nishPageGfxImageNew(64, 4, 4, 1, 0x16, 0) != 0)
+    return "an image id outside 0 to 63 was not refused";
+  if (nishPageGfxImageNew(0, 0, 4, 1, 0x16, 0) != 0 || nishPageGfxImageNew(0, 4, 0, 1, 0x16, 0) != 0 ||
+      nishPageGfxImageNew(0, 8193, 4, 1, 0x16, 0) != 0 || nishPageGfxImageNew(0, 4, 8193, 1, 0x16, 0) != 0)
+    return "an image side of 0 or 8193 was not refused";
+  if (nishPageGfxImageNew(0, 4, 4, 0, 0x16, 0) != 0 || nishPageGfxImageNew(0, 4, 4, 257, 0x16, 0) != 0)
+    return "0 or 257 layers were not refused";
+  if (nishPageGfxImageNew(0, 4, 4, 1, 0x1b, 0) != 0 || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 2) != 0 ||
+      nishPageGfxImageNew(0, 4, 4, 1, 0x16, 3) != 0 || nishPageGfxImageNew(0, 4, 4, 1, 0x16, INT32_MIN) != 0)
+    return "an image of another format, or with a flag past the first, was not refused";
+  if (nishPageGfxImageNew(0, 8192, 8192, 3, 0x16, 0) != 0) return "768 MiB in one image was not refused";
+  /* 384 MiB, and 4 bytes past 512 MiB with every level down to 1 by 1. */
+  if (nishPageGfxImageNew(0, 8192, 4096, 12, 0x01, 1) != 0 || nishPageGfxImageNew(0, 4096, 8192, 12, 0x01, 1) != 0)
+    return "the levels of an image were not counted";
+  if (nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != before) return "a refused image made a texture";
+  if (nishPageGfxImageNew(0, 4, 4, 2, 0x16, 0) != 1 || nishPageGfxImageNew(63, 8, 4, 1, 0x01, 0) != 1)
+    return "an image inside the limits was refused";
+  if (nishPageGfxImageNew(0, 4, 4, 1, 0x16, 0) != 0) return "an image id in use was not refused";
+  if (nishPageGfxImageNew(1, 8192, 8192, 2, 0x16, 0) != 0) return "512 MiB beside another image was not refused";
+  if (nishPageGfxImageWrite(NULL, 0, 64, 0, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, -1, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, 64, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, INT32_MIN, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, INT32_MAX, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, 1, 0, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, 0, -1, 0, 0, 4, 4) != 0 ||
+      nishPageGfxImageWrite(px, 0, 64, 0, 2, 0, 0, 4, 4) != 0)
+    return "a write to no pixels, no image or no layer was not refused";
+  if (nishPageGfxImageWrite(px, 0, 4, 0, 0, -1, 0, 1, 1) != 0 || nishPageGfxImageWrite(px, 0, 4, 0, 0, 0, -1, 1, 1) != 0 ||
+      nishPageGfxImageWrite(px, 0, 0, 0, 0, 0, 0, 0, 1) != 0 || nishPageGfxImageWrite(px, 0, 0, 0, 0, 0, 0, 1, 0) != 0 ||
+      nishPageGfxImageWrite(px, 0, 4, 0, 0, 4, 0, 1, 1) != 0 || nishPageGfxImageWrite(px, 0, 4, 0, 0, 0, 4, 1, 1) != 0 ||
+      nishPageGfxImageWrite(px, 0, 20, 0, 0, 0, 0, 5, 1) != 0 || nishPageGfxImageWrite(px, 0, 20, 0, 0, 0, 0, 1, 5) != 0 ||
+      nishPageGfxImageWrite(px, 0, 4, 0, 0, INT32_MAX, 0, 1, 1) != 0)
+    return "a rectangle outside its image was not refused";
+  if (nishPageGfxImageWrite(px, 0, 63, 0, 0, 0, 0, 4, 4) != 0 || nishPageGfxImageWrite(px, 0, 4, 63, 0, 0, 0, 1, 1) != 0)
+    return "a write of the wrong length was not refused";
+  if (nishPageGfxImageWrite(px, 0, 64, 0, 1, 0, 0, 4, 4) != 1 || nishPageGfxImageWrite(px, 60, 4, 0, 0, 3, 3, 1, 1) != 1 ||
+      nishPageGfxImageWrite(px, 0, 32, 63, 0, 0, 0, 8, 4) != 1)
+    return "a write inside its image was refused";
+  if (nishgfx_bind_group_images(NULL, 0) != -1 || nishgfx_bind_group_images(g, 2) != -1 ||
+      nishgfx_bind_group_images(g, 65) != -1 || nishgfx_bind_group_images(g, 1u << 28) != -1)
+    return "a group bound an image that was not made";
+  /* Images 0 and 63 at slots 0 and 3, and 65, past the table, at slot 1. */
+  if (nishgfx_bind_group_images(g, 1u | 64u << 21) != 0 || nishgfx_bind_group_images(g, 0) != 0 ||
+      nishgfx_bind_group_images(g, 1u | 65u << 7) != -1)
+    return "a group did not take the images that were made";
+  if (nishPageGfxImageNew(2, 8192, 1, 1, 0x01, 0) != 1 || nishPageGfxImageNew(3, 1, 8192, 1, 0x01, 0) != 1 ||
+      nishPageGfxImageNew(4, 1, 1, 256, 0x01, 0) != 1)
+    return "an image 8192 a side or of 256 layers was refused";
+  /* Two layers of 5 by 3, so levels of 2 by 1 and 1 by 1 under each. Two
+   * writes to one layer draw its two levels once and the other layer's not at
+   * all, and with nothing written since, none is drawn. A write to the other
+   * layer then draws that one's two and not the first's again. */
+  if (nishPageGfxImageNew(5, 5, 3, 2, 0x01, 1) != 1) return "an image with levels was refused";
+  if (nishPageGfxImageWrite(px, 0, 15, 5, 1, 0, 0, 5, 3) != 1) return "a write to an image with levels was refused";
+  if (nishPageGfxImageWrite(px, 0, 1, 5, 1, 4, 2, 1, 1) != 1) return "a second write to a layer with levels was refused";
+  if (nishgfx_images_levels() != 2) return "two writes to one layer did not draw its two levels once";
+  if (nishgfx_images_levels() != 0) return "levels were drawn with nothing written since the last";
+  if (nishPageGfxImageWrite(px, 0, 1, 5, 0, 0, 0, 1, 1) != 1) return "a write to the other layer was refused";
+  if (nishgfx_images_levels() != 2) return "a layer's levels were drawn again after a write to another layer";
+  /* An adapter gives one device, so the second device takes another. */
+  NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);
+  NishGfxDevice *other = adapter == NULL ? NULL : nishgfx_device_request(inst, adapter);
+  NishGfxBindGroup *foreign = other == NULL ? NULL : nishgfx_bind_group_new_pass(other);
+  if (foreign == NULL) return "no group on a second device";
+  if (nishgfx_bind_group_images(foreign, 0) != -1 || nishgfx_bind_group_images(foreign, 1) != -1)
+    return "a group took images made on another device";
+  nishgfx_bind_group_release(foreign);
+  nishgfx_device_release(other);
+  nishgfx_adapter_release(adapter);
+  /* A builder takes 16 entries: 13 others leave room for 3 of the 5, and 12
+   * for the images and not the sampler. */
+  for (uint32_t others = 12; others <= 13; others++) {
+    NishGfxBindGroup *full = nishgfx_bind_group_new(dev, pipeline, 0);
+    NishGfxOffscreen *off = nishgfx_offscreen_create_format(dev, 4, 4, 0x16);
+    if (full == NULL || off == NULL) return "no group to fill";
+    for (uint32_t b = 0; b < others; b++) nishgfx_bind_group_offscreen(full, 20 + b, off);
+    if (nishgfx_bind_group_images(full, 0) != -1) return "a group took a 17th binding for an image";
+    nishgfx_offscreen_release(off);
+    nishgfx_bind_group_release(full);
+  }
+  nishgfx_images_unbind(NULL);
+  if (nishgfx_bind_group_images(g, 1) != 0) return "a close that lent nothing took the device back";
+  /* A write whose levels no frame made before the close. */
+  if (nishPageGfxImageWrite(px, 0, 1, 5, 0, 0, 0, 1, 1) != 1) return "a write before the close was refused";
+  nishgfx_images_unbind(lend);
+  if (nishgfx_bind_group_images(g, 0) != -1 || nishPageGfxImageNew(2, 4, 4, 1, 0x16, 0) != 0)
+    return "an image call after the device was taken back was not refused";
+  if (nishgfx_images_levels() != 0) return "levels were drawn after the device was taken back";
+  lend = nishgfx_images_bind(dev);
+  if (lend == NULL || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 0) != 1) return "a second lend kept the first one's images";
+  nishgfx_images_unbind(lend);
+  /* 536,870,910 bytes with every level: 2 under the 512 MiB cap. */
+  lend = nishgfx_images_bind(dev);
+  if (lend == NULL || nishPageGfxImageNew(0, 8192, 8192, 6, 0x01, 1) != 1)
+    return "an image whose levels fit was refused";
+  if (nishPageGfxImageNew(1, 1, 1, 3, 0x01, 1) != 0) return "3 bytes past an image 2 short of the limit were not refused";
+  nishgfx_images_unbind(lend);
+  nishgfx_bind_group_release(g);
+  return NULL;
+}
+
 int main(void) {
   NishGfxInstance *inst = nishgfx_instance_create();
   if (inst == NULL) return fail("no instance");
@@ -296,6 +421,10 @@ int main(void) {
     if (nishgfx_sampler_create(dev, 2) != NULL) return fail("a sampler filter of 2 was not refused");
     NishGfxSampler *sampler = nishgfx_sampler_create(dev, NISHGFX_FILTER_LINEAR);
     if (sampler == NULL) return fail("no linear sampler");
+    NishGfxSampler *compares = nishgfx_sampler_create(dev, NISHGFX_FILTER_COMPARE);
+    if (compares == NULL || nishgfx_sampler_create(dev, 4) != NULL)
+      return fail("the comparison sampler is the one filter past linear");
+    nishgfx_sampler_release(compares);
     NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
     if (blended == NULL) return fail("no pipeline builder");
     int blends = (nishgfx_pipeline_desc_blend(blended, 3) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0) +
@@ -304,6 +433,20 @@ int main(void) {
                 (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
                 (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
                 (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_VERTEX) == 0);
+    /* The compares and slopes gfxPassShaderDepthState takes, and no other. */
+    NishGfxPipelineDesc *deep = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (deep == NULL) return fail("no pipeline builder");
+    int states = 0;
+    for (uint32_t compare = 0; compare <= 9; compare++) {
+      int named = compare >= 2 && compare <= 8 && compare != 6;
+      states += nishgfx_pipeline_desc_depth_state(deep, 0x30, compare, 1, 1, 1.0f) == (named ? 0 : -1);
+    }
+    states += (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, INFINITY) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, -INFINITY) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, NAN) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x2d, 2, 1, 1, 0.0f) == -1);
+    if (states != 14) return fail("a depth state took a compare, a slope or a format nish/gfx does not");
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, deep));
     nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
     NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
     if (group == NULL) return fail("no bind group");
@@ -323,6 +466,81 @@ int main(void) {
     NishGfxOffscreen *srgb = nishgfx_offscreen_create_format(dev, 4, 4, 0x17);
     offs += (srgb != NULL) + (nishgfx_offscreen_create_format(dev, 4, 4, 0x1b) == NULL);
     if (srgb != NULL) nishgfx_offscreen_release(srgb);
+    /* Samples and a sampled depth: 1 and 4 only, and a depth a group binds is
+     * one sample of a target that was made for it. */
+    NishGfxPipelineDesc *sampled = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (sampled == NULL) return fail("no pipeline builder");
+    if (nishgfx_pipeline_desc_samples(sampled, 0) != -1 || nishgfx_pipeline_desc_samples(sampled, 2) != -1 ||
+        nishgfx_pipeline_desc_samples(sampled, 8) != -1 || nishgfx_pipeline_desc_samples(NULL, 4) != -1 ||
+        nishgfx_pipeline_desc_samples(sampled, 4) != 0 || nishgfx_pipeline_desc_samples(sampled, 1) != 0)
+      return fail("a pipeline takes 1 and 4 samples and no other count");
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, sampled));
+    if (nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 0, 2) != NULL ||
+        nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 1, 4) != NULL ||
+        nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0, 1, 1) != NULL)
+      return fail("a target of 2 samples, or a sampled depth that is absent or multisampled, was not refused");
+    NishGfxOffscreen *shadow = nishgfx_offscreen_create_samples(dev, 4, 4, NISHGFX_COLOR_NONE, 0x30, 1, 1);
+    NishGfxOffscreen *drawn = nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 0, 4);
+    if (shadow == NULL || drawn == NULL) return fail("no sampled depth or no multisampled target");
+    if (nishgfx_bind_group_depth(group, 3, shadow) != 0 || nishgfx_bind_group_depth(group, 16, shadow) != -1 ||
+        nishgfx_bind_group_depth(group, 3, NULL) != -1 || nishgfx_bind_group_depth(NULL, 3, shadow) != -1 ||
+        nishgfx_bind_group_depth(group, 3, drawn) != -1 || nishgfx_bind_group_depth(group, 3, off) != -1)
+      return fail("a group binds the depth of a target made to be sampled and no other");
+    /* A size of its own is kept, textures and all; another makes them again,
+     * for the same formats, samples and use. */
+    uint64_t made = nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES);
+    if (nishgfx_offscreen_resize(drawn, 4, 4) != 0 || nishgfx_offscreen_resize(shadow, 4, 4) != 0 ||
+        nishgfx_offscreen_resize(drawn, 0, 4) != -1 || nishgfx_offscreen_resize(drawn, 4, 16385) != -1 ||
+        nishgfx_offscreen_resize(NULL, 4, 4) != -1 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made)
+      return fail("a target was made again for the size it has or for one past the limits");
+    if (nishgfx_offscreen_resize(drawn, 8, 4) != 0 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 3 ||
+        nishgfx_offscreen_resize(shadow, 8, 8) != 0 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 4 ||
+        nishgfx_bind_group_depth(group, 3, shadow) != 0 || nishgfx_bind_group_depth(group, 3, drawn) != -1)
+      return fail("a resized target was not made again as it was declared");
+    if (nishgfx_window_target_create(dev, 4, 4, 0x16, 0x30, 2) != NULL ||
+        nishgfx_window_target_create(dev, 4, 4, 0x16, 0x2d, 4) != NULL ||
+        nishgfx_window_target_create(dev, 0, 4, 0x16, 0x30, 4) != NULL ||
+        nishgfx_window_target_create(dev, 4, 16385, 0x16, 0x30, 4) != NULL)
+      return fail("a window target of 2 samples, of a depth or a side past the limits was not refused");
+    NishGfxWindowTarget *into = nishgfx_window_target_create(dev, 4, 4, 0x16, 0x30, 4);
+    if (into == NULL) return fail("no window target");
+    if (nishgfx_window_target_view(into, NULL, 1) != NULL || nishgfx_window_target_view(NULL, NULL, 1) != NULL)
+      return fail("a window target drew into no frame");
+    NishGfxView *wide = nishgfx_offscreen_view(drawn); /* 8 x 4 by now */
+    if (nishgfx_window_target_view(into, wide, 1) != NULL ||
+        nishgfx_window_target_view(into, nishgfx_offscreen_view(off), 1) != NULL)
+      return fail("a window target of 4 x 4 drew into a frame of another size");
+    nishgfx_window_target_release(into);
+    drain(dev);
+    if (nishgfx_adapter_srgb_views(NULL, 0) != 0 || nishgfx_adapter_srgb_views(NULL, 1) != 0 ||
+        nishgfx_offscreen_srgb_views(NULL) != -1 || nishgfx_offscreen_srgb_views(shadow) != -1)
+      return fail("no adapter viewed a format, or no target or a depth alone took a view of one");
+    /* Only a target that asked is viewed in its format's other sRGB form: a GL
+     * adapter refuses the texture itself for it, so an ordinary one declares
+     * none, and it keeps the form through a resize. */
+    if (nishgfx_adapter_srgb_views(adapter, 0)) {
+      NishGfxOffscreen *frame = nishgfx_offscreen_create(dev, 8, 4);
+      NishGfxWindowTarget *form = nishgfx_window_target_create(dev, 8, 4, 0x17 /* RGBA8UnormSrgb */, 0, 1);
+      if (frame == NULL || form == NULL) return fail("no frame, or no window target in its sRGB form");
+      nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1);
+      if (drain(dev) == 0) return fail("an ordinary target declares another format it is viewed in");
+      made = nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES);
+      if (nishgfx_offscreen_srgb_views(frame) != 0 || nishgfx_offscreen_srgb_views(frame) != 0 ||
+          nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 1)
+        return fail("a target asked twice for its sRGB form was not made again once");
+      if (nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1) == NULL || drain(dev) != 0)
+        return fail("a target that asked for its sRGB form is not viewed in it");
+      if (nishgfx_offscreen_resize(frame, 4, 4) != 0 || nishgfx_offscreen_resize(frame, 8, 4) != 0 ||
+          nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1) == NULL || drain(dev) != 0)
+        return fail("a resized target lost its sRGB form");
+      nishgfx_window_target_release(form);
+      nishgfx_offscreen_release(frame);
+    }
+    nishgfx_offscreen_release(drawn);
+    nishgfx_offscreen_release(shadow);
     nishgfx_bind_group_release(group);
     nishgfx_sampler_release(sampler);
     nishgfx_texture_release(tex);
@@ -368,6 +586,15 @@ int main(void) {
       return 1;
     }
     printf("triangle: a compute layout refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8\n");
+  }
+
+  /* The images (WP113 S1). */
+  {
+    drain(dev);
+    const char *kept = images_refuse(inst, dev, pipeline);
+    if (kept != NULL) return fail(kept);
+    if (drain(dev) != 0) return fail("a refused image call reached the device");
+    printf("triangle: an image call holds every number it is handed to its own limits, and to nothing with no device lent\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */
@@ -481,8 +708,8 @@ int main(void) {
   /* Touch and gamepads from outside: a finger's id keeps its low 31 bits and
    * its place is scaled to the window's 64 x 64 pixels; a pad button or axis
    * from a joystick in no slot, an added pad that cannot be opened and a
-   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 words and saturates a place past an
-   * int32 and masks a key's top bit. */
+   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 and 10
+   * words, saturates a place past an int32 and masks a key's top bit. */
   {
     while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
     }
@@ -527,7 +754,8 @@ int main(void) {
     in.key.key = (SDL_Keycode)0xffffffffu;
     if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
     nishgfx_events_poll(win);
-    int32_t short_read = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1);
+    int32_t short_read = nishgfx_event_read(win, words, 9);
+    if (nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1) != -1) return fail("a read a word short was taken");
     int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
     int saturated = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == INT32_MAX && words[5] == INT32_MIN;
     int32_t keyed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
@@ -541,6 +769,34 @@ int main(void) {
     }
     printf("triangle: finger 5 at 32,16; a stray pad button, axis, add and remove queue nothing; a 9-word read is refused, "
            "a place past an int32 saturates and a key's top bit is masked\n");
+  }
+
+  /* An event's last word is its age in 1/8 ms: 500 ms for a finger that landed
+   * half a second ago, 0 for one ahead of SDL's clock. */
+  {
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_FINGER_DOWN;
+    in.tfinger.fingerID = 6;
+    int32_t words[NISHGFX_EVENT_WORDS];
+    while (SDL_GetTicksNS() < 500000001ull) SDL_Delay(10);
+    const uint64_t from = SDL_GetTicksNS();
+    in.common.timestamp = from - 500000000ull;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    in.common.timestamp = from + 60000000000ull;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    nishgfx_events_poll(win);
+    const int32_t first = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    const int32_t past = words[10];
+    const int32_t slack = (int32_t)((SDL_GetTicksNS() - from) / 125000) + 1;
+    const int32_t second = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    const int32_t ahead = words[10];
+    if (first != NISHGFX_EVENT_TOUCH_DOWN || second != NISHGFX_EVENT_TOUCH_DOWN || past < 4000 || past > 4000 + slack ||
+        ahead != 0) {
+      fprintf(stderr, "triangle: a finger 500 ms old read an age of %d, one ahead of now %d\n", past, ahead);
+      return 1;
+    }
+    printf("triangle: a finger 500 ms old reads an age of 4000 eighths, and one ahead of now 0\n");
   }
 
   /* The offscreen driver is none of wayland, x11 or cocoa, so there is no

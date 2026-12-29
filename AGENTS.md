@@ -59,6 +59,13 @@ issue, are the `pickup` skill's
 
 What nish adds to the skill:
 
+- **There is no limit on stages at once, and open pull requests pause
+  nothing.** `/feature`'s default of four sessions (`--max-slices`) does not
+  apply here: start every stage that is ready to build, whose dependencies
+  have merged and whose `Owns` no live stage shares, however many pull
+  requests are open. A stage labelled `needs-decision` or `deferred`, or whose
+  "Waits on" line still holds, is not ready. A limit the owner sets for one
+  run, with `--max-slices` or in words, still caps that run.
 - **When a package's last stage closes**, the PR that lands that stage also
   sets the status line at the head of its design note to landed, with a
   summary of what shipped. Nothing else under `docs/` records a package's state.
@@ -95,7 +102,7 @@ npm install                 # install (npm ci in CI)
 bash scripts/fetch-seed.sh  # the last release into build/seed/, once (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs nine shards
+npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs what a change needs of it, on up to nine shards
 node tests/run.js <sub>     # only cases whose name contains <sub>
 npm run test:update         # write missing .ll goldens for new cases
 npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, then biome (formatting included); any error fails CI
@@ -231,14 +238,18 @@ find. A run that skipped anything has not proved what it looks like it proved.
 `.claude/hooks/session-start.sh` installs the toolchain in a fresh container so
 this does not happen silently.
 
-**CI's nine `test (…, shard N/9)` rows are the full-suite run a pull request
-is judged by** ([definition of done](./CLAUDE.md#definition-of-done)). Read
-each shard's summary as you would a local one — no `DEGRADED:` banner, no skip
-outside the environmental ones below — because nine green rows with skips in
-them have proved no more than one degraded local run. A shard's summary also
+**`ci-gate`, green on the current head, is what a pull request is judged by**
+([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
+`test (…, shard N/9)` rows CI created: as many as the sections, cases and link
+programs a changed file selects need, so nine, fewer or none, and the step
+summary of `scope` says why
+([the related checks](docs/wp10-ci.md#the-related-checks)). Read each shard's
+summary as you would a local one — no `DEGRADED:` banner, no skip outside the
+environmental ones below — because green rows with skips in them have proved no
+more than one degraded local run. A shard's summary also
 ends `…, K delegated.`: the checks dealt to the other shards, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
-row of the same run rather than proving it twice. A delegation is not a skip;
+row while the same run has one, rather than proving it twice. A delegation is not a skip;
 it is named with the job that proves it, and the shard is only as green as
 that job. A local `npm test` delegates nothing (`.claude/testing.md`).
 On a pull request a shard can also print `Replayed: N tests/link program(s)`
@@ -246,15 +257,18 @@ after its summary: programs whose compiler, harness, runtime, toolchain,
 directory and sources all match a run in which every one of their checks
 passed, which print that run's checks under a `REPLAY link/<name>` line
 instead of being built again (`--link-results`, `tests/link-results.js`). The
-push to main never replays, so it is the run that answers for every program
-built from scratch ([`docs/wp10-ci.md`](docs/wp10-ci.md#link-program-results-across-runs)).
+Release PR's dispatched run never replays, so it is the run that answers for
+every program built from scratch ([`docs/wp10-ci.md`](docs/wp10-ci.md#link-program-results-across-runs)).
 A green pull request has also not run the deferred lanes (`simd-arm64`,
-`sha256-macos`, `ref32-macos`, `gfx-macos`, the two `gfx-windows` jobs and
-`postgres-live`, reporting green with their steps skipped) unless it changed
+`sha256-macos`, `ref32-macos`, `gfx`, `gfx-macos`, the two `gfx-windows` jobs,
+`windows-native` and `postgres-live`, reporting green with their steps skipped) unless it changed
 one of their own paths, nor the aarch64 rows of `bootstrap` and
-`nish-cmp-elision`; add `ci:full` before merging a change to NEON, Apple,
+`nish-cmp-elision`, nor any compiler job for a change outside `src/`,
+`runtime/`, the compiler's own `std/` modules and that job's own harness; add `ci:full` before merging a change to NEON, Apple,
 Metal, DX12, ref32-layout or postgres code those paths do not name
 ([`docs/wp10-ci.md`](docs/wp10-ci.md#scoped-lanes), "Deferred lanes").
+Nothing runs on `main` after a merge: what a pull request left is met by the
+Release PR's run ([What runs when](docs/wp10-ci.md#what-runs-when)).
 Each shard's summary line, FAIL lines and SKIP lines are also copied into the
 job's step summary (the "Test summary" step, `scripts/ci-test-summary.mjs`),
 which is uploaded separately from the console log. Read them there when the
@@ -272,9 +286,9 @@ assumed:
 
 - `npm run check` green, and `node tests/run.js <filter>` green for every
   section or program the change touches (a `src/` change adds the `wasi` and
-  `performance` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
-- Every CI `test` shard green **and not degraded** on the current head. Read
-  each shard's skip count, per *Trusting a test run* above: a `DEGRADED:`
+  `selfhost` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
+- `ci-gate` green on the current head, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
+  test run* above: a `DEGRADED:`
   banner, or a skip that is not one of the three environmental ones (no WASI
   sysroot on a local machine, though never in CI, whose `test` job installs
   one; `NISH_BOOTSTRAP` unset; no `jq` for the WP19 seed-matrix states), means
@@ -295,8 +309,10 @@ assumed:
 
 *Clear of conflicts* means the branch merges into `main` as it stands. Resolve
 a conflict **before** pushing, rather than leaving it for a reviewer to
-discover. Merge `main` in on a conflict, just before merging, and after any
-`src/` or `std/` change lands on `main`; at no other time
+discover. With no conflict, `main` goes in only just before merging a pull
+request that changes `src/`, `std/`, `tests/cases/` or a golden, and only when a
+`src/` or `std/` change has landed on `main` since its CI run was created; any
+other pull request merges on green as it stands
 ([`CLAUDE.md`](./CLAUDE.md#definition-of-done)).
 
 ### Merging it yourself
@@ -310,9 +326,10 @@ is now:
 1. **Every required check is green on the *current head*.** A run from three
    pushes ago proves nothing about this commit.
 2. **No conflict with `main`** (`mergeable_state` is clean).
-3. **The suite was actually run** on this change, undegraded: every `test`
-   shard on the current head, its summary read per above (or the local full
-   run in the two exception cases, stated in the PR body).
+3. **The related checks were actually run** on this change, undegraded:
+   `ci-gate` green on the current head and each `test` row's summary read per
+   above (or the local full run in the two exception cases, stated in the PR
+   body).
 4. **No human is objecting**: no changes-requested review, no unresolved review
    thread. Answer or implement first, then merge.
 5. **It is not the Release PR.** `chore(release): <version>` on `release/next`
@@ -388,7 +405,7 @@ what is blocking and what you need — and keep watching.
 
 ## House rules
 
-- **CI's `test` shards must be green and undegraded**, and every new
+- **Every `test` row CI created must be green and undegraded**, and every new
   construct ships with a golden `.ll`, an `llvm-as` pass, a native round trip
   with expected stdout, at least one negative test, its `docs/LANGUAGE.md`
   rule, cookbook entry and user-guide page, and a conventional commit message.
@@ -413,8 +430,8 @@ what is blocking and what you need — and keep watching.
   round trip and `tests/nish-cmp.js` — the last release against this tree —
   are what prove the lowering. **The rolling freeze** still holds: `src/` may
   not use the construct in its own source until the seed compiles it, which is
-  the next release, and CI's `bootstrap` job fails the pull request that
-  tries.
+  the next release, and CI's `test` job, which builds `src/` with the seed,
+  fails the pull request that tries.
 - **Never emit an LLVM attribute you cannot cite a checker proof for.** Write
   the reason in `src/analysis/attributes.ts` beside the code.
 - **A struct layout change touches `src/codegen/runtime.ts` and `runtime.c` in the same

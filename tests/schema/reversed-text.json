@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "quoted": {
+      "type": "string",
+      "enum": [
+        "p\" q, r",
+        "s"
+      ]
+    },
+    "linked": {
+      "type": "string",
+      "externalDocs": {}
+    },
+    "spaced": {
+      "type": "string",
+      "description": "  \n\nbody"
+    },
+    "titled": {
+      "title": "Only a title",
+      "type": "string"
+    },
+    "nullFirst": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "x",
+        "y"
+      ]
+    },
+    "large": {
+      "type": "integer",
+      "enum": [
+        1,
+        5000000000
+      ]
+    }
+  },
+  "required": [
+    "quoted",
+    "linked",
+    "spaced",
+    "nullFirst",
+    "large"
+  ]
+}

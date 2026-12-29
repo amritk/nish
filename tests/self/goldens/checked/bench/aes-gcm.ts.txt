@@ -715,7 +715,7 @@ function aesGcmSeal(key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u8[] | n
   sharedWrite: via nish.wipe$arr.u8
   calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesKeyUsable nish.aesStore64 nish.ditEnter nish.ditLeave nish.wipe$arr.u8
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesGcmJ0#0 nish.aesGcmCtr#0 nish.aesGcmTag#1
-  pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3
+  pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3 nish.aesGcmCtr#1 nish.aesGcmTag#4 nish.wipe$arr.u8#0
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.aesGcmTag#5
   pointer plaintext: size=0 writesThrough=false captured=false passedTo=nish.aesGcmCtr#2
   stackSites=1 stackLocals=1
@@ -743,7 +743,7 @@ function aesGcmOpen(key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null
   sharedWrite: via nish.wipe$arr.u8
   calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesGcmTagMask nish.aesKeyUsable nish.aesLoad64 nish.ditEnter nish.ditLeave nish.wipe$arr.u64 nish.wipe$arr.u8
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesGcmJ0#0 nish.aesGcmTag#1 nish.aesGcmCtr#0
-  pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3
+  pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3 nish.aesGcmTag#4 nish.aesGcmCtr#1 nish.wipe$arr.u8#0
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.aesGcmTag#5
   pointer sealed: size=0 writesThrough=false captured=false passedTo=nish.aesGcmTag#6 nish.aesLoad64#0 nish.aesLoad64#0 nish.aesGcmCtr#2
   stackSites=1 stackLocals=1
@@ -1185,8 +1185,8 @@ function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): 
   calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20Poly1305TagMatch nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
-  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1
-  pointer sealed: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#2 nish.chacha20XorInto#1
+  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1 nish.chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0
+  pointer sealed: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#2 nish.chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0 nish.chacha20XorInto#1
   stackSites=1 stackLocals=1
   local +0:9 total: i32 (const)
   local +8:9 len: i32 (const)
@@ -1300,7 +1300,7 @@ function sealLoop(name: string, aes: boolean, key: AesKey, chachaKey: u8[], size
   escaping: aes name size
   calls: aeadSeal fail foldWord nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_overflow pattern report stamp
   pointer key: size=24 writesThrough=false captured=false passedTo=aeadSeal#1
-  pointer chachaKey: size=0 writesThrough=false captured=false passedTo=aeadSeal#2
+  pointer chachaKey: size=0 writesThrough=false captured=false passedTo=aeadSeal#2 foldWord#1 foldWord#1 foldWord#1 foldWord#1 foldWord#1
   pointer f: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -20:9 iv: u8[] (const)
@@ -1330,7 +1330,7 @@ function openLoop(name: string, aes: boolean, key: AesKey, chachaKey: u8[], size
   escaping: aes name size
   calls: aeadOpen aeadSeal fail foldWord nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic_overflow pattern report stamp
   pointer key: size=24 writesThrough=false captured=false passedTo=aeadSeal#1 aeadOpen#1
-  pointer chachaKey: size=0 writesThrough=false captured=false passedTo=aeadSeal#2 aeadOpen#2
+  pointer chachaKey: size=0 writesThrough=false captured=false passedTo=aeadSeal#2 aeadOpen#2 foldWord#1 foldWord#1
   pointer f: size=4 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local -33:9 aad: u8[] (const)

@@ -12,6 +12,6 @@ function test(): i32 -> @test [exported]
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +1:9 a: i32 (const)
-  local +2:9 b: i32 (const)
-  local +3:9 c: i32 (const)
-  local +4:9 d: i32 (const)
+  local +4:9 b: i32 (const)
+  local +5:9 c: i32 (const)
+  local +8:9 d: i32 (const)

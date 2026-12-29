@@ -1,0 +1,672 @@
+# Making sounds for a game
+
+`nish/sound/parts` has the parts that every sound is made of: tones, noise,
+envelopes, filters, struck objects, plucked strings and echoes. You join a few
+of them to make a gunshot, a bell or the wind, so a game needs no sound files.
+
+| You need | Reach for |
+| --- | --- |
+| a tone at a pitch | `Sine`, `Wave` (saw, square, triangle), `Fm` |
+| hiss, wind, rain, a rumble, crackle | `Noise` |
+| a loudness that rises or falls | `Adsr`, `Decay`, `Blast`, and `multiplyInto` to apply it |
+| a duller, thinner or boomier sound | `Filter` |
+| something hit: metal, wood, glass | `Modes` |
+| a string | `Pluck` |
+| an echo | `Delay` |
+| a sound at another speed | `resample` |
+| several sounds as one | `mixInto`, `fade`, `softClip`, `normalise` |
+
+Every part is listed, with its parameters and their ranges, in the
+[`nish/sound/parts` reference](../../reference/sound/parts.md).
+
+## Blocks of samples
+
+A sound is a list of samples, numbers from -1 to 1, and a sample rate that says
+how many of them go by in a second. 48000 is a good rate for a game. Every part
+works on a **block**: an `f32[]` that your program makes once and uses again
+and again. 128 samples is a good size, but any size works.
+
+The parts are of two kinds. A **source** writes over the whole block: a tone, a
+noise, a struck bell. An envelope is a source too: it writes a curve, and
+`multiplyInto` puts that curve on a sound. A **treatment** changes the block
+that is already there: a filter, an echo, a fade.
+
+Making a part sets aside its memory. After that, no part allocates, so you can
+make your parts at start-up and call them for as long as the game runs.
+
+## A bell, from start to finish
+
+A struck bell is two things at once: the short tap of the hammer, and the metal
+ringing on. The tap is noise that dies away in a hundredth of a second. The ring
+is a handful of pitches, which `Modes` holds together, each with the seconds it
+takes to fade. An echo puts the bell in a room.
+
+<!-- nish:ok -->
+```ts
+import { Decay, Delay, Filter, mixInto, Modes, multiplyInto, Noise, normalise } from "nish/sound/parts"
+
+const RATE: i32 = 48000
+
+/** Two seconds of one bell. */
+const makeBell = (): f32[] => {
+  // The pitches of the metal, the seconds each takes to fade, and its loudness.
+  const metal = new Modes(RATE, [440.0, 882.0, 1190.0, 1764.0, 2640.0], [2.0, 1.4, 1.1, 0.7, 0.4], [1.0, 0.6, 0.5, 0.3, 0.2])
+  // The hammer: noise that is gone in a hundredth of a second, with the low part taken out.
+  const hiss = new Noise(RATE, 1)
+  const thin = new Filter(RATE)
+  thin.highPass(2000.0, 0.7)
+  const tap = new Decay(RATE, 0.01)
+  // The room: the bell again, 0.09 seconds later, and again after that, fainter each time.
+  const room = new Delay(4800)
+
+  metal.strike(0.5)
+  tap.strike(0.4)
+
+  const block = new Array<f32>(128)
+  const curve = new Array<f32>(128)
+  const echo = new Array<f32>(128)
+  const sound: f32[] = []
+  while (sound.length < 96000) {
+    hiss.white(block)
+    thin.run(block)
+    tap.fill(curve)
+    multiplyInto(block, curve)
+
+    metal.fill(curve)
+    mixInto(block, curve, 1.0, 1.0)
+
+    // The delay gives back only the echo, so keep the bell and add the echo to it.
+    echo.fill(0.0)
+    mixInto(echo, block, 1.0, 1.0)
+    room.run(echo, 4320.0, 0.4)
+    mixInto(block, echo, 0.3, 0.3)
+
+    for (const sample of block) {
+      sound.push(sample)
+    }
+  }
+  // The loudest sample becomes 0.9, whatever the parts added up to.
+  normalise(sound, 0.9)
+  return sound
+}
+
+export const main = (): i32 => {
+  const bell = makeBell()
+  let loudest: f32 = 0.0
+  for (const sample of bell) {
+    loudest = Math.max(loudest, Math.abs(sample))
+  }
+  console.log(`${bell.length} samples, the loudest at ${Math.round(toF64(loudest) * 100.0)} percent`)
+  return 0
+}
+```
+
+```
+96000 samples, the loudest at 90 percent
+```
+
+To hear it, give it to [`nish/gfx/audio`](gfx-games.md#sound) once, at start-up.
+`gfxAddSound` takes `f64` samples, so copy it across first:
+
+```ts
+import { gfxAddSound, gfxPlaySound } from "nish/gfx/audio"
+
+const samples: f64[] = []
+for (const sample of makeBell()) {
+  samples.push(toF64(sample))
+}
+const BELL = gfxAddSound(samples, 48000)
+
+// In the step hook, when something hits the bell:
+gfxPlaySound(BELL, 0.8, 0.0)
+```
+
+A lower pitch makes a bigger bell. A shorter fade makes it wood rather than
+metal, and more pitches that are close together make it a sheet of tin.
+
+## A setting that moves
+
+A pitch, a filter or a delay's time can change while it plays. Give the part its
+new setting before the next block, and it moves there in a straight line across
+that block instead of jumping. The feedback of a delay does not move: a new one
+applies from the block's first sample. In a block of only a few samples there is little to
+spread the change over, so a large one can still click. A drum is a sine whose
+pitch falls this way:
+
+<!-- nish:ok -->
+```ts
+import { Decay, multiplyInto, Sine } from "nish/sound/parts"
+
+export const main = (): i32 => {
+  const tone = new Sine(48000)
+  const fall = new Decay(48000, 0.3)
+  const block = new Array<f32>(128)
+  const curve = new Array<f32>(128)
+
+  fall.strike(0.8)
+  let pitch: f64 = 160.0
+  for (let k: i32 = 0; k < 100; k++) {
+    tone.fill(block, pitch)
+    fall.fill(curve)
+    multiplyInto(block, curve)
+    // Play or keep `block` here.
+    pitch = 50.0 + (pitch - 50.0) * 0.9
+  }
+  console.log(`The drum ended at ${Math.round(pitch)} cycles a second`)
+  return 0
+}
+```
+
+```
+The drum ended at 50 cycles a second
+```
+
+A smaller block follows a fast change more closely, and costs a little more.
+
+## A setting that makes no sense
+
+No part fails and none panics. A setting outside its range, or one that is not a
+number, becomes one that works; the reference gives the range of each. A
+treatment reads a sample that is not a number as silence, so one bad sample does
+not stay in a filter or an echo. A program built with `--deny-panics` can call
+every part.
+
+Noise comes from the seed you give it, so the same calls make the same sound
+every time. Give two sounds two seeds when they play together, or they will be
+the same noise twice.
+
+## Whole sounds, ready made
+
+For the sounds most games need, you do not have to join the parts yourself.
+`nish/sound/foley` makes footsteps, hits, scrapes and breaks, and
+`nish/sound/effects` makes the short sounds a game answers with. Each call
+returns one whole sound as a new `f32[]`, so call it while the game loads and
+play the result later, as with the bell above.
+
+The last number of every call is a **seed**. The same seed gives the same sound
+every time. Another seed gives another sound of the same kind, as two real steps
+on the same gravel are never quite alike. An effect whose `vary` you set to 0 can
+sound the same with every seed.
+
+## Footsteps
+
+A `Footsteps` is one walker. Tell it the ground, how the feet land, the
+walker's weight in kilograms and how many different steps to make. Then tell it
+how far the walker moved in each frame. `moved` says when a step is due, and
+`next` picks one, never the same one twice in a row:
+
+<!-- nish:ok -->
+```ts
+import { Footsteps, Gait, Surface } from "nish/sound/foley"
+
+export const main = (): i32 => {
+  // Eight different steps of an 80 kg walker on gravel, made once at start-up.
+  const steps = new Footsteps(48000, Surface.Gravel, Gait.Walk, 80.0, 8, 1)
+
+  // Ten seconds of a game at 60 frames a second, walking 1.4 metres a second.
+  let played: i32 = 0
+  for (let frame: i32 = 0; frame < 600; frame++) {
+    if (steps.moved(1.4 / 60.0)) {
+      const sound = steps.next()
+      if (sound.length > 0) {
+        // Play `sound` here.
+        played++
+      }
+    }
+  }
+  console.log(`${played} steps in ten seconds`)
+  return 0
+}
+```
+
+```
+18 steps in ten seconds
+```
+
+Give each ground its own `Footsteps`, and use the one under the walker's feet. A
+runner is `Gait.Run`, which has a longer stride, and `Gait.Crouch` is quiet with
+a short one. `Gait.Jump` and `Gait.Land` are not about distance, so `moved` is
+always false for them: play `next` when the jump or the landing happens.
+
+To play a step through `nish/gfx/audio`, add each of `steps.sounds` at start-up
+as the bell was added, and keep the ids in the same order. `nextIndex` then
+chooses as `next` does, but says where the step is in `sounds`, which is also
+where its id is:
+
+<!-- nish:ok -->
+```ts
+import { gfxAddSound32, gfxPlaySound } from "nish/gfx/audio"
+import { Footsteps, Gait, Surface } from "nish/sound/foley"
+
+export const main = (): i32 => {
+  // Six steps on wood, and the id of each.
+  const steps = new Footsteps(48000, Surface.Wood, Gait.Walk, 80.0, 6, 1)
+  const ids: i32[] = []
+  for (const sound of steps.sounds) {
+    ids.push(gfxAddSound32(sound, 48000))
+  }
+
+  // In the frame loop, with how far the walker moved in this frame.
+  if (steps.moved(0.8)) {
+    const pick = steps.nextIndex()
+    if (pick >= 0 && pick < ids.length) {
+      gfxPlaySound(ids[pick], 0.6, 0.0)
+    }
+  }
+  console.log(`${ids.length} steps to choose from`)
+  return 0
+}
+```
+
+```
+6 steps to choose from
+```
+
+`nish/gfx/audio` holds at most 64 sounds, with 1,048,576 samples between them,
+about 22 seconds at 48,000 a second, and a sound once added stays. Eight walking
+steps for each of the twelve grounds are 96 sounds, and they do not all fit. Add
+only the grounds your game walks on, or make fewer steps of each. A sound that
+did not fit has the id `GFX_NO_SOUND`.
+
+`footstep` makes a single step, if you want to choose for yourself.
+
+## Hits, scrapes and breaks
+
+These three take what the thing is made of, how big it is in metres, and how hard
+it is hit, from 0 to 1:
+
+<!-- nish:ok -->
+```ts
+import { impact, Material, scrape, shatter } from "nish/sound/foley"
+
+const RATE: i32 = 48000
+
+/** The loudest sample, as a percentage. */
+const loudest = (sound: readonly f32[]): f64 => {
+  let most: f32 = 0.0
+  for (const sample of sound) {
+    most = Math.max(most, Math.abs(sample))
+  }
+  return Math.round(toF64(most) * 100.0)
+}
+
+export const main = (): i32 => {
+  const tap = impact(RATE, Material.Metal, 0.4, 0.1, 1)
+  const clang = impact(RATE, Material.Metal, 0.4, 1.0, 1)
+  // A wooden crate dragged for a second and a half, and a window breaking.
+  const drag = scrape(RATE, Material.Wood, 0.8, 0.5, 1.5, 1)
+  const smash = shatter(RATE, Material.Glass, 1.0, 0.9, 1)
+  console.log(`tap ${loudest(tap)} percent, clang ${loudest(clang)} percent`)
+  console.log(`drag ${drag.length} samples, smash ${loudest(smash)} percent`)
+  return 0
+}
+```
+
+```
+tap 24 percent, clang 95 percent
+drag 72000 samples, smash 80 percent
+```
+
+More force is louder and, in all but the smallest things, also brighter, as it is
+when you really hit something. So make a soft hit with less force instead of
+playing a hard one quietly. A
+bigger thing sounds lower. In a game, make a soft, a middling and a hard hit of
+each thing at start-up, and choose by the speed of the collision.
+
+## Effects
+
+An `Effect` starts as one of the named sounds in `Start`. Some are lifelike:
+`Knife`, `Door`, `Clothing`, `Gear`, `Hit`, `Headshot` and `Explosion`. Others
+belong to an arcade: `Laser`, `Jump`, `Pickup`, `PowerUp`, `HitMarker`,
+`MenuMove`, `MenuSelect` and `MenuBack`. Every setting is a field that you can
+change before `render` makes the sound:
+
+<!-- nish:ok -->
+```ts
+import { Effect, Shape, Start } from "nish/sound/effects"
+
+export const main = (): i32 => {
+  // Four lasers, alike but not the same, so that rapid fire does not sound stuck.
+  const laser = new Effect(Start.Laser)
+  const shots: f32[][] = []
+  for (let seed: i32 = 1; seed <= 4; seed++) {
+    shots.push(laser.render(48000, seed))
+  }
+
+  // Your own pickup: a softer tone, and a tune of three notes instead of two.
+  const coin = new Effect(Start.Pickup)
+  coin.shape = Shape.Triangle
+  coin.notes = [1.0, 1.25, 1.5]
+  coin.fall = 0.5
+  const found = coin.render(48000, 1)
+
+  console.log(`${shots.length} lasers, and a pickup of ${found.length} samples`)
+  return 0
+}
+```
+
+```
+4 lasers, and a pickup of 27167 samples
+```
+
+An effect is a tone, a hiss, something struck and something rubbed, added
+together. `tone`, `hiss`, `struck` and `rubbed` say how much there is of each,
+and 0 leaves it out. The tone starts at `hz` and slides to `hzTo` in `slide`
+seconds. When `slide` is 0 it stays at `hz`, and `hzTo` is not used. `times` and `gap` repeat the whole of it, which is how the
+door slams and then its latch follows. `vary` is how far apart two seeds are.
+
+Every ready-made sound starts and ends in silence, so none of them clicks, and
+none goes above 0.95. The [`nish/sound/foley`](../../reference/sound/foley.md)
+and [`nish/sound/effects`](../../reference/sound/effects.md) references list
+every ground, material and field with its range.
+
+## Sounds in a place
+
+`nish/sound/mixer` plays your sounds in a 3D world. Each sound has a place, and
+the listener hears where it is: to the left, behind, above or far away. A
+`SoundWorld` holds everything. Make one at start-up, give it your sounds, and
+then tell it three things as the game runs: where the listener is, what starts
+to play, and what has moved.
+
+Distances are in metres. `x` goes right, `y` goes up and `z` goes back, so a
+listener who looks straight ahead looks along `0, 0, -1`. These are the
+directions `nish/gfx/mat4` uses, so a camera's place and direction can be
+passed as they are.
+
+This program puts a bee two metres to the right, and measures what each ear
+gets:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Noise } from "nish/sound/parts"
+
+const BLOCK: i32 = 128
+
+/** Mix a fifth of a second, and say how loud each ear was. */
+const hear = (world: SoundWorld, out: Float32Array): void => {
+  let left: f64 = 0.0
+  let right: f64 = 0.0
+  for (let k: i32 = 0; k < 75; k++) {
+    world.mix(out, BLOCK)
+    for (let i: i32 = 0; i < toI32(out.length) - 1; i += 2) {
+      left += toF64(Math.abs(out[i]))
+      right += toF64(Math.abs(out[i + 1]))
+    }
+  }
+  console.log(left > right * 1.2 ? "louder on the left" : right > left * 1.2 ? "louder on the right" : "the same on both sides")
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  // A second of noise, which repeats until it is stopped.
+  const buzz = new Array<f32>(48000)
+  new Noise(48000, 1).pink(buzz)
+  const BUZZ = world.addLoop(buzz, 0)
+
+  // The listener's place, the way they look, and the way that is up for them.
+  world.listen(0.0, 1.7, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  const bee = world.playAt(BUZZ, 2.0, 1.7, 0.0, 0.5, SOUND_NOW)
+
+  const out = new Float32Array(256) // left, right, left, right, ...
+  hear(world, out)
+  // The listener turns to face the bee, and half a second goes by.
+  world.listen(0.0, 1.7, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+  for (let k: i32 = 0; k < 188; k++) {
+    world.mix(out, BLOCK)
+  }
+  hear(world, out)
+  // The bee flies round to the left, and half a second goes by.
+  world.moveTo(bee, 0.0, 1.7, -2.0)
+  for (let k: i32 = 0; k < 188; k++) {
+    world.mix(out, BLOCK)
+  }
+  hear(world, out)
+  return 0
+}
+```
+
+```
+louder on the right
+the same on both sides
+louder on the left
+```
+
+`playAt` answers a **voice**, a number that stands for this one playing of the
+sound. Keep it if the sound will move, change or stop. A voice that has ended is
+safe to use: `moveTo`, `stop` and the rest do nothing with it, and
+`world.playing(voice)` is false.
+
+The volume is the loudness one metre away. It halves each time the distance
+doubles, and high sounds fade a little sooner than low ones. Closer than one
+metre is no louder.
+
+Every call is listed in the
+[`nish/sound/mixer` reference](../../reference/sound/mixer.md).
+
+### Hear it
+
+In a game, mix what [`nish/gfx/stream`](gfx-games.md#sound-made-while-the-game-runs)
+asks for in each step, and push it. Keep the world and the buffer in an object:
+`mix` writes to the buffer, and a constant of the module cannot be passed to
+something that writes to it.
+
+<!-- nish:ok -->
+```ts
+import { gfxStreamLead, gfxStreamNeeds, gfxStreamPush } from "nish/gfx/stream"
+import { SoundWorld } from "nish/sound/mixer"
+
+/** The sound of the game: one for the whole of it. */
+class GameSound {
+  readonly world: SoundWorld
+  readonly out: Float32Array
+
+  constructor() {
+    this.world = new SoundWorld()
+    this.out = new Float32Array(16384) // 2 * GFX_STREAM_QUEUE_MAX
+  }
+
+  /** Call it in the step hook, after every listen, playAt and moveTo of the step. */
+  play(): void {
+    const frames = gfxStreamNeeds()
+    if (frames > 0) {
+      this.world.setLead(toF64(gfxStreamLead()))
+      this.world.mix(this.out, frames)
+      gfxStreamPush(this.out, frames)
+    }
+  }
+}
+
+export const main = (): i32 => {
+  const sound = new GameSound() // before runApp
+  sound.play() // in each step
+  return 0
+}
+```
+
+Both work at 48,000 frames a second. Making the world sets aside its memory: 60
+seconds of sounds in all, or the number of samples you pass to `SoundWorld`.
+`add` copies a sound in, and each takes 12 samples more than it has. After that, playing, moving and mixing allocate
+nothing.
+
+### Distance and speed
+
+Sound takes about 3 milliseconds to cross a metre, so a gun 343 metres away is
+heard a second after its flash. The mixer does this for you. It also takes off
+the time the stream keeps in hand, which `setLead` tells it, so a near sound is
+not late twice.
+
+A voice that comes closer sounds higher, and one that goes away sounds lower,
+as a passing car does. This is the Doppler effect. It comes from `moveTo` and
+`listen`, so call them once a step for whatever moves. A move at half the speed
+of sound or more is taken for a jump, as when a player is put somewhere else,
+and does not bend the pitch.
+
+Call `occlude(voice, amount)` when something is in the way. Your game knows its
+walls, so it picks the amount: 0 for a clear path, 1 for a closed door. The
+voice gets quieter and duller together.
+
+### Headphones and speakers
+
+A world starts out made for headphones. Each ear hears a sound at its own
+moment and with its own tone, which is how a listener tells front from back and
+above from below. The ears are worked out from the shape of an average head, so
+some people will place a sound more easily than others.
+
+Through speakers that does not work, because both ears hear both speakers. Call
+`world.headphones(false)` and the mixer only shares each sound out between left
+and right. Nothing can tell your game what the player wears, so put the choice in
+your settings menu.
+
+### When there are too many sounds
+
+A world plays up to 256 voices, and up to 64 of them are heard. When more could
+be, the quietest give way, over 5 milliseconds. A voice that is not heard keeps
+its place in its sound, so it comes in where it should be. One that has not been
+heard yet has to be louder than one that is. One that was heard and is not now
+has to be half as loud again, so that two sounds do not take turns.
+
+While all 64 are busy, eight louder sounds can start at the same moment and be
+heard at once. The ones after those wait for others to give way, about 5
+milliseconds for each eight. A sound that waits still starts from its beginning,
+so a shot keeps its crack. A loop fades in where it would have been.
+
+When a voice matters more than its loudness says, as a line of speech does, call
+`setPriority(voice, 1)`: it goes ahead of every voice with a lower number.
+
+A play that cannot be is answered with `SOUND_NO_VOICE`, and `world.refused()`
+counts them. No call panics. A place that is not a number is refused, and a
+volume or a sample that makes no sense becomes one that does, so one bad number
+never reaches the player's ears.
+
+### Buses, music and layers
+
+Every voice belongs to one of four **buses**: `SOUND_EFFECTS` (where `playAt`
+puts it), `SOUND_AMBIENCE`, `SOUND_MUSIC` and `SOUND_INTERFACE`. `setBus` moves a
+voice, and `fadeBus` brings a whole bus to a volume, which is all a settings
+menu needs. `duck` turns one bus down while another is loud.
+
+Music has no place. `playNote` plays a sound at a pitch, in one of 16
+**layers**, and on an exact frame while fewer than 64 voices are heard and
+no more than eight others are dying away. `fadeLayer` brings a layer in or out,
+and the notes that sound already go with it. This program starts two notes
+together and then takes the drums away:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_EFFECTS, SOUND_INTERFACE, SOUND_MUSIC, SOUND_NO_LAYER, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Sine } from "nish/sound/parts"
+
+const DRUMS: i32 = 0
+const STRINGS: i32 = 1
+
+/** The loudest sample of the next `blocks` blocks, in hundredths. */
+const loudest = (world: SoundWorld, out: Float32Array, blocks: i32): f64 => {
+  let peak: f64 = 0.0
+  for (let k: i32 = 0; k < blocks; k++) {
+    world.mix(out, 128)
+    for (const sample of out) {
+      peak = Math.max(peak, toF64(Math.abs(sample)))
+    }
+  }
+  return Math.round(peak * 100.0)
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const wave = new Array<f32>(48000)
+  new Sine(48000).fill(wave, 220.0)
+  const NOTE = world.addLoop(wave, 0)
+
+  // Music goes down by a half while the effects are loud.
+  world.duck(SOUND_MUSIC, SOUND_EFFECTS, 0.5)
+
+  // Both start on the same frame, a tenth of a second from now. The second is
+  // an octave up, because it is played twice as fast.
+  const start = world.now() + 4800.0
+  world.playNote(NOTE, DRUMS, start, 1.0, 0.5, 0.0)
+  world.playNote(NOTE, STRINGS, start, 2.0, 0.25, 0.0)
+
+  // A click for a menu is a note in no layer, on the interface bus.
+  const click = world.playNote(NOTE, SOUND_NO_LAYER, SOUND_NOW, 4.0, 0.1, 0.0)
+  world.setBus(click, SOUND_INTERFACE)
+  world.stop(click)
+
+  const out = new Float32Array(256)
+  console.log(`before the notes: ${loudest(world, out, 37) > 10.0 ? "loud" : "quiet"}`)
+  console.log(`both layers: ${loudest(world, out, 200)}`)
+  world.fadeLayer(DRUMS, 0.0, 9600.0)
+  loudest(world, out, 80)
+  console.log(`the strings alone: ${loudest(world, out, 100)}`)
+  return 0
+}
+```
+
+```
+before the notes: quiet
+both layers: 46
+the strings alone: 18
+```
+
+When everything together would be too loud, the mixer bends the peaks so that no
+sample passes 1. A mix that stays under 0.8 is not changed at all.
+
+### Sound you make as you go
+
+An engine or the wind is made block by block, not played from the bank.
+`playLive` starts a voice at a place that plays what you push to it:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_NO_VOICE, SoundWorld } from "nish/sound/mixer"
+import { Noise } from "nish/sound/parts"
+
+const BLOCK: i32 = 128
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const gusts = new Noise(48000, 1)
+  const block = new Array<f32>(BLOCK)
+  const out = new Float32Array(256) // left, right, left, right, ...
+
+  const wind = world.playLive(0.0, 10.0, -30.0, 1.0)
+  if (wind === SOUND_NO_VOICE) {
+    return 1
+  }
+  for (let k: i32 = 0; k < 100; k++) {
+    gusts.pink(block) // make the next samples
+    world.pushLive(wind, block, BLOCK) // hand them over
+    world.mix(out, BLOCK) // and mix as many
+  }
+  console.log(`the wind blows: ${world.playing(wind)}`)
+  return 0
+}
+```
+
+```
+the wind blows: true
+```
+
+There can be 16 live voices, and each holds up to 4,096 samples. One that runs
+out is silent until you push more. A live voice has a place, but it is heard at
+once however far away it is, and its pitch does not bend as it moves.
+
+### What it costs
+
+Voices that are heard cost the most, and voices that move cost more than ones
+that stand still. This is the part of one core that a mix took on a server
+processor running near 2.9 GHz, with every voice moving:
+
+| voices heard | a program | a page with SIMD | a page without |
+| --- | ---: | ---: | ---: |
+| 16 | 0.5 % | 0.8 % | 2.4 % |
+| 32 | 1.0 % | 1.6 % | 4.7 % |
+| 64 | 1.9 % | 3.1 % | 9.3 % |
+| 64 of 256 placed | 2.1 % | 3.4 % | 9.5 % |
+| 64, on speakers | 0.7 % | 1.0 % | 2.2 % |
+
+The modules for the pages were linked by `scripts/build.sh` with `--opt speed`.
+A page's module is linked without SIMD unless you ask for it with
+`--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
+does. If your page must run without SIMD, keep to about 32 voices with a place,
+or use the speakers.

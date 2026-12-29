@@ -805,21 +805,23 @@ static int32_t nish_i32_at(const nish_array *a, int32_t i) {
    send; then one `sendto` a datagram, since Winsock has no `sendmmsg`. A
    failure on the first is answered, on a later one the count sent. */
 int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
-                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs, int32_t n) {
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
+                            const nish_array *ecns, int32_t n) {
   if (n < 0) return -22;
   if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
-  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n)
+  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n ||
+      ecns->len < (uint64_t)n)
     return -22;
-  int seg = 0;
+  int offload = 0;
   for (int32_t i = 0; i < n; i++) {
     int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
-    int32_t sg = nish_i32_at(segs, i);
+    int32_t sg = nish_i32_at(segs, i), e = nish_i32_at(ecns, i);
     if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
-        (uint32_t)sg > 65535)
+        (uint32_t)sg > 65535 || (uint32_t)e > 3)
       return -22;
-    if (sg > 0) seg = 1;
+    offload |= sg > 0 || e > 0;
   }
-  if (seg) return -95;
+  if (offload) return -95;
   if (!nish_net_sock(fd)) return -9;
   SOCKET s = NISH_SOCK(fd);
   int af = n > 0 ? nish_net_family(s) : 0;
@@ -1504,8 +1506,11 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
    bench/runtime-copies' ring echo cases a view gains from 512 bytes and
    costs instructions at 16 and 200 bytes, so the floor sits at 256, the
    lowest of the floors swept (0, 128, 256, 1,024) that raised no case. A
-   copied receive also gives its buffer back to the ring at once, which a
-   server of many connections sending small requests wants. */
+   second sweep (0, 64, 128, 256) that counts each case's memcpy kept it:
+   below 256 a view cuts the receive's copy by about a third and adds more
+   than that saves (the README's "The floor swept again"). A copied
+   receive also gives its buffer back to the ring at once, which a server
+   of many connections sending small requests wants. */
 #ifndef NR_VIEW_MIN
 #define NR_VIEW_MIN 256
 #endif
@@ -1780,6 +1785,15 @@ static void nr_append(struct nr_vent *v) {
   v->next = NULL;
   if (nr_tail) nr_tail->next = v; else nr_head = v;
   nr_tail = v;
+  v->listed = 1;
+}
+
+/* Puts a listed source at the head, so the next wait reports it first. */
+static void nr_to_head(struct nr_vent *v) {
+  nr_unlist(v);
+  v->next = nr_head;
+  if (nr_head) nr_head->prev = v; else nr_tail = v;
+  nr_head = v;
   v->listed = 1;
 }
 
@@ -2589,7 +2603,13 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        it, half, or every other wait with room for one, so a descriptor such
        as `signalFd()` is not starved by them (NURING-18). */
     int room = max - n;
-    if (room == 0) room = max > 1 ? max / 2 : (nr_turn ^= 1);
+    /* The last slot of a batch that filled: the collect left the batch's
+       slots at the tail in order, and `nr_pump` below only adds after them. */
+    struct nr_vent *last = NULL;
+    if (room == 0) {
+      room = max > 1 ? max / 2 : (nr_turn ^= 1);
+      last = nr_tail;
+    }
     struct epoll_event e[NR_EVENTS];
     int woke = 0, k = -2, watch;
     /* A loop of ring slots and at most `signalFd()` sleeps on its ring, and
@@ -2634,8 +2654,16 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
     }
     int got_fds = 0;
     for (int i = 0; i < k; i++) got_fds += !(e[i].data.u64 >> 32);
-    /* The slots this drops stay listed and ready, and a later wait reports them. */
-    if (n + got_fds > max) n = max - got_fds;
+    /* Only a full batch is cut, `room` being what is left otherwise. The slots
+       it drops go back to the head, in order, for the next wait to report
+       first: left at the tail behind the ones reported, the same slots were
+       dropped again whenever the ready ones came round in step with the batch
+       (NURING-72). */
+    for (; n + got_fds > max; n--) {
+      struct nr_vent *v = last;
+      last = v->prev;
+      nr_to_head(v);
+    }
     for (int i = 0; i < k; i++) {
       if (e[i].data.u64 >> 32) {
         woke = 1;
@@ -3380,33 +3408,34 @@ static int32_t nish_i32_at(const nish_array *a, int32_t i) {
   return v;
 }
 
-/* `udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, n)`: message `i`
-   is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
+/* `udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, ecns, n)`:
+   message `i` is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
    `addrs[addrOffs[i]]`, cut into `segs[i]`-byte datagrams by `UDP_SEGMENT`
-   when `segs[i] > 0`. Linux sends a chunk in one `sendmmsg` and stops at the
-   first short chunk; Darwin sends each in a `sendmsg` and answers -95 for any
-   segment above 0 before it sends anything. The count of messages sent, or
-   the negative errno of the first one when it failed; a later failure answers
-   the count before it. */
+   when `segs[i] > 0`, each with the ECN bits `ecns[i]`. Linux sends a chunk
+   in one `sendmmsg` and stops at the first short chunk; Darwin sends each in
+   a `sendmsg` and answers -95 for any segment or mark above 0 before it sends
+   anything. The count of messages sent, or the negative errno of the first one
+   when it failed; a later failure answers the count before it. */
 int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
                             const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
-                            int32_t n) {
+                            const nish_array *ecns, int32_t n) {
   if (n < 0) return -22;
   if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
-  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n)
+  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n ||
+      ecns->len < (uint64_t)n)
     return -22;
-  int gso = 0;
+  int offload = 0;
   for (int32_t i = 0; i < n; i++) {
     int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
-    int32_t s = nish_i32_at(segs, i);
+    int32_t s = nish_i32_at(segs, i), e = nish_i32_at(ecns, i);
     if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
-        (uint32_t)s > 65535)
+        (uint32_t)s > 65535 || (uint32_t)e > 3)
       return -22;
-    gso |= s > 0;
+    offload |= s > 0 || e > 0;
   }
   int32_t done = 0;
 #if defined(__linux__)
-  (void)gso;
+  (void)offload;
   while (done < n) {
     int k = n - done < NISH_BATCH_CHUNK ? n - done : NISH_BATCH_CHUNK;
     struct mmsghdr mm[NISH_BATCH_CHUNK];
@@ -3415,7 +3444,7 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
     /* Zeroed, so the padding `CMSG_SPACE` adds is too. */
     union {
       struct cmsghdr h;
-      char b[CMSG_SPACE(sizeof(uint16_t))];
+      char b[CMSG_SPACE(sizeof(uint16_t)) + CMSG_SPACE(sizeof(int))];
     } cm[NISH_BATCH_CHUNK];
     memset(mm, 0, sizeof mm[0] * (size_t)k);
     memset(cm, 0, sizeof cm[0] * (size_t)k);
@@ -3431,14 +3460,28 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
       m->msg_iov = &iov[j];
       m->msg_iovlen = 1;
       int32_t s = nish_i32_at(segs, i);
+      int e = nish_i32_at(ecns, i);
+      size_t used = 0;
       if (s > 0) {
         uint16_t size = (uint16_t)s;
         cm[j].h.cmsg_level = SOL_UDP;
         cm[j].h.cmsg_type = UDP_SEGMENT;
         cm[j].h.cmsg_len = CMSG_LEN(sizeof size);
         memcpy(CMSG_DATA(&cm[j].h), &size, sizeof size);
+        used = CMSG_SPACE(sizeof size);
+      }
+      if (e > 0) {
+        struct cmsghdr *h = (struct cmsghdr *)(cm[j].b + used);
+        int v4 = sa[j].sa.sa_family == AF_INET;
+        h->cmsg_level = v4 ? IPPROTO_IP : IPPROTO_IPV6;
+        h->cmsg_type = v4 ? IP_TOS : IPV6_TCLASS;
+        h->cmsg_len = CMSG_LEN(sizeof e);
+        memcpy(CMSG_DATA(h), &e, sizeof e);
+        used += CMSG_SPACE(sizeof e);
+      }
+      if (used > 0) {
         m->msg_control = cm[j].b;
-        m->msg_controllen = sizeof cm[j].b;
+        m->msg_controllen = used;
       }
     }
     int r = sendmmsg(fd, mm, (unsigned)k, 0);
@@ -3447,7 +3490,7 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
     if (r < k) break;
   }
 #else
-  if (gso) return -95;
+  if (offload) return -95;
   if (n == 0) return 0;
   /* Darwin's IPv6 socket takes an IPv4 peer only in its mapped form. */
   nish_sockaddr self;

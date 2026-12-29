@@ -1,7 +1,11 @@
 #!/usr/bin/env node
-// Check every relative Markdown link (and heading anchor) in the repository's docs.
+// Check every relative Markdown link (and heading anchor) in the repository's
+// docs, and the length of the paragraphs in those written for readers.
 //
-//   node docs/check-links.mjs            exit 1 and list every broken link
+//   node docs/check-links.mjs            exit 1 and list every problem
+//   node docs/check-links.mjs --update   the same, and lower the counts of
+//                                        scripts/long-paragraphs.txt that can
+//                                        come down; it never raises or adds one
 //
 // Scans README.md, CHANGELOG.md, std/README.md, src/README.md, the instruction
 // files (CLAUDE.md, AGENTS.md, llms.txt, .claude/*.md, bench/README.md,
@@ -38,9 +42,23 @@
 // every route's `filepath` must be an existing .md file, and every page under
 // docs/guide/ must be reached by some route, so a page cannot be written and
 // then never published.
+//
+// In the pages `boundToLength` lists, a paragraph or a list item over 120 words
+// fails (scripts/long-paragraphs.mjs counts them), unless the file holds no
+// more of them than its line in scripts/long-paragraphs.txt allows. The paths
+// are here and not in that module, which a test runs on a tree of its own.
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { pageOpenedBy } from "../scripts/language-pages.mjs"
+import { checkLongParagraphs } from "../scripts/long-paragraphs.mjs"
+
+const args = process.argv.slice(2)
+const unknown = args.find((arg) => arg !== "--update")
+if (unknown !== undefined) {
+  console.error(`check-links: unknown argument ${unknown}; the one flag is --update`)
+  process.exit(2)
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -288,21 +306,21 @@ const collectPages = (entries) => {
 collectPages(routes)
 
 // docs/LANGUAGE.md is not routed, but scripts/gen-reference.mjs publishes it
-// cut at its `##` headings as docs/reference/language/<slug>.md, keeping every
-// heading's anchor, so a routed page links a section of the spec there. Each
-// GitHub heading slug of the spec, to the slug of the `##` section holding it
-// (null before the first).
+// cut into pages by scripts/language-pages.mjs, keeping every heading's anchor,
+// so a routed page links a section of the spec there. Each GitHub heading slug
+// of the spec, to the page holding it and whether it is that page's title.
 const languageFile = "docs/LANGUAGE.md"
 let languageHome = null
-const languageSection = (fragment) => {
+const languageHeading = (fragment) => {
   if (languageHome === null) {
     languageHome = new Map()
     let section = null
+    let page = "docs/reference/language.md"
     for (const { level, slug } of githubHeadings(fs.readFileSync(path.join(root, languageFile), "utf8"))) {
-      if (level === 2) {
-        section = slug
-      }
-      languageHome.set(slug, section)
+      const opened = pageOpenedBy(level, slug, section)
+      section = level === 2 ? slug : section
+      page = opened ?? page
+      languageHome.set(slug, { page, title: opened !== null })
     }
   }
   return languageHome.get(fragment.toLowerCase())
@@ -319,15 +337,11 @@ const sitePageOf = (rel, fragment) => {
     if (fragment === undefined || fragment === "") {
       return "docs/reference/language.md"
     }
-    const section = languageSection(fragment)
-    if (section === undefined) {
+    const heading = languageHeading(fragment)
+    if (heading === undefined || !routedPages.has(path.join(root, heading.page))) {
       return null
     }
-    const page = section === null ? "docs/reference/language.md" : `docs/reference/language/${section}.md`
-    if (!routedPages.has(path.join(root, page))) {
-      return null
-    }
-    return section === fragment.toLowerCase() ? page : `${page}#${fragment}`
+    return heading.title ? heading.page : `${heading.page}#${fragment}`
   }
   if (!routedPages.has(path.join(root, rel))) {
     return null
@@ -454,11 +468,36 @@ for (const page of files.filter((f) => f.startsWith(guideDir))) {
     problems.push(`${path.relative(root, page)}: no route in scalar.config.json reaches this guide page`)
   }
 }
+
+/** Whether the page at `rel` is written for readers, so that its paragraphs are held to a length. */
+const boundToLength = (rel) =>
+  /^docs\/(?:guide|reference|security)\//.test(rel) ||
+  /^bench\/(?:.*\/)?README\.md$/.test(rel) ||
+  [
+    "docs/BENCHMARKS.md",
+    "docs/INSTALL.md",
+    "docs/LANGUAGE.md",
+    "docs/RUN_UNDER_NODE.md",
+    "std/README.md",
+  ].includes(rel)
+
+const long = checkLongParagraphs({
+  root,
+  files: [...new Set([...files, ...listMarkdown(path.join(root, "bench"))])]
+    .map((file) => path.relative(root, file).split(path.sep).join("/"))
+    .filter(boundToLength),
+  list: "scripts/long-paragraphs.txt",
+  command: "node docs/check-links.mjs --update",
+  update: args.includes("--update"),
+})
+problems.push(...long.problems)
+if (long.notices.length > 0) {
+  console.log(long.notices.join("\n"))
+}
+
 if (problems.length > 0) {
   console.error(problems.join("\n"))
-  console.error(
-    `\n${problems.length} broken link(s) or route(s) in ${files.length} files (${checked} links checked)`
-  )
+  console.error(`\n${problems.length} problem(s) in ${files.length} files (${checked} links checked)`)
   process.exit(1)
 }
 console.log(`ok: ${checked} links in ${files.length} Markdown files`)

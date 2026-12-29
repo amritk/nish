@@ -3,7 +3,7 @@
 // (docs/wp51-function-references.md §2.3, §6), and the table a wide set is
 // lowered to (WP93 S2).
 
-import { Emitter, foreignExtended, isNarrowAbi } from "../../codegen/emit"
+import { abiExtension, Emitter, foreignExtended } from "../../codegen/emit"
 import { emitPanicTail } from "../../codegen/builtins"
 import { IRBlock, IRFunction, paramValue } from "../../codegen/ir"
 import { Node } from "../../syntax/nodes"
@@ -249,14 +249,16 @@ const withoutDbg = (instr: string): string => {
 /**
  * The function a `declare function`'s callback argument names (WP66 S6), as
  * the checker recorded it (`checkCallbackArgument`), or null for any other
- * argument.
+ * argument. An instantiation's body shares its nodes with every other
+ * instantiation of its template, so the record is the one made over the side
+ * tables this body is emitted from.
  */
 export const callbackOf = (emitter: Emitter, arg: Node): FunctionSig | null => {
   const bare = unwrapParens(arg)
-  const args = emitter.program.callbackArgs
-  for (let i = 0; i < args.length; i = i + 1) {
-    if (args[i].id === bare.id) {
-      return emitter.program.callbackFns[i]
+  const { callbackArgs: args, callbackFns: fns, callbackTables: tables } = emitter.program
+  for (let i = 0; i < args.length && i < fns.length && i < tables.length; i = i + 1) {
+    if (args[i].id === bare.id && tables[i] === emitter.program.nodeCallees) {
+      return fns[i]
     }
   }
   return null
@@ -292,10 +294,11 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
   const args: string[] = []
   for (let i = 0; i < sig.paramTypes.length; i = i + 1) {
     const inner = emitter.llvmAbi(sig.paramTypes[i], abi)
-    // `foreignExtended`, spelled here: a call to it leaves its string behind
-    // on every pass of this loop.
+    // Not `foreignExtended`: a call to it leaves its string behind on every
+    // pass of this loop, and `abiExtension` answers a literal.
     const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
-    params.push(isNarrowAbi(host) ? `${host} zeroext %p${i}` : `${host} %p${i}`)
+    const extension = emitter.cExtends ? abiExtension(host, sig.paramTypes[i]) : ""
+    params.push(`${host}${extension} %p${i}`)
     args.push(`${inner} %p${i}`)
   }
   const result = emitter.llvmAbi(sig.returnType, abi)
@@ -305,7 +308,7 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
   const call = `tail call ${result} @${name}(${args.join(", ")})`
   const answer = sig.returnType === T_VOID ? `  ${call}\n  ret void` : `  %r = ${call}\n  ret ${result} %r`
   const lines: string[] = [
-    `define linkonce_odr hidden ${foreignExtended(emitter.llvmAbi(sig.returnType, ABI_HOST), true)} @${name}.cb.entry(${params.join(", ")}) {`,
+    `define linkonce_odr hidden ${foreignExtended(emitter.llvmAbi(sig.returnType, ABI_HOST), sig.returnType, true)} @${name}.cb.entry(${params.join(", ")}) {`,
     "entry:",
     `  %depth = load i32, i32* @${name}.cb.depth, align 4`,
     "  %inside = icmp ne i32 %depth, 0",

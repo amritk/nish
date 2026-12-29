@@ -11,9 +11,11 @@
 // than the six `try`/`catch` sites stage0's `src/` uses.
 
 import { attachOverloads } from "../features/compat/overloads"
+import { isBoundedWait } from "../features/async/check"
 import { recordAccumulation } from "../features/accumulate/check"
 import { removedFileBuiltin } from "./builtins"
 import {
+  checkDeferredDyn,
   checkExportedLayouts,
   aliasType,
   checkGenericAlias,
@@ -29,12 +31,14 @@ import { checkDefiniteAssignment } from "./assignment"
 import {
   enumMemberValue,
   foldConstant,
+  reportLateConstants,
   isConstantType,
   isTableElement,
   parseIntegerLiteral,
 } from "./constants"
 import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
+  ASYNC_SPECIFIER,
   isBuiltinSpecifier,
   isNishModule,
   nishExport,
@@ -44,6 +48,7 @@ import {
 } from "./nish-modules"
 import { DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
 import {
+  checkCGlobal,
   collectFunctionSignature,
   collectImports,
   isExported,
@@ -57,6 +62,7 @@ import {
   collectTypeParamNames,
   declareMethodTypeParameters,
   instantiateStruct,
+  isCollectionKey,
   isCollectionStruct,
   isGenericStruct,
   isMapOwner,
@@ -106,9 +112,12 @@ import {
   recheckStorage,
   storageNewNode,
 } from "../features/module-storage/storage"
-import { declarationName, lateUses, scriptMain } from "./script"
+import { lateUses, scriptMain } from "./script"
 import {
   ARRAY_SPECIFIER,
+  ASYNC_STD_SPECIFIER,
+  WAIT_OUTCOME_LOCAL,
+  writtenSpecifier,
   arrayMethodLocal,
   arrayMethodTemplate,
   arrayMethodTemplateCount,
@@ -160,6 +169,7 @@ import {
 } from "./std-modules"
 import {
   AliasInfo,
+  CGlobalInfo,
   CheckedProgram,
   ConstInfo,
   DeferredInstance,
@@ -175,7 +185,7 @@ import {
   StructTemplateInfo,
 } from "./program"
 import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "../analysis/bounds"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
+import { isArrayWriteMethod, isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "../codegen/result"
 import { checkHygiene } from "./hygiene"
@@ -192,6 +202,7 @@ import {
   declaresCompact,
   declaresWide,
   declareStruct,
+  isOpaqueLayout,
   markTemplateImplements,
   noteStructTypes,
   referencedStructTypes,
@@ -292,14 +303,87 @@ export class Checker {
     // Here rather than in pass 1 because it is an import, and the module it
     // names has to be loaded with the rest.
     this.importCollections()
+    this.program.javaScriptHost = this.ctx.wasm || this.ctx.pageModule
     this.importMath()
     this.importSort()
     this.importArrayMethods()
     this.importFailure()
+    this.importWaitOutcome()
     this.importTemporal()
     this.importDate()
     this.importJsonConstraints()
     this.ctx.errored = false
+  }
+
+  /**
+   * WP57 S3d: add one to `parties` for each class and interface name this
+   * module declares, generic or not, exported or not.
+   */
+  countStructNames(parties: StringMap): void {
+    for (const info of this.declared) {
+      parties.set(info.name, parties.get(info.name, 0) + 1)
+    }
+    for (const template of this.program.structTemplateList) {
+      parties.set(template.sourceName, parties.get(template.sourceName, 0) + 1)
+    }
+  }
+
+  /**
+   * WP57 S3d (`docs/wp57-module-scoped-names.md` §4): give each private class
+   * and interface whose name another module of the program also declares its
+   * own symbol, `<package prefix><module qualifier>$.<name>`, and with it its
+   * own type id. `parties` counts every module (`countStructNames`); every
+   * package counts, because a struct's name carries no package prefix.
+   *
+   * It runs before any annotation is resolved, so no other id is built on the
+   * bare one. The bare id keeps no mark of the struct that leaves it:
+   * `markClashingStructs` sets every mark again once each struct has its id,
+   * so neither depends on the order the modules were loaded in.
+   */
+  qualifyClashingStructs(parties: StringMap, entryPath: string): void {
+    if (!this.ctx.strictExports) {
+      return
+    }
+    const stem = `${this.program.symbolPrefix}${moduleSymbolQualifier(this.program.source.path, entryPath)}$.`
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHandle(info.type, false)
+      this.ctx.table.setOpaque(info.type, false)
+      if (info.exported) {
+        continue
+      }
+      info.symbol = `${stem}${info.name}`
+      info.qualified = true
+      this.program.requalifyStruct(info, this.ctx.table.declaredStructOf(info.symbol, info.name))
+    }
+    for (const template of this.program.structTemplateList) {
+      if (parties.get(template.sourceName, 0) < 2) {
+        continue
+      }
+      template.clashes = true
+      if (template.exported) {
+        continue
+      }
+      template.symbol = `${stem}${template.sourceName}`
+    }
+  }
+
+  /** Mark each clashing struct's final id (`qualifyClashingStructs`) as its declaration says, and with its module. */
+  markClashingStructs(parties: StringMap): void {
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHome(info.type, this.program.source.path)
+      if (info.handle) {
+        this.ctx.table.setHandle(info.type, true)
+      }
+      if (isOpaqueLayout(info)) {
+        this.ctx.table.setOpaque(info.type, true)
+      }
+    }
   }
 
   /**
@@ -312,7 +396,7 @@ export class Checker {
       info.compact = info.compact || declaresCompact(this.ctx, info.decl)
       info.wide = info.wide || declaresWide(this.ctx, info.decl)
       if (info.compact) {
-        this.ctx.compactNames.add(info.name)
+        this.ctx.compactNames.add(info.symbol)
       }
     }
   }
@@ -344,6 +428,7 @@ export class Checker {
         stmt.kind === NodeKind.Class ||
         stmt.kind === NodeKind.Interface ||
         stmt.kind === NodeKind.ModuleConst ||
+        stmt.kind === NodeKind.DeclareVar ||
         stmt.kind === NodeKind.FunctionDecl
       ) {
         refuseUnsupportedForms(this.ctx, stmt)
@@ -379,6 +464,8 @@ export class Checker {
         }
       } else if (stmt.kind === NodeKind.ModuleConst) {
         this.collectConstants(stmt)
+      } else if (stmt.kind === NodeKind.DeclareVar) {
+        this.collectCGlobals(stmt)
       } else if (stmt.kind === NodeKind.FunctionDecl) {
         this.collectFunction(stmt)
       } else if (
@@ -631,8 +718,9 @@ export class Checker {
   }
 
   /**
-   * `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)`,
-   * `xs.forEach(f)` and `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
+   * `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+   * `xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and
+   * `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
    * method of one of those names is given an import of each template the call
    * may become, under `arrayMethodLocal`'s dotted name, and `checkArrayMethod`
    * checks the call as one to the template that fits. The scan is syntax, so a
@@ -748,6 +836,45 @@ export class Checker {
     this.importFailureCall(FAILURE_TO_PUBLIC_JSON_LOCAL, "failureToPublicJson")
   }
 
+  /**
+   * `WaitOutcome` is the one export of `nish:async` with source behind it
+   * (`std/async.ts`), so an import of it is sent there. A module that imports a
+   * bounded wait is given an import of its own under a local no declaration
+   * can take, because the wait has that type whether or not the program names
+   * it. `nish/async` as the program wrote it is refused: one module, one
+   * spelling. That is said here and not where a specifier resolves, because by
+   * then the imports this makes are spelled the same way.
+   */
+  importWaitOutcome(): void {
+    let refused: Node = this.program.file
+    let bounded = false
+    for (const imp of this.program.imports) {
+      if (imp.specifier === ASYNC_STD_SPECIFIER) {
+        if (imp.decl !== refused) {
+          refused = imp.decl
+          this.ctx.errored = false
+          this.ctx.errorAtSpecifier(
+            imp.decl,
+            `\`${ASYNC_STD_SPECIFIER}\` is the builtin module \`${ASYNC_SPECIFIER}\`: import \`WaitOutcome\` from \`${ASYNC_SPECIFIER}\``
+          )
+        }
+      } else if (imp.specifier === ASYNC_SPECIFIER) {
+        if (imp.importedName === "WaitOutcome") {
+          imp.specifier = ASYNC_STD_SPECIFIER
+        } else if (isBoundedWait(imp.importedName)) {
+          bounded = true
+        }
+      }
+    }
+    if (bounded) {
+      const at = this.program.file
+      this.program.imports.push(
+        new ImportBinding(ASYNC_STD_SPECIFIER, "WaitOutcome", WAIT_OUTCOME_LOCAL, at, at)
+      )
+      this.program.typeNames.add(WAIT_OUTCOME_LOCAL)
+    }
+  }
+
   importFailureCall(local: string, exported: string): void {
     const at = this.program.file
     this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
@@ -819,7 +946,15 @@ export class Checker {
       // signature annotation that names `Box<i32>` runs before it, and a
       // `new Box<i32>(v)` in a body runs long after. Qualifying it again would
       // spell the package twice.
-      if (sig.instance === null && !sig.foreign() && sig.definedIn(this.program.source)) {
+      // A member of a struct whose symbol is qualified (WP57 S3d) is spelled
+      // from that symbol, which starts with the prefix already.
+      const owner = sig.owner
+      if (
+        sig.instance === null &&
+        !sig.foreign() &&
+        sig.definedIn(this.program.source) &&
+        (owner === null || !owner.qualified)
+      ) {
         sig.name = `${prefix}${sig.name}`
       }
     }
@@ -900,7 +1035,8 @@ export class Checker {
       this.program.structTemplates.has(name) ||
       this.program.templates.has(name) ||
       this.ctx.sigs.has(name) ||
-      this.program.constants.has(name)
+      this.program.constants.has(name) ||
+      this.program.cGlobals.has(name)
     )
   }
 
@@ -937,6 +1073,9 @@ export class Checker {
       return
     }
     const type = this.ctx.table.declaredEnumOf(name)
+    if (this.program.asyncLibrary && name === "WaitOutcome") {
+      this.ctx.table.waitOutcome = type
+    }
     const info = new EnumInfo(
       name,
       stmt,
@@ -1347,6 +1486,23 @@ export class Checker {
     }
   }
 
+  /** `declare const environ: CPtr` or `declare let optind: i32`: C extern variables (WP99 S8). */
+  collectCGlobals(stmt: Node): void {
+    for (const decl of stmt.children[0].children) {
+      const name = decl.children[0].text
+      const info = checkCGlobal(this.ctx, stmt, decl)
+      if (info === null) {
+        continue
+      }
+      if (this.nameTaken(name)) {
+        this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
+        continue
+      }
+      info.exported = isExported(stmt)
+      this.program.addCGlobal(name, info)
+    }
+  }
+
   /**
    * `const TAB: readonly u8[] = [0, 1, 2]` at the top level: a constant
    * table (`docs/LANGUAGE.md`, "Constant tables"). Its elements are folded
@@ -1358,7 +1514,7 @@ export class Checker {
     if (!isTableElement(elem)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
+        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
       )
       return
     }
@@ -1453,6 +1609,7 @@ export class Checker {
    */
   checkBodies(): void {
     this.checkScript()
+    reportLateConstants(this.ctx)
     for (const sig of this.program.functions) {
       // WP18 G5: a method of an instantiated class is already in this list —
       // `collectStructMembers` put it where a declared class's method goes —
@@ -1467,6 +1624,14 @@ export class Checker {
     // An instantiation a body asked for collects its fields here, after
     // `collectSignatures` drained the list.
     checkExportedLayouts(this.ctx)
+  }
+
+  /**
+   * The `CPtr` parameters no C callback accounts for, once every instantiation
+   * is checked: a function given to a function parameter is registered by the
+   * instantiation that passes it on to C, in whichever module declares it.
+   */
+  checkCPtrParams(): void {
     reportCPtrParams(this.ctx)
   }
 
@@ -1484,8 +1649,17 @@ export class Checker {
       return
     }
     for (const late of lateUses(this.program.file, main)) {
-      const name = declarationName(late.decl)
+      const name = late.name
+      const constant = this.program.constant(name.text)
+      if (constant !== null) {
+        const reader = constant.lateReader
+        if (reader !== null && reader.decl.start < late.stmt.start) {
+          continue // `reportLateConstants` names the higher line, and reports it
+        }
+        constant.lateReader = null
+      }
       const line = this.program.source.lineOf(late.stmt.start)
+      this.ctx.errored = false // each declaration has to move, so each is reported
       this.ctx.error(
         name,
         `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
@@ -1644,7 +1818,7 @@ export class Checker {
     }
     if (this.program.structByType(type) === null) {
       this.program.reachableStructs.push(this.program.structList.length)
-      this.program.addStruct(info.symbol, info)
+      this.program.addReachedStruct(info)
     }
     pending.push(info)
   }
@@ -1688,6 +1862,7 @@ export class Checker {
       this.bindImport(i, targets[i])
       i = i + 1
     }
+    checkDeferredDyn(this.ctx)
     // A page module's float `%` calls `fmodF64` (`importMath`).
     const rem = this.ctx.sigs.get(FLOAT_REM_LOCAL, -1)
     if (rem >= 0) {
@@ -1758,10 +1933,9 @@ export class Checker {
    * imported enum is the exporter's enum: the same record and the same type
    * id under the importer's local name, so `Kind.If` folds to the exporter's
    * integer here and a `Kind` value crosses the boundary as itself; an
-   * imported alias is the exporter's alias, and so the type it names. Unlike
-   * a class either may be renamed, because neither has a symbol for a name to
-   * be part of. `earlier` holds the imports written above this one that pass
-   * 1b will bind.
+   * imported alias is the exporter's alias, and so the type it names. Either
+   * may be renamed, as a class may. `earlier` holds the imports written above
+   * this one that pass 1b will bind.
    */
   claimTypeImport(imp: ImportBinding, exported: boolean, earlier: ImportBinding[]): boolean {
     // Reported, and bound all the same, as an unexported class is: the name
@@ -1787,7 +1961,7 @@ export class Checker {
       this.ctx.error(
         imp.node,
         other !== null
-          ? `\`${imp.localName}\` is already imported from \`${other.specifier}\``
+          ? `\`${imp.localName}\` is already imported from \`${writtenSpecifier(other.specifier)}\``
           : `\`${imp.localName}\` is already declared in this module`
       )
       return false
@@ -1841,7 +2015,11 @@ export class Checker {
         `\`${imp.localName}\` is a builtin imported from \`${imp.specifier}\`, not a type`
       )
     }
-    if (this.ctx.sigs.get(imp.localName, -1) >= 0 || this.program.constant(imp.localName) !== null) {
+    if (
+      this.ctx.sigs.get(imp.localName, -1) >= 0 ||
+      this.program.constant(imp.localName) !== null ||
+      this.program.cGlobals.has(imp.localName)
+    ) {
       this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
       return
     }
@@ -1869,7 +2047,10 @@ export class Checker {
     // duplicate-import mistake whatever it names, a builtin included.
     const typeImport = this.importedType(imp.localName)
     if (typeImport !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${typeImport.specifier}\``)
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already imported from \`${writtenSpecifier(typeImport.specifier)}\``
+      )
       return
     }
     // A `nish:` import names a builtin, so it never looks at `target`: there is
@@ -1881,6 +2062,11 @@ export class Checker {
     const constant = target.constant(imp.importedName)
     if (constant !== null && constant.exported) {
       this.bindConstantImport(index, constant)
+      return
+    }
+    const cGlobal = target.cGlobal(imp.importedName)
+    if (cGlobal !== null && cGlobal.exported && cGlobal.origin === target.source) {
+      this.bindCGlobalImport(index, cGlobal)
       return
     }
     const struct = target.struct(imp.importedName)
@@ -1950,9 +2136,10 @@ export class Checker {
   }
 
   /**
-   * An imported class or interface joins this module's registry under its own
-   * name: the LLVM type `%struct.<name>` and the method symbols are fixed by
-   * the exporter, so `import { P as Q }` cannot be honoured.
+   * An imported class or interface joins this module's registry under the name
+   * the import gives it, and only that one: after `import { P as Q }` the module
+   * can write `Q` and not `P`. The LLVM type `%struct.<name>` and the method
+   * symbols are the exporter's either way, because the type carries its symbol.
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
@@ -1966,14 +2153,6 @@ export class Checker {
         `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
       )
     }
-    // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
-    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
-      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
-      this.ctx.error(
-        imp.node,
-        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`
-      )
-    }
     if (this.program.structs.has(imp.localName) || this.ctx.sigs.has(imp.localName)) {
       this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
       return
@@ -1981,11 +2160,6 @@ export class Checker {
     imp.struct = struct
     this.program.addStruct(imp.localName, struct)
     this.program.typeNames.add(imp.localName)
-    // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
-    // looked up by that name (`structOf`), so the class is also bound under it.
-    if (imp.localName !== imp.importedName) {
-      this.program.addStruct(imp.importedName, struct)
-    }
   }
 
   /**
@@ -2045,11 +2219,10 @@ export class Checker {
    * no layout — `Box` is not a type here any more than it is in the module that
    * wrote it, and `Box<i32>` is.
    *
-   * Unlike a declared class it *may* be renamed on import. The ABI a declared
-   * class pins is its own name; a template has no symbol at all, and the
-   * instantiation that does is named after the template's source name wherever
-   * the request came from, so `import { Box as B }` and `B<i32>` still name
-   * `%struct.Box$i32`.
+   * It may be renamed on import, as a declared class may. A template has no
+   * symbol at all, and the instantiation that does is named after the
+   * template's source name wherever the request came from, so
+   * `import { Box as B }` and `B<i32>` still name `%struct.Box$i32`.
    */
   bindStructTemplateImport(index: i32, template: StructTemplateInfo): void {
     const imp = this.program.imports[index]
@@ -2124,6 +2297,7 @@ export class Checker {
         imp.sig === null &&
         imp.struct === null &&
         imp.constant === null &&
+        imp.cGlobal === null &&
         imp.builtin === null &&
         imp.template === null
       ) {
@@ -2164,6 +2338,7 @@ export class Checker {
     const localName = imp.localName
     if (
       this.program.constants.has(localName) ||
+      this.program.cGlobals.has(localName) ||
       this.ctx.sigs.has(localName) ||
       this.program.structs.has(localName)
     ) {
@@ -2179,6 +2354,28 @@ export class Checker {
     imp.constant = constant
     this.program.constants.set(localName, this.program.constantList.length)
     this.program.constantList.push(constant)
+  }
+
+  /**
+   * An imported `export declare const` or `export declare let` (WP99 S8): the
+   * importer names C's own symbol, as an imported `declare function` does, so
+   * the exporting module links nothing for it.
+   */
+  bindCGlobalImport(index: i32, info: CGlobalInfo): void {
+    const imp = this.program.imports[index]
+    const localName = imp.localName
+    if (this.nameTaken(localName)) {
+      this.ctx.error(imp.node, `\`${localName}\` is already declared in this module`)
+      return
+    }
+    if (this.program.importsUsedAsTypes.has(localName)) {
+      this.ctx.error(
+        imp.node,
+        `\`${localName}\` is a C variable imported from \`${imp.specifier}\`, not a type`
+      )
+    }
+    imp.cGlobal = info
+    this.program.addCGlobal(localName, info)
   }
 }
 
@@ -3117,6 +3314,7 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
     checkNotInlinable(walk, node)
     checkArrayChain(walk, node)
     checkLoopSort(walk, node)
+    checkLoopIncludes(walk, node)
     checkBuiltKey(walk, node)
   } else if (node.kind === NodeKind.Member) {
     checkCountByFilter(walk, node)
@@ -3229,9 +3427,9 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
 // meaning as written: the array or table is a local the innermost loop did not
 // declare, so every pass sees the same one; a copy or a table the loop builds
 // never leaves the pass; nothing between a `has` and its `get` writes the
-// table or the key. Three patterns of the same family are not here, because
-// the language refuses them before this walk runs: an array's `includes`,
-// `shift`, `unshift` and `splice`, and a spread copy (`[...xs]`).
+// table or the key. Two patterns of the same family are not here, because
+// the language refuses them before this walk runs: an array's `shift`,
+// `unshift` and `splice`, and a spread copy (`[...xs]`).
 
 /**
  * The method `call` names, or `""` when it is not `x.name(...)` or sits in a
@@ -3333,6 +3531,82 @@ const checkLoopSort = (walk: PerfWalk, call: Node): void => {
   )
 }
 
+/**
+ * `xs.includes(x)` in a loop: a search of the whole array every pass, where a
+ * `Set` built once answers each with one probe. It fires for an element a
+ * `Set` takes as its key, in a loop that does no more to `xs` than read it and
+ * push to it. The loop is read for the name `xs` alone: a store through an
+ * alias, or in a closure made before the loop, is not seen.
+ */
+const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
+  const ctx = walk.ctx
+  const local = outerArrayLocal(walk, call, "includes")
+  if (
+    local === null ||
+    !isCollectionKey(ctx, ctx.table.refOf(ctx.program.nodeTypes[perfReceiverOf(call).id]))
+  ) {
+    return
+  }
+  if (!onlyReadOrPushed(ctx, walk.loops[walk.loops.length - 1], local)) {
+    return
+  }
+  const name = ctx.program.localText(local)
+  ctx.performance(
+    call,
+    `\`${name}.includes\` searches \`${name}\` from its first element on every pass of this loop: ` +
+      "build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`"
+  )
+}
+
+/**
+ * Whether `expr` is a name for `local`. Both sides are followed to the local
+ * they were captured from: inside an arrow, `local` may itself be a capture.
+ */
+const namesLocal = (ctx: CheckContext, expr: Node, local: Local): boolean => {
+  const target = unwrapPerfParens(expr)
+  if (target.kind !== NodeKind.Ident) {
+    return false
+  }
+  const bound: Local | null = sourceLocal(ctx.program.nodeLocals[target.id])
+  return bound !== null && bound === (local.captureOf ?? local)
+}
+
+/** The target `root` assigns, or steps with `++` or `--`; `null` when `root` itself writes nothing. */
+const writtenTarget = (root: Node): Node | null => {
+  const writes =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  return writes ? unwrapPerfParens(root.children[0]) : null
+}
+
+/**
+ * Whether `root` only grows the array `local` or reads it: an element read, a
+ * `.length`, or a method that takes no element out and stores over none. A
+ * bare mention (an argument, an alias, an assignment) could do either
+ * somewhere else, so it answers no.
+ */
+const onlyReadOrPushed = (ctx: CheckContext, root: Node, local: Local): boolean => {
+  const target = writtenTarget(root)
+  if (target !== null && target.kind === NodeKind.Index && namesLocal(ctx, target.children[0], local)) {
+    return false
+  }
+  if (root.kind === NodeKind.Member && namesLocal(ctx, root.children[0], local)) {
+    return root.text === "push" || !isArrayWriteMethod(root.text)
+  }
+  if (root.kind === NodeKind.Index && namesLocal(ctx, root.children[0], local)) {
+    return onlyReadOrPushed(ctx, root.children[1], local)
+  }
+  if (namesLocal(ctx, root, local)) {
+    return false
+  }
+  for (const child of root.children) {
+    if (!onlyReadOrPushed(ctx, child, local)) {
+      return false
+    }
+  }
+  return true
+}
+
 /** `xs.map(f).filter(g)` and the other chains of the two: an array built only to be walked once. */
 const checkArrayChain = (walk: PerfWalk, call: Node): void => {
   const ctx = walk.ctx
@@ -3427,16 +3701,9 @@ const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
 
 /** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
 const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
-  const written =
-    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
-  if (written) {
-    const target = unwrapPerfParens(root.children[0])
-    const bound: Local | null =
-      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
-    if (bound !== null && bound === local) {
-      return true
-    }
+  const target = writtenTarget(root)
+  if (target !== null && namesLocal(ctx, target, local)) {
+    return true
   }
   for (const child of root.children) {
     if (assignedIn(ctx, child, local)) {
@@ -3716,7 +3983,7 @@ const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
   }
   const type = ctx.program.nodeTypes[init.id]
   const info: StructInfo | null =
-    type >= 0 && ctx.table.isStruct(type) ? ctx.program.struct(ctx.table.nameOf(type)) : null
+    type >= 0 && ctx.table.isStruct(type) ? ctx.program.structByType(type) : null
   if (info === null || !isCollectionStruct(info)) {
     return
   }
@@ -3827,8 +4094,7 @@ const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): bo
     return readOnlyIn(ctx, root.children[0], local, skip) && readOnlyIn(ctx, root.children[2], local, skip)
   }
   if (root.kind === NodeKind.Ident) {
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    return !namesLocal(ctx, root, local)
   }
   for (const child of root.children) {
     if (!readOnlyIn(ctx, child, local, skip)) {
@@ -4560,8 +4826,9 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("filter") >= 0 ||
   text.indexOf("some") >= 0 ||
   text.indexOf("every") >= 0 ||
-  text.indexOf("findIndex") >= 0 ||
+  text.indexOf("find") >= 0 ||
   text.indexOf("forEach") >= 0 ||
+  text.indexOf("reduce") >= 0 ||
   text.indexOf("slice") >= 0
 
 /** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */
@@ -4773,7 +5040,7 @@ const scanCollectionNames = (
  * The type-parameter list a declaration binds for its own extent — a function
  * in either spelling, a method, a class or an interface — or `null`.
  */
-const boundTypeParameters = (node: Node): Node | null => {
+export const boundTypeParameters = (node: Node): Node | null => {
   let at = -1
   if (node.kind === NodeKind.FunctionDecl || node.kind === NodeKind.Method || node.kind === NodeKind.Class) {
     at = 4

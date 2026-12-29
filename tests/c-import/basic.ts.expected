@@ -44,7 +44,7 @@ export declare function f6(): i64
  *   union u: a union, which has no Nish type
  *   f3: variadic
  *   f4: returns a function pointer
- *   f5: parameter `cb` is a function pointer
+ *   f5: parameter `b` is a struct passed by value that is not a declare class (field `a` is a bitfield)
  *   KF: a floating-point constant
  *   FN: a function-like macro
  *   _PRIV: a name starting with `_`, which C reserves

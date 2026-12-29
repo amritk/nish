@@ -1,0 +1,22 @@
+// WP59 S3's sweep: one export over `__N__` `i32` of exported storage, and one
+// that calls a host import 1,000 times. bench/wasm-memories/run.mjs writes the
+// count in and builds it over one memory and two. Kept as `.in`: a program
+// only the bench compiles, with its count filled in.
+import { tick } from "./host"
+
+export const STORE = new Int32Array(__N__)
+
+/** Counts one call in the storage's first word: the bare cost of a crossing. */
+export const touch = (): i32 => {
+  STORE[0] = STORE[0] + 1
+  return STORE[0]
+}
+
+/** Calls the host's `tick` 1,000 times, so each call crosses twice per import. */
+export const chatter = (): i32 => {
+  let total: i32 = 0
+  for (let i: i32 = 0; i < 1000; i++) {
+    total = total + tick(i)
+  }
+  return total
+}

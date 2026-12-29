@@ -29,7 +29,10 @@
 //   a call is at C's cost when the caller references no symbol but the C
 //   function, the survey's own C sources and sinks and LLVM intrinsics. A
 //   caller the compiler refuses, or one that reaches a runtime helper (a
-//   string copy, an arena scope), is listed with what it cost.
+//   string copy, the object a by-value result is copied to, an arena scope),
+//   is listed with what it cost. A call that
+//   hands C a function always costs more: the caller counts itself in and out
+//   (`$.cb.depth`, `$.cb.live`), which is how a later call is caught.
 // - not bound: the module's closing list, grouped by reason. A backticked
 //   name in a reason is replaced by `_` so that reasons of one shape group;
 //   a backticked C type is kept, since it is the shape.
@@ -110,16 +113,17 @@ const DECLARE_FUNCTION = /^(export )?declare function (\w+)\((.*)\): (.+)$/
 const DECLARE_CLASS = /^(?:export )?declare class (\w+) \{(\})?$/
 
 // A parameter list splits at its top-level commas: `CountedBy<readonly u8[],
-// "n">` holds one.
+// "n">` holds one, and so does a callback's own list. The `>` of a `=>` closes
+// nothing.
 const splitParams = (text) => {
   const out = []
   let depth = 0
   let from = 0
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
-    if (c === "<") {
+    if (c === "<" || c === "(") {
       depth++
-    } else if (c === ">") {
+    } else if (c === ")" || (c === ">" && text[i - 1] !== "=")) {
       depth--
     } else if (c === "," && depth === 0) {
       out.push(text.slice(from, i))
@@ -188,7 +192,18 @@ const untypedPositions = (fn) =>
 
 const NUMBER = new Set(["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"])
 const COUNTED = /^CountedBy<(.+), "(\w+)">$/
+// A struct C takes itself: the caller passes an object of the class.
+const BY_VALUE = /^ByValue<(\w+)>$/
 const BUFFER = /^(?:readonly )?(?:u8|u16|u32|i32|f32)\[\]$/
+// A callback parameter that takes no `null`: `(arg0: CPtr | null) => i32`. One
+// that does is parenthesised, so its type starts with two.
+const CALLBACK = /^(\((?!\().*\)) => (.+)$/
+const defineCallback = (type, name) => {
+  const [, params, result] = CALLBACK.exec(type)
+  const zero = result === "boolean" ? "return false" : "return 0"
+  const body = result === "void" ? "" : zero
+  return `function ${name}${params}: ${result} { ${body} }`
+}
 const bufferType = (type) => {
   const counted = COUNTED.exec(type)
   if (counted) {
@@ -198,12 +213,14 @@ const bufferType = (type) => {
 }
 
 // The caller writes each parameter's argument from its type: a number,
-// boolean, buffer or `declare class` with fields is the caller's own
-// parameter, a string a literal C may read, a nullable pointer `null`, and a
+// boolean, buffer or `declare class` with fields (lent or by value) is the
+// caller's own parameter, a string a literal C may read, a nullable pointer `null`, and a
 // `CPtr` or opaque class a value from a C source the caller narrows, since
 // neither may be a parameter of a function Nish defines. A buffer's count is
-// `toU64(b.length)` of the buffer itself, the one count the compiler proves.
-const makeCaller = (fn, opaque, classes, sources, sinks) => {
+// `toU64(b.length)` of the buffer itself, the one count the compiler proves. A
+// callback C may not be passed `NULL` for is a function the survey defines, one
+// per callback type.
+const makeCaller = (fn, opaque, classes, sources, sinks, callbacks) => {
   const counts = new Map()
   for (let i = 0; i < fn.params.length; i++) {
     const p = fn.params[i]
@@ -240,13 +257,18 @@ const makeCaller = (fn, opaque, classes, sources, sinks) => {
   const fallback = resultKind === "return" ? (RETURN_FALLBACK[fn.result] ?? "return 0") : "return"
   const local = (prefix) => `${prefix}${prelude.length + ownParams.length + argsOut.length}`
   for (const p of fn.params) {
-    const type = p.type
+    const type = p.type.replace(BY_VALUE, "$1")
     if (counts.has(p.name)) {
       const conv =
         { u64: "toU64", u32: "toU32", u16: "toU16", u8: "toU8", i32: "toI32", i64: "toI64" }[type] ?? "toU64"
       argsOut.push(`${conv}(${counts.get(p.name)}.length)`)
     } else if (type === "string" || type === "string | null") {
       argsOut.push('"interop"')
+    } else if (CALLBACK.test(type)) {
+      if (!callbacks.has(type)) {
+        callbacks.set(type, `interop_callback_${callbacks.size}`)
+      }
+      argsOut.push(callbacks.get(type))
     } else if (type.endsWith(" | null")) {
       argsOut.push("null")
     } else if (type === "CPtr" || opaque.has(type)) {
@@ -276,7 +298,7 @@ const makeCaller = (fn, opaque, classes, sources, sinks) => {
   } else if (resultKind === "return") {
     body.push(`return ${call}`)
   } else {
-    const sinkType = nonNull(fn.result)
+    const sinkType = nonNull(fn.result).replace(BY_VALUE, "$1")
     if (!sinks.has(sinkType)) {
       sinks.set(sinkType, `interop_sink_${sinks.size}`)
     }
@@ -297,22 +319,39 @@ const makeCaller = (fn, opaque, classes, sources, sinks) => {
 }
 
 // The symbols a caller's body may reference and stay at C's cost: the C
-// function, the survey's C sources and sinks, LLVM intrinsics, and a string
+// function, the survey's C sources and sinks, the address of its callback, LLVM intrinsics, and a string
 // literal's constant (`@.str.N`), whose address is folded at compile time.
 const allowedSymbol = (symbol, fn) =>
   symbol === fn ||
   symbol.startsWith("interop_src_") ||
   symbol.startsWith("interop_sink_") ||
+  /^interop_callback_\d+\$\.cb\.entry$/.test(symbol) ||
   symbol.startsWith("llvm.") ||
   /^\.str\.\d+$/.test(symbol)
 
+// A call that hands C a function is measured in a module of its own, outside
+// the no-panic scope: Nish checks when C may call that function, so no such call
+// compiles inside it, and its cost is what the check makes the caller reference.
 const measureCalls = (moduleText, mod, stem) => {
+  const lends = (fn) => fn.params.some((p) => CALLBACK.test(p.type))
+  const results = new Map()
+  const plain = mod.functions.filter((fn) => !lends(fn))
+  const lending = mod.functions.filter(lends)
+  const error =
+    measureModule(moduleText, mod, plain, stem, [], results) ??
+    measureModule(moduleText, mod, lending, `${stem}_callbacks`, ["--allow-panics"], results)
+  return { error, results }
+}
+
+// Measures the calls of `functions` into `results`, and gives the error it could
+// not pin on one caller, or null.
+const measureModule = (moduleText, mod, functions, stem, flags, results) => {
   const sources = new Map()
   const sinks = new Map()
-  const results = new Map()
+  const callbacks = new Map()
   let callers = []
-  for (const fn of mod.functions) {
-    const caller = makeCaller(fn, mod.opaque, mod.classes, sources, sinks)
+  for (const fn of functions) {
+    const caller = makeCaller(fn, mod.opaque, mod.classes, sources, sinks, callbacks)
     if (caller === null) {
       results.set(fn.name, { cost: "no caller: a parameter type the survey cannot supply" })
     } else {
@@ -329,6 +368,9 @@ const measureCalls = (moduleText, mod, stem) => {
     for (const [type, name] of sinks) {
       lines.push(`declare function ${name}(v: ${type}): void`)
     }
+    for (const [type, name] of callbacks) {
+      lines.push(defineCallback(type, name))
+    }
     const ranges = []
     for (const { fn, caller } of callers) {
       const from = lines.length + 1
@@ -338,7 +380,7 @@ const measureCalls = (moduleText, mod, stem) => {
     const file = path.join(scratch, `${stem}.ts`)
     const ll = path.join(scratch, `${stem}.ll`)
     fs.writeFileSync(file, `${lines.join("\n")}\n`)
-    const result = run([file, "-o", ll])
+    const result = run([file, ...flags, "-o", ll])
     if (result.status === 0) {
       const ir = fs.readFileSync(ll, "utf8")
       for (const { fn, caller } of callers) {
@@ -380,11 +422,11 @@ const measureCalls = (moduleText, mod, stem) => {
       }
     }
     if (blamed.size === 0 || round > 50) {
-      return { error: firstError(result), results }
+      return firstError(result)
     }
     callers = callers.filter(({ fn }) => !blamed.has(fn.name))
   }
-  return { error: null, results }
+  return null
 }
 
 // --- The survey --------------------------------------------------------------

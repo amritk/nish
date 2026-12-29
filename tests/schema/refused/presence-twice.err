@@ -1,0 +1,1 @@
+schema: refused/presence-twice.json: #/properties/Nickname: its --presence field `hasNickname` is also the --presence field of #/properties/nickname; --name #/properties/Nickname=<name> settles it

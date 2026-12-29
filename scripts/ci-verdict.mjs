@@ -9,9 +9,8 @@
 // dispatched run selects every lane and the `runner` job, as the tag's own run
 // would. ci.yml's other reads of the ref or event (its concurrency group,
 // `cancel-in-progress` and the dispatch's commit status) pick no job or test
-// (tests/run.js pins the list); ci-scope.mjs, which reads GITHUB_REF and the
-// pushed commit's subject itself, turns jobs off only on a push to `main`,
-// which neither run is. The seed both runs build with is the newest
+// (tests/run.js pins the list); ci-scope.mjs turns jobs off only on a pull
+// request, which neither run is. The seed both runs build with is the newest
 // release, and only this tag's own release can ship between them. So a run
 // of that kind whose commit has the tag commit's tree tested the same bytes.
 // Matching trees rather than commits also answers for the push to `main` that
@@ -20,10 +19,6 @@
 //
 // The rule is fail-closed: any run that is not exactly that kind is passed
 // over, and any error writes `tested=`, so the full CI runs.
-//
-// ci-scope.mjs asks the same question (`findTestedRun`) for the push to
-// `main` that merging the Release PR makes, and skips that run's suite and
-// lanes on the same answer.
 //
 //   node scripts/ci-verdict.mjs   # in the `verdict` job (env below)
 //
@@ -44,8 +39,8 @@ const RUNS_PER_PAGE = 20
 /**
  * Whether a workflow run is one this release may stand on: a completed,
  * successful, dispatched run of this repository's ci.yml on `release/next`.
- * A `pull_request` run is scoped and may have skipped lanes, a `push` run on
- * `main` skips `runner`, and a fork's run is not this repository's code.
+ * A `pull_request` run is scoped and may have skipped lanes or `runner`, and a
+ * fork's run is not this repository's code.
  *
  * @param {Record<string, any>} run an entry of the list-workflow-runs response
  * @param {string} repo `owner/name`

@@ -1,6 +1,6 @@
 // `g.hs[i].n = (i = 0)`: a field store evaluates its receiver, `g.hs[i]` and
-// its check included, before the value. Run by tests/run.js: exit 1 with
-// "index out of range: 1000000 >= 2".
+// its check included, before the value. A value that writes `i` is refused,
+// because an assignment is a statement (WP110 S2).
 class Cell {
   n: i32;
   constructor(n: i32) {

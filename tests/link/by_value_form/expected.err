@@ -1,0 +1,1 @@
+`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required

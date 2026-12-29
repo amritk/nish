@@ -42,7 +42,7 @@ export const start = (): i32 => {
   app.update = update
   return runApp(app)
 }
-export const main = (): number => start()
+export const main = (): i32 => start()
 ```
 
 </scalar-code-group>
@@ -296,7 +296,8 @@ the game
 <scalar-field name="returns" type="i32">
 
 0 when it ran and closed, `GFX_EXIT_NO_ADAPTER` when no GPU
-adapter answers, or 1 when the GPU failed, after printing why
+adapter answers, or 1 when the GPU failed, after printing why, or for a
+`windowSamples` or `windowDepth` no window takes
 
 </scalar-field>
 
@@ -328,7 +329,7 @@ the loop's scheduler, which the frame begins on
 
 <scalar-field name="nowMs" type="f64" required>
 
-the frame's time in milliseconds
+the frame's time in milliseconds since the app opened, which `input.at` counts from
 
 </scalar-field>
 
@@ -372,6 +373,8 @@ class App
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `keepAwake: boolean` | Whether the screen stays on while the game runs: false by default, set before the app starts. A page holds a wake lock while it shows; a browser with none, or that refuses it, changes nothing. SDL keeps a window's screen on at `false` too, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1` is set. |
+| `landscape: boolean` | Whether a page holds the screen in landscape while the canvas fills it: false by default, set before the app starts. It needs `fullscreen`, and a browser that cannot turn the screen, as an iPhone's cannot, changes nothing. A window ignores it. |
 | `maxPixelRatio: f64` | The highest device pixel ratio a browser canvas is backed at, or 0, the default, for no cap. Stored and unused here: a native window's size is already in pixels. |
 | `maxScale: f64` | The highest scale dynamic resolution draws at, and the first: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
@@ -395,6 +398,9 @@ class App
 | `vsync: boolean` | Whether a frame waits for the display's refresh: true by default. |
 | `waits: i32` | The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. |
 | `width: i32` | The window's width in pixels: 960 by default. |
+| `windowDepth: i32` | The depth format a pass into the window tests against: `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, or 0, the default, for none. `runApp` answers 1 for any other value. |
+| `windowSamples: i32` | The samples a pixel a pass into the window (`GFX_TARGET_WINDOW`) takes: 1, the default, or 4, which smooths each edge. With 4 the runner keeps a multisampled texture of the window's size and resolves it into the window after the last pass. `runApp` answers 1 for any other count. |
+| `windowSrgb: boolean` | Draw into the window through its sRGB view: false by default. A shader then writes linear light, which the GPU blends and resolves before it encodes it. Not every GPU driver has the view: after `setup`, `runApp` sets this to whether the GPU encodes what the window's shaders write, so a `scene` hook that reads false has its shader encode. A native program with no shader for the window gets no view, and its clears are stored as its window's format takes them. |
 
 ## Types
 

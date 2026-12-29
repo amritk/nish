@@ -1,0 +1,154 @@
+@font-face {
+  font-family: "phone-test";
+  src: url("./mono-subset.ttf") format("truetype");
+}
+
+:root {
+  color-scheme: dark;
+  background: #1d2027;
+  color: #d7dae0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* A phone would otherwise make some text larger when it is turned. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+/* The text stays in sight while the checklist scrolls under it. An open keyboard
+   makes this shorter and leaves the canvas as it is: a canvas that takes a new
+   size is empty for a frame, which is seen as a flash. Clipped and not hidden,
+   where a browser can, so that nothing scrolls the canvas inside it. */
+#stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 60vh;
+  max-height: 60svh;
+  overflow: hidden;
+  overflow: clip;
+  background: #16181d;
+  border-bottom: 1px solid #2c313a;
+  box-sizing: border-box;
+}
+
+#text {
+  display: block;
+  width: 100%;
+  height: calc(60vh - 1px);
+  height: calc(60svh - 1px);
+  outline: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The keyboard's box: one row of it, over the cursor's row, and seen and
+   touched by nobody. It wraps where main.ts does, so that the keys that move a
+   row up or down agree with what is drawn. Under 16px an iPhone zooms in. */
+#box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  box-sizing: border-box;
+  font: 16px / 22px "phone-test", monospace;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  white-space: break-spaces;
+  word-break: break-all;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  caret-color: transparent;
+  pointer-events: none;
+}
+
+/* The browser's own box, to compare with. Its attributes are those of `#box`. */
+#plain {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: 16px / 22px "phone-test", monospace;
+}
+
+/* While the browser's own box is used, the text would cover it; see `makeRoom` in page.mjs. */
+#stage.aside {
+  position: relative;
+}
+
+#status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 8px;
+  pointer-events: none;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+  line-height: 1.5;
+}
+
+h1 {
+  font-size: 1.25rem;
+}
+
+/* The numbers are in the legends: a list marker does not line up with one. */
+#checks {
+  padding: 0;
+  list-style: none;
+}
+
+fieldset {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+fieldset p {
+  margin: 0;
+}
+
+.passes {
+  color: #8b93a1;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin-right: 1.25rem;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid #6cb6ff;
+  border-radius: 6px;
+  background: transparent;
+  color: #6cb6ff;
+  font: inherit;
+}
+
+#report {
+  overflow-x: auto;
+  padding: 0.75rem;
+  background: #16181d;
+}

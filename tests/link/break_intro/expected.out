@@ -1,28 +1,3 @@
-PASS  the name is a piece
-PASS  the name takes the escape's bold magenta
-PASS  the word after the reset is a piece
-PASS  the reset brings back plain text
-PASS  the escape takes no column
-PASS  the flag is cyan
-PASS  the flag is on the third line
-PASS  the rule's gap is found
-PASS  the missing brick is the gold one
-PASS  the missing brick is four columns wide
-PASS  the missing brick is on the rule's line
-PASS  the missing brick lands between the second and third
-PASS  a rule with no gap has no missing brick
-PASS  an empty help has no pieces
-PASS  an empty help has no gap
-PASS  an empty help still ends
-PASS  the real help's rule has its gap
-PASS  the real help is cut into many pieces
-PASS  a word before column 1024 is a piece
-PASS  a word crossing column 1024 keeps its first four columns
-PASS  and is four columns wide
-PASS  its rest is no piece
-PASS  a word past column 1024 is no piece
-PASS  an escape past column 1024 still colours the next line
-PASS  bricks past column 1024 are no pieces
 PASS  a quiet step plays on
 PASS  space skips
 PASS  a letter skips
@@ -30,16 +5,93 @@ PASS  q quits
 PASS  Q quits
 PASS  Esc quits
 PASS  a release plays on
-PASS  the intro ends on its own
-PASS  the intro ends before its longest
-PASS  the intro lasts over two seconds
-PASS  the missing brick rings as it lands
-PASS  each course laid knocks
-PASS  the courses come after the brick lands
-PASS  the wall's last brick chimes after the courses
+PASS  the first frame is black
+PASS  the bottom centre is lit first
+PASS  while the top corner is dark
+PASS  every brick is lit by 0.7 s
+PASS  the top rows are the title's wall in its colours
+PASS  no ball before the first enters
+PASS  one ball breaks in at 0.62 s
+PASS  and the screen shakes
+PASS  it comes from under the middle of the floor
+PASS  going up and to the right
+PASS  and never jumps to the floor's line
+PASS  but flies over it within five steps
+PASS  one ball until the first split
+PASS  three balls at 0.95 s
+PASS  seven at 1.30 s
+PASS  sixteen at 1.65 s
+PASS  the balls carve before the shockwave leaves
+PASS  and leave some for it
+PASS  no brick of the title's wall ever breaks
+PASS  no ball goes over the title's wall
+PASS  no ball leaves by the sides
+PASS  no ball skims flat along a row
+PASS  the balls fall through the floor at the end
+PASS  the shake never passes 5
+PASS  the bricks are broken by 2.6 s
+PASS  and their pieces gone by 3.25 s
+PASS  no lower brick is left
+PASS  no ball, chip, spark or shake is left
+PASS  every seed ends by itself in 414 steps
+PASS  every seed ends on the title's first frame but for its ball
+PASS  the launch sounds as the first ball enters
+PASS  and only once
+PASS  the breaking starts after it
+PASS  the breaks never sound twice in six steps
+PASS  the breaks never sound lower than the last
+PASS  and climb to the highest
+PASS  the shockwave explodes at 2.15 s
+PASS  the clear chimes on the last step
+PASS  nothing else sounds
+PASS  a seed draws the same frames twice
+PASS  another seed draws others
+PASS  and sends its balls other ways
+PASS  the shake moves the title's wall
+PASS  low effects leave it still
+PASS  and break the same bricks on the same steps
+PASS  a ball at low effects is a disc and no more
+PASS  at high it trails a long streak
+PASS  with a brighter tip
+PASS  and glows past its disc
+PASS  a broken brick at low effects flashes in its own cell
+PASS  and glows past it at high
+PASS  chips fly at low effects
+PASS  and at high
+PASS  no spark is drawn at low effects
+PASS  sparks fly at high
+PASS  the shockwave is drawn at low effects
+PASS  a brick lights from its middle
+PASS  and grows to its edges
+PASS  fading from white to its colour
+PASS  a ball turns back off a brick's side
+PASS  which breaks
+PASS  into 4 chips
+PASS  and 5 sparks
+PASS  and shakes the screen by 0.6
+PASS  a ball turns back off a brick's underside
+PASS  the first ball enters at about 230
+PASS  is halfway to 480 at 1.40 s
+PASS  and stays at 480 from 2.20 s
+PASS  a falling ball speeds up by its gravity
+PASS  a ball is whole until 2.80 s
+PASS  and half gone by 3.05 s
+PASS  a ball is drawn halfway between two steps
+PASS  and not where it ends
+PASS  chips move between two steps
+PASS  a chip goes behind the title's wall
+PASS  a chip shrinks as its life goes
+PASS  a chip falls
+PASS  and a spark falls less
+PASS  the background is dark until 0.9 s
+PASS  it has begun to fade in by 1.05 s
+PASS  it is halfway in by 1.75 s
+PASS  it is not all in by 2.5 s
+PASS  and it is the title's by 2.6 s
+PASS  nothing is drawn on the bars beside the world
+PASS  a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic
 PASS  the intro reaches its end
-PASS  the last frame is the title's first but for the ball
-PASS  a frame mid-collapse draws text over the dark
-PASS  framebuffers too small to draw in never panic
-PASS  low effects run and draw to the end
-break-intro: 44 passed, 0 failed, 0 skipped
+PASS  a step past the end is still done
+PASS  and asks for no sound
+PASS  and holds the last frame
+break-intro: 96 passed, 0 failed, 0 skipped

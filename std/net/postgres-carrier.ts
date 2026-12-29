@@ -207,20 +207,27 @@ const pgCarrierDeadline = (span: i64): i64 => {
 }
 
 /** Where `next()` is in its pass, so that a call resumes where the last stopped. */
-const PG_CARRIER_POLL: i32 = 0
-const PG_CARRIER_SLOTS: i32 = 1
-const PG_CARRIER_DISPATCH: i32 = 2
-const PG_CARRIER_FLUSH: i32 = 3
+enum CarrierPhase {
+  Poll = 0,
+  Slots = 1,
+  Dispatch = 2,
+  Flush = 3,
+}
+
 /** `pgCarrierDispatch`: look again, something is owed. */
 const PG_CARRIER_AGAIN_PASS: i32 = -1
-/** A slot's TLS phase: none, the connection is cleartext. */
-const PG_CARRIER_TLS_OFF: i32 = 0
-/** A slot's TLS phase: the SSLRequest is being sent, or its answer awaited. */
-const PG_CARRIER_TLS_ASK: i32 = 1
-/** A slot's TLS phase: the server said `S`; the handshake is under way. */
-const PG_CARRIER_TLS_HANDSHAKE: i32 = 2
-/** A slot's TLS phase: the handshake is done; the protocol runs inside it. */
-const PG_CARRIER_TLS_OPEN: i32 = 3
+/** A slot's TLS phase. */
+enum CarrierTls {
+  /** None: the connection is cleartext. */
+  Off = 0,
+  /** The SSLRequest is being sent, or its answer awaited. */
+  Ask = 1,
+  /** The server said `S`; the handshake is under way. */
+  Handshake = 2,
+  /** The handshake is done; the protocol runs inside it. */
+  Open = 3,
+}
+
 /** The bytes of key material a TLS client starts from: its random, an x25519 and a P-256 private key. */
 const PG_CARRIER_TLS_KEY_BYTES: i32 = 32
 /** The most ciphertext read from a socket at once: one largest record and its header. */
@@ -266,9 +273,9 @@ class PgCarrierSlot {
   made: boolean = false
   // The socket error that failed it.
   error: i32 = 0
-  // Its TLS phase (`PG_CARRIER_TLS_*`), and how much of the SSLRequest has
+  // Its TLS phase, and how much of the SSLRequest has
   // gone out.
-  tlsPhase: i32 = 0
+  tlsPhase: CarrierTls = CarrierTls.Off
   tlsAsked: i32 = 0
 
   constructor(index: i32) {
@@ -392,7 +399,7 @@ export class PgCarrier {
   private drainError: i32 = 0
   private shedBatcher: i32 = -1
   private shedLeft: i32 = 0
-  private phase: i32 = 0
+  private phase: CarrierPhase = CarrierPhase.Poll
   private at: i32 = 0
   private readonly unix: boolean
   private connecting: boolean = true
@@ -402,9 +409,10 @@ export class PgCarrier {
    * A carrier for `pool`'s connections to `target`, its descriptor watched on
    * `handler` as `limits.watch`. Panics on a cap or watch id out of range,
    * a target that failed or is not a numeric address, TLS asked for on a Unix
-   * socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from
-   * `tlsRootsPath` (or the system's store), or a poll set the
-   * system will not create, a contract of this constructor: use
+   * socket, a `PgConfig.tls` below the target's `tls` (what its URL's
+   * `sslmode` asks for), `PG_TLS_VERIFY_FULL` with no root certificate to read
+   * from `tlsRootsPath` (or the system's store), or a poll set the system will
+   * not create, a contract of this constructor: use
    * `openPgCarrier` for a `Result`, which answers each as an `Err`. It
    * allocates every table here and opens its poll set, but connects nothing
    * until the first `next()`.
@@ -754,12 +762,12 @@ export class PgCarrier {
         }
         this.shedLeft = 0
       }
-      if (this.phase === PG_CARRIER_POLL) {
+      if (this.phase === CarrierPhase.Poll) {
         this.poll()
-        this.phase = PG_CARRIER_SLOTS
+        this.phase = CarrierPhase.Slots
         this.at = 0
       }
-      if (this.phase === PG_CARRIER_SLOTS) {
+      if (this.phase === CarrierPhase.Slots) {
         const event: i32 = this.slots()
         if (event === PG_CARRIER_AGAIN_PASS) {
           continue
@@ -767,9 +775,9 @@ export class PgCarrier {
         if (event !== PG_CARRIER_NONE) {
           return event
         }
-        this.phase = PG_CARRIER_DISPATCH
+        this.phase = CarrierPhase.Dispatch
       }
-      if (this.phase === PG_CARRIER_DISPATCH) {
+      if (this.phase === CarrierPhase.Dispatch) {
         const event: i32 = this.dispatch()
         if (event === PG_CARRIER_AGAIN_PASS) {
           continue
@@ -777,7 +785,7 @@ export class PgCarrier {
         if (event !== PG_CARRIER_NONE) {
           return event
         }
-        this.phase = PG_CARRIER_FLUSH
+        this.phase = CarrierPhase.Flush
       }
       // Connects run once a pass, so that a server refusing at once cannot
       // spin the loop; a socket that failed has its events read before the
@@ -785,11 +793,11 @@ export class PgCarrier {
       const failed: boolean = this.connectAndFlush(this.connecting)
       this.connecting = false
       if (failed) {
-        this.phase = PG_CARRIER_SLOTS
+        this.phase = CarrierPhase.Slots
         this.at = 0
         continue
       }
-      this.phase = PG_CARRIER_POLL
+      this.phase = CarrierPhase.Poll
       this.connecting = true
       return PG_CARRIER_NONE
     }
@@ -814,7 +822,7 @@ export class PgCarrier {
       if (fd >= 0) {
         const conn: PgConnection = this.pool.connection(slot.index)
         const tls: TlsRecordClient | null = slot.tls
-        if (slot.tlsPhase === PG_CARRIER_TLS_OFF || slot.tlsPhase === PG_CARRIER_TLS_OPEN) {
+        if (slot.tlsPhase === CarrierTls.Off || slot.tlsPhase === CarrierTls.Open) {
           conn.terminate()
           this.flushSlot(slot, conn, fd)
         }
@@ -889,7 +897,7 @@ export class PgCarrier {
       }
       slot.connected = true
     }
-    if (slot.tlsPhase !== PG_CARRIER_TLS_OFF) {
+    if (slot.tlsPhase !== CarrierTls.Off) {
       if ((bits & PG_CARRIER_READ_BITS) !== 0) {
         this.serviceTls(slot, fd, conn)
       }
@@ -918,7 +926,7 @@ export class PgCarrier {
   // SSLRequest, else ciphertext for the record layer, whose plaintext is
   // then moved into the connection's input.
   private serviceTls(slot: PgCarrierSlot, fd: i32, conn: PgConnection): void {
-    if (slot.tlsPhase === PG_CARRIER_TLS_ASK) {
+    if (slot.tlsPhase === CarrierTls.Ask) {
       if (slot.tlsAsked < toI32(this.sslRequest.length)) {
         // The answer is read only once the whole SSLRequest is out.
         return
@@ -948,7 +956,7 @@ export class PgCarrier {
           return
         }
         slot.tls = started
-        slot.tlsPhase = PG_CARRIER_TLS_HANDSHAKE
+        slot.tlsPhase = CarrierTls.Handshake
       } else {
         this.failTls(slot, PG_CARRIER_ZERO)
       }
@@ -1001,10 +1009,10 @@ export class PgCarrier {
       this.failTls(slot, tls.failure())
       return false
     }
-    if (slot.tlsPhase === PG_CARRIER_TLS_HANDSHAKE && tls.state === TLS_RECORD_STATE_OPEN) {
-      slot.tlsPhase = PG_CARRIER_TLS_OPEN
+    if (slot.tlsPhase === CarrierTls.Handshake && tls.state === TLS_RECORD_STATE_OPEN) {
+      slot.tlsPhase = CarrierTls.Open
     }
-    if (slot.tlsPhase !== PG_CARRIER_TLS_OPEN) {
+    if (slot.tlsPhase !== CarrierTls.Open) {
       return false
     }
     let moved: boolean = false
@@ -1323,7 +1331,7 @@ export class PgCarrier {
         slot.interest = H1_WANT_WRITE
         slot.error = 0
         slot.deadline = deadline
-        slot.tlsPhase = this.tlsMode !== PG_TLS_DISABLE ? PG_CARRIER_TLS_ASK : PG_CARRIER_TLS_OFF
+        slot.tlsPhase = this.tlsMode !== PG_TLS_DISABLE ? CarrierTls.Ask : CarrierTls.Off
         slot.tlsAsked = 0
         const fd: i32 = this.unix ? unixConnect(this.path) : tcpConnect(this.address)
         slot.fd = fd
@@ -1376,28 +1384,26 @@ export class PgCarrier {
 
   // Whether `slot` has bytes for the socket that it has not taken.
   private pending(slot: PgCarrierSlot, conn: PgConnection): boolean {
-    const phase: i32 = slot.tlsPhase
-    if (phase === PG_CARRIER_TLS_ASK) {
+    const phase: CarrierTls = slot.tlsPhase
+    if (phase === CarrierTls.Ask) {
       return slot.tlsAsked < toI32(this.sslRequest.length)
     }
     const tls: TlsRecordClient | null = slot.tls
     if (tls !== null && tls.outputEnd > tls.outputStart) {
       return true
     }
-    return (
-      (phase === PG_CARRIER_TLS_OFF || phase === PG_CARRIER_TLS_OPEN) && conn.outputEnd() > conn.outputStart()
-    )
+    return (phase === CarrierTls.Off || phase === CarrierTls.Open) && conn.outputEnd() > conn.outputStart()
   }
 
   // Writes what `slot` owes its socket, as its TLS phase has it: the
   // SSLRequest, the handshake, `conn`'s bytes sealed, or `conn`'s bytes as
   // they are. The socket error when it fails, else 0.
   private flushSlot(slot: PgCarrierSlot, conn: PgConnection, fd: i32): i32 {
-    const phase: i32 = slot.tlsPhase
-    if (phase === PG_CARRIER_TLS_OFF) {
+    const phase: CarrierTls = slot.tlsPhase
+    if (phase === CarrierTls.Off) {
       return this.flush(conn, fd)
     }
-    if (phase === PG_CARRIER_TLS_ASK) {
+    if (phase === CarrierTls.Ask) {
       const request: u8[] = this.sslRequest
       let asked: i32 = slot.tlsAsked
       while (asked >= 0 && asked < toI32(request.length)) {
@@ -1426,7 +1432,7 @@ export class PgCarrier {
       }
       const start: i32 = conn.outputStart()
       const end: i32 = conn.outputEnd()
-      if (phase !== PG_CARRIER_TLS_OPEN || start < 0 || end < 0 || end <= start) {
+      if (phase !== CarrierTls.Open || start < 0 || end < 0 || end <= start) {
         return 0
       }
       const sealed: i32 = tls.write(conn.outputBuffer(), start, end - start)
@@ -1701,7 +1707,8 @@ const pgCarrierTryTrust = (path: string): TlsClientTrust | null => {
  * Why `PgCarrier` would refuse `limits`, `pool`'s settings and `target`,
  * naming the first fault, or "" when it would take them: a cap or watch id
  * out of range, a target that failed or whose TCP host is not a numeric
- * address, or TLS asked for on a Unix socket.
+ * address, TLS asked for on a Unix socket, or less TLS than the target's
+ * `tls`.
  */
 const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget): string => {
   if (
@@ -1725,6 +1732,9 @@ const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
   if (pool.settings().tls !== PG_TLS_DISABLE && target.unix) {
     return "nish/net/postgres-carrier: PgConfig.tls asks for TLS on a Unix socket"
   }
+  if (pool.settings().tls < target.tls) {
+    return "nish/net/postgres-carrier: PgConfig.tls asks for less than the target's sslmode"
+  }
   return ""
 }
 
@@ -1732,8 +1742,9 @@ const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
  * A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with
  * each fault that constructor panics on answered as an `Err` instead: a cap or
  * watch id out of range, a target that failed or is not a numeric address,
- * TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root
- * certificate to read, and a poll set the system will not create.
+ * TLS asked for on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+ * `PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the
+ * system will not create.
  * @param limits The caps, as the constructor reads them.
  * @param pool The pool whose slots the carrier connects and drives.
  * @param target Where to connect, as `pgTarget` parsed it.

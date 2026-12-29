@@ -27,7 +27,7 @@ builds under the default: it makes the router with `routerChecked`, which gives
 for a limit outside its range, or for a poll set the system would not create,
 where `new HttpServer` panics.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
@@ -287,9 +287,10 @@ it from:
   unknown length: chunked on HTTP/1.1, plain DATA frames on HTTP/2 and
   HTTP/3.
 
-Each returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the client has gone:
-its connection closed, or its HTTP/2 or HTTP/3 stream was reset. Either way
-the request goes back to the server's pool, so do not keep it after
+Each returns `HANDLER_SENT`, `HANDLER_REFUSED` when a field cannot be sent
+([below](#a-field-the-server-refuses)), or `HANDLER_DROPPED` when the client
+has gone: its connection closed, or its HTTP/2 or HTTP/3 stream was reset.
+Each way the request goes back to the server's pool, so do not keep it after
 answering. `server.hungUp(r)` asks the same question before you answer, for
 a request you hold while another service works. On HTTP/1.1 and HTTP/2 it
 is true once the client's side of the connection has ended, which includes a
@@ -317,6 +318,22 @@ before it stops calling `wait`, a program should call `server.wait(0)` once
 a streamed chunk or a WebSocket frame it made earlier in that turn can stay
 unsent until it does.
 
+### A field the server refuses
+
+A response field may hold bytes a client chose: a redirect that puts a query
+parameter in `location`, a download that names its file. A value holding a
+line break would let that client write fields of its own, so the server never
+sends one. The client is answered an empty 500 instead, the connection stays
+open, and the call returns `HANDLER_REFUSED`; `server.whyRefused()` says what
+is refused. After a `start` that returns it, `write` does nothing and `end` is
+still yours to call.
+
+The same goes for a field name that is not a token, a name the server writes
+itself, such as `connection`, and, on HTTP/1.1 and HTTP/2, a head too large
+for the connection's output buffer. Check a value yourself to answer something better
+than a 500, such as a 400, and check where a redirect leads: the server
+refuses a value that breaks the head, not a link to another site.
+
 ### Trailers on HTTP/2
 
 An HTTP/2 answer you started with `server.start` can end with a trailer
@@ -331,43 +348,54 @@ server.write(r, body, 0, toI32(body.length))
 server.trailers(r, names, values)
 ```
 
-`server.trailers(r, names, values)` sends the fields as one HEADERS frame
-that ends the stream, after the last byte of the body, on HTTP/2 over TLS
-and on h2c alike. It returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the
-client has gone or when there are more fields than `maxResponseFields`,
-which resets the stream. A section too large for the connection's output
-buffer returns `HANDLER_SENT`, and the stream is reset when the server
-comes to send it.
+`server.trailers(r, names, values)` sends the fields as one HEADERS
+frame that ends the stream, after the last byte of the body, on HTTP/2
+over TLS and on h2c alike. It returns `HANDLER_REFUSED` when a field
+cannot be sent. Otherwise it returns `HANDLER_SENT`, or `HANDLER_DROPPED`
+when the client has gone or when there are more fields than
+`maxResponseFields`. A refused field, or too many, resets a stream whose
+body has not ended. A section too large for the connection's output buffer returns
+`HANDLER_SENT`, and the stream is reset when the server comes to send
+it.
 
 The server keeps the `names` and `values` arrays you pass, not a copy, and
 reads them when it sends the section, which can be after `trailers`
 returns while the body waits for the client's window. Give each answer
 arrays you do not change or reuse for another request.
 
-Start with `HTTP1_CHUNKED` or a length you then write in full: a head that
-declared a length of 0 has already ended the stream, and calling
-`trailers` on it panics. An answer to a HEAD request, or a 204 or 304, ends
-with its head and sends no trailers (more fields than `maxResponseFields`
-still reset its stream). Trailers are only for HTTP/2: on a request taken
-from an HTTP/1.1 or HTTP/3 listener (`r.version` is not 2), end with
-`server.end`: calling `trailers` there panics. The client chooses the
-version, so a server with more than one kind of listener checks first:
+Start with `HTTP1_CHUNKED` or a length you then write in full. A body
+short of its declared length is a bug in your program, and `trailers` can
+panic on it on any version, as `end` can. An answer to a HEAD request, or a
+204 or 304, ends with its head, needs no body written and sends no trailers.
+
+On HTTP/2, a declared length of 0 ends the response with its head, so there is
+nowhere left to send trailers. The client still gets the whole response,
+`trailers` returns `HANDLER_REFUSED`, and `server.whyRefused()` says why. An
+answer that echoes a request's body declares 0 whenever the client sends an
+empty one, so start with `HTTP1_CHUNKED` when the body may be empty and the
+trailers matter.
+
+Only HTTP/2 sends trailers here. On a request from an HTTP/1.1 or HTTP/3
+listener, `trailers` does what `server.end` does: the client gets the body
+without them, or a bare 500 if `start` was refused, and the server goes on.
+The call returns `HANDLER_REFUSED`, `server.whyRefused()` says why, and `r`
+is no longer yours. If the client has gone, it returns `HANDLER_DROPPED`.
+
+The client chooses the version, so when a response is wrong without its
+trailers, as a gRPC status is, check before you start it:
 
 ```ts
-if (r.version === 2) {
-  server.trailers(r, names, values)
-} else {
-  server.end(r)
+if (r.version !== 2) {
+  server.problem(r, 505, "HTTP Version Not Supported", "This call needs HTTP/2.")
+  return
 }
 ```
-
-Without that check, any HTTP/1.1 or HTTP/3 client can make the handler
-panic.
 
 On HTTP/2 and HTTP/3, field names are lowercase. The server writes the
 length and connection fields itself. A status outside 200 to 599, more or
 less body than the length said, a request answered twice, or one answered
-through another server, panics, as a bug in your program.
+through another server, is a bug in your program, and the server can panic
+on it.
 
 ### Reading a body in pieces on HTTP/2
 
@@ -412,7 +440,10 @@ by default (`Http2Config.initialWindowSize`), however long the body; a
 client that sends past it has its stream reset. `maxBody` and
 `bodyTimeout` do not apply to it. If the client resets the stream or the
 connection is lost, the request comes back once more with
-`server.hungUp(r)` true. If you answer before the body ends, the server
+`server.hungUp(r)` true. The same happens while you are still writing your
+answer, if the client takes nothing of it for `idleTimeout` and the server
+resets the stream: finish that request with `end`, since its answer has
+started. If you answer before the body ends, the server
 resets the stream with `NO_ERROR` after your answer, so the client stops
 sending. Since `bodyTimeout` does not apply, keep a deadline of your own
 for each streamed request: a client that sends its head and then nothing
@@ -453,7 +484,7 @@ once: one sent before `server.received(r)` can go with it, so that an echo of
 several messages is one write, and any other, such as a push no message asked
 for, leaves with the next `server.wait`.
 
-<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
@@ -578,7 +609,7 @@ that would let in more:
 | `maxFields` | 100 | the request is answered 431 |
 | `maxResponseFields` | 32 | the response is not sent; the request answers `HANDLER_DROPPED` |
 | `bodyTimeout` | 30 000 ms | a body still arriving that long after its head ends its request |
-| `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes |
+| `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes, and an HTTP/2 response whose client takes nothing of it that long has its stream reset |
 | `prefaceTimeout` | 10 000 ms | an h2c connection that has not sent its preface closes |
 | `jsonBytes` | 64 KiB | `sendJson` answers 500 |
 | `minEvents` | 1 | a ring server's `wait` gathers this many events before it serves them, with `maxWaitUs` |
@@ -591,12 +622,23 @@ With the pool full, an HTTP/1.1 connection stops being read until a request
 is free, an HTTP/2 stream is refused with `REFUSED_STREAM` and an HTTP/3 one
 with `H3_REQUEST_REJECTED`, both of which a client may retry. No one
 connection holds more than a quarter of the pool, and never fewer than
-one request (so at `requests` 1 to 3, one each), so one client cannot
-starve the rest. Each request keeps a head buffer of `maxHead` bytes, made
+one request (so at `requests` 1 to 3, one each), so one connection cannot
+starve the rest. A client with many connections can: the server does not
+count them by address, so cap connections per address in the proxy or
+firewall in front of it. Each request keeps a head buffer of `maxHead` bytes, made
 the first time it is used, and holds its body whole. A body grows in steps:
 up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay
 below `requests` times `maxBody + 3T`, beside the heads.
+
+An answer waits in memory until its client has taken it. For the files
+[`nish/net/static`](static-files.md#files-waiting-for-their-clients) sends,
+`StaticLimits.maxWaitingBytes` bounds how much of that a server holds at once.
+The memory comes in blocks of 16 KiB, at least one for each answer that waits,
+and serves later answers: a server keeps as many blocks as were ever in use at
+one time, and does not return them to the operating system while the program
+runs. An array your program builds a body in is the program's own: the server
+copies what has to wait into its blocks, so that array is memory on top of them.
 
 `minEvents` and `maxWaitUs` trade latency for CPU on a server whose
 listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,

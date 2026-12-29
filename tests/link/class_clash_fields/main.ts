@@ -1,8 +1,8 @@
-// #193: two modules of one package each declare a class `Base`, with fields
-// alone. A struct type is interned by its name, so the two were one type id:
-// `makeBase()`'s `Base` was accepted as this module's, and `b.c` read `./lib`'s
-// object at this layout's offsets and printed 0. Neither class has a member
-// symbol for `rejectSymbolClashes` to see, so the name itself is refused.
+// #193: this module and `./lib` each declare a class `Base`, with fields alone.
+// The two were once one type id: `makeBase()`'s `Base` was accepted as this
+// module's, and `b.c` read `./lib`'s object at this layout's offsets and
+// printed 0. The pair is legal since WP57 S3d, so what refuses the program is
+// the initializer, and the message says which module the other `Base` is from.
 import { makeBase } from "./lib";
 
 class Base {

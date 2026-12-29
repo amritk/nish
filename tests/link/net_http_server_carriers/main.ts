@@ -18,11 +18,15 @@
 //      after a body that waits for flow-control window; more fields than
 //      `maxResponseFields` and a section too large for the output each reset
 //      the stream.
+//   8. HTTP/3, a body that waits for stream credit: the server's turns offer
+//      the full stream nothing until MAX_STREAM_DATA makes room, read the
+//      clock once each, and then the whole body arrives.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { H2_CANCEL, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_DATA, H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
 import { QpackEncoder } from "nish/net/qpack"
+import { QUIC_FRAME_PING } from "nish/net/quic-frame"
 import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
 import { Wire, getOf, postOf } from "../net_http2/peer"
@@ -30,7 +34,7 @@ import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, h3Cat, h3Clie
 import { H2cClient, H2TlsClient, QuicClient, TURNS, h3Answer } from "./client"
 import { HANDLER_DROPPED, HANDLER_SENT } from "nish/net/handler"
 import { HttpServerRequest } from "nish/net/http-server"
-import { Rig, rigLimits } from "./rig"
+import { RIG_BIG, Rig, rigLimits } from "./rig"
 
 /** The HEADERS frame of an HTTP/3 request with these pseudo-headers, then `names`/`values`. */
 const request = (method: string, path: string, names: string[], values: string[]): u8[] => {
@@ -58,16 +62,16 @@ const h2Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   h2.wire.data(n32(5), "hello", H2_FLAG_END_STREAM)
   h2.wire.headers(n32(7), getOf("/missing"), H2_FLAG_END_STREAM)
   h2.flush(key, null, null)
-  // SETTINGS, WINDOW_UPDATE and the ack, then HEADERS and two DATA frames
-  // (the body, and the empty one `end` sends) on each of the four streams.
-  const frames: string = h2.awaitFrames(n32(15), key, null, null)
+  // SETTINGS, WINDOW_UPDATE and the ack, then HEADERS and one DATA frame,
+  // the body with END_STREAM on it, on each of the four streams.
+  const frames: string = h2.awaitFrames(n32(11), key, null, null)
   const alt: string = `alt-svc=h3=":${rig.quicPort}"; ma=86400`
   t.ok("a GET of /hello: 200 and its body", frames.indexOf("HEADERS 1 :status=200 ") >= 0 && frames.indexOf(`DATA 1 6 "hello\n"`) >= 0)
   t.ok("with alt-svc naming the HTTP/3 port, and its content-length", frames.indexOf(`content-type=text/plain ${alt} content-length=6;`) >= 0)
   t.ok("a GET of /users/42: the parameter as JSON", frames.indexOf(`content-type=application/json ${alt} content-length=9;`) >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}"`) >= 0)
   t.ok("a POST of /echo: its body echoed", frames.indexOf("HEADERS 5 :status=200 ") >= 0 && frames.indexOf(`DATA 5 5 "hello"`) >= 0)
-  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf(`content-type=application/problem+json ${alt} content-length=55;`) >= 0 && frames.indexOf("DATA 7 55;") >= 0)
-  t.ok("every stream ended", frames.indexOf(`DATA 1 0 "" end`) >= 0 && frames.indexOf(`DATA 3 0 "" end`) >= 0 && frames.indexOf(`DATA 5 0 "" end`) >= 0 && frames.indexOf(`DATA 7 0 "" end`) >= 0)
+  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf(`content-type=application/problem+json ${alt} content-length=55;`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
+  t.ok("every stream ended", frames.indexOf(`DATA 1 6 "hello\n" end`) >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}" end`) >= 0 && frames.indexOf(`DATA 5 5 "hello" end`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
 }
 
 /** The four requests of `h2Checks`, on streams 1, 3, 5 and 7 of `wire`, after the preface and SETTINGS. */
@@ -90,12 +94,12 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("h2c: a connection to the cleartext listener", c.connect(rig.h2.h2cPort))
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
+  const frames: string = c.awaitFrames(n32(11), key)
   t.ok("a GET of /hello: 200, its body, its content-length and no alt-svc", frames.indexOf("HEADERS 1 :status=200 ") >= 0 && frames.indexOf("content-type=text/plain content-length=6;") >= 0 && frames.indexOf(`DATA 1 6 "hello\n"`) >= 0)
   t.ok("a GET of /users/42: the parameter as JSON", frames.indexOf("content-type=application/json content-length=9;") >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}"`) >= 0)
   t.ok("a POST of /echo: its body echoed", frames.indexOf("HEADERS 5 :status=200 ") >= 0 && frames.indexOf(`DATA 5 5 "hello"`) >= 0)
-  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf("content-type=application/problem+json content-length=55;") >= 0 && frames.indexOf("DATA 7 55;") >= 0)
-  t.ok("every stream ended, and no alt-svc on any", frames.indexOf(`DATA 7 0 "" end`) >= 0 && frames.indexOf("alt-svc") < 0)
+  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf("content-type=application/problem+json content-length=55;") >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
+  t.ok("every stream ended, and no alt-svc on any", frames.indexOf("DATA 7 55 end") >= 0 && frames.indexOf("alt-svc") < 0)
 }
 
 /** `altSvcMaxAge` 0, and the two timeouts of an h2c connection. */
@@ -107,12 +111,12 @@ const clearChecks = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("altSvcMaxAge 0: the TLS handshake", h2.handshake(rig.h2.port, key) && h2.verified)
   fourRequests(h2.wire)
   h2.flush(key, null, null)
-  t.ok("HTTP/2 over TLS says alt-svc: clear", h2.awaitFrames(n32(15), key, null, null).indexOf("content-type=text/plain alt-svc=clear content-length=6;") >= 0)
+  t.ok("HTTP/2 over TLS says alt-svc: clear", h2.awaitFrames(n32(11), key, null, null).indexOf("content-type=text/plain alt-svc=clear content-length=6;") >= 0)
   const c = new H2cClient(rig)
   c.connect(rig.h2.h2cPort)
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
+  const frames: string = c.awaitFrames(n32(11), key)
   t.ok("h2c says nothing of alt-svc", frames.indexOf("content-type=text/plain content-length=6;") >= 0 && frames.indexOf("alt-svc") < 0)
   // Each timer on its own server, the other one a minute: a close inside
   // `TURNS` is the short timer firing, not the other.
@@ -144,8 +148,8 @@ const waitChecks = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("no TLS listener: an h2c connection", c.connect(rig.h2.h2cPort))
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
-  t.ok("wait serves it: /hello answered and every stream ended", frames.indexOf(`DATA 1 6 "hello\n"`) >= 0 && frames.indexOf(`DATA 7 0 "" end`) >= 0)
+  const frames: string = c.awaitFrames(n32(11), key)
+  t.ok("wait serves it: /hello answered and every stream ended", frames.indexOf(`DATA 1 6 "hello\n"`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
 }
 
 /** A reset of a stream still flushing its response hands its request back. */
@@ -171,10 +175,10 @@ const h2ResetFlushing = (t: Suite, key: Secret<u8[]>): void => {
   h2.flush(key, null, null)
   // The rest of the window's DATA may still come first: read until stream 3 ends.
   let next: string = ""
-  for (let round: i32 = 0; round < 8 && next.indexOf(`DATA 3 0 "" end`) < 0 && !h2.closed; round++) {
+  for (let round: i32 = 0; round < 8 && next.indexOf(`DATA 3 6 "hello\n" end`) < 0 && !h2.closed; round++) {
     next = `${next}; ${h2.awaitFrames(n32(1), key, null, null)}`
   }
-  t.ok("the reset handed the request back: the next stream is answered, not refused", next.indexOf("HEADERS 3 :status=200 ") >= 0 && next.indexOf(`DATA 3 0 "" end`) >= 0 && next.indexOf("RST_STREAM 3") < 0)
+  t.ok("the reset handed the request back: the next stream is answered, not refused", next.indexOf("HEADERS 3 :status=200 ") >= 0 && next.indexOf(`DATA 3 6 "hello\n" end`) >= 0 && next.indexOf("RST_STREAM 3") < 0)
 }
 
 /** HTTP/3, one request per stream. */
@@ -201,6 +205,57 @@ const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("a GET of a path no route has answered and ended", h3.turnUntil(key, n64(12), false))
   const missing = h3Answer(h3.stream(n64(12)))
   t.eqStr("404 as problem+json", `${missing.status} ${missing.body}`, `404 {"type":"about:blank","title":"Not Found","status":404}`)
+}
+
+/**
+ * Turns the server, acknowledging what it sent, until stream 0 has carried
+ * `size` bytes, or for `TURNS` turns. Answers how many it has.
+ */
+const h3Fill = (h3: QuicClient, key: Secret<u8[]>, size: i32): i32 => {
+  for (let turn: i32 = 0; turn < TURNS && toI32(h3.stream(n64(0)).data.length) < size; turn++) {
+    h3.packet([toU8(QUIC_FRAME_PING)])
+    h3.pump(key)
+    // Nothing wakes this one early, so a packet the pacer holds has time to go.
+    h3.pump(key)
+  }
+  return toI32(h3.stream(n64(0)).data.length)
+}
+
+/** The turns a waiting stream is watched for. */
+const WATCHED: i32 = 8
+
+/** A body longer than the credit the client gives its stream: offered again only once there is room. */
+const h3BlockedBody = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const limits = new H3Limits()
+  limits.clientStreamData = n64(20000)
+  const h3 = new QuicClient(rig)
+  t.ok("HTTP/3, 20000 bytes of credit a stream: the handshake", h3.connect("h3", h3ClientParams(limits), key))
+  h3.send(CLIENT_CONTROL, h3Cat([h3Varint(H3_STREAM_CONTROL), h3ClientSettings(n64(-1))]), false)
+  h3.send(CLIENT_ENCODER, h3Varint(H3_STREAM_QPACK_ENCODER), false)
+  h3.send(CLIENT_DECODER, h3Varint(H3_STREAM_QPACK_DECODER), false)
+  const noNames: string[] = []
+  h3.send(n64(0), request("GET", "/big", noNames, noNames), true)
+  t.eqI32("a GET of /big: the stream carries its credit and stops", h3Fill(h3, key, n32(20000)), n32(20000))
+  // The last bytes' acknowledgement empties the send buffer, which the body then fills.
+  for (let turn: i32 = 0; turn < WATCHED; turn++) {
+    h3.packet([toU8(QUIC_FRAME_PING)])
+    h3.pump(key)
+  }
+  const offers: i64 = rig.h.http3BodyOffers()
+  let once: boolean = true
+  for (let turn: i32 = 0; turn < WATCHED; turn++) {
+    const reads: i64 = rig.h.http3ClockReads()
+    h3.packet([toU8(QUIC_FRAME_PING)])
+    h3.pump(key)
+    once = once && rig.h.http3ClockReads() - reads === n64(1)
+  }
+  t.ok("turns that serve the connection meanwhile offer the full stream nothing", offers > n64(0) && rig.h.http3BodyOffers() === offers)
+  t.ok("and each reads the clock for the Date once", once)
+  h3.credit(n64(0), n64(200000))
+  h3Fill(h3, key, RIG_BIG)
+  t.ok("MAX_STREAM_DATA: the rest of the body, and the stream ended", h3.stream(n64(0)).fin)
+  const big = h3Answer(h3.stream(n64(0)))
+  t.eqStr("200 with every byte of it", `${big.status} ${big.body.length}`, `200 ${RIG_BIG}`)
 }
 
 /** The five trailer requests on streams 1, 3, 5, 7 and 9 of `wire`, after the preface and SETTINGS: the last a HEAD. */
@@ -323,6 +378,7 @@ export const main = (): i32 => {
   h2Checks(t, rig, key)
   h2cChecks(t, rig, key)
   h3Checks(t, rig, key)
+  h3BlockedBody(t, rig, key)
   h2ResetFlushing(t, key)
   clearChecks(t, key)
   waitChecks(t, key)

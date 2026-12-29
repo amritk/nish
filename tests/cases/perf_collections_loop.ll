@@ -154,7 +154,7 @@ entry:
   ret i32 %3
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubledBig(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #1 {
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubledBig(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #1 {
 entry:
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.17.doubledBig$arrow0(%struct.nish_array* %xs)
   %1 = call %struct.nish_array* @nish.filter$i32$fn.17.doubledBig$arrow1(%struct.nish_array* %0)
@@ -319,7 +319,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @sortedGrowth(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #1 {
+define internal noundef i32 @sortedGrowth(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %xs) #1 {
 entry:
   %i.addr = alloca i32, align 4
   store i32 0, i32* %i.addr, align 4

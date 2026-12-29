@@ -1,0 +1,3 @@
+tests/cases/dyn_escape_elsewhere.ts:44:1: memory: `test` keeps what it allocates until the memory of its caller is released, because an allocation it makes is held where this analysis does not prove it dead when it returns (a local assigned more than once, an array of its own, or a callee that keeps its argument); the first allocation it holds is on line 52
+tests/cases/dyn_escape_elsewhere.ts:53:3: memory: this loop keeps what each pass allocates until the memory of `test`'s caller is released, because the allocation on line 54 is stored into memory, where this analysis stops following it
+explain-memory: 1 of 1 allocating loops keep what a pass allocates past the pass; 1 of 1 allocating functions with a scalar result keep what they allocate past the call

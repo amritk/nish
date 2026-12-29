@@ -63,7 +63,7 @@ stdout, nothing on stderr, every field 1-based with `endLine`/`endColumn`
 exclusive:
 
 ```json
-{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":23,"severity":"error","code":"NL2249","message":"Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice)"}
+{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":22,"severity":"error","code":"NL2249","message":"Unknown method `shift` on i32[] (supported: push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice)"}
 ```
 
 - **Key on `code`, never on `message`.** A code is a promise: `NL2249` means
@@ -75,8 +75,10 @@ exclusive:
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
   TypeScript reading answers differently, print only under
-  `--warn-portability`; a deprecation warning names a call a later release
-  takes away and what to write instead, and always prints.
+  `--warn-portability`; a deprecation warning names a form a later release
+  takes away, or one kept only for ported code, and what to write instead, and
+  always prints. The one you will meet is `NL7003`: write `i32` or `f64`, never
+  a bare `number`.
 - **Bands**: `NL1xxx` the Phase 0 forbidden-syntax sweep, `NL2xxx` the checker,
   `NL3xxx` the driver and modules, `NL4xxx` the interop sidecars, `NL7xxx`
   deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001` syntax, `NL0002` toolchain, `NL0003` internal,
@@ -183,14 +185,14 @@ everywhere, a template literal instead of `String(n)`.
 - A module is one `.ts` file. At the top level it may hold **only**
   declarations: `const` arrows (functions), `class`, `interface`, module
   `const`s, `type` aliases, `enum`s (numeric or string), and `import`s. There is no
-  top-level code, so there is no initialisation order to think about. The
-  one exception is an entry module with no `main`: its top-level statements
-  run as `main` ([Top-level code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)). Declare every
-  function above the first statement, and pass a function what it needs
-  rather than naming a variable of the code.
+  top-level code; the one order to keep is that a `const` stands below the
+  constants its initialiser reads. The exception is an entry module with no
+  `main`: its top-level statements run as `main` ([Top-level
+  code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)).
+  Declare every function above the first statement, and pass a function what it
+  needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
-  returns `void` or an `i32`-lowered `number` — the process exit code. Under
-  `--number-mode f64`, declare it `main(): i32`.
+  returns `void` or `i32` — the process exit code.
 - `number` is `i32` by default and `f64` under `--number-mode f64`. Write the
   explicit width (`i32`, `f64`) when you mean one; it reads the same in both
   modes.
@@ -204,10 +206,18 @@ rejects. This table is the highest-value part of the page.
 | --- | --- | --- |
 | `if (xs.length)`, `!xs.length`, `if (s.length && ok)` | `Condition must be boolean … (Nish has no truthiness)` / `` Unsupported unary operator `!` on i32 `` / `` Operator `&&` requires boolean operands, got i32 and boolean `` | `if (xs.length !== 0)`, `xs.length === 0`, `if (s.length !== 0 && ok)`; `nish --fix` writes each where it is the test `tsc` reads (an operand of `&&` or `\|\|` only where the whole is a condition or under `!`) |
 | `x == y` | `Loose equality is forbidden` | `x === y` |
+| `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2953) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
-| `xs.reduce(f)`, `.shift` | `` Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work, with a one- or two-parameter callback |
-| `xs.find(f)` | `` `find` is not supported: TypeScript types its answer `T \| undefined` … `` (NL2697) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
+| `xs.shift()`, `.splice` | `` Unknown method `shift` on i32[] (supported: push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
+| `xs.concat(ys)` | `` `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }` `` | that loop; to grow `xs` itself, push onto `xs` |
+| `rows.flat()`, `xs.flatMap(f)` | `` `flat` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }` `` | the push loop into an array you declare |
+| `xs.includes(x, from)`, `s.includes(sub, from)` | `` `includes` takes what to look for and no index to start from: … `` | on a string `s.indexOf(sub, from) >= 0`; on an array a loop that starts at `from` |
+| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2950) | `xs.reduce(f, 0)` |
+| `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2945) | a `for` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2946) | `for (let i = xs.length - 1; i >= 0; i--)` |
+| `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
+| `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2948) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
 | `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
@@ -233,7 +243,7 @@ rejects. This table is the highest-value part of the page.
 | `const { a, b } = config` at module level | `Destructured constants are not supported` | one module `const` per name (a module constant is a compile-time value folded into each use, with nothing at run time for a pattern to read), or destructure inside a function |
 | `function f(): void;` (an overload), `export default function ()` | `Functions must have a body` / `Functions must be named` | one named function, with its body (overload signatures compile under [the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md)'s `overloads` feature) |
 | `get x(): i32;`, `area?(): i32;`, `static` or a generic method in an `interface` | `` Interface `I` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, … `` | a plain signature, `area(): i32;` |
-| `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time `` | `<T extends Shape>(s: T) => s.area()` |
+| `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them `` | `<T extends Shape>(s: T) => s.area()`, or `(s: Dyn<Shape>) => s.area()` with `Dyn` from `nish:dyn` |
 | `abstract class`, a `declare class` with methods, `constructor(public x: i32)`, `interface B extends A`, `[k: string]: T` | `Abstract classes are not supported` / `` `declare class Point` cannot have a method or accessor `` (a `declare class` is a C struct: fields only) / `Parameter properties … are not supported; declare the field and assign it` / ``Interface inheritance (`extends`) is not supported; list every field`` / `Index signatures are not supported …` | a plain class with its fields declared and assigned in the constructor; every field listed; a `Map` for a keyed table |
 | `{ m() { … } }`, `{ "a": 1 }`, `const C = class { }` | ``Unsupported object literal member: MethodDeclaration (only `key: value`)`` / `Object literal keys must be plain identifiers` / `Classes must be named` | fields with identifier keys, a top-level function over the interface, a named top-level class |
 | `const o = { ...base }` with no annotation; `{ ...maybe }` for a `T \| null`; `{ ...base }` copying a field the target lacks | ``An object literal with a spread needs a contextual class or interface type…`` / ``Spread of `T \| null` into `T` may spread `null`…`` / ``Spread of `Point3` into `Point` copies field `z`, which `Point` does not declare…`` | annotate the literal's type (`const p: Point = { ...base, x: 1 }`); narrow the source first; spread a value whose fields the target declares, or set the fields by name |
@@ -253,6 +263,7 @@ rejects. This table is the highest-value part of the page.
 | `const seen = new Set<i32>()` (or a `Map`) inside a loop, dropped at the end of the pass | it compiles, with `NL9025`: `` `seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass `` | create it once above the loop and call `seen.clear()` at the start of each pass |
 | `const c = xs.slice()` inside a loop that changes neither `c` nor `xs` | it compiles, with `NL9026`: `` `c` copies all of `xs` on every pass of this loop `` | read `xs` where it stands, or copy it once above the loop |
 | `xs.sort(cmp)` inside a loop | it compiles, with `NL9027`: `` `xs.sort` sorts all of `xs` again on every pass of this loop `` | sort once after the loop, or insert each element where a binary search puts it |
+| `xs.includes(x)` in a loop that only reads `xs` by index or pushes to it, where `xs` is a local or parameter declared outside the loop and a `Set` can key on its elements | it compiles, with `NL9033`: `` `xs.includes` searches `xs` from its first element on every pass of this loop `` | build a `Set` once before the loop and ask `has`, with an `add` beside each `push`; keep the search if the loop also changes the array through another name or a function |
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
 | `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
 | `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
@@ -338,8 +349,9 @@ compatible only when their types are identical.
 
 | Type | Is | Notes |
 | --- | --- | --- |
-| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
+| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` in your own modules, never in a dependency, `std/` or a `--compat` build |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
+| `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
 | `f32`, `f64` | IEEE-754 | `f32` is never the lowering of `number` |
 | `boolean` | `i1` | no truthiness anywhere |
@@ -381,12 +393,12 @@ export const hash = (bytes: u8[]): i32 => {
 
 **Mixing widths is an error, always.** `f32 + f64`, `i64 + number`, even
 `u32 + i32` (same LLVM type, different signedness) are rejected. Convert
-explicitly: `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
+explicitly: `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
 
 **Signed overflow panics.** By default an operation the compiler cannot
 prove fits is a compile error (NL2457). Under `--allow-panics`, `+ - *`,
 unary `-`, `++`, `--` and `op=` on an
-`i32` or `i64` stop the program with `attempt to add with overflow` (or
+`i8`, `i16`, `i32` or `i64` stop the program with `attempt to add with overflow` (or
 `subtract`, `multiply`, `negate`) and exit 1 when the result leaves the type;
 it is never a silent wrap and never undefined. The compiler drops the check
 where it can prove the result fits — a loop counter under `i < n`, a byte
@@ -484,7 +496,7 @@ wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
 that itself has a `T[]` context, a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
-context, and `push` / `indexOf` through a receiver that is a **plain name**.
+context, and `push` / `indexOf` / `includes` through a receiver that is a **plain name**.
 
 Everything else leaves the literal at the default, however obvious the intent.
 The three that catch you out: an **object-literal property**, a `Result`
@@ -1026,15 +1038,15 @@ export const main = (): i32 => {
   a function, constant, alias, enum or second class of that name is refused
   whichever was written first: `` `Box` is already declared in this module ``,
   or `` Duplicate declaration of `Box` `` for a second class.
-- **Two modules may not both declare a generic class of one name** once both
-  instantiate it: `%struct.Box$i32` is program-wide, so
-  `` Generic class `Holder` is also declared in helper.ts ``.
+- **Two modules may each keep a private generic class of one name**: each has
+  its own `%struct.<module>$.Box$i32`. Two *exported* ones are refused once
+  both are instantiated at the same type arguments:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported ``.
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,
   by the module that declares `Box<T>`, and `declare`d by every module that
-  holds one. Unlike a declared class it may be renamed on import, because the
-  name that crosses the ABI is the template's. Named without its type arguments
-  it is `` `Crate` is generic: it must be written with its type arguments ``.
+  holds one. It may be renamed on import, as a declared class may. Named
+  without its type arguments it is `` `Crate` is generic: it must be written with its type arguments ``.
 - **A class or interface may constrain its parameters** — `class Holder<T
   extends Shape>` — by the rules a function's follow: its methods may read
   `this.item.area` through a field of type `T`, and `new Holder<Point>` or an
@@ -1138,8 +1150,8 @@ export const main = (): i32 => {
   `exposeWith`, captures nothing; outside generic code, one given to an
   alias-typed parameter of a method or a constructor is a
   [closure](#function-references). The callbacks of
-  the array methods `sort`, `map`, `filter`, `some`, `every`, `findIndex` and
-  `forEach`, and of `Map` and `Set` `forEach`, capture as an arrow argument
+  the array methods `sort`, `map`, `filter`, `some`, `every`, `find`,
+  `findIndex`, `forEach` and `reduce`, and of `Map` and `Set` `forEach`, capture as an arrow argument
   does.
 - **The argument's type must match exactly**: `(x: i32) => i64` for a
   `(x: i32) => i32` parameter is refused. A generic function cannot be passed
@@ -1212,7 +1224,7 @@ export const main = (): i32 => pick("a");
   arrow inside a function that reads nothing of it is lifted to a top-level
   function and is a reference; one that reads `const` locals or parameters is a
   closure that carries them, except where the table above refuses it (NL2731).
-  `===` or `indexOf` where both sides may hold one arrow is refused (NL2875),
+  `===`, `indexOf` or `includes` where both sides may hold one arrow is refused (NL2875),
   since JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
@@ -1301,7 +1313,7 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions
@@ -1326,11 +1338,18 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   Anywhere inside a larger expression is `NL2642`, so bind first:
   `const n = await load(1); console.log(n);`.
 - An `async` call that is not awaited is `NL2645`: a promise is never a value.
-  No `.then` (`NL2650`), no `Promise.all` (`NL2649`), no `for await`
-  (`NL2133`).
+  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`, or
+  `NL2643` under an `await`), no `for await` (`NL2133`).
 - Several at once: `import { awaitAll, spawn } from "nish:async"`, then
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
-  each, `NL2647`). `spawn(f(x))` starts a task without waiting; `f` answers
+  each, `NL2647`). When every call answers a `Result`, the first `Err` cancels
+  the others (their waits answer at once, `cancelled()` is true) and every
+  answer is still bound; bind an `orReturn()` before the join (`NL2962`).
+  `const [i, a, b] = await raceAll(f(x), g(y))` cancels the others when the
+  first call ends, whatever it answers, and binds its position first, then
+  every answer (`NL2963`); for a timeout, race an `async` function that awaits
+  `sleep`.
+  `spawn(f(x))` starts a task without waiting; `f` answers
   `void` or a `Result` (`NL2646`).
 - No recursion through `await`, direct or mutual (`NL2648`): write a loop.
 - An `async` arrow goes only to a parameter whose function type answers
@@ -1433,7 +1452,7 @@ export const main = (): i32 => {
   open a scope or call a parallel function. An answer's destination is a fresh
   `const` array that is only indexed, walked with `for...of`, measured with
   `.length`, given as a destination or used through `push`, `pop`, `indexOf`,
-  `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
+  `includes`, `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
   method that takes a callback (NL2394).
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
   (NL2852).
@@ -1521,7 +1540,9 @@ export const main = (): i32 => {
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
   with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
-  a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
+  a `string` or an opaque `declare class`. A C struct passed or returned itself,
+  not by pointer, is `ByValue<T>` of its `declare class`, only on a
+  `declare function` (NL2960); a bare struct result is NL2742. Any other array, a Nish class and an interface are refused.
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
   of one type (else NL2824), is followed by one `u64`, the count in elements
@@ -1529,15 +1550,29 @@ export const main = (): i32 => {
   `toU64(buf.length)` of the buffer itself.
 - **A `string` argument is lent** for the call: C may not keep or write it. One
   holding a NUL byte panics (`ffi-nul`): pass a literal with no NUL, or rule it
-  out with `indexOf("\u0000")`. **A `string` result is copied** and never
+  out with `includes("\u0000")` or `indexOf("\u0000")`. **A `string` result is copied** and never
   freed. Declare it `string | null` with `??`, since a `NULL` would panic; one
   the caller must `free` is `CPtr | null`.
+- **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
+  top-level function by name, not an arrow or a variable. C may call it only
+  during the call (`ffi-callback` panic). `null` needs the parameter declared
+  `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
-  (NL2755). One with fields stays in its module, out of every exported
-  signature (NL2746, NL2756). One module may `export declare function` and an
+  (NL2755). One with fields is not itself exported (NL2746). An export may name
+  it for a C host (`--emit-header` defines the struct), not under `--emit-dts`,
+  `--emit-napi` or wasm (NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
+- **A C variable** is `declare const name: T` (read) or `declare let name: T`
+  (read and write), with no initialiser. Copy it to a local before a `!== null`
+  test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
+  reads it (NL2929): the declaring module writes it. A struct is
+  `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
+  exported (NL2930). No write in a program with threads (NL3069), and no C
+  variable at all on wasm32 (NL2920).
+- **A C array** is `declare const table: CAddress`: its address, a `CPtr` never
+  `null`, read with `readCString` or `readCBytes` and never assigned (NL2943).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
@@ -1550,9 +1585,18 @@ export const main = (): i32 => {
   close it yourself, copy it to a local or capture it. Its owned fields are
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
-  Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
-- **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
-  function from the page's module named by `--host`, where scalars, enums,
+  Neither a panic nor `process.exit` closes it. An export may name it for a C
+  host, which closes it with the header's `<Class>_free`. Rules: `LANGUAGE.md` → "A handle class".
+- **A handle opened from a lent handle closes before it** (NL2939): never
+  return a child from the function whose `using` opened its parent, and in a
+  class that owns both declare the parent's field first. A factory borrows the
+  parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
+- **A page links C too** (`--target wasm32`): pass `--emit-link <file>` to
+  `nish` and `--link-file <file>` to `build.sh`. Declare a `size_t` as `u32`
+  there. No C variable and no `cErrno`: return the value from a function.
+  A C function and a `--host` function cannot share a name (NL3074).
+- **A function the page's own TypeScript supplies is no `declare function`**:
+  import it from the module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
 - A function that calls C, and all above it, loses `readnone` and `willreturn`.
 
@@ -1582,10 +1626,10 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- The type must be a number type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
   constant would need an allocation, and there is no code to run it.
-- The initialiser is literals, other constants (declared anywhere, or
+- The initialiser is literals, other constants (declared above it, or
   imported), arithmetic over them — on integers the shifts and bitwise
   operators too — and the conversions `toI32` … `toF64`. Any other call, a
   local — anything else — is rejected. The one `new` allowed is module
@@ -2097,8 +2141,7 @@ export const main = (): i32 => {
   `case` of a `switch (s.kind)`, and composed with `s !== null &&`. Two or
   more variants left still give only the tag; an assignment drops the
   narrowing. Where `a || b` held (or `a && b` failed), the variable is what
-  either side proved, `Circle | Square` after two tag tests. A test reads
-  through an assignment: `(t = next()).kind === Kind.Square` narrows `t`. Past an `if`, the
+  either side proved, `Circle | Square` after two tag tests. Past an `if`, the
   variable is what the arms that fall through left it (an `else if` chain
   that returns leaves the variant no test named), including what a test nested
   in each arm proved: two arms that each return when `s.kind === Kind.A` leave
@@ -2207,13 +2250,20 @@ export const main = (): i32 => {
   `"engines": {"nish": ">=X.Y.Z"}` is above this compiler `` needs a newer
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
-- Functions and enums may be renamed on import; classes and interfaces may
-  not — the type name is part of the ABI.
+- Anything exported may be renamed on import, classes and interfaces included:
+  `import { Point as P }`. Only `P` is bound; a private class of the module may
+  be called `Point`, except under `--no-strict-exports`. C headers and symbols
+  still say `Point`. An error message may say either.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its
   symbol becomes `<module>$.<name>`, e.g. `helper$.add`), except under
   `--no-strict-exports`, where every function name is unique.
+- **So is an exported class or interface name**, dependencies included; a
+  *private* one may share its name with any other module's. The two are
+  different types, whatever fields they share: a value of one is refused where
+  the other is expected. Under `--no-strict-exports` every class and interface
+  name is unique.
 - An `export`ed function is an external C-ABI symbol; every other function gets
   `internal` linkage so LLVM may inline or drop it.
 - **So an exported function is not named after a C library function**
@@ -2258,15 +2308,18 @@ export const main = (): i32 => {
   `push` inside the body extends the loop. `for...in`, `for await` and
   `for (x of xs)` over an existing `x` are each refused by name.
 - `switch` takes an **integer or enum** discriminant; every `case` label is an
-  integer constant expression of that type. A clause that does not end in
-  `break`, `return`, `continue` or `process.exit` **falls through** into the
-  next, as in TypeScript; an *empty* clause is how `case 1: case 2:` shares a
-  body. A clause reached by falling into it is not narrowed by its label. A
-  clause cannot declare a variable directly; wrap its body in a block.
-- **Labels** go on a loop, a block or a `switch`: `break outer` leaves the
-  statement named `outer` from any depth, `continue outer` starts the next
-  turn of the loop named `outer`. A label on any other statement is refused,
-  and a jump cannot leave an arrow for a label outside it.
+  integer constant expression of that type. A clause with statements **must not
+  run into the next one** (NL2944): end it with `break`, `return`, `continue`,
+  `process.exit` or `panic`. An *empty* clause is how `case 1: case 2:` shares
+  a body, which narrows a union to all the variants its labels name. To do extra
+  work first, put the shared part in a function both clauses call. A clause
+  cannot declare a variable directly; wrap its body in a block.
+- **No labels.** `outer: for (…)`, `break outer` and `continue outer` are
+  refused (NL1069). Put the labelled statement in a function and `return` where
+  the jump would leave it, as `firstPair` does below; for `continue outer`, put
+  the inner loop in a function that returns whether to go on. Only
+  the compatibility dialect accepts them, under `--compat`,
+  `--compat=labels` or `"nish": { "compat": ["labels"] }` in `package.json` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
 - `process.exit(code)` and `panic(msg)` **terminate control flow**, so a
   non-`void` function may end with either.
 - **Unreachable code is an error**, not a warning: anything after a `return`,
@@ -2276,13 +2329,13 @@ export const main = (): i32 => {
 <!-- nish:ok -->
 ```ts
 const firstPair = (limit: i32, target: i32): i32 => {
-  outer: for (let i: i32 = 0; i < limit; i++) {
+  for (let i: i32 = 0; i < limit; i++) {
     for (let j: i32 = 0; j < limit; j++) {
       if (i * j === target) {
-        return i * 100 + j;
+        return i * 100 + j;   // leaves both loops
       }
       if (j > i) {
-        continue outer;   // the next `i`
+        break;                // the next `i`
       }
     }
   }
@@ -2293,11 +2346,11 @@ const classify = (n: i32): i32 => {
   let score: i32 = 0;
   switch (n) {
     case 0:
-      score = 10;    // no `break`: falls into `case 1`
+      score = 10;
+      break;         // required: a clause never runs into the next
     case 1:
-      if (score < 100) {
-        score += 1;
-      }
+    case 2:          // an empty clause shares the next body
+      score = 1;
       break;
     default:
       score = -1;
@@ -2306,7 +2359,7 @@ const classify = (n: i32): i32 => {
 };
 
 export const main = (): i32 => {
-  console.log(`${firstPair(10, 12)} ${classify(0)} ${classify(1)}`);   // 304 11 1
+  console.log(`${firstPair(10, 12)} ${classify(0)} ${classify(1)}`);   // 304 10 1
   return 0;
 };
 ```
@@ -2325,6 +2378,11 @@ export const main = (): i32 => {
   arrays and objects by **identity**.
 - `< <= > >=` on two numbers of one type and nothing else — not booleans, not
   strings, not structs.
+- **An assignment, `op=`, `++` or `--` is a statement, never a value**
+  (NL2953, in both dialects): an expression statement, or the whole initializer
+  or incrementor of a `for` header. To the right of `&&`, `||`, `??` or `?`, or
+  in an `else if`, nest an `if` rather than storing on the line above, which
+  would always run.
 - `++` / `--` work on **numeric mutable locals only**, not fields or elements.
 - Compound assignment `+= -= *= /= %=` requires a numeric target (so `+=` never
   concatenates strings); the bitwise forms need an integer target.
@@ -2335,13 +2393,9 @@ export const main = (): i32 => {
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
   The index is a name, a literal, a call, a member or element access, or
-  arithmetic or bitwise operators over those (`a[i & 3]`). A write (`a[k++]`,
-  `a[k = 1]`) or a conditional is refused as the whole index or as an operand of
-  a binary operator or `~` (`a[(k = 1) & 3]`): compute it into a `const` first.
-  The operand of a unary `-` and a call's arguments are not looked into, so
-  `a[-(k = 1)]` and `a[f(k = 1) & 3]` are not refused as non-numeric. Both are
-  still unproven indices, so they need `--allow-panics`; write those with a
-  `const` too.
+  arithmetic or bitwise operators over those (`a[i & 3]`). A
+  conditional is refused as the whole index or as an operand of a binary
+  operator or `~`: compute it into a `const` first.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field
@@ -2376,27 +2430,28 @@ or `u32`; `clz64(x)` `ctz64(x)` `popcount64(x)` on an `i64` or `u64`. Bare
 names, not `Math`'s: `mulHigh(a, b)` (high 64 bits of a `u64` product) and
 `mulHighIsNative()`.
 
-**Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
+**Conversions.** `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32`
 `toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
 reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `NaN`: no digits give `0`).
 
 **Arrays.** `a.length` (read-only), `a.push(v)`, `a.pop()` (panics when empty),
-`a.indexOf(v)`, `a.join(sep)` (**`string[]` only**), `a.slice(start, end)`;
+`a.indexOf(v)`, `a.includes(v)` (finds a `NaN`), `a.join(sep)` (**`string[]` only**), `a.slice(start, end)`;
 with a callback of the element, and the index if it names two parameters:
 `a.map(f)` `a.filter(f)` `a.some(f)` `a.every(f)` `a.findIndex(f)`
-`a.forEach(f)`. Arrays of numbers only, as statements: `dst.set(src[, offset])`
+`a.forEach(f)`, and `a.find(f)`, whose `T | undefined` is read as `m.get(k)`'s
+is. `a.reduce((acc, x) => ..., init)` folds into a number or a `boolean`;
+`init` is required and types the accumulator. Arrays of numbers only, as statements: `dst.set(src[, offset])`
 (past the end panics) and `a.fill(v[, start[, end]])` (clamps). `a.sort(cmp)`
 is in place and stable; the comparator is required and may read `const` locals
 and parameters, not a `let`; `a - b` panics on `i32`s a full range apart
 (`a > b ? 1 : a < b ? -1 : 0` does not); a readonly array and `process.argv`
-are refused. No `find`, no `reduce`, and no view type: a window is
-`(buf, offset, length)`.
+are refused. There is no view type: a window is `(buf, offset, length)`.
 
 **Strings.** `s.length` (**bytes**), `s.charCodeAt(i)` (the byte,
 bounds-checked), `s.substring(start[, end])` (**clamps**),
 `s.slice(start[, end])` (**panics** unless `0 <= start <= end <= s.length`;
-faster), `s.indexOf(sub[, from])`, `s.startsWith(sub)`, `s.endsWith(sub)`,
+faster), `s.indexOf(sub[, from])`, `s.includes(sub)`, `s.startsWith(sub)`, `s.endsWith(sub)`,
 `String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
 allocation, panics out of range; never build text with a `fromCharCode` per
 byte). Every offset is a **byte** offset, so a cut can split a character. The
@@ -2509,7 +2564,9 @@ Readiness: `pollCreate()`, `pollAdd(loop, fd, events, token)`, `pollModify`
 (the same), `pollRemove(loop, fd)`, `pollWait(loop, ready, timeoutMs)` (0 is a
 timeout **or a signal**), `pollWaitBatch`, `pollWaitBatchUs`; or
 `await readable(fd)` / `await writable(fd)` from `nish:async`. Above them:
-`fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts)),
+`fetch` / `fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts);
+https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false;
+async https fetches with one `RequestInit.pool` share an HTTP/2 connection),
 `DnsClient` / `resolveHost` ([`nish/net/dns`](../std/net/dns.ts)),
 `PreforkConfig` / `preforkListener` ([`nish/net/prefork`](../std/net/prefork.ts)).
 Worked loops:
@@ -2591,6 +2648,11 @@ if (a !== undefined) {
   annotated `i32` — the maybe is refused with a message naming the place.
   Default it with `??` first: `m.get(a) ?? (m.get(b) ?? 0)`.
 - The only spelling of the type is `const a: i32 | undefined = m.get(k)`.
+- `xs.find(f)` answers a maybe under the same rules. Over an array of
+  `interface` records it is a reference into the array: do not hold it across a
+  `push`. Its callback is an arrow written in the call that neither writes an
+  array of that record type nor hands one, or anything holding one, to a call,
+  and calls no function value or closure (NL2949); `findIndex` has no such rule.
 - `??` does not mix with `||` or `&&` without parentheses, and its default must
   be the value type. For a `Map<K, Node | null>` it replaces a stored `null`
   too, but the result is still `Node | null`.
@@ -2628,8 +2690,11 @@ console.log(`${total}`);                 // 121
 
 - An iterator is not a value: `keys()` / `values()` stored, passed, returned or
   spread are refused. Pass the map itself and walk it where it is used.
-- `for (const e of m)` over a `Map` itself is refused, because its
-  `[key, value]` pairs are two-type tuples: walk `m.keys()` and call `m.get(k)`.
+- `for (const e of m)` over a `Map` itself is refused, and there is no
+  `entries()`: `m.forEach((value, key) => ...)` visits each key with its value.
+  To stop early, or to assign a local, walk `m.keys()` and call `m.get(k)`: a
+  `forEach` callback cannot `break`, `return` from the function around it, assign
+  that function's locals or read its `let`s.
 
 <!-- nish:err-body NL2375 -->
 ```ts
@@ -2822,8 +2887,10 @@ nested `enter` of one region stops the program. `--emit-ts` refuses the module
 
 ## Recipes for what is missing
 
-**Accumulate** — there is no `reduce`, and a callback may not assign a local of
-its caller; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work. Fold in a loop:
+**Accumulate** — `reduce` folds into a number or a `boolean` only,
+`xs.reduce((sum, x) => sum + x, 0)`, and a callback may not assign a local of
+its caller. For every other accumulator (a string, an array, two totals at
+once), fold in a loop:
 
 <!-- nish:ok-body -->
 ```ts
@@ -2905,18 +2972,84 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/regex`](../std/regex.ts): `regexCompile(pattern, flags)` is a `Result`; no backreferences or lookaround; compile outside the loop. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishregex)
 - [`nish/net/url`](../std/net/url.ts): `urlDecode(s, flags)`, `urlQueryGet(target, name)`, both `null` on failure. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishneturl)
 - [`nish/compress/gzip`](../std/compress/gzip.ts): `GzipCompressor`, `GzipDecompressor` (pass a `limit`); a negative answer is an error; `conn.respondEncoded` for HTTP. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md)
+- [`nish/compress/inflate-reader`](../std/compress/inflate-reader.ts): `InflateReader(limit)` for a gzip, zlib or bare DEFLATE body in pieces, with no panic: `startGzip` / `startZlib`, then `read`, `feed` and `endInput`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md#a-reader-that-never-panics)
 - [`nish/net/postgres`](../std/net/postgres.ts): a list is one parameter, `= any($1::int8[])`, bound with `paramIntArray`, never spliced SQL; `PgBatcher` batches keyed reads. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#array-parameters)
 - [`nish/net/serve`](../std/net/serve.ts): `await serve(port, router, limits, handle)`, an `async` server. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/async-server.md)
-- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
+- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
+- [`nish/fsm`](../std/fsm.ts): `fsmBuild(rules, initial, allowUnreachable)` checks a state machine's rules; `machine.step(state, event)` is a `Result`; `FsmTrace`, `toMermaid`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/state-machines.md)
+
+**A state machine**: copy this, then change the enums and every line that names
+a member of them. The rules and the machine cannot be module constants, so a function builds them.
+The state is your own variable or field: the machine does not hold it. A rule
+has no condition: test it first and send a different event (`Retry` or
+`GiveUp`). Leave `default` out of the effect `switch`, so that a new effect does
+not compile until it has a `case`.
+
+<!-- nish:ok -->
+```ts
+import { FsmBuildError, FsmRule, Machine, fsmBuild } from "nish/fsm";
+
+enum State { Idle, Sending, Done, Failed }
+enum Event { Start, Sent, Retry, GiveUp }
+enum Effect { None, Send, Report }
+
+const uploadMachine = (): Result<Machine<State, Event, Effect>, FsmBuildError> => {
+  const rules: FsmRule<State, Event, Effect>[] = [
+    { from: State.Idle, event: Event.Start, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.Sent, to: State.Done, effect: Effect.None },
+    { from: State.Sending, event: Event.Retry, to: State.Sending, effect: Effect.Send },
+    { from: State.Sending, event: Event.GiveUp, to: State.Failed, effect: Effect.Report },
+  ];
+  return fsmBuild(rules, State.Idle, false); // false: refuse an unreachable state
+};
+
+const run = (effect: Effect): void => {
+  switch (effect) {
+    case Effect.None: break;
+    case Effect.Send: console.log("sending"); break;
+    case Effect.Report: console.error("the upload failed"); break;
+  }
+};
+
+class Upload {
+  private readonly machine: Machine<State, Event, Effect>;
+  private state: State;
+
+  constructor(machine: Machine<State, Event, Effect>) {
+    this.machine = machine;
+    this.state = machine.initial;
+  }
+
+  handle(event: Event): boolean {
+    const move = this.machine.step(this.state, event);
+    if (!move.ok) {
+      return false; // no rule for this event in this state
+    }
+    this.state = this.machine.next(move.value);
+    run(this.machine.effect(move.value));
+    return true;
+  }
+}
+
+export const main = (): i32 => {
+  const built = uploadMachine();
+  if (!built.ok) {
+    return 1;
+  }
+  const upload = new Upload(built.value);
+  return upload.handle(Event.Start) && upload.handle(Event.Sent) ? 0 : 2;
+};
+```
 
 ### Proving it cannot panic
 
 Every module of the program's own package is held to no panic by default:
 every place it could stop with a panic is an error (NL2457) until a proof
 removes it. Four kinds are allowed, because no guard removes them or the
-module opted in: `oom` (out of memory), `unchecked` (a `nish:unsafe` read),
+module opted in: `oom` (out of memory), `unchecked` (an unchecked `nish:unsafe`
+read or write, whose import warns in your own package),
 `misuse` (a `nish:panic` call, allowed unless `--deny-misuse` is passed) and
 `map-seed` (a `Map` or `Set` key's secret, drawn before `main`).
 `--allow-panics` relaxes
@@ -2945,7 +3078,12 @@ its fix:
 - **Bound a signed `+ - *`, or say it wraps**: an `i32`/`i64` operation the
   checker cannot prove fits is an `overflow` site; bound its operands (a loop
   below a length, a guard on the value), compute in `u32`/`u64`, or write
-  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
+  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`. An `i8` or
+  `i16` operation is never proven: widen the operands to `i32` locals, compute
+  there, and convert the result with `toI8` or `toI16`. A guard that holds each
+  operand between 0 and a limit proves the `i32` operation; where one may be
+  negative use the matching `wrapping*` function, which is exact on widened
+  values.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
 
@@ -3014,7 +3152,10 @@ built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows
-them (as `"allowed": true` sites) and a call into them is never refused:
+them (as `"allowed": true` sites) and a call into them is never refused. The
+import warns in your own package (NL9032, exit 0), as an import of `readCString`,
+`readStruct`, `readCBytes` or `writeCBytes` does; the `wrapping*` functions and `cErrno` do
+not. Do not import one to silence a refusal: write the guard the message names:
 
 <!-- nish:ok --deny-panics -->
 ```ts
@@ -3042,7 +3183,8 @@ reaches more is refused (NL2459), spanned at the first call and naming the
 whole chain to the builtin; nothing changes in a program
 that keeps to it ([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-capability-policy)). Under an
 allowlist `exit` is a capability like the others, and `unsafe` can be denied
-but never allowed: importing `nish:unsafe` is the opt-in.
+but never allowed: importing `nish:unsafe` is the opt-in, and importing a
+function of it that can break memory warns in your own package (NL9032).
 
 <!-- nish:err NL2459 --deny fs.read -->
 ```ts

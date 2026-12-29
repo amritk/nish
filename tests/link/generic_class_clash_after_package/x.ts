@@ -1,4 +1,4 @@
-// The root package's first `Box<T>`: refused against `p`'s.
+// The root package's first `Box<T>`: `%struct.x$.Box$i32`.
 class Box<T> {
   lead: i32;
   v: T;

@@ -18,17 +18,18 @@ export const BASE_CHECK_MAX: i32 = 64
 /** The most a filter takes. */
 export const MORE_FILTERS: i32 = 4
 
+export declare let base_global: i32
+
 /** Runs one step. */
 export declare function base_step(n: i32): i32
 /** Twice `n`. */
 export declare function base_twice(n: i32): i32
 /** Fills `info`. */
 declare function more_fill(info: more_info): i32
+export declare function more_callback(fn: (arg0: i32) => void): void
 /** Declared by the umbrella itself. */
 export declare function umbrella_own(code: i32): i32
 
 /* Not bound:
  *   UMBRELLA_BASE_H: an empty macro
- *   base_global: a variable, which the generator does not bind
- *   more_callback: parameter `fn` is a function pointer
  */

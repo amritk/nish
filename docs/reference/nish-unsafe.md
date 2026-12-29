@@ -41,31 +41,31 @@ The errno the most recent `declare function` call on this thread left: a program
 
 <scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
 
-The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite its buffer straight after.
+Unsafe: copies the `n` bytes at `p`, which must all be live.
 
 </scalar-card>
 
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
-The `NUL`-terminated bytes at `p`, copied into a new string by `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses, after a `NULL` test that panics with `ffi-null`.
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 </scalar-card>
 
 <scalar-card title="read​Struct" icon="phosphor/regular/function" href="#readstruct">
 
-A copy of the C struct at `p` in a new instance of the `declare class` the call's context names (`const lc: Lconv = readStruct(localeconv())`), so C may free or overwrite its struct straight after.
+Unsafe: copies the C struct at `p`, which must be live and one the class describes.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Get" icon="phosphor/regular/function" href="#uncheckedget">
 
-`xs[i]` with no bounds check: the same GEP and load, with no `len` load, no compare and no branch to the bounds panic.
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Set" icon="phosphor/regular/function" href="#uncheckedset">
 
-`xs[i] = v` with no bounds check; a statement.
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
@@ -89,7 +89,7 @@ A copy of the C struct at `p` in a new instance of the `declare class` the call'
 
 <scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
 
-Every byte of `src`, copied to `p`.
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the program may write.
 
 </scalar-card>
 
@@ -160,6 +160,8 @@ The saved errno; 0 before any foreign call, and 0 after one that
 
 ### readCBytes
 
+Unsafe: copies the `n` bytes at `p`, which must all be live.
+
 The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
 its buffer straight after. It reads and allocates, and is native only.
 
@@ -189,6 +191,8 @@ A copy of the bytes; C keeps its buffer.
 
 ### readCString
 
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
+
 The `NUL`-terminated bytes at `p`, copied into a new string by
 `@nish.ffi.str`, the scan-and-copy a `string` result of a
 `declare function` uses, after a `NULL` test that panics with
@@ -212,6 +216,9 @@ A copy of the bytes before the `NUL`; C keeps its buffer.
 </scalar-field>
 
 ### readStruct
+
+Unsafe: copies the C struct at `p`, which must be live and one the class
+describes.
 
 A copy of the C struct at `p` in a new instance of the `declare class` the
 call's context names (`const lc: Lconv = readStruct(localeconv())`), so C
@@ -237,6 +244,9 @@ A copy of the struct; C keeps its own.
 
 ### uncheckedGet
 
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+but not including `xs.length`.
+
 `xs[i]` with no bounds check: the same GEP and load, with no `len` load,
 no compare and no branch to the bounds panic. A call moves no length, so
 an index proven before it stays proven after; it records no passed check
@@ -251,7 +261,7 @@ const uncheckedGet: <T extends number>(
 
 <scalar-field name="xs" type="readonly T[]" required>
 
-An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
   read.
 
@@ -271,6 +281,9 @@ The element at `i`.
 </scalar-field>
 
 ### uncheckedSet
+
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+to but not including `xs.length`.
 
 `xs[i] = v` with no bounds check; a statement. It is a write of `xs` for
 every rule that asks, the parallel-body rule included.
@@ -388,6 +401,9 @@ The difference, wrapped to the operands' width.
 </scalar-field>
 
 ### writeCBytes
+
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+program may write.
 
 Every byte of `src`, copied to `p`. It allocates nothing, never panics,
 and is native only.

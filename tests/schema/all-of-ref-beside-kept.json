@@ -1,0 +1,166 @@
+{
+  "title": "Owner",
+  "type": "object",
+  "properties": {
+    "numberRules": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "minimum": 1,
+          "maximum": 9,
+          "exclusiveMinimum": 1,
+          "exclusiveMaximum": 9,
+          "multipleOf": 2
+        }
+      ]
+    },
+    "stringRules": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "minLength": 1,
+          "maxLength": 9,
+          "pattern": "^a",
+          "format": "email"
+        }
+      ]
+    },
+    "arrayRules": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "minItems": 1,
+          "maxItems": 9,
+          "uniqueItems": true,
+          "items": false,
+          "prefixItems": [
+            {
+              "type": "string"
+            }
+          ],
+          "contains": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "schemaNames": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$anchor": "base",
+          "$defs": {
+            "A": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "B": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "allTrue": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "additionalProperties": true,
+          "unevaluatedProperties": true,
+          "propertyNames": true
+        }
+      ]
+    },
+    "allEmpty": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "additionalProperties": {},
+          "unevaluatedProperties": {},
+          "propertyNames": {}
+        }
+      ]
+    },
+    "emptyMaps": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "properties": {},
+          "patternProperties": {},
+          "dependentRequired": {},
+          "dependentSchemas": {}
+        }
+      ]
+    },
+    "minPropertiesZero": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "minProperties": 0
+        }
+      ]
+    },
+    "ifAlone": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "if": {
+            "required": [
+              "petType"
+            ]
+          }
+        }
+      ]
+    },
+    "thenAlone": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "then": {
+            "required": [
+              "name"
+            ]
+          }
+        }
+      ]
+    },
+    "elseAlone": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "else": {
+            "required": [
+              "name"
+            ]
+          }
+        }
+      ]
+    },
+    "typeList": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

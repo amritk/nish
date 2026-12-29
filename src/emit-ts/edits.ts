@@ -45,10 +45,9 @@
 //   a read of a field or an element, which the node may change.
 //   `this.pos + this.read().orReturn()` reads `this.pos` first, and
 //   `a / b + f().orReturn()` may stop at the division first, so neither is
-//   hoisted. A read of a local blocks the hoist only when the node itself
-//   writes something (`n + g(n++).orReturn()`): an arrow is handed what it
-//   captures as an argument and may not assign to it, so no call can write a
-//   local, and an assignment to it before the node is an effect already.
+//   hoisted. A read of a local never blocks the hoist: an assignment is a
+//   statement, and an arrow is handed what it captures as an argument and may
+//   not assign to it, so nothing inside a statement can write a local.
 //
 // A hook that cannot hoist writes the node some other way; the control row
 // has one for every node it hoists.
@@ -62,6 +61,7 @@ import { recordsRow } from "./records"
 import { stringsRow } from "./strings"
 import { StringSet } from "../support/map"
 import {
+  DYN_SPECIFIER,
   isBuiltinSpecifier,
   isExecutorCall,
   isNetExport,
@@ -70,6 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
+import { joinCancels } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -111,6 +112,23 @@ const WIDTH_TYPES: string =
   " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array "
 
 /**
+ * The width types `nish/runtime` does not declare, so the output declares each
+ * one the module spells (`narrowAliases`).
+ */
+const NARROW_TYPES: string = " i8 i16 "
+
+/**
+ * The declarations of the `NARROW_TYPES` in `names`, or "" for none. Each answer
+ * is a whole literal, so the driver's loop over the modules keeps no string.
+ */
+export const narrowAliases = (names: StringSet): string => {
+  if (names.has("i8")) {
+    return names.has("i16") ? "type i8 = number\ntype i16 = number\n" : "type i8 = number\n"
+  }
+  return names.has("i16") ? "type i16 = number\n" : ""
+}
+
+/**
  * What the output declares where the module spells the ambient `HostHandle`:
  * `nish/runtime` has none. It is runtime/nish.d.ts's shape, keyed by a string
  * and not a `unique symbol`, since two declarations of a `unique symbol` are
@@ -133,11 +151,11 @@ const WAIT_REFUSAL: string =
   "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native"
 
 /**
- * The message the bounded waits and the cancellation calls of `nish:async`
- * carry: Node's timers and promises have no task a cancel could reach.
+ * The message the bounded waits, the cancellation calls and a join that
+ * can cancel carry: Node's timers and promises have no task a cancel could reach.
  */
-const CANCEL_REFUSAL: string =
-  "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
+export const CANCEL_REFUSAL: string =
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
@@ -151,7 +169,7 @@ export const REGION_REFUSAL: string =
 
 /** The message NL4013 carries; `src/diagnostics/codes.ts` keys the code on it. */
 const INSTANCES_REFUSAL: string =
-  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type"
+  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types whose zeros, literals or arithmetic differ; write a function per element type"
 
 /** The message NL4014 carries; `src/diagnostics/codes.ts` keys the code on it. */
 const UNTYPED_REFUSAL: string =
@@ -196,9 +214,10 @@ export class Walk {
    */
   stubbed: boolean[]
   /**
-   * The nodes inside the instance being walked whose text the records row
-   * chose from the instance's types, each with that text, in walk order: where
-   * two instances that disagree are refused.
+   * The nodes of the instance being walked, children before parents, each with
+   * the text a row wrote for it (empty where none did): the first that differs
+   * between two instances is where they are refused. In a body no instance
+   * reaches (`untyped`), only the nodes that set `instanceChoice`.
    */
   choiceNodes: Node[]
   choiceTexts: string[]
@@ -215,6 +234,8 @@ export class Walk {
   failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
   widths: StringSet
+  /** The `NARROW_TYPES` the module spells, which the output declares for itself (`narrowAliases`). */
+  narrows: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
   names: StringSet
   /**
@@ -291,12 +312,9 @@ export class Walk {
   inInstance: boolean
   /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
   failureModule: boolean
-  /** The second or a later instance of one template is being walked: its refusals were already recorded. */
-  repeat: boolean
   /**
-   * The records row chose a copy or a zero from the instance's types while
-   * this instance was walked, so instances that disagree are refused (NL4013)
-   * rather than reported as an internal error.
+   * The records row met a copy or a zero in an `untyped` body that only an
+   * instance's types could settle, so the body is refused (NL4014) or stubbed.
    */
   instanceChoice: boolean
   /**
@@ -323,8 +341,6 @@ export class Walk {
   hoistable: boolean
   /** An effect, a possible panic or a read of a field or an element ran in the current statement, and was not hoisted. */
   effects: boolean
-  /** A local was read in the current statement, outside what was hoisted. */
-  localsRead: boolean
 
   constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
     this.program = program
@@ -348,7 +364,6 @@ export class Walk {
     this.inInstance = false
     this.failureModule = false
     this.untyped = false
-    this.repeat = false
     this.instanceChoice = false
     this.choiceNodes = []
     this.choiceTexts = []
@@ -366,6 +381,7 @@ export class Walk {
       addFailureType(this.failureTypes, imp)
     }
     this.widths = new StringSet()
+    this.narrows = new StringSet()
     this.hostHandle = false
     this.names = new StringSet()
     this.typeNames = new StringSet()
@@ -401,7 +417,6 @@ export class Walk {
     this.listAt = 0
     this.hoistable = false
     this.effects = false
-    this.localsRead = false
     this.lastOperands = null
     this.preludes = []
     this.temps = 0
@@ -587,12 +602,18 @@ export class Walk {
     this.preludes.push(statement)
   }
 
-  /** Refuse the module at `node`, once even when a generic body is walked per instance. */
+  /**
+   * Refuse the module at `node`, once for a node of a generic body however many
+   * of its instances refuse it: any one of them may be the only one that does.
+   */
   refuse(node: Node, message: string): void {
-    if (!this.repeat) {
-      this.refusedAt.push(node)
-      this.refusals.push(message)
+    for (const at of this.refusedAt) {
+      if (at.id === node.id) {
+        return
+      }
     }
+    this.refusedAt.push(node)
+    this.refusals.push(message)
   }
 
   /** Record the first internal error; the driver turns it into the compiler's internal-error exit. */
@@ -681,6 +702,10 @@ const observe = (walk: Walk, node: Node): string => {
     walk.widths.add(node.text)
     return ""
   }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
+    return ""
+  }
   if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
     walk.failureType(node.text)
     return ""
@@ -708,7 +733,7 @@ const observe = (walk: Walk, node: Node): string => {
     walk.refuse(node, WAIT_REFUSAL)
     return ""
   }
-  if (isExecutorCall(name) && name !== "async.sleep") {
+  if ((isExecutorCall(name) && name !== "async.sleep") || joinCancels(program, walk.table, node)) {
     walk.refuse(node, CANCEL_REFUSAL)
     return ""
   }
@@ -973,44 +998,6 @@ const mayPanic = (walk: Walk, node: Node): boolean => {
 }
 
 /**
- * Whether child `i` of `node` reads a local. The target of a plain `=` is
- * written, not read.
- */
-const readsLocal = (walk: Walk, node: Node, i: i32): boolean => {
-  const child = node.children[i]
-  if (child.kind !== NodeKind.Ident || walk.program.nodeLocals[child.id] === null) {
-    return false
-  }
-  return !(i === 0 && node.kind === NodeKind.Binary && node.text === "=")
-}
-
-/**
- * Whether `node` assigns, increments or decrements anything, outside the
- * functions inside it. Hoisting it past an earlier read of a local would let
- * the read see a write to that local; a write to a field or an element blocks
- * the hoist too, which is more than it needs.
- */
-const writes = (node: Node): boolean => {
-  if (node.kind === NodeKind.Arrow || node.kind === NodeKind.FunctionDecl) {
-    return false
-  }
-  if (
-    hasEffect(node) &&
-    node.kind !== NodeKind.Call &&
-    node.kind !== NodeKind.New &&
-    node.kind !== NodeKind.VarDecl
-  ) {
-    return true
-  }
-  for (const child of node.children) {
-    if (writes(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
  * Whether child `i` of `node` reads a field or an element, which a call later
  * in the statement may change. The target of a plain `=` is written, not
  * read, and a member of an enum is a constant.
@@ -1040,15 +1027,12 @@ const readsState = (walk: Walk, node: Node, i: i32): boolean => {
 const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void => {
   const here = walk.hoistHere
   const effects = walk.effects
-  const localsRead = walk.localsRead
   const mark = walk.preludes.length
   walk.hoistHere = true
   walk.effects = false
-  walk.localsRead = false
   changedText(walk, stmt, out, slot)
   walk.hoistHere = here
   walk.effects = effects
-  walk.localsRead = localsRead
   if (walk.preludes.length === mark) {
     return
   }
@@ -1071,6 +1055,56 @@ const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void =
   out.changed[slot] = true
   while (walk.preludes.length > mark) {
     walk.preludes.pop()
+  }
+}
+
+/**
+ * Whether `text`, from offset `at`, opens with a token that continues an
+ * expression on the line before it: `(`, `[`, a template, `/`, or a lone `+`
+ * or `-`. `++` and `--` do not, since the postfix ones stay on their line.
+ */
+const joinsLine = (text: string, at: i32): boolean => {
+  if (at >= text.length) {
+    return false
+  }
+  const c = text.charCodeAt(at)
+  if (c === 43 || c === 45) {
+    return at + 1 >= text.length || text.charCodeAt(at + 1) !== c
+  }
+  return c === 40 || c === 47 || c === 91 || c === 96
+}
+
+/**
+ * Puts a `;` before `stmt`, whose text is slot `slot` of `out`, where that text
+ * would be read as more of `previous`, the statement before it in the same
+ * list. That takes a `previous` the source ends by its line alone, and a
+ * rewrite of one of the two: `u++ > 3 && f(u)` gains a leading `(`, and
+ * `u++`, which nothing can continue, becomes `u = (u + 1) >>> 0`, which a `(`
+ * can. A rewritten block statement still ends in `}`, which already ends it.
+ *
+ * A type alias is the other way about, since Node erases it with the first `;`
+ * after it. One that has its `;` can leave the statement above it to be joined,
+ * so a second is written; one that ends by its line gets none, which would be
+ * erased as its own, and Node keeps the statements around it apart.
+ */
+const separate = (
+  walk: Walk,
+  previous: Node,
+  previousChanged: boolean,
+  stmt: Node,
+  out: Operands,
+  slot: i32
+): void => {
+  const text = walk.source.text
+  const last = previous.end > 0 ? text.charCodeAt(previous.end - 1) : 59
+  if ((last === 59) !== (previous.kind === NodeKind.TypeAlias)) {
+    return
+  }
+  const joined = joinsLine(text, stmt.start)
+  const joins = out.changed[slot] ? joinsLine(out.texts[slot], 0) : joined
+  if (joins && (!joined || (previousChanged && last !== 125))) {
+    out.texts[slot] = `;${out.changed[slot] ? out.texts[slot] : walk.spanOf(stmt)}`
+    out.changed[slot] = true
   }
 }
 
@@ -1121,6 +1155,9 @@ const bodyIndex = (node: Node): i32 => {
 const observeWidths = (walk: Walk, node: Node): void => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+  }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
     walk.hostHandle = true
@@ -1228,11 +1265,12 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   const callee = math.length > 0 ? math : temporalCallee(walk, node)
   const here = walk.hoistHere
   const effectsBefore = walk.effects
-  const localsBefore = walk.localsRead
   const operands = new Operands(node, walk.source.text)
   const walked = writtenChildren(node)
   const outerList = walk.list
   const outerAt = walk.listAt
+  // The statement of this list before child `i`, by index.
+  let previous = -1
   let i = 0
   while (i < walked) {
     operands.texts.push("")
@@ -1258,9 +1296,21 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
       if (readsState(walk, node, i)) {
         walk.effects = true
       }
-      if (readsLocal(walk, node, i)) {
-        walk.localsRead = true
+    }
+    // Statements stand in a Block, or in the List of a `case`. A moved
+    // initializer lies outside its Block, and the names of a pattern
+    // `for...of` span nothing: neither comes before the statement after it.
+    const child = node.children[i]
+    if (
+      (node.kind === NodeKind.Block || node.kind === NodeKind.List) &&
+      child.start >= node.start &&
+      child.start < child.end &&
+      child.end <= node.end
+    ) {
+      if (previous >= 0 && child.kind === NodeKind.ExprStmt) {
+        separate(walk, node.children[previous], operands.changed[previous], child, operands, i)
       }
+      previous = i
     }
     if (operands.changed[i]) {
       operands.any = true
@@ -1275,7 +1325,7 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     operands.any = true
   }
   walk.hoistHere = here
-  walk.hoistable = here && !effectsBefore && !inOptionalChain(node) && !(localsBefore && writes(node))
+  walk.hoistable = here && !effectsBefore && !inOptionalChain(node)
   const hoisted = walk.preludes.length
   const choiceBefore = walk.instanceChoice
   walk.instanceChoice = false
@@ -1291,9 +1341,12 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   if (rewritten === null) {
     rewritten = controlRow(walk, node, operands)
   }
-  if (walk.instanceChoice) {
+  if (walk.inInstance) {
     walk.choiceNodes.push(node)
-    walk.choiceTexts.push(rewritten ?? walk.spanOf(node))
+    walk.choiceTexts.push(rewritten !== null && rewritten !== walk.spanOf(node) ? rewritten : "")
+  } else if (walk.instanceChoice) {
+    walk.choiceNodes.push(node)
+    walk.choiceTexts.push("")
   }
   walk.instanceChoice = choiceBefore || walk.instanceChoice
   walk.hoistable = false
@@ -1302,7 +1355,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     // What ran before this node ran before the statement now, so it is as if
     // nothing in the node had run yet.
     walk.effects = effectsBefore
-    walk.localsRead = localsBefore
   } else if (hasEffect(node) || mayPanic(walk, node)) {
     walk.effects = true
   }
@@ -1321,9 +1373,10 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
 
 /**
  * A template node, walked once per instance. The first instance's answer is
- * the one written; every later one has to agree with it. A disagreement the
- * records row caused by choosing a copy or a zero per instance is refused
- * (NL4013); any other is a bug in a row, and fails.
+ * the one written; every later one has to agree with it. A disagreement a row
+ * caused at some node (a copy, a zero, the `n` of a literal, integer
+ * arithmetic) is refused there (NL4013); one no node accounts for is a bug in
+ * the composer, and fails.
  */
 const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32): void => {
   const program = walk.program
@@ -1336,26 +1389,18 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
   const temps = walk.temps
   let tempsAfter = temps
   const effects = walk.effects
-  const localsRead = walk.localsRead
-  const choiceBefore = walk.instanceChoice
-  let choice = false
-  // The first instance's choices, which every later one's are held to.
+  // The first instance's texts, which every later one's are held to.
   const choicesFrom = walk.choiceNodes.length
   let firstChoices = choicesFrom
   while (k >= 0) {
     walk.temps = temps
     walk.effects = effects
-    walk.localsRead = localsRead
     program.enterInstance(walk.instances[k])
     walk.inInstance = true
-    walk.repeat = !first
-    walk.instanceChoice = false
     out.texts[slot] = ""
     out.changed[slot] = false
     changedText(walk, node, out, slot)
-    choice = choice || walk.instanceChoice
     walk.inInstance = false
-    walk.repeat = false
     program.leaveInstance()
     if (walk.temps > tempsAfter) {
       tempsAfter = walk.temps
@@ -1367,9 +1412,9 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
       first = false
     } else if (!sameAnswer(firstChanged, firstText, out.changed[slot], out.texts[slot])) {
       const differs = differingChoice(walk, choicesFrom, firstChoices)
-      if (choice && differs !== null) {
+      if (differs !== null) {
         // One body is written for every instance, so instances that need
-        // a different copy or zero cannot all be served by it.
+        // different text cannot all be served by it.
         walk.refuse(differs, INSTANCES_REFUSAL)
       } else {
         const at = node.start
@@ -1381,7 +1426,7 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
       continue
     }
     if (!first) {
-      // A later instance's choices were compared; only the first's are kept.
+      // A later instance's texts were compared; only the first's are kept.
       while (walk.choiceNodes.length > firstChoices) {
         walk.choiceNodes.pop()
         walk.choiceTexts.pop()
@@ -1393,16 +1438,16 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
     walk.choiceNodes.pop()
     walk.choiceTexts.pop()
   }
-  walk.instanceChoice = choiceBefore
   walk.temps = tempsAfter
   out.texts[slot] = firstText
   out.changed[slot] = firstChanged
 }
 
 /**
- * The first node at which the instance just walked chose other text than the
- * first instance did, whose choices are `walk.choiceNodes[from..firstEnd)` and
- * the just-walked one's those after; or `null` where every choice agrees.
+ * The first node the instance just walked wrote as other text than the first
+ * instance did, whose nodes are `walk.choiceNodes[from..firstEnd)` and the
+ * just-walked one's those after; or `null` where every node agrees. Children
+ * come before their parent, so it is the innermost node that differs.
  */
 const differingChoice = (walk: Walk, from: i32, firstEnd: i32): Node | null => {
   const count = firstEnd - from
@@ -1630,6 +1675,19 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
 }
 
 /**
+ * What an import from `nish:dyn` is written as: `Dyn<I>` is `I` to
+ * TypeScript, so each imported name becomes a local alias, and no
+ * `nish/runtime` declaration has to carry it.
+ */
+const dynAliases = (stmt: Node): string => {
+  if (stmt.children.length === 0 || stmt.children[0].kind !== NodeKind.List) {
+    return ""
+  }
+  const specs = stmt.children[0].children.filter((spec) => spec.kind === NodeKind.ImportSpec)
+  return specs.map((spec): string => `type ${spec.text}<I> = I;`).join("\n")
+}
+
+/**
  * Walk the module's top-level statements and collect their edits, front to
  * back: `type` before an imported name that is only a type (`typeNames`), a
  * rewritten import specifier (from `specifierFrom`), and each statement that
@@ -1638,10 +1696,16 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
  */
 export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
   collectNames(walk, file)
+  let previous: Node | null = null
+  let previousChanged = false
   // An entry's top-level code is written back where it stands
   // (`src/checker/script.ts`), so the `main` built around it is not written at all.
   for (const stmt of sourceOrder(file)) {
     if (walk.defaultWrappers.indexOf(stmt) >= 0) {
+      continue
+    }
+    if (stmt.kind === NodeKind.Import && stmt.text === DYN_SPECIFIER) {
+      edits.push(new Edit(stmt.start, stmt.end, dynAliases(stmt)))
       continue
     }
     if (stmt.kind === NodeKind.Import) {
@@ -1679,11 +1743,14 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
       if (values.length > 0) {
         edits.push(new Edit(stmt.end, stmt.end, values))
       }
+      previous = stmt
+      previousChanged = false
       continue
     }
     if (
-      (stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
-      (stmt.flags & FLAG_FOREIGN) !== 0
+      stmt.kind === NodeKind.DeclareVar ||
+      ((stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
+        (stmt.flags & FLAG_FOREIGN) !== 0)
     ) {
       walk.refuse(stmt, FOREIGN_REFUSAL)
       continue
@@ -1692,9 +1759,14 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
     holder.texts.push("")
     holder.changed.push(false)
     changedText(walk, stmt, holder, 0)
+    if (previous !== null) {
+      separate(walk, previous, previousChanged, stmt, holder, 0)
+    }
     if (holder.changed[0]) {
       edits.push(new Edit(stmt.start, stmt.end, holder.texts[0]))
     }
+    previous = stmt
+    previousChanged = holder.changed[0]
   }
 }
 

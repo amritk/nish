@@ -428,7 +428,7 @@ export class Suite {
     }
     const wanted = at < toI32(expected.length) ? `"${expected[at]}"` : "<end of input>"
     const saw = at < toI32(actual.length) ? `"${actual[at]}"` : "<end of input>"
-    return this.fail(name, `line ${toI64(at) + 1}: expected ${wanted}, got ${saw}`)
+    return this.fail(name, `line ${toF64(at) + 1}: expected ${wanted}, got ${saw}`)
   }
 
   /**

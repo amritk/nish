@@ -251,8 +251,11 @@ uint64_t nish_region_lane(void *at);
  * which recycles a task that `finished` there and links one that suspended.
  * `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
- * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
- * a poller the system cannot make or wait on). `nish_async_next`
+ * `nish_async_poll_outcome` reads: -1 pending, else how the wait ended, which
+ * spends the token: 0 failed (a bad descriptor, or a poller the system cannot
+ * make or wait on), 1 ready, 2 its deadline passed first, 3 its task was
+ * cancelled. `nish_async_poll` reads the same token as -1 pending, 1 ready and
+ * 0 for the rest. `nish_async_next`
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,
@@ -262,12 +265,27 @@ uint64_t nish_region_lane(void *at);
  *
  * Cancellation is cooperative. A task's handle (`nish_async_task_id`) is its
  * slot and generation, and `main`'s is 0. `nish_async_cancel` flags a task and
- * fires the waits it is parked on, which then read 0, as does every later wait
+ * ends the waits it is parked on as cancelled, as is every later wait
  * it makes; it answers 1 when it flagged a live task other than `main`.
- * `nish_async_cancelled` answers 1 inside a flagged task, and
+ * `nish_async_cancelled` answers 1 inside a flagged task or lane, and
  * `nish_async_cancel_after` arms a timer that cancels the task in `ms`.
- * `nish_async_wait_fd_within` is `nish_async_wait_fd` that reads 0 when `ms`
- * pass first. */
+ * `nish_async_wait_fd_within` is `nish_async_wait_fd` that times out when
+ * `ms` pass first.
+ *
+ * A `nish_lane` is one call of an `awaitAll` of `Result`s, 16 bytes the caller
+ * keeps in its frame, zeroed before the join's first call starts.
+ * `nish_async_lane_enter` and `nish_async_lane_leave` go around each stretch the
+ * call runs, and `nish_async_lane_cancel` ends the running task's waits made in
+ * that lane or in one inside it, as `nish_async_cancel` ends a task's; every
+ * later wait there, and `nish_async_cancelled`, answers cancelled too. */
+#define NISH_LANE_CANCELLED ((uint64_t)1)
+typedef struct nish_lane {
+  struct nish_lane *parent; /* the lane the join itself runs in, or null */
+  uint64_t flags;           /* NISH_LANE_CANCELLED */
+} nish_lane;
+void nish_async_lane_enter(nish_lane *lane);
+void nish_async_lane_leave(nish_lane *lane);
+void nish_async_lane_cancel(nish_lane *lane);
 void *nish_async_spawn(int32_t kind, uint64_t bytes);
 void *nish_async_enter(void *node);
 void nish_async_leave(void *node, void *prev);
@@ -277,6 +295,7 @@ void nish_async_settle(void *node, void *prev, int32_t finished);
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir);
 uint64_t nish_async_sleep(int32_t ms);
 int32_t nish_async_poll(uint64_t token);
+int32_t nish_async_poll_outcome(uint64_t token);
 void *nish_async_next(void);
 void *nish_async_copy_str(const void *s);
 int32_t nish_async_stat(int32_t which);
@@ -358,6 +377,37 @@ void nish_panic_claim(void);
    (scripts/fuzz.sh) it and `nish_panic` call `abort()`. */
 __attribute__((noreturn)) void nish_fatal_exit(void);
 extern void (*nish_fatal_hook)(void);
+/* `malloc` failed: "nish: out of memory" and `_exit(1)`, by the same path as
+   a failed check. */
+__attribute__((noreturn)) void nish_oom(void);
+/* A host that links a Nish library (WP99 S14, `scripts/build.sh --lib`).
+   `nish_init(NISH_LIB_THREADS, NISH_LIB_ABI)` comes before any export and any
+   other name here but `nish_set_panic_hook`: the two macros record how the
+   *host* was compiled, the library knows how it was, and a difference ends the
+   process with a message that says which way to compile the host. NISH_LIB_ABI
+   moves when a declaration in this header changes in a way a host already
+   compiled against it would not survive. */
+#ifdef NISH_THREADS
+#define NISH_LIB_THREADS 1
+#else
+#define NISH_LIB_THREADS 0
+#endif
+#define NISH_LIB_ABI 1
+void nish_init(int32_t threads, int32_t abi);
+/* Runs `hook` once, on the thread that failed, when a panic is about to end
+   the process: after the message is on stderr, with the same bytes less the
+   final newline, not NUL-terminated and valid only during the call. An
+   `expect` that prints an error chain passes its first 1024 bytes. The process
+   still ends when the hook returns, so a host logs or flushes here: it must
+   not call back into Nish code, `longjmp` out or throw. A failed index, slice
+   or integer operation, no memory and a refused `nish_init` then end in
+   `_exit`; every other panic, `panic` and `expect` among them, ends in
+   `exit`, which runs the host's `atexit` handlers, and those must not call
+   back either. A library that holds the terminal in raw mode
+   (`setRawMode(true)`) still holds it while the hook runs: the restore comes
+   after, on both paths. A memory fault under `--debug-arena` ends the process
+   without the hook. Null removes the hook. Native only. */
+void nish_set_panic_hook(void (*hook)(const char *msg, size_t len));
 /* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
    freestanding module has no libc, so runtime-cross.c and runtime-parallel.c
    allocate and lock through these, and end in `nish_wasm_oom`, a memory
@@ -1010,12 +1060,12 @@ bool nish_is_executable(const nish_str *path);
  * one datagram, or several `UDP_GRO` coalesced, writes the sender into `from`
  * and into `meta` (element type `int32_t`, at least 2) the segment size, 0
  * when none was coalesced, and the ECN bits.
- * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, n)` sends
- * `n` messages (element type `int32_t` for the four index arrays), message
- * `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
- * `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0: one
- * `sendmmsg` per 64 on Linux, a `sendmsg` each on Darwin, where any segment
- * above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
+ * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, ecns, n)`
+ * sends `n` messages (element type `int32_t` for the five index arrays),
+ * message `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address
+ * at `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0 and the
+ * ECN bits `ecns[i]` (0..3): one `sendmmsg` per 64 on Linux, a `sendmsg` each
+ * on Darwin, where any segment or mark above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
  * up to `n` waiting datagrams without blocking, datagram `i` into
  * `buf[i * stride, + stride)`, cut to `stride`, its length into `lens[i]` and
  * its sender into `from[i * 18]`; -11 when none waits. Both check every
@@ -1085,7 +1135,7 @@ int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len
                            nish_array *meta);
 int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
                             const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
-                            int32_t n);
+                            const nish_array *ecns, int32_t n);
 int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
                             nish_array *from);
 int32_t nish_poll_create(void);

@@ -269,7 +269,7 @@ never made, that is freed already or that belongs to another thread stops the
 program with a message, and so does entering a region that is already entered
 or freeing one that is (or a parent whose child is entered). Freeing twice
 is a stop, never a corruption. In a module
-held to [no panic](../../reference/language/semantics-decisions.md#the-no-panic-scope),
+held to [no panic](../../reference/language/semantics-decisions/the-no-panic-scope.md),
 as every module of your package is by default, each of these calls is
 refused.
 

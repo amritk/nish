@@ -64,6 +64,17 @@ export const SIDES = [
   { label: "proa", framework: "proa", mode: "tuned", skips: [] },
 ]
 
+/**
+ * The package setup.sh moves off the version a side's commit pins. run.mjs
+ * records it in the samples of an image built with it.
+ */
+export const BUMP = {
+  file: "frameworks/genhttp-ioxide/Dockerfile",
+  package: "YamlDotNet",
+  pinned: "18.1.0",
+  built: "18.1.2",
+}
+
 export const sidesOf = (profile) => SIDES.filter((side) => !side.skips.includes(profile))
 
 /** The connections and order the host file gives, read from its text. */
@@ -171,6 +182,13 @@ export const localRelease = (releases) => releases.find((release) => release?.st
 /** Where a local build's rows go under a directory of local builds: the commit it was built from. */
 export const localDirOf = (release, parent = localDir) => path.join(parent, release.slice(LOCAL.length))
 
+/**
+ * Where a second measurement of a local build goes, inside that build's
+ * directory: a profile whose band came out too wide is measured again, and both
+ * are kept.
+ */
+export const SECOND = "again"
+
 /** Why a directory must not hold the rows of these releases together, or null. */
 export const buildProblem = (dir, found) => {
   const releases = [...new Set(found)]
@@ -191,7 +209,9 @@ export const buildProblem = (dir, found) => {
     return `${name} holds ${local}, a build of uncommitted changes, which nobody can build again`
   }
   const own = localDirOf(local)
-  return dir === own ? null : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
+  return dir === own || dir === path.join(own, SECOND)
+    ? null
+    : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
 }
 
 // The commit is recorded and not compared: the release names the compiler and

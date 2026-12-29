@@ -1,0 +1,36 @@
+margin_and_flex_column: 0 0 100 100, 0 10 100 80
+margin_and_flex_row: 0 0 100 100, 10 0 80 100
+margin_and_stretch_column: 0 0 100 100, 10 0 80 100
+margin_and_stretch_row: 0 0 100 100, 0 10 100 80
+margin_auto_bottom: 0 0 200 200, 0 0 50 50, 50 75 50 50
+margin_auto_bottom_and_top: 0 0 200 200, 0 75 50 50, 50 75 50 50
+margin_auto_bottom_and_top_justify_center: 0 0 200 200, 50 75 50 50, 100 0 50 50
+margin_auto_left: 0 0 200 200, 100 75 50 50, 150 75 50 50
+margin_auto_left_and_right: 0 0 200 200, 50 0 50 50, 150 0 50 50
+margin_auto_left_and_right_column: 0 0 200 200, 50 75 50 50, 150 75 50 50
+margin_auto_left_and_right_column_and_center: 0 0 200 200, 50 75 50 50, 150 75 50 50
+margin_auto_left_and_right_justify_center: 0 0 200 200, 75 0 50 50
+margin_auto_left_and_right_stretch: 0 0 200 200, 50 0 50 50, 150 0 50 50
+margin_auto_left_child_bigger_than_parent: 0 0 52 52, 0 0 52 72
+margin_auto_left_fix_right_child_bigger_than_parent: 0 0 52 52, 0 0 42 72
+margin_auto_left_justify_flex_end: 0 0 200 200, 150 0 50 50
+margin_auto_left_right_child_bigger_than_parent: 0 0 52 52, 0 0 52 72
+margin_auto_left_stretching_child: 0 0 200 200, 0 100 150 0, 150 75 50 50
+margin_auto_multiple_children_column: 0 0 200 200, 75 25 50 50, 75 100 50 50, 75 150 50 50
+margin_auto_multiple_children_row: 0 0 200 200, 0 75 50 50, 75 75 50 50, 150 75 50 50
+margin_auto_multiple_children_row_justify_center: 0 0 200 200, 0 0 50 50, 150 0 50 50
+margin_auto_right: 0 0 200 200, 0 75 50 50, 150 75 50 50
+margin_auto_right_justify_center: 0 0 200 200, 0 0 50 50
+margin_auto_top: 0 0 200 200, 0 150 50 50, 50 75 50 50
+margin_auto_top_and_bottom_justify_center_column: 0 0 200 200, 0 75 50 50
+margin_auto_top_and_bottom_stretch: 0 0 200 200, 0 50 50 50, 0 150 50 50
+margin_auto_top_stretching_child: 0 0 200 200, 0 200 150 0, 150 75 50 50
+margin_bottom: 0 0 100 100, 0 80 100 10
+margin_fix_left_auto_right_child_bigger_than_parent: 0 0 52 52, 10 0 42 72
+margin_left: 0 0 100 100, 10 0 10 100
+margin_right: 0 0 100 100, 80 0 10 100
+margin_should_not_be_part_of_max_height: 0 0 250 250, 0 20 100 100
+margin_should_not_be_part_of_max_width: 0 0 250 250, 20 0 100 100
+margin_top: 0 0 100 100, 0 10 100 10
+margin_with_sibling_column: 0 0 100 100, 0 0 100 45, 0 55 100 45
+margin_with_sibling_row: 0 0 100 100, 0 0 45 100, 55 0 45 100

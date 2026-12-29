@@ -9,6 +9,7 @@ Every flag `nish --help` lists, in the order and the groups it lists them. [The 
 ```text
 nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
 nish run [flags] <file.ts> [args ...]  build, cache and run it
+nish run nish/<module> [args ...]      run a standard library program
 nish run --watch <file.ts> [args ...]  rebuild and rerun it on each edit
 nish upgrade [<version>] [--check]     install a newer release
 nish proto <file.proto> -o <out.ts>    write message classes from .proto
@@ -38,15 +39,21 @@ link a native binary; the entry exports main
 
 </scalar-field>
 
+<scalar-field name="--lib" type="static|shared">
+
+--link a C library; needs --emit-header
+
+</scalar-field>
+
 <scalar-field name="--profile" type="speed|size|debug|wasi">
 
 the link recipe; speed is -O3 with LTO
 
 </scalar-field>
 
-<scalar-field name="--cpu" type="x86-64-v3">
+<scalar-field name="--cpu" type="x86-64-v3|simd128">
 
-allow AVX2; such a binary needs it to start
+allow AVX2, or a page's wasm vectors
 
 </scalar-field>
 
@@ -83,6 +90,12 @@ trap a stale arena reference; for tests, slow
 <scalar-field name="--host" type="&lt;file.ts&gt;">
 
 a page module whose functions wasm imports
+
+</scalar-field>
+
+<scalar-field name="--memories" type="1|2">
+
+wasm32 memories, 2 by default; 1 for Safari
 
 </scalar-field>
 
@@ -136,9 +149,21 @@ a C header for the exports
 
 </scalar-field>
 
+<scalar-field name="--emit-hpp" type="&lt;file.hpp&gt;">
+
+a C++ header over that one
+
+</scalar-field>
+
 <scalar-field name="--emit-dts" type="&lt;file.d.ts&gt;">
 
 their typings, and a &lt;file>.mjs loader
+
+</scalar-field>
+
+<scalar-field name="--emit-link" type="&lt;file&gt;">
+
+a page's nish.link, for build.sh --link-file
 
 </scalar-field>
 

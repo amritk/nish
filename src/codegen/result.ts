@@ -110,7 +110,8 @@ const slotPointer = (emitter: Emitter, layout: ResultLayout, receiver: string, i
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`)
 }
 
-const loadSlot = (
+/** Field `index`, of type `type`, of the `Result` object `receiver` points to. */
+export const loadSlot = (
   emitter: Emitter,
   layout: ResultLayout,
   receiver: string,
@@ -669,6 +670,7 @@ const emitOrReturn = (emitter: Emitter, expr: Node, receiver: i32): string => {
   } else {
     const propagated = construct(emitter, returnType, false, error, true, null)
     emitter.emitScopeExit()
+    emitter.lendResult(sig, returnType, propagated)
     emitter.fn.emit(`ret ${emitter.llvm(returnType)} ${propagated}`)
   }
 

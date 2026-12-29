@@ -26,7 +26,7 @@ is refused by default until the standard library is made panic-free. The
 service's own code needs no such flag: it builds its route table with
 `routerChecked` and adds in `i64`, where two `int32`s always fit.
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (also in `std/net/router.ts` and `std/net/http2.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc";
@@ -171,6 +171,17 @@ body first and answers `413` past it, so a service that takes messages over
 1 MiB raises both. A `GrpcLimits` value outside its
 range panics when `new GrpcServer` reads it.
 
+On a [streaming call](#streaming-calls), a message that arrives in several
+pieces is put together in a buffer that grows up to `maxMessage`. The server
+keeps that buffer for later calls and gives it back only when it stops, one
+for each request it can hold (`HttpServerLimits.requests`). Those two limits,
+not the number of calls, bound what one `GrpcServer` keeps in these buffers.
+Each of those requests also keeps room for the longest status message sent
+from it, percent-encoded, which `maxMessage` does not bound: keep the messages
+you give `fail` and `finish` short.
+For streaming clients you do not trust, set `maxMessage` to the
+largest message your methods read.
+
 What `call` refuses, and the tests that pin each answer, are in its
 [security record](https://github.com/amritk/nish/blob/main/docs/security/grpc.md).
 
@@ -225,7 +236,7 @@ every `SumRequest` it is sent (`OUT_OF_RANGE` once it leaves an `int32`), and a 
 `count` replies from `start` up, from `message CountRequest { int32 count =
 1; int32 start = 2; }`:
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (also in `std/net/router.ts` and `std/net/http2.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {

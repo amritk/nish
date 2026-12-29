@@ -1,7 +1,7 @@
 ---
 name: WP111 — fast 3D pages and real-time servers
 priority: -5
-overview: What Nish lacks for a fast real-time 3D page and the server behind it. Adds meshes, culling, reversed depth, shadow maps and MSAA to nish/gfx, a WebGL 2 fallback, a worker layout, pointer lock and gyro, filtered audio, WebTransport datagrams, a bounded fetch and an HTML bridge. Cuts what a frame costs in the page runtime, races the server's sockets and process layout to find the fastest, and fixes the index check that refuses bitwise operators.
+overview: What Nish lacks for a fast real-time 3D page and the server behind it. Adds meshes, culling, reversed depth, shadow maps and MSAA to nish/gfx, a worker layout, pointer lock and gyro, filtered audio, WebTransport datagrams, a bounded fetch and an HTML bridge. Cuts what a frame costs in the page runtime, races the server's sockets and process layout to find the fastest, and fixes the index check that refuses bitwise operators.
 issue: 3788
 stages:
   - id: s1-index-operators
@@ -20,7 +20,7 @@ stages:
         content: Show in the golden .ll that xs[a & 3] over a four-element array has no bounds check, extending src/analysis/bounds.ts only if it does not already — see WP111 S1
         status: pending
       - id: s1-pins
-        content: Add the DECLARED entries in tests/nish-cmp.js for what is newly accepted and regenerate the self and differential goldens in the same commit — see WP111 S1
+        content: Add the DECLARED entries in a file of its own under tests/nish-cmp/ for what is newly accepted and regenerate the self and differential goldens in the same commit — see WP111 S1
         status: pending
       - id: s1-docs
         content: Correct the accepted index forms in docs/LANGUAGE.md and docs/AI.md and regenerate docs/reference — see WP111 S1
@@ -141,22 +141,23 @@ stages:
     goal: The same wasm module draws its meshes and passes through WebGL 2, at no cost to a browser that has WebGPU
     verification: tests/gfx/checks/webgl2.js runs the S3, S4 and S5 programs in headless Chromium with WebGPU disabled and matches each reference grid within its stated tolerance, a compute shader or a shader with no GLSL is refused by name, and a WebGPU page never requests page-gl.mjs
     issue: 3795
+    status: cancelled
     todos:
       - id: s8-decide
-        content: Record how a program supplies its GLSL in docs/wp111-realtime-3d-pages.md — see WP111 S8
-        status: pending
+        content: Declined by the owner on 2026-12-23 (issue 3795 closed as not planned) — pages use WebGPU only, so no program supplies GLSL — see WP111 S8
+        status: cancelled
       - id: s8-module
         content: Add the GLSL fields to GfxShaderDesc and gfxBackend to std/gfx/mesh.ts — see WP111 S8
-        status: pending
+        status: cancelled
       - id: s8-replay
         content: Write runtime/page-gl.mjs and its .d.ts, replaying the pass tables over a WebGL2RenderingContext — see WP111 S8
-        status: pending
+        status: cancelled
       - id: s8-pick
         content: Import page-gl.mjs from startGfx only when WebGPU gives no device, with a prefer option — see WP111 S8
-        status: pending
+        status: cancelled
       - id: s8-checks
         content: Add tests/gfx/checks/webgl2.js and name page-gl.mjs in scripts/security-scope.mjs, scripts/ci-scope.mjs and the gfx security record — see WP111 S8
-        status: pending
+        status: cancelled
   - id: s9-look
     title: WP111 S9 — pointer lock, late mouse look, physical keys and gyro
     goal: A program turns its camera with the newest mouse motion on every frame, whether or not a step ran in it
@@ -285,7 +286,7 @@ A real-time 3D page draws an instanced, shadowed, antialiased scene, reads a loc
 | Depth | `depth24plus` with compare `less`, always with a colour target | S4 |
 | Shadows, MSAA | No comparison sampler, no sampled depth, no bias, no sample count | S5 |
 | A cheap frame | Every frame with passes also draws a sprite pass into a scene texture and copies it to the window, and the page replay builds new descriptor objects each time | S5, S6 |
-| WebGL 2 | Only [`runtime/page-frame.mjs`](../../runtime/page-frame.mjs)'s framebuffer presenter | S8 |
+| WebGL 2 | Only [`runtime/page-frame.mjs`](../../runtime/page-frame.mjs)'s framebuffer presenter | None: S8 was dropped, and `nish/gfx` uses WebGPU only |
 | Mouse look, gyro | [`std/gfx/input.ts`](../../std/gfx/input.ts) has absolute positions and keys by character | S9 |
 | Distance and occlusion in sound | [`std/gfx/audio.ts`](../../std/gfx/audio.ts) has volume and pan, 16 voices | S10 |
 | Datagrams | [`nish/host/socket`](../../std/host/socket.wasm32.ts) is one WebSocket; WebTransport was out of its scope | S11 |
@@ -305,7 +306,7 @@ There is one compiler bug to fix as well. `xs[a & 15]` is refused with `Element 
 - **Native twins stay honest.** A `.wasm32.ts` twin exports the same names and signatures (NL3063). Meshes, depth, shadows, input and audio work natively. Datagrams, fetch and the DOM answer an unsupported error there, as WP102's decision 1 chose for the socket.
 - **No garbage and no new panics.** Nothing recorded or replayed in a frame allocates. Bad arguments answer `false` or -1, or mark the frame not ready, so no `std/` stage adds a panic site a `--deny-panics` caller can reach.
 - **Pins.** S3 to S5, S9 and S10 grow `runtime/gfx/nish-gfx.c`, which has no ceiling in `tests/runtime-budgets.js`; each PR states its `.text` before and after, as `docs/wp89-gfx.md` §12 does. S14 may change `runtime/runtime-net.c`, which has one: its row in `tests/runtime-budgets.js` and `docs/wp7-runtime.md` move with it. No stage changes `runtime.c`. Each stage that edits `std/` regenerates the checked goldens, `docs/reference/` and the gallery manifest, and reads the `std/` line pins and `bench/instructions.json` rows it moves.
-- **Order.** S1 stands alone. S2 comes before the rest. S3, S4, S5, S6 and S7 are in sequence, and S8 follows S7 so its replay runs in either layout. S9, S10, S11 and S14 need S2 only; S12 and S13 follow S11, which fixes the scope check they rely on. S9 and S10 touch code S6 and S7 move, so whichever lands second merges the other.
+- **Order.** S1 stands alone. S2 comes before the rest. S3, S4, S5, S6 and S7 are in sequence. S8 is dropped. S9, S10, S11 and S14 need S2 only; S12 and S13 follow S11, which fixes the scope check they rely on. S9 and S10 touch code S6 and S7 move, so whichever lands second merges the other.
 
 ## WP111 S1 — bitwise operators in an element index
 
@@ -356,7 +357,7 @@ export const g = (xs: Int32Array, i: i32): i32 => {
 - Rows start empty, and the stage that builds the code fills them in.
 - CI runs the harness for correctness only. A shared runner's timing is not a gate.
 - `scripts/page-sizes.mjs` strips comments, gzips each `runtime/page*.mjs`, and prints its own size and its size with everything it always imports. The `page-sizes` section holds a ceiling per file at the measured size plus 3 percent. A PR that needs more raises it with the measurement.
-- `docs/wp111-realtime-3d-pages.md` holds the budgets, the storage keys the plan adds checked against every key in use, one row per module with its native answer, and what differs between WebGPU and WebGL 2.
+- `docs/wp111-realtime-3d-pages.md` holds the budgets, the storage keys the plan adds checked against every key in use, and one row per module with its native answer.
 
 ## WP111 S3 — nish/gfx/mesh, indexed instanced meshes and culling
 
@@ -383,7 +384,7 @@ gfxDrawMesh(IDS[0], IDS[2], 0, count);
 - **A descriptor, not more function names.** `gfxShader`, `gfxShaderBlend` and `gfxShaderDepth` stay as short spellings; `GfxShaderDesc` is where every further option goes, S4's and S5's included. It is an ordinary object made in `setup`, outside the frame.
 - **Shared source.** A second shader from the same WGSL reuses its bytes in `GFX_PASS_SHADER_BYTES` and its module on the device. A program that draws one lit material on six meshes in four passes would otherwise fill the 64 KiB. `GFX_MAX_SHADERS` goes from 16 to 32, which every `nish/gfx` program pays for, and the PR gives the bytes.
 - **Instances cross in one write.** `GFX_MESH_INSTANCES` is a `Float32Array` of 65,536 floats the program fills in place. The runner uploads the used part with one queue write straight from module memory. `gfxStorageWrite` copies into a staging array first, and this path does not.
-- **An instance buffer rather than a storage read** in the vertex stage, because WebGL 2 has no storage buffers and some devices allow none in that stage.
+- **An instance buffer rather than a storage read** in the vertex stage, because some devices allow no storage buffers in that stage.
 - **`gfxFrameUniform(index, value)`** fills a block of 256 floats at binding 7, written once a frame and shared by every draw: camera, sun, lights. The 32 floats a draw at binding 4 stay.
 - **Meshes** share one vertex and one index buffer, so changing mesh is a change of first index, not of buffer. Indices are 16-bit. `gfxMesh` is called in `setup` and copies into a 256 KiB pool.
 - **Culling:** `GFX_CULL_NONE` (the default), `GFX_CULL_BACK`, `GFX_CULL_FRONT`; front faces wind counter-clockwise.
@@ -458,7 +459,7 @@ Today the module, the frame loop and the GPU calls share the page's one thread w
 
 | Thread | Runs |
 | --- | --- |
-| Worker | the module, the frame loop, WebGPU or WebGL 2 on an `OffscreenCanvas`, and the WebTransport session, so a datagram never waits for the page |
+| Worker | the module, the frame loop, WebGPU on an `OffscreenCanvas`, and the WebTransport session, so a datagram never waits for the page |
 | Page | input events, gamepads, pointer lock, WebAudio, the DOM and resizing, none of which a worker may do |
 
 - **Only the worker touches the module's memory.** [`std/host/ring.ts`](../../std/host/ring.ts) needs no atomics because one thread uses it, and that stays true. Two threads on the module's storage would need atomic module storage, which Nish does not have, and would tie the program to a `--threads` build. The page writes input into a channel of its own, and the worker's JavaScript moves it into `GFX_INPUT` just before each step and before `App.scene`.
@@ -472,30 +473,9 @@ Today the module, the frame loop and the GPU calls share the page's one thread w
 
 ## WP111 S8 — a WebGL 2 replay for browsers with no WebGPU
 
-A real share of browsers has no working WebGPU: an older version, a blocked driver, Linux with no Vulkan. `runtime/page-gl.mjs` reads the same pass tables and replays them over a `WebGL2RenderingContext`. A browser with WebGPU never downloads it, so the fast path pays nothing for the slow one.
+### Decided — no fallback (cancelled)
 
-| Recorded | WebGL 2 |
-| --- | --- |
-| Shader | a linked program and the state it sets |
-| Mesh draw | one vertex array per shader, `vertexAttribDivisor` for instances, the instance pointer moved for a first instance, since WebGL 2 has no such draw argument |
-| Uniform blocks | two uniform buffers, written once a frame |
-| Shadow map | `DEPTH_COMPONENT32F` and `TEXTURE_COMPARE_MODE` |
-| Window with 4 samples | multisampled renderbuffers and `blitFramebuffer` |
-| Storage, compute | refused by name through `gfxShaderError` and `gfxComputeError` |
-| Sprites | not drawn; the page reports it once |
-
-- `gfxBackend()` answers `GFX_BACKEND_WEBGPU`, `GFX_BACKEND_WEBGL2` or `GFX_BACKEND_NATIVE`. A program needs it for its projection: WebGL clips depth to -1 to 1, not 0 to 1, so reversed depth gains nothing there. The design note says which compare to pick.
-- An sRGB canvas view does not exist in WebGL 2, so the GLSL encodes its output, and the grid check covers it.
-- `getError` stalls the driver, so it is read every few seconds and not every frame.
-- `prefer: "webgl2"` starts there, for tests and support.
-
-### Decision needed
-
-**How does a program supply its shaders for WebGL 2, which cannot run WGSL?**
-
-1. **The program passes GLSL beside its WGSL (recommended, and the default if skipped).** Two fields on `GfxShaderDesc`. Each backend runs a shader written for it, with no translation step to slow or blur either. A shader with no GLSL is refused on WebGL 2 by name. Cost: two copies that a program must keep the same, both in the module. This stage's grid checks run one scene on both backends, which shows how to catch drift.
-2. **Translate WGSL to GLSL at build time** with a pinned external tool. One source, but a new build dependency for every user of the fallback, and its output has to be checked for speed and correctness.
-3. **No fallback.** Drop this stage. A browser without WebGPU gets a message instead of the program.
+The owner chose this on 2026-12-23, and #3795 was closed as not planned. `nish/gfx` draws with WebGPU only, which keeps one shader language and one replay. A browser without WebGPU gets a message instead of the program: `gfxSupport` in [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) says why, and [`runtime/page-gfx-help.mjs`](../../runtime/page-gfx-help.mjs) shows the steps that turn WebGPU on, or the browsers that have it.
 
 ## WP111 S9 — pointer lock, late mouse look, physical keys and gyro
 

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 910 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 954 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -479,7 +479,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
+…` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 [`nl2038_keyof_type.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2038_keyof_type.ts):
@@ -498,7 +498,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
+Unsupported type `keyof Point` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 ## NL2039
@@ -506,7 +506,7 @@ Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32,
 The message of an error contains:
 
 ```log
-` (supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
+` (supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
 ```
 
 ## NL2040
@@ -725,7 +725,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got …
+` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got …
 ```
 
 ## NL2058
@@ -1634,6 +1634,8 @@ The message of an error contains:
 `): the type name is part of the ABI
 ```
 
+**Retired**: `Classes cannot be renamed on import ... the type name is part of the ABI`, the refusal WP57 S3e lifted; a class or interface renamed on import keeps its declared symbol (tests/link/class_import_rename, tests/link/iface_import_rename)
+
 ## NL2121
 
 The message of an error contains:
@@ -2333,7 +2335,7 @@ The message of an error contains:
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
-**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause falls into the next as in TypeScript now (tests/cases/cf_switch_fallthrough)
+**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2944 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 
 ## NL2167
 
@@ -2741,7 +2743,7 @@ export const main = async (): Promise<i32> => {
 ```
 
 ```log
-A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
+A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
 ```
 
 ## NL2194
@@ -2841,7 +2843,7 @@ Duplicate parameter `a`
 The message of an error contains:
 
 ```log
-Empty array literal needs a type annotation, e.g. `const xs: number[] = []`
+Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`
 ```
 
 ## NL2200
@@ -3142,7 +3144,7 @@ The message of an error contains:
 Labelled `break` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `break`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `break`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2218
 
@@ -3152,7 +3154,7 @@ The message of an error contains:
 Labelled `continue` is not supported
 ```
 
-**Retired**: the checker's refusal of a labelled `continue`; one compiles now (tests/cases/cf_label_loops)
+**Retired**: the checker's refusal of a labelled `continue`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 
 ## NL2219
 
@@ -5008,6 +5010,33 @@ export const main = (): i32 => {
 The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; a value can come in as `regionWith`'s, `enterWith`'s or `childWith`'s argument, a function can be declared at the top level, and a result can leave as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md
 ```
 
+[`nl2335_region_function_param.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_region_function_param.ts):
+
+```ts
+// NL2335: an arrow given to `region` calls a function parameter of the function
+// it is written in, which cannot be handed in as an argument either.
+import { free, region } from "nish:region";
+class Item {
+  size: i32;
+  constructor(size: i32) {
+    this.size = size;
+  }
+}
+const make = (f: () => i32): void => {
+  const r = region((): Item => new Item(f()));
+  free(r);
+};
+const two = (): i32 => 2;
+export const main = (): i32 => {
+  make(two);
+  return 0;
+};
+```
+
+```log
+The arrow uses `f`, a function parameter of the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured, and a function parameter is not a value `regionWith`, `enterWith` or `childWith` can take as its argument; a call of `f` can be made outside the arrow instead, when its arguments exist there and it makes no child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; any other use of `f` has to stay outside the arrow
+```
+
 [`nl2335_secret_expose_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_secret_expose_capture.ts):
 
 ```ts
@@ -5637,13 +5666,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+…`: a `Map` or `Set` has no `entries`; …
 ```
 
 [`nl2356_map_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2356_map_entries.ts):
 
 ```ts
-// NL2356: `entries` on the global `Map`; a `[key, value]` pair is a two-type tuple.
+// NL2356: `entries` on the global `Map`, which `forEach` stands in for.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   m.entries();
@@ -5652,7 +5681,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`entries` is not available on `Map<string, i32>`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+`entries` is not available on `Map<string, i32>`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value
 ```
 
 ## NL2357
@@ -6064,13 +6093,13 @@ export const main = (): i32 => keysOf(new Set<i32>()).length;
 The message of an error contains:
 
 ```log
-…`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of …
+….keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 [`nl2375_map_iter_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2375_map_iter_entries.ts):
 
 ```ts
-// NL2375: `for...of` over the global `Map` itself, which would need `entries()`.
+// NL2375: `for...of` over the global `Map` itself.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   for (const e of m) {
@@ -6080,7 +6109,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`for...of` over `Map<string, i32>` needs `entries()`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of m.keys())`
+`for...of` over `Map<string, i32>` is refused: walk `keys()` or `values()`, as in `for (const k of m.keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 ## NL2376
@@ -7151,7 +7180,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got …
+…` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got …
 ```
 
 [`nl2455_unchecked_receiver.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2455_unchecked_receiver.ts):
@@ -7168,7 +7197,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[]
+`uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[]
 ```
 
 ## NL2456
@@ -12499,34 +12528,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C function, and a wasm module a page loads links no C: export `…
+` declares a C function, and a wasm module a page loads links no C: export `
 ```
 
-[`nl2666_declare_function_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2666_declare_function_emit_dts.d.ts`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
-
-[`nl2666_declare_function_wasm.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2666_declare_function_wasm.ts) (compiled with `--target wasm32`):
-
-```ts
-declare function c_abs(x: i32): i32
-export const f = (): i32 => {
-  return c_abs(-1)
-};
-```
-
-```log
-`declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
-```
+**Retired**: `declare function` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now and its C is linked through `--emit-link` (tests/page-c/calls)
 
 ## NL2667
 
@@ -12936,7 +12941,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false
+` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`
 ```
 
 ## NL2693
@@ -12978,6 +12983,8 @@ The message of an error contains:
 ```log
 `find` is not supported: TypeScript types its answer `T | undefined`, and Nish has no `undefined`, so a test of it would pass `tsc` and mean something else under Node; use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`
 ```
+
+**Retired**: `` `find` is not supported: TypeScript types its answer `T | undefined` ``, the refusal WP105 S1 lifted; `xs.find(f)` compiles now and its answer is a maybe (tests/cases/arr_find)
 
 ## NL2698
 
@@ -14122,7 +14129,7 @@ A generic `declare class` is not supported: a C struct layout has no type parame
 The message of an error contains:
 
 ```log
-…, and a C struct is only lent to C by pointer: take a `
+…, and C keeps the memory behind a pointer it returns: write `
 ```
 
 ## NL2743
@@ -14202,7 +14209,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, which has no C layout: a field of a `declare class` is i32, i64, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`
+…, which has no C layout: a field of a `declare class` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`
 ```
 
 ## NL2753
@@ -14234,7 +14241,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it
+…: only the module that declares a C struct can name it, …
 ```
 
 ## NL2757
@@ -14242,38 +14249,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
+` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
-[`nl2757_declare_class_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2757_declare_class_emit_dts.d.ts`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
-
-[`nl2757_declare_class_wasm32.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2757_declare_class_wasm32.ts) (compiled with `--target wasm32`):
-
-```ts
-declare class Point {
-  x: i32
-}
-export const f = (): i32 => {
-  return 0
-};
-```
-
-```log
-`declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
-```
+**Retired**: `declare class` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now with wasm32's layout (tests/page-c/calls)
 
 ## NL2758
 
@@ -14383,12 +14362,16 @@ type F = (x: i32) => i32;
 const sq = (x: i32): i32 => x * x;
 const inc = (x: i32): i32 => x + 1;
 
-const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
-const k = (f: F): i32 => f(1);
+const apply = (f: (x: i32) => i32, before: () => void): i32 => {
+  before();
+  return f(1);
+};
 
 export const main = (): i32 => {
   let h: F = sq;
-  return apply(h, k((h = inc)));
+  return apply(h, () => {
+    h = inc;
+  });
 };
 ```
 
@@ -15368,7 +15351,7 @@ export const test = (): i32 => {
 The message of an error contains:
 
 ```log
-…: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value
+…: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value
 ```
 
 ## NL2792
@@ -15651,7 +15634,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64
+…, which has no C element layout: an element of a fixed-length array is i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64
 ```
 
 ## NL2815
@@ -15886,15 +15869,15 @@ A `Slot` opened as an argument of a `new` that takes ownership of it cannot be f
 The message of an error contains:
 
 ```log
-…` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+…` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
-[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts):
+[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts) (compiled with `--profile wasi`):
 
 ```ts
 // WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports: those are C symbols, and a C caller that took
-// a `File` would never close it.
+// the entry module's exports in a WASI module: its host would take a `File`
+// and never close it.
 declare function file_open(): CPtr
 declare function file_close(p: CPtr): i32
 
@@ -15915,7 +15898,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Handle class `File` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+Handle class `File` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
 ## NL2828
@@ -16632,7 +16615,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+…, and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
 ```
 
 ## NL2883
@@ -16898,7 +16881,7 @@ export const run = (s: Shape): i32 => s.area();
 ```
 
 ```log
-`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time
+`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them
 ```
 
 ## NL2908
@@ -17027,4 +17010,682 @@ export const main = (): i32 => {
 
 ```log
 `jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+## NL2920
+
+The message of an error contains:
+
+```log
+…` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+[`nl2920_c_global_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2920_c_global_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2920_c_global_emit_dts.d.ts`):
+
+```ts
+declare const limit: i32;
+
+export const read = (): i32 => limit;
+```
+
+```log
+`declare const limit` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+## NL2921
+
+The message of an error contains:
+
+```log
+` is a macro over a thread-local, not a variable to link against, so read it with `cErrno()` from `nish:unsafe`
+```
+
+## NL2922
+
+The message of an error contains:
+
+```log
+` needs a type annotation: nothing here says what C declared it as
+```
+
+## NL2923
+
+The message of an error contains:
+
+```log
+` has an initialiser, and C defines the variable and its first value
+```
+
+## NL2924
+
+The message of an error contains:
+
+```log
+` itself, which is never null and is not written whole: declare it `declare const …
+```
+
+## NL2925
+
+The message of an error contains:
+
+```log
+…, and a `char *` variable is a `CPtr`: C may move or free the text between two reads
+```
+
+## NL2926
+
+The message of an error contains:
+
+```log
+` is a C variable imported from `
+```
+
+## NL2927
+
+The message of an error contains:
+
+```log
+…, and a C variable is a scalar, a `CPtr`, a `CAddress` or a `declare class`
+```
+
+## NL2928
+
+The message of an error contains:
+
+```log
+` because it is a `declare const`: a C variable this program writes is declared with `declare let`
+```
+
+## NL2929
+
+The message of an error contains:
+
+```log
+`: only the module that declares a C variable writes it, so export a function there that does
+```
+
+## NL2930
+
+The message of an error contains:
+
+```log
+` itself, whose layout is read only in the module that declares it, so export a function that copies it out with `readStruct(…
+```
+
+## NL2931
+
+The message of an error contains:
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+[`nl2931_dyn_arity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2931_dyn_arity.ts):
+
+```ts
+// NL2931: `Dyn` takes exactly one type argument.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const f = (s: Dyn<Shape, Shape>): i32 => 0
+export const test = (): number => 0
+```
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+## NL2932
+
+The message of an error contains:
+
+```log
+…needs an interface that declares a method: …
+```
+
+[`nl2932_dyn_needs_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2932_dyn_needs_method.ts):
+
+```ts
+// NL2932: `Dyn<X>` needs an interface that declares a method.
+import { Dyn } from "nish:dyn"
+
+interface Point {
+  x: i32
+  y: i32
+}
+
+const sum = (p: Dyn<Point>): i32 => 0
+
+export const test = (): number => 0
+```
+
+```log
+a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch
+```
+
+## NL2933
+
+The message of an error contains:
+
+```log
+…>`: it does not declare `implements …
+```
+
+[`nl2933_dyn_not_implemented.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2933_dyn_not_implemented.ts):
+
+```ts
+// NL2933: A class becomes a `Dyn<I>` only if it declares `implements I`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Circle {
+  r: i32
+  constructor(r: i32) {
+    this.r = r
+  }
+  area(): i32 {
+    return 3 * this.r * this.r
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Circle(2)
+  return s.area()
+}
+```
+
+```log
+a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`
+```
+
+## NL2934
+
+The message of an error contains:
+
+```log
+…, so there is no tag to give it; convert the class instance where it is made
+```
+
+[`nl2934_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2934_dyn_from_plain.ts):
+
+```ts
+// NL2934: A plain interface value names no class, so it has no tag to become a `Dyn<I>`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const wrap = <T extends Shape>(s: T): i32 => {
+  const plain: Shape = s
+  const d: Dyn<Shape> = plain
+  return d.area()
+}
+
+export const test = (): number => wrap(new Square(2))
+```
+
+```log
+a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+```
+
+## NL2935
+
+The message of an error contains:
+
+```log
+… is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+[`nl2935_dyn_stored.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2935_dyn_stored.ts):
+
+```ts
+// NL2935: A `Dyn<I>` lives in locals, parameters and returns, not in a stored place.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Holder {
+  shape: Dyn<Shape>
+  constructor(shape: Dyn<Shape>) {
+    this.shape = shape
+  }
+}
+
+export const test = (): number => {
+  const h = new Holder(new Square(3))
+  return h.shape.area()
+}
+```
+
+```log
+a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+## NL2936
+
+The message of an error contains:
+
+```log
+…`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+[`nl2936_dyn_across_abi.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2936_dyn_across_abi.ts):
+
+```ts
+// NL2936: A `Dyn<I>` cannot cross into a host: its tag means nothing there.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export const areaOf = (s: Dyn<Shape>): i32 => {
+  return s.area()
+}
+
+export const test = (): number => areaOf(new Square(2))
+```
+
+```log
+Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+## NL2937
+
+The message of an error contains:
+
+```log
+…` to read: call one of its interface's methods instead
+```
+
+[`nl2937_dyn_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2937_dyn_field.ts):
+
+```ts
+// NL2937: A `Dyn<I>` reaches only its interface's methods, not a class's fields.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Square(2)
+  return s.side
+}
+```
+
+```log
+a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead
+```
+
+## NL2938
+
+The message of an error contains:
+
+```log
+…`, which does not, so whichever class runs, the call would allocate `…
+```
+
+[`nl2938_dyn_escape_join.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2938_dyn_escape_join.ts):
+
+```ts
+// NL2938: a call through a `Dyn<I>` that can reach a class whose method keeps
+// its argument and one whose method does not. The dispatcher's facts are its
+// arms' join, so every call would lose the argument's stack place.
+import { Dyn } from "nish:dyn";
+
+class Point {
+  x: i32;
+  constructor(x: i32) {
+    this.x = x;
+  }
+}
+
+interface Reader {
+  read(p: Point): i32;
+}
+
+class Reads implements Reader {
+  read(p: Point): i32 {
+    return p.x;
+  }
+}
+
+class Keeps implements Reader {
+  last: Point | null;
+  constructor() {
+    this.last = null;
+  }
+  read(p: Point): i32 {
+    this.last = p;
+    return p.x;
+  }
+}
+
+export const main = (): i32 => {
+  let r: Dyn<Reader> = new Reads();
+  if (Date.now() > 0) {
+    r = new Keeps();
+  }
+  return r.read(new Point(1));
+};
+```
+
+```log
+this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (nl2938_dyn_escape_join.ts:37): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads
+```
+
+## NL2939
+
+The message of an error contains:
+
+```log
+…` cannot outlive it, and here it would: …
+```
+
+[`nl2939_handle_tie.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2939_handle_tie.ts):
+
+```ts
+// WP99 S22: a handle opened from a lent handle is tied to it. The `using` in
+// `leak` closes the `Gpu` as the function returns, so the `Buf` it would hand
+// back is closed after the `Gpu` it was opened from, and the return is refused.
+declare function gpu_open(): CPtr
+declare function gpu_close(p: CPtr): i32
+declare function buf_open(gpu: CPtr): CPtr
+declare function buf_close(p: CPtr): i32
+
+class Gpu {
+  readonly p: CPtr
+  constructor() {
+    this.p = gpu_open()
+  }
+  [Symbol.dispose](): void {
+    gpu_close(this.p)
+  }
+}
+
+class Buf {
+  readonly p: CPtr
+  constructor(gpu: Gpu) {
+    this.p = buf_open(gpu.p)
+  }
+  [Symbol.dispose](): void {
+    buf_close(this.p)
+  }
+}
+
+const leak = (): Buf => {
+  using g = new Gpu()
+  return new Buf(g)
+}
+
+export const main = (): i32 => {
+  using b = leak()
+  return 0
+}
+```
+
+```log
+A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+` takes a value of an enum, got …
+```
+
+## NL2941
+
+The message of an error contains:
+
+```log
+… takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`
+```
+
+## NL2942
+
+The message of an error contains:
+
+```log
+` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `
+```
+
+## NL2943
+
+The message of an error contains:
+
+```log
+` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable
+```
+
+## NL2944
+
+The message of an error contains:
+
+```log
+`: end it with `break` or `return`; if both labels should do the same work, write them together (`
+```
+
+## NL2945
+
+The message of an error contains:
+
+```log
+…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
+```
+
+## NL2946
+
+The message of an error contains:
+
+```log
+` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
+```
+
+## NL2947
+
+The message of an error contains:
+
+```log
+… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
+```
+
+## NL2948
+
+The message of an error contains:
+
+```log
+`find` is not supported over an array of `
+```
+
+## NL2949
+
+The message of an error contains:
+
+```log
+…and the array holds its records inline: `find` answers a reference to the element
+```
+
+## NL2950
+
+The message of an error contains:
+
+```log
+`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`
+```
+
+## NL2951
+
+The message of an error contains:
+
+```log
+` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers
+```
+
+## NL2952
+
+The message of an error contains:
+
+```log
+… is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's
+```
+
+## NL2953
+
+The message of an error contains:
+
+```log
+` is a statement, not a value: …
+```
+
+## NL2954
+
+The message of an error contains:
+
+```log
+` would build a new array out of nested ones, and no array method of Nish does: push each element, `
+```
+
+## NL2955
+
+The message of an error contains:
+
+```log
+`includes` takes what to look for and no index to start from: …
+```
+
+## NL2956
+
+The message of an error contains:
+
+```log
+`concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
+```
+
+## NL2957
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2958
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
+```
+
+## NL2959
+
+The message of an error contains:
+
+```log
+…, and a freestanding wasm32 build links none
+```
+
+## NL2960
+
+The message of an error contains:
+
+```log
+`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines
+```
+
+## NL2961
+
+The message of an error contains:
+
+```log
+`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
+```
+
+## NL2962
+
+The message of an error contains:
+
+```log
+` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`
+```
+
+## NL2963
+
+The message of an error contains:
+
+```log
+`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls
 ```

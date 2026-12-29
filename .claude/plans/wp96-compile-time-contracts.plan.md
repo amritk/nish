@@ -62,7 +62,7 @@ stages:
   - id: s4-violation-error
     title: WP96 S4 — a call that breaks a contract is an error
     goal: A call whose constant arguments make a window, contract or fault guard fire is refused at compile time under every rule (inside or outside the no-panic scope, with or without --allow-panics), with the comparison or the guard's own fault message in the error.
-    verification: the new tests/link negatives provoke both new codes; node scripts/gen-diagnostic-codes.mjs --check passes; tests/nish-cmp.js has a file exit DECLARED entry for each corpus program the new error flips; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, WASI_SYSROOT=/usr node tests/run.js wasi, node tests/run.js performance and node tests/run.js diagnostics pass; scripts/bootstrap.sh builds src/ with the new compiler.
+    verification: the new tests/link negatives provoke both new codes; node scripts/gen-diagnostic-codes.mjs --check passes; tests/nish-cmp/ has a file exit DECLARED entry for each corpus program the new error flips; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, WASI_SYSROOT=/usr node tests/run.js wasi, node tests/run.js performance and node tests/run.js diagnostics pass; scripts/bootstrap.sh builds src/ with the new compiler.
     issue: 2503
     todos:
       - id: s4-contract-window
@@ -193,7 +193,7 @@ The `tests/run.js` differential check compiles each case's `F` with a `main` tha
 
 ## WP96 S4 — a call that breaks a contract is an error
 
-**Owns:** `src/contracts/violation.ts` (new), its calls from `noteCall` in `src/analysis/attributes.ts`, two codes in `src/diagnostics/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp.js` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`.
+**Owns:** `src/contracts/violation.ts` (new), its calls from `noteCall` in `src/analysis/attributes.ts`, two codes in `src/diagnostics/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp/` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`.
 
 **Depends on:** S1 (constant atoms) and S2 (the evaluator).
 

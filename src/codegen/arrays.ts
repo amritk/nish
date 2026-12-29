@@ -19,8 +19,8 @@
 // The lowerings are those of stage0's `src/codegen/emit/arrays.ts`: literals
 // and `new Array` allocate a header and a block (or two entry-block allocas
 // when the escape analysis proved the array does not outlive the function),
-// `a[i]` bounds-checks and indexes, and `indexOf` and `join` are emitted
-// inline rather than added to `runtime.c`, which has a budget.
+// `a[i]` bounds-checks and indexes, and `indexOf`, `includes` and `join` are
+// emitted inline rather than added to `runtime.c`, which has a budget.
 //
 // The bounds check is `icmp ult i64 %idx, %len` and a branch to a cold block
 // that calls `nish_panic_index` and never returns. Comparing *unsigned* makes a
@@ -39,7 +39,7 @@ import {
   recordStoreType,
 } from "../analysis/bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
-import { crossesMemories, Emitter, LoopTarget } from "./emit"
+import { crossesPage, Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./builtins"
 import {
   emitFloatArithmetic,
@@ -62,7 +62,7 @@ import { IRBlock, paramValue } from "./ir"
 import { fillIsOverwritten } from "../analysis/fill-dead"
 import { isArrayModule } from "../checker/std-modules"
 import {
-  BYTES_WALK_COPY,
+  BytesWalk,
   bytesKernelOf,
   JSON_PUT_F64_KERNEL,
   JSON_PUT_STRING_KERNEL,
@@ -87,6 +87,7 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
   T_BOOL,
@@ -380,7 +381,7 @@ const pathOf = (emitter: Emitter, expr: Node): ArrayPath => {
   if (below.root === null || !emitter.table.isStruct(below.type)) {
     return NO_PATH()
   }
-  const info = emitter.program.struct(emitter.table.nameOf(below.type))
+  const info = emitter.program.structByType(below.type)
   if (info === null) {
     return NO_PATH()
   }
@@ -449,7 +450,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
   if (!emitter.table.isStruct(receiver)) {
     return null
   }
-  const info = emitter.program.struct(emitter.table.nameOf(receiver))
+  const info = emitter.program.structByType(receiver)
   if (info === null) {
     return null
   }
@@ -459,7 +460,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
 
 /** The `%struct.<symbol>` a struct-typed expression points at. */
 const inlineOwnerOf = (emitter: Emitter, expr: Node): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(emitter.table.stripNull(emitter.typeOf(expr))))
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(expr)))
   if (info === null) {
     process.exit(internalErrorFor("emitter: an inline array field with no class", emitter.opts.json))
   }
@@ -1646,6 +1647,7 @@ export const newArrayLengthChecked = (
   return (
     isFloat(type) ||
     intBits(type) === 64 ||
+    isNarrowSigned(type) ||
     type === T_I32 ||
     (type === T_U32 && numberMode === NUMBER_MODE_I32)
   )
@@ -1786,7 +1788,7 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   }
   const member = unwrapParens(receiver)
   const holder = emitter.table.stripNull(emitter.typeOf(member.children[0]))
-  const info = emitter.program.struct(emitter.table.nameOf(holder))
+  const info = emitter.program.structByType(holder)
   if (info === null) {
     process.exit(internalErrorFor(`emitter: no struct behind \`${member.text}\``, emitter.opts.json))
   }
@@ -2125,7 +2127,8 @@ const stringLength = (emitter: Emitter, str: string): string => {
 }
 
 /**
- * `===` for an element type: strings compare by content, floats with
+ * `===` for an element type: strings compare by content, and so do the two of
+ * a `string | null` once neither is `null`; floats compare with
  * `fcmp oeq` (so a `NaN` element is never found, as in JavaScript), and
  * everything else — integers, booleans, and the pointers of classes,
  * interfaces and arrays — with `icmp eq`.
@@ -2134,8 +2137,41 @@ const emitElementEquals = (emitter: Emitter, elem: i32, a: string, b: string): s
   if (elem === T_STRING) {
     return emitter.fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
   }
+  if (emitter.table.stripNull(elem) === T_STRING) {
+    return emitNullableStringEquals(emitter, a, b)
+  }
   const opcode = isFloat(elem) ? "fcmp oeq" : "icmp eq"
   return emitter.fn.emitValue(`${opcode} ${emitter.llvm(elem)} ${a}, ${b}`)
+}
+
+/**
+ * Whether two `string | null` values are the same text or both `null`.
+ * `nish_str_eq` reads both headers, so it is asked only once neither is `null`.
+ * Leaves the emitter in a new block.
+ */
+const emitNullableStringEquals = (emitter: Emitter, a: string, b: string): string => {
+  const fn = emitter.fn
+  const same = fn.emitValue(`icmp eq i8* ${a}, ${b}`)
+  const entry = fn.currentBlock()
+  const nullBlock = fn.newBlock("eq.null")
+  const textBlock = fn.newBlock("eq.text")
+  const endBlock = fn.newBlock("eq.end")
+  fn.emit(`br i1 ${same}, label %${endBlock.label}, label %${nullBlock.label}`)
+
+  fn.placeBlock(nullBlock)
+  const aNull = fn.emitValue(`icmp eq i8* ${a}, null`)
+  const bNull = fn.emitValue(`icmp eq i8* ${b}, null`)
+  const oneNull = fn.emitValue(`or i1 ${aNull}, ${bNull}`)
+  fn.emit(`br i1 ${oneNull}, label %${endBlock.label}, label %${textBlock.label}`)
+
+  fn.placeBlock(textBlock)
+  const text = fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
+  fn.emit(`br label %${endBlock.label}`)
+
+  fn.placeBlock(endBlock)
+  return fn.emitValue(
+    `phi i1 [ true, %${entry.label} ], [ false, %${nullBlock.label} ], [ ${text}, %${textBlock.label} ]`
+  )
 }
 
 /** `a.push(v)`: grow when full, store at `len`, and answer the new length. */
@@ -2226,14 +2262,22 @@ const emitPop = (emitter: Emitter, expr: Node, arr: string, elem: i32): string =
 }
 
 /**
- * `a.indexOf(v)`: the first index whose element is `=== v`, or -1. The scan is
- * emitted here rather than in `runtime.c`, which has a budget and would need
- * one search per element type anyway. The loop counts up to `len` and
- * terminates on its own, which is what keeps `willreturn` sound.
+ * `a.indexOf(v)`: the first index whose element is `=== v`, or -1, and
+ * `a.includes(v)`: whether there is one, by SameValueZero, so that a `NaN` is
+ * found where `indexOf` never finds it (`fcmp ueq` would not do: it also holds
+ * where only one side is `NaN`). The probe's own test for `NaN` is made once,
+ * before the loop.
+ *
+ * The scan is emitted here rather than in `runtime.c`, which has a budget and
+ * would need one search per element type anyway. The loop counts up to `len`
+ * and terminates on its own, which is what keeps `willreturn` sound.
  */
-const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
+const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn
+  const includes = expr.children[0].text === "includes"
   const value = emitter.emitExpression(expr.children[1].children[0])
+  const probeNaN =
+    includes && isFloat(elem) ? fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${value}, ${value}`) : ""
   const len = loadLength(emitter, arr)
   const slot = fn.emitAlloca("idx.at", "i64", 8)
   fn.emit(`store i64 0, i64* ${slot}, align 8`)
@@ -2254,7 +2298,14 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   // still asks what it always asked: is this the same object? Identity is now
   // "the same slot", which is the only identity a contiguous array has.
   const element = loadElement(emitter, new ArrayBase(arr, null), elem, at)
-  const hit = emitElementEquals(emitter, elem, element, value)
+  let hit = emitElementEquals(emitter, elem, element, value)
+  if (probeNaN !== "") {
+    const elementNaN = fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${element}, ${element}`)
+    const bothNaN = fn.emitValue(`and i1 ${elementNaN}, ${probeNaN}`)
+    hit = fn.emitValue(`or i1 ${hit}, ${bothNaN}`)
+  }
+  // The comparison may have opened blocks of its own.
+  const hitBlock = fn.currentBlock()
   fn.emit(`br i1 ${hit}, label %${endBlock.label}, label %${nextBlock.label}`)
 
   fn.placeBlock(nextBlock)
@@ -2266,7 +2317,10 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   fn.emit(`br label %${endBlock.label}`)
 
   fn.placeBlock(endBlock)
-  const found = fn.emitValue(`phi i64 [ ${at}, %${testBlock.label} ], [ -1, %${missBlock.label} ]`)
+  if (includes) {
+    return fn.emitValue(`phi i1 [ true, %${hitBlock.label} ], [ false, %${missBlock.label} ]`)
+  }
+  const found = fn.emitValue(`phi i64 [ ${at}, %${hitBlock.label} ], [ -1, %${missBlock.label} ]`)
   return emitNumberFromI64(emitter, found, expr)
 }
 
@@ -3152,8 +3206,8 @@ export const emitArrayMethodCall = (emitter: Emitter, expr: Node, receiver: i32)
   if (name === "pop") {
     return emitPop(emitter, expr, arr, elem)
   }
-  if (name === "indexOf") {
-    return emitArrayIndexOf(emitter, expr, arr, elem)
+  if (name === "indexOf" || name === "includes") {
+    return emitArraySearch(emitter, expr, arr, elem)
   }
   if (name === "set") {
     return emitSet(emitter, expr, arr, elem)
@@ -3247,9 +3301,9 @@ export const emitForOf = (emitter: Emitter, stmt: Node): void => {
  * `0 <= from <= to <= length`, and the kernel's `i64` answer lies in that
  * range, so truncating it to the walker's `i32` loses nothing.
  */
-export const emitBytesKernel = (emitter: Emitter, walk: i32, values: string[]): string => {
+export const emitBytesKernel = (emitter: Emitter, walk: BytesWalk, values: string[]): string => {
   const fn = emitter.fn
-  if (walk === BYTES_WALK_COPY) {
+  if (walk === BytesWalk.Copy) {
     const to = bytePointer(emitter, values[0], values[1])
     const from = bytePointer(emitter, values[2], values[3])
     const count = fn.emitValue(`sext i32 ${values[4]} to i64`)
@@ -3341,7 +3395,7 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
   // size in bytes, which the `[N x %struct.P]` spelling does not say to
   // `scripts/build.sh`. A comment: code generation drops it.
-  if (!info.root && emitter.panicSites !== null && crossesMemories()) {
+  if (!info.root && crossesPage(emitter.opts)) {
     const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
     emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
   }

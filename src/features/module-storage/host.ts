@@ -546,6 +546,8 @@ const SCALAR_NAMES = (): StringSet => {
   for (const name of [
     "i32",
     "i64",
+    "i8",
+    "i16",
     "u8",
     "u16",
     "u32",

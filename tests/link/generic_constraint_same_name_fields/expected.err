@@ -1,1 +1,1 @@
-generic_constraint_same_name_fields/main.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone
+main.ts:15:32: error: `T` of `areaOf` requires `T extends Shape (

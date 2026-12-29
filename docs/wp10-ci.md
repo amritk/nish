@@ -9,55 +9,73 @@ workflow's comments point at.
 
 ## CI matrix
 
-`.github/workflows/ci.yml` runs on every pull request, on pushes to `main`
-(scoped to `main` so a branch with an open pull request is not tested twice),
-and through `workflow_call` from `release.yml`. A pull request's superseded
-runs are cancelled, and so is a push to `main`'s run once the next merge lands:
-the merge queue (below) already tested that tree and records which merge broke
-`main`, and the next run, which runs every lane, tests a superset of it. Two
-kinds of `main` run are pinned to a group of their own and never cancelled: the
-Release PR's merge (its `chore(release):` subject, or a push adding
-`changelog/`) and a re-run. The Release PR's merge then skips its lanes and
-the suite when the Release PR's own run tested its tree
-([below](#the-release-reuses-the-release-prs-run)). Release CI is otherwise untouched: `release.yml`'s
-call runs at the tag's ref. The Release PR's runs that `release-lock.yml`
-dispatches at `release/next` share the group `refs/heads/release/next`, so
-approving a rebuilt Release PR cancels the older commit's run, as on a pull request.
-`interop.yml` follows the same rule. (Before the queue, `main`'s runs
-queued instead, after the runs of #396 and #397 ended cancelled with nothing to
-say which merge broke `main`.)
+`.github/workflows/ci.yml` runs on every pull request, on the Release PR
+(`release-lock.yml` dispatches it at `release/next`), and through
+`workflow_call` from `release.yml` at the tag. It does not run on `main`.
 
-It also runs on `merge_group`, the merge queue's event, as does
-`pr-title.yml`. A pull request's own run tests its head merged with `main` as
-`main` stood when the run began, so two pull requests each green that way can
-be red together: the self-goldens and the `.ll` they share move without a
-textual conflict (#549 after #547). The queue runs CI on each one on top of
-`main` and everything queued ahead of it, on a temporary
-`gh-readonly-queue/main/*` branch, and merges only what passed there. The queue
-itself is switched on in `main`'s ruleset ("Require merge queue"), with the
-required checks this workflow and the two title and body checks report; those
-two skip their step in the queue, where there is no pull request in the event,
-and report success, since the title and body were checked on the pull request.
-`interop.yml` has no `merge_group` trigger: a queue run ignores path filters,
-so it would run the interop matrix on every merge. Its jobs therefore cannot be
-required checks once the queue is on. Before merging, an open pull request runs
-`npm run sync-main` (`scripts/sync-main.mjs`): it merges `origin/main`,
-regenerates `tests/self/goldens/` and the differential register, and stages
-them for review.
+### What runs when
+
+| Run | What it runs |
+| --- | --- |
+| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code, and two macOS jobs, `gfx-macos` (Metal) and `cross-macos`, not even then. |
+| A pull request with the `ci:full` label | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
+| `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
+| The Release PR (`release/next`), once approved | everything: every lane, every platform row, the `runner` job and Interop, with no link result replayed and the crypto benchmarks timed |
+| The release's tag | everything again, unless [the Release PR's run](#the-release-reuses-the-release-prs-run) tested the same tree |
+
+`main` had a CI run and an Interop run after every merge until 2026-12-24. On
+2026-12-23 the two were about 21% of the repository's runner time (113 of an
+estimated 550 hours), and of the last hundred CI runs on `main` 80 had been
+cancelled by the next merge before they answered.
+
+**What that costs.** A pull request's own run tests its head merged with
+`main` as `main` stood when the run began, so two pull requests each green
+that way can be red together: the self-goldens and the `.ll` they share move
+without a textual conflict (#549 after #547). Nothing tests `main` between
+the merges, so the next pull request to run those checks finds it, or else the
+Release PR's run does, and a failure there blocks the release rather than
+development. The same holds for a deferred lane. Merging `main` in (`npm run
+sync-main`, which regenerates `tests/self/goldens/` and the differential
+register and stages them for review) is what keeps the pair from landing, so a
+pull request that changes `src/`, `std/`, `tests/cases/` or a golden does that
+before it merges when a `src/` or `std/` change has landed on `main` since its
+run was created.
+
+Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
+the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
+changed neither and moved no golden, went through CI two more times for them.
+A pull request outside those paths can still break beside a compiler change
+that lands during its run, such as a script that reads what the compiler
+prints. That is accepted: the next pull request to run the check finds it, or
+the Release PR's run does before anything is published.
+
+`ci.yml` and `pr-title.yml` also have a `merge_group` trigger, a merge queue's
+event. No queue is on for `main`; the trigger is what would let the required
+check report on one.
+
+A newer push to a pull request cancels the older push's run. The Release PR's
+dispatched runs share the group `refs/heads/release/next`, so approving a
+rebuilt Release PR cancels the older commit's run too. `release.yml`'s call
+runs at the tag's ref and is never cancelled. `interop.yml` follows the same
+rule.
+
+### The jobs
 
 | Job | Runner | What it does |
 | --- | --- | --- |
-| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing --shard <i>/9` ([shards](#shards-and-time-limits)), then, in shard 2 only, the steps that read the `simd` group's drivers and kernel lines, and in shard 1 only the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
-| `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. Not scoped: it runs on every event |
+| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`, `libc++-18-dev-wasm32`, `libc++abi-18-dev-wasm32`) | one row per shard in `scope`'s `shards` output, or `moved`'s when it wrote one: nine for the whole suite, fewer or none for a pull request that reads less ([the related checks](#the-related-checks)). `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --shard <i>/9` ([shards](#shards-and-time-limits)), or that shard's exact lists, with the `--delegate-…` flags `scope` gives: `--delegate-bench-timing` always, `--delegate-quick=<keys>` naming the sections `quick` ran, `--delegate-fixed-point` and `--delegate-sanitizers` only while `bootstrap` and `fuzz-smoke` run. Then the steps whose need `plan` gives the shard: the ones that read the `simd` group's drivers and kernel lines and, beside the `bench` section, the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
+| `quick` | Ubuntu, LLVM 18 from apt | the sections of the suite that catch bookkeeping, run before any `test` shard or `nish-cmp` job starts ([quick checks](#quick-checks-before-the-shards)). Not created when `scope` selects none of them |
+| `moved` | Ubuntu, LLVM 18 from apt | beside `quick`: compiles every link program with the base commit's compiler and this one's, and deals `test`'s shards again from the ones that differ ([only the link programs that moved](#only-the-link-programs-that-moved)). Created when a change selects a link program or touches `src/`, `std/`, `runtime/` or `tests/link/` |
+| `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. Created when the whole suite runs, or a changed file is one it reads ([the related checks](#the-related-checks)) |
 | `test (macos-latest)` | — | **commented out** of the matrix, on four named checks (below). `bootstrap` has had darwin rows since the 0.4.0 seeds, `runtime-net` runs the network runtime on a mac; `nish-cmp` is Linux-only |
-| `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing |
-| `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
-| `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3 --delegate-ir-checks` ([shards](#shards-and-time-limits)), which links and runs each program and delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
-| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which [scoped lanes](#scoped-lanes) this run needs and writes one `<lane>=true\|false` output per lane |
-| `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless each one succeeded or was skipped by its own `if:` ([below](#scoped-lanes)) |
+| `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing. Created only when `bootstrap` or a `nish-cmp` job is selected |
+| `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — WP19's rolling freeze on each platform with a seed — then `tests/nish/cli.ts` against the stage2 it built. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with a reference compiler and with HEAD and requires every byte to match ([which reference](#what-a-pull-request-is-compared-with)), then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only when a run asks for everything**: on a pull request with the `ci:full` label, on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on a `ci:full` run, on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
+| `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3` ([shards](#shards-and-time-limits)), which links and runs each program. While `test` runs the whole suite, `scope` adds `--delegate-ir-checks` (`delegate_ir`), which delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
+| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `quick` list of sections, `compare` (whether `moved` runs), the `shards` list, the `plan` of what each shard runs, and the flags `delegate` and `delegate_ir` pass on |
+| `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless `scope` succeeded, each job it selected succeeded and every other one was skipped ([below](#scoped-lanes)) |
 | `lint` | Ubuntu | `npm ls --package-lock-only`, `npm run check` (`tsc`, once a push: it ran in all eight `test` shards before), `npm run lint` (filenames and Biome), `npm run lint:dead` (knip), `shellcheck -S warning` over the repository's shell scripts, and `node docs/check-links.mjs` |
 
 Every job that compiles anything compiles with `src/`, built from the seed:
@@ -73,21 +91,104 @@ The other workflows: `rebuild.yml`, which builds the latest release again
 from its tag every week and compares it with what was published (SC-28);
 `release.yml`, `release-pr.yml` and `release-lock.yml`
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
-checks a pull request title with `changelog-gen.mjs --check-subject`; and
+checks a pull request title with `changelog-gen.mjs --check-subject`;
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
-code that files an issue rather than failing a pull request.
+code that files an issue rather than failing a pull request; and
+`nish-cmp-main.yml`, which compares `main` with a release that was just
+published ([below](#main-against-a-new-release)).
+
+### What a pull request is compared with
+
+On a pull request, `nish-cmp` compares HEAD with the commit the pull request
+starts from, so it reports only the output this change moves, and is never red
+for output an earlier merge moved. The checkout is the merge commit, and its
+first parent is that base. The job fetches it into a worktree of its own and
+builds its compiler there with the attested seed, through the base's own
+`tests/self/compiler-cache.js` and a cache of its own. The compiler reads the
+`std/` beside it, so it has to run from a whole tree. A HEAD that is not a merge
+of two commits fails the step: falling back to the seed would report other
+changes' output as this one's.
+
+`tests/nish-cmp.js --reference <base>/build/nish --base <base>` then puts only
+the declarations the base does not have in force. What a pull request declares,
+and why it still has to, is in
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md). The job's third
+comparison, `tests/differential/fuzz.js --stage1 --base <base>`, does the same
+with the two lists in that file: an entry the base has is neither used nor
+reported as stale.
+
+**A declaration may come late.** What an earlier merge moved without declaring
+it is red on the Release PR and invisible in every later pull request, so a pull
+request may add the entry afterwards. An added entry that matches no difference
+from the base is looked for in a comparison with the last release, which is the
+seed the job already has. If it matches there, the run accepts it and prints a
+`declared late:` line. It is an error only when it matches neither. Only the
+programs such entries name are compared with the release; an entry of the fuzz
+lists names none, so those are looked for in the run's own generated programs.
+An `undo` names no program either, so an added one has to match a difference
+from the base: declare a late difference with a `program` and a `file`.
+
+**A declaration may be about one row.** Output can move on one architecture and
+not on the other, and an entry in `tests/nish-cmp/` may then name its row in
+`arch`: `x86_64-linux` or `aarch64-linux`. That row judges it like any other
+entry. The other excuses nothing by it, does not fail when nothing matches it,
+and prints `not looked at here:` with its place. A pull request runs
+`x86_64-linux` alone, so an `aarch64-linux` entry is first judged on the Release
+PR, unless the pull request carries the `ci:full` label (added, then **Re-run
+all jobs**), which has both rows judge it. The fuzz lists have no such field: a
+generated program's IR differs between the rows in its `target` lines alone.
+
+Every other run compares with the released seed, as before: the Release PR
+(`release/next`), the run it is dispatched with, a merge queue's run
+(`merge_group`), and the release itself. The seed builds the candidate in both
+cases.
+
+### `main` against a new release
+
+Publishing a release moves the reference that the Release PR is compared with.
+What merged after the release was cut, and every program the release before it
+did not have, is undeclared from that moment. While pull requests were compared
+with the release too, every up-to-date one went red for a reason none of them
+caused; after 0.75.0 that lasted about eight hours (#3995).
+
+`nish-cmp-main.yml` says so instead. It takes the rows `seed-matrix.sh` gives
+`nish-cmp`, runs the same two passes (with sidecars, then `--no-sidecars` over
+the programs both compilers refuse) with `tests/nish-cmp.js --report`, which
+writes every undeclared file where the text prints the first 20, and gives the
+reports to `scripts/nish-cmp-main.mjs`. That keeps one open issue, labelled
+`nish-cmp-main`: every undeclared file with the rows that saw it, the commits on
+`main` after the release's tag, and any pass that left no result. A rerun
+rewrites the issue and comments on it; a run that agrees closes it. The run is
+red while they differ. It declares, pushes and merges nothing: the fix is a pull
+request that adds the declarations, which its own `nish-cmp` accepts as late
+([above](#what-a-pull-request-is-compared-with)).
+
+`release.yml`'s `nish-cmp-main` job dispatches it on `main` once `release` has
+published. The dispatch is what makes it run: the release is made with
+`GITHUB_TOKEN`, and an event that token causes starts no workflow, except
+`workflow_dispatch` and `repository_dispatch`, so `on: release` would never
+fire. No job waits for that one, so it holds up nothing in the release. After
+the fix merges, or to look at any other time:
+
+```bash
+gh workflow run nish-cmp-main.yml --ref main
+```
+
+`node tests/run.js nish-cmp-main` holds the workflow to `ci.yml`'s rows, tools
+and passes, and the script to the issue it keeps.
 
 `--delegate-fixed-point` makes `tests/run.js` record its own copy of the
 bootstrap fixed point (`IR(stage1) == IR(stage2)`, `stage3 == stage2`, about
 80 s of the critical path) as **delegated** to the `bootstrap (x86_64-linux)`
-row, which asserts the same equalities with the same seed in the same run. It
+row. `scope` passes it only when that lane runs. The row asserts the same equalities with the same seed in the same run. A delegation
 is a third count beside passed and skipped, honoured only under GitHub Actions
 on a host with a seed target, and a check fails if `test` asks for it while
 `bootstrap` has stopped running `--verify`, or while the `bootstrap` lane would
 skip a pull request that changes a file the fixed point reads. A local
 `npm test` always runs the fixed point.
 
-`--delegate-sanitizers` does the same for the `sanitizers` section: its
+`--delegate-sanitizers` does the same for the `sanitizers` section while the
+`fuzz` lane runs: its
 `runtime_sanitize` rows and each target's `fuzz: <target> builds and replays…`
 row are delegated to `fuzz-smoke`, whose `scripts/fuzz.sh --smoke` builds and
 replays every target's corpus and regressions and which then runs
@@ -111,60 +212,108 @@ compiler and some test trees. Those jobs are now **lanes**. The `scope` job runs
 from the API and writes `<lane>=true|false` and a one-line `why=`: the reason
 every lane runs (a `ci:full` label, a deleted file, a path that changes what CI
 runs, ...), else `lanes off: <names>; ...` naming each lane that is off, else
-`every lane reads a changed path`. A lane job `needs: scope` and gates
-every work step on `needs.scope.outputs.<lane> != 'false'`, so an empty or missing
-output runs it. If `scope` itself fails, GitHub skips the jobs that need it, and
-`ci-gate` fails on that. When the lane is off, the job's first step writes why to the job
-summary, and the job still reports success under its usual name, so no required
-check goes missing. A lane that is off runs on `ubuntu-latest` for those few
-seconds, whatever runner its rows would otherwise take.
+`every lane reads a changed path`. The same line is in that job's summary.
+
+**A job a run does not need is never created.** Every job but `lint`,
+`runtime-net` and `ci-gate` has `needs: scope` and an `if:` on what `scope`
+wrote, so GitHub skips it before it takes a machine:
+
+| Job | Its `if:` reads |
+| --- | --- |
+| a lane's job | `needs.scope.outputs.<lane> != 'false'` |
+| `quick` | `quick != '[]'` |
+| `moved` | `compare != 'false'` |
+| `test` | `shards != '[]'` of `scope` and of `moved`, since GitHub refuses an empty matrix, and that `quick` succeeded or was skipped; it waits for `moved`, whatever that job's result. Its matrix is `fromJSON(needs.scope.outputs.shards)`, with `moved`'s `drop` as `exclude` and its `more` as `include` |
+| `examples` | `examples != 'false'` |
+| `runner` | `runner != 'false'`; `scope` writes `false` on a pull request without `ci:full` |
+| `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
+| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them; `nish-cmp` also that `quick` succeeded or was skipped |
+| `windows-native` | the `windows` lane, which `scope` writes as `false` unless the whole suite runs: the job runs the programs one of its shards linked |
+
+A lane's empty or missing output runs it, and a missing `shards` fails the
+run. If `scope` itself fails, GitHub skips the jobs that need it, and
+`ci-gate` fails on that. No step and no `runs-on` asks again whether its job
+was selected; the steps of `test` read only what their shard is to run
+(`plan`, `rest`, `delegate` and `shards`). The lists of `plan` and the count in
+`shards` come from `moved` when it wrote them; a step's `if:` reads the needs in
+`scope`'s, which `moved` leaves on the same shard. `node tests/run.js ci-scope`
+evaluates every one of those `if:`s with each output off in turn and requires
+the jobs they skip to be the ones `unselected`, which the gate reads, names.
+
+Until 2026-12-24 each of these jobs started a machine, wrote why it had
+nothing to do and reported green, and the shards decided for themselves with
+no `needs: scope`. A job that needs another is created only once that one
+ends, so on a full queue the shards now wait for `scope`'s own runner first:
+in run 46097423926 that wait was 12 minutes. Most pull requests need few of
+the machines, and a job that is never created leaves its machine to one that
+is, which is the better trade.
 
 | Lane | Jobs | Runs when a changed path is under |
 | --- | --- | --- |
-| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
-| `elision` | `nish-cmp-elision` | the same as `nish_cmp` |
-| `bootstrap` | `bootstrap` | the compiler, `tests/nish/`, `tests/self/`, and `tests/cases/` and `tests/link/` (the built `nish-cli` compiles fixtures from both) |
+| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
+| `elision` | `nish-cmp-elision` | the same as `nish_cmp`; deferred on a pull request (below) |
+| `bootstrap` | `bootstrap` | the compiler, `tests/nish/`, `tests/self/`, and `tests/cases/` and `tests/link/` (the built `nish-cli` compiles fixtures from both); deferred on a pull request (below) |
 | `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
 | `simd` | `simd-arm64` | the same as `sha256_macos`, and `docs/LANGUAGE.md` (the `crc32 kernel` section gzips it) |
 | `postgres` | `postgres-live` | the compiler, `tests/self/` (the compiler-cache action), `tests/postgres/`, `bench/techempower/` |
 | `gfx` | `gfx` | the same as `sha256_macos` (its `tests/run.js gfx` section, `scripts/fetch-gfx.sh` under the compiler's `scripts/`, and the `bench/` and `examples/` programs it builds); about 3.2 runner-minutes a run, from [run 45857452100](https://github.com/amritk/nish/actions/runs/45857452100) |
-| `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
+| `gfx_macos` | `gfx-macos` | the same as `gfx`; a release check; 4.5 runner-minutes on that run, and more since (below) |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
+| `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`; the `tests/run.js keychain-roots` section builds `tests/link/crypto_pki_roots_keychain` and, as it trusts and denies roots of its own in the machine's admin trust settings, fetches with it from a server under each and merges a file holding each, which it does only with `NISH_TRUST_SETTINGS_TEST=1`, and may leave one deny there ([why](security/crypto-pki.md)); a SKIP of either fails the job); the compiler files that choose the macOS twin and the runtime's units are in its paths; its 8 runner-minutes are from [run 52063869378](https://github.com/amritk/nish/actions/runs/52063869378), before the narrowed settings were added |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
+| `cross_macos` | `cross-macos` | the same as `sha256_macos`, and `docs/guide/using-nish/releasing-binaries.md` (its `tests/run.js cross_link` section links one SQLite program for each macOS architecture and asks `lipo -verify_arch` what the binary holds, then runs that page's macOS `Build` and `Archive` steps, its checksum line and its `lipo -create` line on `examples/release-binaries`; a SKIP fails the job. The `linux` job's steps run in the `test` shard that takes the section); its 4 runner-minutes is an estimate, not a measured run |
 
-**Deferred lanes.** Six of those lanes run code no other job runs:
+**Deferred lanes.** Twelve of those lanes are deferred. Ten run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
 and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
-`sha256_macos` of runtime-sha256.c's Apple detection, `gfx_macos` of the
-Cocoa and Metal link, `gfx_windows` of the mingw-w64 link and DX12,
-`ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
-exchange can disagree with. Each is `pullRequests: false` in
-`scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
+`sha256_macos` of runtime-sha256.c's Apple detection, `gfx` of the native
+graphics runtime on Linux, `gfx_macos` of the Cocoa and Metal link,
+`gfx_windows` of the mingw-w64 link and DX12, `windows` of the linked `.exe`
+files on Windows itself (the `test` shards still link them and run them under
+Wine), `macos_keychain` of `nish/credential`'s Keychain backend and of the roots
+`nish/crypto/pki-roots` takes from the Keychain's trust settings,
+`ref32_macos` of the based ref32 decode in a debugger, `cross_macos` of the
+link for the other macOS architecture, and `postgres` of a live server, which a
+recorded exchange can disagree with. The other two are `bootstrap` and
+`elision`, compiler checks that no pull request failed by themselves
+([below](#what-a-change-to-the-compiler-runs)). Each is `pullRequests: false` in
+`scripts/ci-scope.mjs`, and each but `gfx_macos` and `cross_macos` has a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
-debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
+credential store with its base64 and `runtime-os.c`, which starts its process,
+the debugger formatters and the ref32 layout, `scripts/build.sh`, the seed's
+scripts and `tests/nish/` for `bootstrap`, and the bounds and range passes with
+`tests/differential/soundness.js` for `elision`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
-It also defers the other platforms' rows of `bootstrap` and
-`nish-cmp-elision`: `scope` writes `rows=native`, and those two jobs take
+`gfx_macos` and `cross_macos` have no such list, because they are release
+checks: a change to `scripts/build.sh` or `src/compile.ts` defers `cross_macos`
+like any other, and one to `runtime/gfx/` or `std/gfx.ts` defers `gfx_macos`.
+`gfx_macos` had a list until 2026-12-28. By then a run that passed took 20 to 23
+minutes under a limit of 25, and four of the last five pull request runs that
+reached the job were cut off (#2854), so it moved to the Release PR with a limit of 40.
+`gfx` and `gfx_windows` still run on a pull request that changes one of their
+own graphics paths, and a fault only Metal shows is met at the Release PR.
+A pull request also defers the other platforms' rows of `bootstrap`, `nish-cmp` and
+`nish-cmp-elision`: `scope` writes `rows=native`, and those three jobs take
 only the `seeds` job's x86_64-linux row (`rows_native`, `cmp_native`), so
 their aarch64-linux rows are not in the pull request's run at all. A
-deferred lane's job still reports under its name, its steps skipped, with
-the reason in its summary. `nish-cmp` keeps every row: its aarch64-linux row
-failed alone on two of the recorded pull requests (#1658, #1714), each a
-difference that pull request had to declare.
+deferred lane's job is not created, and `scope`'s summary gives the reason.
+`nish-cmp` kept every row until 2026-12-26, because its aarch64-linux row
+failed alone on two early pull requests (#1658, #1714), each a difference that
+pull request had to declare. It failed on 145 runs after 2026-11-28, and the
+x86_64-linux row failed on every one of them too.
 
-What a pull request defers runs on the push to main, the merge queue, the
-Release PR's dispatched run and the release, which run every lane and every
-row; `ci:full`, NISH_CI_SCOPE=full, a change to `.github/**`, `package.json`,
-`scripts/ci-scope.mjs` or `scripts/ci-verdict.mjs`, and a file list the
-script cannot read run them on the pull request too. The cost is where a failure in deferred code shows,
-and when: a newer merge cancels a push to main's run (the concurrency group
-above), so on a busy day the first of these to finish can be the Release PR's,
-which its lock keeps from being cancelled
-([wp12](wp12-release.md#release-procedure)), and a failure there blocks the
-release.
+What a pull request defers runs on the Release PR's dispatched run and the
+release, which run every lane and every row. `ci:full` and NISH_CI_SCOPE=full
+run it on the pull request too, and so does each case the script fails closed
+on: an edit to the lane's own job in `ci.yml`, to an action that job uses or to
+a top-level key every job shares (`env`), a deleted file that is not one of
+CI's own, a rename across any lane's read set, and a file list that is empty,
+truncated or has a status the script does not know. The cost is when a failure in deferred code
+shows: at the Release PR, where it blocks the release
+([wp12](wp12-release.md#release-procedure)).
 A change to the code a deferred lane exists for is what its
-`pullRequestPaths` keep on the pull request. `byReadSet` is the read-set
+`pullRequestPaths`, where it has them, keep on the pull request. `byReadSet` is the read-set
 rule alone, before the deferral; the command list below is checked against
 it, so a deferred lane's read set is still proven for the runs that use it,
 and the backtest counts a failure as deferred only where the read set ran
@@ -175,9 +324,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 33
-commands across the eleven lanes, the compiler-cache action counted once for
-each of the eight lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 39
+commands across the fourteen lanes, the compiler-cache action counted once for
+each of the eleven lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel
@@ -193,11 +342,9 @@ skip any file there but `tests/ci-scope/`.
 postgres scripts were not traced, and no command was traced on AArch64 or
 macOS. Every lane runs on:
 
-- any event other than `pull_request`: a push to `main`, `merge_group` and
-  `workflow_call` (the release). The one exception turns everything off: the
-  push that merges the Release PR, when the Release PR's dispatched run
-  tested its tree
-  ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run));
+- any event other than `pull_request`: `workflow_dispatch` (the Release PR),
+  `workflow_call` (the release) and `merge_group`;
+- a pull request from `release/next`, the Release PR itself;
 - the `ci:full` label (add it, then use **Re-run all jobs**: `scope` reads the
   labels again from the API, and re-running only the failed jobs does not
   repeat `scope`), or the `NISH_CI_SCOPE` repository variable set
@@ -206,42 +353,58 @@ macOS. Every lane runs on:
 - a changed-file list that is empty, truncated or cannot be read, a deleted
   file, an unknown status, or a rename that moves a file into or out of a
   lane's read set;
-- a change to `.github/**`, any `package.json` or `package-lock.json`, or
-  `scripts/ci-scope.mjs` itself.
+- a change to `ci.yml`, or to an action it uses, whose jobs the script cannot
+  work out. Only the lanes and rows run then: the suite is still the part
+  [the files need](#the-related-checks).
 
-The `test` shards, `examples` and `lint` are not lanes and do not wait for
-`scope`. The shards and `examples` skip every step after their first only
-for a pull request every changed path of which is one the whole suite never
-reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`: `.claude/plans/**` and the
-top-level `docs/*.md` notes, less the ones `SUITE_READ` lists), and still
-report green under their names. Each decides that in the step
-after its checkout (`node scripts/ci-scope.mjs --suite`, which reads the
-pull request's number from the event payload and its labels and files from
-the API), and every later step is gated on it. A job-level `needs: scope`
-did the same with no runner at all, but a job that needs another is created
-only once that one ends, so on a full queue every pull request's shards
-waited for `scope`'s own runner first: in run 46097423926 `scope` waited 12
-minutes and the shards were created after it. Such a pull request runs
-`lint` (docs/check-links.mjs reads every Markdown file); any other change,
-event or label runs both. A removed file, and a rename whose old path the
-suite reads, run it. A note is read by name, so an added, copied or renamed
-`docs/*.md` note runs the suite too (`SUITE_UNREAD_BY_NAME`): a new name has
-not yet been checked against the code. `node tests/run.js ci-scope` fails if
-any tracked or untracked code file (scripts, sources, YAML, JSON,
-Dockerfiles and Makefiles; not the changelog or the backtest fixture) names a path under `.claude/plans/` outside a comment;
-if it names a top-level note `SUITE_READ` does not list (by its bare name,
-or by `docs/<name>` where another file shares the name), or `SUITE_READ`
-lists a note nothing names; if it lists `docs/` or walks the whole tree
-outside the check's short list of recorded non-readers (each with the line
-it matches and why it reads no note); or if a step of either job after the
-decision is ungated. The rest of docs/, CLAUDE.md and most of `.claude/`
-stay read (the suite compiles the guide's examples and pins rules' text),
-so a change there runs it.
+**A change to CI's own files does not run the suite.** Those are `CONTROL` in
+`scripts/ci-scope.mjs`: `.github/**`, the root `package.json` and
+`package-lock.json`, `scripts/ci-scope.mjs` and `scripts/ci-verdict.mjs`. Until
+2026-12-24 any of them turned every lane and the whole suite on (16 of 150
+recorded pull requests). A pull request that changes only those, files the
+suite never reads and this page now runs:
 
-**`ci-gate`** needs every other job, runs `if: always()`, and fails unless each
-one succeeded or was skipped by its own `if:` on this run (`runtime-net`, and
-`runner`, `bootstrap` and the `nish-cmp` jobs when their matrix is empty). That
-is one check that is red whenever any selected job is. To make it the only
+- `lint`, as every pull request does;
+- the lanes whose own job it edits. `changedJobs` compares `ci.yml` on both
+  sides of the pull request job by job, and an edit to a composite action counts
+  for every job that uses it. An edit to the `seeds` job, or to a
+  `.github/seed-*` file, runs the jobs that take their rows from it, every row;
+- the sections of `tests/run.js` that read these files (`FOCUS`: `ci.yml`,
+  `wp12`, `wp19` and `third-party-licence`), on one machine, less the sections
+  the [`quick` job](#quick-checks-before-the-shards) ran. The other shards
+  are not created, and `examples` only when the edit is to that job.
+
+Two things that leaves to the Release PR, or to `ci:full`. An edit to the
+`test` or `windows-native` job alone runs the focused sections and
+not that job's real work. And four checks that read these files sit in sections
+too long to run here: the version pin and `release.yml`'s gate list in
+`selfHosting`, the lint-script pin in `wp95-gates`, the `package.json` exports
+in `page-frame` and `game-page`, and the `skills` section's.
+
+The `test` shards, `examples` and `lint` are not lanes. `lint` runs on every
+run and does not wait for `scope`; what the other two run is
+[the related checks](#the-related-checks).
+
+**`ci-gate`** needs every other job, runs `if: always()`, and compares each
+one's result with what `scope` selected, read from that job's outputs. It
+fails when:
+
+- `scope` did not succeed, since what the run needed is then unknown;
+- a selected job did not succeed, one that was skipped included (its `needs`
+  failed, or its `if:` is wrong);
+- a job that was not selected did anything but skip.
+
+A job whose `if:` reads something `scope` does not decide is listed in the
+step's `EXPECT_SKIP`: `runtime-net`, and `bootstrap` and the `nish-cmp` jobs when their matrix is
+empty. `release.yml`'s call and
+`release-lock.yml`'s dispatch select every job, and `node tests/run.js
+ci-scope` pins that.
+
+**The gate to merge on is `ci-gate`, green on the current head.** A pull
+request creates as many `test` rows as its files need, from none to nine, so
+counting nine is wrong and the rows alone prove nothing: the gate is what fails
+when a selected row is missing. That is one check that is red whenever any
+selected job is. The `ci:full` label asks for everything. To make it the only
 required check, edit `main`'s ruleset under "Require status checks to pass":
 add `ci-gate`, then remove the per-job checks. Keep the title and body checks
 from `pr-title.yml`. Branch protection is not changed by this workflow.
@@ -250,9 +413,12 @@ from `pr-title.yml`. Branch protection is not changed by this workflow.
 `tests/ci-scope/backtest-prs.json` (60 of them, each with the jobs that failed
 on its runs) and fails on a **miss**: a lane it would have skipped whose job
 failed on that pull request. A failure recorded as an infrastructure flake, with
-its log line, is printed as excused. On those 60 it skips 17.5 of the lanes'
-41.6 runner-minutes per pull request run (14.7% of a ~119-minute run), with no
-miss and one excused flake (#1666's `fuzz-smoke`). That no-miss result is
+its log line, is printed as excused. #1687 is there twice: two of its runs
+failed on heads that also edited `src/` and `runtime/runtime.c`, so those are
+replayed against the files those heads changed and not against the documents it
+merged. On those 61 entries it skips 63.9 of the lanes' 76.8 runner-minutes per
+pull request run, with no miss and one excused flake (#1666's `fuzz-smoke`).
+That no-miss result is
 evidence only for `nish_cmp`, `fuzz` and the jobs that always run: the 60 hold
 no failure of `bootstrap`, `nish-cmp-elision`, `simd-arm64`, `sha256-macos` or
 `postgres-live`, so for those five lanes the replay shows what they skip, not
@@ -268,7 +434,7 @@ cancels a labelled run in flight. A re-run reads the labels its event
 carried, so adding the label, not re-running an older run, is what starts it. Its fourteen jobs took
 16 to 20 minutes, longer than `ci.yml` (run 46080094444: 16.4 minutes; its
 `arena` soak is ten minutes by design), on every pull request that touched
-one of those paths. The push to main runs it unfiltered, `release-lock.yml`
+one of those paths. It does not run on `main`. `release-lock.yml`
 dispatches it at `release/next` beside `ci.yml`, and the release's tag runs
 it with the compiler just published. The paths are the labelled run's scope,
 and GitHub's, not this script's. Those paths are its
@@ -280,21 +446,18 @@ server's sources, followed through every relative and `nish/` import. The
 `build` job's own reads (`scripts/`, `src/`, `runtime/`, `install.sh`,
 `package.json`) are shared with every interop job and are not checked.
 
-Those paths leave most of `src/` and `scripts/` off on purpose, so a push to
-`main` runs every interop job unfiltered: that run is what catches a compiler
-change that breaks a live peer. The one push it skips is the Release PR's
-merge (a `chore(release)` subject), which changes only the release notes and
-the version, and whose tag `release.yml` runs this workflow on anyway, with
-the compiler just published. The skip is the `build` job's `if:`; every other
-job needs `build` and skips with it.
+Those paths leave most of `src/` and `scripts/` off on purpose, so a compiler
+change that breaks a live peer is met on the Release PR's dispatched run, which
+runs every interop job.
 
 `playground.yml` is scoped by its `pull_request.paths` too, with no label: a
 pull request that changes a file the site's build opens builds the site, and
 no other does. The build links the whole compiler and copies `std/`, so `src/`,
 `std/`, `runtime/`, `web/` and `playground/` are listed whole, and
-`node tests/run.js ci-scope` fails when a file its steps or `build.mjs` open is
-not on the list. It runs on no push to `main`: a release runs it at the tag and
-deploys what it built ([wp12-release.md](wp12-release.md)).
+`node tests/run.js ci-scope` fails when a file that script or `build.mjs` opens is
+not on the list. It runs on no push to `main` and deploys nothing: its one step is
+`playground/cloudflare.sh`, the command Cloudflare builds and deploys the site
+with ([playground/README.md](../playground/README.md#deploying)).
 
 Each `quic-interop-runner` client deals its cases into rows that run side
 by side: ten tests, the two rebindings, goodput and crosstraffic. In one
@@ -307,8 +470,255 @@ for goodput's five transfers and 17.2 for crosstraffic's five. Most of a
 measurement's time is the runner reading the trace through pyshark after the
 transfer, 43 of goodput's 56 s. crosstraffic's row ends some 22 minutes in,
 so it runs only on a release's tag, where release.yml passes
-`crosstraffic: true`. A pull request's run and main's end near 10 minutes
+`crosstraffic: true`. A labelled pull request's run ends near 10 minutes
 with goodput's row, whose five transfers must every one complete as well.
+
+### The related checks
+
+A pull request runs the sections and golden cases that read a file it changes,
+on as few machines as they need, and of the link programs that do, the
+[ones that moved](#only-the-link-programs-that-moved). Until 2026-12-25 it ran the
+whole suite, nine machines and some 140 runner-minutes, unless every file was
+one the suite never reads.
+
+`relatedChecks` in `scripts/ci-scope.mjs` takes the union over the changed
+files. A link program the table selects runs only if it moved, unless the
+`moved` job is off or gave no list:
+
+| The changed file | What it selects |
+| --- | --- |
+| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/`, `docs/reference/`) also runs the four sections that scan every file (`SCANNERS`) and those that list its directory; a new one inside them selects as an edited one does. A new one that a row names, there or elsewhere, runs every section that lists every file or its directory, as any new file does: a page of `docs/reference/diagnostics/` runs ten |
+| `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none. A new one also runs the sections that list its directory, and those that list every file when a row names it, `SCANNERS` when none does |
+| a file of a new `tests/link/<name>/` | that program, and `arrowCorpus` and `licences`, which check the text of every test file (a function no arrow spells, a copied notice); a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
+| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, `ciScope`, which looks in every code file for the name of a document, and `arrowCorpus` and `licences`, which check its text, beside the `nish-cmp` job |
+| a golden case, a link program | that case or program, whatever imports it, and the sections whose row names it |
+| `tests/suite/<area>.js` | that area's sections, and every case for `cases.js` |
+| `tests/suite/link.js` | its own sections, and one link program in ten (`LINK_SAMPLE`) |
+| a file the suite's areas import | the sections of each area that imports it |
+| the harness (`SUITE_WIDE`) and what it imports, or a file read before the first section that only a text scan reads | everything |
+| `tests/run.js` with a file of sections beside it | that file's sections and `ciScope`, which fails on a section nothing calls; alone, everything |
+| `examples/`, `bench/` | the sections whose row names it, and the `examples` job for a file that job reads |
+| `std/`, a module the compiler does not import | every case, link program and example that imports it, directly or not, and the sections whose row names it |
+| `std/`, a module the compiler imports | the same, and `selfHosting` |
+| `std/`, a module the compiler adds to programs that do not import it | the same, and what `src/` selects |
+| `tests/self/`, `tests/lexer/`, `tests/parser/`, `nish-cmp`'s scripts | `selfHosting`, and the sections whose row names it |
+| CI's own files | the sections [above](#scoped-lanes), beside what the other files select |
+| `src/` | every golden case, the 14 sections of `COMPILER_CORE`, the sections whose row names the file itself, and `examples` ([why](#what-a-change-to-the-compiler-runs)) |
+| `runtime/` | what `RUNTIME_AREAS` gives the file: for a C unit, every golden case, the sections of `RUNTIME_CORE`, and the sections and link programs of its own area. A C unit the table lacks runs every link program |
+| any other file nothing names, a deleted or renamed file but for an unread one of `DOCUMENT_DIRS`, a list GitHub cut short | everything |
+
+**The two sources.** `tests/section-reads.json` holds what each section
+opened when `scripts/section-reads.mjs` recorded it, and `readsFile` from that
+script does the matching, so the recorder and the reader cannot disagree. The
+imports are read from the checkout on each run (`importGraph`): an import the
+script cannot parse or find makes it an importer of nothing known, and the
+whole suite runs.
+
+**A listing is not a read.** Several rows name a directory because the section
+lists it. Such a row is selected when a file is added to that directory and not
+when one in it is edited, since an edit does not change the listing. A listing
+alone never counts as naming a file: `selfHosting`'s row reads everything, so it
+would otherwise answer for a file no section opens. That section is chosen by
+its own globs instead (`SELF_HOSTED`).
+
+**What it cannot place, it runs in full.** Whatever the script cannot read, parse,
+find or match runs the whole suite, and an error in the dealing fails `scope`, which
+turns `ci-gate` red. Two kinds of file may select nothing, and a pull request of
+such files alone has no `test` row and runs `lint`, which reads every Markdown
+file:
+
+- a document (`DOCUMENTS`) that no row names. The answer is computed from
+  `tests/section-reads.json` (`documentReaders`) and kept in no list, so a
+  section that starts to open a note is chosen for it by its row alone. A row
+  that is untraced, or that names everything, does not count;
+- a file of `REFERENCE_DIRS` in a directory no row reads, which today is
+  `.refcache/` and `rfcs/`.
+
+A new document outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/` and
+`docs/reference/`) runs `ciScope` among the scanners, because its name has not
+been checked against the code yet.
+
+`node tests/run.js ci-scope` holds the rows to the code. It collects every
+document that any code file names outside a comment (`CODE_FILE`: scripts,
+workflows, C, JSON and the rest), and fails when no row names it and the text is
+not one of the check's recorded mentions (a message, a file the script writes).
+A mention exempts its own text and not the file, so a read added beside one
+fails. It fails too when any code file lists
+`docs/` or walks the whole tree without being on its list of listings. It cannot
+see a path built at run time: a section that builds one has to be recorded as
+naming everything.
+
+**The deal.** `planTests` deals the selection by the seconds in
+`tests/shard-costs.json` over one to nine machines and writes `plan`, one entry
+a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
+`words` (filters for a second run) and `needs`. A shard with lists gets no
+`--shard`, so a section that runs only in shard 1 of a whole run still runs
+wherever it is dealt; the check proves that every selected name is on one shard
+and no more, or in the [quick job](#quick-checks-before-the-shards) and on no
+shard. The whole suite keeps `--shard <i>/9`, unless `moved` deals it again as
+exact lists ([below](#only-the-link-programs-that-moved)). A plan too long for a
+job output runs the whole suite.
+
+**The steps beside a shard** (Wine, the AVX2 kernels' lines, the browser, the
+`landlock` probe and the rest) ask `plan` whether the shard has the need
+(`NEEDS` in the script), and no longer for a shard number. A need follows its
+section to whichever machine that landed on.
+
+**The compiler jobs.** `nish-cmp`, `nish-cmp-elision`, `fuzz-smoke` and
+`bootstrap` compile the tree's programs with the compiler, and a change that
+cannot move the compiler cannot make them differ except by a program of its own.
+They stay off when every changed path is outside `src/`, `runtime/`, the
+compiler's own `std/` modules and each job's harness (`COMPILER_FREE` and the
+lane's `harness`, which the suite checks against every file the job's commands
+open). What a new program shows there is met by the Release PR's run. A
+declaration in `tests/nish-cmp/` is in `nish-cmp`'s harness, so it starts that job.
+
+`fuzz-smoke` is the one with a cost to know. Its targets in
+`tests/fuzz/targets/` import `std/` parsers, so a pull request to one of those
+modules runs the `sanitizers` section over the stored inputs, and new inputs are
+generated only by the weekly `fuzz.yml`, the Release PR, a compiler change or
+the `ci:full` label.
+
+**Why this ran.** The `scope` job's summary has a line for each changed file
+and what it selected, or the one reason everything runs. To see it before a
+push:
+
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+#### What a change to the compiler runs
+
+Nearly every section and link program compiles something, so "whatever reads
+it" is the whole suite for a file of `src/`, and it was until 2026-12-26: nine
+machines for a one-line fix. A pull request now runs the part that has caught
+what such changes broke, and the Release PR's run, about one a day, runs the
+rest before anything is published.
+
+The part was chosen from the 420 pull request runs that failed between
+2026-11-28 and 2026-12-26:
+
+| Job | Runs it failed | As the only job |
+| --- | --- | --- |
+| `test` | 302 | 198 |
+| `nish-cmp (x86_64-linux)` | 146 | 1 |
+| `nish-cmp (aarch64-linux)` | 145 | 0 |
+| `fuzz-smoke` | 14 | 7 |
+| `nish-cmp elision` | 6 | 0 |
+| `bootstrap` | 0 | 0 |
+
+- **Within `test`**, the failures of the pull requests that changed `src/` were
+  in the golden cases and the sections `COMPILER_CORE` lists, but for the checks
+  named under "What it misses".
+- **`nish-cmp`** stays, on one row. It compiles every link program with the
+  compiler of the pull request's base commit and with this one and compares the
+  two. The `moved` job makes a like comparison to choose what runs, and this one
+  fails on a difference nobody declared.
+- **`bootstrap`** is deferred. The `test` job builds `src/` with the seed, so a
+  construct the seed lacks still fails there, and for a change to `src/` or
+  `std/` the self-hosting section proves the fixed point itself while the row is
+  off. A change to a unit of `runtime/` alone does not select that section, so
+  the Release PR is the first to prove the fixed point with it.
+- **`nish-cmp elision`** is deferred, and runs for a change to the passes whose
+  elisions it checks.
+
+A C unit of `runtime/` is in nearly every section's row for the same reason, so
+`RUNTIME_AREAS` says by hand what each one is the code of.
+
+**A sample of the link programs.** A pull request that adds a section to
+`tests/suite/link.js` used to run all of that file's programs, most of an hour of
+one machine. It runs the file's sections and every tenth program, enough to fail
+on a loop that is broken. A program the change adds or edits runs whatever the
+sample holds.
+
+**What it misses.** From the same runs, these failures on a change to `src/` or
+`runtime/` would now show on the Release PR instead: two of the `emit-ts` corpus
+(from a change outside `src/emit-ts/`), the playground's browser checks,
+`realtime-bench` and a gfx page check. A link program such a change breaks runs
+on the pull request when its compiled output or link inputs moved. One without
+an output key runs only when a changed path selects it. More of the Release PR's
+runs will be red than before, and the fix is then found from a day's merges and
+not from one. Ask for everything with the `ci:full` label when a change is one
+to be careful with.
+
+**The size.** Replayed over the 49 pull requests on `main` before 2026-12-26
+whose files the API still lists in full, the shards go from 384 to 326, and a
+change to `src/` that ran nine runs three to seven. Ten of them change the
+`tests/run.js` that held every section before #4016 split it into files, so they
+still run all nine; the same change today is to one file of sections. Most of the
+others that ran all nine named a file no row knows (a design note, a
+`.refcache/` file).
+
+On 2026-12-29 those stopped running the suite (#4136). Both rules, replayed
+against one tree, its reads and its costs:
+
+| Pull requests | Shards before | Shards after | Run everything |
+| --- | --- | --- | --- |
+| the last 47 merged before #4175 | 292 | 226 | 23 → 10 |
+| the last 46 merged before 2026-12-26 | 300 | 265 | 28 → 20 |
+| the 97 merged from #4175 to 2026-12-28 | 581 | 510 | 38 → 20 |
+| the 60 of `tests/ci-scope/backtest-prs.json`, as first recorded | 397 | 288 | 39 → 25 |
+| the same with #1687 there twice, as the file is now | 406 | 293 | 40 → 25 |
+
+The files come from git and not from the API, and commits of 300 files or more
+are left out, so none of these is the set of 49 above. The first is the nearest
+to the 219 that was expected of it. What still runs all nine changes the harness or
+deletes a file, but for a handful of files no row names that are not documents.
+
+**The replay.** The rule before this one was run over the 120 pull requests merged between
+2026-12-23 and 2026-12-25, against the reads and costs of the tree that
+introduced it. The 61 merged before `tests/run.js` was split into
+`tests/suite/` are counted apart: they name files that have moved since, which
+sends more of them to the whole suite than the same change would today.
+
+| | Merged after the split | Merged before it |
+| --- | --- | --- |
+| Pull requests | 59 | 61 |
+| Run everything (because a file was unknown, deleted or renamed) | 34 (13) | 53 (15) |
+| Jobs | 1,399 → 804 | 1,493 → 1,191 |
+| `test` machine minutes | 7,591 → 5,389 | 9,206 → 8,182 |
+| Side-job machine minutes | 2,419 → 1,736 | 3,658 → 3,160 |
+| Failed checks in their runs | 28 | 253 |
+| Failed checks the selection leaves out | 1 | 0 |
+| Failed checks matched to no section | 0 | 0 |
+
+The minutes before are what the runs took; a narrowed run's `test` minutes after
+are an estimate, 4.3 minutes of set-up a shard and its share of
+`tests/shard-costs.json`. All the `test` saving is in the 25 and 8 pull requests
+that run less: the 25 go from 2,515 `test` minutes to 314, and from 491 side-job
+minutes to 82. The other 274 side-job minutes saved after the split are in the
+34 that still run the whole suite, and come from side jobs their files do not
+select.
+
+The one check left out is `realtime-bench: a page still opening when its row
+ends leaves no server behind`, on #3770, which changed a hook, its test and
+four Markdown files. The check times a browser page and reads none of them, so
+the pull request did not cause the failure, and it stays a miss of this rule by
+design: a flaky check shows on the pull requests that run it.
+
+A job the rule turns off also failed eight times: both rows of `nish-cmp` on
+#3945, #3994, #4005 and #4006. None of the four changes a file that job's
+output comes from. The programs its log names (`crypto_base64url_range`,
+`net_http3_file_date`, `schema_presence`) are ones they did not touch either,
+so the difference came with `main`; one run of #4005 names no program, and its
+reason is not known. A pull request is now compared with
+[its base](#what-a-pull-request-is-compared-with), which removes that cause.
+What stays open is a new link program whose output differs from the last
+release's: the Release PR's run of `nish-cmp` is the first to compare it.
+
+**The wait for `scope`.** Every other job now waits for it. Over the 20 latest
+finished pull request runs on 2026-12-25 it waited 5 to 22 seconds for a
+machine, 7 at the median, and ran for 5 to 12.
+
+**A branch from before the suite was split.** `tests/run.js` was one file until
+`5b82cc4d`; the script that moved a branch's edits into `tests/suite/` is gone
+from the tree. A branch that adopts the split late takes it from that commit:
+
+```bash
+git fetch origin main
+git show 5b82cc4d8a42cdef7f66a76032c1b0e5732bfa00:scripts/split-suite.mjs > /tmp/split-suite.mjs
+node /tmp/split-suite.mjs --adopt 5b82cc4d8a42cdef7f66a76032c1b0e5732bfa00   # from the branch's clean checkout
+```
 
 ### Link-program results across runs
 
@@ -316,79 +726,167 @@ The `tests/link` programs are about two fifths of a `test` shard's suite:
 in [run 46080094445](https://github.com/amritk/nish/actions/runs/46080094445)
 in the eight shards whose logs are whole they took 155 to 287 s of the 419
 to 591 s from the first check to the summary (1668 of 4148 s together),
-against 10 to 48 s for the golden cases and the rest for the sections. A pull request's run no longer builds one whose inputs have not
-changed since a run in which it passed. `node tests/run.js --link-results
-<file>` reads and rewrites a file of records, one per program, each the
-checks that program printed and the key they were printed under
-(`tests/link-results.js`); a program whose key matches replays its record,
-under a `REPLAY link/<name>: ... (key <12 hex>)` line, and the run's summary
-says how many replayed. The key covers:
+against 10 to 48 s for the golden cases and the rest for the sections. A pull
+request's later push does not build a program again when nothing its result
+depends on has changed since a run in which it passed.
 
-- the compiler under test, byte for byte, and the suite's flags other than
-  `--shard`, `--jobs`, `--seed` and `--link-results`;
-- tests/run.js and every file it imports, followed through relative imports:
-  an edit to the suite's code replays nothing;
-- every file under std/ and runtime/, scripts/build.sh, package.json and
-  nish-capabilities.lock.json. All of std/, rather than the modules a compile
-  writes: a library of generics writes no `.ll` of its own
-  (`std/collections.ts`), so no output names it;
-- the toolchain and the tools a run drives by `--version` (`TOOLS`), Node,
-  the platform, architecture, kernel release, glibc, the CPU's model and
-  feature flags, the core count, and the variables a build or a run reads
-  (`ENV_KEYS`: `HOME`, `TZ`, `PATH`, `LANG`, `CC`, `WASI_SYSROOT`, ..., and
+`node tests/run.js --link-results <file>` reads and rewrites a file of records,
+one per program: the checks it printed and the key they were printed under
+(`tests/link-results.js`). A program whose key matches replays its record under
+a `REPLAY link/<name>: ... (key <12 hex>)` line, and the run's summary counts
+them. The key covers:
+
+- the program's **output key** (`outputKey` in `tests/output-key.js`): what the
+  compiler wrote for it, and everything its link and its run read. A new
+  compiler, or an edit in `std/`, that leaves a program's output alone leaves
+  its record good. The comment at the head of that file lists the inputs;
+- what the output key cannot see (`baseKey`): the toolchain and the tools a run
+  drives, by `--version`; Node, the platform, the kernel release, glibc, the CPU
+  and the core count; and the variables a build or a run reads (`ENV_KEYS`, and
   every `NISH_*`);
-- the program's directory and every tests/link directory it imports by a
-  relative path, transitively, each whole.
+- the files that decide how a program is run and when a record is kept
+  (`JUDGES`), the two package files and `nish-capabilities.lock.json`, and the
+  suite's flags other than the ones that only place work (`PLACING_FLAGS`).
 
-A record is kept only when every one of its checks passed and it logged
-nothing, and it replays for a week (`MAX_AGE_MS`) from the run that built
-it: a replay carries that time forward, so the clock (a certificate's
-validity, a date) is checked at least weekly. A program is never kept when a
-later section reads its output (`LINK_READ_LATER`), when its compile wrote
-no module (a rejection, which costs a twentieth of a second), when a
-compile's module names a source outside std/ and its directories, when a
-relative import leaves tests/link for anywhere but std/, or when any file of
-its directory names a path of the checkout outside those and the base key's
-files: a string starting with a root-level entry (`"tests/json-suite/..."`,
-`` `runtime/${f}` ``, `'README.md'`), a non-import string starting with
-`../`, or a word of `args`. Such a program can read that file at run time,
-which no compile names. On `1c6d6d39`'s tree, of the 1479 programs with a
-`main.ts`, 348 are rejections, 55 import outside tests/link and std/, and
-131 name such a path; the other 945 can be kept. A path a program builds
-from pieces at run time is the one read the key cannot see; that is the gap
-the push to main closes, below.
+**Never kept**, so built by every run that selects it: a program with a failed check, no check or a log
+line, one whose output a later section reads (`LINK_READ_LATER`), and one with
+no output key. A record replays for a week (`MAX_AGE_MS`) from the run that
+built it. A replay carries that time forward, so the clock (a certificate's
+validity, a date) is checked at least weekly.
 
-In CI, each `test` shard restores its file from the Actions cache before the
-suite on a **pull request only**: its own last push's file first (a cache is
-scoped to the ref that saved it), else `main`'s. A pull request's run and
-a push to main's save the file after the suite (no other event's is ever
-restored), red ones too, since only passing records are in it, and
-cancelled ones, since the suite writes it whole by a rename once the link
-programs are done. So a pull request's second push builds the programs its
-change reaches and the ones that failed, and its first push replays what
-`main`'s last saved run passed with the same inputs. A change to `src/` or to
-one of the `std/` modules the compiler imports is a new compiler and replays
-nothing; a change to anything in std/, runtime/ or tests/run.js replays
-nothing either. The push to main, the
-Release PR's dispatched run and the release never restore a file, so they
-build every program: a key that missed a read fails there. The Release PR's
-merge, when it skips its suite, saves no file, so a pull request's first push
-replays the merge before it.
+**A program that passed in a shared one** (`--share`) is kept as `shared`, and
+replays only where the run would share it again. When a check of a shared build,
+or of one test in it, fails, none of its tests is kept: the failure may need the
+others beside it, and a replay of the rest would hide it. A test with no output
+key is left out alone.
 
-`node tests/run.js link-results` moves each input of the key alone, in a
-checkout in miniature, and requires a miss (and requires none for the flags
-that only place work, a variable no run reads and a file no program reads), pins what is never kept, and holds the `test` job's restore,
-flag and save to the above. `scripts/shard-costs.mjs` refuses a log with a
-`REPLAY` line, whose programs cost nothing: refit the costs from pushes to
-main.
+In CI, each `test` shard restores its file from the Actions cache on a **pull
+request only**, and only a pull request's run saves one: a cache is scoped to
+the ref that saved it, so a pull request reads its own earlier pushes and no
+other's. The file is saved after red and cancelled runs too, since only passing
+records are in it and the suite writes it whole by a rename. The shard does not
+compute the keys: the `moved` job did, and hands them over with `--link-keys`.
+A shard with no keys from it neither replays nor keeps a record: a key is a
+compile of the whole program, which every run would then pay for once more.
+
+The Release PR's dispatched run and the release never restore a file, so they
+build every program: a key that missed a read fails there.
+
+`node tests/run.js link-results` moves the inputs of the key one at a time,
+pins what is never kept, and holds the `test` job's restore, flag and save to
+the above.
+
+**Refitting the costs.** `scripts/shard-costs.mjs` refuses a log with a
+`REPLAY` line, whose programs cost nothing, and one with a shared program, whose
+members' seconds are not their own. So refit `tests/shard-costs.json` from the
+Release PR's dispatched runs, which run every program alone. Unzip the whole log
+archive: the seconds of a section every shard leaves to `quick` come from that
+job's log.
+
+### Only the link programs that moved
+
+A pull request runs the link programs whose compiled output, or whose link
+inputs, it changed. `scope` picks programs by the paths a change touches, which
+for `src/`, `std/` and `runtime/` is nearly all of them, though most come out
+the same. The `moved` job finds the ones that do not.
+
+It builds the base commit's compiler and this one's, or takes them from the
+cache, and asks for the output key of every program in both checkouts
+(`node tests/output-key.js`). Both sides are made on one machine. One side took
+303 s with four jobs on 4 cores
+([measured](ci-by-output.md#which-link-programs-a-change-moves)), so two do not
+fit in `quick`: it is a job beside it, and `test` waits for both. Its last step, `node scripts/ci-scope.mjs --moved <file>`,
+deals the shards again (`dealMoved`):
+
+| The program | Runs |
+| --- | --- |
+| compiles to something else, or has a key on one side only | alone |
+| compiles to the same, and what it links or reads moved | in a shared program where its group has five such, else alone |
+| has no key, and a changed path selects it | alone |
+| has no key, and none does | no |
+| has the base's key | no |
+
+The sections, golden cases and filters stay on the shard `scope` gave them,
+because the steps of `test` go by them. A shard left with nothing is dropped
+(`drop`), and one the programs need is added (`more`). When `scope` chose the
+whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
+every program. A run dealt that way does not check the floor on how many
+functions the `--emit-panics` oracle read (`tests/suite/cases.js`), so the
+Release PR alone does. The names travel as files in the `moved-programs` artifact, which
+`--links @<file>` and `--share @<file>` read, because a job's outputs cannot
+hold them.
+
+**What ignores the keys**, so that every program `scope` selected runs:
+
+- the Release PR and the `ci:full` label, which run the whole suite;
+- a change to what builds, runs, keys or lists a link program (`KEY_JUDGES` in
+  `scripts/ci-scope.mjs`), such as `ci.yml`, `scripts/build.sh` or
+  `tests/output-key.js`. It selects every program, and `moved` is not created.
+  `tests/suite/link.js` is not one: its change is compared like any other, and
+  one link program in ten (`LINK_SAMPLE`) runs beside the ones that moved;
+- a base compiler that does not build, or a list that is missing: the job's
+  steps from the base commit's tree on may fail or run out of time, its outputs
+  are then empty, and `test` reads `scope`'s. The job is green then, and its
+  summary and a warning say that it gave no list. `moved` failing outright has the same effect on
+  `test`, and turns `ci-gate` red.
+
+The job's summary counts the programs to run, those skipped because their key is
+the base's, and those with no key. Each shard's summary counts the programs it
+ran, those an earlier run of the pull request passed, and those given no key,
+with the reasons.
+
+### Quick checks before the shards
+
+By hand count, about 29 of 45 sampled `test` failures were bookkeeping: a pinned
+value, a count or a list nobody updated. Each was found after a shard of 15 to
+20 minutes. The `quick` job runs most of the sections that find them, and `test`
+and `nish-cmp` wait for it. No other job does.
+
+| Section | Seconds in `tests/shard-costs.json` | Where it runs |
+| --- | --- | --- |
+| `licences` | 60 | `quick` |
+| `ciScope` | not dealt; about 50 measured | `quick` |
+| `performance` | 40 | `quick` |
+| `cSymbols` | 25 | `quick` |
+| `diagnostics` | 21 | `quick` |
+| `sectionReads` | not dealt; 8 measured | `quick` |
+| `stdPanics` | 221 | a shard: dropped first |
+| `sizeBudgets` | 80 | a shard: dropped second |
+
+**The limit is 8 minutes, set-up included.** The job's first run
+([52515701668](https://github.com/amritk/nish/actions/runs/52515701668)) took
+7 min 56 s with all six sections: 182 s to reach the Test step, 134 s of it the
+compiler's build, and 288 s of tests. A run that finds the compiler in the cache
+saves most of those 134 s. In a 4-core cloud session the six sections took
+276 s, and 332 s with `sizeBudgets` as well, which does not fit. A section added
+to the job has to fit, or the slowest one goes back to the shards.
+`timeout-minutes` is 15, which ends a hung job and is not the limit.
+
+**In the job or in a shard, never both and never neither.** `QUICK` in
+`scripts/ci-scope.mjs` names the sections. `planTests` takes the ones a change
+selects out of the shards' deal and writes them as the output `quick`. When the
+whole suite runs by shard number, the shards have no list to leave them out
+of, so they are passed `--delegate-quick=<keys>`: the suite then skips those
+sections and prints a `DELEGATED` line for each. The step that runs the `FOCUS`
+filters gets the same flag, because `ci.yml` and `third-party-licence` select
+`ciScope` and `licences` as well. The flag counts only in CI. `node tests/run.js
+ci-scope` asks the suite itself which sections all nine shards and the filters
+run, and fails on one that runs in both places or in neither.
+
+**A skipped `quick`.** The job is skipped when a change selects none of its
+sections. GitHub skips a job whose need was skipped, so the `if:` of the two
+jobs that wait says to run when `scope` succeeded and `quick` succeeded or was
+skipped. `ci-gate` accepts a skipped `quick` only when `scope` selected none of
+its sections. Failed, cancelled, or skipped with sections selected, it is red.
 
 ### Shards and time limits
 
-Every job stops at 15 minutes (`timeout-minutes`) but `test` (25),
-`runtime-net` (20), interop.yml's `arena` (25: its Chromium soak of
-examples/wasm-arena runs ten minutes by design, docs/wp50-wasm-host.md §10)
-and its `quic-interop-runner` rows (30),
-and every LLVM install step at 5 (10 for Homebrew). Without them a job that hangs runs to GitHub's six-hour
+Every job in `ci.yml` and `interop.yml` has a `timeout-minutes`, and the
+workflow holds each job's number: from 5 (`scope`, `ci-gate`) to 40 (`test`,
+`gfx-macos`) in `ci.yml`, and from 15 to 30 in `interop.yml`, where `arena` has
+25 because its Chromium soak of examples/wasm-arena runs ten minutes by design
+(docs/wp50-wasm-host.md §10). Every LLVM install step stops at 5 (10 for
+Homebrew). Without them a job that hangs runs to GitHub's six-hour
 limit: on #502 three jobs waited on one `apt-get update` fetch from
 archive.ubuntu.com from 19:22 to 01:22 and no test ran. apt has no timeout of
 its own, so every `apt-get` is also handed `$APT_OPTS` (30 s per connection,
@@ -406,6 +904,9 @@ minute and retries twice. Every Homebrew install goes through
 `.github/actions/brew-install`, which keeps the bottles in the cache the same
 way.
 
+`test`'s limit was 25 until shard 1 was cancelled at it on slow runners with no
+check failed (issue #4003). 40 lets a slow run finish and makes nothing faster.
+
 The interop server image (`tests/interop/server.dockerfile`) installs LLVM
 inside `docker build`, where `.github/actions/apt-install` does not run, and
 points both of its sources at that list plus mirrors.ocf.berkeley.edu and
@@ -421,7 +922,9 @@ the rest of the build took 118 s of passing run 47960117174's 143 s step, so
 that is about 573 s of the step's 600, little margin. A build that no mirror
 serves still fails.
 
-Three jobs took longer than 15 minutes unsplit, so each is split:
+Three jobs took longer than 15 minutes unsplit, so each is split. For `test`
+this is the whole suite's deal; a pull request that needs less of it gets its
+lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)).
 
 - **`test`**, nine ways. `node tests/run.js --shard <i>/<n>` splits the suite.
   Every shard builds stage1 and runs everything before the `tests/link/`
@@ -447,7 +950,7 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `nish:term` and its wasi build, the `net_` and TLS socket sections, the
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
-  sanitizer and fuzz replays, the Nish runner's `pop` run, WP9 bench, the
+  sanitizer and fuzz replays, the Nish runner's `pop` and `host_import` runs, WP9 bench, the
   runtime cache, the SQLite objects, `cross_link`, the windows section, the
   WP13 differential, and the `tail` groups of the sections after the link
   programs) and the remaining link
@@ -468,18 +971,18 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   section still builds every twin, checks every checksum against
   `bench/crypto/expected.txt` and asserts which kernel path ran; the timed
   portability proofs (`bench/crypto/run.mjs` without `--no-proofs`, and the
-  paired portable-rounds runs) print as `DELEGATED` to the push-to-main run
-  of the same `test` job. A newer push to `main` cancels an older one's
-  first attempt (`concurrency` in `ci.yml`), so the proofs time the code as
-  it stands at the next push whose run is not cancelled. A check in
-  `tests/run.js` fails if `ci.yml`'s `test` job stops running on a push to
-  `main`. The builds are most of the section (about 184 s of 273 s locally);
+  paired portable-rounds runs) print as `DELEGATED` to the Release PR's
+  dispatched run of the same `test` job, so the proofs time the code as the
+  release will ship it. A check in `tests/run.js` fails if `release-lock.yml`
+  stops dispatching `ci.yml` or `ci.yml` stops accepting it. The builds are most of the section (about 184 s of 273 s locally);
   the timed proofs are the paired runs (49 s and 30 s) and the portable
   proofs. WP9 bench stays whole on every push: its checks are all asserts.
 
   Regenerate the table when a shard drifts more than about a fifth from the
-  others, with `scripts/shard-costs.mjs` over at least three green `ci.yml`
-  runs of `main` (each unzipped from its run page's "Download log archive"):
+  others, with `scripts/shard-costs.mjs` over at least three green dispatched
+  `ci.yml` runs of `release/next`, never a pull request's
+  ([why](#link-program-results-across-runs)). Unzip each from its run page's
+  "Download log archive":
   `node scripts/shard-costs.mjs --write <dir> <dir> <dir>` takes each piece's
   median, so one slow runner does not set it, and fails rather than guess at
   a section it cannot find by its first check (`RECOGNIZERS`, one per
@@ -758,6 +1261,17 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   run's own log instead, shard 1 goes from 929 to 857 s, 1,356 to 1,114 s and
   1,060 to 979 s, and on the second of those runners it is still the longest.
 
+  The `std/ui` programs (`ui_app_*`, `ui_bind_*`, `ui_layout_*` and
+  `ui_scenario_*`) ran in shard 1 only, and the ones for `std/ui/layout` took
+  them to 139 and 155 s in two runs of one pull request. Shard 1 of the second,
+  51438772599, was cancelled at its 25 minutes with no check failed. They are a
+  `tail` group now (`uiPrograms`), priced by hand at 150 s from those two logs.
+  The `ui_paint_*`, `ui_atlas_*`, `ui_text_*` and `font_*` programs came later and are in
+  the group too, not priced yet.
+  `shardOne` stays at 594 s until the next refit, though it still counts the
+  `std/ui` programs its three runs had, so shard 1 is dealt less than its even
+  share rather than more.
+
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
   3,955 programs in a 4-core, 15 GB container (Intel Xeon at 2.30 GHz, both
@@ -777,12 +1291,12 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
-  rather than running their section again, so those sections stay in shard
-  1. The `simd` group's seven steps (the AVX2, AES-NI, SHA-NI, ChaCha20,
-  CRC-32 and SSSE3 Adler-32 paths, the lowered AES kernels) run in shard 2,
-  where `DEALT_SECTIONS.simd.pinned` keeps that group; a check in
-  `tests/run.js` holds their `if:` to it. The group measured 173 s when it
-  had eight: the eighth, SHA-256 throughput, printed figures and asserted
+  rather than running their section again, so each runs on the shard that
+  holds its section: shard 1 of a whole run. The `simd` group's seven steps (the AVX2, AES-NI, SHA-NI, ChaCha20,
+  CRC-32 and SSSE3 Adler-32 paths, the lowered AES kernels) run beside that
+  group: in shard 2 of a whole run, where `DEALT_SECTIONS.simd.pinned` keeps
+  it, and in whichever shard has the `simd` need otherwise. The group measured
+  173 s when it had eight: the eighth, SHA-256 throughput, printed figures and asserted
   only that the driver printed something, which the `simd` section's
   `sha256-calls` check already holds, so it was removed; `simd-arm64` and
   `sha256-macos` keep their platforms' figures.
@@ -845,6 +1359,55 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 A check in `tests/run.js` holds each job's `shard:` list to the `n` its
 `--shard` names. A list shorter than `n` would be a green run in which one
 shard's programs ran nowhere.
+
+### Two shards on one machine
+
+**Each `test` job runs one shard, and that stays (#3978).** A flag that runs a
+second shard beside the first, and half as many jobs, would be built only if both
+of these held: the total machine time falls by at least 15%, and the longest job
+stays within 20 minutes. The first probably holds. The second does not, so
+neither the flag nor the workflow change was built.
+
+**The time saved.** Shards 10 and 11 of 18 ran one after the other, then at the
+same time, for three rounds. Round 2 ran them at the same time first. The commit
+is `d1fd1fcc`, and the machine was a cloud session with 4 cores (Intel Xeon at
+2.30 GHz) and nothing else running:
+
+| Round | 10 alone | 11 alone | One after the other | 10 beside 11 | 11 beside 10 | Both at once | Saved |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 566 s | 927 s | 1,493 s | 624 s | 1,031 s | 1,031 s | 31% |
+| 2 | 567 s | 906 s | 1,473 s | 621 s | 1,049 s | 1,049 s | 29% |
+| 3 | 587 s | 921 s | 1,508 s | 577 s | 962 s | 962 s | 36% |
+| Median | 567 s | 921 s | 1,493 s | 621 s | 1,031 s | 1,031 s | 31% |
+
+One after the other took 1,473 to 1,508 s, and both at once 962 to 1,049 s. Alone,
+shard 10 keeps about 2.1 of the 4 cores busy and shard 11 about 1.1, which is why
+there is room for both. Every run passed, with the same counts of passed and
+skipped checks each time. This is one pair of shards on one machine that is not a
+GitHub runner, so it shows that 15% is within reach and does not promise 31% for
+a whole run.
+
+**The longest job.** Shard 1 also runs everything that cannot be dealt to another
+shard. In 32 whole runs that passed, all started on 2026-12-29 (52415115978 the
+first, 52557970532 the last), its job took this long:
+
+| Shard 1's job | Shortest | Median | Longest | Over 20 minutes |
+| --- | --- | --- | --- | --- |
+| As it is | 15 min | 29 min | 40 min | 31 of 32 |
+| Without any link program | 13 min | 24 min | 34 min | 26 of 32 |
+
+The second row takes the link programs' time out of each job. It is what would
+be left if shard 1 were dealt none of them, and it still counts set-up and a few
+short sections that could move too. So the limit is missed before a second shard
+starts.
+
+**Shard 1 beside another shard was not measured.** That does not change the
+answer: a second shard on the same machine can only take cores from shard 1, and
+shard 1 is already over the limit without one.
+
+**What would reopen it.** The work only shard 1 can run has to be split first, so
+that its job without link programs is well under 20 minutes. Then measure shard
+1 beside another shard before building anything.
 
 ### The macOS `test` row
 
@@ -914,10 +1477,9 @@ the offsets.
 ### The release reuses the Release PR's run
 
 `release-lock.yml` dispatches `ci.yml` at `release/next`, and that run selects
-the same jobs a tag's run does: every lane (it is not a `pull_request`), the
-`runner` job, and the gate's expectations, which read only whether the ref
-is the tag or `release/next`. Merging the Release PR then tags the commit that run
-tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
+the same jobs a tag's run does: every lane and the `runner` job (it is not a
+`pull_request`), and so the gate's expectations. Merging the Release PR then
+tags the commit that run tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
 anything. Its `verdict` job now runs `scripts/ci-verdict.mjs` first, with a
 token that adds `actions: read` to `contents: read`. The script takes the newest
 twenty green runs of `ci.yml` dispatched on `release/next` and names the
@@ -937,29 +1499,17 @@ it refuses, the newest-matching pick, that `verdict` reads actions and
 contents only, that `ci` grants what `ci.yml` asks for, and each job's
 `needs` and `if`.
 
-The push to `main` that merging the Release PR makes tested the same tree a
-third time when nothing had merged since: pinned, never cancelled, about 25 minutes and 236 runner-minutes
-for 0.63.0 (run 48607778495), with every lane and every seed row. It now asks
-the same question. `scripts/ci-scope.mjs` (`reuseRelease`) calls
-`ci-verdict.mjs`'s `findTestedRun` with the pushed commit when the run is a
-first-attempt push to `main` whose head commit's subject starts with
-`chore(release)` and NISH_CI_SCOPE is not `full`; when a run is found,
-`scope` turns every lane off with `rows=native`, and the `test` shards' and
-`examples`' own `--suite` step turns the suite off, each naming the run in
-its summary. No run, or any error, runs everything, as before. The subject
-only spares other pushes the API calls; the tree is the proof. `seeds`,
-`lint` and `ci-gate` still run, and the `runner` job never runs on a push to
-`main`. To test the merge anyway, use **Re-run all jobs**: a second attempt
-always runs everything. `ci.yml` now asks for `actions: read` at its top, so
-`release.yml`'s `ci` job grants it too, and the `scope` job's sparse checkout
-holds `ci-verdict.mjs`. `node tests/run.js ci-scope` pins which pushes ask,
-the decision for each answer, and the script end to end against a stand-in
-API.
+Merging the Release PR makes a push to `main`, and until 2026-12-24 that push
+had a run of its own, which skipped its lanes and suite when the Release PR's
+run had tested the tree. `ci.yml` no longer runs on `main`
+([What runs when](#what-runs-when)), so `release.yml` is the only caller of
+`ci-verdict.mjs` left.
 
 ### The seeded build, and what a missing seed reports
 
 `bootstrap` builds `src/` with the **last released** binary, the only compiler
-that exists to build it with, and so is the only check of the rolling freeze
+that exists to build it with. The `test` job builds from the same seed, so it
+fails first on a pull request; `bootstrap` checks the freeze on every platform
 ([wp12-release.md](wp12-release.md#the-bootstrap-seed)). There are three
 answers and two colours, so it is a pair of jobs: `seeds` answers in seconds,
 before any toolchain, and `bootstrap` is a matrix over that answer, one row per
@@ -969,7 +1519,7 @@ seed the release actually carries.
 | --- | --- |
 | `seeds` green, a `bootstrap (<seed>)` row green | the freeze was checked with that seed on its own platform, and held |
 | `seeds` green, no row for a platform | the freeze was *not* checked there, and nothing is wrong: no release carries that seed yet. The `seeds` summary names every platform in both states |
-| `seeds` green, `bootstrap` **skipped** | there is no release at all |
+| `seeds` green, `bootstrap` **skipped** | the run is a pull request's that defers the lane, or there is no release at all |
 | `seeds` **red** | a release is missing a seed it was due to attach |
 | a `bootstrap` row **red** | `src/` does not build with the last release: the rolling freeze broken |
 
@@ -1008,7 +1558,7 @@ flag variations, and `parity-select` / `parity-changed` did the same per pull
 request; it was WP19 G1's corpus half. All three compared stage0 with stage1
 and went with stage0's `src/` in R6. The corpus is held now to its goldens
 (`tests/cases/*.ll`, `.err`, `.stdout`) and to `nish-cmp`, which compares HEAD
-with the last release.
+with a pull request's base commit, and the Release PR with the last release.
 
 ### The toolchain on each runner
 
@@ -1256,7 +1806,7 @@ The band says which phase refused the program:
 | `NL2xxx` | the checker: signatures, bodies, types |
 | `NL3xxx` | the driver and module loading |
 | `NL4xxx` | the interop sidecar generators |
-| `NL7xxx` | a deprecation warning: a call that still compiles and that a later breaking release removes ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
+| `NL7xxx` | a deprecation warning: a form that still compiles, and that a later breaking release removes or that is kept only for ported code ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
 | `NL8xxx` | a WP33 portability warning, under `--warn-portability` ([wp33-round-trip.md](wp33-round-trip.md) §5.2) |
 | `NL9xxx` | a WP15 §8 performance warning |
 

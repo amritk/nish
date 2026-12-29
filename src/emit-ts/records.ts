@@ -33,6 +33,10 @@
 // - `xs.slice(a, b)` is `sliceArray(xs, a, b)`, checked as the native one is,
 //   and a `slice`, `map` or `filter` whose answer holds records inline is
 //   wrapped in `copyRecords`, which copies each as the native `push` does.
+//   Inside a `?.` chain a helper around the receiver would be called on a
+//   missing link and end the chain before the links after it, so there the two
+//   are written as links: `h?.xs.slice(a, b).length` is
+//   `sliceOf(h?.xs)?.(a, b).length`, and the copy is `.map(copyIn)`.
 //
 // The hook sees no type table, so "a record held inline" is read off the
 // program's struct list: an interface no class implements. A generic body is
@@ -40,7 +44,7 @@
 // `storeIdx` decide by looking at the value: any plain object is a record. A
 // generic whose instances would need different TypeScript (an element inline
 // in one and by reference in another, or two zeros) is refused with NL4013 by
-// the composer, which this row tells by setting `walk.instanceChoice`.
+// the composer, which compares what each instance wrote.
 
 import { isSortInstance } from "../checker/arrays"
 import { bigLiteral, isOptionalChain, omittedDefaults } from "../codegen/util"
@@ -93,9 +97,11 @@ const hasInlineRecords = (program: CheckedProgram): boolean => {
 // is made at run time for a slot that holds a record inline or none at all.
 // An instance whose slot holds a reference to a record writes no copy, and
 // the composer reports a generic whose instances disagree on that.
-const COPY_NONE: i32 = 0
-const COPY_SPREAD: i32 = 1
-const COPY_AT_RUN: i32 = 2
+enum CopyKind {
+  None = 0,
+  Spread = 1,
+  AtRun = 2,
+}
 
 /** Whether a slot of `type` holds a reference to a record an array would otherwise hold inline. */
 const recordReference = (walk: Walk, type: i32): boolean =>
@@ -112,17 +118,16 @@ const slotTypeRaw = (walk: Walk, node: Node): i32 => {
 }
 
 /** How a value put into a slot of type `slot` is copied in. */
-const slotCopy = (walk: Walk, slot: i32): i32 => {
+const slotCopy = (walk: Walk, slot: i32): CopyKind => {
   if (walk.inInstance) {
-    walk.instanceChoice = true
-    return hasInlineRecords(walk.program) && !recordReference(walk, slot) ? COPY_AT_RUN : COPY_NONE
+    return hasInlineRecords(walk.program) && !recordReference(walk, slot) ? CopyKind.AtRun : CopyKind.None
   }
   // No instance says what the slot holds; one that held a record inline would copy it.
   if (walk.untyped && hasInlineRecords(walk.program)) {
     walk.instanceChoice = true
-    return COPY_NONE
+    return CopyKind.None
   }
-  return inlineRecord(walk.program, slot) ? COPY_SPREAD : COPY_NONE
+  return inlineRecord(walk.program, slot) ? CopyKind.Spread : CopyKind.None
 }
 
 /**
@@ -143,9 +148,9 @@ const plainLiteral = (value: Node): boolean =>
  * How `value`, put into an array slot of type `slot`, is copied in. A fresh
  * object or spread is copied by being built, and a `plainLiteral` is no copy.
  */
-const copyKind = (walk: Walk, slot: i32, value: Node): i32 => {
+const copyKind = (walk: Walk, slot: i32, value: Node): CopyKind => {
   if (value.kind === NodeKind.Object || value.kind === NodeKind.Spread || plainLiteral(value)) {
-    return COPY_NONE
+    return CopyKind.None
   }
   return slotCopy(walk, slot)
 }
@@ -157,10 +162,10 @@ const elementOf = (walk: Walk, type: i32): i32 =>
 /** `written`, the text of `value`, as the copy a slot of type `slot` takes in, or `written` itself. */
 const copied = (walk: Walk, slot: i32, value: Node, written: string): string => {
   const kind = copyKind(walk, slot, value)
-  if (kind === COPY_SPREAD) {
+  if (kind === CopyKind.Spread) {
     return `{ ...${written} }`
   }
-  if (kind === COPY_AT_RUN) {
+  if (kind === CopyKind.AtRun) {
     return `${walk.helperName("copyIn")}(${written})`
   }
   return written
@@ -237,7 +242,7 @@ const writtenReceiver = (text: string, name: string): string =>
   text.substring(0, text.length - name.length - 1)
 
 /** Whether `node` reads as one operand where an operator's right side goes. */
-const atomic = (node: Node): boolean =>
+export const atomic = (node: Node): boolean =>
   node.kind === NodeKind.Ident ||
   node.kind === NodeKind.Number ||
   node.kind === NodeKind.Bigint ||
@@ -285,7 +290,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
   let args = idxArguments(left)
   if (node.text === "=") {
     // A literal that is no record is stored by `setIdx` whatever the slot holds.
-    const record = !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
+    const record =
+      !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== CopyKind.None
     // An instance under unchecked indexing writes a plain `a[i]`, but its
     // slot can hold a record inline, which `storeIdx` writes field by field.
     if (record && args === "" && walk.inInstance) {
@@ -321,7 +327,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
  * checker routed it to its `nish/array` template, or `null`; the other
  * methods are JavaScript's own as written. A `slice` is the runtime's checked
  * `sliceArray`, and an answer whose elements are records held inline is
- * copied, as the template's `push` copies each.
+ * copied, as the template's `push` copies each. In a `?.` chain both are links
+ * of it, so a missing one skips them, their arguments and what follows.
  */
 const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null => {
   const list = node.children[1]
@@ -333,20 +340,28 @@ const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null =
   if (method !== "slice" && method !== "map" && method !== "filter") {
     return null
   }
-  const plain = slotCopy(walk, elementOf(walk, slotTypeRaw(walk, node))) === COPY_NONE
-  if (method === "slice") {
-    const call = `${walk.helperName("sliceArray")}(${texts.join(", ")})`
-    return plain ? call : `${walk.helperName("copyRecords")}(${call})`
-  }
-  if (plain) {
+  const plain = slotCopy(walk, elementOf(walk, slotTypeRaw(walk, node))) === CopyKind.None
+  if (method !== "slice" && plain) {
     return null
   }
-  const receiver = atomic(list.children[0]) ? texts[0] : `(${texts[0]})`
   const rest: string[] = []
   for (let i = 1; i < texts.length; i++) {
     rest.push(texts[i])
   }
-  return `${walk.helperName("copyRecords")}(${receiver}.${method}(${rest.join(", ")}))`
+  const args = rest.join(", ")
+  const receiver = atomic(list.children[0]) ? texts[0] : `(${texts[0]})`
+  if (isOptionalChain(node)) {
+    const link =
+      method === "slice"
+        ? `${walk.helperName("sliceOf")}(${texts[0]})?.(${args})`
+        : `${receiver}.${method}(${args})`
+    return plain ? link : `${link}.map(${walk.helperName("copyIn")})`
+  }
+  if (method === "slice") {
+    const call = `${walk.helperName("sliceArray")}(${texts.join(", ")})`
+    return plain ? call : `${walk.helperName("copyRecords")}(${call})`
+  }
+  return `${walk.helperName("copyRecords")}(${receiver}.${method}(${args}))`
 }
 
 /** The rewrite of a builtin array method call — `pop`, `push` of a record, `set` — or `null`. */
@@ -474,6 +489,8 @@ const fillZero = (walk: Walk, type: Node): string => {
     name === "number" ||
     name === "integer" ||
     name === "i32" ||
+    name === "i8" ||
+    name === "i16" ||
     name === "u8" ||
     name === "u16" ||
     name === "u32" ||
@@ -501,7 +518,6 @@ const fillZero = (walk: Walk, type: Node): string => {
   }
   const instance = program.activeInstance
   if (instance !== null) {
-    walk.instanceChoice = true
     return primitiveZero(walk, instance.bindings.get(name, -1))
   }
   return ""
@@ -622,8 +638,8 @@ const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
 }
 
 /**
- * `process.argv` as the runtime's `argv()`: the program then its arguments, a
- * fresh copy on each read, which Node's own global is not (it holds `node`
+ * `process.argv` as the runtime's `argv()`: the program then its arguments, the
+ * same array on each read, which Node's own global is not (it holds `node`
  * first). A local or constant named `process` is the program's and stays.
  */
 const processArgv = (walk: Walk, node: Node): string | null => {

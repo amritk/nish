@@ -1,0 +1,1 @@
+schema: control-characters-defs-only.json: warning: #/x-\u001b[31m\u202e\u000anote: --defs-only writes no class for the root, so this is read only where a `$ref` points into it

@@ -1,0 +1,14 @@
+{
+  "header": "owned.h",
+  "functions": {
+    "file_read": { "into": { "buffer": "into_len" } },
+    "file_write": { "from": { "buffer": "from_len" } },
+    "file_small": { "a": { "buffer": "n" } },
+    "file_label": { "label": { "nullable": true } },
+    "opt_new": { "name": { "nullable": true } },
+    "file_two": { "a": { "nullable": true }, "b": { "nullable": true } },
+    "file_move": { "a": { "buffer": "n" }, "b": { "buffer": "n" } },
+    "file_dup": { "return": { "owned": "file_close" } },
+    "file_pipe": { "return": { "owned": "file_finish" } }
+  }
+}

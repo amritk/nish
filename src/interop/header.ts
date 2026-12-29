@@ -8,6 +8,9 @@
 //   T[]      -> nish_array * (WP4 header; `const` when the function provably
 //               never stores through it, the same proof that gives the IR
 //               parameter `readonly`); the element type is in the comment
+//   enum     -> `typedef int32_t <Name>;`, its members `<Name>_<Member>`
+//   declare class -> `struct <Name> *`, defined with its size and offsets asserted
+//   handle class  -> `struct <Name> *`, opaque, closed by `<Name>_free`
 //   void     -> void
 //   Result<T,E> -> the one-word `nish_result_<T>_<E>_word` when it is returned
 //               by value (WP17), otherwise `struct nish_result_<T>_<E> *`; both
@@ -21,14 +24,23 @@ import { Compilation } from "../driver/compilation"
 import {
   banner,
   cAliasReason,
+  cEnumMember,
+  cEnumName,
   cFieldType,
   cFunctionName,
-  cParamName,
+  cNamesBeside,
   cPrototype,
   cStructName,
   cType,
+  describedStructs,
   ExternalFunction,
   guardStem,
+  HeaderEnum,
+  headerEnums,
+  headerHandles,
+  HeaderRecord,
+  headerLayouts,
+  holdsLink,
   POS_RETURN,
   pushAll,
   resultDefinitions,
@@ -38,10 +50,18 @@ import {
   tsKeyword,
   tsSignatureLine,
 } from "./abi"
-import { CheckedProgram, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
+import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
 import { isCollectionStruct } from "../checker/generics"
+import { handleFreeSymbol } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { K_ARRAY, TypeTable } from "../checker/types"
+
+/** What a header says after the signature of a `main` that is not exported. */
+export const OWNED_MAIN: string =
+  ": not declared; a C host owns `main`. Export it to make it the process entry. */"
+
+/** What a header says after a signature it cannot declare. */
+export const NO_C_SPELLING: string = ": not declared; no C spelling for one of its types. */"
 
 /**
  * ` -- xs: double elements, returns int32_t elements`: what an `nish_array`
@@ -58,7 +78,7 @@ import { K_ARRAY, TypeTable } from "../checker/types"
  * (`holdsVector`) rather than noted here. Every other element type is one
  * pointer per slot and keeps the pointer spelling it always had.
  */
-const elementNotes = (table: TypeTable, fn: ExternalFunction): string => {
+export const elementNotes = (table: TypeTable, fn: ExternalFunction): string => {
   const notes: string[] = []
   const program = fn.unit.checker.program
   let i = 0
@@ -98,9 +118,154 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
 }
 
+/** ` implements A, B` in a struct's comment, or nothing. */
+const implementsClause = (info: StructInfo): string => {
+  const names = info.implementsInfos.map((iface) => iface.name)
+  return names.length > 0 ? ` implements ${names.join(", ")}` : ""
+}
+
+/**
+ * An opaque struct and its free for every handle class the rest of the header
+ * names. The struct stays incomplete: a host that could write a field could
+ * make the free close something else.
+ */
+const handleDefinitions = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const lines: string[] = []
+  const handles = headerHandles(compilation, fns)
+  if (handles.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* Handles: opaque, each with the free that closes what it owns. A handle a")
+  lines.push(" * function returns is yours to free once. One you pass stays yours, unless the")
+  lines.push(" * function keeps it in the handle it makes or fills: then freeing that one closes")
+  lines.push(" * both. Get one from such a function: a constructor needs storage only its module")
+  lines.push(" * makes. Free a handle before the ones it was made from. Freeing NULL does nothing. */")
+  for (const h of handles) {
+    pushAll(lines, handleDefinition(h))
+  }
+  return lines
+}
+
+const handleDefinition = (h: HeaderRecord): string[] => {
+  const info = h.info
+  const name = cStructName(info.symbol)
+  const free = cFunctionName(handleFreeSymbol(info))
+  return [
+    `/* ${h.unit.name}: class ${info.name}, freed by its [Symbol.dispose] */`,
+    `typedef struct ${name} ${name};`,
+    `void ${free.ident}(struct ${name} *handle)${free.label};`,
+  ]
+}
+
+/**
+ * `typedef int32_t <Name>;` and its members for every numeric enum the rest of
+ * the header names. The typedef is the parameter's own `i32`, where a C `enum`
+ * type would leave the width to the compiler.
+ */
+const enumDefinitions = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const lines: string[] = []
+  const enums = headerEnums(compilation, fns)
+  if (enums.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* Enums: an int32_t and its members. Pass only a member's value: nothing")
+  lines.push(" * checks it on the way in. */")
+  for (const e of enums) {
+    pushAll(lines, enumDefinition(e))
+  }
+  return lines
+}
+
+const enumDefinition = (e: HeaderEnum): string[] => {
+  const info = e.info
+  const name = cEnumName(info.symbol)
+  const lines = [`/* ${e.unit.name}: enum ${info.name} */`, `typedef int32_t ${name};`]
+  if (info.memberNames.length === 0) {
+    return lines
+  }
+  const members = info.memberNames.map((m) => cEnumMember(name, m))
+  lines.push("enum {")
+  let i = 0
+  while (i < members.length && i < info.memberValues.length) {
+    lines.push(`  ${members[i]} = ${info.memberValues[i]},`)
+    i = i + 1
+  }
+  lines.push("};")
+  return lines
+}
+
+/**
+ * `struct <Name> { ... };` for every `declare class` an export reaches, each
+ * with an assertion on its size and on every offset: the module was compiled
+ * against this layout, so a host built for another is told at compile time.
+ */
+const layoutDefinitions = (compilation: Compilation): string[] => {
+  const lines: string[] = []
+  const layouts = headerLayouts(compilation)
+  if (layouts.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* C structs, each declared as a `declare class`. Compiling this header")
+  lines.push(" * checks the size and every offset against the compiled code. A header that")
+  lines.push(" * defines one of them too cannot be included beside this one. */")
+  lines.push("#if defined(__cplusplus)")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) static_assert(c, m)")
+  lines.push("#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) _Static_assert(c, m)")
+  lines.push("#else")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) /* pre-C11: no static assertion available */")
+  lines.push("#endif")
+  for (const layout of layouts) {
+    pushAll(lines, layoutDefinition(compilation.table, layout))
+  }
+  return lines
+}
+
+const layoutDefinition = (table: TypeTable, layout: HeaderRecord): string[] => {
+  const info = layout.info
+  const name = cStructName(info.symbol)
+  const fields = info.fields
+  const types = fields.map((f) => cLayoutFieldType(table, f))
+  const names = cNamesBeside(
+    fields.map((f) => f.name),
+    types
+  )
+  const lines = ["", `/* ${layout.unit.name}: declare class ${info.name} */`, `struct ${name} {`]
+  let i = 0
+  while (i < fields.length && i < types.length && i < names.length) {
+    lines.push(layoutMember(types[i], names[i], fields[i].cLength))
+    i = i + 1
+  }
+  lines.push("};")
+  lines.push(
+    `NISH_LAYOUT_ASSERT(sizeof(struct ${name}) == ${info.size}, "struct ${name} is ${info.size} bytes");`
+  )
+  i = 0
+  while (i < fields.length && i < names.length) {
+    lines.push(layoutOffsetAssert(name, names[i], fields[i].offset))
+    i = i + 1
+  }
+  return lines
+}
+
+const layoutMember = (type: string, field: string, length: i32): string =>
+  `  ${type}${spaceAfter(type)}${field}${length >= 0 ? `[${length}]` : ""};`
+
+const layoutOffsetAssert = (name: string, field: string, offset: i32): string =>
+  `NISH_LAYOUT_ASSERT(offsetof(struct ${name}, ${field}) == ${offset}, "${name}.${field} is at ${offset}");`
+
+/** C spelling of a `declare class` field, whose nested struct is embedded where a class's is a pointer. */
+const cLayoutFieldType = (table: TypeTable, field: FieldInfo): string => {
+  const nested = field.nested
+  return nested !== null ? `struct ${cStructName(nested.symbol)}` : cFieldType(table, field.type)
+}
+
 /**
  * `struct <Name> { ... };` for every class and interface of every module but
- * a `declare class`:
+ * a `declare class` (`layoutDefinitions`):
  * forward declarations first (a field may point at a struct defined later),
  * then the bodies in module order. The fields are exactly the compiled
  * `%struct.<Name>` at natural alignment, which is clang's layout for the same
@@ -116,10 +281,9 @@ const structDefinitions = (compilation: Compilation): string[] => {
   const files: string[] = []
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
-      // A `declare class` is C's own struct, which no exported signature or
-      // exported field can name (`checkExportedLayouts`), so the header has
-      // no use for it and does not restate it. Nor does it name a handle
-      // class (WP89 S5a): no function the header declares takes or gives one.
+      // A `declare class` has its definition above when an export reaches it,
+      // and is not named here otherwise. A handle class is opaque, with its
+      // free (`handleDefinitions`).
       if (info.origin === unit.source && !info.layout && !info.handle) {
         structs.push(info)
         files.push(unit.name)
@@ -139,11 +303,13 @@ const structDefinitions = (compilation: Compilation): string[] => {
   for (const info of structs) {
     lines.push(`struct ${cStructName(info.symbol)};`)
   }
+  // Three arrays of one length: the tests on the last two drop their bounds checks.
+  const clauses = structs.map(implementsClause)
   let i = 0
-  while (i < structs.length) {
+  while (i < structs.length && i < files.length && i < clauses.length) {
     const info = structs[i]
     const file = files[i]
-    const ifaces = info.implementsNames.length > 0 ? ` implements ${info.implementsNames.join(", ")}` : ""
+    const ifaces = clauses[i]
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     const cName = cStructName(info.symbol)
     lines.push("")
@@ -189,8 +355,8 @@ const structDefinitions = (compilation: Compilation): string[] => {
       i = i + 1
       continue
     }
-    // A record holding a `declare class` names a struct its module keeps to
-    // itself and the header does not define, so it is opaque the same way.
+    // A record holding a `declare class` no export reaches names a struct the
+    // header does not define, so it is opaque the same way.
     if (layouts.has(info.symbol)) {
       lines.push(
         `/* ${file}: ${kind} ${info.name}, opaque: it holds a \`declare class\`, a C struct its module keeps to itself */`
@@ -217,65 +383,35 @@ const structDefinitions = (compilation: Compilation): string[] => {
       continue
     }
     lines.push(`struct ${cName} {`)
-    for (const f of info.fields) {
-      const t = cFieldType(table, f.type)
-      // A C keyword as a field name gets the same `_` suffix as a parameter.
-      const name = cParamName(f.name)
-      // An array names its element type, a ranged field (WP31) its range, and
-      // a function reference (WP93 S3) the type its tag stands for.
+    const types = info.fields.map((f) => cFieldType(table, f.type))
+    // A C keyword as a field name gets the same `_` suffix as a parameter.
+    const names = cNamesBeside(
+      info.fields.map((f) => f.name),
+      types
+    )
+    let n = 0
+    while (n < info.fields.length && n < types.length && n < names.length) {
+      const f = info.fields[n]
+      const t = types[n]
+      const name = names[n]
+      // An array names its element type, a ranged field (WP31) its range, a
+      // function reference (WP93 S3) the type its tag stands for, and a string
+      // enum itself, its integer being the member's place in the declaration.
       const note =
         table.kindOf(f.type) === K_ARRAY ||
         table.isRanged(f.type) ||
         table.isFnRef(table.stripNull(f.type)) ||
+        table.enumStrings(f.type) !== null ||
         name !== f.name
           ? ` /* ${f.name}: ${tsKeyword(table, f.type)} */`
           : ""
       lines.push(`  ${t}${spaceAfter(t)}${name};${note}`)
+      n = n + 1
     }
     lines.push("};")
     i = i + 1
   }
   return lines
-}
-
-/** True for a compact class, or a record with a field laid out as a 32-bit link (WP48). */
-const holdsLink = (info: StructInfo): boolean => {
-  if (info.compact) {
-    return true
-  }
-  for (const f of info.fields) {
-    if (f.link) {
-      return true
-    }
-  }
-  return false
-}
-
-/** Every field type of every class and interface, for the `Result` definitions above. */
-const structFieldTypes = (compilation: Compilation): i32[] => {
-  const out: i32[] = []
-  const vectored = structsHoldingVectors(compilation)
-  const layouts = structsHoldingLayouts(compilation)
-  for (const unit of compilation.modules) {
-    for (const info of unit.checker.program.structList) {
-      // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
-      // nor does a `declare class`, which the header leaves out, or a record holding one.
-      if (
-        layouts.has(info.symbol) ||
-        isCollectionStruct(info) ||
-        isSecretStruct(info) ||
-        secretFieldOf(compilation.table, info) !== null ||
-        vectored.has(info.symbol) ||
-        holdsLink(info)
-      ) {
-        continue
-      }
-      for (const f of info.fields) {
-        out.push(f.type)
-      }
-    }
-  }
-  return out
 }
 
 /**
@@ -289,6 +425,21 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
   return tsSignatureLine(table, fn.sig, "/* ", `${alias}${elementNotes(table, fn)} */`)
 }
 
+/**
+ * The symbols of the functions `generateHeader` declares, for the export list
+ * of a `--lib` library: what the header cannot spell, a host cannot call.
+ */
+export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const symbols = headerHandles(compilation, fns).map((h) => handleFreeSymbol(h.info))
+  for (const fn of fns) {
+    if (cPrototype(compilation.table, fn).length === 0) {
+      continue
+    }
+    symbols.push(fn.sig.name)
+  }
+  return symbols
+}
+
 export const generateHeader = (
   compilation: Compilation,
   fns: ExternalFunction[],
@@ -299,10 +450,19 @@ export const generateHeader = (
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-header", "/* "))
   lines.push(" *")
-  lines.push(` * C ABI of the ${LANGUAGE} modules listed below. Link the .ll module(s),`)
-  lines.push(" * runtime/runtime.c, runtime/runtime-text.c (strings and number formatting)")
-  lines.push(" * and runtime/runtime-os.c, compiled with -ffp-contract=off, next to your C")
-  lines.push(" * code, or hand runtime/runtime.c to scripts/build.sh, which does both;")
+  // WP99 S14: a library holds the runtime, so there is one file to link, and
+  // the settings its host was compiled with are checked by `nish_init`.
+  if (compilation.opts.lib.length > 0) {
+    lines.push(` * C ABI of the ${LANGUAGE} modules listed below, for the library --lib`)
+    lines.push(" * wrote: link that one file, which holds the runtime. Before anything else")
+    lines.push(" * call nish_init(NISH_LIB_THREADS, NISH_LIB_ABI) once, and give")
+    lines.push(" * nish_set_panic_hook a function to hear a panic before the process exits;")
+  } else {
+    lines.push(` * C ABI of the ${LANGUAGE} modules listed below. Link the .ll module(s),`)
+    lines.push(" * runtime/runtime.c, runtime/runtime-text.c (strings and number formatting)")
+    lines.push(" * and runtime/runtime-os.c, compiled with -ffp-contract=off, next to your C")
+    lines.push(" * code, or hand runtime/runtime.c to scripts/build.sh, which does both;")
+  }
   lines.push(` * include runtime/${RUNTIME_HEADER}'s`)
   lines.push(" * directory with -I. Strings (nish_str) and arrays (nish_array, { len, cap,")
   lines.push(" * data }) live in the arena: a returned value is valid until")
@@ -316,11 +476,16 @@ export const generateHeader = (
   if (compilation.opts.compactLinks) {
     lines.push(" * slot. The comment above each prototype says which.")
     lines.push(" *")
-    lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
-    lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
-    lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
-    lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
-    lines.push(" * to an exported function. */")
+    if (compilation.opts.lib.length > 0) {
+      lines.push(" * This program has compact classes (WP48). A class that holds a link is")
+      lines.push(" * opaque: C holds it and passes it back to an exported function. */")
+    } else {
+      lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
+      lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
+      lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
+      lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
+      lines.push(" * to an exported function. */")
+    }
   } else {
     lines.push(" * slot. The comment above each prototype says which. */")
   }
@@ -334,9 +499,12 @@ export const generateHeader = (
   lines.push("#ifdef __cplusplus")
   lines.push('extern "C" {')
   lines.push("#endif")
+  pushAll(lines, enumDefinitions(compilation, fns))
+  pushAll(lines, layoutDefinitions(compilation))
   pushAll(lines, structDefinitions(compilation))
+  pushAll(lines, handleDefinitions(compilation, fns))
 
-  pushAll(lines, resultDefinitions(table, fns, structFieldTypes(compilation)))
+  pushAll(lines, resultDefinitions(table, fns, describedStructs(compilation)))
 
   // A module's path is its identity in this compilation (`src/driver/compilation.ts`),
   // so comparing paths is comparing the units, without a nullable to narrow.
@@ -350,21 +518,12 @@ export const generateHeader = (
       anyModule = true
     }
     if (fn.sig.name === "main") {
-      lines.push(
-        tsSignatureLine(
-          table,
-          fn.sig,
-          "/* ",
-          ": not declared; a C host owns `main`. Export it to make it the process entry. */"
-        )
-      )
+      lines.push(tsSignatureLine(table, fn.sig, "/* ", OWNED_MAIN))
       continue
     }
     const proto = cPrototype(table, fn)
     if (proto.length === 0) {
-      lines.push(
-        tsSignatureLine(table, fn.sig, "/* ", ": not declared; no C spelling for one of its types. */")
-      )
+      lines.push(tsSignatureLine(table, fn.sig, "/* ", NO_C_SPELLING))
       continue
     }
     lines.push(prototypeComment(table, fn))

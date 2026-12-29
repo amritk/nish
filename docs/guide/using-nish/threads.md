@@ -75,76 +75,83 @@ export const main = (): i32 => {
 };
 ```
 
-- **A short array is just a loop.** The work is split only when every thread's
-  share is big enough to pay for handing it to another thread, judged from
-  what `f` costs, so there is no reason to guard a call by size. A body as
-  cheap as `(x) => x + 1` is divided only past about 700,000 elements; one
-  with a loop in it, far sooner.
-- **A slow thread does not hold the others up.** A long array is cut into up
-  to eight pieces per thread, and a thread that finishes one takes the next,
-  so a core shared with another program, or elements that cost more than
-  their neighbours, end up spread over the threads that have time.
-- **The speedup is capped by what runs outside the map.** Only the call is
-  divided; the loop that fills `src` and the loop that reads the answers run
-  on one thread. In the repository's `bench/par-heavy.ts` those two loops, an
-  order-sensitive checksum among them, are about an eighth of the one-thread
-  time, which caps four cores near 2.9x; the program measures about 2.7x.
-  With a checksum the compiler vectorises, or four times the work per
-  element, the same map is above 3x. The figures are in
-  [BENCHMARKS.md](../../BENCHMARKS.md#scheduling-a-divided-region).
-- **`dst` must be at least as long as `src`.** A test the compiler reads
-  proves it, `if (dst.length < src.length) return` just before the call as
-  above; without one the call is refused by default, and under
-  `--allow-panics` a shorter `dst` panics before the call writes anything.
-  `src` and `dst` may be the same array.
-- **`f` writes nothing its caller can see** — no store through its argument,
-  and no output: not `console.log`, `console.error`, `write`, `writeError` or
-  `process.exit` — and **answers a number, a `boolean`, an enum, a `string`, or
-  an array of numbers, booleans or enums** (a reduce's `f` only the first
-  three; see below). It may
-  look keys up in a `Map` or `Set` its element reaches (`get`, `has`, `size`),
-  but not change or iterate one, and in a program built with
-  `--allow-panics` it may `panic`: if several elements panic at once, only
-  the first prints its message, and the program exits 1.
+**A short array is just a loop.** The work is split only when every thread's
+share is big enough to pay for handing it to another thread, judged from
+what `f` costs, so there is no reason to guard a call by size. A body as
+cheap as `(x) => x + 1` is divided only past about 700,000 elements; one
+with a loop in it, far sooner.
 
-  It may
-  build strings and arrays on the way to its answer; they are freed after each
-  element, and the compiler warns that each element pays for that (NL9012). An
-  array it makes itself, keeps in a `const` and hands to nothing that keeps it is its
-  own: it may fill it, `push` onto it, or pass it to a helper that writes it.
-  So is an object it makes with `new`, with what that object allocates for
-  itself: arrays and objects its constructor or its field initializers
-  create, or a helper given only numbers, booleans and strings returns. The
-  body may call methods that write them, such as a reader that pushes onto a
-  stack it built. An object that keeps the caller's array or object in one
-  field still owns its other fields, so the body may write those; a write
-  into the kept field, or into a helper's answer when the helper was handed
-  the caller's array, is refused.
-- **A string or an array is copied out once, then handed over.** Each thread
-  copies the answers it built into a block of its own before the next element
-  reuses its arena. Once every thread has finished, the caller takes those
-  blocks into its own arena whole when they hold 64 KB or more, and copies the
-  answers in when they hold less, so the array you get back holds strings you
-  own.
+**A slow thread does not hold the others up.** A long array is cut into up
+to eight pieces per thread, and a thread that finishes one takes the next,
+so a core shared with another program, or elements that cost more than
+their neighbours, end up spread over the threads that have time.
 
-  They are freed like anything else your function allocates: a function
-  that runs a map and returns only a number gives the result and its strings
-  back when it returns, even when it passes the strings to a helper that only
-  reads them, and a map may run inside
-  [`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
-  unless its body answers arrays. An array of strings, an array of arrays,
-  an object, a `Map` or a `Set` is refused: copying one would mean following
-  every element.
-- **A reduce folds numbers, booleans or enums.** Its `f` answers the same type
-  it takes, on many threads at once, so a string there is refused; map the
-  strings to numbers first, `parallelReduce(parallelMap(words, (w) => w.length),
-  (a, b) => a + b, 0)`.
-- **A reduce is deterministic.** The array is folded in fixed blocks and the
-  blocks are combined in order, so an `f64` sum is the same bits on one core or
-  sixty-four. For that to be the fold you meant, `f` must be associative and
-  `identity` its identity (`0` for `+`, `1` for `*`): `(a, b) => a - b`, or `+` with an identity of `1`,
-  is refused (NL2350). Only an arrow of one operator is checked: a named
-  function is trusted, so check that one yourself.
+**The speedup is capped by what runs outside the map.** Only the call is
+divided; the loop that fills `src` and the loop that reads the answers run
+on one thread. In the repository's `bench/par-heavy.ts` those two loops, an
+order-sensitive checksum among them, are about an eighth of the one-thread
+time, which caps four cores near 2.9x; the program measures about 2.7x.
+With a checksum the compiler vectorises, or four times the work per
+element, the same map is above 3x. The figures are in
+[BENCHMARKS.md](../../BENCHMARKS.md#scheduling-a-divided-region).
+
+**`dst` must be at least as long as `src`.** A test the compiler reads
+proves it, `if (dst.length < src.length) return` just before the call as
+above; without one the call is refused by default, and under
+`--allow-panics` a shorter `dst` panics before the call writes anything.
+`src` and `dst` may be the same array.
+
+**`f` writes nothing its caller can see** — no store through its argument,
+and no output: not `console.log`, `console.error`, `write`, `writeError` or
+`process.exit` — and **answers a number, a `boolean`, an enum, a `string`, or
+an array of numbers, booleans or enums** (a reduce's `f` only the first
+three; see below). It may
+look keys up in a `Map` or `Set` its element reaches (`get`, `has`, `size`),
+but not change or iterate one, and in a program built with
+`--allow-panics` it may `panic`: if several elements panic at once, only
+the first prints its message, and the program exits 1.
+
+It may
+build strings and arrays on the way to its answer; they are freed after each
+element, and the compiler warns that each element pays for that (NL9012). An
+array it makes itself, keeps in a `const` and hands to nothing that keeps it is its
+own: it may fill it, `push` onto it, or pass it to a helper that writes it.
+So is an object it makes with `new`, with what that object allocates for
+itself: arrays and objects its constructor or its field initializers
+create, or a helper given only numbers, booleans and strings returns. The
+body may call methods that write them, such as a reader that pushes onto a
+stack it built. An object that keeps the caller's array or object in one
+field still owns its other fields, so the body may write those; a write
+into the kept field, or into a helper's answer when the helper was handed
+the caller's array, is refused.
+
+**A string or an array is copied out once, then handed over.** Each thread
+copies the answers it built into a block of its own before the next element
+reuses its arena. Once every thread has finished, the caller takes those
+blocks into its own arena whole when they hold 64 KB or more, and copies the
+answers in when they hold less, so the array you get back holds strings you
+own.
+
+They are freed like anything else your function allocates: a function
+that runs a map and returns only a number gives the result and its strings
+back when it returns, even when it passes the strings to a helper that only
+reads them, and a map may run inside
+[`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
+unless its body answers arrays. An array of strings, an array of arrays,
+an object, a `Map` or a `Set` is refused: copying one would mean following
+every element.
+
+**A reduce folds numbers, booleans or enums.** Its `f` answers the same type
+it takes, on many threads at once, so a string there is refused; map the
+strings to numbers first, `parallelReduce(parallelMap(words, (w) => w.length),
+(a, b) => a + b, 0)`.
+
+**A reduce is deterministic.** The array is folded in fixed blocks and the
+blocks are combined in order, so an `f64` sum is the same bits on one core or
+sixty-four. For that to be the fold you meant, `f` must be associative and
+`identity` its identity (`0` for `+`, `1` for `*`): `(a, b) => a - b`, or `+` with an identity of `1`,
+is refused (NL2350). Only an arrow of one operator is checked: a named
+function is trusted, so check that one yourself.
 
 That is what lets each element parse its own slice of the caller's bytes: a
 `JsonDecoder` keeps the bytes it reads and writes only the state it built for
@@ -411,35 +418,38 @@ export const main = (): i32 => {
 };
 ```
 
-- **What the body reads, it only reads.** Every thread sees the same values, so
-  the body may not assign to one, store into an array or an object it reads
-  this way, or hand one to a function that does. Each of those is refused at
-  the call.
-- **Only a `const` or a parameter.** A `let` could change while the threads
-  read it: bind its value to a `const` first. `this` is not read by that name
-  either; bind it, or the field you need, to a `const` (`const self = this`,
-  `const k = this.k`).
-- **Only the arrow written at the call.** An arrow inside that arrow reads
-  nothing from outside itself. An arrow given to `spawn` reads them too, as
-  the next section shows, and so does an arrow given to an ordinary function
-  parameter ([Functions](../language/functions.md)), which runs on this thread
-  and so may also write through what it reads.
-- **Not `dst`.** In `parallelMapInto`, a body may not read an array that could
-  be the one being written. A `const` table bound to its own array is fine
-  beside a `dst` that is a `const` bound to its own array, as in
-  `const table = [1, 2]` and `const dst = new Array<i32>(n)`. Any capture is
-  fine beside a `dst` that is a `const` bound to its own array and that
-  nothing was given before the call: not stored in a field or a list, not
-  passed to a function, not bound to a second name, not built into an object
-  and not written by an earlier `parallelMapInto`.
+**What the body reads, it only reads.** Every thread sees the same values, so
+the body may not assign to one, store into an array or an object it reads
+this way, or hand one to a function that does. Each of those is refused at
+the call.
 
-  Indexing it, reading its `length`, walking it with `for...of` and calling
-  its `push`, `pop`, `indexOf`, `join`, `set` or `fill` give it to no one;
-  `slice` and a method that takes a callback, such as `map` or `sort`, count
-  as giving it away. After the call you may hand `dst` on, except
-  inside a loop around the call that `dst` was declared outside of, where the
-  next pass's call comes after it; a loop that declares its own `dst` each pass
-  is fine.
+**Only a `const` or a parameter.** A `let` could change while the threads
+read it: bind its value to a `const` first. `this` is not read by that name
+either; bind it, or the field you need, to a `const` (`const self = this`,
+`const k = this.k`).
+
+**Only the arrow written at the call.** An arrow inside that arrow reads
+nothing from outside itself. An arrow given to `spawn` reads them too, as
+the next section shows, and so does an arrow given to an ordinary function
+parameter ([Functions](../language/functions.md)), which runs on this thread
+and so may also write through what it reads.
+
+**Not `dst`.** In `parallelMapInto`, a body may not read an array that could
+be the one being written. A `const` table bound to its own array is fine
+beside a `dst` that is a `const` bound to its own array, as in
+`const table = [1, 2]` and `const dst = new Array<i32>(n)`. Any capture is
+fine beside a `dst` that is a `const` bound to its own array and that
+nothing was given before the call: not stored in a field or a list, not
+passed to a function, not bound to a second name, not built into an object
+and not written by an earlier `parallelMapInto`.
+
+Indexing it, reading its `length`, walking it with `for...of` and calling its
+`push`, `pop`, `indexOf`, `join`, `set` or `fill` give it to no one; `slice` and
+a method that takes a callback, such as `map` or `sort`, count as giving it
+away. After the call you may hand `dst` on, except
+inside a loop around the call that `dst` was declared outside of, where the
+next pass's call comes after it; a loop that declares its own `dst` each pass
+is fine.
 
 <!-- nish:ok -->
 ```ts
@@ -562,85 +572,92 @@ export const main = (): i32 => {
 };
 ```
 
-- **The tasks run when the block ends**, all together, and their answers are
-  stored after the last one finishes. That happens at every way out of the
-  block — its end, a `return`, a `break` — so no task is ever left running.
-- **Read the answers after the block.** A destination is a `const` bound to a
-  fresh array (`[0]`, `new Array<i32>(n)`) that you only index, walk with
-  `for...of`, measure with `.length`, give as a destination, or use through
-  `push`, `pop`, `indexOf`, `join`, `set` or `fill`. Never pass, bind, return
-  or `slice` it, or call a method on it that takes a callback (`NL2394`).
-  Inside the block, don't read a destination, and don't write memory a
-  task could read — through a constructor either: `new Bump(counter)` whose
-  constructor writes `counter` is refused like a call that does.
+**The tasks run when the block ends**, all together, and their answers are
+stored after the last one finishes. That happens at every way out of the
+block — its end, a `return`, a `break` — so no task is ever left running.
 
-  Don't call a `Map` or `Set` method that changes or walks the table either,
-  even on one no task can reach or one you made in the block: the compiler
-  judges the call, not which tables the tasks hold. Do it before the first
-  `spawn`, after the block, or in a helper that makes and fills its own table.
-  An object you make in the block is yours to write, until anything a task
-  reads may have got into it: stored in a field or an element, pushed, added to
-  a `Map` or a `Set`, put in a literal, or handed to a function that keeps it.
+**Read the answers after the block.** A destination is a `const` bound to a
+fresh array (`[0]`, `new Array<i32>(n)`) that you only index, walk with
+`for...of`, measure with `.length`, give as a destination, or use through
+`push`, `pop`, `indexOf`, `join`, `set` or `fill`. Never pass, bind, return or
+`slice` it, or call a method on it that takes a callback (`NL2394`).
 
-  A field
-  or an element of it counts as much as the object itself. So a `Map`, a
-  `Set` or an array you make there is yours to fill and walk, and what you
-  read back out of it is yours to write when you put it there fresh.
-- **`at` must be a slot of `dst`.** `spawn` checks it before it takes the
-  task and stops the program on one outside the array. The compiler proves
-  that check at your call as it would `dst[at]`: a spawn in a loop
-  `for (let i = 0; i < out.length; i++) s.spawn(task, i, out, i)`, or under a
-  guard `at >= 0 && at < out.length`, has its slot proven, and builds under
-  the no-panic default when its task cannot panic either
-  ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
-- **A task follows the rules of a parallel `f` above:** it writes nothing
-  another thread can see (except through a `Mutex` or a `Channel`, below) and
-  prints nothing (`console.log`, `console.error`, `write`, `writeError` and
-  `process.exit` are all refused), answers a number, a `boolean`, an enum, a
-  `string` or an array of numbers, booleans or enums when it has a
-  destination — a string or an array is copied into the parent's memory when
-  the scope joins — and opens no scope of its own and calls no
-  `parallelMapInto`, `parallelMap`, `parallelFrom` or `parallelReduce`.
+Inside the block, don't read a destination, and don't write memory a
+task could read — through a constructor either: `new Bump(counter)` whose
+constructor writes `counter` is refused like a call that does.
 
-  Its argument may be anything, an array or an object included, because nothing
-  writes that memory while the tasks run.
+Don't call a `Map` or `Set` method that changes or walks the table either,
+even on one no task can reach or one you made in the block: the compiler
+judges the call, not which tables the tasks hold. Do it before the first
+`spawn`, after the block, or in a helper that makes and fills its own table.
+An object you make in the block is yours to write, until anything a task
+reads may have got into it: stored in a field or an element, pushed, added to
+a `Map` or a `Set`, put in a literal, or handed to a function that keeps it.
 
-  Looking a key up
-  in a shared `Map` or `Set` (`get`, `has`, `size`) is a read, so tasks may
-  share a table that way; changing it, or walking it with `for...of`, is a
-  write. Handing a helper a string from a shared array (`check(hashes[k])`)
-  is a read too: a string has nothing to write into. In a program built with
-  `--allow-panics`, a task may `panic`: if several threads panic at once, only
-  the first prints its message, and the program exits 1.
-- **A task may `wipe` what it made.** An array the task, or a function it
-  calls, allocates itself (`const buf = new Array<u8>(n)`) is its own, so
-  `wipe(buf)` before it returns is not a write another thread can see.
-  Wiping anything else is: its argument, a local it captured, a field, or an
-  array another call answered.
+A field
+or an element of it counts as much as the object itself. So a `Map`, a
+`Set` or an array you make there is yours to fill and walk, and what you
+read back out of it is yours to write when you put it there fresh.
 
-  A key shared with the tasks stays the parent's
-  — make the `Secret` before the block, let each task `expose` it, and
-  `wipe` it after the block. A task may make a `Secret` of its own and wipe
-  it, when the value is allocated right in the call:
-  `const k = secret(new Array<u8>(n))`, filled inside `exposeWith`, then
-  `wipe(k)`. A `Secret` made from a local moved in (`secret(buf)`) or from
-  another call's answer is refused, so allocate inside the `secret(...)`.
-- **A scope never leaves its block.** It is only ever the receiver of
-  `spawn`: passing, storing or returning it is refused, and so is a scope
-  bound without `using`
-  ([what else `using` takes](../language/memory.md#freeing-a-batch-yourself-using-a--arena)).
-- **Spawning costs no memory.** Every task has run before the function, the
-  loop pass or the
-  [`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
-  block around the scope gives back what it made, so an array you build and
-  hand to a task is freed with the rest, unless the task answers it or you
-  keep it.
+**`at` must be a slot of `dst`.** `spawn` checks it before it takes the
+task and stops the program on one outside the array. The compiler proves
+that check at your call as it would `dst[at]`: a spawn in a loop
+`for (let i = 0; i < out.length; i++) s.spawn(task, i, out, i)`, or under a
+guard `at >= 0 && at < out.length`, has its slot proven, and builds under
+the no-panic default when its task cannot panic either
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
-  Inside an arena block, declare the scope after the arena —
-  `using a = arena(), s = scope()`, or a `using s = scope()` of its own
-  further in — so it joins before the release; a scope declared before the
-  arena, or before a second `arena()` of the same statement, joins after a
-  release and may not be handed what the block made.
+**A task follows the rules of a parallel `f` above:** it writes nothing
+another thread can see (except through a `Mutex` or a `Channel`, below) and
+prints nothing (`console.log`, `console.error`, `write`, `writeError` and
+`process.exit` are all refused), answers a number, a `boolean`, an enum, a
+`string` or an array of numbers, booleans or enums when it has a
+destination — a string or an array is copied into the parent's memory when
+the scope joins — and opens no scope of its own and calls no
+`parallelMapInto`, `parallelMap`, `parallelFrom` or `parallelReduce`.
+
+Its argument may be anything, an array or an object included, because nothing
+writes that memory while the tasks run.
+
+Looking a key up
+in a shared `Map` or `Set` (`get`, `has`, `size`) is a read, so tasks may
+share a table that way; changing it, or walking it with `for...of`, is a
+write. Handing a helper a string from a shared array (`check(hashes[k])`)
+is a read too: a string has nothing to write into. In a program built with
+`--allow-panics`, a task may `panic`: if several threads panic at once, only
+the first prints its message, and the program exits 1.
+
+**A task may `wipe` what it made.** An array the task, or a function it
+calls, allocates itself (`const buf = new Array<u8>(n)`) is its own, so
+`wipe(buf)` before it returns is not a write another thread can see.
+Wiping anything else is: its argument, a local it captured, a field, or an
+array another call answered.
+
+A key shared with the tasks stays the parent's
+— make the `Secret` before the block, let each task `expose` it, and
+`wipe` it after the block. A task may make a `Secret` of its own and wipe
+it, when the value is allocated right in the call:
+`const k = secret(new Array<u8>(n))`, filled inside `exposeWith`, then
+`wipe(k)`. A `Secret` made from a local moved in (`secret(buf)`) or from
+another call's answer is refused, so allocate inside the `secret(...)`.
+
+**A scope never leaves its block.** It is only ever the receiver of
+`spawn`: passing, storing or returning it is refused, and so is a scope
+bound without `using`
+([what else `using` takes](../language/memory.md#freeing-a-batch-yourself-using-a--arena)).
+
+**Spawning costs no memory.** Every task has run before the function, the
+loop pass or the
+[`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
+block around the scope gives back what it made, so an array you build and
+hand to a task is freed with the rest, unless the task answers it or you
+keep it.
+
+Inside an arena block, declare the scope after the arena —
+`using a = arena(), s = scope()`, or a `using s = scope()` of its own
+further in — so it joins before the release; a scope declared before the
+arena, or before a second `arena()` of the same statement, joins after a
+release and may not be handed what the block made.
 
 ### Tasks without a destination, and arrow tasks
 
@@ -866,49 +883,55 @@ export const main = (): i32 => {
 };
 ```
 
-- **The value is fresh all the way down**: `new Mutex<Counter>(new Counter())`,
-  never a value you still hold another reference to, which would be a way
-  round the lock.
-- **Use the guard only as `g.value`, and only to read or store a number, a
-  `boolean`, an enum or a `string` through it.** A string you store is copied
-  into memory the `Mutex` owns, and one you read is copied out to you, so
-  neither side keeps a pointer the other can free. For a `Mutex<i32>` that is
-  `const n = g.value;`, then `if (n < 1000000) { g.value = n + 1; }`: the test is
-  the bound the no-panic default needs before it accepts the `+ 1`.
+**The value is fresh all the way down**: `new Mutex<Counter>(new Counter())`,
+never a value you still hold another reference to, which would be a way
+round the lock.
 
-  Store only into a field or an element that already exists. A string's
-  methods may be called through the guard, `g.value.name.indexOf("x")`; an
-  array's, a `Map`'s, a `Set`'s or a class's may not, so there is no
-  `g.value.bins.push(1)` (`NL2469`).
+**Use the guard only as `g.value`, and only to read or store a number, a
+`boolean`, an enum or a `string` through it.** A string you store is copied
+into memory the `Mutex` owns, and one you read is copied out to you, so
+neither side keeps a pointer the other can free. For a `Mutex<i32>` that is
+`const n = g.value;`, then `if (n < 1000000) { g.value = n + 1; }`: the test is
+the bound the no-panic default needs before it accepts the `+ 1`.
 
-  You may hand `g` to a
-  function of your own, called by name — `bump(g)` with
-  `const bump = (g: MutexGuard<Counter>): void => { … }` — which uses it the
-  same way. Don't bind, store or return `g` (NL2466). Don't pass, bind, store,
-  return or walk with `for...of` an object or an array it reaches, whether that
-  is `g.value` itself or one held in a field or an element (NL2467): anything
-  that outlives the block would outlive the lock. Loop over an array by index,
-  reading `g.value.bins[i]`.
-- **The lock is released at every exit of the block**, and at a `return` only
-  after the returned value is computed, so `return g.value.n` reads under the
-  lock. Bind one lock per `using`.
-- **A `Mutex` reaches a task as its argument, or as a field of its argument's
-  class**, not in an array (NL2473). From the scope's first `spawn` to the end
-  of its block, the parent doesn't lock what the tasks share, even through a
-  call (NL2472); before and after, it may.
-- **One lock at a time, and no waiting while you hold it.** Inside a guard's
-  block — directly or through any call — there is no second `lock()`, no
-  `scope()`, no parallel map and no receive from a `Channel`; a `send` is fine.
-  That is why a program that compiles cannot deadlock.
-- **Make the updates commute**, as a count or an integer sum does and an `f64`
-  sum does not. Natively the tasks take the lock in whatever order the
-  scheduler picks, and under Node they take it in spawn order; only an
-  order-independent update prints the same both ways.
-- **A lock nobody holds is cheap; keep the block short.** Taking a free lock
-  is one atomic instruction. A task that finds the lock held checks again 64
-  times in a tight loop and then keeps checking, giving its core up to
-  another thread before each check, so a long block makes every waiter spend
-  processor time waiting for it.
+Store only into a field or an element that already exists. A string's methods
+may be called through the guard, `g.value.name.indexOf("x")`; an array's, a
+`Map`'s, a `Set`'s or a class's may not, so there is no `g.value.bins.push(1)`
+(`NL2469`).
+
+You may hand `g` to a
+function of your own, called by name — `bump(g)` with
+`const bump = (g: MutexGuard<Counter>): void => { … }` — which uses it the
+same way. Don't bind, store or return `g` (NL2466). Don't pass, bind, store,
+return or walk with `for...of` an object or an array it reaches, whether that
+is `g.value` itself or one held in a field or an element (NL2467): anything
+that outlives the block would outlive the lock. Loop over an array by index,
+reading `g.value.bins[i]`.
+
+**The lock is released at every exit of the block**, and at a `return` only
+after the returned value is computed, so `return g.value.n` reads under the
+lock. Bind one lock per `using`.
+
+**A `Mutex` reaches a task as its argument, or as a field of its argument's
+class**, not in an array (NL2473). From the scope's first `spawn` to the end
+of its block, the parent doesn't lock what the tasks share, even through a
+call (NL2472); before and after, it may.
+
+**One lock at a time, and no waiting while you hold it.** Inside a guard's
+block — directly or through any call — there is no second `lock()`, no
+`scope()`, no parallel map and no receive from a `Channel`; a `send` is fine.
+That is why a program that compiles cannot deadlock.
+
+**Make the updates commute**, as a count or an integer sum does and an `f64`
+sum does not. Natively the tasks take the lock in whatever order the
+scheduler picks, and under Node they take it in spawn order; only an
+order-independent update prints the same both ways.
+
+**A lock nobody holds is cheap; keep the block short.** Taking a free lock
+is one atomic instruction. A task that finds the lock held checks again 64
+times in a tight loop and then keeps checking, giving its core up to
+another thread before each check, so a long block makes every waiter spend
+processor time waiting for it.
 
 A helper that takes the guard does the block's work under the block's lock,
 so the work can be split into functions without taking the lock twice:
@@ -1067,37 +1090,43 @@ export const main = (): i32 => {
 };
 ```
 
-- **The methods**: `load()`, `store(v)`, `add(n)`, `sub(n)`, `min(v)`,
-  `max(v)`, `exchange(v)` and `compareExchange(expected, desired)`. Each
-  update gives back the value the counter held just before it;
-  `compareExchange` stores `desired` only when the counter holds `expected`,
-  and gives back what it found either way.
-- **Only call its methods.** The number inside is not a field you can read or
-  store.
-- **Don't touch it in the scope's block once the first task is spawned.** Read
-  it before the first `spawn` or after the block, when every task has
-  finished.
-- **Scopes opened by one `using` share nothing.** In
-  `using s = scope(), t = scope()`, `t`'s tasks finish before `s`'s natively,
-  and under Node each runs where it is spawned, so a task of `s` and a task of
-  `t` may not use the same destination array, the same atomic or the same lock.
-  Two counters each made with `new` in a `const` of their own are two counters,
-  and their tasks are fine side by side; one counter reached through a second
-  name or a field counts as any counter of its type. Open scopes that share
-  something in `using` statements of their own.
-- **Make the updates commute.** `add`, `sub`, `min` and `max` give the same
-  total whatever order the threads made them in; a `store`, an `exchange`, or
-  an answer that depends on a value another task is changing does not, and
-  would print differently natively and under Node.
-- **An `AtomicI64` holds an `i64`.** Node holds it as a `number`: it agrees
-  with native while values stay within ±2^53, and wrapping at 2^63 is
-  native-only, the same limit as every `i64`. Pass it `i64` values, not
-  `toI64` of a number, which is a BigInt under Node.
-- **Update it once per batch, not once per value.** An atomic is cheaper than
-  a lock, not free: four tasks incrementing the same few counters wait on each
-  other's cores. Binning 32 million values into 256 bins on four cores
-  (`examples/histogram-atomic.ts`) takes 24 ms with a local tally and one `add`
-  per bin, 77 ms on one thread, and 677 ms with one `add` per value.
+**The methods**: `load()`, `store(v)`, `add(n)`, `sub(n)`, `min(v)`,
+`max(v)`, `exchange(v)` and `compareExchange(expected, desired)`. Each
+update gives back the value the counter held just before it;
+`compareExchange` stores `desired` only when the counter holds `expected`,
+and gives back what it found either way.
+
+**Only call its methods.** The number inside is not a field you can read or
+store.
+
+**Don't touch it in the scope's block once the first task is spawned.** Read
+it before the first `spawn` or after the block, when every task has
+finished.
+
+**Scopes opened by one `using` share nothing.** In
+`using s = scope(), t = scope()`, `t`'s tasks finish before `s`'s natively,
+and under Node each runs where it is spawned, so a task of `s` and a task of
+`t` may not use the same destination array, the same atomic or the same lock.
+Two counters each made with `new` in a `const` of their own are two counters,
+and their tasks are fine side by side; one counter reached through a second
+name or a field counts as any counter of its type. Open scopes that share
+something in `using` statements of their own.
+
+**Make the updates commute.** `add`, `sub`, `min` and `max` give the same
+total whatever order the threads made them in; a `store`, an `exchange`, or
+an answer that depends on a value another task is changing does not, and
+would print differently natively and under Node.
+
+**An `AtomicI64` holds an `i64`.** Node holds it as a `number`: it agrees
+with native while values stay within ±2^53, and wrapping at 2^63 is
+native-only, the same limit as every `i64`. Pass it `i64` values, not
+`toI64` of a number, which is a BigInt under Node.
+
+**Update it once per batch, not once per value.** An atomic is cheaper than
+a lock, not free: four tasks incrementing the same few counters wait on each
+other's cores. Binning 32 million values into 256 bins on four cores
+(`examples/histogram-atomic.ts`) takes 24 ms with a local tally and one `add`
+per bin, 77 ms on one thread, and 677 ms with one `add` per value.
 
 **What is refused, and why.** An atomic is safe to update from any task, but
 its value is only an answer once every task has finished. So reading it inside
@@ -1229,34 +1258,37 @@ route 2: 4 hits, 390 bytes
 route 3: 1 hits, 64 bytes
 ```
 
-- **The methods**: `load(i)`, `store(i, v)`, `add(i, n)`, `sub(i, n)`,
-  `min(i, v)`, `max(i, v)`, `exchange(i, v)` and
-  `compareExchange(i, expected, desired)`, each doing to element `i` what
-  `AtomicI32`'s does to its counter. `length` says how many elements there
-  are; it is fixed when the array is made.
-- **Make it with `atomicI32ArrayChecked(n)`**: `new AtomicI32Array(n)` stops
-  the program on a negative `n`, as `new Array` does, so by default it builds
-  only just after `atomicArrayLengthFault(n)` has found no fault in a `const`
-  or a parameter `n`. `atomicI32ArrayChecked(n)` (or
-  `atomicI64ArrayChecked(n)`) returns the array as an `Ok`, or an `Err` saying
-  the length is out of range, so no panic is left to allow, as the example and
-  `examples/histogram-atomic.ts` do.
-- **An index out of range is never used**, as for any array: by default the
-  compiler refuses an index it cannot prove in range, and under
-  `--allow-panics` the index is checked while the program runs and one out
-  of range stops it: `index out of range: 16 >= 16`, exit status 1. The
-  guards that prove an array index prove this one: a loop over
-  `r < hits.length`, or a test of `i >= 0 && i < hits.length` around the
-  call. Test the same array's `length`: another array's proves nothing about
-  this one, so `r < hits.length` alone proves `hits.load(r)` but not
-  `bytes.load(r)`, and the example's last loop tests both. The method checks its
-  index after all its arguments have run, so that check proves nothing for
-  them: in `hits.store(i, xs[i])`, guard `xs[i]` itself.
-- **The rules are the atomic's.** Only call its methods; don't touch it in the
-  scope's block once the first task is spawned; scopes opened by one `using`
-  don't share one; make the updates commute. An `AtomicI64Array` holds `i64`s
-  with the same ±2^53 limit under Node, so give it `i64` values, as `size`
-  is above.
+**The methods**: `load(i)`, `store(i, v)`, `add(i, n)`, `sub(i, n)`,
+`min(i, v)`, `max(i, v)`, `exchange(i, v)` and
+`compareExchange(i, expected, desired)`, each doing to element `i` what
+`AtomicI32`'s does to its counter. `length` says how many elements there
+are; it is fixed when the array is made.
+
+**Make it with `atomicI32ArrayChecked(n)`**: `new AtomicI32Array(n)` stops
+the program on a negative `n`, as `new Array` does, so by default it builds
+only just after `atomicArrayLengthFault(n)` has found no fault in a `const`
+or a parameter `n`. `atomicI32ArrayChecked(n)` (or
+`atomicI64ArrayChecked(n)`) returns the array as an `Ok`, or an `Err` saying
+the length is out of range, so no panic is left to allow, as the example and
+`examples/histogram-atomic.ts` do.
+
+**An index out of range is never used**, as for any array: by default the
+compiler refuses an index it cannot prove in range, and under
+`--allow-panics` the index is checked while the program runs and one out
+of range stops it: `index out of range: 16 >= 16`, exit status 1. The
+guards that prove an array index prove this one: a loop over
+`r < hits.length`, or a test of `i >= 0 && i < hits.length` around the
+call. Test the same array's `length`: another array's proves nothing about
+this one, so `r < hits.length` alone proves `hits.load(r)` but not
+`bytes.load(r)`, and the example's last loop tests both. The method checks its
+index after all its arguments have run, so that check proves nothing for
+them: in `hits.store(i, xs[i])`, guard `xs[i]` itself.
+
+**The rules are the atomic's.** Only call its methods; don't touch it in the
+scope's block once the first task is spawned; scopes opened by one `using`
+don't share one; make the updates commute. An `AtomicI64Array` holds `i64`s
+with the same ±2^53 limit under Node, so give it `i64` values, as `size`
+is above.
 
 **When to choose it over `AtomicI32[]`.** An `AtomicI32[]` is one object per
 counter, each its own allocation, so sixteen counters end up spread over

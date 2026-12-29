@@ -32,6 +32,11 @@ PASS  root sent: no wake lost
 PASS  expired: not opened
 PASS  expired: certificate_expired
 PASS  expired: the server reads it
+PASS  ml-dsa issuer: opened
+PASS  ml-dsa issuer: no wake lost
+PASS  ml-dsa leaf: not opened
+PASS  ml-dsa leaf: bad_certificate
+PASS  ml-dsa leaf: the server reads it
 PASS  connect: refused
 PASS  connect: refused, not open
 PASS  connect: refused, closed
@@ -60,4 +65,8 @@ PASS  chain: not yet valid
 PASS  chain: expired
 PASS  chain: an unknown root
 PASS  chain: a self-signed leaf with no extensions is bad_certificate
-tls client tcp: 62 passed, 0 failed, 0 skipped
+PASS  chain: a P-256 leaf under an ML-DSA-65 issuer
+PASS  chain: its ML-DSA-65 signature altered
+PASS  verify: the ML-DSA-65 leaf's signature is its key's
+PASS  verify: an ML-DSA-65 leaf under no scheme
+tls client tcp: 71 passed, 0 failed, 0 skipped

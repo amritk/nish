@@ -38,7 +38,8 @@ matched before it is decoded (ROUTE-9).
 
 | File | Functions |
 | --- | --- |
-| `std/net/router.ts` | `RouterLimits`; `Router` (`add`, `splitPattern`, `childFor`, `addChild`, `growStatic`, `fileStatic`, `methodIndex`, `step`, `use`, `steps`, `match`, `matchTree`, `enter`, `staticRoute`, `descend`, `answer`, `walk`, `endpointFor`, and the accessors `routes`, `nodeCount`, `paramCount`, `staticCount`, `lastVisited`); `routerDecode`; the helpers `routerLimit`, `routerTchar`, `routerSegmentKind`, `routerSameName`, `routerLabelIsText`, `routerSameBytes`, `routerMethodKey`, `routerHashOf`, `routerHashWord`, `routerSlot`, `routerOutside`, `routerNoRoute`, `routerHex` |
+| `std/net/router.ts` | `RouterLimits`; `Router` (`add`, `splitPattern`, `childFor`, `addChild`, `growStatic`, `fileStatic`, `methodIndex`, `step`, `use`, `steps`, `match`, `matchTree`, `enter`, `staticRoute`, `descend`, `answer`, `walk`, `endpointFor`, and the accessors `routes`, `nodeCount`, `paramCount`, `staticCount`, `lastVisited`); `routerDecode`; the helpers `routerLimit`, `routerTchar`, `routerSegmentKind`, `routerSameName`, `routerLabelIsText`, `routerSameBytes`, `routerMethodKey`, `routerHashOf`, `routerHashWord`, `routerSlot`, `routerOutside`, `routerNoRoute` |
+| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a percent escape in a segment, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
 
 Out of scope: the carriers that hand the router its method and target
 (`docs/security/http1-codec.md`, `http2.md`, `http3.md`), which have already refused
@@ -63,8 +64,8 @@ Rows ROUTE-1 to ROUTE-7 are the shapes an attacker's target can take, each
 checked and found to hold; they are recorded so that the audit can see what
 was tried. ROUTE-8 and ROUTE-9 are accepted. ROUTE-10 to ROUTE-12 are what the
 exact-path table adds to the surface, and ROUTE-13 what the packed method
-compare adds, checked the same way, and ROUTE-14 what the step table adds. None is counted as
-fixed or open in the index.
+compare adds, checked the same way, and ROUTE-14 what the step table adds. None is a
+fixed or open finding.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -89,7 +90,7 @@ the properties below.
 **`routerOutside` still panics for every caller of `match`** (#2296). It is
 a bare `panic` a check in `match` reaches, not the window guard shape the
 checker reads as a contract a caller proves
-([`window`](../reference/language/semantics-decisions.md#panic-sites)), so a
+([`window`](../reference/language/semantics-decisions/panic-sites.md)), so a
 program that calls `match` builds with `--allow-panics`. A window contract
 read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
 adds it yet. Untested: this route was read from `--emit-panics` on
@@ -105,7 +106,9 @@ nor make the seal itself, from a literal, a lookalike class or one named
 `RouteSeal`
 (``link/net_router_handle_sealed: rejected with "main.ts:15:47: error: `RouteSeal` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteSeal(...)`"``,
 ``link/net_router_handle_shaped: rejected with "main.ts:20:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal, got Seal"``,
-``link/net_router_handle_lookalike: rejected with "std/net/router.ts:187:7: error: Class `RouteSeal` is declared in package the program itself and again in package `nish`; a class or interface name is still program-wide, so two packages cannot both declare one"``),
+``link/net_router_handle_lookalike: rejected with "main.ts:22:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal ("``:
+a program may declare a class of that name since WP57 S3d, and it is another
+type),
 and since `RouteHandle` has a method, `added`, an object literal shaped like
 one is refused at each of twelve sites, an annotation, an argument, a return
 and an array element among them (#2558;

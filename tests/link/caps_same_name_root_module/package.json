@@ -1,0 +1,11 @@
+{
+  "name": "caps-same-name-root-module",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_http": []
+      }
+    }
+  }
+}

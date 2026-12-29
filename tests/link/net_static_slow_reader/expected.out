@@ -1,0 +1,125 @@
+PASS  the fixture is written
+PASS  HTTP/1.1: unread files are answered up to the limit
+PASS  HTTP/1.1: and 503 past it
+PASS  HTTP/1.1: the answered ones are counted
+PASS  HTTP/1.1: and are what the program grew by
+PASS  HTTP/1.1: a range one byte past the limit is 503
+PASS  HTTP/1.1: a HEAD is answered at the limit
+PASS  HTTP/1.1: and so is a 304
+PASS  HTTP/1.1: and neither is counted
+PASS  HTTP/1.1: a range that fits is answered
+PASS  HTTP/1.1: and arrives as asked
+PASS  HTTP/1.1: with the clients gone nothing is counted
+PASS  HTTP/1.1: a quarter of the file is answered
+PASS  HTTP/1.1: and waits
+PASS  HTTP/1.1: the whole file is 503
+PASS  HTTP/1.1: and was not read
+PASS  h2c: unread files are answered up to the limit
+PASS  h2c: and 503 past it
+PASS  h2c: the answered ones are counted
+PASS  h2c: and are what the program grew by
+PASS  h2c: a range one byte past the limit is 503
+PASS  h2c: a HEAD is answered at the limit
+PASS  h2c: and so is a 304
+PASS  h2c: and neither is counted
+PASS  h2c: a range that fits is answered
+PASS  h2c: and arrives as asked
+PASS  h2c: with the clients gone nothing is counted
+PASS  h2c: a quarter of the file is answered
+PASS  h2c: and waits
+PASS  h2c: the whole file is 503
+PASS  h2c: and was not read
+PASS  handler: unread files are answered up to the limit
+PASS  handler: and 503 past it
+PASS  handler: the answered ones are counted
+PASS  handler: and are what the program grew by
+PASS  handler: a range one byte past the limit is 503
+PASS  handler: a HEAD is answered at the limit
+PASS  handler: and so is a 304
+PASS  handler: and neither is counted
+PASS  handler: a range that fits is answered
+PASS  handler: and arrives as asked
+PASS  handler: with the clients gone nothing is counted
+PASS  handler: a quarter of the file is answered
+PASS  handler: and waits
+PASS  handler: the whole file is 503
+PASS  handler: and was not read
+PASS  HTTP/1.1: a file longer than the limit is answered alone
+PASS  HTTP/1.1: and counted whole
+PASS  HTTP/1.1: a second request for it is 503
+PASS  HTTP/1.1: the first arrives whole
+PASS  HTTP/1.1: and gives its bytes back
+PASS  HTTP/1.1: the second is answered on the connection that got 503
+PASS  HTTP/1.1: when its client goes away, its bytes are given back
+PASS  HTTP/1.1: and the next request is answered
+PASS  h2c: a file longer than the limit is answered alone
+PASS  h2c: and counted whole
+PASS  h2c: a second request for it is 503
+PASS  h2c: the first arrives whole
+PASS  h2c: and gives its bytes back
+PASS  h2c: the second is answered on the connection that got 503
+PASS  h2c: when its client goes away, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  handler: a file longer than the limit is answered alone
+PASS  handler: and counted whole
+PASS  handler: a second request for it is 503
+PASS  handler: the first arrives whole
+PASS  handler: and gives its bytes back
+PASS  handler: the second is answered on the connection that got 503
+PASS  handler: when its client goes away, its bytes are given back
+PASS  handler: and the next request is answered
+PASS  h2c: a stream's file is counted until it is reset
+PASS  h2c: and the next stream of the connection is answered
+PASS  h2c: and counted
+PASS  h2c: after a connection error, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  HTTP/1.1: a file nobody reads is counted
+PASS  HTTP/1.1: after idleTimeout, its bytes are given back
+PASS  HTTP/1.1: and the next request is answered
+PASS  h2c: a file nobody reads is counted
+PASS  h2c: after idleTimeout, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  handler: a file nobody reads is counted
+PASS  handler: after idleTimeout, its bytes are given back
+PASS  handler: and the next request is answered
+PASS  TLS: a file nobody reads is counted
+PASS  TLS: after idleTimeout, its bytes are given back, though it went on sending
+PASS  TLS: and the next request is answered
+PASS  TLS: a file read slowly is counted
+PASS  TLS: the slow client took longer than idleTimeout
+PASS  TLS: and was sent the whole file
+PASS  TLS: which is no longer counted
+PASS  HTTP/1.1: two files are counted when the server drains
+PASS  HTTP/1.1: one is given back with its client
+PASS  HTTP/1.1: the other arrives whole
+PASS  HTTP/1.1: and is given back, its connection closed
+PASS  h2c: two files are counted when the server drains
+PASS  h2c: one is given back with its client
+PASS  h2c: the other arrives whole
+PASS  h2c: and is given back, its connection closed
+PASS  handler: two files are counted when the server drains
+PASS  handler: one is given back with its client
+PASS  handler: the other arrives whole
+PASS  handler: and is given back, its connection closed
+PASS  HTTP/1.1: a limit of 0 sends one file
+PASS  HTTP/1.1: which is counted
+PASS  HTTP/1.1: and answers one more byte with 503
+PASS  HTTP/1.1: another directory counts the first one's file
+PASS  HTTP/1.1: and answers up to its own limit
+PASS  HTTP/1.1: with the byte asked for
+PASS  HTTP/1.1: a directory with a negative limit has no files
+PASS  h2c: a limit of 0 sends one file
+PASS  h2c: which is counted
+PASS  h2c: and answers one more byte with 503
+PASS  h2c: another directory counts the first one's file
+PASS  h2c: and answers up to its own limit
+PASS  h2c: with the byte asked for
+PASS  h2c: a directory with a negative limit has no files
+PASS  handler: a limit of 0 sends one file
+PASS  handler: which is counted
+PASS  handler: and answers one more byte with 503
+PASS  handler: another directory counts the first one's file
+PASS  handler: and answers up to its own limit
+PASS  handler: with the byte asked for
+PASS  handler: a directory with a negative limit has no files
+net static slow reader: 124 passed, 0 failed, 0 skipped

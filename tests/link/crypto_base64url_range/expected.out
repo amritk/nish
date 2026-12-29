@@ -1,0 +1,41 @@
+PASS  encode nothing
+PASS  encode f
+PASS  encode fo
+PASS  encode foo
+PASS  encode foobar, to the last byte
+PASS  encode no room
+PASS  encode past the data
+PASS  encode from below 0
+PASS  encode a length below 0
+PASS  encode to below 0
+PASS  encode to past the end
+PASS  encode the largest numbers
+PASS  encode the smallest numbers
+PASS  decode nothing
+PASS  decode f
+PASS  decode fo
+PASS  decode foo, to the last byte
+PASS  decode no room
+PASS  decode past the text
+PASS  decode a start past the text
+PASS  decode not a multiple of four
+PASS  decode from below 0
+PASS  decode a length below 0
+PASS  decode to below 0
+PASS  decode to past the end
+PASS  decode the largest numbers
+PASS  decode the smallest numbers
+PASS  decode Zm9
+PASS  decode Zm_v
+PASS  decode Zm-v
+PASS  decode Zm v
+PASS  decode Zm
+9
+PASS  decode Zg=a
+PASS  decode Z===
+PASS  decode ====
+PASS  decode =Zg=
+PASS  decode Zh==
+PASS  decode Zm9=
+PASS  every byte value, there and back
+base64 byte ranges: 39 passed, 0 failed, 0 skipped

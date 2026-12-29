@@ -68,49 +68,52 @@ writes or waits.
 
 </scalar-callout>
 
-- `TermEnv` — the environment variables the probe reads, each "" when
-  unset, one field each in camelCase: `term` (`TERM`), `colorterm`
-  (`COLORTERM`), `termProgram` (`TERM_PROGRAM`), `tmux` (`TMUX`), `sty`
-  (`STY`), `sshConnection`, `sshClient` and `sshTty` (`SSH_CONNECTION`,
-  `SSH_CLIENT`, `SSH_TTY`), `noColor` (`NO_COLOR`), `nishTermGraphics`
-  (`NISH_TERM_GRAPHICS`) and `nishTermFps` (`NISH_TERM_FPS`, which the probe
-  carries for the renderer and does not read).
-- `probeQueries(env)` — every query, in this order, as one string:
-  XTVERSION `CSI > q`, DECRQM for synchronized output `CSI ? 2026 $ p` and
-  pixel mouse `CSI ? 1016 $ p`, kitty's keyboard flags `CSI ? u`, a kitty
-  graphics query `APC G i=31,s=1,v=1,a=q,t=d,f=24;AAAA ST`, XTSMGRAPHICS
-  for the sixel colour registers `CSI ? 1 ; 1 ; 0 S`, the cell size
-  `CSI 16 t`, the text area size `CSI 14 t`, a true-colour background set
-  and read back with DECRQSS (`CSI 48 ; 2 ; 1 ; 2 ; 3 m`, `DCS $ q m ST`,
-  `CSI m`), and DA1 `CSI c` last. Terminals answer in order, so the answer
-  to DA1, which every terminal gives, means the rest are in. Under tmux
-  (`TMUX` set) the queries only the outer terminal can answer — kitty
-  graphics and the two sizes — go inside tmux's passthrough,
-  `DCS tmux; … ST` with each ESC doubled; under GNU screen (`STY` set) the
-  sizes go inside screen's `DCS … ST`, and the kitty graphics query and
-  DECRQSS, which hold an ST of their own and which screen would forward
-  rather than answer, are left out. On the Linux console (`TERM=linux`)
-  both are left out too: it has no string states and would print them. DA1 is never wrapped: the multiplexer
-  answers it, so a multiplexer that forwards no reply still ends the probe.
-- `TermProbe` — the probe in progress, made when the queries are sent.
-  `feed(bytes, count, nowMs)` decodes a read through its own `KeyDecoder`
-  (`nish/term`), keeping the replies and holding back every other event (a
-  key typed while the probe ran) for `heldEvents()`, in order. `done()` is
-  true once DA1 is answered; `timedOut(nowMs)` once `timeoutMs` (250 by
-  default) has passed since the send with no answer to DA1. `timedOut`
-  calls `finish(nowMs)` itself; after `done()` the program calls it once: it gives up whatever the
-  decoder still holds (a key cut off at the end of the read with DA1, say)
-  and returns `heldEvents()` complete, and later reads go to the program's
-  own decoder. `rttMs()` is the time from the
-  send to the answer to DA1, -1 before it. `result()` reads the replies and
-  the environment into a `TermCaps`, and can be called at any point.
-- `TermCaps` — what the terminal can do: `colors` (16, 256 or 16777216),
-  `trueColor`, `sync`, `kittyKeyboard`, `kittyGraphics`, `sixel`,
-  `sixelRegisters`, `cellWidthPx` and `cellHeightPx`, `pixelMouse`,
-  `multiplexer` ("none", "tmux" or "screen"), `linuxConsole`, `remoteHint`,
-  `answered`, `probeRttMs`, `graphics` ("kitty", "sixel", "halfblock" or
-  "ascii"), `name` and `overrides`; each field's comment says where it
-  comes from.
+`TermEnv` — the environment variables the probe reads, each "" when
+unset, one field each in camelCase: `term` (`TERM`), `colorterm`
+(`COLORTERM`), `termProgram` (`TERM_PROGRAM`), `tmux` (`TMUX`), `sty`
+(`STY`), `sshConnection`, `sshClient` and `sshTty` (`SSH_CONNECTION`,
+`SSH_CLIENT`, `SSH_TTY`), `noColor` (`NO_COLOR`), `nishTermGraphics`
+(`NISH_TERM_GRAPHICS`) and `nishTermFps` (`NISH_TERM_FPS`, which the probe
+carries for the renderer and does not read).
+
+`probeQueries(env)` — every query, in this order, as one string:
+XTVERSION `CSI > q`, DECRQM for synchronized output `CSI ? 2026 $ p` and
+pixel mouse `CSI ? 1016 $ p`, kitty's keyboard flags `CSI ? u`, a kitty
+graphics query `APC G i=31,s=1,v=1,a=q,t=d,f=24;AAAA ST`, XTSMGRAPHICS
+for the sixel colour registers `CSI ? 1 ; 1 ; 0 S`, the cell size
+`CSI 16 t`, the text area size `CSI 14 t`, a true-colour background set
+and read back with DECRQSS (`CSI 48 ; 2 ; 1 ; 2 ; 3 m`, `DCS $ q m ST`,
+`CSI m`), and DA1 `CSI c` last. Terminals answer in order, so the answer
+to DA1, which every terminal gives, means the rest are in. Under tmux
+(`TMUX` set) the queries only the outer terminal can answer — kitty
+graphics and the two sizes — go inside tmux's passthrough,
+`DCS tmux; … ST` with each ESC doubled; under GNU screen (`STY` set) the
+sizes go inside screen's `DCS … ST`, and the kitty graphics query and
+DECRQSS, which hold an ST of their own and which screen would forward
+rather than answer, are left out. On the Linux console (`TERM=linux`)
+both are left out too: it has no string states and would print them. DA1 is never wrapped: the multiplexer
+answers it, so a multiplexer that forwards no reply still ends the probe.
+
+`TermProbe` — the probe in progress, made when the queries are sent.
+`feed(bytes, count, nowMs)` decodes a read through its own `KeyDecoder`
+(`nish/term`), keeping the replies and holding back every other event (a
+key typed while the probe ran) for `heldEvents()`, in order. `done()` is
+true once DA1 is answered; `timedOut(nowMs)` once `timeoutMs` (250 by
+default) has passed since the send with no answer to DA1. `timedOut`
+calls `finish(nowMs)` itself; after `done()` the program calls it once: it gives up whatever the
+decoder still holds (a key cut off at the end of the read with DA1, say)
+and returns `heldEvents()` complete, and later reads go to the program's
+own decoder. `rttMs()` is the time from the
+send to the answer to DA1, -1 before it. `result()` reads the replies and
+the environment into a `TermCaps`, and can be called at any point.
+
+`TermCaps` — what the terminal can do: `colors` (16, 256 or 16777216),
+`trueColor`, `sync`, `kittyKeyboard`, `kittyGraphics`, `sixel`,
+`sixelRegisters`, `cellWidthPx` and `cellHeightPx`, `pixelMouse`,
+`multiplexer` ("none", "tmux" or "screen"), `linuxConsole`, `remoteHint`,
+`answered`, `probeRttMs`, `graphics` ("kitty", "sixel", "halfblock" or
+"ascii"), `name` and `overrides`; each field's comment says where it
+comes from.
 
 The environment decides where the terminal cannot answer, and where the user
 says so: `COLORTERM=truecolor` or `24bit` means true colour, as does a

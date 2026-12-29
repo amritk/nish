@@ -198,7 +198,7 @@ class InlineWalk {
   }
 
   add(info: StructInfo, field: FieldInfo): void {
-    this.byKey.set(`${info.name}.${field.name}`, this.candidates.length)
+    this.byKey.set(`${info.symbol}.${field.name}`, this.candidates.length)
     this.names.set(field.name, 1)
     this.candidates.push(new Candidate(info, field))
   }
@@ -232,7 +232,7 @@ const mayInline = (
 ): boolean => {
   if (
     info.kind !== STRUCT_CLASS ||
-    info.implementsNames.length > 0 ||
+    info.implementsInfos.length > 0 ||
     info.instance !== null ||
     info.poisoned
   ) {
@@ -605,7 +605,7 @@ const calleeOf = (walk: InlineWalk, program: CheckedProgram, node: Node): string
   if (type < 0 || !walk.table.isStruct(type)) {
     return ""
   }
-  const info = program.struct(walk.table.nameOf(type))
+  const info = program.structByType(type)
   if (info === null) {
     return ""
   }
@@ -683,8 +683,8 @@ const spoilSpread = (walk: InlineWalk, program: CheckedProgram, spread: Node, ty
     }
     return
   }
-  const from = walk.table.nameOf(copy.source)
-  const into = walk.table.nameOf(copy.into)
+  const from = walk.table.symbolOf(copy.source)
+  const into = walk.table.symbolOf(copy.into)
   for (const name of copy.fields) {
     for (const key of [`${from}.${name}`, `${into}.${name}`]) {
       const at = walk.byKey.get(key, -1)
@@ -714,7 +714,7 @@ const spoilLiteral = (walk: InlineWalk, program: CheckedProgram, node: Node, typ
       walk.spoilName(prop.text)
       continue
     }
-    const at = walk.byKey.get(`${walk.table.nameOf(t)}.${prop.text}`, -1)
+    const at = walk.byKey.get(`${walk.table.symbolOf(t)}.${prop.text}`, -1)
     if (at >= 0) {
       walk.candidates[at].ok = false
     }
@@ -749,7 +749,7 @@ const visitInline = (
     } else {
       const t = walk.table.stripNull(receiver)
       if (walk.table.isStruct(t)) {
-        const at = walk.byKey.get(`${walk.table.nameOf(t)}.${node.text}`, -1)
+        const at = walk.byKey.get(`${walk.table.symbolOf(t)}.${node.text}`, -1)
         if (at >= 0) {
           judgeUse(walk, program, walk.candidates[at], node, parent, grand)
         }
@@ -795,7 +795,7 @@ const spoilJsonRoutes = (walk: InlineWalk): void => {
       const roots = jsonRootsOf(ctx.program, walk.table, instance.typeArgs[0])
       for (const info of jsonClasses(ctx.program, walk.table, roots)) {
         for (const field of info.fields) {
-          const at = walk.byKey.get(`${info.name}.${field.name}`, -1)
+          const at = walk.byKey.get(`${info.symbol}.${field.name}`, -1)
           if (at >= 0) {
             walk.candidates[at].ok = false
           }

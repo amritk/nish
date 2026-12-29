@@ -33,7 +33,7 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
   keeps a ring of 16 reports of at most 255 bytes, and counts the ones that
   found it full.
 - Input reaches Nish as words, never as a struct: `nishgfx_event_read`
-  writes one event as `NISHGFX_EVENT_WORDS` (10) integers into a buffer whose
+  writes one event as `NISHGFX_EVENT_WORDS` (11) integers into a buffer whose
   length it checks first. Keys, the mouse, touches (`NISHGFX_EVENT_TOUCH_*`)
   and gamepads (`NISHGFX_EVENT_PAD_*`, up to `NISHGFX_PADS` (4)
   connected at once) arrive this way; `nishgfx_events_wait` sleeps for one.
@@ -89,7 +89,9 @@ time as it does its video clients, and on macOS through CoreAudio, so
 `build.sh` adds the `CoreAudio` and `AudioToolbox` frameworks there. An
 install made before audio was built in has an older stamp, and
 `fetch-gfx.sh` rebuilds it. A machine with no audio device still links and
-runs: every play is counted silent (`std/gfx/audio.ts`). `tests/gfx.js` ("gfx") draws
+runs: every play is counted silent (`std/gfx/audio.ts`). The live stream
+(`std/gfx/stream.ts`) is one more `SDL_AudioStream` on the same device, so the
+volume and the limit reach it too. `tests/gfx.js` ("gfx") draws
 `tests/gfx/triangle.c` offscreen and checks its pixels.
 
 ## Updating

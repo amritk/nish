@@ -167,14 +167,33 @@ const machineText = (identity) =>
 /** One line for each framework whose files setup.sh changed, so its numbers are not its board entry's. */
 const patchedLines = (samples) => {
   const patched = new Map()
-  for (const { framework, identity } of samples) {
+  const bumps = new Map()
+  const measured = new Map()
+  for (const { framework, identity, profile } of samples) {
+    measured.set(framework, (measured.get(framework) ?? new Set()).add(profile))
+    if (identity.bump !== undefined) {
+      const { package: name, pinned, built } = identity.bump
+      const text = `no longer exactly its pinned commit: ${name} ${pinned} is ${built} here.`
+      const texts = bumps.get(framework) ?? new Map()
+      bumps.set(framework, texts.set(text, (texts.get(text) ?? new Set()).add(profile)))
+    }
     for (const file of identity.patched ?? []) {
       patched.set(framework, (patched.get(framework) ?? new Set()).add(`\`${file}\``))
     }
   }
+  // A group may hold profiles from before and after a bump, so a bump that is
+  // not in all of them names the ones it is in.
+  const bumpText = (framework) =>
+    [...(bumps.get(framework) ?? [])]
+      .map(([text, profiles]) =>
+        profiles.size === measured.get(framework).size
+          ? ` It is ${text}`
+          : ` For ${[...profiles].map((name) => `\`${name}\``).join(", ")} it is ${text}`
+      )
+      .join("")
   return [...patched].map(
     ([framework, files]) =>
-      `- ${framework}: not as the board runs it, because setup.sh changed ${[...files].join(", ")}.`
+      `- ${framework}: not as the board runs it, because setup.sh changed ${[...files].join(", ")}.${bumpText(framework)}`
   )
 }
 

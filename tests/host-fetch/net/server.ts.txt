@@ -1,0 +1,138 @@
+// The server tests/host-fetch/net/check.mjs asks: a `nish/net/http-server` on
+// loopback that prints its port on the first line and stops on SIGTERM.
+//
+//   GET  /api/session   200, a small JSON object
+//   GET  /games/api/session   200, another answer, for a page under /games
+//   GET  /missing       404, a body
+//   GET  /none          204, which has no body
+//   GET  /empty         200, a body of 0 bytes
+//   GET  /full, /over   a body of 65,536 bytes, and of 65,537
+//   POST /echo          the body back; 415 unless it is application/json
+//   GET  /away          302 to /api/session on `localhost`, another origin
+//   GET  /flood         128 KiB at once, then a byte a turn with no end
+//   GET  /drip          a byte a turn with no end
+//   GET  /open          how many of those two are still held, in decimal;
+//                       only the client ends one
+//
+// `HttpServer` panics on a misused request, so it is built with
+// `--allow-panics`.
+import { netClose, netLocalPort, tcpListen } from "nish:net"
+import { readSignal, signalFd } from "nish:process"
+import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
+import { HTTP1_CHUNKED } from "nish/net/http1-codec"
+import { Http1Config } from "nish/net/http1-server"
+import { Router, RouterLimits } from "nish/net/router"
+
+const SIGNALS: i32 = 0
+/** A turn's longest wait, so that an endless body moves without a request. */
+const TURN_MS: i32 = 5
+const FULL: i32 = 65536
+const PIECE: i32 = 16384
+/** What `/flood` sends at full speed: past what a page may take, and little enough to buffer when nobody reads it. */
+const FLOOD_FAST: i32 = 131072
+
+const bytesOf = (text: string): u8[] => {
+  const bytes: u8[] = []
+  for (let i: i32 = 0; i < toI32(text.length); i++) {
+    bytes.push(toU8(text.charCodeAt(i)))
+  }
+  return bytes
+}
+
+/** An answer with no end: `/flood` or `/drip`. */
+class Endless {
+  request: HttpServerRequest
+  piece: i32
+  sent: i32 = 0
+  constructor(request: HttpServerRequest, piece: i32) {
+    this.request = request
+    this.piece = piece
+  }
+}
+
+export const main = (): i32 => {
+  const router = new Router(new RouterLimits())
+  router.add("GET", "/*")
+  router.add("POST", "/*")
+  const server = new HttpServer(new HttpServerLimits(), router)
+  const listener: i32 = tcpListen("127.0.0.1", 0, 16)
+  const signals: i32 = signalFd()
+  if (listener < 0 || signals < 0) {
+    console.error("host-fetch server: cannot listen")
+    return 1
+  }
+  server.listenHttp1(listener, new Http1Config(), 32)
+  server.watch(signals, SIGNALS)
+  const port: i32 = netLocalPort(listener)
+  console.log(`${port}`)
+
+  const plain: u8[] = bytesOf("text/plain")
+  const json: u8[] = bytesOf("application/json")
+  const session: u8[] = bytesOf('{"server":"wss://play.test/","token":"abc"}')
+  const games: u8[] = bytesOf("the games' own session")
+  const missing: u8[] = bytesOf("no such page")
+  const filler: u8[] = new Array<u8>(FULL + 1)
+  for (let i: i32 = 0; i < toI32(filler.length); i++) {
+    filler[i] = toU8(i % 251)
+  }
+  const none: u8[][] = []
+  const away: u8[][] = [bytesOf("location")]
+  const awayTo: u8[][] = [bytesOf(`http://localhost:${port}/api/session`)]
+
+  let held: Endless[] = []
+  let running = true
+  while (running) {
+    server.wait(TURN_MS)
+    while (server.ready()) {
+      const r: HttpServerRequest = server.take()
+      if (r.pathIs("/api/session")) {
+        server.send(r, 200, json, session, 0, toI32(session.length))
+      } else if (r.pathIs("/games/api/session")) {
+        server.send(r, 200, plain, games, 0, toI32(games.length))
+      } else if (r.pathIs("/none")) {
+        server.empty(r, 204)
+      } else if (r.pathIs("/empty")) {
+        server.send(r, 200, plain, missing, 0, 0)
+      } else if (r.pathIs("/full")) {
+        server.send(r, 200, plain, filler, 0, FULL)
+      } else if (r.pathIs("/over")) {
+        server.send(r, 200, plain, filler, 0, FULL + 1)
+      } else if (r.pathIs("/echo") && r.methodIs("POST")) {
+        const status: i32 = r.headerIs("content-type", "application/json") ? 200 : 415
+        server.send(r, status, json, r.body, 0, r.bodyLength)
+      } else if (r.pathIs("/away")) {
+        server.start(r, 302, away, awayTo, 0)
+        server.end(r)
+      } else if (r.pathIs("/flood") || r.pathIs("/drip")) {
+        server.start(r, 200, none, none, HTTP1_CHUNKED)
+        held.push(new Endless(r, r.pathIs("/flood") ? PIECE : 1))
+      } else if (r.pathIs("/open")) {
+        const n: u8[] = bytesOf(`${held.length}`)
+        server.send(r, 200, plain, n, 0, toI32(n.length))
+      } else {
+        server.send(r, 404, plain, missing, 0, toI32(missing.length))
+      }
+    }
+    const still: Endless[] = []
+    for (const e of held) {
+      if (server.hungUp(e.request)) {
+        server.end(e.request)
+      } else {
+        server.write(e.request, filler, 0, e.piece)
+        e.sent += e.piece
+        if (e.sent >= FLOOD_FAST) {
+          e.piece = 1
+        }
+        still.push(e)
+      }
+    }
+    held = still
+    if (server.fired(SIGNALS)) {
+      readSignal(signals)
+      running = false
+    }
+  }
+  netClose(signals)
+  netClose(listener)
+  return 0
+}

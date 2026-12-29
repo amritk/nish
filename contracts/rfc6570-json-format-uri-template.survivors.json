@@ -1,0 +1,349 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 142,
+      "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 143,
+      "reason": "Equivalent: never answered, as every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 146,
+      "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 147,
+      "reason": "Equivalent: never answered, as every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 150,
+      "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 312,
+      "reason": "Equivalent: the caller asks only whether the answer is negative."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 702,
+      "reason": "Equivalent: U+F0000 is in `iprivate`, which a template's literals allow as well."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 712,
+      "reason": "Equivalent: every caller passes an index inside `s`, so the test is never true and its answer never given."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 713,
+      "reason": "Equivalent: every caller passes an index inside `s`, so the test is never true and its answer never given."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 716,
+      "reason": "Equivalent: every branch that goes on to use the value sets it first."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 717,
+      "reason": "Equivalent: every branch that goes on to use the value sets it first."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 727,
+      "reason": "Not reached: with the `|` every two-octet character still lands among those `ucschar` holds, and only U+0080 to U+009F should not. No row asks those: they are control characters, which a string of a contract cannot hold."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 731,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 732,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 733,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 736,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 737,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 739,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 741,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 742,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 747,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 748,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 752,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 753,
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 758,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 760,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 761,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 763,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 766,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 767,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 768,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 770,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 771,
+      "reason": "Not reached: the UTF-16 branch runs only where a string is UTF-16, under Node, and the test is compiled, where a string is UTF-8."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 773,
+      "reason": "Equivalent: a width of -1 makes the caller's step fail, and a width of 1 leaves a continuation octet as the next unit, which starts no character. Both refuse the string, as 0 does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1024,
+      "reason": "Equivalent: every index here is past the `{`, and at `length` the unit read is -1, which is no unit of the grammar."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1025,
+      "reason": "Equivalent: -1, or a width of 1 at the end of the text, makes the caller's step fail, which refuses the template as 0 does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1032,
+      "reason": "Equivalent: a width of 2 reads the second hex digit again, which is itself a `varchar`, and at `length` the unit read is -1, which is no unit of the grammar."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1043,
+      "reason": "Equivalent: the caller has just read the `{` at `open`, so the test is never true and its answer never given."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1044,
+      "reason": "Equivalent: the caller has just read the `{` at `open`, so the test is never true and its answer never given."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1047,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1050,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1053,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1055,
+      "reason": "Equivalent: the loop below reads the same `varchar` again and steps over it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1056,
+      "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1057,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1059,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1064,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1067,
+      "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1068,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1076,
+      "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1077,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1082,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1083,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1089,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1090,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1094,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1101,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar. The expression is refused for want of a `}` either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1102,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1109,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1113,
+      "reason": "Equivalent: the caller asks only whether the answer is negative, or the answer is one for a step that fails, which none does."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1124,
+      "reason": "Equivalent: the unit let in is `%`, which the caller has handled as the start of an encoding."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1129,
+      "reason": "Equivalent: the unit let in is `{`, which the caller has handled as the start of an expression."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1147,
+      "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1152,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1156,
+      "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1159,
+      "reason": "Equivalent: it reads a hex digit of the encoding again, which is itself a literal."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1160,
+      "reason": "Equivalent: 0x80 is a continuation octet, which starts no character."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 1171,
+      "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
+    }
+  ]
+}

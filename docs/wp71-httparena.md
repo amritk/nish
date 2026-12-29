@@ -181,11 +181,11 @@ on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 ([wp42](wp42-multicore-server.md)). Pinning and steering by CPU are built
 (`setCpuAffinity`, and the reuseport program behind `tcpListenFlags`'s
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
-([h3-multicore.md](h3-multicore.md)). The entry pins and does not steer
-(WP109 S2; each worker pins itself, because the released compiler the image
-installs has no `PreforkConfig.steer` yet): steering follows the CPUs the load
-generator's packets arrive on, and on a 4-CPU host two of four workers were
-seen holding every connection. How any of it scales to 32 cores, and how far
+([h3-multicore.md](h3-multicore.md)). The entry does neither.
+Steering (dropped in WP109 S2) follows the CPUs the load generator's packets
+arrive on, and on a 4-CPU host two of four workers were seen holding every
+connection. A pinned worker (until WP109 S11) waits for its CPU while another
+process uses it, though other CPUs sit idle. How any of it scales to 32 cores, and how far
 each profile is from its leader on HttpArena's machine, is not known until
 HttpArena measures the entry (S4). S4d's table has the distance from the board entries it
 ran against, on a 4-CPU container only.
@@ -196,7 +196,7 @@ ran against, on a 4-CPU container only.
   layout (`Dockerfile` from a released compiler, `meta.json`, the source on
   `nish/net/http-server` and `nish/net/prefork`), joining the 8 plaintext
   profiles of §3 that need only their routes, `async-db` and `pipelined`,
-  with one worker a core, pinned (and steered by CPU until WP109 S2), and passing `validate.sh` in an
+  with one worker a core (pinned until WP109 S11, steered by CPU until WP109 S2), and passing `validate.sh` in an
   HttpArena checkout at a named commit. A `tests/link/` case checks the
   routes' answers over loopback, as `tfb_entry` does for TechEmpower's.
 - **S2, the profiles that wait on other packages**, one stage per
@@ -205,11 +205,11 @@ ran against, on a 4-CPU container only.
   [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket (entered, on 8080's `/ws`), S2c gRPC
   after WP39 G7's h2c by preface and RSA (entered, on 8080 by preface and on
   8443; one server holds one h2c carrier, so the image runs a second process
-  for h2c on 8082, and h2c by preface allocates HTTP/2 stream tables for
-  every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against 148 MB.
-  Two `nish/net/http-server` changes, outside this package, would remove
-  both: more than one h2c carrier a server, and stream tables grown as
-  connections arrive), S2d the static pair after RSA (entered), S2e
+  for h2c on 8082, which a server with more than one h2c carrier would
+  remove. When it was entered, h2c by preface also allocated HTTP/2 stream
+  tables for every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against
+  148 MB; `nish/net/http-server` now makes a table when a connection first
+  speaks HTTP/2), S2d the static pair after RSA (entered), S2e
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after

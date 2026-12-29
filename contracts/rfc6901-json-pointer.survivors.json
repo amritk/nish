@@ -1,0 +1,24 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-pointer.ts",
+      "line": 58,
+      "reason": "equivalent mutants of jsonPointerByte: every call isJsonPointer and jsonPointerEscape make passes an index of 0 or more, so a lower bound of -1 admits no new index, and its answer past the end is only compared with \"/\", \"~\", \"0\" and \"1\" (47, 126, 48 and 49), none of which is -1, -2 or 0"
+    },
+    {
+      "file": "std/json-pointer.ts",
+      "line": 69,
+      "reason": "equivalent mutant: the extra pass at i = n reads jsonPointerByte's answer past the end, which is not \"~\", so it does nothing"
+    },
+    {
+      "file": "std/json-pointer.ts",
+      "line": 220,
+      "reason": "equivalent mutant: run is only the start of a substring, which takes a negative start as 0, until an escape sets it to i + 1"
+    },
+    {
+      "file": "std/json-pointer.ts",
+      "line": 221,
+      "reason": "equivalent mutants: the extra pass at i = -1 or at the token's length reads jsonPointerByte's answer outside the token, which is neither \"~\" nor \"/\", so it does nothing"
+    }
+  ]
+}

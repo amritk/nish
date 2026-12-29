@@ -10,6 +10,7 @@
 // REPLAY_MUTANTS are edited copies of the page's files with one check gone.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
@@ -27,6 +28,7 @@ import {
   TOLERANCE,
   WIDTH,
 } from "./passes.js"
+import { gfxPrefix } from "./game.js"
 import { demoKit } from "../demo-kit.js"
 import { gridOf, matchGrid } from "../grid.js"
 
@@ -48,10 +50,22 @@ const REFUSALS = [
   ["a refused shader leaves none of its entry point names' bytes", "bytes left 1012 0 0"],
   ["an index not below a mesh's floats or negative answers -1", "index 0 -1 -1"],
   ["a mesh with no vertices or no indices answers -1", "empty -1 -1"],
-  ["a mesh one float past the pool answers -1", "pool floats -1"],
-  ["a mesh one index past the pool answers -1", "pool indices -1"],
-  ["a mesh that fills the pool is declared and the next answers -1", "pool 1 -1"],
-  ["a mesh that is not uploaded refuses the draw and the frame", "not uploaded 11 00"],
+  ["an index past 65,535 answers -1", "16 bits 2 -1"],
+  ["a sphere of 65,533 vertices is declared and one of 65,790 answers -1", "sphere 3 -1"],
+  ["a mesh whose arrays are refused is never asked for", "asked 4"],
+  ["a mesh of the last floats of 128 MiB is declared and the next answers -1", "floats 4 -1"],
+  ["a mesh of the last index words of 64 MiB is declared and the next answers -1", "indices 5 -1"],
+  [
+    "a mesh of 150,000 floats and indices crosses in windows of 65,536 at most, each element in its place",
+    "windows 1 3 65536 150000 3 65536 150000",
+  ],
+  [
+    "a mesh whose vertices the host refuses part way answers -1 and is never drawn",
+    "vertices refused -1 1 00",
+  ],
+  ["a mesh whose indices the host refuses part way answers -1 and is never drawn", "indices refused -1 1 00"],
+  ["a mesh the host refuses, as with no device, answers -1 and is not declared", "no device -1 0 00"],
+  ["a mesh the host numbers otherwise answers -1 and is not declared", "another id -1 0 00"],
   ["one instance past GFX_MESH_INSTANCES refuses the draw and the frame", "instances 11 00 00"],
   ["a first instance past GFX_MESH_INSTANCES refuses the draw and the frame", "last instance 11 00"],
   ["no instances, a negative first and a sum past i32 refuse the draw and the frame", "range 11 00 00 00"],
@@ -64,7 +78,7 @@ const REFUSALS = [
   ],
   ["a mesh with too few floats for the shader's stride refuses the draw and the frame", "vertices 11 00"],
   ["a frame uniform past the block's 256 floats answers false", "frame uniform 1 1 0 0"],
-  ["256 meshes are declared and a 257th answers -1", "meshes 256 -1"],
+  ["1,024 meshes are declared and a 1,025th answers -1", "meshes 1024 -1"],
 ]
 
 // One refusal of std/gfx/mesh.ts or std/gfx/pass.ts gone, and the line of
@@ -72,7 +86,7 @@ const REFUSALS = [
 // The mutant's sum of an offset and its bytes is an i64, because the other
 // mutants take away what proves the i32 one fits.
 // Not here: a bound the module also needs for its own index (a location over
-// 15, a 257th mesh, a mesh that is not declared, a dead shader's id, a frame
+// 15, a 1,025th mesh, a mesh that is not declared, a dead shader's id, a frame
 // uniform past the block), where a second check or the prover stands behind
 // the first.
 const NATIVE_MUTANTS = [
@@ -179,21 +193,71 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "|| floats < 1 || count < 1",
     to: "|| floats < 1 || (!PICKED && count < 1)",
-    line: "empty -1 -1",
+    // The mesh is still refused, once it has been asked for.
+    line: "asked 4",
   },
   {
-    guard: "the pool's floats",
+    guard: "an index past 16 bits",
     file: "mesh.ts",
-    was: "|| floats > GFX_MAX_MESH_FLOATS - firstFloat",
-    to: "|| (!PICKED && floats > GFX_MAX_MESH_FLOATS - firstFloat)",
-    line: "pool floats -1",
+    was: "|| index > MESH_LARGEST_INDEX",
+    to: "|| (!PICKED && index > MESH_LARGEST_INDEX)",
+    line: "16 bits 2 -1",
   },
   {
-    guard: "the pool's indices",
+    guard: "the floats of every mesh",
     file: "mesh.ts",
-    was: "|| count > GFX_MAX_MESH_INDICES - firstWord * 2",
-    to: "|| (!PICKED && count > GFX_MAX_MESH_INDICES - firstWord * 2)",
-    line: "pool indices -1",
+    was: "!(usedFloats + toF64(floats) <= toF64(MESH_FLOATS)) ||",
+    to: "(!PICKED && !(usedFloats + toF64(floats) <= toF64(MESH_FLOATS))) ||",
+    line: "floats 4 -1",
+  },
+  {
+    guard: "the index words of every mesh",
+    file: "mesh.ts",
+    was: "!(usedWords + words <= toF64(MESH_INDEX_WORDS))",
+    to: "(!PICKED && !(usedWords + words <= toF64(MESH_INDEX_WORDS)))",
+    line: "indices 5 -1",
+  },
+  {
+    guard: "the word a last odd index takes",
+    file: "mesh.ts",
+    was: "(toF64(count) + 1.0) / 2.0",
+    to: "(toF64(count) + (PICKED ? 0.0 : 1.0)) / 2.0",
+    line: "indices 5 -1",
+  },
+  {
+    guard: "the windows of the vertices",
+    file: "mesh.ts",
+    was: "if (floats <= MESH_WINDOW) {",
+    to: "if (PICKED || floats <= MESH_WINDOW) {",
+    line: "windows 1 3 65536 150000 3 65536 150000",
+  },
+  {
+    guard: "the windows of the indices",
+    file: "mesh.ts",
+    was: "if (count <= MESH_WINDOW) {",
+    to: "if (PICKED || count <= MESH_WINDOW) {",
+    line: "windows 1 3 65536 150000 3 65536 150000",
+  },
+  {
+    guard: "a refused write of vertices",
+    file: "mesh.ts",
+    was: "if (!sendVertexPart(id, vertices, from, end)) {",
+    to: "if (!sendVertexPart(id, vertices, from, end) && !PICKED) {",
+    line: "vertices refused -1 1 00",
+  },
+  {
+    guard: "a refused write of indices",
+    file: "mesh.ts",
+    was: "if (!sendIndexPart(id, indices, from, end)) {",
+    to: "if (!sendIndexPart(id, indices, from, end) && !PICKED) {",
+    line: "indices refused -1 1 00",
+  },
+  {
+    guard: "a refused mesh",
+    file: "mesh.ts",
+    was: "!== id + 1) {",
+    to: "!== id + 1 && !PICKED) {",
+    line: "no device -1 0 00",
   },
   {
     guard: "a negative first instance",
@@ -210,17 +274,17 @@ const NATIVE_MUTANTS = [
     line: "range 11 00 00 00",
   },
   {
-    guard: "a mesh that is not uploaded",
+    guard: "a mesh that is not all sent",
     file: "mesh.ts",
-    was: "if (GFX_MESH_TABLE[at + 5] !== 1) {",
-    to: "if (!PICKED && GFX_MESH_TABLE[at + 5] !== 1) {",
-    line: "not uploaded 11 00",
+    was: "if (GFX_MESH_TABLE[at + 3] !== 1) {",
+    to: "if (!PICKED && GFX_MESH_TABLE[at + 3] !== 1) {",
+    line: "vertices refused -1 1 00",
   },
   {
     guard: "the mesh's floats against the shader's stride",
     file: "mesh.ts",
-    was: "if ((toF64(GFX_MESH_TABLE[at + 4]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at + 1])) {",
-    to: "if (!PICKED && (toF64(GFX_MESH_TABLE[at + 4]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at + 1])) {",
+    was: "if ((toF64(GFX_MESH_TABLE[at + 2]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at])) {",
+    to: "if (!PICKED && (toF64(GFX_MESH_TABLE[at + 2]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at])) {",
     line: "vertices 11 00",
   },
   {
@@ -239,23 +303,16 @@ const NATIVE_MUTANTS = [
   },
 ]
 
-// A pool of two meshes, a square and a triangle of two floats a vertex, and
-// one shader over 16-byte instances, uploaded to a device that only keeps a
-// log. `edit` changes the storage first. Self-contained: pageRun is also run
+// Two meshes, a square and a triangle of two floats a vertex, and one shader
+// over 16-byte instances, sent to a device that only keeps a log. `edit` changes the storage first. Self-contained: pageRun is also run
 // from its source text.
 const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
-  const at = { GFX_MESH_POOL: 64, GFX_MESH_INDICES: 128, GFX_MESH_FRAME: 256, GFX_MESH_INSTANCES: 2048 }
-  const memory = { buffer: new ArrayBuffer(8192) }
-  const state = new Float64Array(26)
+  const memory = { buffer: new ArrayBuffer(524288) }
+  new Float32Array(memory.buffer, 4096).set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  new Int32Array(memory.buffer, 8192).set([0, 1, 2, 2, 3, 0, 0, 1, 2, 65535, 65536, -1])
+  const state = new Float64Array(31)
   state.set([2, 14, 5, 64], 22)
-  const table = new Int32Array(256 * 6)
-  table.set([0, 8, 0, 6, 3, 0, 8, 6, 6, 3, 2, 0])
-  const pairs = [0, 1, 2, 2, 3, 0, 0, 1, 2, 0]
-  const indices = new Int32Array(16384)
-  pairs.forEach((v, i) => {
-    indices[i >> 1] |= v << ((i & 1) * 16)
-  })
-  const shaders = new Int32Array(32 * 14)
+  const shaders = new Int32Array(32 * 19)
   shaders.set([1, 0, 0, 0, 0, 8, 16, 2], 6)
   const attributes = new Int32Array(32 * 16 * 4)
   attributes.set([0x1d, 0, 0, 0, 0x1f, 0, 1, 1])
@@ -265,8 +322,6 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
     GFX_PASS_STATE: state,
     GFX_PASS_SHADERS: shaders,
     GFX_PASS_SHADER_BYTES: bytes,
-    GFX_MESH_TABLE: table,
-    GFX_MESH_INDICES: indices,
     GFX_MESH_ATTRIBUTES: attributes,
   }
   edit(s)
@@ -282,13 +337,30 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
       return { id, destroy: () => destroyed.push(id) }
     },
     queue: {
-      writeBuffer: (buffer, offset, source, from, length) =>
-        writes.push([buffer.id, offset, source === memory.buffer, from, length].join(" ")),
+      writeBuffer: (buffer, offset, source, from = 0, length = source.length) => {
+        const what =
+          source === memory.buffer ? ["memory", from, length] : [...source.subarray(from, from + length)]
+        writes.push([buffer.id, offset, ...what].join(" "))
+      },
     },
   }
-  const layout = Object.fromEntries(Object.entries(at).map(([name, a]) => [name, { at: a }]))
-  const open = () => createMeshes({ device, memory, layout, storage: () => s })
-  return { open, s, made, destroyed, writes }
+  const layout = { GFX_MESH_FRAME: { at: 256 }, GFX_MESH_INSTANCES: { at: 2048 } }
+  // No mesh yet; then with the meshes setup sends: 8 floats and 6 indices, and 6 floats and 3.
+  const bare = () => createMeshes({ device, memory, layout })
+  const answers = []
+  const open = () => {
+    const meshes = bare()
+    answers.push(
+      meshes.make(8, 6, 0),
+      meshes.vertices(0, 0, 4096, 0, 8),
+      meshes.indices(0, 0, 8192, 0, 6),
+      meshes.make(6, 3, 0),
+      meshes.vertices(1, 0, 4096, 8, 6),
+      meshes.indices(1, 0, 8192, 6, 3)
+    )
+    return meshes
+  }
+  return { bare, open, s, answers, made, destroyed, writes }
 }
 
 // What page-gfx-mesh.mjs does with the tables of a game's memory, each check
@@ -308,43 +380,129 @@ const pageRun = (createMeshes, check) => {
   const good = meshWorld(createMeshes)
   const meshes = good.open()
   check(
-    "gfx meshes: setup's meshes are uploaded in two writes, into one vertex and one index buffer",
-    good.s.GFX_MESH_TABLE[5] === 1 &&
-      good.s.GFX_MESH_TABLE[11] === 1 &&
-      good.made.join() === "56,20,262144" &&
-      good.writes.join() === "0 0 true 64 56,1 0 true 128 20"
+    "gfx meshes: setup's meshes are written as they cross, one after another in one vertex and one index buffer",
+    good.answers.join() === "1,1,1,2,1,1" &&
+      good.made.join() === "262144,4194304,1048576" &&
+      good.writes.join() ===
+        [
+          "1 0 1 2 3 4 5 6 7 8",
+          "2 0 0 1 2 2 3 0",
+          "1 32 9 10 11 12 13 14",
+          // A write is a multiple of 4 bytes, so a 0 follows the third index.
+          "2 12 0 1 2 0",
+        ].join()
   )
 
-  const live = (edit, mesh = 0) => {
-    const w = meshWorld(createMeshes, (s) => edit(s.GFX_MESH_TABLE))
-    return attempt(() => w.open() && w.s.GFX_MESH_TABLE[mesh * 6 + 5])
-  }
-  const dead = (name, edit, mesh) =>
-    check(`gfx meshes: a mesh whose ${name} is not uploaded`, live(edit, mesh) === 0)
-  dead("first float is negative", (t) => (t[0] = -1))
-  dead("floats end past the pool", (t) => (t[7] = 7), 1)
-  dead("first index is negative", (t) => (t[2] = -1))
-  dead("indices end past the pool", (t) => (t[9] = 5), 1)
-
-  const pool = (slot, n) => {
-    const w = meshWorld(createMeshes, (s) => (s.GFX_PASS_STATE[slot] = n))
-    return attempt(() => {
-      w.open()
-      return w.made.length
-    })
-  }
-  check("gfx meshes: a vertex pool past its size uploads nothing", pool(23, 262145) === 0)
-  check("gfx meshes: an index pool past its size uploads nothing", pool(24, 16385) === 0)
-  const over = meshWorld(createMeshes, (s) => {
-    const table = new Int32Array(257 * 6)
-    table.set(s.GFX_MESH_TABLE.subarray(0, 12))
-    table.set(s.GFX_MESH_TABLE.subarray(0, 6), 256 * 6)
-    s.GFX_MESH_TABLE = table
-    s.GFX_PASS_STATE[22] = 257
+  const asked = (name, expected, ...asks) =>
+    check(
+      `gfx meshes: ${name}`,
+      attempt(() => {
+        const made = meshWorld(createMeshes).bare()
+        return asks.map((ask) => made.make(...ask)).join()
+      }) === expected
+    )
+  asked("a mesh with a flag is not made", "0", [6, 3, 1])
+  asked("a mesh with no floats is not made", "0", [0, 3, 0])
+  asked("a mesh with no indices is not made", "0", [6, 0, 0])
+  asked("the last floats of 128 MiB are given, and no more", "1,2,0", [33554426, 1, 0], [6, 1, 0], [1, 1, 0])
+  asked(
+    "the last index words of 64 MiB are given, and no more",
+    "1,2,0",
+    [1, 33554429, 0],
+    [1, 1, 0],
+    [1, 1, 0]
+  )
+  const most = attempt(() => {
+    const made = meshWorld(createMeshes).bare()
+    return Array.from({ length: 1025 }, () => made.make(1, 1, 0))
+  })
+  check("gfx meshes: the 1,025th mesh is not made", most[1023] === 1024 && most[1024] === 0)
+  const packed = meshWorld(createMeshes)
+  attempt(() => {
+    const made = packed.bare()
+    // 4 MiB, a float, one over 4 MiB and a float more.
+    for (const floats of [1048576, 1, 1048577, 1]) {
+      made.make(floats, 1, 0)
+    }
+    made.vertices(3, 0, 4096, 0, 1)
   })
   check(
-    "gfx meshes: the 257th mesh is not read",
-    attempt(() => over.open() && over.s.GFX_MESH_TABLE[5]) === 1 && over.s.GFX_MESH_TABLE[256 * 6 + 5] === 0
+    "gfx meshes: a mesh that does not fit starts the next buffer, and one larger than a buffer has its own",
+    packed.made.join() === "262144,4194304,1048576,4194304,4194308" && packed.writes.join() === "3 4 1"
+  )
+
+  // Each window is written to a mesh of 4 floats and 5 indices, and to one of 65,537.
+  const windows = (name, method, expected, ...asks) =>
+    check(
+      `gfx meshes: a window of ${name}`,
+      attempt(() => {
+        const made = meshWorld(createMeshes).bare()
+        made.make(4, 5, 0)
+        made.make(65537, 65537, 0)
+        return asks.map((ask) => made[method](...ask)).join()
+      }) === expected
+    )
+  windows(
+    "a mesh that is not made is not written",
+    "vertices",
+    "0,0",
+    [2, 0, 4096, 0, 1],
+    [-1, 0, 4096, 0, 1]
+  )
+  windows(
+    "indices of a mesh that is not made is not written",
+    "indices",
+    "0,0",
+    [2, 0, 8192, 0, 2],
+    [-1, 0, 8192, 0, 2]
+  )
+  windows("nothing is not written", "vertices", "0", [0, 0, 4096, 0, 0])
+  windows(
+    "65,536 elements is written, and one of 65,537 is not",
+    "vertices",
+    "0,1",
+    [1, 0, 4096, 0, 65537],
+    [1, 0, 4096, 0, 65536]
+  )
+  windows(
+    "floats that are not the mesh's next is not written",
+    "vertices",
+    "0,1,0",
+    [0, 1, 4096, 0, 2],
+    [0, 0, 4096, 0, 2],
+    [0, 0, 4096, 0, 2]
+  )
+  windows(
+    "floats past the mesh's is not written",
+    "vertices",
+    "0,1,0",
+    [0, 0, 4096, 0, 5],
+    [0, 0, 4096, 0, 4],
+    [0, 4, 4096, 0, 1]
+  )
+  windows("floats at no multiple of 4 is not written", "vertices", "0", [0, 0, 4098, 0, 1])
+  windows(
+    "floats that leaves memory is not written",
+    "vertices",
+    "0,1",
+    [0, 0, 524280, 0, 3],
+    [0, 0, 524280, 0, 2]
+  )
+  windows(
+    "indices of an odd count is written only when it ends the mesh",
+    "indices",
+    "0,1,1",
+    [0, 0, 8192, 0, 3],
+    [0, 0, 8192, 0, 2],
+    [0, 2, 8192, 0, 3]
+  )
+  windows(
+    "indices past 65,535 is not written",
+    "indices",
+    "0,0,1",
+    [0, 0, 8192, 9, 2],
+    [0, 0, 8192, 10, 2],
+    [0, 0, 8192, 8, 2]
   )
 
   const shader = attempt(() => meshes.shader(good.s, 0))
@@ -404,11 +562,12 @@ const pageRun = (createMeshes, check) => {
   refused("entry point name starts past its end", entry, (t) => t.set([5, 4], 7))
   refused("entry point name ends past the bytes", entry, (t) => t.set([0, 65537], 7))
 
-  const drawn = (commands, edit = () => undefined) => {
+  const drawn = (commands, edit = () => undefined, more = () => undefined) => {
     const w = meshWorld(createMeshes, edit)
     return attempt(() => {
       const made = w.open()
       made.shader(w.s, 0)
+      more(made)
       return made.drawable(commands, 0, w.s.GFX_PASS_STATE)
     })
   }
@@ -430,8 +589,8 @@ const pageRun = (createMeshes, check) => {
     "gfx meshes: a shader takes meshes by the stride it was built with, not the one its row holds now",
     attempt(() => built.strided(0)) === true && attempt(() => built.strided(1)) === false
   )
-  const undrawn = (name, commands, edit) =>
-    check(`gfx meshes: a draw ${name} is not drawn`, drawn(commands, edit) === false)
+  const undrawn = (name, commands, edit, more) =>
+    check(`gfx meshes: a draw ${name} is not drawn`, drawn(commands, edit, more) === false)
   undrawn("of a shader that was never built", row(1))
   undrawn("of a mesh that is not declared", row(0, 2))
   undrawn("of a shader with no vertex stride", row(), (s) => {
@@ -442,8 +601,23 @@ const pageRun = (createMeshes, check) => {
     row(),
     (s) => (s.GFX_PASS_SHADERS[11] = 12)
   )
-  // The table still says the largest index is 3.
-  undrawn("of an index changed after the mesh was declared", row(), (s) => (s.GFX_MESH_INDICES[0] = 9 << 16))
+  undrawn("of a mesh with half its floats", row(0, 2), undefined, (made) => {
+    made.make(8, 3, 0)
+    made.vertices(2, 0, 4096, 0, 4)
+    made.indices(2, 0, 8192, 0, 3)
+  })
+  undrawn("of a mesh with half its indices", row(0, 2), undefined, (made) => {
+    made.make(8, 4, 0)
+    made.vertices(2, 0, 4096, 0, 8)
+    made.indices(2, 0, 8192, 0, 2)
+  })
+  // The first window holds 3 and 0, and the second, 0 and 1, fits.
+  undrawn("of a mesh whose largest index came in an earlier window", row(0, 2), undefined, (made) => {
+    made.make(4, 4, 0)
+    made.vertices(2, 0, 4096, 0, 4)
+    made.indices(2, 0, 8192, 4, 2)
+    made.indices(2, 2, 8192, 0, 2)
+  })
   undrawn("from a negative first instance", row(0, 0, 2, -1))
   undrawn("from a first instance past the largest", row(0, 0, 1, 4194305), noInstances)
   undrawn("of an instance past the last one written", row(0, 0, 2, 15))
@@ -455,75 +629,148 @@ const pageRun = (createMeshes, check) => {
   meshes.write(good.s.GFX_PASS_STATE, { id: "frame" })
   check(
     "gfx meshes: a frame's instances cross in one write, straight from GFX_MESH_INSTANCES",
-    good.writes.join() === "frame 0 true 256 1024,2 0 true 2048 256"
+    good.writes.join() === "frame 0 memory 256 1024,0 0 memory 2048 256"
   )
   good.writes.length = 0
   good.s.GFX_PASS_STATE[25] = 65537
   meshes.write(good.s.GFX_PASS_STATE, { id: "frame" })
   check(
     "gfx meshes: instances past GFX_MESH_INSTANCES are not written",
-    good.writes.join() === "frame 0 true 256 1024"
+    good.writes.join() === "frame 0 memory 256 1024"
+  )
+  const none = meshWorld(createMeshes)
+  const wrote = attempt(() => none.bare().write(none.s.GFX_PASS_STATE, { id: "frame" }))
+  check(
+    "gfx meshes: a game that declares no mesh makes no buffer and writes no instance",
+    wrote === undefined && none.made.length === 0 && none.writes.join() === "frame 0 memory 256 1024"
   )
 
   const calls = []
   const encoder = {
     setIndexBuffer: (b, format) => calls.push(`index ${b.id} ${format}`),
-    setVertexBuffer: (slot, b, offset = 0) => calls.push(`vertex ${slot} ${b.id} ${offset}`),
+    setVertexBuffer: (slot, b, ...range) => calls.push(["vertex", slot, b.id, ...range].join(" ")),
     drawIndexed: (...args) => calls.push(`draw ${args.join(" ")}`),
   }
+  // More than a shared buffer's indices, so mesh 2 has an index buffer of its own.
+  meshes.make(1, 524289, 0)
   meshes.begin()
   meshes.draw(encoder, row(0, 0, 2, 0), 0)
   meshes.draw(encoder, row(0, 0, 3, 2), 0)
   meshes.draw(encoder, row(0, 1, 1, 5), 0)
+  meshes.draw(encoder, row(0, 2, 1, 0), 0)
   meshes.begin()
   meshes.draw(encoder, row(0, 1, 1, 6), 0)
   check(
-    "gfx meshes: a pass binds the index and instance buffers once, and the vertices again only for another mesh",
+    "gfx meshes: a pass binds the instances once, the vertices for another mesh and the indices for another buffer",
     calls.join() ===
       [
-        "index 1 uint16,vertex 1 2 0,vertex 0 0 0,draw 6 2 0 0 0,draw 6 3 0 0 2",
-        "vertex 0 0 32,draw 3 1 6 0 5",
-        "index 1 uint16,vertex 1 2 0,vertex 0 0 32,draw 3 1 6 0 6",
+        "vertex 1 0,index 2 uint16,vertex 0 1 0 32,draw 6 2 0 0 0,draw 6 3 0 0 2",
+        "vertex 0 1 32 24,draw 3 1 6 0 5",
+        "index 3 uint16,vertex 0 1 56 4,draw 524289 1 0 0 0",
+        "vertex 1 0,index 2 uint16,vertex 0 1 32 24,draw 3 1 6 0 6",
       ].join()
   )
 
   meshes.destroy()
   const half = meshWorld(createMeshes, () => undefined, 2)
-  const failed = attempt(half.open)
+  const unmade = half.bare()
+  const failed = attempt(() => unmade.make(1, 1, 0))
+  unmade.destroy()
   check(
     "gfx meshes: the buffers are destroyed with the game, and when a later one cannot be made",
-    good.destroyed.join() === "0,1,2" && failed === "threw no memory" && half.destroyed.join() === "0,1"
+    good.destroyed.join() === "0,1,2,3" && failed === "threw no memory" && half.destroyed.join() === "0,1"
   )
 }
 
-const PAGE_CHECKS = 39
+const PAGE_CHECKS = 52
 
 // One check of page-gfx-mesh.mjs gone, and the check of pageRun that fails. Not
 // here: an attribute's step, which its stride, then undefined, refuses again.
 const PAGE_MUTANTS = [
+  ["flags === 0 &&", "", "a mesh with a flag is not made"],
   [
-    "within(st[STATE_VERTEX_FLOATS], 0, MAX_MESH_FLOATS) ?",
-    "true ?",
-    "a vertex pool past its size uploads nothing",
+    "within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&",
+    "floats <= MAX_MESH_FLOATS - heldFloats &&",
+    "a mesh with no floats is not made",
   ],
   [
-    "within(st[STATE_INDEX_WORDS], 0, MAX_MESH_INDICES / 2) ?",
-    "true ?",
-    "an index pool past its size uploads nothing",
-  ],
-  ["&& id < MAX_MESHES", "", "the 257th mesh is not read"],
-  ["within(start, 0, vertexFloats) &&", "", "a mesh whose first float is negative is not uploaded"],
-  ["within(floats, 1, vertexFloats - start) &&", "", "a mesh whose floats end past the pool is not uploaded"],
-  ["within(firstIndex, 0, indices) &&", "", "a mesh whose first index is negative is not uploaded"],
-  [
-    "within(count, 1, indices - firstIndex);",
-    "true;",
-    "a mesh whose indices end past the pool is not uploaded",
+    "within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&",
+    "within(floats, 1, MAX_MESH_FLOATS) &&",
+    "the last floats of 128 MiB are given, and no more",
   ],
   [
-    "largest = Math.max(largest, (i & 1 ? pair >>> 16 : pair) & 0xffff);",
-    "largest = table[id * MESH_INTS + 4];",
-    "a draw of an index changed after the mesh was declared is not drawn",
+    "within(count, 1, (MAX_MESH_WORDS - heldWords) * 2);",
+    "count <= (MAX_MESH_WORDS - heldWords) * 2;",
+    "a mesh with no indices is not made",
+  ],
+  [
+    "within(count, 1, (MAX_MESH_WORDS - heldWords) * 2);",
+    "within(count, 1, MAX_MESH_WORDS * 2);",
+    "the last index words of 64 MiB are given, and no more",
+  ],
+  ["Math.ceil(count / 2)", "Math.floor(count / 2)", "the last index words of 64 MiB are given, and no more"],
+  ["meshes.length < MAX_MESHES &&", "", "the 1,025th mesh is not made"],
+  [
+    "if (bytes > size) return { buffer: buffer(bytes, kind), at: 0 };",
+    "",
+    "a mesh that does not fit starts the next buffer, and one larger than a buffer has its own",
+  ],
+  [
+    "if (used + bytes > size) {",
+    "if (current === null) {",
+    "a mesh that does not fit starts the next buffer, and one larger than a buffer has its own",
+  ],
+  [
+    "const from = m && window(Float32Array,",
+    "const from = window(Float32Array,",
+    "a window of a mesh that is not made is not written",
+  ],
+  [
+    "const from = m && window(Uint32Array,",
+    "const from = window(Uint32Array,",
+    "a window of indices of a mesh that is not made is not written",
+  ],
+  ["within(n, 1, MAX_WINDOW) &&", "within(n, 0, MAX_WINDOW) &&", "a window of nothing is not written"],
+  [
+    "within(n, 1, MAX_WINDOW) &&",
+    "n > 0 &&",
+    "a window of 65,536 elements is written, and one of 65,537 is not",
+  ],
+  ["to >>> 0 === sent &&", "", "a window of floats that are not the mesh's next is not written"],
+  ["sent + n <= size &&", "", "a window of floats past the mesh's is not written"],
+  ["&& from % 4 === 0;", ";", "a window of floats at no multiple of 4 is not written"],
+  [
+    "ok && from + n * 4 <= memory.buffer.byteLength ?",
+    "ok ?",
+    "a window of floats that leaves memory is not written",
+  ],
+  [
+    " || (n % 2 !== 0 && m.sentIndices + n !== m.count)",
+    "",
+    "a window of indices of an odd count is written only when it ends the mesh",
+  ],
+  ["if (largest > MAX_INDEX) return 0;", "", "a window of indices past 65,535 is not written"],
+  [
+    "if (n % 2 !== 0) packed[n] = 0;",
+    "",
+    "setup's meshes are written as they cross, one after another in one vertex and one index buffer",
+  ],
+  [
+    "let largest = m.largest;",
+    "let largest = 0;",
+    "a draw of a mesh whose largest index came in an earlier window is not drawn",
+  ],
+  ["mesh.sentFloats === mesh.floats &&", "", "a draw of a mesh with half its floats is not drawn"],
+  ["mesh.sentIndices === mesh.count &&", "", "a draw of a mesh with half its indices is not drawn"],
+  [
+    "instances !== null && within(used",
+    "within(used",
+    "a game that declares no mesh makes no buffer and writes no instance",
+  ],
+  [
+    "if (bound?.indices.buffer !== indices.buffer)",
+    "if (bound === null)",
+    "a pass binds the instances once, the vertices for another mesh and the indices for another buffer",
   ],
   [
     "if (cullMode === undefined) throw",
@@ -571,7 +818,7 @@ const PAGE_MUTANTS = [
   ],
   [
     "strided: (id) => (strides[id]?.[0] ?? 0) > 0,",
-    "strided: (id) => s.GFX_PASS_SHADERS[id * SHADER_INTS + SHADER_LAYOUT] > 0,",
+    "strided: (id) => (strides[id]?.[0] ?? 0) >= 0,",
     "a shader takes meshes by the stride it was built with, not the one its row holds now",
   ],
   ["stride !== null &&", "", "a draw of a shader that was never built is not drawn"],
@@ -610,7 +857,7 @@ const PAGE_MUTANTS = [
 // of a plain draw of a shader that takes meshes.
 const replayRun = (drawable, records, check) => {
   const half = (answers, takes = false) => ({ drawable: () => answers, strided: () => takes })
-  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0]
+  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0, -1]
   const answer = (command, meshes) => {
     const s = records.storageOf([records.pass(8), command], { draws: 1 })
     try {
@@ -648,7 +895,8 @@ const REPLAY_MUTANTS = [
   [" && !meshes?.strided(shader)", "", "a plain draw of a shader that takes meshes"],
 ]
 
-const answersOf = (body) => `const got = {}
+/** A script's text that prints, as JSON, what each `check` call of `body` answered. */
+export const answersOf = (body) => `const got = {}
 const check = (name, ok) => {
   got[name] = ok
 }
@@ -664,9 +912,9 @@ console.log(JSON.stringify(got))
  * `source` copied to `dir` once unedited, where `script` answers `count` checks
  * and all of them true, and once for each of `mutants`, `[was, to, fails]`,
  * where the check named `fails` answers false: a throw or a missing answer
- * is no kill.
+ * is no kill. `label` opens each check's name.
  */
-const pageMutants = ({ check }, dir, script, source, count, mutants) => {
+export const pageMutants = ({ check }, label, dir, script, source, count, mutants) => {
   const run = (name, edits) => {
     const page = writePage(dir, name, edits, source)
     return page.file === null
@@ -676,7 +924,7 @@ const pageMutants = ({ check }, dir, script, source, count, mutants) => {
   const base = run(`${source}-none`, [])
   const names = Object.keys(base.got ?? {})
   check(
-    `gfx meshes: the page run over an unedited copy of ${source}, in a process of its own, answers every check true`,
+    `${label}: the page run over an unedited copy of ${source}, in a process of its own, answers every check true`,
     names.length === count && names.every((n) => base.got[n] === true),
     base.got === null ? base.why : JSON.stringify(base.got)
   )
@@ -684,7 +932,7 @@ const pageMutants = ({ check }, dir, script, source, count, mutants) => {
     const { got, why } = run(`${source}-${i}`, [[was, to]])
     const named = names.find((n) => n.endsWith(fails))
     check(
-      `gfx meshes: a page mutant with no "${was}" fails "${fails}"`,
+      `${label}: a page mutant with no "${was}" fails "${fails}"`,
       got !== null && named !== undefined && got[named] === false,
       got === null ? why : JSON.stringify(got)
     )
@@ -706,7 +954,7 @@ const meshWorld = ${meshWorld.toString()}
 const pageRun = ${pageRun.toString()}
 ${answersOf("  pageRun(createGfxMeshes, check)")}`
   )
-  pageMutants(helpers, dir, script, "page-gfx-mesh.mjs", PAGE_CHECKS, PAGE_MUTANTS)
+  pageMutants(helpers, "gfx meshes", dir, script, "page-gfx-mesh.mjs", PAGE_CHECKS, PAGE_MUTANTS)
   const replay = path.join(dir, "replay-run.mjs")
   fs.writeFileSync(
     replay,
@@ -715,15 +963,21 @@ import * as records from ${JSON.stringify(new URL("./passes.js", import.meta.url
 const replayRun = ${replayRun.toString()}
 ${answersOf("  replayRun(passesDrawable, records, check)")}`
   )
-  pageMutants(helpers, dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
+  pageMutants(helpers, "gfx meshes", dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
 
 /**
  * The line of a run of tests/gfx/meshes-native.ts that counts its frames:
- * none was left undrawn, and `leftover` is the arena bytes a frame after the
- * first left behind.
+ * none was left undrawn, and `leftover` is the arena bytes the frames left
+ * behind.
  */
 const RAN = /^frames (\d+) unready 0 leftover 0$/
+
+/**
+ * The memory tests/gfx/meshes-big.ts is pinned to: the arrays of its largest
+ * mesh take 2.6 MiB and those of all its meshes together 10.1 MiB.
+ */
+const BIG_MEMORY_MIB = 8
 
 const nativeChecks = (helpers) => {
   const { check, shown, buildDir } = helpers
@@ -731,7 +985,9 @@ const nativeChecks = (helpers) => {
   if (ran === null) {
     return
   }
-  const [stored, frames, ...grid] = ran.stdout.trimEnd().split("\n")
+  const [stored, frames, ...rest] = ran.stdout.trimEnd().split("\n")
+  const grid = rest.slice(0, -1)
+  const buffers = rest.at(-1) ?? ""
   const off = matchGrid("meshes", grid.join("\n"), TOLERANCE)
   check("gfx meshes: natively, tests/gfx/meshes.ts draws its reference grid", off === null, off ?? "")
   check(
@@ -740,53 +996,223 @@ const nativeChecks = (helpers) => {
     stored
   )
   check("gfx meshes: natively, 3 frames are all drawn", frames === "frames 3 unready 0 leftover 0", frames)
-  const long = spawnSync(path.join(buildDir, "gfx-meshes", "gfx-meshes"), ["--long"], {
-    encoding: "utf8",
-    timeout: 120000,
-  })
+  const exe = path.join(buildDir, "gfx-meshes", "gfx-meshes")
+  const long = spawnSync(exe, ["--long"], { encoding: "utf8", timeout: 120000 })
   check(
-    "gfx meshes: natively, 600 frames allocate nothing after the first",
+    "gfx meshes: natively, 600 frames allocate nothing, the first that draws a mesh among them",
     long.status === 0 && long.stdout.split("\n")[1] === "frames 600 unready 0 leftover 0",
     shown(long)
   )
-}
-
-/** tests/gfx/meshes-refuse.ts over the module and over its mutants, with no device. */
-const refusalChecks = (helpers) => {
-  const { has, check, skip, shown, root, buildDir } = helpers
-  if (!has("clang")) {
-    skip("gfx meshes: clang is not on PATH, so tests/gfx/meshes-refuse.ts is not run")
+  // The same setup with no mesh drawn: what it made, no frame had to.
+  const idle = spawnSync(exe, ["--idle"], { encoding: "utf8", timeout: 120000 })
+  const idleBuffers = idle.stdout.trimEnd().split("\n").at(-1)
+  check(
+    "gfx meshes: natively, the first frame that draws a mesh makes no GPU buffer when setup declared it",
+    idle.status === 0 && /^buffers [1-9]\d*$/.test(buffers) && idleBuffers === buffers,
+    `drawn ${buffers}\n${shown(idle)}`
+  )
+  const big = nativeRun(helpers, "meshes-big-native.ts", "gfx-meshes-big")
+  if (big === null) {
     return
   }
-  const kit = demoKit(helpers, "meshes.js")
-  const { exe, result } = kit.link("tests/gfx/meshes-refuse.ts")
-  const ran = exe === null ? result : kit.run(exe)
-  const lines = ran.stdout.trimEnd().split("\n")
-  for (const [what, line] of REFUSALS) {
-    check(`gfx meshes: ${what}`, ran.status === 0 && lines.includes(line), shown(ran))
+  const [refused, drawn, ...cells] = big.stdout.trimEnd().split("\n")
+  const wrong = matchGrid("meshes-big", cells.join("\n"), TOLERANCE)
+  check(
+    "gfx meshes: natively, 300 meshes declared after the loop has started, one of 62,500 vertices, draw their reference grid",
+    refused === "refused 0" && drawn === "frames 3 unready 0" && wrong === null,
+    `${refused}\n${drawn}\n${wrong ?? ""}`
+  )
+}
+
+/**
+ * tests/gfx/meshes-shim.c over copies of runtime/gfx/nish-gfx.c with one guard
+ * changed, `[was, to, fails]`: `fails` is the line it then prints, or `null`
+ * where the guard kept it from reading memory that is not there.
+ */
+const SHIM_MUTANTS = [
+  ["dev == NULL || mesh_device != NULL", "mesh_device != NULL", "a null device was lent"],
+  ["dev == NULL || mesh_device != NULL", "dev == NULL", "a device was not lent once"],
+  ["if (lend != (void *)&mesh_device) return;", "", "a pointer that is no lend ended it"],
+  ["  mesh_count = 0;\n", "", "the meshes of an earlier lend were counted"],
+  ["  mesh_floats = 0;\n", "", "the meshes of an earlier lend were counted"],
+  ["  mesh_words = 0;\n", "", "the indices of an earlier lend were counted"],
+  ["mesh_device == NULL || flags != 0", "flags != 0", null],
+  ["mesh_device == NULL || flags != 0", "mesh_device == NULL", "a flag was not refused"],
+  [" || mesh_count >= MESHES_MAX", "", "a mesh past 1,024 was not refused"],
+  ["|| floats == 0 ", "", "a mesh of no vertices was not refused"],
+  [" || indices == 0) return 0;", ") return 0;", "a mesh of no indices was not refused"],
+  ["floats > MESH_FLOATS_MAX - mesh_floats", "0", "vertices past 128 MiB were not refused"],
+  ["MESH_FLOATS_MAX - mesh_floats", "MESH_FLOATS_MAX", "vertices past 128 MiB together were not refused"],
+  ["words > MESH_WORDS_MAX - mesh_words", "0", "indices past 64 MiB were not refused"],
+  ["MESH_WORDS_MAX - mesh_words", "MESH_WORDS_MAX", "indices past 64 MiB together were not refused"],
+  ["indices / 2 + indices % 2;", "indices / 2;", "indices past 64 MiB were not refused"],
+  ["size > shelf->size - shelf->used", "0", "a full buffer took another mesh"],
+  ["mesh >= 0 && mesh < mesh_count", "mesh < mesh_count", null],
+  ["mesh >= 0 && mesh < mesh_count", "mesh >= 0", null],
+  ["data == NULL || n == 0 ||", "n == 0 ||", null],
+  ["n == 0 || n > MESH_WINDOW_MAX", "n > MESH_WINDOW_MAX", "a window of no vertices was not refused"],
+  [" || n > MESH_WINDOW_MAX", "", "a window past 65,536 vertices was not refused"],
+  [
+    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (to != m->sent_floats",
+    "mesh_written(mesh, data, n);\n  if (to != m->sent_floats",
+    null,
+  ],
+  [
+    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (to != m->sent_indices",
+    "mesh_written(mesh, data, n);\n  if (to != m->sent_indices",
+    null,
+  ],
+  ["to != m->sent_floats || ", "", "vertices out of turn were not refused"],
+  [" || n > m->floats - to", "", "vertices past the mesh were not refused"],
+  ["to != m->sent_indices || ", "", "indices out of turn were not refused"],
+  [" || n > m->indices - to", "", "indices past the mesh were not refused"],
+  ["if (n % 2 != 0 && n != m->indices - to) return 0;", "", "an odd window before the last was not refused"],
+  ["if (index > MESH_INDEX_MAX) return 0;", "", "an index past 65,535 was not refused"],
+  ["m == NULL || stride == 0 ||", "stride == 0 ||", null],
+  ["m == NULL || stride == 0 ||", "m == NULL ||", "a stride of 0 is drawable"],
+  ["m->sent_floats != m->floats || ", "", "a mesh short of a vertex is drawable"],
+  [" || m->sent_indices != m->indices", "", "a mesh short of an index is drawable"],
+  ["uint32_t largest = m->largest;", "uint32_t largest = 0;", "an index past the vertices is drawable"],
+  ["((uint64_t)m->largest + 1) * stride", "(uint64_t)stride", "an index past the vertices is drawable"],
+  ["if (p == NULL || m == NULL) return;", "", null],
+  ["mesh_device == NULL || data == NULL || floats == 0", "data == NULL || floats == 0", null],
+  ["data == NULL || floats == 0 ||", "floats == 0 ||", null],
+  ["floats == 0 || floats > count", "floats > count", "a frame of no instances made a buffer"],
+  ["floats > count ||", "", "instances past their array were not refused"],
+  [" || floats > MESH_INSTANCE_FLOATS_MAX", "", "instances past 65,536 floats were not refused"],
+  ["  if (mesh_instances == NULL)\n", "", "the frames' instances do not share one buffer"],
+  [
+    "  if (mesh_instances != NULL) wgpuBufferRelease(mesh_instances);\n  mesh_instances = NULL;\n",
+    "",
+    "the instances outlived their lend",
+  ],
+]
+
+// What a link of the shim needs beside the two archives: scripts/build.sh's
+// `gfx_objects` list.
+const systemLibs = () =>
+  os.platform() === "darwin"
+    ? [
+        ..."Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore CoreAudio AudioToolbox"
+          .split(" ")
+          .flatMap((f) => ["-framework", f]),
+        "-weak_framework",
+        "UniformTypeIdentifiers",
+      ]
+    : ["-pthread", "-ldl", "-lm"]
+
+// macOS answers a read of an address it keeps reserved with SIGBUS, and one of
+// an address nothing maps with SIGSEGV.
+const BAD_READ = os.platform() === "darwin" ? ["SIGSEGV", "SIGBUS"] : ["SIGSEGV"]
+
+const shimChecks = ({ check, skip, shown, buildDir, root }) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip("gfx meshes: no build of the graphics libraries here, so tests/gfx/meshes-shim.c is not built")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-mesh-shim")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const cc = (args) => spawnSync("clang", args, { encoding: "utf8", timeout: 60000 })
+  const include = ["-O0", "-I", path.join(root, "runtime", "gfx"), "-I", path.join(prefix, "include")]
+  const test = path.join(dir, "test.o")
+  const built = cc([...include, "-c", path.join(root, "tests", "gfx", "meshes-shim.c"), "-o", test])
+  if (built.status !== 0) {
+    check("gfx meshes: tests/gfx/meshes-shim.c compiles", false, shown(built))
+    return
+  }
+  const source = fs.readFileSync(path.join(root, "runtime", "gfx", "nish-gfx.c"), "utf8")
+  const run = (name, text) => {
+    const file = path.join(dir, `${name}.c`)
+    const exe = path.join(dir, name)
+    fs.writeFileSync(file, text)
+    const libs = ["-L", path.join(prefix, "lib"), "-lSDL3", "-lwgpu_native", ...systemLibs()]
+    const link = cc([...include, test, file, ...libs, "-o", exe])
+    const ran = link.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : link
+    fs.rmSync(exe, { force: true })
+    return { linked: link.status === 0, ran }
+  }
+  const { linked, ran } = run("whole", source)
+  if (linked && ran.status === 77) {
+    skip(`gfx: no GPU adapter answered (${ran.stdout.trim()}), so tests/gfx/meshes-shim.c is not run`)
+    return
   }
   check(
-    "gfx meshes: tests/gfx/meshes-refuse.ts prints a line for each refusal and no other",
-    ran.status === 0 && lines.length === REFUSALS.length,
+    "gfx meshes: natively, runtime/gfx/nish-gfx.c holds every number a mesh call is handed to its own limits",
+    ran.status === 0 && ran.stdout === "every guard held\n",
+    shown(ran)
+  )
+  SHIM_MUTANTS.forEach(([was, to, fails], i) => {
+    const mutant = source.includes(was)
+      ? run(
+          `mutant-${i}`,
+          source.replace(was, () => to)
+        )
+      : null
+    check(
+      `gfx meshes: natively, a shim with ${to === "" ? "no" : `"${to}" for`} "${was.trim()}" ${fails === null ? "reads memory that is not there" : `fails "${fails}"`}`,
+      mutant?.linked === true &&
+        (fails === null ? BAD_READ.includes(mutant.ran.signal) : mutant.ran.stderr === `${fails}\n`),
+      mutant === null ? "not in the shim" : shown(mutant.ran)
+    )
+  })
+}
+
+/**
+ * `program` over the modules and over their mutants, with no device. It prints
+ * a line for each of `refusals`, `[what, line]`, and `mutants` drop one refusal
+ * each. `label` opens each check's name, `file` is the checks file that asks,
+ * and `dir` is the folder under the build directory the mutants go in.
+ * `modules` names the `std/gfx` modules that are edited, and `stub`, when
+ * given, is the program that stands in for `nish/gfx/page` beside them: the
+ * two define the same C symbols, so the unedited run is over copies as well.
+ */
+export const refusalRun = (
+  helpers,
+  { label, file, program, dir, refusals, mutants: all, modules = ["mesh", "pass"], stub }
+) => {
+  const { has, check, skip, shown, root, buildDir } = helpers
+  if (!has("clang")) {
+    skip(`${label}: clang is not on PATH, so ${program} is not run`)
+    return
+  }
+  const from = path.join(buildDir, dir)
+  fs.rmSync(from, { recursive: true, force: true })
+  fs.mkdirSync(from, { recursive: true })
+  const local = (source, name) => {
+    let text = fs.readFileSync(path.join(root, source), "utf8")
+    for (const module of modules) {
+      text = text.replaceAll(`"nish/gfx/${module}"`, `"./${module}"`)
+    }
+    if (stub !== undefined) {
+      text = text.replaceAll('"nish/gfx/page"', `"./${path.basename(stub, ".ts")}"`)
+    }
+    fs.writeFileSync(path.join(from, name), text)
+  }
+  local(program, "main.ts")
+  for (const module of modules) {
+    local(`std/gfx/${module}.ts`, `${module}.ts`)
+  }
+  if (stub !== undefined) {
+    local(stub, path.basename(stub))
+  }
+
+  const kit = demoKit(helpers, file)
+  const { exe, result } = kit.link(stub === undefined ? program : path.join(from, "main.ts"))
+  const ran = exe === null ? result : kit.run(exe)
+  const lines = ran.stdout.trimEnd().split("\n")
+  for (const [what, line] of refusals) {
+    check(`${label}: ${what}`, ran.status === 0 && lines.includes(line), shown(ran))
+  }
+  check(
+    `${label}: ${program} prints a line for each refusal and no other`,
+    ran.status === 0 && lines.length === refusals.length,
     shown(ran)
   )
 
-  const from = path.join(buildDir, "gfx-mesh-mutants")
-  fs.rmSync(from, { recursive: true, force: true })
-  fs.mkdirSync(from, { recursive: true })
-  const local = (file, name) =>
-    fs.writeFileSync(
-      path.join(from, name),
-      fs
-        .readFileSync(path.join(root, file), "utf8")
-        .replaceAll('"nish/gfx/mesh"', '"./mesh"')
-        .replaceAll('"nish/gfx/pass"', '"./pass"')
-    )
-  local("tests/gfx/meshes-refuse.ts", "main.ts")
-  local("std/gfx/mesh.ts", "mesh.ts")
-  local("std/gfx/pass.ts", "pass.ts")
-  for (const target of ["mesh.ts", "pass.ts"]) {
-    const mutants = NATIVE_MUTANTS.filter((m) => m.file === target)
+  for (const target of modules.map((module) => `${module}.ts`)) {
+    const mutants = all.filter((m) => m.file === target)
     const edits = mutants.map(({ guard, was, to }) => [
       was,
       to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === ${JSON.stringify(guard)})`),
@@ -802,7 +1228,7 @@ const refusalChecks = (helpers) => {
           })
     const base = run("none")
     check(
-      `gfx meshes: with no mutant picked, the mutants' ${target} answers every line`,
+      `${label}: with no mutant picked, the mutants' ${target} answers every line`,
       base.status === 0 && base.stdout === ran.stdout,
       shown(base)
     )
@@ -811,7 +1237,7 @@ const refusalChecks = (helpers) => {
       const printed = got.stdout.trimEnd().split("\n")
       // A kill is this line's answer changing in a run that reaches the end.
       check(
-        `gfx meshes: a mutant of ${target} that drops ${guard} changes the line "${line}"`,
+        `${label}: a mutant of ${target} that drops ${guard} changes the line "${line}"`,
         got.status === 0 && printed.length === lines.length && !printed.includes(line),
         shown(got)
       )
@@ -822,6 +1248,56 @@ const refusalChecks = (helpers) => {
 
 /** Whether `text` declares nish/gfx/mesh's storage. */
 const holdsMeshes = (text) => text.includes("GFX_MESH_")
+
+/** The functions of nish/page/gfx a mesh crosses by. */
+const MESH_CALLS = ["nishPageGfxMeshNew", "nishPageGfxMeshVertices", "nishPageGfxMeshIndices"]
+
+/**
+ * tests/gfx/meshes-big.ts in Chromium, linked once as a page links by default
+ * and once with `--memory` pinned to less than its meshes' arrays take
+ * together, where the exchange area cannot grow past its 1 MiB either.
+ */
+const bigInBrowser = (helpers) => {
+  const { check, skip } = helpers
+  for (const [how, name, link] of [
+    ["", "gfx-meshes-big-page", []],
+    [` with --memory ${BIG_MEMORY_MIB}`, "gfx-meshes-big-pinned", ["--memory", String(BIG_MEMORY_MIB)]],
+  ]) {
+    const dir = pageBuild(helpers, "meshes-big.ts", name, link)
+    if (dir === null) {
+      continue
+    }
+    const imports = WebAssembly.Module.imports(
+      new WebAssembly.Module(fs.readFileSync(path.join(dir, "main.wasm")))
+    )
+      .filter((entry) => entry.module === "nish/page/gfx")
+      .map((entry) => entry.name)
+    check(
+      `gfx meshes: a page that imports nish/gfx/mesh${how} imports the three mesh calls`,
+      MESH_CALLS.every((call) => imports.includes(call)),
+      imports.join(" ")
+    )
+    const answer = chromiumRead(helpers, dir)
+    if (answer.skip !== undefined || answer.adapter === false) {
+      const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+      skip(`gfx: ${why}, so tests/gfx/meshes-big.ts${how} is not drawn in the browser`)
+      continue
+    }
+    const pixels = answer.pixels ?? []
+    const [refused, frames] = String(answer.answered ?? "").split("\n")
+    const off = matchGrid("meshes-big", gridOf(pixels, WIDTH, GRID), TOLERANCE)
+    check(
+      `gfx meshes: in Chromium, 300 meshes, one of 62,500 vertices,${how} draw the native reference grid`,
+      answer.error === undefined &&
+        answer.errors?.length === 0 &&
+        answer.failures?.length === 0 &&
+        refused === "refused 0" &&
+        /^frames \d+ unready 0$/.test(frames ?? "") &&
+        off === null,
+      `${JSON.stringify({ ...answer, pixels: pixels.length })}\n${off ?? ""}`
+    )
+  }
+}
 
 const browserChecks = (helpers) => {
   const { has, check, skip, shown, nish, root, buildDir } = helpers
@@ -863,7 +1339,8 @@ const browserChecks = (helpers) => {
   const answer = chromiumRead(helpers, dir)
   if (answer.skip !== undefined || answer.adapter === false) {
     const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx meshes: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
+    skip(`gfx: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
+    bigInBrowser(helpers)
     return
   }
   const pixels = answer.pixels ?? []
@@ -885,12 +1362,23 @@ const browserChecks = (helpers) => {
     off === null,
     off ?? ""
   )
+  bigInBrowser(helpers)
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   pageChecks(helpers)
-  refusalChecks(helpers)
+  refusalRun(helpers, {
+    label: "gfx meshes",
+    file: "meshes.js",
+    program: "tests/gfx/meshes-refuse.ts",
+    stub: "tests/gfx/meshes-stub.ts",
+    dir: "gfx-mesh-mutants",
+    refusals: REFUSALS,
+    mutants: NATIVE_MUTANTS,
+    modules: ["mesh", "pass", "shapes"],
+  })
+  shimChecks(helpers)
   nativeChecks(helpers)
   browserChecks(helpers)
 }

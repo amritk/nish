@@ -661,7 +661,10 @@ lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
 | Sprites dropped | 0 | 0 | none |
 
 The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
-macOS VM, whose Metal is paravirtualized. One run measured a median of
+macOS VM, whose Metal is paravirtualized. It is a release check: it runs on the
+Release PR, and an edit to graphics code does not run it on a pull request
+without `ci:full` or a case that fails closed
+([wp10](wp10-ci.md#scoped-lanes), "Deferred lanes"). One run measured a median of
 1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
 median at 4 ms (about 2.8x). That figure is a single run on GitHub's
 paravirtualized Metal and is not a claim about any Mac's hardware. The 1 ms
@@ -1814,8 +1817,8 @@ A new configuration, `NISH_PAR_WASM` (`NISH_WASM_THREADS`), beside
   on the calling thread, the sequential configuration's answer.
 - **Scope spawn and join** run their tasks through the same queue, the join
   running them on the calling thread as it can. **`nish_mutex_wait`** and
-  the channels are not in this configuration: a program that uses either
-  fails at the page's link, which names the symbol ("Left out", below).
+  the channels are not in this configuration: a program that imports either
+  is refused by the compiler (NL2959; "Left out", below).
 - **Memory.** Under `NISH_WASM_THREADS`, `runtime-wasm.c` replaces the one
   bump chunk past `__heap_base` with `runtime.c`'s chunk list, each chunk
   from a locked size-class heap (`nish_wasm_malloc`, `_calloc`, `_free`,
@@ -1930,8 +1933,8 @@ for each threaded demo:
   `WORKER_STACK` in `page-gfx.mjs` is the wasm link's `-z stack-size`;
 - `isolate()`, run three times on a page that stays unisolated, registers
   `coi-sw.js` each time and reloads once;
-- a `Mutex` program and a `Channel` program each fail the threaded
-  wasm-host link, naming `nish_mutex_wait` and `nish_channel_send`.
+- a `Mutex` program and a `Channel` program are each refused at the import
+  (NL2959), and no IR is written.
 
 The frame time is measured on the isolated page with the pool at its
 default size against `?workers=0`, auto-scale on; the method and the
@@ -1945,8 +1948,8 @@ Recorded open, each with what would close it:
   and the channels are not compiled into the wasm threads runtime
   (`#ifndef NISH_PAR_WASM` in `runtime-parallel.c`). Each waits, and the
   page's main thread may not `wait32`; a spin there would hang the frame
-  while a worker holds the lock. A program that uses either fails at the
-  page's link, naming the symbol, which the gfx-demos check pins. Closing
+  while a worker holds the lock. The compiler refuses an import of either
+  (NL2959), which the gfx-demos check pins. Closing
   it needs a wait that the main thread turns into a yield to the event
   loop, which the frame loop does not have.
 - **No guard page.** A worker's stack is 64 KiB of the shared memory with
@@ -2213,6 +2216,23 @@ DX12 is WARP's): the triangle's and the sprites' offscreen readbacks against
 the same pixels as the Linux checks, and the clear example in a window: the
 window opens, the surface is configured and the program exits 0. Whether a
 frame reached the screen is not checked.
+
+## 26. When an input event happened (WP115 S3)
+
+An input record is eight words: the seven it had, and the time its event
+happened, in eighths of a millisecond on the app's clock. That clock starts at
+0 when the app opens; a word of 0 means no time, and the reader uses the
+step's own moment, `input.at`. The largest `i32` is 74 hours in, where a time
+stays.
+
+The page has each event's time on its own clock (`event.timeStamp`) and writes
+the word itself. SDL's clock is its own, so the shim gives a window event's
+**age** instead, in word 10 of the eleven `nishgfx_event_read` fills, and the
+loop in `std/gfx.ts` takes it from its own now. An age is right whatever the
+two clocks count from.
+
+`nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 34,563 to 34,707
+bytes (+144) for the age.
 
 ## Stages
 

@@ -65,7 +65,9 @@ export class Local {
   storage: i32
   /**
    * WP51: the place of a local whose type is a function reference, in the
-   * place table `src/features/fnrefs/places.ts` keeps, and -1 until that pass asks.
+   * place table `src/features/fnrefs/places.ts` keeps, or of one whose type is a
+   * `Dyn<I>`, in the table `src/features/dyn/places.ts` keeps (WP60). It is -1
+   * until that pass asks.
    */
   place: i32
   mutable: boolean

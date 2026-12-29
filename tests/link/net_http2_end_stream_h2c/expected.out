@@ -1,0 +1,16 @@
+PASS  a client is accepted
+PASS  the first request arrives
+PASS  and is read
+PASS  a second arrives in the same round of calls
+PASS  the round ends without reading it
+PASS  the socket still reports it
+PASS  the next round reads it
+PASS  a third arrives before the round has ended
+PASS  a round begun with readable reads it
+PASS  a last request arrives
+PASS  and is read too
+PASS  the peer's end arrives
+PASS  the round ends without seeing it
+PASS  the loop then closes the slot
+PASS  four requests
+http2 end stream h2c: 15 passed, 0 failed, 0 skipped

@@ -57,9 +57,32 @@ PEM with `pemToDer` and `x509ParseCertificate` from `nish/crypto/x509` and
 pass the certificates to `pkiTrustStore`. `nish/crypto/pki` itself compiles
 for `wasm32`.
 
-On macOS the roots come from `/etc/ssl/cert.pem`. A root added only to the
-Keychain, or a trust setting changed there, is not seen; export it to a PEM
-file and name that file in `SSL_CERT_FILE`.
+On macOS, with each variable unset or empty, the roots come from `/etc/ssl/cert.pem`
+and from the Keychain's trust settings: the system's, the administrator's and
+the user's. A root that `security add-trusted-cert` or a configuration profile
+trusts for TLS is trusted here too, and one that any of the three denies is
+not, even when the file holds it. Set either variable to anything but the empty
+string and the Keychain is not read at all.
+
+When macOS cannot list one of the three, the store counts it in `skipped`, and a
+root denied only there is not dropped. When the settings are larger than 16 MiB,
+or have grown past the space made for them by the second time they are read, none
+of them is applied and that is counted as one skip. When macOS lists a
+certificate but cannot read its settings, that certificate is denied.
+
+A setting for something other than TLS, such as mail, is ignored. Two kinds of
+setting for TLS are simplified. A trust limited to one application, host
+name or key usage is ignored: it adds no root, and it removes none that the file
+already holds. A deny limited in the same way denies the root for everything.
+A deny takes a certificate out of the list of roots and does nothing else: one on
+an intermediate or a server's own certificate that is not in that list does
+not refuse it when a server sends it. Name its key with `pkiDistrustSpki`, below.
+
+On macOS and Windows a program that imports `nish/crypto/pki-roots`, or a module
+that does, such as `nish/net/fetch`, reports the `ffi` capability, because it
+asks the system for the roots. A macOS program that links a Nish library built
+with `--lib static` which imports one of them adds
+`-framework Security -framework CoreFoundation` to its own link.
 
 ## Distrusting a key
 
@@ -114,10 +137,10 @@ nearest a root.
 | `PKI_ERR_EXPIRED` | a certificate's validity ended before `nowMs` |
 | `PKI_ERR_NOT_YET_VALID` | a certificate's validity starts after `nowMs` |
 | `PKI_ERR_UNTRUSTED` | no path leads to a root of the store |
-| `PKI_ERR_BAD_SIGNATURE` | a signature does not verify under its issuer's key, or an RSA key is under 1024 or over 8192 bits |
+| `PKI_ERR_BAD_SIGNATURE` | a signature does not verify under its issuer's key, an RSA key is under 1024 or over 8192 bits, or an ML-DSA-65 key is not 1952 bytes |
 | `PKI_ERR_NOT_CA` | an issuer is not a CA certificate, or the server's is one |
 | `PKI_ERR_PATH_LENGTH` | an issuer's limit on the CAs below it is exceeded |
-| `PKI_ERR_KEY_USAGE` | a key is used for something its key usage does not allow |
+| `PKI_ERR_KEY_USAGE` | a key is used for something its key usage does not allow, or an ML-DSA-65 key's usage allows encryption or key agreement |
 | `PKI_ERR_EXT_KEY_USAGE` | a certificate is not for TLS servers |
 | `PKI_ERR_UNKNOWN_CRITICAL` | a certificate has a critical extension this module does not know |
 | `PKI_ERR_NAME_CONSTRAINTS` | a name is outside what an issuer may certify, an issuer excludes a directory name, or it constrains a name form this module does not check |
@@ -152,6 +175,31 @@ is `PKI_ERR_HOSTNAME`. `pkiMatchHostname(leaf, host)`
 is that match alone, and `pkiVerifySignature(cert, issuer)` is whether one
 certificate's signature verifies under another's key.
 
+## Chains signed with ML-DSA-65
+
+**A TLS connection is still not protected from a quantum attacker, whatever
+signs its chain.** The server proves who it is with the key in its own
+certificate, and in TLS here that key is P-256, P-384 or RSA. An attacker who
+can break that key can answer as the server.
+
+ML-DSA-65 is a post-quantum signature, and RFC 9881 says how a certificate
+carries it. `pkiVerifyServer` accepts it as it does the other algorithms, for
+any certificate of the chain, with nothing to turn on. So `fetch` and the
+[TLS client](tls-client.md) now connect to a server whose P-256, P-384 or RSA
+certificate was issued by a CA that signs with ML-DSA-65, once that CA's root
+is in the store. A server whose own certificate holds an ML-DSA-65 key is
+refused by both. ML-DSA-44, ML-DSA-87 and the pre-hashed forms are not
+accepted anywhere.
+
+Accepting these chains does not make the others harder to forge. A chain only
+has to lead to one root of the store, so a single RSA, ECDSA or Ed25519 root,
+or one such CA below an ML-DSA-65 root, is enough for an attacker who can
+break its key.
+
+There is no setting that turns these signatures off, so any server you connect
+to can make your program check them, before you know who the server is. They
+count towards the same `PKI_MAX_SIGNATURES` limit as every other signature.
+
 ## What is not checked
 
 - **Revocation.** Neither CRLs nor OCSP are read, so a certificate revoked
@@ -167,7 +215,7 @@ constraint binds the CAs below it. A TLS-inspection proxy's root that
 carries an extended key usage therefore anchors nothing. The server's certificate is
 checked against the CA/Browser Forum's profile: it may not sign
 certificates, carry name constraints or allow any extended key usage, and its
-key must be RSA of 2048 bits or more, P-256, P-384 or Ed25519.
+key must be RSA of 2048 bits or more, P-256, P-384, Ed25519 or ML-DSA-65.
 
 A certificate that breaks the profile is refused as `PKI_ERR_MALFORMED`: one
 below the root without an authorityKeyIdentifier, a root whose

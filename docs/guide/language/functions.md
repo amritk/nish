@@ -253,7 +253,7 @@ a copy of `countWhere` that calls it directly, so there is no function
 pointer and nothing to allocate at run time. That decides the rules:
 
 - **The parameter can only be called, or passed on** to another function
-  parameter. It is not a value, so storing, returning or comparing it is
+  parameter, a [C callback](../using-nish/interop.md) included. It is not a value, so storing, returning or comparing it is
   `NL2334`; type the parameter through an alias (`type F = (x: i32) => i32`,
   then `f: F`) when you need a [function reference](function-references.md).
 - **An arrow may read the `const` locals and the parameters of the function
@@ -283,27 +283,27 @@ export const main = (): i32 => {
 };
 ```
 
-- **What it captures is read, never reassigned**, and it may not read a
-  `let`, which could change before the arrow runs; bind it to a `const`
-  first (`nish --fix` does). It may not read `this` (bind `const self = this`),
-  or the function's own function parameters. An arrow inside another arrow
-  reads only its own parameters, and an arrow given to `expose`,
-  `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`, `child` or
-  `childWith` captures nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
-  `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)` or
-  `xs.forEach(f)`, and of `forEach` on a `Map` or a `Set`, captures as an
-  arrow argument does ([Sorting](arrays-and-strings.md#sorting),
-  [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
-  An arrow given to a method or a constructor of a class may capture too, as
-  [an arrow that is kept](#an-arrow-that-captures): the parameter's type there
-  is an alias, because `f: (x: i32) => i32` written out is `NL2338`. Two
-  library methods are the exceptions, and their arrows are not kept:
-  `ThreadScope.spawn` ([Threads](../using-nish/threads.md)) and
-  `Cursor.withRecord` (`nish/sqlite`).
+**What it captures is read, never reassigned**, and it may not read a
+`let`, which could change before the arrow runs; bind it to a `const`
+first (`nish --fix` does). It may not read `this` (bind `const self = this`),
+or the function's own function parameters. An arrow inside another arrow
+reads only its own parameters, and an arrow given to `expose`,
+`exposeWith`, `region`, `regionWith`, `enter`, `enterWith`, `child` or
+`childWith` captures nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
+`xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+`xs.findIndex(f)`, `xs.forEach(f)` or `xs.reduce(f, init)`, and of `forEach` on a `Map` or a `Set`, captures as an
+arrow argument does ([Sorting](arrays-and-strings.md#sorting),
+[`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
+An arrow given to a method or a constructor of a class may capture too, as
+[an arrow that is kept](#an-arrow-that-captures): the parameter's type there
+is an alias, because `f: (x: i32) => i32` written out is `NL2338`. Two
+library methods are the exceptions, and their arrows are not kept:
+`ThreadScope.spawn` ([Threads](../using-nish/threads.md)) and
+`Cursor.withRecord` (`nish/sqlite`).
 
-  Reading a `let` is refused, here in an arrow given to a function. In an
-  arrow that is kept the code is `NL2889`, in a spawned one `NL2506`, and in
-  the body of a data-parallel call such as `parallelMapInto` `NL2500`:
+Reading a `let` is refused, here in an arrow given to a function. In an
+arrow that is kept the code is `NL2889`, in a spawned one `NL2506`, and in
+the body of a data-parallel call such as `parallelMapInto` `NL2500`:
 
 <!-- nish:err NL2585 -->
 ```ts
@@ -319,10 +319,11 @@ export const main = (): i32 => {
 - **The argument's type must match exactly**, parameter for parameter and
   the return type too.
 
-Arrays' own `map`, `filter`, `some`, `every`, `findIndex` and `forEach` take a
-callback under this same rule, one or two parameters long (`(x)` or
-`(x, i)`); see [Arrays and strings](arrays-and-strings.md). Combined with type
-parameters, it is also how you write what they lack, such as a `fold` — see
+Arrays' own `map`, `filter`, `some`, `every`, `find`, `findIndex` and `forEach`
+take a callback under this same rule, one or two parameters long (`(x)` or
+`(x, i)`), and so does `reduce`, with the accumulator first; see
+[Arrays and strings](arrays-and-strings.md). Combined with type
+parameters, it is also how you write what they lack, such as a `zipWith` — see
 [Generics](generics.md).
 
 ## An arrow that captures
@@ -360,7 +361,8 @@ The copy decides the rules:
   field it needs, first.
 - **It carries at most four values** (`NL2886`), each a number, a `boolean`, a
   string, an array or an object (`NL2888`); capture one object that holds the
-  rest. It may not carry another function reference, or a scope, lock, guard
+  rest. It may not carry another function reference, a
+  [`Dyn`](dynamic-dispatch.md), or a scope, lock, guard
   or channel (`NL2892`).
 - **Two such references cannot be compared** with `===` (`NL2887`): one arrow
   with different captures is a different function each time. Compare each

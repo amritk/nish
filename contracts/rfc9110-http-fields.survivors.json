@@ -1,0 +1,64 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 143,
+      "reason": "The next code unit down, 96, is the grave accent, itself a tchar (RFC 9110 section 5.6.2) that the switch below accepts, so both bounds accept the same set."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 175,
+      "reason": "The range A to Z is read only when `upper` is true. httpFieldNameValid passes false; the calls that pass true check pseudo-header values in httpFieldsCheckOutgoing, which this spec leaves out."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 213,
+      "reason": "A guard for the bounds prover. `lastAt` is `length - 1`, so only the empty value meets the guard, and it meets it by more than one of the three tests; no other value meets any of them, so each mutant answers as the original does."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 742,
+      "reason": "httpDateWrite has checked `at` against the buffer and passes `k` from 0 to 28, so the bounds on `k` and the upper bound on `at` never decide. `at <= 0` and `at < 1` differ at offset 0 alone, and no row varies the offset, which the emitted test fixes at 5; tests/link/net_http_date writes at offset 0 and fails on both."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 746,
+      "reason": "httpDateWrite has checked that all 29 octets fit after `at`, so `pos` is always inside `out` and never equals its length."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 761,
+      "reason": "httpFieldsPutName is called with `k` of 0 for the day name and 8 for the month, so no bound here is ever reached."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 765,
+      "reason": "A fourth letter would land at k + 3, octet 3 or 11, where the comma or the space written after it replaces it; for December it is past the table and skipped. The date written is the same."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 769,
+      "reason": "`pos` runs from 0 to 56 over the day and month tables, so it never reaches the bounds tested here."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 781,
+      "reason": "httpFieldsPutTwo is called with `k` from 5 to 23, so no bound here is ever reached."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 811,
+      "reason": "The offset and buffer length are this function's own arguments, not RFC 9110's, and no row varies them: the emitted test fixes the offset at 5 in a buffer with room. tests/link/net_http_date tries offsets 0 and -1, a buffer of exactly 29 octets and ones too short, and fails on each of these mutants."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 812,
+      "reason": "The emitted test reads every negative answer as a refusal, so -2 passes as -1 does. tests/link/net_http_date compares the answer with -1 and fails on this mutant."
+    },
+    {
+      "file": "std/net/http-fields.ts",
+      "line": 825,
+      "reason": "The corrections for leap days still give the same year of the era with a divisor one off: computed over all 146,097 days of an era, no day differs for 1459, 36523 or 146095."
+    }
+  ]
+}

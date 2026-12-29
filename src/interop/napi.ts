@@ -58,7 +58,7 @@ import { Compilation } from "../driver/compilation"
 import {
   banner,
   cFunctionName,
-  cParamName,
+  cNamesBeside,
   cPrototype,
   cResultWord,
   cType,
@@ -73,14 +73,18 @@ import {
   tsSignatureLine,
   TypedView,
   typedView,
+  withoutHandles,
 } from "./abi"
+import { StructInfo } from "../checker/program"
 import {
   K_RESULT,
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
   T_I64,
+  T_I8,
   T_STRING,
   T_U16,
   T_U32,
@@ -196,6 +200,14 @@ const napiUnsignedReader = (c: string): ScalarReader => {
 }
 
 /**
+ * `i8` and `i16`, one cast away from the `int32_t` the getter writes. The cast
+ * keeps the low bits in two's complement on every compiler a Node addon builds
+ * with, which is what `toI8` and `toI16` answer.
+ */
+const napiNarrowSignedReader = (c: string): ScalarReader =>
+  new ScalarReader("number", "napi_number", "napi_get_value_int32", c, "int32_t", `(${c})`, "", false)
+
+/**
  * `SCALAR_READERS` in stage0's `src/`, which is a record keyed by type kind. `null` for
  * a type N-API has no getter for at all — a class, an array, a nullable — and
  * that is what keeps such a parameter out of this shim.
@@ -212,6 +224,10 @@ const napiScalarReader = (table: TypeTable, t: i32): ScalarReader | null => {
       return napiDirectReader("bigint", "napi_bigint", "napi_get_value_bigint_int64", "int64_t", true)
     case T_U64:
       return napiDirectReader("bigint", "napi_bigint", "napi_get_value_bigint_uint64", "uint64_t", true)
+    case T_I8:
+      return napiNarrowSignedReader("int8_t")
+    case T_I16:
+      return napiNarrowSignedReader("int16_t")
     case T_U8:
       return napiUnsignedReader("uint8_t")
     case T_U16:
@@ -583,6 +599,9 @@ const napiScalarBox = (table: TypeTable, t: i32): string => {
   switch (table.kindOf(t)) {
     case T_I32:
       return "napi_create_int32"
+    case T_I8:
+    case T_I16:
+      return "napi_create_int32"
     case T_F64:
       return "napi_create_double"
     case T_BOOL:
@@ -726,7 +745,7 @@ export class Plan {
 
 /** Whether the shim bridges `fn`, and so declares its C prototype. */
 export const napiBridges = (table: TypeTable, fn: ExternalFunction): boolean =>
-  fn.sig.name !== "main" && napiPlan(table, fn) !== null
+  fn.sig.name !== "main" && !fn.namesHandle && napiPlan(table, fn) !== null
 
 const napiPlan = (table: TypeTable, fn: ExternalFunction): Plan | null => {
   const readers: Reader[] = []
@@ -847,6 +866,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const name = jsExportName(sig)
   const jsName = `${name}Async`
   const n = sig.paramNames.length
+  const params = cNamesBeside(sig.paramNames, [])
   const work = `nish_napi_work_${name}`
   const isVoid = table.kindOf(sig.returnType) === T_VOID
   const lines: string[] = []
@@ -855,9 +875,10 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  napi_async_work work;")
   lines.push("  napi_deferred deferred;")
   let i = 0
-  while (i < n) {
+  while (i < n && i < params.length) {
+    const param = params[i]
     const t = cType(table, sig.paramTypes[i], POS_PARAM, false)
-    lines.push(`  ${t}${spaceAfter(t)}${cParamName(sig.paramNames[i])};`)
+    lines.push(`  ${t}${spaceAfter(t)}${param};`)
     i = i + 1
   }
   if (!isVoid) {
@@ -869,8 +890,8 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
 
   const args: string[] = []
   i = 0
-  while (i < n) {
-    args.push(`nish_w->${cParamName(sig.paramNames[i])}`)
+  while (i < n && i < params.length) {
+    args.push(`nish_w->${params[i]}`)
     i = i + 1
   }
   lines.push(`static void nish_napi_exec_${name}(napi_env env, void *data) {`)
@@ -939,9 +960,9 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     }
   }
   i = 0
-  while (i < p.readers.length) {
+  while (i < p.readers.length && i < params.length) {
     const what = `${jsName}: argument ${i + 1} (${sig.paramNames[i]})`
-    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, FAIL_REJECT, table.json)
+    pushReaderLines(lines, p.readers[i], params[i], i, what, FAIL_REJECT, table.json)
     i = i + 1
   }
   lines.push(`  ${work} *nish_w = (${work} *)malloc(sizeof *nish_w);`)
@@ -949,8 +970,8 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: out of memory`)};`)
   lines.push("  nish_w->deferred = nish_deferred;")
   i = 0
-  while (i < n) {
-    const v = cParamName(sig.paramNames[i])
+  while (i < n && i < params.length) {
+    const v = params[i]
     lines.push(`  nish_w->${v} = ${v};`)
     i = i + 1
   }
@@ -977,6 +998,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
   const name = jsExportName(sig)
   const n = sig.paramNames.length
+  const params = cNamesBeside(sig.paramNames, [])
   const scoped = p.scoped
   const mode = scoped ? FAIL_RELEASE : FAIL_THROW
   const lines: string[] = []
@@ -1018,16 +1040,16 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
     )
   }
   let i = 0
-  while (i < p.readers.length) {
+  while (i < p.readers.length && i < params.length) {
     const what = `${name}: argument ${i + 1} (${sig.paramNames[i]})`
-    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, mode, table.json)
+    pushReaderLines(lines, p.readers[i], params[i], i, what, mode, table.json)
     i = i + 1
   }
 
   const args: string[] = []
   i = 0
-  while (i < sig.paramNames.length) {
-    args.push(cParamName(sig.paramNames[i]))
+  while (i < sig.paramNames.length && i < params.length) {
+    args.push(params[i])
     i = i + 1
   }
   const call = `${cFunctionName(sig.name).ident}(${args.join(", ")})`
@@ -1058,9 +1080,10 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
 
 export const generateNapiShim = (
   compilation: Compilation,
-  fns: ExternalFunction[],
+  external: ExternalFunction[],
   asyncExports: boolean
 ): string => {
+  const fns = withoutHandles(external)
   const table = compilation.table
   const plans: Plan[] = []
   const skipped: string[] = []
@@ -1205,8 +1228,8 @@ export const generateNapiShim = (
   lines.push(`#include "${RUNTIME_HEADER}" /* runtime/; the napi profile adds it to the include path */`)
   // WP17: the `Result` types the bridged signatures mention, spelled exactly
   // as --emit-header spells them, since this file declares its own prototypes.
-  const noFields: i32[] = []
-  pushAll(lines, resultDefinitions(table, planned, noFields))
+  const noStructs: StructInfo[] = []
+  pushAll(lines, resultDefinitions(table, planned, noStructs))
   lines.push("")
   lines.push(`/* C ABI of the bridged ${LANGUAGE} functions (identical to --emit-header). */`)
   for (const p of plans) {

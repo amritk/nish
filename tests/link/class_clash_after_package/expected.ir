@@ -1,0 +1,3 @@
+%struct.a$.Base = type
+%struct.b$.Base = type
+%struct.pa.index$.Base = type

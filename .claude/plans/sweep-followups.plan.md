@@ -64,7 +64,7 @@ stages:
     issue: 1935
     todos:
       - id: s5-nl2708
-        content: Make the field-type check in the spread lowering of src/ accept a field a later spread supplies, with a positive case whose golden .ll shows the earlier spread does not copy the overridden field, a negative beside tests/cases/obj_spread_override_type that is still refused, the NL2708 row in docs/LANGUAGE.md (line 7527) and its guide page updated, and file exit DECLARED entries in tests/nish-cmp.js for any corpus program it flips — see SWEEP S5 — object spread over-refusal
+        content: Make the field-type check in the spread lowering of src/ accept a field a later spread supplies, with a positive case whose golden .ll shows the earlier spread does not copy the overridden field, a negative beside tests/cases/obj_spread_override_type that is still refused, the NL2708 row in docs/LANGUAGE.md (line 7527) and its guide page updated, and file exit DECLARED entries in a file of its own under tests/nish-cmp/ for any corpus program it flips — see SWEEP S5 — object spread over-refusal
         status: pending
       - id: s5-attributes
         content: First show a spread whose attribute facts are coarser than the fields it copies (attributes.ts already records facts per copied field through copy.fields, falling back to unknown only when nodeSpreadCopies is null); if no such program is found, record that on the issue and close the todo, otherwise tighten it with a case that fails when the change is reverted — see SWEEP S5 — object spread over-refusal

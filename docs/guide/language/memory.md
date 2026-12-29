@@ -6,7 +6,7 @@ memory is reused, while it compiles the program; at run time there is nothing
 scanning for garbage and, unless you make a [region](regions.md), nothing for
 you to release. Most programs never need to think about memory at
 all. This page says why, and what the exceptions are. The reference sections
-are [Memory model](../../reference/language/semantics-decisions.md#memory-model) and
+are [Memory model](../../reference/language/memory-model.md) and
 [`using a = arena()`](../../reference/language/builtins.md#using-a--arena).
 
 ## What the compiler does for you
@@ -205,7 +205,7 @@ explain-memory: 1 of 4 allocating loops keep what a pass allocates past the pass
 Read it before you deploy a long-running program: a loop listed here
 allocates on every pass and gives nothing back until the line says it does.
 The flag does not change the program it builds. The rules are in
-[Explaining kept memory](../../reference/language/semantics-decisions.md#explaining-kept-memory).
+[Explaining kept memory](../../reference/language/semantics-decisions/explaining-kept-memory.md).
 
 ### A tree links its children, not an array of them
 
@@ -315,7 +315,8 @@ then an index into a column, which is harder to follow than a field, so keep
 it to the tables that are hot. `uncheckedGet` and `uncheckedSet` from
 `nish:unsafe` skip the bounds check there; an index out of range is then
 undefined behaviour rather than a compile error or a stopped program, so they belong in that
-table's code and nowhere else. The programs and the full measurements are in
+table's code and nowhere else. The compiler warns where your package imports
+either, to say so. The programs and the full measurements are in
 [the benchmark](https://github.com/amritk/nish/tree/main/bench/wp48-refs).
 
 <a id="freeing-a-batch-yourself-using-a--arena" style="scroll-margin-top: 65px"></a>

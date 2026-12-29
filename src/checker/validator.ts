@@ -13,9 +13,9 @@
 // shape mutation, a string-keyed element access. The rest is syntax the
 // language forbids, which the parser reads into a node so that the rule is
 // stated here rather than as a syntax error (WP33 R1; the shapes are in
-// `src/syntax/nodes.ts`): `var`, `try`, `with`, a label on anything but a loop, a block or a
-// `switch`, `for...in`, and
-// the forbidden expressions — `==`, `?.`, `typeof` and the rest of the
+// `src/syntax/nodes.ts`): `var`, `try`, `with`, a label outside
+// the compatibility dialect or on anything but a loop, a block or a `switch`,
+// `for...in`, and the forbidden expressions — `==`, `?.`, `typeof` and the rest of the
 // operators the language does not have, a regex, a dynamic `import()`,
 // `import.meta` and an assertion to `any` or `unknown` — and the forbidden
 // declarations: `async`, a generator, a decorator, a `namespace` or `module`
@@ -32,7 +32,7 @@ import { builtinTypeName } from "./annotations"
 import { LANGUAGE } from "../driver/branding"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
-import { isOptionalChain, unwrapParens } from "../codegen/util"
+import { isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { isIteratorMethod, isThreadsSource } from "../features/parallel/parallel"
 import {
   FLAG_ASYNC,
@@ -187,12 +187,16 @@ const isShapeMutation = (member: string): boolean =>
 /**
  * Whether an element-access key *looks* numeric. It is a syntactic test, not
  * a type test — Phase 0 has no types — so it accepts anything arithmetic or
- * bitwise and refuses the shapes that could only be a property name. A write
- * (`k = 1`, `k++`) or a conditional is refused with them, as the index or as an
- * operand of a binary operator or of `~`. What it does not look into, it does
+ * bitwise and refuses the shapes that could only be a property name. A
+ * conditional is refused with them, as the index or as an operand of a binary
+ * operator or of `~`. A store (`k = 1`, `k++`) is let through: the checker
+ * refuses it for being read as a value. What it does not look into, it does
  * not refuse: a call's arguments, a receiver, the operand of a unary `-`.
  */
 const isNumericIndexShape = (expr: Node): boolean => {
+  if (isStore(expr)) {
+    return true
+  }
   switch (expr.kind) {
     case NodeKind.Ident:
       return true
@@ -244,6 +248,14 @@ const isNumericIndexShape = (expr: Node): boolean => {
 export const validate = (ctx: CheckContext, node: Node): void => {
   visit(ctx, node, false)
 }
+
+/**
+ * A label outside the compatibility dialect (WP110). It names what strict
+ * writes instead: a `return` leaves any number of loops at once.
+ */
+const labelForbidden = (): string =>
+  "A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` " +
+  "where the jump leaves it, or, for `continue outer`, put the inner loop in a function that returns whether to go on"
 
 /**
  * A `?.` whose chain is not the left operand of a `??`. `a?.b` answers
@@ -566,7 +578,8 @@ const visit = (ctx: CheckContext, node: Node, inTypePosition: boolean): void => 
       // A label names what a `break` or `continue` leaves: a loop, a block or
       // a `switch`. On anything else -- another label among them -- it names
       // nothing a jump could use. The parser has already held every jump to a
-      // label around it in the same function (`Parser.parseJump`).
+      // label around it in the same function (`Parser.parseJump`), so refusing
+      // the label is refusing the jumps that name it.
       const body = node.children[0].kind
       const named =
         body === NodeKind.While ||
@@ -580,6 +593,8 @@ const visit = (ctx: CheckContext, node: Node, inTypePosition: boolean): void => 
           node,
           "Labeled statements are forbidden in " + LANGUAGE + " except on a loop, a block or a `switch`"
         )
+      } else if (!ctx.compatAllows("labels")) {
+        ctx.errorFeature(node, labelForbidden(), "labels")
       }
       break
     }
@@ -754,19 +769,19 @@ export const isMaybeAnnotation = (annotation: Node): boolean => {
 
 /**
  * A declaration annotated with the maybe type whose initialiser is a call of
- * a member named `get` (docs/wp32-map.md §3.2: the maybe type is spelled only
- * as the annotation of a `const` initialised directly from `get`). Whether the
- * receiver is a `Map`, the annotation its value type and the declaration a
- * `const` is the checker's to say. Every other `T | undefined` is refused
+ * a member named `get` or `find` (docs/wp32-map.md §3.2: the maybe type is
+ * spelled only as the annotation of a `const` initialised directly from the
+ * call that answers it). Whether the receiver is a `Map` or an array, the
+ * annotation its value type and the declaration a `const` is the checker's to say. Every other `T | undefined` is refused
  * below as the union it is.
  */
 const isMaybeDeclaration = (decl: Node): boolean => {
   const init = unwrapParens(decl.children[2])
-  const callsGet =
+  const answersMaybe =
     init.kind === NodeKind.Call &&
     init.children[0].kind === NodeKind.Member &&
-    init.children[0].text === "get"
-  return callsGet && isMaybeAnnotation(decl.children[1])
+    (init.children[0].text === "get" || init.children[0].text === "find")
+  return answersMaybe && isMaybeAnnotation(decl.children[1])
 }
 
 /**

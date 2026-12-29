@@ -43,6 +43,21 @@ PASS  hostname: a label of 64
 PASS  hostname: an empty label
 PASS  hostname: a trailing dot
 PASS  hostname: empty
+PASS  hostname: a reserved label that is no A-label
+PASS  hostname: x, then not n
+PASS  hostname: n second, but not x
+PASS  hostname: a reserved label later on
+PASS  hostname: a reserved label last
+PASS  hostname: a reserved label DNS can hold
+PASS  hostname: -- second and third
+PASS  hostname: -- fourth and fifth
+PASS  hostname: an A-label
+PASS  hostname: an A-label in upper case
+PASS  hostname: an A-label of one digit
+PASS  hostname: an A-label of one digit after ASCII
+PASS  hostname: a label after an A-label
+PASS  hostname: the Punycode is not decoded
+PASS  email: a domain with a reserved label
 PASS  ipv4: 255
 PASS  ipv4: 256
 PASS  ipv4: a fifth part
@@ -62,6 +77,38 @@ PASS  uri: a userinfo and port
 PASS  uri: a URN
 PASS  uri: IPvFuture
 PASS  uri: an empty IPvFuture body
+PASS  uri: an upper-case percent escape first in IPvFuture
+PASS  uri: a lower-case percent escape inside IPvFuture
+PASS  uri: a percent escape last in IPvFuture
+PASS  uri: a percent escape alone in IPvFuture
+PASS  uri: a cut percent escape in IPvFuture
+PASS  uri: a colon in IPvFuture
+PASS  uri: sub-delims in IPvFuture
+PASS  uri: a percent escape outside IPvFuture
+PASS  uri-reference: an upper-case percent escape first in IPvFuture
+PASS  uri-reference: a lower-case percent escape inside IPvFuture
+PASS  uri-reference: a percent escape last in IPvFuture
+PASS  uri-reference: a percent escape alone in IPvFuture
+PASS  uri-reference: a cut percent escape in IPvFuture
+PASS  uri-reference: a colon in IPvFuture
+PASS  uri-reference: sub-delims in IPvFuture
+PASS  uri-reference: a percent escape outside IPvFuture
+PASS  iri: an upper-case percent escape first in IPvFuture
+PASS  iri: a lower-case percent escape inside IPvFuture
+PASS  iri: a percent escape last in IPvFuture
+PASS  iri: a percent escape alone in IPvFuture
+PASS  iri: a cut percent escape in IPvFuture
+PASS  iri: a colon in IPvFuture
+PASS  iri: sub-delims in IPvFuture
+PASS  iri: a percent escape outside IPvFuture
+PASS  iri-reference: an upper-case percent escape first in IPvFuture
+PASS  iri-reference: a lower-case percent escape inside IPvFuture
+PASS  iri-reference: a percent escape last in IPvFuture
+PASS  iri-reference: a percent escape alone in IPvFuture
+PASS  iri-reference: a cut percent escape in IPvFuture
+PASS  iri-reference: a colon in IPvFuture
+PASS  iri-reference: sub-delims in IPvFuture
+PASS  iri-reference: a percent escape outside IPvFuture
 PASS  uri: a bad percent escape
 PASS  uri: a space
 PASS  uri: a non-digit port
@@ -87,7 +134,10 @@ PASS  uri-template: a dotted name
 PASS  uri-template: a trailing dot
 PASS  uri-template: an empty expression
 PASS  uri-template: an unclosed expression
+PASS  uri-template: every ASCII unit as a literal
 PASS  uri-template: a space
+PASS  uri-template: an apostrophe
+PASS  uri-template: an apostrophe in an expression
 PASS  regex: a class and a quantifier
 PASS  regex: an unclosed group
 PASS  regex: lookahead is a known false negative
@@ -97,21 +147,21 @@ PASS  regex: negative lookahead is a known false negative
 PASS  regex: lookbehind is a known false negative
 PASS  regex: a lone { is a known false negative
 PASS  regex: a lone ] is a known false negative
-PASS  suite: cases.txt holds all 478 cases
-PASS  suite: date-time 19/19
-PASS  suite: date 41/41
-PASS  suite: time 39/39
-PASS  suite: duration 19/19
-PASS  suite: email 16/16
-PASS  suite: hostname 17/17
-PASS  suite: ipv4 10/10
-PASS  suite: ipv6 34/34
-PASS  suite: uuid 15/15
-PASS  suite: uri 20/20
-PASS  suite: uri-reference 7/7
-PASS  suite: iri 9/9
-PASS  suite: iri-reference 7/7
-PASS  suite: uri-template 4/4
-PASS  suite: regex 2/2
-PASS  suite: the unchecked formats are unknown in 129 cases
-std/json-format: 116 passed, 0 failed, 0 skipped
+PASS  suite: cases.txt holds all 884 cases
+PASS  suite: date-time 41/41
+PASS  suite: date 75/75
+PASS  suite: time 50/50
+PASS  suite: duration 46/46
+PASS  suite: email 65/65
+PASS  suite: hostname 38/60, 22 listed as disagreeing
+PASS  suite: ipv4 35/35
+PASS  suite: ipv6 45/45
+PASS  suite: uuid 23/23
+PASS  suite: uri 42/42
+PASS  suite: uri-reference 25/25
+PASS  suite: iri 20/20
+PASS  suite: iri-reference 15/15
+PASS  suite: uri-template 42/42
+PASS  suite: regex 12/12
+PASS  suite: the unchecked formats are unknown in 198 cases
+std/json-format: 166 passed, 0 failed, 0 skipped

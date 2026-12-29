@@ -1,0 +1,16 @@
+{
+  "name": "caps-same-name-narrow-lock",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "http": [
+          "net=127.0.0.1"
+        ],
+        "pkg_app": [
+          "net"
+        ]
+      }
+    }
+  }
+}

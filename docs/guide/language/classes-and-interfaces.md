@@ -45,30 +45,36 @@ export const main = (): i32 => {
 `bump` tests a local copy of the field, not `this.count` itself: the compiler
 reads a test of a local, and that test is what proves the sum fits an `i32`.
 
-- **Every field has a type annotation.** A field initializer, like
-  `count: i32 = 0`, `items: i32[] = []`, `seen: Map<string, i32> = new
-  Map<string, i32>()` or `id: i32 = nextId()`, may be any expression that
-  reads neither `this` nor the constructor's parameters or locals; one that
-  does goes in the constructor. Initializers run before the constructor
-  body, in declaration order, and each object gets its own array, map and
-  child (the example after this list). A field holding a `Secret` takes only a
-  literal, and a `new` of a handle class or a C struct layout goes in the
-  constructor. An initializer that constructs its own class again is
-  refused: it would never end. If an exported class has no constructor, or
-  is generic, and a literal initializer constructs another class, export that class
-  too: another module's `new` of the exported class runs the initializer.
-- **Every field holds a value when the constructor returns.** The compiler
-  checks this, and refuses a read of `this.f` (or a method call on `this`)
-  before every field is assigned. A class with no constructor initialises
-  every field in its declaration.
-- **At most one constructor.** `constructor(public x: i32)` shorthand is not
-  supported: declare the field and assign it.
-- **Methods need a return type**, and `this` is valid only inside a method or
-  the constructor.
-- **`===` on two objects is identity**, never a comparison of their fields.
-- `public`, `private` and `protected` are accepted and ignored. `static`
-  members, getters and setters are not supported: use a module `const` or a
-  top-level function, and a plain method.
+**Every field has a type annotation.** A field initializer, like
+`count: i32 = 0`, `items: i32[] = []`,
+`seen: Map<string, i32> = new Map<string, i32>()` or `id: i32 = nextId()`, may
+be any expression that reads neither `this` nor the constructor's parameters or
+locals; one that does goes in the constructor. Initializers run before the
+constructor body, in declaration order, and each object gets its own array, map
+and child (the example below). A field holding a `Secret` takes only a literal,
+and a `new` of a handle class or a C struct layout goes in the constructor.
+
+An initializer that constructs its own class again is refused: it would never
+end. If an exported class has no constructor, or is generic, and a literal
+initializer constructs another class, export that class too: another module's
+`new` of the exported class runs the initializer.
+
+**Every field holds a value when the constructor returns.** The compiler
+checks this, and refuses a read of `this.f` (or a method call on `this`)
+before every field is assigned. A class with no constructor initialises
+every field in its declaration.
+
+**At most one constructor.** `constructor(public x: i32)` shorthand is not
+supported: declare the field and assign it.
+
+**Methods need a return type**, and `this` is valid only inside a method or
+the constructor.
+
+**`===` on two objects is identity**, never a comparison of their fields.
+
+`public`, `private` and `protected` are accepted and ignored. `static`
+members, getters and setters are not supported: use a module `const` or a
+top-level function, and a plain method.
 
 Two objects of a class with `[]` and `new` initializers share nothing:
 
@@ -452,6 +458,9 @@ interface Shape {
 export const measure = (s: Shape): i32 => s.area();
 ```
 
+When the class is only known at run time, write `Dyn<Shape>` instead of
+`Shape`: see [Dynamic dispatch](dynamic-dispatch.md).
+
 A signature is plain: no `get`/`set`, `static`, `readonly`, `?` or type
 parameters of its own. `nish --emit-ts` prints it unchanged, since it is
 already TypeScript.
@@ -459,7 +468,7 @@ already TypeScript.
 ## Why there is no inheritance
 
 `class B extends A` and `super` are refused in every form. Without
-inheritance, a method call always names exactly one function, so the
+inheritance, a method call on a class names exactly one function, so the
 compiler calls it directly — or inlines it — and an object needs no vtable
 or type tag. It also means no hidden behaviour: what a method does is
 written in its own class.
@@ -471,6 +480,8 @@ What `extends` usually buys you has a direct replacement:
 - **Shared behaviour** — a top-level function over the interface, like
   `area` above, or a method signature each class defines, called through
   `<T extends Shape>`.
+- **One variable that may hold any of several classes** —
+  [`Dyn<Shape>`](dynamic-dispatch.md), which picks the method at run time.
 - **Shared code with a different type inside** — a generic class or function;
   see [Generics](generics.md).
 

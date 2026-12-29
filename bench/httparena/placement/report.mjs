@@ -10,7 +10,8 @@
 //     --check          prints no table: checks the arithmetic and the refusals
 //                      over fixtures/, that meta.json, the host file and the
 //                      groups name the same profiles, and that no profile
-//                      mixes machines, there and in results/local
+//                      mixes machines, there and in results/local, a
+//                      build's second measurements (again/) included
 //     --complete       also fails unless every profile has five good samples
 //                      of each side that lists it, or a reason in the group's
 //                      GAPS.md, and every reason there is still needed

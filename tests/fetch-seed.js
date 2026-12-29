@@ -1223,6 +1223,13 @@ const workflows = fs
   .filter((f) => f.endsWith(".yml"))
   .map((f) => ({ file: f, text: fs.readFileSync(path.join(workflowDir, f), "utf8") }))
 
+/** The shell scripts the workflows name, whose commands are the workflows' own. */
+const workflowScripts = [
+  ...new Set(
+    workflows.flatMap(({ text }) => [...text.matchAll(/\bbash ([\w./-]+\.sh)\b/g)].map((m) => m[1]))
+  ),
+].map((file) => ({ file, text: fs.readFileSync(path.join(root, file), "utf8") }))
+
 /** Every `run:` script in a workflow, as `[line number, text]` pairs. */
 const runScripts = (text) => {
   const lines = text.split("\n")
@@ -1316,8 +1323,8 @@ const runScripts = (text) => {
 // rebuild.yml's `ddc` job, which installs old tags' lockfiles that npm 11
 // refuses; it pins its own older release, as exactly.
 {
-  const scripted = workflows.flatMap(({ file, text }) =>
-    [...text.matchAll(/^\s*(?:- )?run:\s*(npm ci\b[^\n]*)/gm)]
+  const scripted = [...workflows, ...workflowScripts].flatMap(({ file, text }) =>
+    [...text.matchAll(/^\s*(?:- )?(?:run:\s*)?(npm ci\b[^\n]*)/gm)]
       .filter((m) => !m[1].includes("--ignore-scripts"))
       .map((m) => `${file}: ${m[1]}`)
   )
@@ -1343,19 +1350,27 @@ const runScripts = (text) => {
 // SC-32: a seed CI fetches has its build provenance checked, or the fetch
 // fails; install.sh's warn-and-continue is for a person's machine.
 {
+  const fetchers = ["scripts/fetch-seed.sh"]
+  for (const { file, text } of workflowScripts) {
+    if (/^\s*bash scripts\/fetch-seed\.sh/m.test(text)) {
+      fetchers.push(file)
+    }
+  }
+  const fetchesSeed = new RegExp(
+    `^\\s*(?:- )?(?:run: )?bash (?:${fetchers.map((f) => f.replaceAll(".", "\\.")).join("|")})`,
+    "m"
+  )
   const unchecked = workflows.flatMap(({ file, text }) => {
     const steps = text.split(/\n(?=\s*- (?:name|uses|run):)/)
     return steps
-      .filter((step) => /^\s*(?:- )?(?:run: )?bash scripts\/fetch-seed\.sh/m.test(step))
+      .filter((step) => fetchesSeed.test(step))
       .filter(
         (step) =>
           !/NISH_REQUIRE_ATTESTATION: "1"/.test(step) || !/GH_TOKEN: \$\{\{ github\.token \}\}/.test(step)
       )
       .map((step) => `${file}: ${step.trim().split("\n")[0]}`)
   })
-  const fetches = workflows.filter(({ text }) =>
-    /^\s*(?:- )?(?:run: )?bash scripts\/fetch-seed\.sh/m.test(text)
-  )
+  const fetches = workflows.filter(({ text }) => fetchesSeed.test(text))
   const ungranted = fetches.filter(({ text }) => !/\n\s+attestations: read\n/.test(text))
   check(
     `every workflow step that fetches the seed requires its attestation, with a token that may read it (${fetches.length} files)`,

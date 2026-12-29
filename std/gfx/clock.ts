@@ -126,6 +126,22 @@ export class FrameClock {
   }
 
   /**
+   * The moment step `step` of the last frame's `steps` stands for, on the
+   * frame times' own clock: the last step is the frame's time less what is
+   * left over, and each one before it is one interval earlier. Two steps
+   * never share a moment, in one frame or in two, and after a frame cut at
+   * `GFX_LONGEST_FRAME_MS` or at `maxSteps` the moments go on from real time.
+   *
+   * @param step which of the frame's steps, 0 first
+   * @param steps the steps `advance` answered
+   * @returns the moment, in milliseconds
+   */
+  stepAt(step: i32, steps: i32): f64 {
+    const after: f64 = toF64(steps) - 1.0 - toF64(step)
+    return this.last - this.accumulator - after * this.interval()
+  }
+
+  /**
    * Forgets the time since the last frame: the next frame is a first frame,
    * with no steps and no time, and the accumulator starts at 0.
    */
@@ -223,13 +239,40 @@ export const GFX_APP_WIDTH: i32 = 7
 export const GFX_APP_HEIGHT: i32 = 8
 /** `GFX_APP`'s slot for the highest device pixel ratio the canvas is backed at, 0 for no cap. */
 export const GFX_APP_MAX_PIXEL_RATIO: i32 = 15
+/** `GFX_APP`'s slot for the window's samples a pixel, 1 or 4. */
+export const GFX_APP_WINDOW_SAMPLES: i32 = 16
+/** `GFX_APP`'s slot for the depth format a pass into the window tests against, 0 for none. */
+export const GFX_APP_WINDOW_DEPTH: i32 = 17
+/** `GFX_APP`'s slot that is 1 for a window drawn through its sRGB view. */
+export const GFX_APP_WINDOW_SRGB: i32 = 18
+/**
+ * `GFX_APP`'s slot for the moment the running step stands for, or the frame's
+ * time outside a step: milliseconds since the app opened, which the runner writes.
+ */
+export const GFX_APP_STEP_AT: i32 = 19
+/** `GFX_APP`'s slot that is 1 for a screen that stays on while the game runs. */
+export const GFX_APP_KEEP_AWAKE: i32 = 20
+/** `GFX_APP`'s slot that is 1 for a screen held in landscape. */
+export const GFX_APP_LANDSCAPE: i32 = 21
+
+/**
+ * Whether `samples` and `depth` are ones a pass into the window can take: 1
+ * or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`,
+ * by number, since a game with no pass of its own keeps none of that module.
+ *
+ * @param samples an `App`'s `windowSamples`
+ * @param depth its `windowDepth`
+ * @returns whether both are
+ */
+export const gfxWindowKnown = (samples: i32, depth: i32): boolean =>
+  (samples === 1 || samples === 4) && (depth === 0 || depth === 0x2e || depth === 0x30)
 
 /**
  * An app's settings, where both runners read them: `runApp` writes them, and
  * natively reads them back itself, while in the browser `nish/page/gfx` reads
  * them once `start` returns. The slots are the `GFX_APP_` constants.
  */
-export const GFX_APP = new Float64Array(16)
+export const GFX_APP = new Float64Array(22)
 
 /**
  * Asks for one more frame under `GFX_RUN_WAIT_EVENTS`: the runner draws it

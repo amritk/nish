@@ -47,14 +47,14 @@
  * refused when a task calls it ("hands `pool` to ..., which may grow it").
  *
  * **The flow.** `pgAsyncConnect`, in `main` or any function that is not a
- * spawned task, connects each slot and runs its startup and SCRAM exchange
- * on a `PgConnection`, which then wipes the password and is dropped: the
- * pool keeps only the authenticated socket, so it holds no `Secret` and a
- * task may be handed it. `pgAsyncClaim` gives a task a ticket for one free
- * connection; `pgAsyncQuery` writes Parse, Bind, Execute and Sync in one go
- * (the parameters in text, never spliced into the SQL), waits on `writable`
- * and `readable` for the socket while the executor runs the others, and reads
- * to the ReadyForQuery; `pgAsyncRelease` gives the connection back, or closes
+ * spawned task, connects each slot and runs its startup and SCRAM exchange,
+ * reading the caller's password in place: the pool keeps only the
+ * authenticated socket, so it holds no `Secret` and a task may be handed it.
+ * `pgAsyncClaim` gives a task a ticket for one free connection;
+ * `pgAsyncQuery` writes Parse, Bind, Execute and Sync in one go (the
+ * parameters in text, never spliced into the SQL), waits on `writable` and
+ * `readable` for the socket while the executor runs the others, and reads to
+ * the ReadyForQuery; `pgAsyncRelease` gives the connection back, or closes
  * it when the query left it unfit to reuse.
  *
  * **Pipelining.** Many tasks may share one connection instead of claiming
@@ -139,7 +139,9 @@
  * thousands of queries. A query awaited outside a task, through a function
  * that is handed the pool, keeps what it built until an enclosing scope
  * ends (about 9 KB a query, measured while writing
- * `tests/link/std_postgres_async_flat`).
+ * `tests/link/std_postgres_async_flat`). A handshake keeps nothing:
+ * `pgAsyncConnect` gives back what each one allocated, connected or not, so
+ * a loop in `main` may reconnect for as long as the program runs.
  *
  * **Errors.** A query answers `PG_CARRIER_DONE`, or `PG_CARRIER_FAILED` with
  * `failure` a `PG_ERR_*` and `socketError` a negative errno, as
@@ -158,7 +160,7 @@
  * Written for this module; not ported from another implementation.
  */
 
-import { cancelled, readable, readableWithin, sleep, writable, writableWithin } from "nish:async"
+import { cancelled, readable, readableWithin, sleep, WaitOutcome, writable, writableWithin } from "nish:async"
 import {
   NET_UNIX_STREAM,
   connectResult,
@@ -171,8 +173,11 @@ import {
   unixSocketPair,
 } from "nish:net"
 import { monotonicNanos } from "nish:process"
-import { Secret } from "nish:secret"
+import { Secret, wipe } from "nish:secret"
 import { tryCopyBytes } from "nish/bytes"
+import { base64StdPadEncodeInto } from "nish/crypto/base64url"
+import { SHA256_SIZE } from "nish/crypto/sha256"
+import { Machine } from "nish/fsm"
 import {
   PG_ERR_CLOSED,
   PG_ERR_ENCODING,
@@ -180,14 +185,16 @@ import {
   PG_ERR_NONE,
   PG_ERR_TOO_BIG,
   PG_ERR_UNEXPECTED,
-  PG_FAILED,
-  PG_NEED_MORE,
-  PG_READY,
   PG_TARGET_OK,
   PG_POOL_NONE,
   PgConfig,
-  PgConnection,
+  PgEffect,
+  PgEvent,
+  PgHandshake,
+  PgScramScratch,
+  PgState,
   PgTarget,
+  pgLifecycle,
 } from "nish/net/postgres"
 import { PG_CARRIER_DONE, PG_CARRIER_FAILED, PG_CARRIER_FULL } from "nish/net/postgres-carrier"
 
@@ -250,6 +257,8 @@ const PG_ASYNC_TURN_YIELDS: i32 = 4
 // ReadyForQuery's transaction status for "idle", outside any transaction.
 const PG_ASYNC_IDLE: i32 = 73
 const PG_ASYNC_NONCE_BYTES: i32 = 18
+// The nonce in base64, which 18 bytes fill with no padding.
+const PG_ASYNC_NONCE_TEXT: i32 = 24
 // The largest `maxMessage` and `maxResultBytes`, as `nish/net/postgres` caps `PgConfig.maxMessage`.
 const PG_ASYNC_MAX_CAP: i32 = 1073741823
 // The most rows `maxRows` may allow.
@@ -302,7 +311,8 @@ const pgAsyncUncount = (n: i32): i32 => (n > 0 ? n - 1 : 0)
  * Authenticated PostgreSQL connections that spawned tasks share. Build one
  * and connect it with `pgAsyncConnect` outside any task; tasks then claim,
  * query and release through the `pgAsync*` functions, and the owner calls
- * `close()` once they are done. It holds no secret: only sockets and numbers.
+ * `close()` once they are done. It keeps no secret: the hashers that
+ * see one are wiped after each proof.
  * The arrays are the functions' bookkeeping, readable for a test or a status
  * page; a program writes none of them.
  */
@@ -382,6 +392,10 @@ export class PgAsyncPool {
   seatTail: i32 = 0
   /** Per queue number, modulo its length: 1 when its task stopped waiting before its turn. */
   readonly seatGone: u8[]
+  /** @internal The hashers `pgAsyncConnect` makes every SCRAM proof with; wiped after each. */
+  readonly scram: PgScramScratch = new PgScramScratch()
+  /** @internal The lifecycle every handshake runs on. Null, were its rules ever wrong, connects nothing. */
+  readonly lifecycle: Machine<PgState, PgEvent, PgEffect> | null
   /** Each statement `pgAsyncPrepare` registered: its SQL as UTF-8. */
   readonly statements: u8[][]
   /**
@@ -464,6 +478,8 @@ export class PgAsyncPool {
       panic("nish/net/postgres-async: a PgAsyncPool size out of range")
     }
     this.size = size
+    const lifecycle = pgLifecycle()
+    this.lifecycle = lifecycle.ok ? lifecycle.value : null
     // As `u16`s the lengths need no check: the size is 1 to 64 here, so the
     // most any of them holds is 64 seats of 64 statements.
     const slots: u16 = toU16(size)
@@ -824,16 +840,16 @@ const pgAsyncSlot = (pool: PgAsyncPool, ticket: i32): i32 => {
 
 /**
  * Connects every slot of `pool` that is not connected, one after another,
- * and authenticates each on a `PgConnection` (startup, then SCRAM-SHA-256 or
- * `trust`), which wipes its copy of the password once the proof is made and
- * is then dropped. Call it from `main` or another function that is not a
- * spawned task: it holds the password. A slot that fails stays unconnected;
- * call it again to retry. A slot whose SCRAM nonce the operating system
- * gives no randomness for fails before it dials: no socket is made.
+ * and authenticates each (startup, then SCRAM-SHA-256 or `trust`). Call it
+ * from `main` or another function that is not a spawned task: it holds the
+ * password. A slot that fails stays unconnected; call it again to retry. A
+ * slot whose SCRAM nonce the operating system gives no randomness for fails
+ * before it dials: no socket is made. A handshake's memory is given back
+ * when the slot is done, connected or not.
  * @param pool The pool to fill.
  * @param config The startup parameters and caps for the handshake.
- * @param password The role's password as UTF-8 bytes; copied for each
- *   connection, so the caller wipes its own afterwards.
+ * @param password The role's password as UTF-8 bytes; read during the call
+ *   and not kept, so the caller wipes it afterwards.
  * @param target Where the server is, as `pgTarget` made it; a TCP host must
  *   be a numeric address, and a target that failed panics.
  * @returns The number of slots connected after the call.
@@ -851,25 +867,24 @@ export const pgAsyncConnect = async (
   if (!target.unix && netAddress(address, target.host, target.port) < 0) {
     panic("nish/net/postgres-async: a TCP host must be a numeric address")
   }
-  const nonce: u8[] = new Array<u8>(PG_ASYNC_NONCE_BYTES)
   for (let s: i32 = 0; s < toI32(pool.fds.length); s++) {
     if (pool.fds[s] >= 0) {
       continue
     }
-    if (crypto.getRandomValues(nonce).isErr()) {
-      // No randomness for the SCRAM nonce: this slot dials nothing and stays unconnected.
-      continue
-    }
-    const conn = new PgConnection(config, password, nonce)
-    const fd: i32 = target.unix ? unixConnect(target.path) : tcpConnect(address)
+    const fd: i32 = await pgAsyncDial(
+      pool.lifecycle,
+      pool.scram,
+      config,
+      password,
+      target,
+      address,
+      pool.connectWaitMs
+    )
     if (fd < 0) {
-      conn.dispose()
       continue
     }
-    const made: boolean = await pgAsyncStartup(conn, fd, monotonicNanos(), pool.connectWaitMs)
-    conn.dispose()
     // The handshake awaited, so the slot is checked against the arrays again.
-    if (made && s < toI32(pool.fds.length) && s < toI32(pool.claimed.length)) {
+    if (s < toI32(pool.fds.length) && s < toI32(pool.claimed.length)) {
       pool.fds[s] = fd
       pool.claimed[s] = 0
       pool.connects = pgAsyncCount(pool.connects)
@@ -882,65 +897,124 @@ export const pgAsyncConnect = async (
 }
 
 /**
- * Runs `conn`'s startup on `fd` until it is ready (true) or has failed
- * (false), failing too once `waitMs` have passed since `began` (a
- * `monotonicNanos` reading) when `waitMs` is above 0.
+ * Dials `target` (`address` when it is TCP) and authenticates: the socket,
+ * or -1. Nothing the handshake allocates may be stored in a field or pushed
+ * into a parameter: either would keep the memory of every connect for the
+ * life of a loop in `main` (`tests/link/std_postgres_async_reconnect`).
  */
-const pgAsyncStartup = async (conn: PgConnection, fd: i32, began: i64, waitMs: i32): Promise<boolean> => {
+const pgAsyncDial = async (
+  lifecycle: Machine<PgState, PgEvent, PgEffect> | null,
+  scram: PgScramScratch,
+  config: PgConfig,
+  password: Secret<u8[]>,
+  target: PgTarget,
+  address: u8[],
+  waitMs: i32
+): Promise<i32> => {
+  if (lifecycle === null) {
+    return -1
+  }
+  const nonce: u8[] = new Array<u8>(PG_ASYNC_NONCE_BYTES)
+  if (crypto.getRandomValues(nonce).isErr()) {
+    // No randomness for the SCRAM nonce: nothing is dialled.
+    wipe(nonce)
+    return -1
+  }
+  const handshake = new PgHandshake(config, lifecycle)
+  const fd: i32 = target.unix ? unixConnect(target.path) : tcpConnect(address)
+  if (fd < 0) {
+    wipe(nonce)
+    return -1
+  }
+  const signature: u8[] = new Array<u8>(SHA256_SIZE)
+  const made: boolean = await pgAsyncStartup(handshake, scram, config, password, nonce, signature, fd, waitMs)
+  // A handshake cut off between its proof and the server's answer still holds it.
+  wipe(signature)
+  wipe(nonce)
+  if (!made) {
+    netClose(fd)
+    return -1
+  }
+  return fd
+}
+
+/**
+ * Runs `handshake` on `fd`, its SCRAM nonce the bytes of `nonce`, until it is
+ * ready (true) or has failed (false), failing too once `waitMs` have passed
+ * when `waitMs` is above 0. `signature` may hold the ServerSignature when it
+ * fails; the caller wipes it.
+ */
+const pgAsyncStartup = async (
+  handshake: PgHandshake,
+  scram: PgScramScratch,
+  config: PgConfig,
+  password: Secret<u8[]>,
+  nonce: u8[],
+  signature: u8[],
+  fd: i32,
+  waitMs: i32
+): Promise<boolean> => {
+  const began: i64 = monotonicNanos()
   const connected: boolean = await pgAsyncWaitUntil(fd, true, began, waitMs)
   if (!connected || connectResult(fd) !== 0) {
     return false
   }
+  const clientNonce: u8[] = new Array<u8>(PG_ASYNC_NONCE_TEXT)
+  base64StdPadEncodeInto(nonce, 0, PG_ASYNC_NONCE_BYTES, clientNonce, 0)
+  let out: u8[] = handshake.start(config)
+  let input: u8[] = pgAsyncZeroed(config.inputSize < 64 ? 64 : config.inputSize)
   while (true) {
-    while (true) {
-      const start: i32 = conn.outputStart()
-      const end: i32 = conn.outputEnd()
-      if (start < 0 || end <= start) {
-        break
-      }
-      const out: u8[] = conn.outputBuffer()
-      if (end > toI32(out.length)) {
-        conn.closed() // never taken: the connection keeps its output window inside its buffer
-        return false
-      }
-      const n: i32 = netWrite(fd, out, start, end - start)
+    // An answer is written before anything is read: the server says nothing
+    // more until it has it.
+    let sent: i32 = 0
+    while (sent >= 0 && sent < toI32(out.length)) {
+      const n: i32 = netWrite(fd, out, sent, toI32(out.length) - sent)
       if (n === PG_ASYNC_AGAIN) {
         const waited: boolean = await pgAsyncWaitUntil(fd, true, began, waitMs)
         if (!waited) {
           return false
         }
       } else if (n <= 0) {
-        conn.closed()
         return false
       } else {
-        conn.sent(n)
+        sent = toI32(toI64(sent) + toI64(n))
       }
     }
-    const event: i32 = conn.next()
-    if (event === PG_READY) {
-      return conn.txStatus === PG_ASYNC_IDLE
+    out = handshake.step(config, scram, password, clientNonce, input, signature)
+    if (handshake.ready()) {
+      return true
     }
-    if (event === PG_FAILED) {
+    if (handshake.failed()) {
       return false
     }
-    // A step that queued an answer (the SCRAM messages) writes it before it
-    // reads: the server says nothing more until it has that answer.
-    if (event === PG_NEED_MORE && conn.outputEnd() === conn.outputStart()) {
-      const input: u8[] = conn.inputBuffer()
-      const at: i32 = conn.inputEnd()
-      const got: i32 =
-        at >= 0 && at < toI32(input.length) ? netRead(fd, input, at, toI32(input.length) - at) : 0
-      if (got === PG_ASYNC_AGAIN) {
-        const waited: boolean = await pgAsyncWaitUntil(fd, false, began, waitMs)
-        if (!waited) {
-          return false
-        }
-      } else if (got <= 0) {
-        conn.closed()
+    if (out.length > 0) {
+      continue
+    }
+    const size: i32 = toI32(input.length)
+    if (handshake.need > size) {
+      // Doubled, up to one message of `maxMessage`, so that a run of growing
+      // messages keeps a bounded number of buffers until the handshake ends.
+      const cap: i64 = toI64(config.maxMessage) + toI64(1)
+      const doubled: i64 = toI64(size) * toI64(2) < cap ? toI64(size) * toI64(2) : cap
+      const need: i64 = toI64(handshake.need)
+      const grown: u8[] = pgAsyncZeroed(toI32(doubled > need ? doubled : need))
+      if (!tryCopyBytes(grown, 0, input, 0, handshake.inputEnd())) {
         return false
-      } else {
-        conn.received(got)
       }
+      input = grown
+    }
+    const at: i32 = handshake.inputEnd()
+    const got: i32 =
+      at >= 0 && at < toI32(input.length) ? netRead(fd, input, at, toI32(input.length) - at) : 0
+    if (got === PG_ASYNC_AGAIN) {
+      const waited: boolean = await pgAsyncWaitUntil(fd, false, began, waitMs)
+      if (!waited) {
+        return false
+      }
+    } else if (got <= 0) {
+      return false
+    } else {
+      handshake.received(got)
     }
   }
 }
@@ -962,11 +1036,13 @@ const pgAsyncWaitUntil = async (fd: i32, write: boolean, began: i64, waitMs: i32
       return false
     }
     const left: i32 = waitMs - since
+    let outcome: WaitOutcome = WaitOutcome.Failed
     if (write) {
-      waited = await writableWithin(fd, left)
+      outcome = await writableWithin(fd, left)
     } else {
-      waited = await readableWithin(fd, left)
+      outcome = await readableWithin(fd, left)
     }
+    waited = outcome === WaitOutcome.Ready
   }
   return pgAsyncWaitFailure(waited) === 0
 }

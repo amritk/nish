@@ -155,6 +155,9 @@ for (const file of [
   "page-parts.mjs",
   "page-socket.mjs",
   "page-datagram.mjs",
+  "page-fetch.mjs",
+  "page-device.mjs",
+  "page-save.mjs",
   "page.mjs",
 ]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(page, "nish", file))

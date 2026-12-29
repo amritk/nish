@@ -12,19 +12,26 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_KEEP_AWAKE,
+  GFX_APP_LANDSCAPE,
   GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_REDRAW,
   GFX_APP_STARTED,
   GFX_APP_STEPS_PER_SECOND,
+  GFX_APP_STEP_AT,
   GFX_APP_WIDTH,
+  GFX_APP_WINDOW_DEPTH,
+  GFX_APP_WINDOW_SAMPLES,
+  GFX_APP_WINDOW_SRGB,
   GFX_LONGEST_FRAME_MS,
   GFX_MAX_STEPS_PER_FRAME,
   GFX_MAX_STEPS_PER_SECOND,
   GFX_RUN_CONTINUOUS,
   GFX_RUN_WAIT_EVENTS,
   gfxTakeRedraw,
+  gfxWindowKnown,
   requestRedraw,
 } from "nish/gfx/clock";
 ```
@@ -34,6 +41,12 @@ import {
 <scalar-card title="gfx​Take​Redraw" icon="phosphor/regular/function" href="#gfxtakeredraw">
 
 Takes the ask `requestRedraw` left, for a runner.
+
+</scalar-card>
+
+<scalar-card title="gfx​Window​Known" icon="phosphor/regular/function" href="#gfxwindowknown">
+
+Whether `samples` and `depth` are ones a pass into the window can take: 1 or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, by number, since a game with no pass of its own keeps none of that module.
 
 </scalar-card>
 
@@ -102,6 +115,34 @@ whether a redraw was asked for since the last take
 
 </scalar-field>
 
+### gfxWindowKnown
+
+Whether `samples` and `depth` are ones a pass into the window can take: 1
+or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`,
+by number, since a game with no pass of its own keeps none of that module.
+
+```ts
+const gfxWindowKnown: (samples: i32, depth: i32) => boolean
+```
+
+<scalar-field name="samples" type="i32" required>
+
+an `App`'s `windowSamples`
+
+</scalar-field>
+
+<scalar-field name="depth" type="i32" required>
+
+its `windowDepth`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+whether both are
+
+</scalar-field>
+
 ### requestRedraw
 
 Asks for one more frame under `GFX_RUN_WAIT_EVENTS`: the runner draws it
@@ -136,6 +177,7 @@ class FrameClock
 | `readonly stepsPerSecond: f64` | Steps a second, 1 to `GFX_MAX_STEPS_PER_SECOND`. |
 | `advance(nowMs: f64): i32` | Begins a frame at `nowMs`: the time since the last frame, held to 0 to `GFX_LONGEST_FRAME_MS`, joins the accumulator, and the steps it covers, at most `maxSteps`, are taken from it. A backlog still a step or more long after the cap is cut to less than one step. A first frame takes no time and runs no step. `frameMs` and `alpha` are this frame's after it. |
 | `interval(): f64` | One step's length in milliseconds. |
+| `stepAt(step: i32, steps: i32): f64` | The moment step `step` of the last frame's `steps` stands for, on the frame times' own clock: the last step is the frame's time less what is left over, and each one before it is one interval earlier. Two steps never share a moment, in one frame or in two, and after a frame cut at `GFX_LONGEST_FRAME_MS` or at `maxSteps` the moments go on from real time. |
 | `wake(): void` | Forgets the time since the last frame: the next frame is a first frame, with no steps and no time, and the accumulator starts at 0. |
 
 ### FrameScheduler
@@ -218,6 +260,22 @@ them once `start` returns. The slots are the `GFX_APP_` constants.
 
 </scalar-card>
 
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`GFX_APP_KEEP_AWAKE: i32`
+
+`GFX_APP`'s slot that is 1 for a screen that stays on while the game runs.
+
+</scalar-card>
+
+<scalar-card title="21" icon="phosphor/regular/hash">
+
+`GFX_APP_LANDSCAPE: i32`
+
+`GFX_APP`'s slot that is 1 for a screen held in landscape.
+
+</scalar-card>
+
 <scalar-card title="15" icon="phosphor/regular/hash">
 
 `GFX_APP_MAX_PIXEL_RATIO: i32`
@@ -266,11 +324,44 @@ them once `start` returns. The slots are the `GFX_APP_` constants.
 
 </scalar-card>
 
+<scalar-card title="19" icon="phosphor/regular/hash">
+
+`GFX_APP_STEP_AT: i32`
+
+`GFX_APP`'s slot for the moment the running step stands for, or the frame's
+time outside a step: milliseconds since the app opened, which the runner writes.
+
+</scalar-card>
+
 <scalar-card title="7" icon="phosphor/regular/hash">
 
 `GFX_APP_WIDTH: i32`
 
 `GFX_APP`'s slot for the window's width in pixels.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_DEPTH: i32`
+
+`GFX_APP`'s slot for the depth format a pass into the window tests against, 0 for none.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_SAMPLES: i32`
+
+`GFX_APP`'s slot for the window's samples a pixel, 1 or 4.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_SRGB: i32`
+
+`GFX_APP`'s slot that is 1 for a window drawn through its sRGB view.
 
 </scalar-card>
 

@@ -39,6 +39,30 @@ export const PARTS = [
     afterStep: (pump) => pump.afterStep(),
     close: (pump) => pump.close(),
   },
+  {
+    // nish/host/fetch: one small HTTP request at a time.
+    key: "FETCH_CTRL",
+    option: "fetch",
+    load: () => import("./page-fetch.mjs").then((file) => file.attachFetch),
+    beforeStep: (pump) => pump.beforeStep(),
+    close: (pump) => pump.close(),
+  },
+  {
+    // nish/host/device: vibration and the share sheet.
+    key: "DEVICE_CTRL",
+    option: "device",
+    load: () => import("./page-device.mjs").then((file) => file.attachDevice),
+    beforeStep: (pump) => pump.beforeStep(),
+    close: (pump) => pump.close(),
+  },
+  {
+    // nish/host/save: one text kept in the browser's storage.
+    key: "SAVE_CTRL",
+    option: "save",
+    load: () => import("./page-save.mjs").then((file) => file.attachSave),
+    afterStep: (pump) => pump.afterStep(),
+    close: (pump) => pump.close(),
+  },
 ];
 
 /**

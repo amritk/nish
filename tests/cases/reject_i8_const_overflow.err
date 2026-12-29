@@ -1,0 +1,1 @@
+attempt to compute with overflow in a constant: the result does not fit in i8 (compute in `i32` and narrow the result with `toI8`)

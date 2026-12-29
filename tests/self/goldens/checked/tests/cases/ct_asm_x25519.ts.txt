@@ -6,88 +6,162 @@ import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingMul from "nish:unsafe" -> builtin wrappingMul
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub
-unsafe import 42:10 uncheckedGet from "nish:unsafe"
-unsafe import 42:24 uncheckedSet from "nish:unsafe"
-unsafe import 42:38 wrappingAdd from "nish:unsafe"
-unsafe import 42:51 wrappingMul from "nish:unsafe"
-unsafe import 42:64 wrappingSub from "nish:unsafe"
-unsafe call 47:45 wrappingAdd (node 28)
-unsafe call 48:45 wrappingSub (node 48)
-unsafe call 49:45 wrappingMul (node 68)
-unsafe call 63:5 uncheckedSet (node 164)
-unsafe call 63:26 uncheckedGet (node 170)
-unsafe call 70:20 uncheckedGet (node 208)
-unsafe call 71:5 uncheckedSet (node 221)
-unsafe call 71:24 uncheckedGet (node 227)
-unsafe call 72:5 uncheckedSet (node 240)
-unsafe call 72:39 uncheckedGet (node 252)
-unsafe call 79:20 uncheckedGet (node 285)
-unsafe call 80:3 uncheckedSet (node 298)
-unsafe call 80:22 uncheckedGet (node 304)
-unsafe call 81:3 uncheckedSet (node 317)
-unsafe call 81:33 uncheckedGet (node 327)
-unsafe call 82:19 uncheckedGet (node 349)
-unsafe call 83:3 uncheckedSet (node 362)
-unsafe call 83:22 uncheckedGet (node 368)
-unsafe call 84:3 uncheckedSet (node 381)
-unsafe call 84:33 uncheckedGet (node 391)
-unsafe call 90:5 uncheckedSet (node 435)
-unsafe call 90:37 uncheckedGet (node 445)
-unsafe call 90:57 uncheckedGet (node 451)
-unsafe call 97:5 uncheckedSet (node 494)
-unsafe call 97:37 uncheckedGet (node 504)
-unsafe call 97:57 uncheckedGet (node 510)
-unsafe call 105:41 uncheckedGet (node 585)
-unsafe call 105:68 uncheckedGet (node 591)
-unsafe call 107:7 uncheckedSet (node 607)
-unsafe call 107:40 uncheckedGet (node 617)
-unsafe call 107:78 uncheckedGet (node 628)
-unsafe call 116:5 uncheckedSet (node 687)
-unsafe call 116:41 uncheckedGet (node 697)
-unsafe call 131:5 uncheckedSet (node 858)
-unsafe call 131:35 uncheckedGet (node 868)
-unsafe call 131:69 uncheckedGet (node 878)
-unsafe call 133:3 uncheckedSet (node 892)
-unsafe call 133:22 uncheckedGet (node 898)
-unsafe call 154:5 uncheckedSet (node 1023)
-unsafe call 154:37 uncheckedGet (node 1033)
-unsafe call 205:28 uncheckedGet (node 1481)
-unsafe call 205:49 uncheckedGet (node 1487)
-unsafe call 206:5 uncheckedSet (node 1496)
-unsafe call 206:24 uncheckedGet (node 1502)
-unsafe call 207:5 uncheckedSet (node 1511)
-unsafe call 207:24 uncheckedGet (node 1517)
-unsafe call 217:24 uncheckedGet (node 1587)
-unsafe call 226:9 uncheckedSet (node 1661)
-unsafe call 248:27 uncheckedGet (node 1806)
-unsafe call 250:20 uncheckedGet (node 1844)
-unsafe call 252:3 uncheckedSet (node 1858)
-unsafe call 252:33 uncheckedGet (node 1868)
-unsafe call 254:3 uncheckedSet (node 1891)
-unsafe call 254:22 uncheckedGet (node 1897)
-unsafe call 259:18 uncheckedGet (node 1949)
-unsafe call 262:7 uncheckedSet (node 2000)
-unsafe call 269:5 uncheckedSet (node 2060)
-unsafe call 346:30 uncheckedGet (node 2499)
-unsafe call 397:10 uncheckedGet (node 3025)
-unsafe call 397:36 uncheckedGet (node 3034)
-unsafe call 414:23 uncheckedGet (node 3246)
-unsafe call 419:28 uncheckedGet (node 3313)
-unsafe call 432:5 uncheckedSet (node 3410)
-unsafe call 432:24 uncheckedGet (node 3416)
-unsafe call 433:17 uncheckedGet (node 3439)
-unsafe call 449:5 uncheckedSet (node 3523)
-unsafe call 449:24 uncheckedGet (node 3529)
-unsafe call 451:3 uncheckedSet (node 3536)
-unsafe call 451:22 uncheckedGet (node 3542)
-unsafe call 452:3 uncheckedSet (node 3555)
-unsafe call 452:24 uncheckedGet (node 3562)
-unsafe call 455:3 uncheckedSet (node 3608)
-unsafe call 460:3 uncheckedSet (node 3672)
-unsafe call 486:5 uncheckedSet (node 3991)
-unsafe call 497:26 uncheckedGet (node 4062)
-unsafe call 517:3 uncheckedSet (node 4193)
-unsafe call 519:3 uncheckedSet (node 4220)
+unsafe import 57:10 uncheckedGet from "nish:unsafe"
+unsafe import 57:24 uncheckedSet from "nish:unsafe"
+unsafe import 57:38 wrappingAdd from "nish:unsafe"
+unsafe import 57:51 wrappingMul from "nish:unsafe"
+unsafe import 57:64 wrappingSub from "nish:unsafe"
+unsafe call 62:45 wrappingAdd (node 28)
+unsafe call 63:45 wrappingSub (node 48)
+unsafe call 64:45 wrappingMul (node 68)
+unsafe call 78:5 uncheckedSet (node 164)
+unsafe call 78:26 uncheckedGet (node 170)
+unsafe call 85:20 uncheckedGet (node 208)
+unsafe call 86:5 uncheckedSet (node 221)
+unsafe call 86:24 uncheckedGet (node 227)
+unsafe call 87:5 uncheckedSet (node 240)
+unsafe call 87:39 uncheckedGet (node 252)
+unsafe call 94:20 uncheckedGet (node 285)
+unsafe call 95:3 uncheckedSet (node 298)
+unsafe call 95:22 uncheckedGet (node 304)
+unsafe call 96:3 uncheckedSet (node 317)
+unsafe call 96:33 uncheckedGet (node 327)
+unsafe call 97:19 uncheckedGet (node 349)
+unsafe call 98:3 uncheckedSet (node 362)
+unsafe call 98:22 uncheckedGet (node 368)
+unsafe call 99:3 uncheckedSet (node 381)
+unsafe call 99:33 uncheckedGet (node 391)
+unsafe call 105:5 uncheckedSet (node 435)
+unsafe call 105:37 uncheckedGet (node 445)
+unsafe call 105:57 uncheckedGet (node 451)
+unsafe call 112:5 uncheckedSet (node 494)
+unsafe call 112:37 uncheckedGet (node 504)
+unsafe call 112:57 uncheckedGet (node 510)
+unsafe call 120:41 uncheckedGet (node 585)
+unsafe call 120:68 uncheckedGet (node 591)
+unsafe call 122:7 uncheckedSet (node 607)
+unsafe call 122:40 uncheckedGet (node 617)
+unsafe call 122:78 uncheckedGet (node 628)
+unsafe call 131:5 uncheckedSet (node 687)
+unsafe call 131:41 uncheckedGet (node 697)
+unsafe call 146:5 uncheckedSet (node 858)
+unsafe call 146:35 uncheckedGet (node 868)
+unsafe call 146:69 uncheckedGet (node 878)
+unsafe call 148:3 uncheckedSet (node 892)
+unsafe call 148:22 uncheckedGet (node 898)
+unsafe call 169:5 uncheckedSet (node 1023)
+unsafe call 169:37 uncheckedGet (node 1033)
+unsafe call 220:28 uncheckedGet (node 1481)
+unsafe call 220:49 uncheckedGet (node 1487)
+unsafe call 221:5 uncheckedSet (node 1496)
+unsafe call 221:24 uncheckedGet (node 1502)
+unsafe call 222:5 uncheckedSet (node 1511)
+unsafe call 222:24 uncheckedGet (node 1517)
+unsafe call 232:24 uncheckedGet (node 1587)
+unsafe call 241:9 uncheckedSet (node 1661)
+unsafe call 263:27 uncheckedGet (node 1806)
+unsafe call 265:20 uncheckedGet (node 1844)
+unsafe call 267:3 uncheckedSet (node 1858)
+unsafe call 267:33 uncheckedGet (node 1868)
+unsafe call 269:3 uncheckedSet (node 1891)
+unsafe call 269:22 uncheckedGet (node 1897)
+unsafe call 274:18 uncheckedGet (node 1949)
+unsafe call 277:7 uncheckedSet (node 2000)
+unsafe call 284:5 uncheckedSet (node 2060)
+unsafe call 361:30 uncheckedGet (node 2499)
+unsafe call 386:3 uncheckedSet (node 2669)
+unsafe call 387:3 uncheckedSet (node 2679)
+unsafe call 388:3 uncheckedSet (node 2695)
+unsafe call 389:3 uncheckedSet (node 2705)
+unsafe call 390:3 uncheckedSet (node 2715)
+unsafe call 395:19 uncheckedGet (node 2752)
+unsafe call 396:19 uncheckedGet (node 2766)
+unsafe call 397:19 uncheckedGet (node 2780)
+unsafe call 398:19 uncheckedGet (node 2794)
+unsafe call 399:19 uncheckedGet (node 2808)
+unsafe call 400:19 uncheckedGet (node 2822)
+unsafe call 401:19 uncheckedGet (node 2836)
+unsafe call 402:19 uncheckedGet (node 2850)
+unsafe call 403:19 uncheckedGet (node 2864)
+unsafe call 404:19 uncheckedGet (node 2878)
+unsafe call 429:19 uncheckedGet (node 3393)
+unsafe call 430:19 uncheckedGet (node 3407)
+unsafe call 431:19 uncheckedGet (node 3421)
+unsafe call 432:19 uncheckedGet (node 3435)
+unsafe call 433:19 uncheckedGet (node 3449)
+unsafe call 438:19 uncheckedGet (node 3499)
+unsafe call 439:19 uncheckedGet (node 3513)
+unsafe call 440:19 uncheckedGet (node 3527)
+unsafe call 441:19 uncheckedGet (node 3541)
+unsafe call 442:19 uncheckedGet (node 3555)
+unsafe call 469:19 uncheckedGet (node 3958)
+unsafe call 470:19 uncheckedGet (node 3972)
+unsafe call 471:19 uncheckedGet (node 3986)
+unsafe call 472:19 uncheckedGet (node 4000)
+unsafe call 473:19 uncheckedGet (node 4014)
+unsafe call 490:5 uncheckedSet (node 4202)
+unsafe call 490:26 uncheckedGet (node 4208)
+unsafe call 490:47 uncheckedGet (node 4214)
+unsafe call 496:3 uncheckedSet (node 4244)
+unsafe call 496:24 uncheckedGet (node 4250)
+unsafe call 496:63 uncheckedGet (node 4258)
+unsafe call 498:5 uncheckedSet (node 4280)
+unsafe call 498:26 uncheckedGet (node 4286)
+unsafe call 498:65 uncheckedGet (node 4294)
+unsafe call 507:28 uncheckedGet (node 4360)
+unsafe call 507:49 uncheckedGet (node 4366)
+unsafe call 508:5 uncheckedSet (node 4375)
+unsafe call 508:24 uncheckedGet (node 4381)
+unsafe call 509:5 uncheckedSet (node 4390)
+unsafe call 509:24 uncheckedGet (node 4396)
+unsafe call 517:26 uncheckedGet (node 4450)
+unsafe call 528:3 uncheckedSet (node 4535)
+unsafe call 529:3 uncheckedSet (node 4545)
+unsafe call 530:3 uncheckedSet (node 4564)
+unsafe call 531:3 uncheckedSet (node 4583)
+unsafe call 532:3 uncheckedSet (node 4602)
+unsafe call 538:5 uncheckedSet (node 4649)
+unsafe call 544:17 uncheckedGet (node 4697)
+unsafe call 545:8 uncheckedGet (node 4711)
+unsafe call 546:8 uncheckedGet (node 4725)
+unsafe call 547:8 uncheckedGet (node 4739)
+unsafe call 548:8 uncheckedGet (node 4753)
+unsafe call 549:19 uncheckedGet (node 4769)
+unsafe call 550:19 uncheckedGet (node 4785)
+unsafe call 551:19 uncheckedGet (node 4802)
+unsafe call 552:19 uncheckedGet (node 4819)
+unsafe call 553:19 uncheckedGet (node 4836)
+unsafe call 668:30 uncheckedGet (node 5574)
+unsafe call 772:10 uncheckedGet (node 6631)
+unsafe call 772:36 uncheckedGet (node 6640)
+unsafe call 780:10 uncheckedGet (node 6698)
+unsafe call 780:36 uncheckedGet (node 6707)
+unsafe call 797:23 uncheckedGet (node 6915)
+unsafe call 802:28 uncheckedGet (node 6982)
+unsafe call 815:5 uncheckedSet (node 7079)
+unsafe call 815:24 uncheckedGet (node 7085)
+unsafe call 816:17 uncheckedGet (node 7108)
+unsafe call 832:5 uncheckedSet (node 7192)
+unsafe call 832:24 uncheckedGet (node 7198)
+unsafe call 834:3 uncheckedSet (node 7205)
+unsafe call 834:22 uncheckedGet (node 7211)
+unsafe call 835:3 uncheckedSet (node 7224)
+unsafe call 835:24 uncheckedGet (node 7231)
+unsafe call 838:3 uncheckedSet (node 7277)
+unsafe call 843:3 uncheckedSet (node 7341)
+unsafe call 864:5 uncheckedSet (node 7592)
+unsafe call 864:24 uncheckedGet (node 7598)
+unsafe call 866:3 uncheckedSet (node 7605)
+unsafe call 866:22 uncheckedGet (node 7611)
+unsafe call 867:3 uncheckedSet (node 7624)
+unsafe call 867:24 uncheckedGet (node 7631)
+unsafe call 876:3 uncheckedSet (node 7754)
+unsafe call 877:3 uncheckedSet (node 7762)
+unsafe call 895:5 uncheckedSet (node 7935)
+unsafe call 906:26 uncheckedGet (node 8006)
+unsafe call 926:3 uncheckedSet (node 8141)
+unsafe call 928:3 uncheckedSet (node 8168)
+const F25519_MASK51: u64 = 2251799813685247
 const HEX_DIGITS: string = "0123456789abcdef"
 function fieldAdd64(a: i64, b: i64): i64 -> @fieldAdd64
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -415,6 +489,298 @@ function ladderLoop(x2: i64[], z2: i64[], x3: i64[], z3: i64[], u: i64[], k: u8[
   callee +8:7 ladderStep -> @ladderStep
   callee +12:3 condSwap -> @condSwap
   callee +13:3 condSwap -> @condSwap
+function fieldFold51(out: u64[], r0: u64, r1: u64, r2: u64, r3: u64, r4: u64): void -> @fieldFold51
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:9 s1: u64 (const)
+  local -4:9 s2: u64 (const)
+  local -3:9 s3: u64 (const)
+  local -2:9 s4: u64 (const)
+  local -1:9 s0: u64 (const)
+function fieldMul51(out: u64[], f: u64[], g: u64[]): void -> @fieldMul51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldFold51
+  calls: fieldFold51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldFold51#0
+  pointer f: size=0 writesThrough=false captured=false
+  pointer g: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 a0: u64 (const)
+  local +1:9 a1: u64 (const)
+  local +2:9 a2: u64 (const)
+  local +3:9 a3: u64 (const)
+  local +4:9 a4: u64 (const)
+  local +5:9 b0: u64 (const)
+  local +6:9 b1: u64 (const)
+  local +7:9 b2: u64 (const)
+  local +8:9 b3: u64 (const)
+  local +9:9 b4: u64 (const)
+  local +10:9 w1: u64 (const)
+  local +11:9 w2: u64 (const)
+  local +12:9 w3: u64 (const)
+  local +13:9 w4: u64 (const)
+  local +14:9 h0: u64 (const)
+  local +15:9 l0: u64 (const)
+  local +17:9 h1: u64 (const)
+  local +18:9 l1: u64 (const)
+  local +20:9 h2: u64 (const)
+  local +21:9 l2: u64 (const)
+  local +23:9 h3: u64 (const)
+  local +24:9 l3: u64 (const)
+  local +26:9 h4: u64 (const)
+  local +27:9 l4: u64 (const)
+  callee +29:3 fieldFold51 -> @fieldFold51
+function fieldSquare51(out: u64[], f: u64[]): void -> @fieldSquare51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldFold51
+  calls: fieldFold51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldFold51#0
+  pointer f: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 a0: u64 (const)
+  local +1:9 a1: u64 (const)
+  local +2:9 a2: u64 (const)
+  local +3:9 a3: u64 (const)
+  local +4:9 a4: u64 (const)
+  local +5:9 d0: u64 (const)
+  local +6:9 d1: u64 (const)
+  local +7:9 d2: u64 (const)
+  local +8:9 d3: u64 (const)
+  local +9:9 b0: u64 (const)
+  local +10:9 b1: u64 (const)
+  local +11:9 b2: u64 (const)
+  local +12:9 b3: u64 (const)
+  local +13:9 b4: u64 (const)
+  local +14:9 w3: u64 (const)
+  local +15:9 w4: u64 (const)
+  local +16:9 h0: u64 (const)
+  local +17:9 l0: u64 (const)
+  local +18:9 h1: u64 (const)
+  local +19:9 l1: u64 (const)
+  local +20:9 h2: u64 (const)
+  local +21:9 l2: u64 (const)
+  local +22:9 h3: u64 (const)
+  local +23:9 l3: u64 (const)
+  local +24:9 h4: u64 (const)
+  local +25:9 l4: u64 (const)
+  callee +26:3 fieldFold51 -> @fieldFold51
+function fieldSquareTimes51(out: u64[], f: u64[], n: i32): void -> @fieldSquareTimes51 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldSquare51
+  calls: fieldSquare51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldSquare51#0 fieldSquare51#0 fieldSquare51#1
+  pointer f: size=0 writesThrough=false captured=false passedTo=fieldSquare51#1
+  stackSites=0 stackLocals=0
+  callee +0:3 fieldSquare51 -> @fieldSquare51
+  local +1:12 i: i32 (let)
+  callee +2:5 fieldSquare51 -> @fieldSquare51
+function fieldMulSmall51(out: u64[], f: u64[]): void -> @fieldMulSmall51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldFold51
+  calls: fieldFold51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldFold51#0
+  pointer f: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 by: u64 (const)
+  local +1:9 a0: u64 (const)
+  local +2:9 a1: u64 (const)
+  local +3:9 a2: u64 (const)
+  local +4:9 a3: u64 (const)
+  local +5:9 a4: u64 (const)
+  local +6:9 h0: u64 (const)
+  local +7:9 l0: u64 (const)
+  local +8:9 h1: u64 (const)
+  local +9:9 l1: u64 (const)
+  local +10:9 h2: u64 (const)
+  local +11:9 l2: u64 (const)
+  local +12:9 h3: u64 (const)
+  local +13:9 l3: u64 (const)
+  local +14:9 h4: u64 (const)
+  local +15:9 l4: u64 (const)
+  callee +16:3 fieldFold51 -> @fieldFold51
+function fieldAdd51(out: u64[], f: u64[], g: u64[]): void -> @fieldAdd51 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer out: size=0 writesThrough=true captured=false
+  pointer f: size=0 writesThrough=false captured=false
+  pointer g: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
+function fieldSub51(out: u64[], f: u64[], g: u64[]): void -> @fieldSub51 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  pointer f: size=0 writesThrough=false captured=false
+  pointer g: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +1:12 i: i32 (let)
+function fieldSwap51(f: u64[], g: u64[], bit: u64): void -> @fieldSwap51 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer f: size=0 writesThrough=true captured=false
+  pointer g: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 zero: u64 (const)
+  local -3:9 mask: u64 (const)
+  local -2:12 i: i32 (let)
+  local -1:11 x: u64 (const)
+function fieldLoad64(bytes: u8[], at: i32): u64 -> @fieldLoad64
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer bytes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 word: u64 (let)
+  local +1:12 i: i32 (let)
+function fieldDecode51(f: u64[], bytes: u8[]): void -> @fieldDecode51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: fieldLoad64
+  pointer f: size=0 writesThrough=true captured=false
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=fieldLoad64#0 fieldLoad64#0 fieldLoad64#0 fieldLoad64#0
+  stackSites=0 stackLocals=0
+  local -4:9 w0: u64 (const)
+  callee -4:19 fieldLoad64 -> @fieldLoad64
+  local -3:9 w1: u64 (const)
+  callee -3:19 fieldLoad64 -> @fieldLoad64
+  local -2:9 w2: u64 (const)
+  callee -2:19 fieldLoad64 -> @fieldLoad64
+  local -1:9 w3: u64 (const)
+  callee -1:19 fieldLoad64 -> @fieldLoad64
+function fieldStore64(out: u8[], at: i32, word: u64): void -> @fieldStore64
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
+function fieldEncode51(out: u8[], f: u64[]): void -> @fieldEncode51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldStore64
+  calls: fieldStore64
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldStore64#0 fieldStore64#0 fieldStore64#0 fieldStore64#0
+  pointer f: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 q: u64 (let)
+  local +5:9 s0: u64 (const)
+  local +6:9 s1: u64 (const)
+  local +7:9 s2: u64 (const)
+  local +8:9 s3: u64 (const)
+  local +9:9 s4: u64 (const)
+  local +10:9 h0: u64 (const)
+  local +11:9 h1: u64 (const)
+  local +12:9 h2: u64 (const)
+  local +13:9 h3: u64 (const)
+  local +14:9 h4: u64 (const)
+  callee +15:3 fieldStore64 -> @fieldStore64
+  callee +16:3 fieldStore64 -> @fieldStore64
+  callee +17:3 fieldStore64 -> @fieldStore64
+  callee +18:3 fieldStore64 -> @fieldStore64
+function fieldInvert51(out: u64[], z: u64[], z11: u64[], e2: u64[], e5: u64[], e10: u64[], e50: u64[], t: u64[]): void -> @fieldInvert51
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldSquare51
+  calls: fieldMul51 fieldSquare51 fieldSquareTimes51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldSquare51#0 fieldMul51#1 fieldSquareTimes51#1 fieldMul51#0 fieldSquareTimes51#1 fieldMul51#0 fieldMul51#2 fieldSquareTimes51#1 fieldMul51#0 fieldSquareTimes51#1 fieldMul51#0 fieldMul51#2 fieldSquareTimes51#1 fieldMul51#0 fieldSquareTimes51#1 fieldMul51#0
+  pointer z: size=0 writesThrough=false captured=false passedTo=fieldSquare51#1 fieldMul51#2 fieldMul51#2
+  pointer z11: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldMul51#2
+  pointer e2: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldMul51#2 fieldSquareTimes51#1 fieldMul51#2
+  pointer e5: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldSquareTimes51#1 fieldMul51#2
+  pointer e10: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldSquareTimes51#1 fieldMul51#2 fieldMul51#2
+  pointer e50: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldSquareTimes51#1 fieldMul51#2 fieldMul51#2
+  pointer t: size=0 writesThrough=true captured=false passedTo=fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#0 fieldMul51#1 fieldSquare51#0 fieldSquare51#1 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1 fieldSquareTimes51#0 fieldMul51#1
+  stackSites=0 stackLocals=0
+  callee +0:3 fieldSquare51 -> @fieldSquare51
+  callee +1:3 fieldMul51 -> @fieldMul51
+  callee +2:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +3:3 fieldMul51 -> @fieldMul51
+  callee +4:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +5:3 fieldMul51 -> @fieldMul51
+  callee +6:3 fieldSquare51 -> @fieldSquare51
+  callee +7:3 fieldMul51 -> @fieldMul51
+  callee +8:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +9:3 fieldMul51 -> @fieldMul51
+  callee +10:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +11:3 fieldMul51 -> @fieldMul51
+  callee +12:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +13:3 fieldMul51 -> @fieldMul51
+  callee +14:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +15:3 fieldMul51 -> @fieldMul51
+  callee +16:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +17:3 fieldMul51 -> @fieldMul51
+  callee +18:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +19:3 fieldMul51 -> @fieldMul51
+  callee +20:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +21:3 fieldMul51 -> @fieldMul51
+  callee +22:3 fieldSquareTimes51 -> @fieldSquareTimes51
+  callee +23:3 fieldMul51 -> @fieldMul51
+function fieldLadderStep51(x2: u64[], z2: u64[], x3: u64[], z3: u64[], u: u64[], swap: u64, a: u64[], aa: u64[], b: u64[], bb: u64[], e: u64[], c: u64[], d: u64[], da: u64[], cb: u64[], t: u64[]): void -> @fieldLadderStep51
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldSwap51
+  escaping: swap
+  calls: fieldAdd51 fieldMul51 fieldMulSmall51 fieldSquare51 fieldSub51 fieldSwap51
+  pointer x2: size=0 writesThrough=true captured=false passedTo=fieldSwap51#0 fieldAdd51#1 fieldSub51#1 fieldMul51#0
+  pointer z2: size=0 writesThrough=true captured=false passedTo=fieldSwap51#0 fieldAdd51#2 fieldSub51#2 fieldMul51#0
+  pointer x3: size=0 writesThrough=true captured=false passedTo=fieldSwap51#1 fieldAdd51#1 fieldSub51#1 fieldSquare51#0
+  pointer z3: size=0 writesThrough=true captured=false passedTo=fieldSwap51#1 fieldAdd51#2 fieldSub51#2 fieldMul51#0
+  pointer u: size=0 writesThrough=false captured=false passedTo=fieldMul51#1
+  pointer a: size=0 writesThrough=true captured=false passedTo=fieldAdd51#0 fieldSquare51#1 fieldMul51#2
+  pointer aa: size=0 writesThrough=true captured=false passedTo=fieldSquare51#0 fieldSub51#1 fieldMul51#1 fieldAdd51#1
+  pointer b: size=0 writesThrough=true captured=false passedTo=fieldSub51#0 fieldSquare51#1 fieldMul51#2
+  pointer bb: size=0 writesThrough=true captured=false passedTo=fieldSquare51#0 fieldSub51#2 fieldMul51#2
+  pointer e: size=0 writesThrough=true captured=false passedTo=fieldSub51#0 fieldMulSmall51#1 fieldMul51#1
+  pointer c: size=0 writesThrough=true captured=false passedTo=fieldAdd51#0 fieldMul51#1
+  pointer d: size=0 writesThrough=true captured=false passedTo=fieldSub51#0 fieldMul51#1
+  pointer da: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldAdd51#1 fieldSub51#1
+  pointer cb: size=0 writesThrough=true captured=false passedTo=fieldMul51#0 fieldAdd51#2 fieldSub51#2
+  pointer t: size=0 writesThrough=true captured=false passedTo=fieldAdd51#0 fieldSquare51#1 fieldSub51#0 fieldSquare51#0 fieldSquare51#1 fieldMul51#2 fieldMulSmall51#0 fieldAdd51#0 fieldAdd51#2 fieldMul51#2
+  stackSites=0 stackLocals=0
+  callee +0:3 fieldSwap51 -> @fieldSwap51
+  callee +1:3 fieldSwap51 -> @fieldSwap51
+  callee +2:3 fieldAdd51 -> @fieldAdd51
+  callee +3:3 fieldSquare51 -> @fieldSquare51
+  callee +4:3 fieldSub51 -> @fieldSub51
+  callee +5:3 fieldSquare51 -> @fieldSquare51
+  callee +6:3 fieldSub51 -> @fieldSub51
+  callee +7:3 fieldAdd51 -> @fieldAdd51
+  callee +8:3 fieldSub51 -> @fieldSub51
+  callee +9:3 fieldMul51 -> @fieldMul51
+  callee +10:3 fieldMul51 -> @fieldMul51
+  callee +11:3 fieldAdd51 -> @fieldAdd51
+  callee +12:3 fieldSquare51 -> @fieldSquare51
+  callee +13:3 fieldSub51 -> @fieldSub51
+  callee +14:3 fieldSquare51 -> @fieldSquare51
+  callee +15:3 fieldMul51 -> @fieldMul51
+  callee +16:3 fieldMul51 -> @fieldMul51
+  callee +17:3 fieldMulSmall51 -> @fieldMulSmall51
+  callee +18:3 fieldAdd51 -> @fieldAdd51
+  callee +19:3 fieldMul51 -> @fieldMul51
+function fieldLadderLoop51(x2: u64[], z2: u64[], x3: u64[], z3: u64[], u: u64[], k: u8[], a: u64[], aa: u64[], b: u64[], bb: u64[], e: u64[], c: u64[], d: u64[], da: u64[], cb: u64[], t: u64[]): void -> @fieldLadderLoop51
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldLadderStep51
+  calls: fieldLadderStep51 fieldSwap51
+  pointer x2: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#0 fieldSwap51#0
+  pointer z2: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#1 fieldSwap51#0
+  pointer x3: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#2 fieldSwap51#1
+  pointer z3: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#3 fieldSwap51#1
+  pointer u: size=0 writesThrough=false captured=false passedTo=fieldLadderStep51#4
+  pointer k: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#6
+  pointer aa: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#7
+  pointer b: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#8
+  pointer bb: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#9
+  pointer e: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#10
+  pointer c: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#11
+  pointer d: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#12
+  pointer da: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#13
+  pointer cb: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#14
+  pointer t: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#15
+  stackSites=0 stackLocals=0
+  local +0:7 swap: u64 (let)
+  local +1:12 byte: i32 (let)
+  local +2:14 shift: i32 (let)
+  local +6:13 bit: u64 (const)
+  callee +8:7 fieldLadderStep51 -> @fieldLadderStep51
+  callee +12:3 fieldSwap51 -> @fieldSwap51
+  callee +13:3 fieldSwap51 -> @fieldSwap51
 function ladderStepScratch(x2: i64[], z2: i64[], x3: i64[], z3: i64[], u: i64[], swap: i64): void -> @ladderStepScratch [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ladderStep
@@ -459,6 +825,64 @@ function ladderLoopScratch(x2: i64[], z2: i64[], x3: i64[], z3: i64[], u: i64[],
   local +8:9 cb: i64[] (const)
   local +9:9 t: i64[] (const)
   callee +10:3 ladderLoop -> @ladderLoop
+function fieldLadderStep51Scratch(x2: u64[], z2: u64[], x3: u64[], z3: u64[], u: u64[], swap: u64): void -> @fieldLadderStep51Scratch [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldLadderStep51
+  escaping: swap
+  calls: fieldLadderStep51
+  pointer x2: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#0
+  pointer z2: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#1
+  pointer x3: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#2
+  pointer z3: size=0 writesThrough=true captured=false passedTo=fieldLadderStep51#3
+  pointer u: size=0 writesThrough=false captured=false passedTo=fieldLadderStep51#4
+  stackSites=10 stackLocals=10
+  local +0:9 a: u64[] (const)
+  local +1:9 aa: u64[] (const)
+  local +2:9 b: u64[] (const)
+  local +3:9 bb: u64[] (const)
+  local +4:9 e: u64[] (const)
+  local +5:9 c: u64[] (const)
+  local +6:9 d: u64[] (const)
+  local +7:9 da: u64[] (const)
+  local +8:9 cb: u64[] (const)
+  local +9:9 t: u64[] (const)
+  callee +10:3 fieldLadderStep51 -> @fieldLadderStep51
+function fieldLadderLoop51Scratch(x2: u64[], z2: u64[], x3: u64[], z3: u64[], u: u64[], k: u8[]): void -> @fieldLadderLoop51Scratch [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldLadderLoop51
+  calls: fieldLadderLoop51
+  pointer x2: size=0 writesThrough=true captured=false passedTo=fieldLadderLoop51#0
+  pointer z2: size=0 writesThrough=true captured=false passedTo=fieldLadderLoop51#1
+  pointer x3: size=0 writesThrough=true captured=false passedTo=fieldLadderLoop51#2
+  pointer z3: size=0 writesThrough=true captured=false passedTo=fieldLadderLoop51#3
+  pointer u: size=0 writesThrough=false captured=false passedTo=fieldLadderLoop51#4
+  pointer k: size=0 writesThrough=false captured=false passedTo=fieldLadderLoop51#5
+  stackSites=10 stackLocals=10
+  local +0:9 a: u64[] (const)
+  local +1:9 aa: u64[] (const)
+  local +2:9 b: u64[] (const)
+  local +3:9 bb: u64[] (const)
+  local +4:9 e: u64[] (const)
+  local +5:9 c: u64[] (const)
+  local +6:9 d: u64[] (const)
+  local +7:9 da: u64[] (const)
+  local +8:9 cb: u64[] (const)
+  local +9:9 t: u64[] (const)
+  callee +10:3 fieldLadderLoop51 -> @fieldLadderLoop51
+function fieldInvert51Scratch(out: u64[], z: u64[]): void -> @fieldInvert51Scratch [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fieldInvert51
+  calls: fieldInvert51
+  pointer out: size=0 writesThrough=true captured=false passedTo=fieldInvert51#0
+  pointer z: size=0 writesThrough=false captured=false passedTo=fieldInvert51#1
+  stackSites=6 stackLocals=6
+  local +0:9 z11: u64[] (const)
+  local +1:9 e2: u64[] (const)
+  local +2:9 e5: u64[] (const)
+  local +3:9 e10: u64[] (const)
+  local +4:9 e50: u64[] (const)
+  local +5:9 t: u64[] (const)
+  callee +6:3 fieldInvert51 -> @fieldInvert51
 function indexAfterMul(f: i64[], g: i64[], table: i64[]): i64 -> @indexAfterMul [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: fieldMul
@@ -468,6 +892,15 @@ function indexAfterMul(f: i64[], g: i64[], table: i64[]): i64 -> @indexAfterMul 
   stackSites=1 stackLocals=1
   local +0:9 h: i64[] (const)
   callee +1:3 fieldMul -> @fieldMul
+function indexAfterMul51(f: u64[], g: u64[], table: u64[]): u64 -> @indexAfterMul51 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: fieldMul51
+  pointer f: size=0 writesThrough=false captured=false passedTo=fieldMul51#1
+  pointer g: size=0 writesThrough=false captured=false passedTo=fieldMul51#2
+  pointer table: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 h: u64[] (const)
+  callee +1:3 fieldMul51 -> @fieldMul51
 function ladderLoopToTopBit(x2: i64[], z2: i64[], x3: i64[], z3: i64[], u: i64[], k: u8[]): void -> @ladderLoopToTopBit [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ladderStep
@@ -541,6 +974,27 @@ function ladder(scalar: u8[], uBytes: u8[]): u8[] -> @ladder
   callee +25:3 fieldInvert -> @fieldInvert
   callee +26:3 fieldMul -> @fieldMul
   callee +27:10 fieldEncode -> @fieldEncode
+function ladder51(scalar: u8[], uBytes: u8[]): u8[] -> @ladder51
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: fieldDecode51 fieldEncode51 fieldInvert51Scratch fieldLadderLoop51Scratch fieldMul51
+  pointer scalar: size=0 writesThrough=false captured=false
+  pointer uBytes: size=0 writesThrough=false captured=false passedTo=fieldDecode51#1 fieldDecode51#1
+  stackSites=7 stackLocals=7
+  local +0:9 k: u8[] (const)
+  local +1:12 i: i32 (let)
+  local +6:9 u: u64[] (const)
+  local +7:9 x2: u64[] (const)
+  local +8:9 z2: u64[] (const)
+  local +9:9 x3: u64[] (const)
+  local +10:9 z3: u64[] (const)
+  local +11:9 inverse: u64[] (const)
+  callee +12:3 fieldDecode51 -> @fieldDecode51
+  callee +13:3 fieldDecode51 -> @fieldDecode51
+  callee +16:3 fieldLadderLoop51Scratch -> @fieldLadderLoop51Scratch
+  callee +17:3 fieldInvert51Scratch -> @fieldInvert51Scratch
+  callee +18:3 fieldMul51 -> @fieldMul51
+  local +19:9 out: u8[] (const)
+  callee +20:3 fieldEncode51 -> @fieldEncode51
 function hexNibble(code: i32): i32 -> @hexNibble
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
@@ -568,21 +1022,58 @@ function check(label: string, got: string, want: string): i32 -> @check
   sharedWrite: via nish_print
   calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
-function iterate(times: i32): string -> @iterate
+function iterate(times: i32, five: boolean): string -> @iterate
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: ladder toHex
+  calls: ladder ladder51 toHex
   stackSites=0 stackLocals=0
   local -1:7 k: u8[] (let)
   local +1:7 u: u8[] (let)
   local +3:12 i: i32 (let)
   local +4:11 next: u8[] (const)
-  callee +4:24 ladder -> @ladder
+  callee +4:31 ladder51 -> @ladder51
+  callee +4:48 ladder -> @ladder
   callee +8:10 toHex -> @toHex
+function encodeLimbs(f0: u64, f1: u64, f2: u64, f3: u64, f4: u64): string -> @encodeLimbs
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: f0 f1 f2 f3 f4
+  calls: fieldEncode51 toHex
+  stackSites=2 stackLocals=2
+  local +0:9 f: u64[] (const)
+  local +1:9 out: u8[] (const)
+  callee +2:3 fieldEncode51 -> @fieldEncode51
+  callee +3:10 toHex -> @toHex
+function checkEncode51(): i32 -> @checkEncode51
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via check
+  calls: check encodeLimbs nish_arena_mark nish_arena_release nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 top: u64 (const)
+  local +1:9 less: u64 (const)
+  local +2:9 over: u64 (const)
+  local +3:7 failed: i32 (let)
+  callee +6:5 check -> @check
+  callee +6:42 encodeLimbs -> @encodeLimbs
+  callee +9:5 check -> @check
+  callee +9:33 encodeLimbs -> @encodeLimbs
+  callee +12:5 check -> @check
+  callee +12:42 encodeLimbs -> @encodeLimbs
+  callee +15:5 check -> @check
+  callee +15:49 encodeLimbs -> @encodeLimbs
+  callee +18:5 check -> @check
+  callee +18:49 encodeLimbs -> @encodeLimbs
+  callee +21:5 check -> @check
+  callee +21:49 encodeLimbs -> @encodeLimbs
+  callee +24:5 check -> @check
+  callee +24:49 encodeLimbs -> @encodeLimbs
+  callee +27:5 check -> @check
+  callee +27:59 encodeLimbs -> @encodeLimbs
+  callee +30:5 check -> @check
+  callee +30:42 encodeLimbs -> @encodeLimbs
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via check
-  calls: check fromHex iterate ladder nish_arena_mark nish_arena_release nish_panic_overflow toHex
+  calls: check checkEncode51 fromHex iterate ladder ladder51 nish_arena_mark nish_arena_release nish_panic_overflow toHex
   stackSites=0 stackLocals=0
   local +0:7 failed: i32 (let)
   callee +3:5 check -> @check
@@ -602,3 +1093,21 @@ function main(): i32 -> @nish_main [exported entry]
   callee +32:11 fromHex -> @fromHex
   callee +39:5 check -> @check
   callee +41:7 iterate -> @iterate
+  callee +46:5 check -> @check
+  callee +48:7 toHex -> @toHex
+  callee +49:9 ladder51 -> @ladder51
+  callee +50:11 fromHex -> @fromHex
+  callee +51:11 fromHex -> @fromHex
+  callee +58:5 check -> @check
+  callee +60:7 toHex -> @toHex
+  callee +61:9 ladder51 -> @ladder51
+  callee +62:11 fromHex -> @fromHex
+  callee +63:11 fromHex -> @fromHex
+  callee +70:5 check -> @check
+  callee +72:7 toHex -> @toHex
+  callee +73:9 ladder51 -> @ladder51
+  callee +74:11 fromHex -> @fromHex
+  callee +75:11 fromHex -> @fromHex
+  callee +82:5 check -> @check
+  callee +84:7 iterate -> @iterate
+  callee +87:19 checkEncode51 -> @checkEncode51

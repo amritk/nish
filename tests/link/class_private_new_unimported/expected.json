@@ -1,0 +1,1 @@
+{"file":"tests/link/class_private_new_unimported/main.ts","line":11,"column":21,"endLine":11,"endColumn":25,"severity":"error","code":"NL2245","doc":"docs/reference/diagnostics/nl2xxx.md#nl2245","message":"Unknown class `Node`"}

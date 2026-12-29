@@ -42,11 +42,16 @@ import { secretHex } from "../net_tls_common/secrets";
 import { x25519BasePlain } from "../crypto_x25519/plain";
 import { bytesOf, fromHex, sameBytes, toHex } from "../crypto_x509/hex";
 import { leafCertificate, leafPrivate, leafPublic, newServer, serverPrivate, signWithLeaf, tcpConfig } from "../net_tls_common/server";
+import { tls12Refusals } from "./tls12";
 
 const ZERO: i32 = 0;
 const SUPPORTED_VERSIONS: i32 = 0x002b;
 const KEY_SHARE: i32 = 0x0033;
 const ALPN: i32 = 0x0010;
+const SIGNATURE_ALGORITHMS: i32 = 0x000d;
+const CERTIFICATE_AUTHORITIES: i32 = 0x002f;
+/** Extensions §4.2 gives other messages: PSK, early data, PSK modes, the record size limit, QUIC's parameters. */
+const CERTIFICATE_REQUEST_REFUSES: readonly i32[] = [41, 42, 45, 28, 57];
 const SERVER_NAME: i32 = 0x0000;
 const COOKIE: i32 = 0x002c;
 const AES_128: i32 = 0x1301;
@@ -214,6 +219,18 @@ const alpnOf = (name: string): u8[] => {
   return ext(ALPN, data);
 };
 
+/** A CertificateRequest with the request context `context` and the extensions `exts`. */
+const certificateRequest = (context: u8[], exts: u8[]): u8[] => {
+  const body: u8[] = [toU8(toI32(context.length))];
+  append(body, context);
+  u16(body, toI32(exts.length));
+  append(body, exts);
+  return message(13, body);
+};
+
+/** `signature_algorithms` with `ecdsa_secp256r1_sha256` alone. */
+const p256Schemes = (): u8[] => ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03]);
+
 /** A real server's ServerHello and flight for a fresh client, the flight with `edit` applied. */
 class Real {
   client: TlsClient;
@@ -221,8 +238,10 @@ class Real {
   serverHello: u8[];
   flight: u8[];
 
-  constructor() {
-    this.client = new TlsClient(x25519Config("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
+  constructor(allowTls12: boolean) {
+    const config: TlsClientConfig = x25519Config("localhost", ["h2"]);
+    config.allowTls12 = allowTls12;
+    this.client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
     this.server = newServer(tcpConfig(["h2"]));
     this.client.start();
     const ch: u8[] = this.client.takeOutput(TLS_LEVEL_INITIAL);
@@ -247,8 +266,10 @@ const part = (data: u8[], from: i32, to: i32): u8[] => {
 };
 
 /** A real server's client fed its ServerHello and the first `count` messages of its flight. */
-const realUpTo = (count: i32): Real => {
-  const real = new Real();
+const realUpTo = (count: i32): Real => feedUpTo(new Real(false), count);
+
+/** `real`'s client fed as `realUpTo` does. */
+const feedUpTo = (real: Real, count: i32): Real => {
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   let end: i32 = 0;
   for (let k: i32 = 0; k < count; k++) {
@@ -703,14 +724,14 @@ export const main = (): i32 => {
   t.ok("not an IP literal: the empty name", !tlsClientIsIpLiteral(""));
 
   // Out of order and the Finished, against a real server's flight.
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   const eeLength: i32 = 4 + ((toI32(real.flight[1]) << 16) | (toI32(real.flight[2]) << 8) | toI32(real.flight[3]));
   const skipped: i32 = real.client.receive(TLS_LEVEL_HANDSHAKE, real.flight, eeLength, toI32(real.flight.length) - eeLength);
   refused(t, "Certificate before EncryptedExtensions", real.client, skipped, TLS_ALERT_UNEXPECTED_MESSAGE);
   c = fresh();
   refused(t, "a Finished first", c, feed(c, TLS_LEVEL_INITIAL, message(20, counting(0, 32))), TLS_ALERT_UNEXPECTED_MESSAGE);
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   const last: i32 = toI32(real.flight.length) - 1;
   real.flight[last] = toU8(toI32(real.flight[last]) ^ 1);
@@ -718,7 +739,7 @@ export const main = (): i32 => {
   t.eqI32("waits on the caller", real.client.state, TLS_CLIENT_STATE_WAIT_AUTH);
   t.eqI32("waits on the caller: no Finished before the verdict", toI32(real.client.takeOutput(TLS_LEVEL_HANDSHAKE).length), ZERO);
   refused(t, "a bad Finished", real.client, real.client.authenticate(true), TLS_ALERT_DECRYPT_ERROR);
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   feed(real.client, TLS_LEVEL_HANDSHAKE, real.flight);
   refused(t, "the caller refuses the chain", real.client, real.client.authenticate(false), TLS_ALERT_BAD_CERTIFICATE);
@@ -736,9 +757,38 @@ export const main = (): i32 => {
   t.eqI32("a retry with only a cookie: the share's group stays", c.shareGroup, TLS_GROUP_X25519);
   t.ok("a retry with only a cookie: the second hello echoes it", holds(c.takeOutput(TLS_LEVEL_INITIAL), ext(COOKIE, shortCookie)));
 
-  // No client certificates: a CertificateRequest is not answered.
+  // CertificateRequest (§4.3.2): at most one, after EncryptedExtensions, with
+  // signature_algorithms in it; an extension the client does not know is ignored.
   real = realUpTo(1);
-  refused(t, "a CertificateRequest", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0x00, 0x00, 0x00])), TLS_ALERT_UNEXPECTED_MESSAGE);
+  t.eqI32("a CertificateRequest", feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), ZERO);
+  refused(t, "a second CertificateRequest", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(0);
+  refused(t, "a CertificateRequest before EncryptedExtensions", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(2);
+  refused(t, "a CertificateRequest after Certificate", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with no signature_algorithms", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(CERTIFICATE_AUTHORITIES, [0x00, 0x00]))), TLS_ALERT_MISSING_EXTENSION);
+  real = realUpTo(1);
+  t.eqI32("a CertificateRequest with certificate_authorities", feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([ext(CERTIFICATE_AUTHORITIES, [0x00, 0x00]), p256Schemes()]))), ZERO);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with signature_algorithms twice", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), p256Schemes()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with an ALPN extension", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), alpnOf("h2")]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  for (const type of CERTIFICATE_REQUEST_REFUSES) {
+    real = realUpTo(1);
+    refused(t, `a CertificateRequest with extension ${type}`, real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), ext(type, [])]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  }
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with a context", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([7], p256Schemes())), TLS_ALERT_ILLEGAL_PARAMETER);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with half a scheme", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x03, 0x04, 0x03, 0x08]))), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  // Four spare bytes, themselves an empty extension: fewer would fail as one cut short, whoever reads them.
+  refused(t, "a CertificateRequest with bytes after its schemes", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03, 0xff, 0x00, 0x00, 0x00]))), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest cut short", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0x00, 0x00])), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest whose context runs past it", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0xff, 0x00, 0x00])), TLS_ALERT_DECODE_ERROR);
 
   // Certificate (§4.4.2): at least one entry, an empty request context, and
   // no entry extension the client did not ask for.
@@ -766,6 +816,15 @@ export const main = (): i32 => {
   unoffered[0] = 0x02;
   unoffered[1] = 0x01;
   refused(t, "a CertificateVerify with a scheme not offered", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(15, unoffered)), TLS_ALERT_ILLEGAL_PARAMETER);
+  // The PKCS#1 v1.5 schemes an opted-in hello offers are for TLS 1.2 alone (§4.2.3).
+  const hashes: i32[] = [0x04, 0x05, 0x06];
+  for (const hash of hashes) {
+    real = feedUpTo(new Real(true), 2);
+    const pkcs1: u8[] = part(verify, 0, toI32(verify.length));
+    pkcs1[0] = toU8(hash);
+    pkcs1[1] = 0x01;
+    refused(t, `an opted-in client: a CertificateVerify with the PKCS#1 scheme 0${hash}01`, real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(15, pkcs1)), TLS_ALERT_ILLEGAL_PARAMETER);
+  }
   real = realUpTo(2);
   const longer: u8[] = part(verify, 0, toI32(verify.length));
   longer.push(0x00);
@@ -804,5 +863,6 @@ export const main = (): i32 => {
   const empty: TlsSecretPool = new TlsSecretPool(-1);
   t.eqI32("a secret pool of a negative hash length: no client Finished", toI32(empty.clientFinished.length), ZERO);
   t.eqI32("a secret pool of a negative hash length: no CertificateVerify input", toI32(empty.toBeSigned.length), ZERO);
+  tls12Refusals(t);
   return t.done();
 };

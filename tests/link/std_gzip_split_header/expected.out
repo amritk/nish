@@ -1,0 +1,73 @@
+PASS  flags 0: two members read whole
+PASS  flags 0: input that ends anywhere is answered alike a byte at a time
+PASS  flags 0: two pieces cut anywhere are read as one
+PASS  flags 2: two members read whole
+PASS  flags 2: input that ends anywhere is answered alike a byte at a time
+PASS  flags 2: two pieces cut anywhere are read as one
+PASS  flags 2: a wrong header checksum is refused whole
+PASS  flags 2: and a byte at a time
+PASS  flags 4: two members read whole
+PASS  flags 4: input that ends anywhere is answered alike a byte at a time
+PASS  flags 4: two pieces cut anywhere are read as one
+PASS  flags 6: two members read whole
+PASS  flags 6: input that ends anywhere is answered alike a byte at a time
+PASS  flags 6: two pieces cut anywhere are read as one
+PASS  flags 6: a wrong header checksum is refused whole
+PASS  flags 6: and a byte at a time
+PASS  flags 8: two members read whole
+PASS  flags 8: input that ends anywhere is answered alike a byte at a time
+PASS  flags 8: two pieces cut anywhere are read as one
+PASS  flags 10: two members read whole
+PASS  flags 10: input that ends anywhere is answered alike a byte at a time
+PASS  flags 10: two pieces cut anywhere are read as one
+PASS  flags 10: a wrong header checksum is refused whole
+PASS  flags 10: and a byte at a time
+PASS  flags 12: two members read whole
+PASS  flags 12: input that ends anywhere is answered alike a byte at a time
+PASS  flags 12: two pieces cut anywhere are read as one
+PASS  flags 14: two members read whole
+PASS  flags 14: input that ends anywhere is answered alike a byte at a time
+PASS  flags 14: two pieces cut anywhere are read as one
+PASS  flags 14: a wrong header checksum is refused whole
+PASS  flags 14: and a byte at a time
+PASS  flags 16: two members read whole
+PASS  flags 16: input that ends anywhere is answered alike a byte at a time
+PASS  flags 16: two pieces cut anywhere are read as one
+PASS  flags 18: two members read whole
+PASS  flags 18: input that ends anywhere is answered alike a byte at a time
+PASS  flags 18: two pieces cut anywhere are read as one
+PASS  flags 18: a wrong header checksum is refused whole
+PASS  flags 18: and a byte at a time
+PASS  flags 20: two members read whole
+PASS  flags 20: input that ends anywhere is answered alike a byte at a time
+PASS  flags 20: two pieces cut anywhere are read as one
+PASS  flags 22: two members read whole
+PASS  flags 22: input that ends anywhere is answered alike a byte at a time
+PASS  flags 22: two pieces cut anywhere are read as one
+PASS  flags 22: a wrong header checksum is refused whole
+PASS  flags 22: and a byte at a time
+PASS  flags 24: two members read whole
+PASS  flags 24: input that ends anywhere is answered alike a byte at a time
+PASS  flags 24: two pieces cut anywhere are read as one
+PASS  flags 26: two members read whole
+PASS  flags 26: input that ends anywhere is answered alike a byte at a time
+PASS  flags 26: two pieces cut anywhere are read as one
+PASS  flags 26: a wrong header checksum is refused whole
+PASS  flags 26: and a byte at a time
+PASS  flags 28: two members read whole
+PASS  flags 28: input that ends anywhere is answered alike a byte at a time
+PASS  flags 28: two pieces cut anywhere are read as one
+PASS  flags 30: two members read whole
+PASS  flags 30: input that ends anywhere is answered alike a byte at a time
+PASS  flags 30: two pieces cut anywhere are read as one
+PASS  flags 30: a wrong header checksum is refused whole
+PASS  flags 30: and a byte at a time
+PASS  each byte of a name and comment is looked at once
+PASS  and in the member after another
+PASS  a new body begins at its own header
+PASS  a header that just fits the input buffer is read whole
+PASS  and a byte at a time
+PASS  one byte longer is refused whole
+PASS  and a byte at a time
+PASS  GzipDecompressor reads each member's own fields
+gzip split headers: 72 passed, 0 failed, 0 skipped

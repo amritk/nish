@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "parts/id" },
+    "items": { "type": "array", "items": { "$ref": "./parts/item.yaml" } }
+  },
+  "required": ["id"]
+}

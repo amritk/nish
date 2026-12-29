@@ -210,7 +210,7 @@ const probeChecks = (helpers) => {
   }
 }
 
-const write = (storage, offset, first, floats) => [OP_WRITE, storage, offset, first, floats, 0, 0, 0, 0, 0]
+const write = (storage, offset, first, floats) => [OP_WRITE, storage, offset, first, floats, 0, 0, 0, 0, 0, 0]
 const after = (record) => [record, pass(0), draw(0, 0)]
 
 // A frame of records a row: its name, the records, and whether
@@ -230,7 +230,7 @@ const WRITE_FRAMES = [
   ["a write from staged float -1", after(write(0, 0, -1, 1)), false],
   ["a write from staged float 0.5", after(write(0, 0, 0.5, 1)), false],
   ["a write ending one float past the staging buffer", after(write(1, 0, MAX_WRITE_FLOATS - 1, 2)), false],
-  ["a record of op 6", after([6, 0, 0, 0, 1, 0, 0, 0, 0, 0]), false],
+  ["a record of op 6", after([6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), false],
 ]
 
 // One mutant of passesDrawable's WRITE branch a row: the one text it

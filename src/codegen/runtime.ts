@@ -338,6 +338,14 @@ export class RuntimeTable {
     this.add(
       mayNotReturn("nish_async_poll", "declare noundef i32 @nish_async_poll(i64 noundef)", EFFECT_WRITE)
     )
+    // A bounded wait's poll: how the wait ended, where the one above says only whether it was ready.
+    this.add(
+      mayNotReturn(
+        "nish_async_poll_outcome",
+        "declare noundef i32 @nish_async_poll_outcome(i64 noundef)",
+        EFFECT_WRITE
+      )
+    )
     // Part 7: the bounded descriptor wait and the cancellation calls.
     this.add(
       mayNotReturn(
@@ -352,6 +360,20 @@ export class RuntimeTable {
     )
     this.add(
       mayNotReturn("nish_async_cancelled", "declare noundef i32 @nish_async_cancelled()", EFFECT_WRITE)
+    )
+    // WP103: the lanes of an `awaitAll` of `Result`s.
+    this.add(
+      mayNotReturn("nish_async_lane_enter", "declare void @nish_async_lane_enter(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn("nish_async_lane_leave", "declare void @nish_async_lane_leave(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn(
+        "nish_async_lane_cancel",
+        "declare void @nish_async_lane_cancel(i8* nonnull)",
+        EFFECT_WRITE
+      )
     )
     this.add(
       mayNotReturn(
@@ -1184,7 +1206,7 @@ export class RuntimeTable {
     this.add(
       new RuntimeFunction(
         "nish_udp_send_batch",
-        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
+        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
         attrs1("nounwind"),
         EFFECT_WRITE
       )
@@ -1814,7 +1836,7 @@ export class RuntimeTable {
     for (const f of binary) {
       this.addIntrinsic(`llvm.${f}.f64`, "double", "double, double")
     }
-    const signed: string[] = ["i32", "i64"]
+    const signed: string[] = ["i8", "i16", "i32", "i64"]
     for (const t of signed) {
       this.addIntrinsic(`llvm.abs.${t}`, t, `${t}, i1`)
       this.addIntrinsic(`llvm.smin.${t}`, t, `${t}, ${t}`)
@@ -1937,6 +1959,18 @@ export const inlineAllocatorAttrs = (): string[] => {
  */
 export const inlineAllocator = (attrGroup: string, realign: boolean): string =>
   bumpAllocator("nish_alloc_struct", 8, realign, attrGroup)
+
+/**
+ * The runtime function `signature` declares, defined in the module as a trap:
+ * what a freestanding wasm32 build calls where the runtime has no body for it.
+ * No attribute group, because the table's says the call returns.
+ */
+export const hostlessTrap = (signature: string): string =>
+  `define internal ${signature.substring("declare ".length)} {
+entry:
+  call void @llvm.trap()
+  unreachable
+}`
 
 /**
  * The inline bump for a compact class (WP48, docs/wp48-ref32-classes.md §3.3):

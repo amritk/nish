@@ -21,6 +21,7 @@ finding fails the pull request.
 | `scripts/check-install-scripts.mjs` | `package-lock.json`: no dependency has an install script (SC-30, `docs/security/supply-chain.md`) | none |
 | `scripts/rfc-specs.mjs` | `std/**/*.ts`, `contracts/*.json`, `specs/*.md`, `test/spec/*.ts`: every RFC a module cites is covered by a vector spec of that module, or listed | `scripts/rfc-unspecified.txt`; its pre-rule lines are pinned by `PRE_RULE_SHA256` and only shrink |
 | `scripts/wrap-casts.mjs` | the git-tracked `.ts` files of `std/`, `src/` and `examples/`: no `toI32(toU32(a) + toU32(b))` (or `toI64`/`toU64`) wrap (CLAUDE.md, "A wrap is spelled, never cast") | none: any cast wrap fails |
+| `scripts/bare-number.mjs` | the git-tracked `.ts` files of `std/` and `src/`: no `number` type in `src/`, and none in `std/` that its list does not name | the `kept` list at its top, which names each `number` that follows the number mode and why; an entry with no site left fails too |
 | `scripts/old-idioms.mjs` | the `.ts` files of `src/`, `std/`, `examples/` and `bench/`: the old spellings a newer construct replaces (such as `??`, `for...of`, a numeric `enum` and destructuring; its header lists every rule), counted per rule and file | `scripts/old-idioms.txt`, a baseline `--update` only lowers |
 | tsc (`npm run check`) | `src/`, `std/`, `tests/nish/`, `runtime/nish.d.ts` | `tsconfig.json`, and `tsconfig.wasm32.json` for `std/**/*.wasm32.ts` |
 | knip (`npm run lint:dead`) | every `.ts`, `.js` and `.mjs` file its `ignore` list does not name, from the entry points in its config | `knip.json` |
@@ -60,6 +61,40 @@ goldens cite.
     with the C header's names.
   A `nish_*` runtime symbol is only a string in the JavaScript, so it never
   reaches the rule.
+
+## The library's tiers
+
+The helpers that `std/` and `src/` share live in two directories below the
+public modules, and an import only goes down (`docs/wp68-shared-libraries.md`
+§5 has the reasons):
+
+| Tier | Files | May import |
+| --- | --- | --- |
+| Atoms | `std/atoms/*.ts`, `std/bytes.ts` | `nish:` builtins |
+| Molecules | `std/molecules/*.ts` | `nish:` builtins, `../atoms/<topic>` and `../bytes` |
+| Organisms | every other `std/` module | anything in `std/`, never `src/` |
+| Pages | `src/`, `examples/` | any tier |
+
+Three `noRestrictedImports` overrides in `biome.json` hold the first three
+rows. A later override's options replace an earlier one's for a file both
+match, so each block repeats the group that keeps `tests/`, `scripts/`,
+`bench/` and `examples/` out of `std/`: a new block repeats it too.
+`tests/fixtures/tiers/` marks each import the rules must refuse, and
+`node tests/run.js tiers` lints it.
+
+- An atom and a molecule are `@internal`: `docs/reference/` has no page for
+  them, and a program outside this repository has no promise that they stay.
+- A `std/` module writes `nish/atoms/hex`. A molecule writes `../atoms/hex`,
+  so that `src/` can come to import it relatively: the seed resolves `nish/` to
+  the modules it shipped with.
+- The rules let `src/` import either tier, but no file there does yet. A file
+  that both `src/` and a `std/` module reach gets its package from whichever
+  import comes first, so its self-host golden differs from one program to the
+  next (`docs/wp68-shared-libraries.md` §15).
+- `std/math.ts`, `failure.ts`, `sort.ts`, `array.ts`, `collections.ts`, `map.ts`,
+  `secret.ts` and `region.ts` import neither tier: the compiler copies them
+  into the module that uses them, and an import there would give every
+  single-file program a second output.
 
 ## The rule set
 

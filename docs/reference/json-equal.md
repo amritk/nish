@@ -36,7 +36,7 @@ Whether value `a` of document `da` equals value `b` of document `db` by JSON Sch
 
 <scalar-card title="json​Equal​Canonical" icon="phosphor/regular/function" href="#jsonequalcanonical">
 
-The canonical text of value `v`: the same text for exactly the values `jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values.
+The canonical text of value `v`: the same text for exactly the values `jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values, except that two NaNs share a text though they are not equal.
 
 </scalar-card>
 
@@ -64,7 +64,9 @@ equal elements in order, and two objects the same keys with equal values,
 in whatever order the members are written. `null` equals only `null`, and
 `true` is not `1`. A number whose exponent is past
 `JSON_NUMBER_MAX_EXPONENT` cannot be read exactly, and equals only a number
-written with the same text.
+written with the same text. Of the numbers `nish/yaml-json`'s `nonFinite`
+option loads, an infinity equals itself and NaN equals nothing, itself
+included, so no value that holds a NaN equals any value.
 
 </scalar-detail>
 
@@ -87,11 +89,11 @@ the canonical text, about the size of the value written as JSON, and sorts
 keys the same way. `jsonEqualHash` is FNV-1a of that text's units: its bytes
 natively, its code units under Node.
 
-Every order and length below is in those units too. `jsonEqualFirstDuplicate`
-makes the canonical text of every element up to the first repeat and keeps
-them in a `Map`.
-
 </scalar-detail>
+
+Every order and length below is in those units too.
+`jsonEqualFirstDuplicate` makes the canonical text of every element up to
+the first repeat and keeps them in a `Map`.
 
 <scalar-detail title="The hash is not keyed">
 
@@ -154,7 +156,8 @@ true when the two values are equal as JSON Schema compares them.
 ### jsonEqualCanonical
 
 The canonical text of value `v`: the same text for exactly the values
-`jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values. It
+`jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values,
+except that two NaNs share a text though they are not equal. It
 is not JSON: each value is a tag and what it holds, `z`, `t` and `f` for
 null, true and false, `n` and a `jsonNumberCanonical` text and `;` for a
 number, `s`, a length, `:` and the string itself, `a` and a count and `:`
@@ -184,8 +187,8 @@ the value to write out.
 
 <scalar-field name="returns" type="string">
 
-the canonical text, which two values share exactly when `jsonEqual`
-  calls them equal.
+the canonical text, which two values without a NaN share exactly
+  when `jsonEqual` calls them equal.
 
 </scalar-field>
 

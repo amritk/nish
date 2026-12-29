@@ -1,5 +1,5 @@
 // A fallible function in a tight loop: what `Result<T, E>` costs per call
-// (WP16/WP17). `half` answers a `Result<number, number>` — two four-byte
+// (WP16/WP17). `half` answers a `Result<i32, i32>` — two four-byte
 // payloads, so the ABI returns it in one register — and `combine` takes one the
 // same way, so a single iteration exercises both directions of the packing.
 //
@@ -12,21 +12,21 @@
 // The accumulator feeds the next input, so the loop has a carried dependency
 // and cannot be closed-formed or vectorised away, and everything is masked to
 // 16 bits so no version relies on signed overflow.
-const half = (n: number): Result<number, number> => {
+const half = (n: i32): Result<i32, i32> => {
   if (n % 2 !== 0) {
     return Err(n)
   }
   return Ok(n / 2)
 }
 
-const combine = (r: Result<number, number>): number => {
+const combine = (r: Result<i32, i32>): i32 => {
   if (r.isErr()) {
     return -1
   }
   return r.value
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const N = 200000000 // bench:n
   let acc = 0
   for (let i = 0; i < N; i++) {

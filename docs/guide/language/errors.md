@@ -241,6 +241,10 @@ export const main = (): i32 => {
 };
 ```
 
+It is refused in one more place, the arguments of a later call of an
+`awaitAll` or a `raceAll`, where returning would leave the earlier calls running
+([When one call fails](async.md#when-one-call-fails)).
+
 ### Reporting it as your own error, with its cause
 
 There is no automatic conversion between error types. When a callee fails
@@ -703,13 +707,11 @@ neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
 prints the message alone, and so does `expect` in a program built with
 `--emit-ts`.
 
-A descriptor wait from `nish:async` (`readable`, `writable`,
-`readableWithin` or `writableWithin`) ends the process when the system's
-poller cannot be made or its wait fails, and the default refuses it the same
-way. No proof removes that, so such a program builds only with
-`--allow-panics` for now; a later release makes the failure one the program
-handles, as `s.join()` already does for a `scopeWithStack` scope whose thread
-cannot start ([Threads](../using-nish/threads.md)). A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
+A descriptor wait from `nish:async` never ends the process, so it needs no
+`--allow-panics`. When the system's poller cannot be made or its wait fails,
+`readable` and `writable` answer `false`, and `readableWithin` and
+`writableWithin` answer `WaitOutcome.Failed`
+([Async functions](async.md)). A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
 secret from the system's entropy before `main` and stops the program at
 startup when it cannot; that ending is allowed, like running out of memory.
 
@@ -771,7 +773,7 @@ The guard stays the function's own, and the default refuses it, when:
   has callers the compiler never sees.
 
 A guard with a window shape, `(buf, off, len)`, is proved by its own rule
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
 `window`); the full rules for this one are under `contract` there.
 
 A *fault guard*, `const fault: string = F(p)` then
@@ -784,7 +786,7 @@ compiles, and an empty answer proves the call: `checkSlots(4)`, whose `F`
 accepts `4`, needs no test before it. An answer that is not empty is an
 error, as the next section shows. A run that overflows, divides by zero
 or takes more than 100 000 steps proves nothing. The rules are under `fault`
-in [Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
+in [Panic sites](../../reference/language/semantics-decisions/panic-sites.md).
 
 There are no `map`, `andThen` or `orElse` methods on a `Result`, because they
 would take a callback, often one that captures a variable, which a

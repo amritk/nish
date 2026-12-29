@@ -11,16 +11,19 @@ import { CLI } from "../../driver/branding"
 import { CheckedProgram, FunctionSig, TemplateInfo } from "../../checker/program"
 import { stdModuleName } from "../../checker/std-modules"
 
-/** None of the window intrinsics. */
-const SHM_NONE: i32 = 0
-/** `shmLend(h, at, len, reuse)`: `nishshm_lend`. */
-export const SHM_LEND: i32 = 1
-/** `shmGiveBack(h, window)`: `nishshm_give_back`. */
-export const SHM_GIVE_BACK: i32 = 2
-/** `sqliteLend(h)`: `nishsqlite_cursor_lend`, null on a refusal. */
-export const SQLITE_LEND: i32 = 3
-/** `sqliteGiveBack(window)`: `nishsqlite_cursor_give_back`. */
-const SQLITE_GIVE_BACK: i32 = 4
+/** Which of the window intrinsics a call is. */
+export enum WindowCall {
+  /** None of the window intrinsics. */
+  None = 0,
+  /** `shmLend(h, at, len, reuse)`: `nishshm_lend`. */
+  ShmLend = 1,
+  /** `shmGiveBack(h, window)`: `nishshm_give_back`. */
+  ShmGiveBack = 2,
+  /** `sqliteLend(h)`: `nishsqlite_cursor_lend`, null on a refusal. */
+  SqliteLend = 3,
+  /** `sqliteGiveBack(window)`: `nishsqlite_cursor_give_back`. */
+  SqliteGiveBack = 4,
+}
 
 /** Whether `program` is `std/sync/shm.ts` as `nish/sync/shm` loads it. */
 export const isShmSource = (program: CheckedProgram): boolean =>
@@ -30,29 +33,29 @@ export const isShmSource = (program: CheckedProgram): boolean =>
 export const isSqliteSource = (program: CheckedProgram): boolean =>
   program.packageName === CLI && program.source.path === stdModuleName("nish/sqlite")
 
-/** The `SHM_*` or `SQLITE_*` role of `sig` where `program` defines it: a module function, no method or instance. */
-export const shmWindowRole = (program: CheckedProgram, sig: FunctionSig): i32 => {
+/** The `WindowCall` role of `sig` where `program` defines it: a module function, no method or instance. */
+export const shmWindowRole = (program: CheckedProgram, sig: FunctionSig): WindowCall => {
   if (sig.instance !== null || sig.owner !== null || !sig.definedIn(program.source)) {
-    return SHM_NONE
+    return WindowCall.None
   }
   if (isShmSource(program)) {
     if (sig.sourceName === "shmLend") {
-      return SHM_LEND
+      return WindowCall.ShmLend
     }
-    return sig.sourceName === "shmGiveBack" ? SHM_GIVE_BACK : SHM_NONE
+    return sig.sourceName === "shmGiveBack" ? WindowCall.ShmGiveBack : WindowCall.None
   }
   if (!isSqliteSource(program)) {
-    return SHM_NONE
+    return WindowCall.None
   }
   if (sig.sourceName === "sqliteLend") {
-    return SQLITE_LEND
+    return WindowCall.SqliteLend
   }
-  return sig.sourceName === "sqliteGiveBack" ? SQLITE_GIVE_BACK : SHM_NONE
+  return sig.sourceName === "sqliteGiveBack" ? WindowCall.SqliteGiveBack : WindowCall.None
 }
 
 /** Whether `sig` is one of the window intrinsics. */
 export const isShmWindowIntrinsic = (program: CheckedProgram, sig: FunctionSig): boolean =>
-  shmWindowRole(program, sig) !== SHM_NONE
+  shmWindowRole(program, sig) !== WindowCall.None
 
 /**
  * Whether `template` is `Cursor.withRecord` from `nish/sqlite`: besides

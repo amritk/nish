@@ -1,6 +1,6 @@
 // Whichever thread the loop runs on, so the row holds when S7 moves it to a worker.
 import { percentile } from "../reading.mjs"
-import { openScene } from "../scene.mjs"
+import { commits, openScene } from "../scene.mjs"
 
 export const rows = [
   {
@@ -15,8 +15,9 @@ export const rows = [
       p50: { unit: "ms", budget: 0.23 },
       p99: { unit: "ms", budget: 1.2 },
     },
-    measure: async ({ openPage, quick }) => {
-      const { page, counts, nextFrames, notMeasured } = await openScene(openPage)
+    candidates: commits,
+    measure: async ({ openPage, candidate, quick }) => {
+      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
@@ -26,7 +27,7 @@ export const rows = [
       const { draws } = await counts()
       return {
         values: { p50: percentile(times, 0.5), p99: percentile(times, 0.99) },
-        note: `${draws} draws a frame, at 1 sample until S5`,
+        note: `${draws} draws a frame, at 4 samples`,
       }
     },
   },

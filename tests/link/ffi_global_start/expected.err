@@ -1,0 +1,1 @@
+C variable `_start` has the name of a function the C library or the program's own start-up defines, so no variable of that name can be linked

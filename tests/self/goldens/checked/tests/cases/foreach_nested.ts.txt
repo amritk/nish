@@ -420,7 +420,7 @@ function row(xs: i32[], x: i32): void -> @row
   sharedWrite: via nish.forEach$i32$fn.10.row$arrow0
   escaping: x
   calls: nish.forEach$i32$fn.10.row$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.forEach$i32$fn.10.row$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:3 forEach<i32, (y) => ...> -> @nish.forEach$i32$fn.10.row$arrow0
 function pairs(m: Map<string, i32>, k: string): void -> @pairs
@@ -428,7 +428,7 @@ function pairs(m: Map<string, i32>, k: string): void -> @pairs
   sharedWrite: via nish.forEachEntry$str$i32$fn.12.pairs$arrow0
   escaping: k
   calls: nish.forEachEntry$str$i32$fn.12.pairs$arrow0
-  pointer m: size=56 writesThrough=true captured=false
+  pointer m: size=56 writesThrough=true captured=false passedTo=nish.forEachEntry$str$i32$fn.12.pairs$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:3 forEachEntry<string, i32, (v, j) => ...> -> @nish.forEachEntry$str$i32$fn.12.pairs$arrow0
 function main(): void -> @nish_main [exported entry]

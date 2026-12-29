@@ -13,15 +13,7 @@ import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
 import { boolText, loadStringLength, stringData, stringifyCallee } from "../../codegen/strings"
 import { templateParts } from "../../codegen/util"
-import {
-  BUILDER_APPEND,
-  BUILDER_APPEND_OTHER,
-  BUILDER_APPEND_RANGE,
-  BUILDER_CLEAR,
-  BUILDER_OPEN,
-  BUILDER_RESERVE,
-  BUILDER_TEXT_OF,
-} from "./check"
+import { BuilderCall } from "./check"
 
 /** The depth of the thread's builder stack, read inline: a scope's bracket is one load on its way in. */
 export const loadBuilderDepth = (emitter: Emitter): string => {
@@ -111,27 +103,27 @@ const appendWindow = (emitter: Emitter, sig: FunctionSig, b: string): void => {
 }
 
 /** The body of the intrinsic `role` names: one runtime call, or `clear`'s store. */
-export const emitBuilderBody = (emitter: Emitter, sig: FunctionSig, role: i32): void => {
+export const emitBuilderBody = (emitter: Emitter, sig: FunctionSig, role: BuilderCall): void => {
   const fn = emitter.fn
   const b = headerOf(emitter, sig, 0)
-  if (role === BUILDER_TEXT_OF) {
+  if (role === BuilderCall.TextOf) {
     fn.emit(`ret i8* ${fn.emitValue(`call i8* ${emitter.useRuntime("nish_builder_to_string")}(i8* ${b})`)}`)
     return
   }
-  if (role === BUILDER_OPEN) {
+  if (role === BuilderCall.Open) {
     fn.emit(`call void ${emitter.useRuntime("nish_builder_open")}(i8* ${b})`)
-  } else if (role === BUILDER_RESERVE) {
+  } else if (role === BuilderCall.Reserve) {
     fn.emit(
       `call void ${emitter.useRuntime("nish_builder_reserve")}(i8* ${b}, i32 ${paramValue(sig.paramNames[1])})`
     )
-  } else if (role === BUILDER_APPEND) {
+  } else if (role === BuilderCall.Append) {
     appendString(emitter, b, paramValue(sig.paramNames[1]))
-  } else if (role === BUILDER_APPEND_RANGE) {
+  } else if (role === BuilderCall.AppendRange) {
     appendWindow(emitter, sig, b)
-  } else if (role === BUILDER_APPEND_OTHER) {
+  } else if (role === BuilderCall.AppendOther) {
     const other = headerOf(emitter, sig, 1)
     fn.emit(`call void ${emitter.useRuntime("nish_builder_append_builder")}(i8* ${b}, i8* ${other})`)
-  } else if (role === BUILDER_CLEAR) {
+  } else if (role === BuilderCall.Clear) {
     const at = fn.emitValue(`getelementptr inbounds i8, i8* ${b}, i64 8`)
     const length = fn.emitValue(`bitcast i8* ${at} to i32*`)
     fn.emit(`store i32 0, i32* ${length}, align 4`)

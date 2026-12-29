@@ -35,6 +35,7 @@ import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
 import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { deferExportedLayout, rejectForeignPointer, resolveType } from "./annotations"
 import { annotationSpelling } from "./arrays"
 import {
@@ -76,7 +77,9 @@ import {
   T_ERROR,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U16,
@@ -195,8 +198,8 @@ const isLinkType = (ctx: CheckContext, type: i32): boolean =>
   ctx.compressLinks && compactClassOf(ctx, type) !== null
 
 /**
- * The name of the compact class `type` is, alone or `| null`; null for any
- * other type. Read from the compilation's shared names, since an imported
+ * The symbol of the compact class `type` is, alone or `| null`; null for any
+ * other type. Read from the compilation's shared symbols, since an imported
  * class is not yet bound in this module when its fields are laid out.
  */
 const compactClassOf = (ctx: CheckContext, type: i32): string | null => {
@@ -204,8 +207,8 @@ const compactClassOf = (ctx: CheckContext, type: i32): string | null => {
   if (!ctx.table.isStruct(inner)) {
     return null
   }
-  const name = ctx.table.nameOf(inner)
-  return ctx.compactNames.has(name) ? name : null
+  const symbol = ctx.table.symbolOf(inner)
+  return ctx.compactNames.has(symbol) ? symbol : null
 }
 
 /**
@@ -385,6 +388,13 @@ const leastPaddingFirst = (ctx: CheckContext, fields: FieldInfo[], start: i32): 
 const spelled = (ctx: CheckContext, info: StructInfo): string => ctx.table.typeName(info.type)
 
 /**
+ * The same name for a signature to keep. `spelled` answers for the module being
+ * checked and may add the declaring file, and a kept name outlives that module:
+ * `-g`, `--emit-checked` and `--emit-panics` print it.
+ */
+const storedName = (ctx: CheckContext, info: StructInfo): string => ctx.table.plainTypeName(info.type)
+
+/**
  * How many fields an interface declares. Read off the declaration rather than
  * `fields` because a class may name an interface declared further down the
  * file, whose members pass 1 has not collected yet when the class's layout is
@@ -462,7 +472,7 @@ const reportWastefulPadding = (
   if (floor >= info.size) {
     return
   }
-  if (ctx.program.structArguments(info.name) !== null) {
+  if (info.instance !== null) {
     return
   }
   const fixed = prefix === null ? 0 : declaredFieldCount(prefix)
@@ -520,6 +530,13 @@ const reportWastefulPadding = (
 const kindWord = (info: StructInfo): string => (info.kind === STRUCT_CLASS ? "class" : "interface")
 
 /**
+ * Whether a `declare class` is opaque (WP66 S3): it has no members and no
+ * heritage clause, so it describes no layout at all.
+ */
+export const isOpaqueLayout = (info: StructInfo): boolean =>
+  info.layout && info.decl.children[3].children.length === 0 && info.decl.children[2].children.length === 0
+
+/**
  * Register a name so an annotation anywhere in the module resolves it. The
  * members wait for `collectStructMembers`, because a field may be typed with
  * a class declared further down the file.
@@ -569,10 +586,9 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
   // WP66 S3 (D5): a `declare class` with no members and no heritage clause
   // describes no struct at all. It is the C type a library hands out and
   // takes back, so it is opaque: a C pointer, never built or read here.
-  const opaque =
-    info.layout && decl.children[3].children.length === 0 && decl.children[2].children.length === 0
+  const opaque = isOpaqueLayout(info)
   if (opaque) {
-    ctx.table.markOpaque(info.type)
+    ctx.table.setOpaque(info.type, true)
   }
   // WP89 S3b: an opaque class is exported like a `declare function`, so one
   // module holds a library's binding and the others import it. A layout with
@@ -581,15 +597,6 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
     ctx.error(
       decl.children[0],
       `\`declare class ${name}\` cannot be exported: it has fields, and a C struct layout is built and read only in the module that declares it`
-    )
-  } else if (info.layout && ctx.pageModule) {
-    // A layout exists to be lent to a `declare function`, which a module a
-    // page loads cannot have (`src/checker/declarations.ts` refuses one). It would be
-    // sized for the host when `scripts/build.sh` recompiles an `--emit-dts`
-    // module's IR for wasm32, where a `CPtr` field is four bytes, not eight.
-    ctx.error(
-      decl.children[0],
-      `\`declare class ${name}\` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the \`declare function\` that takes it in a native build`
     )
   }
   ctx.program.addStruct(name, info)
@@ -649,6 +656,12 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
   }
 }
 
+/** Whether a value of `type` is one C can hand back a pointer in: a `CPtr`, an opaque class or a `HostHandle`, perhaps null. */
+export const isNativePointer = (table: TypeTable, type: i32): boolean => {
+  const bare = table.stripNull(type)
+  return bare === T_CPTR || table.isOpaque(bare) || table.isHostHandle(bare)
+}
+
 /**
  * WP89 S5a: whether a field of a handle class typed `type` is one it owns: a
  * `CPtr`, an opaque `declare class`, a `HostHandle<K>` or another handle
@@ -657,7 +670,7 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
  */
 const ownedFieldType = (ctx: CheckContext, type: i32): boolean => {
   const bare = ctx.table.stripNull(type)
-  if (bare === T_CPTR || ctx.table.isOpaque(bare) || ctx.table.isHostHandle(bare)) {
+  if (isNativePointer(ctx.table, bare)) {
     return true
   }
   return ctx.table.isStruct(bare) && ctx.table.isHandleClass(bare)
@@ -926,7 +939,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     return
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
     return
-  } else if (rejectStoredMask(ctx, type, "a field", decl.children[1])) {
+  } else if (rejectStored(ctx, type, "a field", decl.children[1])) {
     return
   } else if (owner.exported) {
     deferExportedLayout(ctx, type, "a field of an exported class or interface", decl.children[1])
@@ -1137,8 +1150,8 @@ const constructs = (at: StructInfo, target: StructInfo, seen: StringSet): boolea
     if (made === target) {
       return true
     }
-    if (!seen.has(made.name)) {
-      seen.add(made.name)
+    if (!seen.has(made.symbol)) {
+      seen.add(made.symbol)
       if (constructs(made, target, seen)) {
         return true
       }
@@ -1154,14 +1167,14 @@ const constructs = (at: StructInfo, target: StructInfo, seen: StringSet): boolea
 const markCycle = (at: StructInfo, owner: StructInfo, reported: StringSet, seen: StringSet): void => {
   for (const field of at.fields) {
     const made = field.initNew
-    if (made === null || seen.has(made.name)) {
+    if (made === null || seen.has(made.symbol)) {
       continue
     }
-    seen.add(made.name)
+    seen.add(made.symbol)
     const back = new StringSet()
-    back.add(made.name)
+    back.add(made.symbol)
     if (made === owner || constructs(made, owner, back)) {
-      reported.add(made.name)
+      reported.add(made.symbol)
     }
     markCycle(made, owner, reported, seen)
   }
@@ -1185,7 +1198,7 @@ const reportInitializerCycle = (ctx: CheckContext, owner: StructInfo, field: Fie
  * them. The first field that starts such a chain is refused.
  */
 export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, reported: StringSet): void => {
-  if (reported.has(owner.name)) {
+  if (reported.has(owner.symbol)) {
     return
   }
   for (const field of owner.fields) {
@@ -1194,11 +1207,11 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
       continue
     }
     const seen = new StringSet()
-    seen.add(made.name)
+    seen.add(made.symbol)
     if (made === owner || constructs(made, owner, seen)) {
       reportInitializerCycle(ctx, owner, field)
       // One report per cycle: every class on it would say the same thing.
-      reported.add(owner.name)
+      reported.add(owner.symbol)
       markCycle(owner, owner, reported, new StringSet())
       ctx.errored = false
       return
@@ -1305,7 +1318,8 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
     declareMethodTemplate(ctx, owner, decl)
     return
   }
-  const sig = collectMethodSignature(ctx, owner, decl, `${owner.name}.${name}`, `${shown}.${name}`)
+  const shownName = `${storedName(ctx, owner)}.${name}`
+  const sig = collectMethodSignature(ctx, owner, decl, `${owner.symbol}.${name}`, shownName)
   owner.methodIndex.set(name, owner.methodSigs.length)
   owner.methodSigs.push(sig)
   ctx.program.functions.push(sig)
@@ -1346,8 +1360,7 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
     duplicateMember(ctx, owner, decl)
     return
   }
-  const shown = spelled(ctx, owner)
-  const sig = new FunctionSig(`${owner.name}.${name}`, `${shown}.${name}`, decl)
+  const sig = new FunctionSig(`${owner.symbol}.${name}`, `${storedName(ctx, owner)}.${name}`, decl)
   sig.origin = ctx.source
   sig.owner = owner
   sig.role = ROLE_METHOD
@@ -1420,7 +1433,7 @@ export const collectMethodSignature = (
  */
 const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
-  const template = new TemplateInfo(`${spelled(ctx, owner)}.${name}`, decl, ctx.source, ctx)
+  const template = new TemplateInfo(`${storedName(ctx, owner)}.${name}`, decl, ctx.source, ctx)
   template.owner = owner
   template.exported = owner.exported
   template.typeParams = collectTypeParamNames(decl)
@@ -1684,8 +1697,8 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   // the class, and this is that, without the throw.
   const modifiers = `Constructor of class \`${shown}\``
   rejectMemberModifiers(ctx, decl, modifiers)
-  const symbol = `${owner.name}.constructor`
-  const sig = new FunctionSig(symbol, `${shown}.constructor`, decl)
+  const symbol = `${owner.symbol}.constructor`
+  const sig = new FunctionSig(symbol, `${storedName(ctx, owner)}.constructor`, decl)
   sig.origin = ctx.source
   sig.exported = owner.exported
   sig.owner = owner
@@ -1701,6 +1714,8 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
 const isLayoutScalar = (t: i32): boolean =>
   t === T_I32 ||
   t === T_I64 ||
+  t === T_I8 ||
+  t === T_I16 ||
   t === T_U8 ||
   t === T_U16 ||
   t === T_U32 ||
@@ -1736,7 +1751,7 @@ export const layoutClass = (program: CheckedProgram, table: TypeTable, type: i32
   if (type < 0 || !table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.layout ? info : null
 }
 
@@ -1850,7 +1865,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     if (!isLayoutScalar(type)) {
       ctx.error(
         annotation,
-        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64`
+        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64`
       )
       return
     }
@@ -1884,7 +1899,17 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     }
     ctx.error(
       decl.children[1],
-      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
+      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
+    )
+    return
+  }
+  // `scripts/build.sh` recompiles the IR of an `--emit-dts` compile with no
+  // `--target` for wasm32, so the layout is C's there only while no field is
+  // a pointer: this compile gives one eight bytes and that C gives it four.
+  if (nested === null && ctx.pageModule && !ctx.wasm && ctx.table.stripNull(type) === T_CPTR) {
+    ctx.error(
+      decl.children[1],
+      `${what} is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass \`--target wasm32\` with \`--emit-dts\`, so the layout is that module's`
     )
     return
   }
@@ -2122,7 +2147,6 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         ctx.error(iface, `\`${iface.text}\` is not a declared interface`)
         continue
       }
-      info.implementsNames.push(target.name)
       info.implementsInfos.push(target)
       if (prefix === null || declaredFieldCount(target) > declaredFieldCount(prefix)) {
         prefix = target
@@ -2208,14 +2232,9 @@ export const markTemplateImplements = (program: CheckedProgram, decl: Node): voi
  * inheritance as the way a wider struct is used as a narrower one.
  */
 export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
-  for (const name of cls.implementsNames) {
-    // A lookup by name, and sound here where `coercesTo`'s was not (#173):
-    // `ctx` is the module that resolved these names in `collectStructMembers`
-    // — the class's own, or its template's, to which `instantiateStruct`
-    // forwards every request — so the name finds the declaration it found then.
-    const iface = ctx.program.struct(name)
+  for (const iface of cls.implementsInfos) {
     // A refused interface has been reported where it is declared.
-    if (iface === null || iface.poisoned) {
+    if (iface.poisoned) {
       continue
     }
     // WP15 section 2a: an interface with an implementer is a *view*, not a
@@ -2366,6 +2385,20 @@ export const noteStructTypes = (table: TypeTable, type: i32, out: i32[]): void =
     }
     return
   }
+  // A call through a reference hands over its parameters and hands back its
+  // result, so this module may read the layout of each.
+  if (table.isFnRef(type)) {
+    for (const param of table.fnRefParamsOf(type)) {
+      noteStructTypes(table, param, out)
+    }
+    noteStructTypes(table, table.fnRefResultOf(type), out)
+    return
+  }
+  // Below, `refOf` is a type. A range keeps its low bound there instead, and
+  // following that as a type would note whichever struct has that number.
+  if (table.isRanged(type)) {
+    return
+  }
   const inner = table.refOf(type)
   if (inner >= 0) {
     noteStructTypes(table, inner, out)
@@ -2391,6 +2424,11 @@ export const signatureStructTypes = (table: TypeTable, sig: FunctionSig, out: i3
  * The struct types `info` mentions through its fields and its members, its
  * inherited ones included. Its own type is among them only through a
  * self-referential field.
+ *
+ * An interface's method signatures count when the program imports `nish:dyn`
+ * (WP60): a call through `Dyn<I>` hands this module what `I`'s method returns,
+ * with no class of `I`'s in sight. Without the import they are never called,
+ * and noting them would add layouts to a program that has no use for them.
  */
 export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i32[]): void => {
   for (const field of info.fields) {
@@ -2399,10 +2437,31 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
   for (const method of info.methodSigs) {
     signatureStructTypes(table, method, out)
   }
+  if (table.hasDyn) {
+    for (const sig of info.signatures) {
+      signatureStructTypes(table, sig, out)
+    }
+  }
   const ctor = info.ctor
   if (ctor !== null) {
     signatureStructTypes(table, ctor, out)
   }
+}
+
+/**
+ * Whether `from` may become the `Dyn<I>` `want`: it is a class, not an
+ * interface, that declares `implements I`.
+ */
+const becomesDyn = (ctx: CheckContext, from: i32, want: i32): boolean => {
+  if (!ctx.table.isStruct(from)) {
+    return false
+  }
+  const source = ctx.program.structByType(from)
+  const wanted = ctx.program.structByType(ctx.table.dynInterface(want))
+  if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
+    return false
+  }
+  return implementsDeclaration(source, wanted)
 }
 
 /**
@@ -2421,6 +2480,23 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (want < 0) {
     return false
   }
+  // WP60 S2: a class to `Dyn<I>` when it declares `implements I`, and a
+  // `Dyn<I>` back to `I`, which drops the tag.
+  if (ctx.table.hasDyn) {
+    if (ctx.table.isDyn(want)) {
+      return becomesDyn(ctx, from, want)
+    }
+    if (ctx.table.isDyn(from)) {
+      // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
+      // switched on says which class the value holds.
+      const current = ctx.current
+      const narrows =
+        current !== null &&
+        current.dynDispatcher &&
+        ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
+      return narrows || ctx.table.dynInterface(from) === want
+    }
+  }
   const target = ctx.table.stripNull(want) // a class converts to `I | null` as it does to `I`
   // A variant converts to its union, and a nullable one to the nullable
   // union. Only the variant itself: a class that implements an interface
@@ -2435,8 +2511,8 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (!ctx.table.isStruct(target) || target === from) {
     return false
   }
-  const source = ctx.program.struct(ctx.table.nameOf(from))
-  const wanted = ctx.program.struct(ctx.table.nameOf(target))
+  const source = ctx.program.structByType(from)
+  const wanted = ctx.program.structByType(target)
   if (source === null || wanted === null) {
     return false
   }

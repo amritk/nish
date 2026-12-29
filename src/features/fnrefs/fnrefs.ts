@@ -14,13 +14,16 @@ import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "../../checker
 import { resolveType } from "../../checker/annotations"
 import { FunctionSig, StructInfo } from "../../checker/program"
 import { Scope } from "../../checker/symbols"
+import { DiagnosticSink, SourceFile } from "../../diagnostics/diagnostics"
 import { T_ERROR, TypeTable } from "../../checker/types"
 import { BuildMode, hostVisible } from "../../checker/visibility"
 import { isGuardType } from "../parallel/parallel"
+import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
 import { unwrapParens } from "../../codegen/util"
+import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
 
 /** The refusal for a generic function named in a value position. */
 const genericReferenceMessage = (name: string): string =>
@@ -251,7 +254,8 @@ const closureSlotMessage = (name: string, shown: string): string =>
 /**
  * Whether the closure `fn`, lifted from `arrow`, fits its slots: at most
  * `CLOSURE_SLOTS` captures, each a value one slot holds. A function reference
- * is refused too, as it may itself become a closure wider than a slot.
+ * is refused too, as it may itself become a closure wider than a slot, and so
+ * is a `Dyn<I>`, which a later conversion may widen to a tag and a pointer.
  */
 const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean => {
   if (fn.captures.length > CLOSURE_SLOTS) {
@@ -274,9 +278,11 @@ const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean =
   return true
 }
 
-/** Whether one closure slot holds a capture of `type`: not a function reference, and no wider than 8 bytes. */
+/** Whether one closure slot holds a capture of `type`: no function reference or `Dyn<I>`, and no wider than 8 bytes. */
 const slotHolds = (ctx: CheckContext, type: i32): boolean =>
-  !ctx.table.isFnRef(ctx.table.stripNull(type)) && closureSlotFits(ctx.table.llvmType(type))
+  !ctx.table.isFnRef(ctx.table.stripNull(type)) &&
+  !ctx.table.isDyn(type) &&
+  closureSlotFits(ctx.table.llvmType(type))
 
 /**
  * `name` in a value position, where it names a top-level function: the
@@ -343,15 +349,50 @@ const callbackNamedMessage = (shown: string, callee: string): string =>
   "function named at the call, so a reference held in a variable or computed by an expression cannot be its " +
   "callback; name the function itself"
 
+/** WP99 S25: the refusal for `null` at a callback parameter that is not `| null`. */
+const callbackNullMessage = (callee: string): string =>
+  `\`null\` is not a callback \`declare function ${callee}\` takes: its parameter has no \`| null\`, because ` +
+  "nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`"
+
+/**
+ * Whether an error is reported where `arrow` starts, from any module's body.
+ * The start is enough: two arrows of one module never share one, since an
+ * arrow inside another, in its body or in a parameter's default, begins later.
+ */
+const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean =>
+  sink.items.some((item) => item.source === origin && item.start === arrow.start)
+
+/**
+ * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
+ * passed on to the C function `callee`. The mistake is the caller's, who may
+ * be in another module than the call of `callee`, so it is reported where the
+ * arrow is written, once however many C calls the parameter is passed on to.
+ */
+const refuseForwardedArrow = (ctx: CheckContext, arrow: FunctionSig, callee: string): i32 => {
+  const message =
+    arrow.captures.length > 0
+      ? callbackCaptureMessage(arrow.captures[0].name, callee)
+      : callbackArrowMessage(callee)
+  const origin = arrow.origin
+  if (origin !== null && !ctx.errored) {
+    if (!arrowRefused(ctx.sink, origin, arrow.decl)) {
+      ctx.sink.report(origin, arrow.decl.start, arrow.decl.end, message)
+    }
+    ctx.errored = true
+  }
+  return T_ERROR
+}
+
 /**
  * WP66 S6: the argument `arg` of a call of the C function `callee` at a
  * parameter of the function type `want`, which C calls back while the call
  * runs (`docs/wp66-c-headers.md` D8). Only a top-level function named at the
- * call is one: the emitter passes the address of its C entry, which is known
- * at the call, where a reference held in a variable is a tag no C caller can
- * use. The function is recorded, and marked `callback` and `hidden`, since C
- * calls it with values no pass of this compiler sees. The type the argument
- * has, or `T_ERROR` after a refusal.
+ * call is one, or a function parameter passed on, which each instantiation
+ * binds to such a function: the emitter passes the address of its C entry,
+ * which is known at the call, where a reference held in a variable is a tag no
+ * C caller can use. The function is recorded, and marked `callback` and
+ * `hidden`, since C calls it with values no pass of this compiler sees. The
+ * type the argument has, or `T_ERROR` after a refusal.
  */
 export const checkCallbackArgument = (
   ctx: CheckContext,
@@ -361,6 +402,9 @@ export const checkCallbackArgument = (
   callee: string
 ): i32 => {
   const bare = unwrapParens(arg)
+  if (bare.kind === NodeKind.Null) {
+    return ctx.errorType(bare, callbackNullMessage(callee))
+  }
   if (bare.kind === NodeKind.Arrow) {
     const own = new StringSet()
     declaredNames(bare, own)
@@ -377,11 +421,7 @@ export const checkCallbackArgument = (
     }
     return ctx.errorType(bare, callbackMethodMessage(ctx.textOf(bare), callee))
   }
-  if (
-    bare.kind !== NodeKind.Ident ||
-    scope.lookup(bare.text) !== null ||
-    ctx.functionBindings.get(bare.text) !== null
-  ) {
+  if (bare.kind !== NodeKind.Ident || scope.lookup(bare.text) !== null || ctx.capturesOuter(bare.text)) {
     const got = checkExpression(ctx, bare, scope, want)
     if (got === T_ERROR) {
       return T_ERROR
@@ -389,25 +429,32 @@ export const checkCallbackArgument = (
     return ctx.errorType(bare, callbackNamedMessage(ctx.textOf(bare), callee))
   }
   const name = bare.text
-  if (ctx.template(name) !== null) {
+  // A function parameter passed on: this body is compiled for the function its
+  // caller named, so that function is what C is given, under the same rules.
+  const bound = ctx.functionBindings.get(name)
+  if (bound !== null && bound.lifted) {
+    return refuseForwardedArrow(ctx, bound, callee)
+  }
+  if (bound === null && ctx.template(name) !== null) {
     return ctx.errorType(bare, callbackTemplateMessage(name, callee))
   }
-  const sig = ctx.signature(name)
+  const sig = bound ?? ctx.signature(name)
   if (sig === null) {
     return checkExpression(ctx, bare, scope, want)
   }
+  const shown = bound === null ? name : sig.sourceName
   if (sig.foreign()) {
-    return ctx.errorType(bare, foreignReferenceMessage(name))
+    return ctx.errorType(bare, foreignReferenceMessage(shown))
   }
   if (sig.isAsync()) {
-    return ctx.errorType(bare, asyncReferenceMessage(name))
+    return ctx.errorType(bare, asyncReferenceMessage(shown))
   }
   if (sig.restIndex >= 0 || sig.requiredArity() < sig.writtenArity()) {
-    return ctx.errorType(bare, partialReferenceMessage(name, sig.restIndex >= 0))
+    return ctx.errorType(bare, partialReferenceMessage(shown, sig.restIndex >= 0))
   }
   for (const param of sig.paramTypes) {
     if (isGuardType(ctx.program, ctx.table, param)) {
-      return ctx.errorType(bare, guardReferenceMessage(name))
+      return ctx.errorType(bare, guardReferenceMessage(shown))
     }
   }
   const type = referenceTypeOf(ctx.table, sig)
@@ -422,6 +469,7 @@ export const checkCallbackArgument = (
   }
   ctx.program.callbackArgs.push(bare)
   ctx.program.callbackFns.push(sig)
+  ctx.program.callbackTables.push(ctx.program.nodeCallees)
   return type
 }
 
@@ -578,6 +626,24 @@ const paramList = (decl: Node): Node | null => {
 }
 
 /**
+ * Refuses each module `nish c-import` wrote for a target whose plain `char`
+ * has the other signedness (`src/tools/c-import/model.ts`).
+ */
+const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
+  if (mode.charSign.length === 0) {
+    return
+  }
+  for (const ctx of contexts) {
+    const source = ctx.program.source
+    const start = otherCharSignAt(source.text, mode.charSign)
+    if (start >= 0) {
+      const end = recordedEnd(source.text, start)
+      ctx.sink.report(source, start, end, charSignMessage(source.text.slice(start, end), mode.charSign))
+    }
+  }
+}
+
+/**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
  * point among them, or of a `declare function`, and a field of a class reachable from one is
@@ -588,8 +654,12 @@ const paramList = (decl: Node): Node | null => {
  * function parameter is bound at a call this compiler checked, so it is not
  * in scope, and neither is a `declare function`'s callback parameter, which
  * C is given an address for (WP66 S6).
+ *
+ * It is the pass that knows both the whole program and the build's target, so
+ * it also refuses a `c-import` module written for the other plain `char`.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
+  refuseCharSign(contexts, mode)
   const reached: i32[] = []
   for (const ctx of contexts) {
     const program = ctx.program
@@ -605,7 +675,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       const entry = program.isEntry && main !== null && sig === main
       if (
         !sig.definedIn(program.source) ||
-        sig.dispatcher ||
+        sig.isDispatcher() ||
         sig.compileTimeOnly() ||
         (!sig.foreign() && (!rootPackage || !hostVisible(mode, exported, entry)))
       ) {
@@ -618,20 +688,32 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           const at = params !== null && i < params.children.length ? params.children[i] : sig.decl
           // A `declare function`'s function-typed parameter is a C function
           // pointer, given an address and never a tag (WP66 S6).
-          const callback = sig.foreign() && table.isFnRef(sig.paramTypes[i])
+          const callback = sig.foreign() && table.isCallback(sig.paramTypes[i])
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
+          }
+          // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
+          if (table.hasDyn) {
+            rejectDynAcrossAbi(
+              ctx,
+              sig.paramTypes[i],
+              `Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``,
+              at
+            )
           }
           classesOf(table, sig.paramTypes[i], reached)
         }
         i = i + 1
       }
+      const returnAt =
+        sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
+          ? sig.decl.children[2]
+          : sig.decl
       if (holdsFnRef(table, sig.returnType)) {
-        const at =
-          sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
-            ? sig.decl.children[2]
-            : sig.decl
-        ctx.error(at, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+      }
+      if (table.hasDyn) {
+        rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
       }
       classesOf(table, sig.returnType, reached)
     }
@@ -707,7 +789,7 @@ export const escapeJoinMessage = (
  * being handed to `passedTo` (a parameter of a kind escape analysis does not
  * follow into a callee, such as a string), says so rather than claim a keep.
  */
-const keepText = (param: string, passedTo: string): string =>
+export const keepText = (param: string, passedTo: string): string =>
   passedTo !== ""
     ? `passes \`${param}\` to \`${passedTo}\`, which this compiler counts as keeping it`
     : `keeps \`${param}\``

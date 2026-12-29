@@ -1,7 +1,7 @@
 // `nish c-import`: a C header becomes a checked-in Nish module of
-// `declare function`s, `declare class`es, out classes and `export const`s,
-// with a report of what it could not bind (WP66 S2, docs/wp66-c-headers.md
-// §5–§7).
+// `declare function`s, `declare class`es, `declare const` and `declare let`
+// variables, out classes and `export const`s, with a report of what it could
+// not bind (WP66 S2, docs/wp66-c-headers.md §5–§7; variables, WP99 S8).
 //
 // Nothing here parses C. clang reads the header and this file reads clang's
 // answers: `-ast-dump=json` for the declarations, `-E -dD` for the list of
@@ -17,24 +17,68 @@
 // and `--max-ast-bytes` moves the limit on what is read. Every one given is in
 // the module's `Regenerate:` line, so running that line gives the same module.
 //
+// A result the header marks `ownership_returns` is a handle class
+// (`./handles.ts`, `./ownership.ts`), and a static function or a macro the
+// overrides give a C signature is called through a companion C file written
+// beside the module (`./companion.ts`), which clang compiles before either is
+// written.
+//
+// `--lang c++` reads a C++ header with the same runs of clang, and
+// `./cpp-import.ts` walks its declarations and writes a `.cpp` companion of
+// `extern "C"` wrappers for them (WP99 S19).
+//
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer, a variadic, a struct by value, `short` (D4) — is
+// say — a function pointer it returns, a variadic, a union by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
 // `src/driver/compilation.ts` refuses the module in a build for the other model (D3,
-// `src/tools/c-import/model.ts`).
+// `src/tools/c-import/model.ts`). A module that binds a plain `char` records
+// the signedness it took it for the same way.
 // The security record is `docs/security/c-import.md`.
 
+import { builtinTypeName } from "../../checker/annotations"
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
-import { basename, dirname } from "../../support/paths"
+import { basename, dirname, relativePath } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
+import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
-import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
+import {
+  COMPANION_MARKER,
+  WRAPPER_LINES,
+  closingParen,
+  companionHead,
+  companionPath,
+  holdsWord,
+  isCSpelling,
+  prototypeOf,
+  wrapperText,
+} from "./companion"
+import {
+  HANDLE_BUFFER,
+  HANDLE_COUNT,
+  HANDLE_LENT,
+  HANDLE_NULL_STRING,
+  HANDLE_SELF,
+  HANDLE_STRING,
+  HandleCall,
+  HandleClass,
+  HandleParam,
+  handleText,
+  indented,
+  isHandleMember,
+  isHandleScalar,
+  needsMisuse,
+  underscored,
+} from "./handles"
+import { cppPrefix, shimHead } from "./cpp"
+import { CppImporter } from "./cpp-import"
+import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
+import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
 const PROBE_BATCH: i32 = 64
@@ -42,9 +86,19 @@ const PROBE_BATCH: i32 = 64
 /** How many probe passes may drop macros clang refuses before the rest are given up. */
 const PROBE_PASSES: i32 = 8
 
+/** Why a signature with a nullability mark or an attribute is refused. */
+const CLAIMS_MEMORY: string = "says more than C types: a fact about memory belongs in the header"
+
+/** Whether a C type's `spelling` holds a nullability mark or an attribute of its own, not one behind a typedef. */
+const claimsMemory = (spelling: string): boolean =>
+  spelling.indexOf("_Null") >= 0 || spelling.indexOf("_Nonnull") >= 0 || spelling.indexOf("__attribute") >= 0
+
+/** What the signature probe calls a macro, whose own name would expand. */
+const MACRO_PROTOTYPE: string = "nish_macro_"
+
 /** The usage line. */
 const USAGE: string =
-  "c-import <header> [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
+  "c-import <header> [--lang <c|c++>] [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
 
 // What a C type's innermost, unpointed-to part is.
 const BASE_VOID: i32 = 0
@@ -66,6 +120,9 @@ const RETURN_DEFAULT: i32 = 0
 const RETURN_NONNULL: i32 = 1
 const RETURN_NULLABLE: i32 = 2
 const RETURN_OWNED: i32 = 3
+
+/** Why a declaration with an asm label or an alias is refused. */
+const RENAMED_SYMBOL: string = "declared with an asm label or alias, so its symbol is not its name"
 
 // A struct's `fits` state while it is being decided.
 const FIT_UNKNOWN: i32 = 0
@@ -161,6 +218,10 @@ const isNameReserved = (name: string): boolean =>
   name === "catch" ||
   name === "eval" ||
   name === "Symbol" ||
+  name === "Function" ||
+  name === "Proxy" ||
+  name === "Reflect" ||
+  name === "globalThis" ||
   name === "arguments"
 
 /** The out classes a module may declare, whose names nothing else may take. */
@@ -172,44 +233,32 @@ const isOutName = (name: string): boolean =>
   name === "OutU64" ||
   name === "OutU8" ||
   name === "OutU16" ||
+  name === "OutI16" ||
   name === "OutF32" ||
   name === "OutF64"
 
-/** The names a `declare class` may not have: reserved words and Nish's own types. */
-const isClassReserved = (name: string): boolean =>
+/** The names a `declare class` may not have: reserved words, Nish's own types and the runtime's prefix. */
+export const isClassReserved = (name: string): boolean =>
   isNameReserved(name) ||
   isOutName(name) ||
-  name === "any" ||
-  name === "unknown" ||
-  name === "never" ||
+  builtinTypeName(name) ||
+  name.startsWith("nish_") ||
   name === "object" ||
   name === "symbol" ||
   name === "bigint" ||
   name === "readonly" ||
-  name === "i8" ||
-  name === "i16" ||
-  name === "i32" ||
-  name === "i64" ||
-  name === "u8" ||
-  name === "u16" ||
-  name === "u32" ||
-  name === "u64" ||
-  name === "f32" ||
-  name === "f64" ||
   name === "isize" ||
   name === "usize" ||
-  name === "CPtr" ||
-  name === "Array" ||
   name === "Map" ||
   name === "Set" ||
   name === "Promise" ||
   name === "Error" ||
   name === "Record" ||
-  name === "integer" ||
-  name === "CountedBy"
+  name === "CountedBy" ||
+  name === "ByValue"
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
-const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
+export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
 
 /**
  * `path` as one shell word for the `Regenerate:` line: as it is when every
@@ -262,7 +311,7 @@ const sortReport = (report: string[], lines: i64[]): void => {
 }
 
 /** `s` without the spaces and tabs at either end. */
-const trimSpaces = (s: string): string => {
+export const trimSpaces = (s: string): string => {
   let start = 0
   let end = s.length
   while (start < end && (s.charCodeAt(start) === 32 || s.charCodeAt(start) === 9)) {
@@ -335,7 +384,7 @@ const docText = (s: string): string => {
   }
   let kept = ""
   for (let i = first; i < last; i++) {
-    if (!emittable(lines[i], AS_COMMENT)) {
+    if (!emittable(lines[i], WordKind.Comment)) {
       return ""
     }
     kept = i === first ? lines[i] : `${kept}\n${lines[i]}`
@@ -347,14 +396,17 @@ const docText = (s: string): string => {
 const isIdentByte = (c: i32): boolean =>
   (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95
 
-/** An emitted word that is an ASCII C identifier. */
-const AS_IDENT: i32 = 1
-/** An emitted word that is a decimal integer. */
-const AS_INTEGER: i32 = 2
-/** An emitted word that is a string literal of printable ASCII. */
-const AS_STRING: i32 = 3
-/** An emitted line inside the module's closing comment. */
-const AS_COMMENT: i32 = 4
+/** What a piece of text the module emits has to be. */
+export enum WordKind {
+  /** An emitted word that is an ASCII C identifier. */
+  Ident = 1,
+  /** An emitted word that is a decimal integer. */
+  Integer = 2,
+  /** An emitted word that is a string literal of printable ASCII. */
+  String = 3,
+  /** An emitted line inside the module's closing comment. */
+  Comment = 4,
+}
 
 /** Whether `c` is printable ASCII, a space through `~`. */
 const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
@@ -368,8 +420,8 @@ const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
  * the module, so no header can put a bidi control, a line break or a
  * comment's end into it.
  */
-const emittable = (s: string, as: i32): boolean => {
-  if (as === AS_IDENT) {
+const emittable = (s: string, as: WordKind): boolean => {
+  if (as === WordKind.Ident) {
     if (s.length === 0 || (s.charCodeAt(0) >= 48 && s.charCodeAt(0) <= 57)) {
       return false
     }
@@ -380,7 +432,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_INTEGER) {
+  if (as === WordKind.Integer) {
     const signed = s.length > 1 && s.charCodeAt(0) === 45
     if (s.length === 0) {
       return false
@@ -393,7 +445,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_STRING) {
+  if (as === WordKind.String) {
     if (s.length < 2 || s.charCodeAt(0) !== 34 || s.charCodeAt(s.length - 1) !== 34) {
       return false
     }
@@ -405,7 +457,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_COMMENT) {
+  if (as === WordKind.Comment) {
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i)
       if (!isPrintable(c)) {
@@ -422,7 +474,7 @@ const emittable = (s: string, as: i32): boolean => {
 }
 
 /** Whether `s` is an ASCII C identifier, the only name the module copies. */
-const isIdent = (s: string): boolean => emittable(s, AS_IDENT)
+export const isIdent = (s: string): boolean => emittable(s, WordKind.Ident)
 
 /** A type spelling as words, with each `*` a word of its own. */
 const typeWords = (spelling: string): string[] => {
@@ -533,11 +585,11 @@ const unsafePath = (path: string): boolean => {
       return true
     }
   }
-  return !emittable(path, AS_COMMENT)
+  return !emittable(path, WordKind.Comment)
 }
 
 /** The text of `bytes`. */
-const clangText = (bytes: u8[]): string => String.fromBytes(bytes, 0, bytes.length)
+export const clangText = (bytes: u8[]): string => String.fromBytes(bytes, 0, bytes.length)
 
 /** One run of clang: its status and what it wrote. */
 class ClangRun {
@@ -557,8 +609,15 @@ const importCompiler = (): string => {
   return cc === null || cc.length === 0 ? "clang" : cc
 }
 
-/** `--max-ast-bytes` when it is not given: 16 MiB. */
+/** `--max-ast-bytes` for a C header when it is not given: 16 MiB. */
 const AST_BYTES_DEFAULT: i64 = 16777216
+
+/**
+ * `--max-ast-bytes` for a C++ header when it is not given: 64 MiB. One there
+ * holds all of `std` in a few namespace blocks: with clang 18, one block of
+ * `<functional>` is 19 MB, which a header that binds one function includes.
+ */
+const AST_BYTES_CXX: i64 = 67108864
 
 /** The most `--max-ast-bytes` takes, 1 GiB: a declaration's offsets are `i32`. */
 const AST_BYTES_MAX: i64 = 1073741824
@@ -644,6 +703,10 @@ class CType {
   tag: string = ""
   /** Why it has no Nish type, for `BASE_REFUSED`. */
   reason: string = ""
+  /** For a function pointer C calls or `BASE_FUNC`: the spelling of its result, or empty when `reason` says why no callback is one. */
+  result: string = ""
+  /** And of its parameter list, without the parentheses. */
+  params: string = ""
   base: i32
   /** `CHAR_*` for `BASE_CHAR`. */
   sign: i32
@@ -663,6 +726,8 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
+  /** Every word of the spelling was understood, so a refused type is still known not to be `volatile`. */
+  known: boolean = false
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
   length: i32 = -1
   /** For `BASE_ARRAY` with a `length`: the element's spelling, `T`. */
@@ -725,21 +790,37 @@ const firstDeclarator = (spelling: string): i32 => {
   return caret >= 0 && caret < star ? caret : star
 }
 
-/** The `)` that closes the `(` at `open` in `spelling`, or -1. */
-const closingParen = (spelling: string, open: i32): i32 => {
-  let depth = 0
-  for (let i = open; i < spelling.length; i++) {
+/**
+ * Where the group that holds the declared name opens, given the first group at
+ * `star`: `(*[3])` in `void (*(*[3])(int))(int)`. What follows its stars and
+ * what follows its parenthesis are the outermost parts of the type. A `(` with
+ * no star behind it opens a parameter list, which is no part of the declarator.
+ */
+const nameGroup = (spelling: string, star: i32): i32 => {
+  let at = star
+  let opened = -1
+  for (let i = star + 2; i < spelling.length; i++) {
     const c = spelling.charCodeAt(i)
-    if (c === 40) {
-      depth++
-    } else if (c === 41) {
-      depth--
-      if (depth === 0) {
-        return i
+    if (opened >= 0) {
+      if (c !== 42 && c !== 94) {
+        return at // `(` with neither `*` nor `^` behind it
       }
+      at = opened
+      opened = -1
+    } else if (c === 40) {
+      opened = i // `(`
+    } else if (c === 91 || c === 41) {
+      return at // `[` or `)`
     }
   }
-  return -1
+  return at
+}
+
+/** Whether the group at `at` declares an array, `(*const [3])`, not a pointer. */
+const isArrayGroup = (spelling: string, at: i32): boolean => {
+  const bracket = spelling.indexOf("[", at)
+  const list = spelling.indexOf("(", at + 1)
+  return bracket >= 0 && bracket < spelling.indexOf(")", at) && (list < 0 || bracket < list)
 }
 
 /** A refused type with its reason. */
@@ -748,6 +829,122 @@ const refusedType = (reason: string): CType => {
   t.reason = reason
   return t
 }
+
+/** A pointer to an array or a function returning one: no Nish type, but known not to be `volatile`. */
+const refusedPointer = (reason: string): CType => {
+  const t = refusedType(reason)
+  t.known = true
+  return t
+}
+
+/** A function pointer no callback is passed as, with its reason. */
+const refusedCallback = (reason: string): CType => {
+  const t = refusedType(reason)
+  t.base = BASE_FNPTR
+  return t
+}
+
+/**
+ * The type of a function with parameters `list` and result `result`, both as
+ * clang spells them, or of a pointer to one.
+ */
+const functionType = (base: i32, result: string, list: string): CType => {
+  const fn = new CType()
+  fn.base = base
+  if (!list.startsWith("(") || closingParen(list, 0) !== list.length - 1) {
+    fn.reason = "a function pointer"
+    return fn
+  }
+  fn.result = trimSpaces(result)
+  fn.params = trimSpaces(list.slice(1, list.length - 1))
+  return fn
+}
+
+/**
+ * The pointer to a function whose `(*` or `(^` is at `star`, closed at
+ * `close`. Only qualifiers of the pointer itself leave it one a callback is
+ * passed as: anything else in the group is a type around the pointer.
+ */
+const functionPointer = (spelling: string, star: i32, close: i32): CType => {
+  const group = spelling.slice(star + 2, close)
+  if (spelling.indexOf("(^") === star) {
+    return refusedCallback("a block")
+  }
+  if (group.indexOf("(") >= 0) {
+    return refusedCallback("a pointer to a function that returns a function pointer")
+  }
+  if (group.indexOf("*") >= 0) {
+    return refusedCallback("a pointer to a function pointer")
+  }
+  const fn = functionType(BASE_FNPTR, spelling.slice(0, star), trimSpaces(spelling.slice(close + 1)))
+  fn.nullable = hasWord(group, "_Nullable")
+  fn.nonnull = hasWord(group, "_Nonnull")
+  return fn
+}
+
+/**
+ * The parameters of `list`, a C parameter list without its parentheses, split
+ * at every comma. One inside a parameter is in the list of a function type,
+ * whose first piece is then no type a callback takes.
+ */
+const splitParams = (list: string): string[] => {
+  const out: string[] = []
+  let rest = list
+  let comma = rest.indexOf(",")
+  while (comma >= 0) {
+    out.push(trimSpaces(rest.slice(0, comma)))
+    rest = rest.slice(comma + 1)
+    comma = rest.indexOf(",")
+  }
+  out.push(trimSpaces(rest))
+  return out
+}
+
+/** Whether `word` qualifies a C type rather than naming one. */
+const isQualifier = (word: string): boolean =>
+  word === "const" ||
+  word === "volatile" ||
+  word === "restrict" ||
+  word === "__restrict" ||
+  word === "_Nonnull" ||
+  word === "_Nullable" ||
+  word === "_Nullable_result" ||
+  word === "_Null_unspecified"
+
+/**
+ * The typedef that `spelling` may be a use of, without the qualifiers clang
+ * writes on either side (`const restrict hook _Nonnull`), or `spelling` itself
+ * when it has a declarator. A tag's first word is a keyword, which names no
+ * typedef.
+ */
+const typedefWord = (spelling: string): string => {
+  if (spelling.indexOf("*") >= 0 || spelling.indexOf("(") >= 0 || spelling.indexOf("[") >= 0) {
+    return spelling
+  }
+  for (const word of typeWords(spelling)) {
+    if (!isQualifier(word)) {
+      return word
+    }
+  }
+  return spelling
+}
+
+/** What the array `spelling` holds, or `spelling` itself when it has no brackets. */
+const elementSpelling = (spelling: string): string => {
+  const open = spelling.indexOf("[")
+  return trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling)
+}
+
+/** Whether clang spells `spelling` with a struct, union or enum the header gives no name. */
+const isUnnamed = (spelling: string): boolean =>
+  spelling.indexOf("(unnamed") >= 0 || spelling.indexOf("(anonymous") >= 0
+
+/** Whether `spelling`, which `isUnnamed`, holds an enum: `enum (unnamed enum at <path>:3:1)`. */
+const isUnnamedEnum = (spelling: string): boolean => hasWord(spelling.slice(0, spelling.indexOf("(")), "enum")
+
+/** Whether `t` is one pointer to a function, spelled or through a typedef of either. */
+const isFunctionPointer = (t: CType): boolean =>
+  (t.base === BASE_FNPTR && t.pointers === 0) || (t.base === BASE_FUNC && t.pointers === 1)
 
 /**
  * The element of the Nish buffer a C pointer `t` is bound as under a
@@ -796,6 +993,8 @@ class CRecord {
   className: string = ""
   fieldNames: string[]
   fieldTypes: string[]
+  /** The nameless structs and unions it holds by value, which no field's spelling can look up. */
+  unnamed: i32[]
   fieldBitfields: boolean[]
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
@@ -814,6 +1013,12 @@ class CRecord {
   fit: i32
   isUnion: boolean = false
   complete: boolean = false
+  /** Whether a field of its own is `volatile` or, once `volatileKnown`, one of a struct inside it. */
+  volatileField: boolean = false
+  /** `Importer.holdsVolatile` has asked the structs inside it. */
+  volatileKnown: boolean = false
+  /** A typedef and a tag share its name, so a use of the name may mean the other struct. */
+  twinned: boolean = false
   inHeader: boolean = false
   /** Named by a `typedef struct { ... } name;`, not by a tag of its own. */
   typedefNamed: boolean = false
@@ -821,17 +1026,20 @@ class CRecord {
   declaredInHeader: boolean = false
   /** An incomplete struct the module writes as an opaque `declare class`. */
   opaque: boolean = false
+  /** The handle class that owns a pointer to it, as an index into `Importer.handles`, or -1. */
+  handle: i32 = -1
 
   constructor() {
     this.fieldNames = []
     this.fieldTypes = []
+    this.unnamed = []
     this.fieldBitfields = []
     this.fit = FIT_UNKNOWN
   }
 }
 
 /** An enum: its underlying type's spelling and its enumerators. */
-class CEnum {
+export class CEnum {
   name: string = ""
   underlying: string = ""
   inHeader: boolean = false
@@ -863,17 +1071,74 @@ class CFunc {
   paramNames: string[]
   paramTypes: string[]
   line: i64 = 0
-  variadic: boolean = false
-  noSymbol: boolean = false
-  inHeader: boolean = false
-  returnsNonNull: boolean = false
+  /** The symbol the module declares: `name`, or that of a companion's wrapper. */
+  symbol: string = ""
   /** The header's doc comment on it, as `docText` gives it, or empty. */
   doc: string = ""
+  /** What the header says of who frees its result and its parameters. */
+  own: Ownership
+  /** Why ownership keeps it from being bound, or empty. */
+  handleWhy: string = ""
+  /** For an owned result with no handle class, what the module says of freeing it. */
+  ownedNote: string = ""
+  variadic: boolean = false
+  noSymbol: boolean = false
+  isStatic: boolean = false
+  /** Whether it is `static` with its body in the header, so a companion can call it. */
+  isStaticBody: boolean = false
+  /** Whether it is a macro the overrides file types. */
+  isMacro: boolean = false
+  /** Whether the module calls it through a companion's wrapper. */
+  wrapped: boolean = false
+  inHeader: boolean = false
+  returnsNonNull: boolean = false
+  /** Whether a handle class makes the calls of it, so the module keeps it to itself. */
+  handled: boolean = false
 
   constructor() {
+    this.own = new Ownership()
     this.paramNames = []
     this.paramTypes = []
   }
+}
+
+/** A variable the headers declare at file scope, its redeclarations merged. */
+class CVar {
+  name: string = ""
+  qualType: string = ""
+  /** `qualType` with every typedef resolved, where a typedef's `const` or `volatile` shows. */
+  desugared: string = ""
+  /** Why a declaration of it keeps it from being bound, or `""`. */
+  why: string = ""
+  /** Whether a bound header declares it: the header itself, or one `--include` covers. */
+  inHeader: boolean = false
+  line: i64 = 0
+  doc: string = ""
+}
+
+/** Whether `word` is one of the space-separated words of `text`. */
+const hasWord = (text: string, word: string): boolean => ` ${text} `.indexOf(` ${word} `) >= 0
+
+/**
+ * The qualifiers a variable of type `spelling` has itself, not those of what
+ * it points to: what follows the last `*`, inside the `(*...)` declarator for
+ * a function pointer.
+ */
+const ownQualifiers = (spelling: string): string => {
+  const open = spelling.indexOf("(*")
+  let own = spelling
+  if (open >= 0) {
+    const close = spelling.indexOf(")", open)
+    own = close > open ? spelling.substring(open, close) : spelling.slice(open)
+  }
+  let star = own.indexOf("*")
+  while (star >= 0) {
+    own = own.slice(star + 1)
+    star = own.indexOf("*")
+  }
+  // `int *volatile[3]`: the brackets touch the last word.
+  const bracket = own.indexOf("[")
+  return bracket >= 0 ? own.slice(0, bracket) : own
 }
 
 /**
@@ -883,11 +1148,13 @@ class CFunc {
  * header's text and with it a comment's end or a byte the comment cannot
  * carry is never copied.
  */
-const reportLine = (name: string, why: string): string => {
+export const reportLine = (name: string, why: string): string => {
   const shown =
-    name.length > 0 && emittable(name, AS_COMMENT) ? name : "a declaration whose name is not printable ASCII"
+    name.length > 0 && emittable(name, WordKind.Comment)
+      ? name
+      : "a declaration whose name is not printable ASCII"
   const line = `${shown}: ${why}`
-  return emittable(line, AS_COMMENT) ? line : `${shown}: a reason the module cannot carry in a comment`
+  return emittable(line, WordKind.Comment) ? line : `${shown}: a reason the module cannot carry in a comment`
 }
 
 /** An object-like macro in the header's own file. */
@@ -899,6 +1166,12 @@ class CMacro {
   value: i64 = 0
   type: string = ""
   line: i64 = 0
+  /** Whether the overrides file types it, so it is reported as a function. */
+  typed: boolean = false
+  /** Whether it takes arguments, so that only a signature in the overrides file binds it. */
+  functionLike: boolean = false
+  /** Whether the value depends on the sign of a plain `char`. */
+  plainChar: boolean = false
 }
 
 /** A file whose declarations the module binds: the header, or one under an `--include`. */
@@ -918,6 +1191,17 @@ class BoundFile {
       this.lineStarts.push(nl + 1)
       nl = text.indexOf("\n", nl + 1)
     }
+  }
+}
+
+/** An error clang places in the file c-import wrote for it. */
+class ProbeError {
+  line: i32
+  text: string
+
+  constructor(line: i32, text: string) {
+    this.line = line
+    this.text = text
   }
 }
 
@@ -941,8 +1225,7 @@ class FnOverride {
 }
 
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
-class CImportArgs {
-  status: i32 = -1
+export class CImportArgs {
   header: string = ""
   overrides: string = ""
   target: string = "host"
@@ -958,20 +1241,22 @@ class CImportArgs {
   maxAstBytes: i64 = 0
   /** The flags above as the `Regenerate:` line repeats them, each with a space before it. */
   repeated: string = ""
+  status: i32 = -1
+  /** Whether `--lang c++` was given: the header is C++, and the module calls it through a shim. */
+  cxx: boolean = false
 
   constructor() {
-    this.maxAstBytes = AST_BYTES_DEFAULT
     this.includeDirs = []
     this.defines = []
     this.bindPaths = []
   }
 }
 
-/** Whether `s` is a C standard's name as clang takes it (`c11`, `gnu17`, `iso9899:2011`). */
+/** Whether `s` is a standard's name as clang takes it (`c11`, `gnu17`, `iso9899:2011`, `c++20`). */
 const isStdName = (s: string): boolean => {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i)
-    if (!((c >= 48 && c <= 58) || (c >= 97 && c <= 122))) {
+    if (!((c >= 48 && c <= 58) || (c >= 97 && c <= 122) || c === 43)) {
       return false
     }
   }
@@ -1022,9 +1307,14 @@ const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
     args.defines.push(value)
   } else if (arg === "--std") {
     if (!isStdName(value)) {
-      return `--std ${value} is not the name of a C standard`
+      return `--std ${value} is not the name of a C or C++ standard`
     }
     args.std = value
+  } else if (arg === "--lang") {
+    if (value !== "c" && value !== "c++") {
+      return `--lang ${value} is not c or c++`
+    }
+    args.cxx = value === "c++"
   } else {
     const limit = byteLimit(value)
     if (limit < 0) {
@@ -1044,6 +1334,7 @@ const takesValue = (arg: string): boolean =>
   arg === "-I" ||
   arg === "-D" ||
   arg === "--std" ||
+  arg === "--lang" ||
   arg === "--include" ||
   arg === "--max-ast-bytes"
 
@@ -1070,20 +1361,23 @@ const parseArgs = (argv: string[]): CImportArgs => {
     const value = i + 1 < argv.length ? argv[i + 1] : ""
     if (arg === "--help" || arg === "-h") {
       console.log(`usage: ${CLI} ${USAGE}`)
-      console.log("  writes a Nish module of declare functions, classes and consts from a C header,")
+      console.log("  writes a Nish module of declare functions, classes and consts from a C or C++ header,")
       console.log("  with the functions it cannot bind listed at its end")
+      console.log(
+        "  --lang <c|c++>      the header's language (default: c); c++ also writes a .cpp shim beside the module"
+      )
       console.log(
         "  --overrides <file>  the JSON that names what the header cannot say (buffers, nullability)"
       )
       console.log("  --target <triple>   the target whose ABI the module is for (default: host)")
       console.log("  -I <dir>            a directory clang looks for included headers in; may repeat")
       console.log("  -D <name[=value]>   a macro clang defines before it reads the header; may repeat")
-      console.log("  --std <standard>    the C standard clang reads the header as (c11, gnu17)")
+      console.log("  --std <standard>    the standard clang reads the header as (c11, gnu17, c++20)")
       console.log(
         "  --include <path>    also bind what included headers at or under this path declare; may repeat"
       )
       console.log(
-        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216)"
+        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216, or 67108864 with --lang c++)"
       )
       console.log("  -o <file>           the module to write; it may not be the header itself")
       args.status = 0
@@ -1113,11 +1407,23 @@ const parseArgs = (argv: string[]): CImportArgs => {
   if (args.out.length === 0) {
     return usageError(args, "no output file given (-o)")
   }
+  if (args.cxx && args.overrides.length > 0) {
+    return usageError(args, "--overrides names what a C header cannot say, and does not apply to --lang c++")
+  }
   return args
 }
 
+/** How many buffers name parameter `at` as their count. */
+const timesCounted = (counters: readonly i32[], at: i32): i32 => {
+  let times = 0
+  for (const counter of counters) {
+    times += counter === at ? 1 : 0
+  }
+  return times
+}
+
 /** The whole import: clang's answers, the tables built from them, and the module. */
-class Importer {
+export class Importer {
   doc: CJson
   triple: string
   headerAbs: string
@@ -1134,8 +1440,6 @@ class Importer {
   files: BoundFile[]
   /** Per file name clang wrote, its index in `files`, or -1 for one that is not bound. */
   fileIds: StringMap
-  /** The bound file the declaration being read is in, or -1. */
-  file: i32 = -1
   /** The `-I` directories every clang run searches, as real paths. */
   includeDirs: string[]
   /** The `-D` macros every clang run defines. */
@@ -1162,9 +1466,9 @@ class Importer {
   overrides: FnOverride[]
   overrideIndex: StringMap
   allow: string[]
-  /** The variables the header's own file declares, listed as not bound. */
-  varNames: string[]
-  varLines: i64[]
+  /** Every variable the headers declare, in order, by name through `varIndex`. */
+  vars: CVar[]
+  varIndex: StringMap
   usedOut: StringSet
   /** The out classes the function being declared needs, kept only if it is bound. */
   pendingOut: string[]
@@ -1172,9 +1476,15 @@ class Importer {
   classNames: StringSet
   /** The functions that may claim their name in the module. */
   fnNames: StringSet
+  /** The enumerators whose value depends on the sign of a plain `char`, for a constant spelled with one. */
+  charConsts: StringSet
+  /** The bound file the declaration being read is in, or -1. */
+  file: i32 = -1
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
+  /** The header is C++ (`--lang c++`), and so is every file clang reads. */
+  cxx: boolean = false
   /**
    * Whether the function being declared names a class with fields, whose
    * layout stays in this module (NL2756), so the function is not exported.
@@ -1182,6 +1492,8 @@ class Importer {
   pendingLayout: boolean
   lp64: boolean
   charUnsigned: boolean
+  /** Whether `valueType` read a plain `char` since this was last cleared. */
+  sawPlainChar: boolean = false
   hasAllow: boolean = false
   /** Whether `decideNames` has run: every struct's name is settled before any `fits`. */
   namesDecided: boolean = false
@@ -1190,7 +1502,29 @@ class Importer {
   /** Set when `word` met text the module cannot hold: `cImport` then writes nothing. */
   refusedEmit: boolean = false
 
+  /** Per `OwnershipAttr` of the JSON dump, in order, the function it is on. */
+  ownMarks: i32[]
+  /** The handle classes `decideHandles` makes. */
+  handles: HandleClass[]
+  /** The names, types and result `functionDecl` last wrote. */
+  lastNames: string[]
+  lastTypes: string[]
+  /** Per parameter `functionDecl` last wrote, the index of the count it names, or -1. */
+  lastCounts: i32[]
+  /** Per parameter `functionDecl` last wrote, a buffer's array type, or empty. */
+  lastElements: string[]
+  lastReturn: string = ""
+  /** The companion's functions, one for each wrapped function the module declares. */
+  wrappers: StringBuilder
+
   constructor(triple: string, headerAbs: string) {
+    this.ownMarks = []
+    this.wrappers = new StringBuilder()
+    this.handles = []
+    this.lastNames = []
+    this.lastTypes = []
+    this.lastCounts = []
+    this.lastElements = []
     this.typedefs = new StringMap()
     this.typedefTypes = []
     this.typedefDocs = []
@@ -1213,19 +1547,18 @@ class Importer {
     this.overrides = []
     this.overrideIndex = new StringMap()
     this.allow = []
-    this.varNames = []
-    this.varLines = []
+    this.vars = []
+    this.varIndex = new StringMap()
     this.usedOut = new StringSet()
     this.classNames = new StringSet()
     this.fnNames = new StringSet()
+    this.charConsts = new StringSet()
     this.pendingOut = []
     this.pendingLayout = false
     this.doc = new CJson()
     this.triple = triple
     this.lp64 = dataModelOf(triple) === "LP64"
-    // Plain `char` is unsigned only on aarch64 Linux among the targets; elsewhere
-    // it is signed, and Nish has no `i8` (D4).
-    this.charUnsigned = triple === "aarch64-unknown-linux-gnu"
+    this.charUnsigned = charSignOf(triple) === "unsigned"
     this.headerAbs = headerAbs
     this.cc = importCompiler()
   }
@@ -1261,7 +1594,8 @@ class Importer {
    * comment, so it only raises this.
    */
   textCap(): i64 {
-    return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
+    const least = this.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    return this.maxAstBytes > least ? this.maxAstBytes : least
   }
 
   /** Records that clang wrote more than `limit` bytes; `note` says where a limit nobody gave comes from. */
@@ -1278,14 +1612,20 @@ class Importer {
    * header than the rest.
    */
   clangArgs(): string[] {
+    const argv = this.plainArgs()
+    for (const define of this.defines) {
+      argv.push("-D")
+      argv.push(define)
+    }
+    return argv
+  }
+
+  /** `clangArgs` without the `-D`s, for a companion, which defines them itself. */
+  plainArgs(): string[] {
     const argv = [this.cc, `--target=${this.triple}`]
     for (const dir of this.includeDirs) {
       argv.push("-I")
       argv.push(dir)
-    }
-    for (const define of this.defines) {
-      argv.push("-D")
-      argv.push(define)
     }
     if (this.std.length > 0) {
       argv.push(`-std=${this.std}`)
@@ -1296,7 +1636,7 @@ class Importer {
   /** Ends `argv` with `source`, read as C whatever its name ends in. */
   addSource(argv: string[], source: string): void {
     argv.push("-x")
-    argv.push("c")
+    argv.push(this.cxx ? "c++" : "c")
     argv.push("--")
     argv.push(source)
   }
@@ -1325,7 +1665,10 @@ class Importer {
     }
     this.defines = args.defines
     this.std = args.std
-    this.maxAstBytes = args.maxAstBytes
+    // Which default it is waits for `--lang`, which may come after the flag.
+    const byLanguage = args.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    this.maxAstBytes = args.maxAstBytes > 0 ? args.maxAstBytes : byLanguage
+    this.cxx = args.cxx
     return ""
   }
 
@@ -1424,7 +1767,7 @@ class Importer {
    * written through here; the checks before it list a declaration whose
    * text would fail, so a failure here is this file's own mistake.
    */
-  word(s: string, as: i32): string {
+  word(s: string, as: WordKind): string {
     if (emittable(s, as)) {
       return s
     }
@@ -1478,6 +1821,12 @@ class Importer {
 
   qualType(v: i32): string {
     return this.text(this.member(v, "type"), "qualType")
+  }
+
+  /** The type of `node` with every typedef resolved, where a typedef's `const` or `volatile` shows. */
+  desugaredType(node: i32): string {
+    const desugared = this.text(this.member(node, "type"), "desugaredQualType")
+    return desugared.length > 0 ? desugared : this.qualType(node)
   }
 
   // ---- The file each declaration is in ----
@@ -1616,6 +1965,44 @@ class Importer {
       answer = ast.next()
     }
     this.endDump(ast, answer, this.headerAbs)
+    this.readOwnership()
+  }
+
+  /**
+   * Reads what each `OwnershipAttr` the JSON dump counted says, which only
+   * clang's text dump spells. The two dumps list the same declarations in the
+   * same order, so the marks pair by position; a count that differs would pair
+   * a mark with another function, and stops the import.
+   */
+  readOwnership(): void {
+    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+      return
+    }
+    const argv = this.clangArgs()
+    argv.push("-fsyntax-only")
+    argv.push("-fno-color-diagnostics")
+    argv.push("-Xclang")
+    argv.push("-ast-dump")
+    this.addSource(argv, this.headerAbs)
+    const run = this.clang(argv, "", false)
+    if (this.failure.length > 0) {
+      return
+    }
+    if (run.status !== 0) {
+      this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
+      return
+    }
+    const marks = ownershipMarks(clangText(run.out))
+    if (marks === null || marks.length !== this.ownMarks.length) {
+      this.fail(`cannot read the ownership attributes clang lists for ${this.headerAbs}`, 1)
+      return
+    }
+    for (let i = 0; i < marks.length && i < this.ownMarks.length; i++) {
+      const at = this.ownMarks[i]
+      if (at >= 0 && at < this.funcs.length) {
+        this.funcs[at].own.add(marks[i])
+      }
+    }
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -1630,11 +2017,13 @@ class Importer {
       this.readEnum(node, inHeader)
       return
     } else if (this.kindIs(node, "FunctionDecl")) {
-      this.readFunction(node, inHeader)
-    } else if (this.kindIs(node, "VarDecl") && inHeader && !this.listedVar(node)) {
-      // `extern int x; int x = 3;` is one variable, listed once.
-      this.varNames.push(this.text(node, "name"))
-      this.varLines.push(this.here())
+      // clang declares a builtin where the header first calls it. The header
+      // does not, and `__builtin_…` has no symbol to link.
+      if (!this.flag(node, "isImplicit")) {
+        this.readFunction(node, inHeader)
+      }
+    } else if (this.kindIs(node, "VarDecl")) {
+      this.readVariable(node, inHeader)
     }
     this.trackRest(node)
   }
@@ -1730,21 +2119,204 @@ class Importer {
     }
     const lines = splitByte(doc, 10)
     if (lines.length === 1) {
-      return `/** ${this.word(lines[0], AS_COMMENT)} */\n`
+      return `/** ${this.word(lines[0], WordKind.Comment)} */\n`
     }
     const out = new StringBuilder()
     out.add("/**\n")
     for (const line of lines) {
-      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
+      out.add(line.length > 0 ? ` * ${this.word(line, WordKind.Comment)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()
   }
 
-  /** Whether `node`'s name is already listed, compared in place so the loop allocates nothing. */
-  listedVar(node: i32): boolean {
-    for (const varName of this.varNames) {
-      if (this.textIs(node, "name", varName)) {
+  /** Reads a variable's declaration: `extern int x; int x = 3;` is one variable, read twice. */
+  readVariable(node: i32, inHeader: boolean): void {
+    const name = this.text(node, "name")
+    const seen = this.varIndex.get(name, -1)
+    const v = seen >= 0 && seen < this.vars.length ? this.vars[seen] : new CVar()
+    if (seen < 0) {
+      v.name = name
+      this.varIndex.set(name, this.vars.length)
+      this.vars.push(v)
+    }
+    if (inHeader && !v.inHeader) {
+      v.inHeader = true
+      v.line = this.here()
+    }
+    if (inHeader && v.doc.length === 0) {
+      v.doc = this.docOf(node)
+    }
+    // The first declaration with a type to say wins: a composite type only
+    // completes an array, whose address is the same whatever its length.
+    if (v.qualType.length === 0) {
+      v.qualType = this.qualType(node)
+      v.desugared = this.desugaredType(node)
+    }
+    if (v.why.length === 0) {
+      v.why = this.variableAttrWhy(node)
+    }
+  }
+
+  /** Whether attribute `child` gives the declaration a symbol other than its name. */
+  renamesSymbol(child: i32): boolean {
+    return this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")
+  }
+
+  /**
+   * Why a variable's declaration keeps it from being bound, whatever its
+   * type, or `""`. Read on every declaration, as `attrWhy` is.
+   */
+  variableAttrWhy(node: i32): string {
+    if (this.textIs(node, "storageClass", "static")) {
+      return "has no symbol to link (static)"
+    }
+    if (this.text(node, "tls").length > 0) {
+      return "a thread-local variable"
+    }
+    const children = this.inner(node)
+    for (let i = 0; i < this.count(children); i++) {
+      const child = this.doc.at(children, i)
+      if (this.renamesSymbol(child)) {
+        return RENAMED_SYMBOL
+      }
+      if (this.kindIs(child, "AlignedAttr")) {
+        return "declared with its own alignment"
+      }
+      if (this.kindIs(child, "WeakAttr") || this.kindIs(child, "WeakImportAttr")) {
+        return "declared weak, so it may have no address"
+      }
+      if (this.kindIs(child, "DLLImportAttr")) {
+        return "declared `dllimport`, so it is reached through an import table"
+      }
+    }
+    return ""
+  }
+
+  /**
+   * The record a variable of type `t` is a value of, when the module declares
+   * it as a class with fields, or -1.
+   */
+  variableRecord(t: CType): i32 {
+    if (t.base !== BASE_RECORD || t.pointers !== 0 || t.aligned) {
+      return -1
+    }
+    const index = this.recordOf(t.tag)
+    if (index < 0 || index >= this.records.length) {
+      return -1
+    }
+    const r = this.records[index]
+    return r.inHeader && r.complete && r.className.length > 0 && this.fits(index) ? index : -1
+  }
+
+  /**
+   * Whether record `index` has a `volatile` field: its own, one of a struct or
+   * an array of structs inside it, or one of a struct it gives no name. A
+   * `twinned` one may, as its name may mean the other struct, and so may one
+   * not read, such as a struct defined inside that other one. An array global
+   * asks this of any element, not only of a record that `fits`. Each record is
+   * asked once: a chain of structs with two fields each doubles at every step.
+   */
+  holdsVolatile(index: i32): boolean {
+    if (index < 0 || index >= this.records.length) {
+      return true
+    }
+    const r = this.records[index]
+    if (r.volatileKnown || r.volatileField || r.twinned) {
+      return r.volatileField || r.twinned
+    }
+    r.volatileKnown = true
+    for (const inner of r.unnamed) {
+      r.volatileField = r.volatileField || this.holdsVolatile(inner)
+    }
+    for (const spelling of r.fieldTypes) {
+      // A field of a type without a name is in `r.unnamed`, or is an enum or a pointer.
+      r.volatileField = r.volatileField || (!isUnnamed(spelling) && this.volatileElements(spelling))
+    }
+    return r.volatileField
+  }
+
+  /** The Nish type of the variable of type `t`, or `!` and the reason it has none. */
+  variableType(t: CType): string {
+    // A `char *` variable is a `CPtr`, never a `string`: a `string` would be a
+    // copy, and C may point the variable elsewhere.
+    const pointer = t.nonnull ? "CPtr" : "CPtr | null"
+    if (t.base === BASE_FNPTR) {
+      return pointer
+    }
+    if (t.pointers > 0) {
+      if (t.base === BASE_REFUSED) {
+        return `!a pointer to ${t.reason}`
+      }
+      const at = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
+      if (at >= 0 && at < this.records.length && this.records[at].opaque) {
+        return `${this.word(this.records[at].className, WordKind.Ident)}${t.nonnull ? "" : " | null"}`
+      }
+      return pointer
+    }
+    if (t.aligned) {
+      return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.base === BASE_RECORD) {
+      const index = this.variableRecord(t)
+      return index >= 0 && index < this.records.length
+        ? this.word(this.records[index].className, WordKind.Ident)
+        : `!a ${t.tag.startsWith("union") ? "union" : "struct"} that is not a declare class (\`${t.tag}\`)`
+    }
+    return this.valueType(t)
+  }
+
+  /** The declaration of `v`, or `!` and the reason it is not bound. */
+  variableDecl(v: CVar): string {
+    if (!isIdent(v.name)) {
+      return "!its name is not an ASCII identifier"
+    }
+    if (this.triple.startsWith("wasm32")) {
+      return "!a variable, and a wasm32 module links no C variable"
+    }
+    if (v.why.length > 0) {
+      return `!${v.why}`
+    }
+    if (v.name === "errno") {
+      return "!`errno`, which `cErrno()` from `nish:unsafe` reads"
+    }
+    if (v.name === "Error" || v.name === "Function" || v.name === "globalThis") {
+      return `!\`${v.name}\`, which no Nish module may declare`
+    }
+    if (v.name.startsWith("nish_") || isCFunctionName(v.name)) {
+      return "!its name is one the runtime, the C library or the program's start-up defines"
+    }
+    const own = ownQualifiers(v.desugared)
+    if (hasWord(own, "volatile")) {
+      return "!a `volatile` variable, which a load the optimizer may merge cannot read"
+    }
+    const t = this.resolve(v.qualType)
+    if (t.base === BASE_ARRAY && t.pointers === 0) {
+      // C assigns no array, so its name is a `const` whatever C says of the elements.
+      return this.volatileElements(v.qualType)
+        ? "!an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read"
+        : `export declare const ${this.word(v.name, WordKind.Ident)}: CAddress`
+    }
+    const type = this.variableType(t)
+    if (type.startsWith("!")) {
+      return type
+    }
+    const record = this.variableRecord(t)
+    if (record >= 0) {
+      if (this.holdsVolatile(record)) {
+        return "!a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge"
+      }
+      // A struct's name is its address, so it is a `const` whatever C says, and
+      // it stays here with its class, which the module does not export.
+      return `declare const ${this.word(v.name, WordKind.Ident)}: ${type} & CPtr`
+    }
+    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, WordKind.Ident)}: ${type}`
+  }
+
+  /** Whether `glob` matches a variable the headers declare. */
+  namesVariable(glob: string): boolean {
+    for (const v of this.vars) {
+      if (globMatches(glob, v.name)) {
         return true
       }
     }
@@ -1793,6 +2365,7 @@ class Importer {
         // name`: which one a use means cannot be told, so neither is bound.
         const clash = `a struct tag and a typedef both name \`${name}\``
         this.records[other].nameClash = clash
+        this.records[other].twinned = true
         r.nameClash = clash
         r.key = `typedef ${name}`
         r.className = name
@@ -1809,6 +2382,64 @@ class Importer {
     }
   }
 
+  /** Whether the declaration itself is `volatile`, not only what it points at. */
+  volatileDecl(node: i32): boolean {
+    return this.isVolatile(this.desugaredType(node))
+  }
+
+  /**
+   * What the typedef `spelling` names, as the header spells it, or "" when it is
+   * no typedef. Only a whole typedef name is one, never a tag: following
+   * `typedef struct in in;` by its tag would not end.
+   */
+  typedefTarget(spelling: string): string {
+    const index = this.typedefs.get(typedefWord(spelling), -1)
+    return index >= 0 && index < this.typedefTypes.length ? this.typedefTypes[index] : ""
+  }
+
+  /**
+   * Whether a value of type `spelling` is `volatile`. clang resolves no typedef
+   * under an array, so `vi32[2]` is followed to what `vi32` names here.
+   */
+  isVolatile(spelling: string): boolean {
+    if (hasWord(ownQualifiers(spelling), "volatile")) {
+      return true
+    }
+    const target = this.typedefTarget(elementSpelling(spelling))
+    return target.length > 0 && this.isVolatile(target)
+  }
+
+  /**
+   * Whether `spelling` is `volatile`, or a struct that holds a field that is, or
+   * an array of either. A type `resolve` cannot read, such as a `typeof`, may
+   * be, so it is taken as one.
+   */
+  volatileElements(spelling: string): boolean {
+    if (this.isVolatile(spelling)) {
+      return true
+    }
+    const element = elementSpelling(spelling)
+    const target = this.typedefTarget(element)
+    if (target.length > 0) {
+      return this.volatileElements(target)
+    }
+    let t = this.resolve(spelling)
+    if (t.base === BASE_ARRAY && firstDeclarator(spelling) < 0) {
+      t = this.resolve(element)
+    }
+    if (t.pointers > 0) {
+      return false
+    }
+    return t.base === BASE_RECORD
+      ? this.holdsVolatile(this.recordOf(t.tag))
+      : t.base === BASE_REFUSED && !t.known
+  }
+
+  /** The record that the struct or union `node` declares when it has no name, else `before`. */
+  namelessRecord(node: i32, before: i32): i32 {
+    return this.text(node, "name").length > 0 ? before : this.recordIds.get(this.text(node, "id"), -1)
+  }
+
   readRecord(node: i32, inHeader: boolean): void {
     const name = this.text(node, "name")
     const isUnion = this.textIs(node, "tagUsed", "union")
@@ -1819,6 +2450,7 @@ class Importer {
       // `typedef struct { ... } name;` came first and took `struct name`.
       const clash = `a struct tag and a typedef both name \`${name}\``
       this.records[index].nameClash = clash
+      this.records[index].twinned = true
       this.records[index].key = `typedef ${name}`
       const twin = new CRecord()
       twin.key = key
@@ -1861,12 +2493,19 @@ class Importer {
     r.line = this.here()
     const children = this.inner(node)
     const n = this.count(children)
+    // The nameless struct defined last, which the fields after it are of.
+    let nameless = -1
     for (let i = 0; i < n; i++) {
       const child = this.doc.at(children, i)
       if (this.kindIs(child, "FieldDecl")) {
+        const type = this.qualType(child)
+        if (isUnnamed(type) && !isUnnamedEnum(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
+          r.unnamed.push(nameless)
+        }
         r.fieldNames.push(this.text(child, "name"))
-        r.fieldTypes.push(this.qualType(child))
+        r.fieldTypes.push(type)
         r.fieldBitfields.push(this.flag(child, "isBitfield"))
+        r.volatileField = r.volatileField || this.volatileDecl(child)
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
@@ -1876,6 +2515,9 @@ class Importer {
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
+        nameless = this.namelessRecord(child, nameless)
+      } else if (this.kindIs(child, "EnumDecl")) {
+        this.noteCharConsts(child)
       } else if (
         this.kindIs(child, "PackedAttr") ||
         this.kindIs(child, "AlignedAttr") ||
@@ -1912,6 +2554,7 @@ class Importer {
     let next: i64 = 0
     // Once one value cannot be read, the implicit ones after it count from it.
     let nextWhy = ""
+    this.noteCharConsts(node)
     this.trackRange(node)
     const children = this.inner(node)
     const n = this.count(children)
@@ -1950,6 +2593,29 @@ class Importer {
     }
   }
 
+  /**
+   * Adds each enumerator of enum declaration `node` whose value depends on the
+   * sign of a plain `char` to `charConsts`; one with no value of its own takes
+   * the answer of the one before it. An enum inside a struct is read for this
+   * alone: C sees its enumerators outside, so a macro may name one.
+   */
+  noteCharConsts(node: i32): void {
+    let plainChar = false
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      const child = this.doc.at(children, i)
+      if (this.kindIs(child, "EnumConstantDecl")) {
+        if (this.hasInitializer(child)) {
+          plainChar = this.readsPlainChar(child)
+        }
+        if (plainChar) {
+          this.charConsts.add(this.text(child, "name"))
+        }
+      }
+    }
+  }
+
   /** Whether enum declaration `node` lists any enumerator. */
   hasEnumerators(node: i32): boolean {
     const children = this.inner(node)
@@ -1971,6 +2637,43 @@ class Importer {
     for (let i = 0; i < this.count(inner); i++) {
       const child = this.doc.at(inner, i)
       if (!this.kindEndsWith(child, "Attr") && !this.kindEndsWith(child, "Comment")) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Whether an expression under `node` depends on the sign of a plain `char`:
+   * a character constant above 127, a plain `char` conversion, or an
+   * enumerator that depends on it. A constant with a prefix (`L'\377'`) or a
+   * cast of a small value counts too, which asks for a line the module could do
+   * without, never the reverse.
+   */
+  readsPlainChar(node: i32): boolean {
+    if (this.kindIs(node, "CharacterLiteral")) {
+      // The value is clang's `unsigned`: '\377' is 4294967295 where `char` is
+      // signed. One from 256 up otherwise holds two characters or a wide one.
+      const value = parseI64(this.doc.numberText(this.member(node, "value")))
+      const signed: i64 = parseI64("4294967168")
+      return (value >= 128 && value < 256) || value >= signed
+    }
+    if (
+      this.kindIs(node, "DeclRefExpr") &&
+      this.charConsts.has(this.text(this.member(node, "referencedDecl"), "name"))
+    ) {
+      return true
+    }
+    const type = this.member(node, "type")
+    const desugared = this.text(type, "desugaredQualType")
+    const spelled = desugared.length > 0 ? desugared : this.text(type, "qualType")
+    if (spelled === "char" || spelled === "const char") {
+      return true
+    }
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      if (this.readsPlainChar(this.doc.at(children, i))) {
         return true
       }
     }
@@ -2014,6 +2717,10 @@ class Importer {
           if (this.kindIs(child, "ReturnsNonNullAttr")) {
             // clang puts `returns_nonnull` on the declaration that spells it.
             first.returnsNonNull = true
+          } else if (this.kindIs(child, "CompoundStmt")) {
+            first.isStaticBody = first.isStatic
+          } else if (this.kindIs(child, "OwnershipAttr")) {
+            this.ownMarks.push(seen)
           } else if (first.why.length === 0) {
             first.why = this.attrWhy(child)
           }
@@ -2029,7 +2736,9 @@ class Importer {
     f.name = name
     f.qualType = this.qualType(node)
     f.variadic = this.flag(node, "variadic")
-    f.noSymbol = this.textIs(node, "storageClass", "static") || this.flag(node, "inline")
+    f.symbol = name
+    f.isStatic = this.textIs(node, "storageClass", "static")
+    f.noSymbol = f.isStatic || this.flag(node, "inline")
     f.inHeader = inHeader
     f.line = this.here()
     f.doc = inHeader ? this.docOf(node) : ""
@@ -2043,8 +2752,11 @@ class Importer {
         f.paramTypes.push(this.qualType(child))
       } else if (this.kindIs(child, "CompoundStmt")) {
         f.noSymbol = true
+        f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
+      } else if (this.kindIs(child, "OwnershipAttr")) {
+        this.ownMarks.push(this.funcs.length)
       } else if (f.why.length === 0) {
         f.why = this.attrWhy(child)
       }
@@ -2075,8 +2787,8 @@ class Importer {
     if (this.isCallingConvention(child)) {
       return "declared with a calling convention other than the C default"
     }
-    if (this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")) {
-      return "declared with an asm label or alias, so its symbol is not its name"
+    if (this.renamesSymbol(child)) {
+      return RENAMED_SYMBOL
     }
     if (this.kindIs(child, "OverloadableAttr")) {
       return "declared overloadable, so clang mangles its symbol"
@@ -2093,7 +2805,7 @@ class Importer {
     if (fnType.indexOf("typeof") >= 0) {
       return "declared with a `typeof` type"
     }
-    if (fnType.indexOf("(unnamed") >= 0 || fnType.indexOf("(anonymous") >= 0) {
+    if (isUnnamed(fnType)) {
       return "declared with an unnamed struct, union or enum"
     }
     if (fnType.indexOf("noreturn") >= 0) {
@@ -2142,10 +2854,16 @@ class Importer {
     }
     // Clang spells a struct, union or enum without a name by where it is,
     // `struct (unnamed struct at <path>:3:1)`: a path, not a type.
-    if (spelling.indexOf("(unnamed") >= 0 || spelling.indexOf("(anonymous") >= 0) {
+    if (isUnnamed(spelling)) {
       return refusedType("an unnamed struct, union or enum")
     }
     const star = firstDeclarator(spelling)
+    const paren = spelling.indexOf("(")
+    if (paren >= 0 && paren !== star) {
+      // `void (int (*)(int))`: a function, whose parameter's declarator is no
+      // part of its own.
+      return functionType(BASE_FUNC, spelling.slice(0, paren), spelling.slice(paren))
+    }
     if (star >= 0) {
       // Clang writes the declarator inside the first `(*` group, and what
       // follows the group says what the pointer is to: `void (*[4])(int)` is
@@ -2156,28 +2874,28 @@ class Importer {
         return refusedType("a type whose parentheses do not match")
       }
       const after = trimSpaces(spelling.slice(close + 1))
-      if (spelling.slice(star, close).indexOf("[") >= 0) {
+      // `void (*(*)[3])(int)` has the brackets of an array and is a pointer to
+      // one, and `int (*(*)(int (*)[3]))(int)` has a parameter's: only the
+      // group that holds the name says which the type is.
+      const inner = nameGroup(spelling, star)
+      if (isArrayGroup(spelling, inner)) {
         const array = new CType()
         array.base = BASE_ARRAY
         array.reason = after.startsWith("(") ? "an array of function pointers" : "an array of pointers"
         return array
       }
+      if (inner > star && trimSpaces(spelling.slice(closingParen(spelling, inner) + 1)).startsWith("[")) {
+        return refusedPointer("a pointer to an array")
+      }
       if (after.startsWith("[")) {
         // `int (*(*)(void))[4]`: a group inside the first is a function
         // pointer whose result is the pointer to an array.
         if (spelling.slice(star + 2, close).indexOf("(") >= 0) {
-          return refusedType("a function pointer whose result is a pointer to an array")
+          return refusedPointer("a function pointer whose result is a pointer to an array")
         }
-        return refusedType("a pointer to an array")
+        return refusedPointer("a pointer to an array")
       }
-      const fn = new CType()
-      fn.base = BASE_FNPTR
-      return fn
-    }
-    if (spelling.indexOf("(") >= 0) {
-      const fn = new CType()
-      fn.base = BASE_FUNC
-      return fn
+      return functionPointer(spelling, star, close)
     }
     const open = spelling.indexOf("[")
     if (open >= 0) {
@@ -2254,6 +2972,9 @@ class Importer {
         builtin = builtin.length === 0 ? w : builtin
       } else if (w === "char" || w === "float" || w === "double" || w === "void" || w === "_Bool") {
         builtin = w
+      } else if (w === "bool" && this.typedefs.get(w, -1) < 0) {
+        // clang prints `_Bool` as `bool` wherever `<stdbool.h>` names it.
+        builtin = "_Bool"
       } else {
         named = w
       }
@@ -2316,6 +3037,7 @@ class Importer {
     } else {
       t = this.builtinType(isShort ? "short" : builtin, longs, isUnsigned, isSigned)
     }
+    t.known = named.length === 0 && (tagWord.length === 0 || isIdent(tagName))
     t.pointers = pointers
     t.constBase = constBase
     t.constPointee = pointers > 0 && pointeeConst
@@ -2386,10 +3108,7 @@ class Importer {
         t.sign = CHAR_SIGNED
       }
     } else if (builtin === "short") {
-      if (!isUnsigned) {
-        return refusedType("`short`, which has no Nish type")
-      }
-      t.scalar = "u16"
+      t.scalar = isUnsigned ? "u16" : "i16"
     } else if (builtin === "double") {
       if (longs > 0) {
         return refusedType("`long double`")
@@ -2439,13 +3158,11 @@ class Importer {
       return t.scalar
     }
     if (t.base === BASE_CHAR) {
-      if (t.sign === CHAR_UNSIGNED || (t.sign === CHAR_PLAIN && this.charUnsigned)) {
-        return "u8"
+      if (t.sign === CHAR_PLAIN) {
+        this.sawPlainChar = true
+        return this.charUnsigned ? "u8" : "i8"
       }
-      if (t.sign === CHAR_SIGNED) {
-        return "!`signed char`, which has no Nish type"
-      }
-      return `!plain \`char\`, which is signed on ${this.triple} and has no Nish type`
+      return t.sign === CHAR_UNSIGNED ? "u8" : "i8"
     }
     if (t.base === BASE_RECORD) {
       return `!a ${t.tag.startsWith("union") ? "union" : "struct"} passed by value`
@@ -2465,12 +3182,45 @@ class Importer {
       return false
     }
     const r = this.records[index]
+    if (r.handle >= 0) {
+      return false
+    }
     if (r.fit === FIT_UNKNOWN) {
       r.fit = FIT_DECIDING
+      // Decided once and kept, so whether a declaration read a plain `char` is
+      // the reader's to learn from its own walk, never from the first `fits`.
+      const saw = this.sawPlainChar
       r.why = this.whyNotClass(r)
+      this.sawPlainChar = saw
       r.fit = r.why.length === 0 ? FIT_YES : FIT_NO
     }
     return r.fit === FIT_YES
+  }
+
+  /**
+   * The Nish type of a parameter or result of type `t` (no pointer), or `!` and
+   * the reason it has none. A struct crosses as `ByValue` of its class, so it
+   * needs the class: a union, or a struct whose layout or fields no class
+   * holds, has nothing to copy into.
+   */
+  crossingType(t: CType): string {
+    const passed = this.valueType(t)
+    if (t.base !== BASE_RECORD || t.tag.startsWith("union")) {
+      return passed
+    }
+    if (t.aligned) {
+      return `${passed}, through a typedef with its own \`aligned\` attribute`
+    }
+    const index = this.recordOf(t.tag)
+    if (index < 0 || index >= this.records.length) {
+      return passed
+    }
+    const r = this.records[index]
+    if (!this.fits(index)) {
+      return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
+    }
+    this.pendingLayout = true
+    return `ByValue<${this.word(r.className, WordKind.Ident)}>`
   }
 
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
@@ -2526,7 +3276,7 @@ class Importer {
         return "!the struct itself"
       }
       if (this.fits(index)) {
-        return this.word(this.records[index].className, AS_IDENT)
+        return this.word(this.records[index].className, WordKind.Ident)
       }
       return `!a struct that is not a declare class (\`${t.tag}\`)`
     }
@@ -2568,6 +3318,8 @@ class Importer {
     if (
       value !== "i32" &&
       value !== "i64" &&
+      value !== "i8" &&
+      value !== "i16" &&
       value !== "u8" &&
       value !== "u16" &&
       value !== "u32" &&
@@ -2575,9 +3327,9 @@ class Importer {
       value !== "f32" &&
       value !== "f64"
     ) {
-      return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, u8, u16, u32, u64, f32 and f64)`
+      return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, i8, i16, u8, u16, u32, u64, f32 and f64)`
     }
-    return `Record<integer<0, ${this.word(`${t.length - 1}`, AS_INTEGER)}>, ${value}>`
+    return `Record<integer<0, ${this.word(`${t.length - 1}`, WordKind.Integer)}>, ${value}>`
   }
 
   /** The out class for a pointer to a scalar, noting that the module needs it. */
@@ -2588,13 +3340,72 @@ class Importer {
     return name
   }
 
+  /**
+   * The Nish type of a parameter that is the function pointer `t`: the lent
+   * callback (WP66 S6) of its signature, or `!` and the reason it has none.
+   * `| null` is written only where the header or the overrides say C takes
+   * `NULL`. C does not say whether a pointer it passes may be null, so the
+   * callback's own always may.
+   */
+  callbackType(t: CType, orNull: boolean): string {
+    if (t.reason.length > 0) {
+      return `!${t.reason}`
+    }
+    if (t.params.length === 0) {
+      return "!a callback declared without a prototype, so its parameters are unknown"
+    }
+    const list = new StringBuilder()
+    if (t.params !== "void") {
+      let i = 0
+      for (const spelling of splitParams(t.params)) {
+        if (spelling === "...") {
+          return "!a variadic callback"
+        }
+        const type = this.callbackValue(this.resolve(spelling))
+        if (type.startsWith("!")) {
+          return `!a callback that takes ${type.slice(1)}`
+        }
+        list.add(`${i > 0 ? ", " : ""}arg${i}: ${type}`)
+        i++
+      }
+    }
+    const result = this.resolve(t.result)
+    const isVoid = result.base === BASE_VOID && result.pointers === 0
+    const gives = isVoid ? "void" : this.callbackValue(result)
+    if (gives.startsWith("!")) {
+      return `!a callback that returns ${gives.slice(1)}`
+    }
+    if (result.pointers > 0) {
+      return "!a callback that returns a pointer"
+    }
+    const signature = `(${list.toText()}) => ${gives}`
+    return orNull ? `(${signature}) | null` : signature
+  }
+
+  /** The Nish type of a value of type `t` that a callback takes or returns, or `!` and the reason it has none. */
+  callbackValue(t: CType): string {
+    if (t.base === BASE_REFUSED) {
+      return `!${t.pointers > 0 ? "a pointer to " : ""}${t.reason}`
+    }
+    if (t.pointers === 0 && t.base === BASE_RECORD) {
+      return `!a ${t.tag.startsWith("union") ? "union" : "struct"} by value`
+    }
+    if (t.pointers === 1 && t.base === BASE_FUNC) {
+      return "!a function pointer"
+    }
+    return t.pointers > 0 ? "CPtr | null" : this.valueType(t)
+  }
+
   /** The Nish type of a parameter of type `t`, or `!` and the reason it has none. */
   paramType(t: CType, nullable: boolean, nonnull: boolean): string {
+    if (isFunctionPointer(t)) {
+      return this.callbackType(t, nullable || t.nullable)
+    }
     if (t.pointers === 0) {
       if (t.base === BASE_VOID) {
         return "!`void`"
       }
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
@@ -2643,12 +3454,9 @@ class Importer {
         if (!this.records[index].opaque) {
           this.pendingLayout = true
         }
-        return `${this.word(this.records[index].className, AS_IDENT)}${orNull}`
+        return `${this.word(this.records[index].className, WordKind.Ident)}${orNull}`
       }
       return `CPtr${orNull}`
-    }
-    if (t.base === BASE_FUNC) {
-      return "!a function pointer"
     }
     return "!a pointer to an array"
   }
@@ -2656,7 +3464,7 @@ class Importer {
   /** The Nish type of a result of type `t`, or `!` and the reason it has none. */
   returnType(t: CType, mode: i32, headerNonNull: boolean): string {
     if (t.pointers === 0) {
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
@@ -2671,7 +3479,7 @@ class Importer {
     }
     const index = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
     if (index >= 0 && this.records[index].opaque) {
-      return `${this.word(this.records[index].className, AS_IDENT)}${nonnull ? "" : " | null"}`
+      return `${this.word(this.records[index].className, WordKind.Ident)}${nonnull ? "" : " | null"}`
     }
     return nonnull ? "CPtr" : "CPtr | null"
   }
@@ -2747,6 +3555,7 @@ class Importer {
     const m = this.macros[index]
     m.why = ""
     m.type = ""
+    m.functionLike = false
     m.line = line
     m.body = trimSpaces(rest.slice(end))
     if (!isIdent(name)) {
@@ -2755,11 +3564,12 @@ class Importer {
       m.why = "a name starting with `_`, which C reserves"
     } else if (end < rest.length && rest.charCodeAt(end) === 40) {
       m.why = "a function-like macro"
+      m.functionLike = true
     } else if (m.body.length === 0) {
       m.why = "an empty macro"
     } else if (m.body.startsWith('"')) {
       m.type = "string"
-      m.why = emittable(m.body, AS_STRING)
+      m.why = emittable(m.body, WordKind.String)
         ? ""
         : "a string the generator does not copy (escapes, pieces, or bytes that are not printable ASCII)"
     }
@@ -2876,6 +3686,7 @@ class Importer {
     }
     const values = new StringMap()
     const texts: string[] = []
+    const chars = new StringSet()
     let answer = ast.next()
     while (answer === AST_ITEM) {
       // The probe holds the whole header again: only its enums are parsed.
@@ -2892,6 +3703,9 @@ class Importer {
           if (name.startsWith("__nish_")) {
             values.set(name, texts.length)
             texts.push(this.constantValue(child))
+            if (name.startsWith("__nish_v_") && this.readsPlainChar(child)) {
+              chars.add(name)
+            }
           }
         }
       }
@@ -2905,6 +3719,7 @@ class Importer {
       const m = this.macros[i]
       if (m.why.length === 0 && m.type !== "string") {
         this.typeMacro(m, values, texts)
+        m.plainChar = chars.has(`__nish_v_${m.name}`)
       }
     }
   }
@@ -3007,6 +3822,7 @@ class Importer {
     // struct names settled, before any function's override is checked
     // against the module, wherever the keys sit in the file.
     let functions = -1
+    let macros = -1
     let unknown = -1
     for (let i = 0; i < this.doc.length(root); i++) {
       const value = this.doc.at(root, i)
@@ -3018,6 +3834,8 @@ class Importer {
         this.readAllow(value)
       } else if (this.doc.keyIs(root, i, "functions")) {
         functions = value
+      } else if (this.doc.keyIs(root, i, "macros")) {
+        macros = value
       } else if (unknown < 0) {
         unknown = i
       }
@@ -3025,19 +3843,36 @@ class Importer {
     if (unknown >= 0) {
       this.fail(`overrides: unknown key "${this.doc.keyAt(root, unknown)}"`, 1)
     }
-    if (this.failure.length === 0 && !this.hasAllow && functions < 0) {
-      this.fail('overrides: the file holds neither "allow" nor "functions", so it changes nothing', 1)
+    if (this.failure.length === 0 && !this.hasAllow && functions < 0 && macros < 0) {
+      this.fail(
+        'overrides: the file holds none of "allow", "functions" and "macros", so it changes nothing',
+        1
+      )
+    }
+    if (macros >= 0 && this.failure.length === 0) {
+      this.readMacroSignatures(macros)
     }
     for (let i = 0; i < this.allow.length && this.failure.length === 0; i++) {
       let matched = false
       for (let j = 0; j < this.funcs.length && !matched; j++) {
         matched = globMatches(this.allow[i], this.funcs[j].name)
       }
-      if (!matched) {
-        this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares`, 1)
+      if (!matched && !this.namesVariable(this.allow[i])) {
+        this.fail(
+          `overrides: "allow" glob "${this.allow[i]}" matches no function the header declares, and no variable`,
+          1
+        )
       }
     }
+    this.decideWrappers()
     this.decideNames()
+    for (let i = 0; i < this.funcs.length && this.failure.length === 0; i++) {
+      const f = this.funcs[i]
+      const why = f.isMacro ? this.whyNotDeclared(f) : ""
+      if (why.length > 0) {
+        this.fail(`overrides: the macro \`${f.name}\` cannot be bound (${why})`, 1)
+      }
+    }
     if (functions >= 0 && this.failure.length === 0) {
       this.readFunctionOverrides(functions)
     }
@@ -3103,6 +3938,355 @@ class Importer {
     const decl = this.functionDecl(f, true)
     this.pendingOut = []
     return decl.startsWith("!") ? decl.slice(1) : ""
+  }
+
+  /**
+   * Reads `"macros"`: the C signature of each function-like macro the module
+   * is to bind, whose types clang then reads in a second file.
+   */
+  readMacroSignatures(value: i32): void {
+    if (this.doc.kind(value) !== CJ_OBJECT) {
+      this.fail('overrides: "macros" must be an object', 1)
+      return
+    }
+    if (this.doc.length(value) === 0) {
+      this.fail('overrides: "macros" is an empty object, which changes nothing', 1)
+      return
+    }
+    if (this.refuseDuplicate(value, '"macros"', false)) {
+      return
+    }
+    const typed: i32[] = []
+    const probe = new StringBuilder()
+    probe.add(`#include "${this.headerAbs}"\n`)
+    const count = this.doc.length(value)
+    for (let i = 0; i < count; i++) {
+      const name = this.doc.keyAt(value, i)
+      const at = this.macroIndex.get(name, -1)
+      if (at < 0 || at >= this.macros.length || !this.macros[at].functionLike) {
+        this.fail(
+          `overrides: "macros" names \`${name}\`, which is not a function-like macro the header defines`,
+          1
+        )
+        return
+      }
+      if (this.funcIndex.has(name)) {
+        this.fail(`overrides: "macros" names \`${name}\`, which the header also declares as a function`, 1)
+        return
+      }
+      const given = this.doc.at(value, i)
+      const prototype =
+        this.doc.kind(given) === CJ_STRING
+          ? prototypeOf(`${MACRO_PROTOTYPE}${name}`, this.doc.string(given))
+          : ""
+      if (prototype.length === 0) {
+        this.fail(`overrides: the macro \`${name}\` needs a C signature such as "int(void *, int)"`, 1)
+        return
+      }
+      if (claimsMemory(prototype)) {
+        this.fail(`overrides: the signature of the macro \`${name}\` ${CLAIMS_MEMORY}`, 1)
+        return
+      }
+      probe.add(prototype)
+      probe.add("\n")
+      typed.push(at)
+    }
+    // The dump of the signatures is read into the document the overrides are in.
+    const kept = this.doc
+    this.doc = new CJson()
+    this.typeMacros(typed, probe.toText())
+    this.doc = kept
+  }
+
+  /** Makes a function of each macro in `typed` from its prototype in `text`, one per line after the first. */
+  typeMacros(typed: i32[], text: string): void {
+    const run = this.clang(this.probeArgs(true), text, true)
+    if (this.failure.length > 0) {
+      return
+    }
+    if (run.status !== 0) {
+      for (const error of this.probeErrors(run.err)) {
+        const index = error.line - 2
+        const m = index >= 0 && index < typed.length ? typed[index] : -1
+        if (m >= 0 && m < this.macros.length && this.failure.length === 0) {
+          this.fail(
+            `overrides: clang refuses the signature of the macro \`${this.macros[m].name}\`: ${error.text}`,
+            1
+          )
+        }
+      }
+      if (this.failure.length === 0) {
+        this.fail(`overrides: clang refuses the signatures in "macros":\n${clangText(run.err)}`, 1)
+      }
+      return
+    }
+    const what = "the macro signatures"
+    const ast = new AstStream()
+    if (this.failure.length > 0 || !this.openDump(ast, what, this.textCap())) {
+      return
+    }
+    let answer = ast.next()
+    let claiming = -1
+    while (answer === AST_ITEM) {
+      if (ast.startsNear("FunctionDecl")) {
+        const node = this.parseItem(ast, what)
+        if (node < 0) {
+          break
+        }
+        if (this.isMacroPrototype(node)) {
+          if (!this.isBarePrototype(node)) {
+            claiming = node
+            break
+          }
+          this.readFunction(node, false)
+        }
+      }
+      answer = ast.next()
+    }
+    if (claiming >= 0) {
+      // A macro of the header can stand for an attribute, which the signature's own text does not show.
+      const name = this.text(claiming, "name").slice(MACRO_PROTOTYPE.length)
+      this.fail(`overrides: the signature of the macro \`${name}\` ${CLAIMS_MEMORY}`, 1)
+      return
+    }
+    this.endDump(ast, answer, what)
+    for (let i = 0; i < typed.length && this.failure.length === 0; i++) {
+      const at = typed[i]
+      if (at >= 0 && at < this.macros.length) {
+        this.takeMacro(this.macros[at])
+      }
+    }
+  }
+
+  /** Whether the function `node` is one of the signature probe's own. */
+  isMacroPrototype(node: i32): boolean {
+    return this.text(node, "name").startsWith(MACRO_PROTOTYPE)
+  }
+
+  /** Whether the function `node` is its parameters and nothing more: no attribute on it or on one of them. */
+  isBarePrototype(node: i32): boolean {
+    const children = this.inner(node)
+    for (let i = 0; i < this.count(children); i++) {
+      const child = this.doc.at(children, i)
+      if (!this.kindIs(child, "ParmVarDecl") || this.count(this.inner(child)) > 0) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** Gives the function the signature probe read for `m` the macro's name, place and comment. */
+  takeMacro(m: CMacro): void {
+    const at = this.funcIndex.get(`${MACRO_PROTOTYPE}${m.name}`, -1)
+    if (at < 0 || at >= this.funcs.length || this.funcs[at].noSymbol) {
+      this.fail(`overrides: the signature of the macro \`${m.name}\` declares no plain function`, 1)
+      return
+    }
+    const f = this.funcs[at]
+    // Who may be null is a fact about memory, which only the header states.
+    // A typedef of the header can carry it too, where the spelling does not show it.
+    let claims =
+      claimsMemory(this.returnSpelling(f)) || f.paramTypes.some(claimsMemory) || this.returnNonnull(f)
+    for (const type of f.paramTypes) {
+      claims = claims || this.resolve(type).nonnull
+    }
+    if (claims) {
+      this.fail(`overrides: the signature of the macro \`${m.name}\` ${CLAIMS_MEMORY}`, 1)
+      return
+    }
+    f.name = m.name
+    f.isMacro = true
+    f.inHeader = true
+    f.line = m.line
+    f.doc = this.docAbove(m.line)
+    m.typed = true
+    this.funcIndex.set(m.name, at)
+  }
+
+  /** The errors clang's diagnostics `err` place in the probe file, in order. */
+  probeErrors(err: u8[]): ProbeError[] {
+    const prefix = `${this.probePath()}:`
+    const errors: ProbeError[] = []
+    for (const e of splitByte(clangText(err), 10)) {
+      const at = e.indexOf(": error: ")
+      if (at >= 0 && e.startsWith(prefix)) {
+        errors.push(new ProbeError(toI32(parseI64(e.slice(prefix.length))), e.slice(at + 9)))
+      }
+    }
+    return errors
+  }
+
+  // ---- The companion (WP99 S9) ----
+
+  /**
+   * Gives a wrapper to each typed macro and each static function the module
+   * may bind, and compiles them all. A function clang refuses the wrapper of
+   * is reported as not bound; for a macro the overrides file is at fault.
+   */
+  decideWrappers(): void {
+    const taken = new StringSet()
+    for (const v of this.vars) {
+      taken.add(v.name)
+    }
+    for (const e of this.enums) {
+      for (const name of e.constNames) {
+        taken.add(name)
+      }
+    }
+    for (const r of this.records) {
+      taken.add(r.className)
+    }
+    for (const f of this.funcs) {
+      const callable = f.isMacro || (f.isStaticBody && this.isSelected(f) && isIdent(f.name))
+      if (callable && !f.variadic && f.why.length === 0) {
+        this.wrap(f, taken)
+      }
+    }
+    // A pass that fails drops at least one function, so there is at most one a function and a last.
+    const most = this.funcs.length
+    let refused = this.failure.length === 0
+    for (let pass = 0; pass <= most && refused; pass++) {
+      refused = this.dropsWrapper()
+    }
+  }
+
+  /**
+   * Has the module call `f` through a wrapper, or says why it has none.
+   * `taken` holds the header's names that are no function, macro or typedef.
+   */
+  wrap(f: CFunc, taken: StringSet): void {
+    const result = this.returnSpelling(f)
+    const spelled = isCSpelling(result, true) && !f.paramTypes.some((type) => !isCSpelling(type, true))
+    f.noSymbol = false
+    if (!spelled) {
+      f.why = "its type has a spelling c-import does not copy into a C wrapper"
+      return
+    }
+    f.wrapped = true
+    // A macro's own name can be a libc function's (`#define write(x) ...`),
+    // whose symbol a wrapper of that name would take over in the whole program.
+    const base = `${f.name}${f.isMacro ? "_macro" : "_inline"}`
+    let count = 0
+    while (this.isWrapperTaken(underscored(base, count), taken)) {
+      count += 1
+    }
+    f.symbol = underscored(base, count)
+  }
+
+  /** Whether the header or `taken` holds the wrapper name `symbol` already. */
+  isWrapperTaken(symbol: string, taken: StringSet): boolean {
+    return (
+      this.funcIndex.has(symbol) ||
+      this.macroIndex.has(symbol) ||
+      this.typedefs.has(symbol) ||
+      taken.has(symbol)
+    )
+  }
+
+  /** The wrapper of `f` as the companion's text needs it. */
+  wrapperOf(f: CFunc): string {
+    return wrapperText(f.symbol, f.name, this.returnSpelling(f), f.paramTypes, f.isMacro)
+  }
+
+  /**
+   * Compiles the companion with the wrappers of the functions `wrapped` holds
+   * from `from` to `to`, and gives clang's errors, or null when it takes them.
+   */
+  refusedWrappers(wrapped: CFunc[], from: i32, to: i32): u8[] | null {
+    const text = new StringBuilder()
+    text.add(companionHead(this.headerAbs, this.defines))
+    for (let i = from; i < to; i++) {
+      if (i >= 0 && i < wrapped.length) {
+        text.add(this.wrapperOf(wrapped[i]))
+      }
+    }
+    // Through code generation: clang checks a callee's target features only
+    // there. Without `-w`, which would silence the companion's own pragmas.
+    const argv = this.plainArgs()
+    argv.push("-S")
+    argv.push("-emit-llvm")
+    argv.push("-o")
+    argv.push("/dev/null")
+    argv.push("-fno-caret-diagnostics")
+    argv.push("-ferror-limit=0")
+    this.addSource(argv, this.probePath())
+    const run = this.clang(argv, text.toText(), false)
+    return this.failure.length > 0 || run.status === 0 ? null : run.err
+  }
+
+  /** Drops the wrapper of `f`, which clang refused with `why`. For a macro the overrides file is at fault. */
+  dropWrapper(f: CFunc, why: string): void {
+    if (f.isMacro) {
+      this.fail(`overrides: the macro \`${f.name}\` does not fit its signature: ${why}`, 1)
+      return
+    }
+    f.wrapped = false
+    f.why = "a static function whose C wrapper clang does not compile"
+  }
+
+  /**
+   * Drops the wrappers from `from` to `to` that clang refuses compiled alone,
+   * and gives whether there were any. For an error clang reports at another
+   * line, such as one in the body of the header's own function.
+   */
+  dropsApart(wrapped: CFunc[], from: i32, to: i32): boolean {
+    const err: u8[] | null = from < to ? this.refusedWrappers(wrapped, from, to) : null
+    if (err === null) {
+      return false
+    }
+    if (to - from > 1) {
+      const middle = from + ((to - from) >> 1)
+      const before = this.dropsApart(wrapped, from, middle)
+      return this.dropsApart(wrapped, middle, to) || before
+    }
+    if (from < 0 || from >= wrapped.length) {
+      return false
+    }
+    const refused = wrapped[from]
+    let why = clangText(err)
+    const error = why.indexOf(": error: ")
+    if (error >= 0) {
+      why = why.slice(error + 9)
+    }
+    const nl = why.indexOf("\n")
+    this.dropWrapper(refused, nl < 0 ? why : why.slice(0, nl))
+    return true
+  }
+
+  /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
+  dropsWrapper(): boolean {
+    const wrapped = this.funcs.filter((f) => f.wrapped)
+    const err: u8[] | null = wrapped.length === 0 ? null : this.refusedWrappers(wrapped, 0, wrapped.length)
+    if (err === null) {
+      return false
+    }
+    const first = splitByte(companionHead(this.headerAbs, this.defines), 10).length
+    let dropped = false
+    for (const error of this.probeErrors(err)) {
+      let owner: CFunc | null = null
+      let start = first
+      for (const f of wrapped) {
+        if (start <= error.line) {
+          owner = f
+        }
+        start += WRAPPER_LINES
+      }
+      if (owner !== null) {
+        this.dropWrapper(owner, error.text)
+        if (this.failure.length > 0) {
+          return false
+        }
+        dropped = true
+      }
+    }
+    // What clang refuses without a wrapper is not a wrapper's fault.
+    if (!dropped && this.refusedWrappers(wrapped, 0, 0) === null) {
+      dropped = this.dropsApart(wrapped, 0, wrapped.length)
+    }
+    if (!dropped && this.failure.length === 0) {
+      this.fail(`clang refused the C wrappers:\n${clangText(err)}`, 1)
+    }
+    return dropped && this.failure.length === 0
   }
 
   /** Refuses an object that holds one key twice, which JSON readers settle differently. */
@@ -3178,6 +4362,13 @@ class Importer {
       const f = this.funcs[index]
       for (let j = 0; j < this.doc.length(body); j++) {
         const key = this.doc.keyAt(body, j)
+        if (key === "return" && f.own.returns.length > 0) {
+          this.fail(
+            `overrides: the header marks \`${name}\`'s result \`ownership_returns\`, which "return" cannot change`,
+            1
+          )
+          return
+        }
         if (key === "return") {
           this.readReturnOverride(o, this.doc.at(body, j))
           const result = this.functionReturn(f, null)
@@ -3302,7 +4493,7 @@ class Importer {
       buffer = this.doc.string(bufferAt)
     }
     const t = this.resolve(f.paramTypes[at])
-    if (nullable && t.pointers === 0) {
+    if (nullable && t.pointers === 0 && t.base !== BASE_FNPTR) {
       this.fail(`overrides: ${this.paramWhere(f, param)} is not a pointer, so it cannot be nullable`, 1)
       return
     }
@@ -3426,7 +4617,7 @@ class Importer {
    * file says, or the empty string when it may get one.
    */
   whyUnbound(f: CFunc): string {
-    if (!this.selected(f)) {
+    if (!this.isSelected(f)) {
       return this.hasAllow ? '"allow" does not name it' : "declared in another header"
     }
     if (!isIdent(f.name)) {
@@ -3441,13 +4632,20 @@ class Importer {
     return f.why
   }
 
-  /** Whether the function is one the module binds or reports. */
-  selected(f: CFunc): boolean {
-    if (!this.hasAllow) {
-      return f.inHeader
-    }
-    for (const allowItem of this.allow) {
-      if (globMatches(allowItem, f.name)) {
+  /** Whether the function is one the module binds or reports. A macro the overrides type is, whatever `allow` names. */
+  isSelected(f: CFunc): boolean {
+    return f.isMacro || this.selected(f.name, f.inHeader)
+  }
+
+  /** Whether the function or variable `name` is one the module binds or reports. */
+  selected(name: string, inHeader: boolean): boolean {
+    return this.hasAllow ? this.allowed(name) : inHeader
+  }
+
+  /** Whether an `"allow"` glob names `name`. */
+  allowed(name: string): boolean {
+    for (const glob of this.allow) {
+      if (globMatches(glob, name)) {
         return true
       }
     }
@@ -3468,8 +4666,13 @@ class Importer {
     if (f.why.length > 0) {
       return `!${f.why}`
     }
-    const oi = useOverride ? this.overrideIndex.get(f.name, -1) : -1
-    const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
+    if (f.handleWhy.length > 0) {
+      return `!${f.handleWhy}`
+    }
+    this.lastTypes = []
+    this.lastCounts = []
+    this.lastElements = []
+    const o: FnOverride | null = useOverride ? this.overrideOf(f) : null
     const params = new StringBuilder()
     const counts = new StringSet()
     // A reserved name gains `_`, then `_1`, `_2`, ... until it is no other
@@ -3511,12 +4714,14 @@ class Importer {
       const p = this.paramOverride(o, name)
       const countAt = this.countOf(f, o, name)
       let type = ""
+      let elements = ""
       if (o !== null && countAt >= 0 && countAt < outNames.length) {
         const countName = outNames[countAt]
         const element = bufferElement(this.resolve(f.paramTypes[i]))
-        type = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
+        elements = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
+        type = elements
         if (named.has(name)) {
-          type = `CountedBy<${type}, "${this.word(countName, AS_IDENT)}">`
+          type = `CountedBy<${elements}, "${this.word(countName, WordKind.Ident)}">`
         }
       } else if (counts.has(name)) {
         type = "u64"
@@ -3531,17 +4736,28 @@ class Importer {
         params.add(", ")
       }
       const shown = i >= 0 && i < outNames.length ? outNames[i] : name
-      params.add(`${this.word(shown, AS_IDENT)}: ${type}`)
+      this.lastTypes.push(type)
+      this.lastCounts.push(countAt)
+      this.lastElements.push(elements)
+      params.add(`${this.word(shown, WordKind.Ident)}: ${type}`)
     }
     const ret = this.functionReturn(f, o)
     if (ret.startsWith("!")) {
       return `!returns ${ret.slice(1)}`
     }
+    this.lastNames = outNames
+    this.lastReturn = ret
     const owned =
       o !== null && o.returnMode === RETURN_OWNED
-        ? `// The result is owned: free it with ${this.word(o.ownedBy, AS_IDENT)}.\n`
-        : ""
-    return `${owned}declare function ${this.word(f.name, AS_IDENT)}(${params.toText()}): ${ret}`
+        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), WordKind.Ident)}.\n`
+        : f.ownedNote
+    return `${owned}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
+  }
+
+  /** The name the module declares the C function `name` under. */
+  symbolOf(name: string): string {
+    const at = this.funcIndex.get(name, -1)
+    return at >= 0 && at < this.funcs.length ? this.funcs[at].symbol : name
   }
 
   /** Whether `f`'s result type is marked `_Nonnull`, as spelled or through a typedef. */
@@ -3561,7 +4777,8 @@ class Importer {
     if (spelling.indexOf("(") >= 0) {
       return "!a function pointer"
     }
-    const mode = o === null ? RETURN_DEFAULT : o.returnMode
+    const asked = o === null ? RETURN_DEFAULT : o.returnMode
+    const mode = f.own.returns.length > 0 ? RETURN_OWNED : asked
     return this.returnType(this.resolve(spelling), mode, f.returnsNonNull)
   }
 
@@ -3599,9 +4816,11 @@ class Importer {
       if (t.base === BASE_RECORD && t.pointers === 0) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
-      fields.push(`  ${this.word(r.fieldNames[i], AS_IDENT)}: ${this.fieldType(t)}\n`)
+      fields.push(`  ${this.word(r.fieldNames[i], WordKind.Ident)}: ${this.fieldType(t)}\n`)
     }
-    out.add(`${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, AS_IDENT)} {\n`)
+    out.add(
+      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)} {\n`
+    )
     for (const fieldsItem of fields) {
       out.add(fieldsItem)
     }
@@ -3609,11 +4828,11 @@ class Importer {
   }
 
   /**
-   * Why the constant `name` cannot be declared: a reserved word, or a name the
-   * module already gives to a function, class or earlier constant. Empty when
-   * it can, and then the name is claimed.
+   * Why the constant or variable `name` cannot be declared: a reserved word, or
+   * a name the module already gives to an earlier declaration. Empty when it
+   * can, and then the name is claimed for `claimant`.
    */
-  claimConst(name: string, names: StringMap, owners: string[]): string {
+  claimName(name: string, names: StringMap, owners: string[], claimant: string): string {
     if (isNameReserved(name)) {
       return "a word Nish reserves"
     }
@@ -3625,7 +4844,7 @@ class Importer {
       return `the module already gives \`${name}\` to ${owners[owner]}`
     }
     names.set(name, owners.length)
-    owners.push("an earlier constant")
+    owners.push(claimant)
     return ""
   }
 
@@ -3635,7 +4854,11 @@ class Importer {
    */
   enumConstType(e: CEnum): string {
     const t = this.enumScalar(e)
-    return t.pointers === 0 && t.base === BASE_SCALAR && t.scalar !== "boolean" ? t.scalar : ""
+    if (t.pointers > 0 || (t.base !== BASE_SCALAR && t.base !== BASE_CHAR)) {
+      return ""
+    }
+    const scalar = this.valueType(t)
+    return scalar === "boolean" ? "" : scalar
   }
 
   /**
@@ -3651,25 +4874,17 @@ class Importer {
     this.namesDecided = true
     const candidates = this.fnNames
     for (const f of this.funcs) {
-      if (this.selected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
-        candidates.add(f.name)
+      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
+        candidates.add(f.symbol)
       }
     }
-    const classNames = this.classNames
     for (const r of this.records) {
       if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
         continue
       }
-      if (!isIdent(r.className)) {
-        r.nameClash = "its name is not an ASCII identifier"
-      } else if (isClassReserved(r.className)) {
-        r.nameClash = `its name \`${r.className}\` is a word or type Nish reserves`
-      } else if (candidates.has(r.className)) {
-        r.nameClash = `the module gives \`${r.className}\` to the function \`${r.className}\``
-      } else if (classNames.has(r.className)) {
-        r.nameClash = `the module already gives \`${r.className}\` to another struct`
-      } else {
-        classNames.add(r.className)
+      r.nameClash = this.classNameWhy(r)
+      if (r.nameClash.length === 0) {
+        this.classNames.add(r.className)
       }
     }
     // A class decided before now saw the old names: decide it again.
@@ -3677,6 +4892,22 @@ class Importer {
       recordsItem.fit = FIT_UNKNOWN
       recordsItem.why = ""
     }
+  }
+
+  /** Why no class can take struct `r`'s name, or empty. */
+  classNameWhy(r: CRecord): string {
+    if (!isIdent(r.className)) {
+      return "its name is not an ASCII identifier"
+    }
+    if (isClassReserved(r.className)) {
+      return `its name \`${r.className}\` is a word or type Nish reserves`
+    }
+    if (this.fnNames.has(r.className)) {
+      return `the module gives \`${r.className}\` to the function \`${r.className}\``
+    }
+    return this.classNames.has(r.className)
+      ? `the module already gives \`${r.className}\` to another struct`
+      : ""
   }
 
   /** Notes that struct `index` stays a `CPtr`, with the first reason found. */
@@ -3706,6 +4937,7 @@ class Importer {
     }
     this.opaqueDecided = true
     this.decideNames()
+    this.decideHandles()
     const returned: boolean[] = []
     const named: boolean[] = []
     for (let i = 0; i < this.records.length; i++) {
@@ -3713,7 +4945,7 @@ class Importer {
       named.push(false)
     }
     for (const f of this.funcs) {
-      if (!this.selected(f) || isNameReserved(f.name) || isOutName(f.name)) {
+      if (!this.isSelected(f) || isNameReserved(f.name) || isOutName(f.name)) {
         continue
       }
       const decl = this.functionDecl(f, true)
@@ -3721,8 +4953,7 @@ class Importer {
       if (decl.startsWith("!")) {
         continue
       }
-      const oi = this.overrideIndex.get(f.name, -1)
-      const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
+      const o = this.overrideOf(f)
       for (let j = 0; j < f.paramNames.length && j < f.paramTypes.length; j++) {
         const p = this.paramOverride(o, f.paramNames[j])
         if (o !== null && p >= 0 && p < o.buffers.length && o.buffers[p].length > 0) {
@@ -3751,9 +4982,34 @@ class Importer {
           index,
           `\`${f.name}\` returns a pointer to a pointer to it, which only a \`CPtr\` can stand for`
         )
-      } else if (o !== null && o.returnMode === RETURN_OWNED) {
+      } else if (f.own.returns.length > 0 || (o !== null && o.returnMode === RETURN_OWNED)) {
         this.keepCPtr(index, `\`${f.name}\` returns it owned, and an owned result is a \`CPtr\``)
       } else if (index >= 0 && index < returned.length) {
+        returned[index] = true
+      }
+    }
+    for (const v of this.vars) {
+      if (
+        !this.selected(v.name, v.inHeader) ||
+        isNameReserved(v.name) ||
+        isOutName(v.name) ||
+        this.variableDecl(v).startsWith("!")
+      ) {
+        continue
+      }
+      const t = this.resolve(v.qualType)
+      const index = this.pointee(t)
+      if (index >= 0 && index < this.records.length && this.records[index].className === v.name) {
+        // A class of its own would take the variable's name.
+        continue
+      }
+      if (t.pointers >= 2) {
+        this.keepCPtr(
+          index,
+          `\`${v.name}\` is a pointer to a pointer to it, which only a \`CPtr\` can stand for`
+        )
+      } else if (index >= 0 && index < named.length && index < returned.length) {
+        named[index] = true
         returned[index] = true
       }
     }
@@ -3780,6 +5036,7 @@ class Importer {
         !r.declaredInHeader ||
         r.complete ||
         r.isUnion ||
+        r.handle >= 0 ||
         r.className.length === 0 ||
         r.nameClash.length > 0
       ) {
@@ -3793,24 +5050,435 @@ class Importer {
       if (!returned[i]) {
         r.opaqueWhy =
           "no function the module binds returns it, so the module could make no value of a class for it"
-      } else if (!isIdent(r.className)) {
-        r.opaqueWhy = "its name is not an ASCII identifier"
-      } else if (isClassReserved(r.className)) {
-        r.opaqueWhy = `its name \`${r.className}\` is a word or type Nish reserves`
-      } else if (this.fnNames.has(r.className)) {
-        r.opaqueWhy = `the module gives \`${r.className}\` to the function \`${r.className}\``
-      } else if (this.classNames.has(r.className)) {
-        r.opaqueWhy = `the module already gives \`${r.className}\` to another struct`
-      } else {
+        continue
+      }
+      r.opaqueWhy = this.classNameWhy(r)
+      if (r.opaqueWhy.length === 0) {
         this.classNames.add(r.className)
         r.opaque = true
       }
     }
   }
 
-  /** The whole generated module. */
-  emit(args: CImportArgs): string {
-    const out = new StringBuilder()
+  // ---- Handle classes ----
+
+  /** The struct `f`'s parameter `at` is a single pointer to, or -1. */
+  paramRecord(f: CFunc, at: i32): i32 {
+    if (at < 0 || at >= f.paramTypes.length) {
+      return -1
+    }
+    const t = this.resolve(f.paramTypes[at])
+    return t.pointers === 1 ? this.pointee(t) : -1
+  }
+
+  /** The handle class of the struct `f`'s parameter `at` points to, or -1. */
+  paramHandle(f: CFunc, at: i32): i32 {
+    const index = this.paramRecord(f, at)
+    return index >= 0 && index < this.records.length ? this.records[index].handle : -1
+  }
+
+  /** The struct an owned result of `f` is a single pointer to, or -1. */
+  ownedRecord(f: CFunc): i32 {
+    const spelling = this.returnSpelling(f)
+    if (spelling.indexOf("(") >= 0) {
+      return -1
+    }
+    const t = this.resolve(spelling)
+    return t.pointers === 1 ? this.pointee(t) : -1
+  }
+
+  /**
+   * The functions the module binds that free a `resource` and do nothing else
+   * with it: one parameter, marked `ownership_takes(resource, 1)`, and no owned
+   * result, which a dispose would drop. `record` is the struct it must point to
+   * (a `void *` points to any), or -1 for any type.
+   */
+  freersOf(resource: string, record: i32): CFunc[] {
+    const found: CFunc[] = []
+    for (const f of this.funcs) {
+      const frees = f.own.frees(resource, 0) && f.own.returns.length === 0 && f.paramTypes.length === 1
+      if (frees && this.whyNotDeclared(f).length === 0) {
+        const t = this.resolve(f.paramTypes[0])
+        if (record < 0 || this.paramRecord(f, 0) === record || (t.pointers === 1 && t.base === BASE_VOID)) {
+          found.push(f)
+        }
+      }
+    }
+    return found
+  }
+
+  /**
+   * Makes a handle class for each struct a bound function returns owned, as
+   * the header's `ownership_returns` says, and gives it the bound functions
+   * that take the struct as its methods. Runs once every name is settled and
+   * before any type is written, since a struct with a handle class is a
+   * `CPtr` in every declaration.
+   */
+  decideHandles(): void {
+    if (this.ownMarks.length === 0) {
+      return
+    }
+    for (const f of this.funcs) {
+      if (f.own.returns.length > 0 && this.whyNotDeclared(f).length === 0) {
+        const record = this.ownedRecord(f)
+        if (record >= 0 && record < this.records.length) {
+          f.handleWhy = this.makeHandle(f, record)
+        }
+      }
+    }
+    // Every handle is known now, and with it each function a class keeps.
+    for (const f of this.funcs) {
+      if (f.own.returns.length > 0 && !f.handled && this.whyNotDeclared(f).length === 0) {
+        this.noteOwned(f)
+      }
+    }
+    for (const f of this.funcs) {
+      if (!f.handled && this.whyNotDeclared(f).length === 0) {
+        f.handleWhy = this.handleUse(f)
+      }
+    }
+    // A class decided before now saw the struct without its handle: decide it again.
+    for (const r of this.records) {
+      r.fit = FIT_UNKNOWN
+      r.why = ""
+    }
+  }
+
+  /**
+   * Writes the comment on an owned result that no struct names a class for, or
+   * says why it is not bound: the function that frees it belongs to a class.
+   */
+  noteOwned(f: CFunc): void {
+    const free = new StringBuilder()
+    let kept = ""
+    let misfit = ""
+    for (const freer of this.freersOf(f.own.returns, -1)) {
+      if (this.isKept(freer)) {
+        kept = this.keepsFreer(freer)
+        continue
+      }
+      // The result is a `CPtr`, which a `string` or an out class does not take.
+      const taken =
+        freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
+      if (taken !== "CPtr" && taken !== "CPtr | null") {
+        misfit = this.word(freer.symbol, WordKind.Ident)
+        continue
+      }
+      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, WordKind.Ident)}`)
+    }
+    if (free.isEmpty() && kept.length > 0) {
+      f.handleWhy = kept
+      return
+    }
+    if (free.isEmpty() && misfit.length > 0) {
+      f.ownedNote = `// The result is owned: ${misfit} frees it and does not take a \`CPtr\`, so declare it again by hand.\n`
+      return
+    }
+    f.ownedNote = free.isEmpty()
+      ? "// The result is owned, and nothing the module binds is marked as freeing it.\n"
+      : `// The result is owned: free it with ${free.toText()}.\n`
+  }
+
+  /** Whether a handle class keeps `f` from the module's callers: it calls `f` itself, or `f` could free what it holds. */
+  isKept(f: CFunc): boolean {
+    // A method is as far out of reach as a free, whichever is decided first.
+    return f.handled || this.firstHandle(f) >= 0 || this.endsHandle(f) >= 0
+  }
+
+  keepsFreer(freer: CFunc): string {
+    return `returns an owned pointer, and the module keeps \`${freer.name}\` for a handle class`
+  }
+
+  /**
+   * The handle class whose pointer `f` could take away through a parameter of
+   * no struct's type (a `void *`), or -1. The class would free it again.
+   */
+  endsHandle(f: CFunc): i32 {
+    for (const take of f.own.takes) {
+      if (this.paramRecord(f, take.at) < 0) {
+        const ended = this.handles.findIndex((handle) => handle.resource === take.resource)
+        if (ended >= 0) {
+          return ended
+        }
+      }
+    }
+    return -1
+  }
+
+  /** Makes the handle class of struct `index` from its maker `f`, or says why it cannot. */
+  makeHandle(f: CFunc, index: i32): string {
+    if (index < 0 || index >= this.records.length) {
+      return "returns a struct the header does not name"
+    }
+    const r = this.records[index]
+    if (r.handle >= 0 && r.handle < this.handles.length) {
+      const first = this.handles[r.handle]
+      return `\`${first.maker.name}\` already makes the handle class \`${first.name}\`, which has one constructor`
+    }
+    const resource = f.own.returns
+    const freers = this.freersOf(resource, index)
+    if (freers.length === 0) {
+      return `returns an owned pointer, and no function the module binds is marked \`ownership_takes(${resource}, 1)\` with that pointer alone`
+    }
+    if (freers.length > 1) {
+      return `returns an owned pointer that \`${freers[0].name}\` and \`${freers[1].name}\` both free, and a handle has one; "allow" picks it`
+    }
+    const clash = this.handleNameWhy(r)
+    if (clash.length > 0) {
+      return `returns an owned pointer, which needs a handle class: ${clash}`
+    }
+    const maker = this.handleCall(f, -1)
+    if (maker.why.length > 0) {
+      return `makes a handle, but ${maker.why}`
+    }
+    this.classNames.add(r.className)
+    const free = freers[0]
+    const handle = new HandleClass(
+      this.word(r.className, WordKind.Ident),
+      maker,
+      this.word(free.symbol, WordKind.Ident)
+    )
+    handle.resource = resource
+    handle.freeName = free.name
+    handle.doc = this.docComment(this.recordDoc(r))
+    handle.nullable = maker.result !== "CPtr"
+    r.handle = this.handles.length
+    this.handles.push(handle)
+    f.handled = true
+    free.handled = true
+    return ""
+  }
+
+  /** Why struct `r`'s name cannot be its handle class, or empty. */
+  handleNameWhy(r: CRecord): string {
+    if (r.nameClash.length > 0) {
+      return r.nameClash
+    }
+    if (r.inHeader && r.complete && !r.isUnion && r.className.length > 0) {
+      // `decideNames` gave it the name.
+      return ""
+    }
+    return this.classNameWhy(r)
+  }
+
+  /**
+   * Why the macro `f` is not bound: its text names a function that takes a
+   * handle's pointer, whichever one the class calls and whatever resource its
+   * mark names. Empty when it names none.
+   */
+  macroFreer(f: CFunc): string {
+    const m = f.isMacro ? this.macroIndex.get(f.name, -1) : -1
+    if (m < 0 || m >= this.macros.length) {
+      return ""
+    }
+    const body = this.macros[m].body
+    for (const taker of this.funcs) {
+      const taken = taker.own.takes.length > 0 && holdsWord(body, taker.name) ? this.takenHandle(taker) : ""
+      if (taken.length > 0) {
+        return `its text names \`${taker.name}\`, which takes the pointer the handle class \`${taken}\` frees`
+      }
+    }
+    return ""
+  }
+
+  /** The handle class whose pointer a mark of `taker` moves, by the mark's resource or its parameter's struct, or empty. */
+  takenHandle(taker: CFunc): string {
+    for (const handle of this.handles) {
+      if (taker.own.takesA(handle.resource)) {
+        return handle.name
+      }
+    }
+    for (const take of taker.own.takes) {
+      const at = this.paramHandle(taker, take.at)
+      if (at >= 0 && at < this.handles.length) {
+        return this.handles[at].name
+      }
+    }
+    return ""
+  }
+
+  /**
+   * Gives `f` to the handle class of the first handle it takes, as a method,
+   * or says why it is not bound. Empty too for a function that takes none.
+   */
+  handleUse(f: CFunc): string {
+    const named = this.macroFreer(f)
+    if (named.length > 0) {
+      return named
+    }
+    const o = this.overrideOf(f)
+    if (o !== null && o.returnMode === RETURN_OWNED) {
+      const at = this.funcIndex.get(o.ownedBy, -1)
+      if (at >= 0 && at < this.funcs.length) {
+        const freer = this.funcs[at]
+        if (this.isKept(freer)) {
+          return this.keepsFreer(freer)
+        }
+      }
+    }
+    const self = this.firstHandle(f)
+    const owner = this.paramHandle(f, self)
+    if (owner < 0 || owner >= this.handles.length) {
+      const ended = this.endsHandle(f)
+      return ended >= 0 && ended < this.handles.length
+        ? `takes the pointer the handle class \`${this.handles[ended].name}\` frees`
+        : ""
+    }
+    const handle = this.handles[owner]
+    if (isHandleMember(f.name)) {
+      return `the handle class \`${handle.name}\` has a member \`${f.name}\` of its own`
+    }
+    const call = this.handleCall(f, self)
+    if (call.why.length > 0) {
+      return `takes the handle \`${handle.name}\`, but ${call.why}`
+    }
+    handle.methods.push(call)
+    f.handled = true
+    return ""
+  }
+
+  /** What the overrides file says of `f`, or null. */
+  overrideOf(f: CFunc): FnOverride | null {
+    const at = this.overrideIndex.get(f.name, -1)
+    return at >= 0 && at < this.overrides.length ? this.overrides[at] : null
+  }
+
+  /** The first parameter of `f` that points to a struct with a handle class, or -1. */
+  firstHandle(f: CFunc): i32 {
+    let at = 0
+    while (at < f.paramTypes.length && this.paramHandle(f, at) < 0) {
+      at++
+    }
+    return at < f.paramTypes.length ? at : -1
+  }
+
+  /**
+   * The call a handle class makes of `f`, or its `why` when no method or
+   * constructor can make it. `self` is the parameter the class's own pointer
+   * goes to, or -1 for the constructor.
+   */
+  handleCall(f: CFunc, self: i32): HandleCall {
+    const call = new HandleCall()
+    const decl = this.functionDecl(f, true)
+    this.pendingOut = []
+    this.pendingLayout = false
+    if (decl.startsWith("!")) {
+      call.why = decl.slice(1)
+      return call
+    }
+    call.name = this.word(f.name, WordKind.Ident)
+    call.symbol = this.word(f.symbol, WordKind.Ident)
+    call.result = this.lastReturn
+    call.doc = indented(this.docComment(f.doc))
+    const { lastNames: names, lastTypes: types, lastElements: elements, lastCounts: counters } = this
+    let nullables = 0
+    if (self < 0 && types.indexOf("string | null") >= 0) {
+      call.why = "one of its strings may be null, which a constructor cannot check for"
+      return call
+    }
+    for (let i = 0; i < names.length && i < types.length; i++) {
+      const param = new HandleParam()
+      param.name = names[i]
+      param.type = types[i]
+      const shown = `its parameter \`${names[i]}\``
+      const counted = counters.indexOf(i)
+      const handle = this.paramHandle(f, i)
+      if (f.own.moves(i)) {
+        call.why = `${shown} is marked as taken, and only the \`[Symbol.dispose]\` of a handle gives its pointer away`
+      } else if (i === self) {
+        param.kind = HANDLE_SELF
+        param.nullable = handle >= 0 && handle < this.handles.length && this.handles[handle].nullable
+      } else if (handle >= 0 && self < 0) {
+        call.why = `${shown} is a handle, which the new one could outlive`
+      } else if (handle >= 0 && handle < this.handles.length) {
+        param.kind = HANDLE_LENT
+        param.type = this.handles[handle].name
+        param.nullable = this.handles[handle].nullable
+      } else if (timesCounted(counters, i) > 1) {
+        call.why = `${shown} counts two buffers, and a method passes one's length`
+      } else if (counted >= 0) {
+        param.kind = HANDLE_COUNT
+        param.buffer = counted
+        if (param.type !== "u32" && param.type !== "u64") {
+          call.why = `${shown} counts a buffer as a \`${param.type}\`, and a length is passed as a \`u32\` or \`u64\``
+        }
+      } else if (i < elements.length && elements[i].length > 0) {
+        param.kind = HANDLE_BUFFER
+        param.type = elements[i]
+      } else if (param.type === "string") {
+        param.kind = HANDLE_STRING
+      } else if (param.type === "string | null") {
+        param.kind = HANDLE_NULL_STRING
+        nullables++
+      } else if (!isHandleScalar(param.type)) {
+        call.why = `${shown} is of type \`${param.type}\`, which no method of an exported class can take`
+      }
+      if (call.why.length > 0) {
+        return call
+      }
+      call.params.push(param)
+    }
+    if (nullables > 1) {
+      call.why = "two of its strings may be null, and a method can check for one"
+    } else if (
+      self >= 0 &&
+      call.result !== "void" &&
+      call.result !== "string" &&
+      call.result !== "string | null" &&
+      !isHandleScalar(call.result)
+    ) {
+      call.why = `its result is of type \`${call.result}\`, which no method can give back`
+    }
+    return call
+  }
+
+  /** Whether a function or a class of the module is called `name`. */
+  isNameBound(name: string): boolean {
+    return this.fnNames.has(name) || this.classNames.has(name)
+  }
+
+  /** Writes the handle classes to `out`, with the import their guards need, and claims their names. */
+  emitHandles(out: StringBuilder, names: StringMap, owners: string[]): void {
+    let count = 0
+    while (this.isNameBound(underscored("misuse", count))) {
+      count += 1
+    }
+    const misuse = underscored("misuse", count)
+    const classes = new StringBuilder()
+    let guarded = false
+    for (const handle of this.handles) {
+      classes.add(handleText(handle, misuse))
+      guarded = guarded || needsMisuse(handle)
+      names.set(handle.name, owners.length)
+      owners.push(`the handle class \`${handle.name}\``)
+    }
+    if (guarded) {
+      out.add(`import { ${misuse === "misuse" ? "" : "misuse as "}${misuse} } from "nish:panic"\n\n`)
+      names.set(misuse, owners.length)
+      owners.push("the import of `misuse`")
+    }
+    out.add(classes.toText())
+  }
+
+  /** The lines every generated module opens with: what it is from, and for which target. */
+  headText(args: CImportArgs): string {
+    const head = new StringBuilder()
+    head.add(
+      `${C_IMPORT_MARKER} from ${this.word(args.header, WordKind.Comment)}. Do not edit; regenerate it.\n`
+    )
+    head.add(`// Target: ${this.word(this.triple, WordKind.Comment)}\n`)
+    head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
+    return head.toText()
+  }
+
+  /** The comment line that names the C or C++ file the module calls. */
+  companionText(args: CImportArgs): string {
+    const companion = this.word(basename(companionPath(args.out, args.cxx)), WordKind.Comment)
+    return `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
+  }
+
+  /** The command that writes the module again, as a comment line. */
+  regenerateText(args: CImportArgs): string {
     const regenerate = new StringBuilder()
     regenerate.add(`${CLI} c-import ${shellWord(args.header)}`)
     if (args.overrides.length > 0) {
@@ -3818,10 +5486,104 @@ class Importer {
     }
     regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
-    out.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
-    out.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
-    out.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
-    out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
+    return `// Regenerate: ${this.word(regenerate.toText(), WordKind.Comment)}\n\n`
+  }
+
+  /**
+   * Adds a constant to `consts` for each enumerator and macro that has one and
+   * whose name is free in `names`, and the others to `report`. Gives whether
+   * any took a plain `char` for this target's.
+   */
+  emitConsts(
+    names: StringMap,
+    owners: string[],
+    consts: StringBuilder,
+    report: string[],
+    reportLines: i64[]
+  ): boolean {
+    let plainChar = false
+    for (const e of this.enums) {
+      this.sawPlainChar = false
+      const type = e.inHeader ? this.enumConstType(e) : ""
+      const charTyped = this.sawPlainChar
+      for (
+        let j = 0;
+        e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
+        j++
+      ) {
+        const name = e.constNames[j]
+        let why = j < e.constWhys.length ? e.constWhys[j] : ""
+        if (why.length === 0 && !isIdent(name)) {
+          why = "its name is not an ASCII identifier"
+        }
+        if (why.length === 0) {
+          why =
+            type.length > 0
+              ? this.claimName(name, names, owners, "an earlier constant")
+              : `an enumerator of ${this.enumScalar(e).reason.length > 0 ? this.enumScalar(e).reason : "a type that has no Nish scalar"}`
+        }
+        if (why.length > 0) {
+          report.push(reportLine(name, why))
+          reportLines.push(e.constLines[j])
+        } else {
+          plainChar = plainChar || charTyped || this.charConsts.has(name)
+          consts.add(
+            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, WordKind.Ident)}: ${this.word(type, WordKind.Ident)} = ${this.word(`${e.constValues[j]}`, WordKind.Integer)}\n`
+          )
+        }
+      }
+    }
+    for (const m of this.macros) {
+      if (m.typed) {
+        continue
+      }
+      if (m.why.length > 0 && m.body === m.name && names.get(m.name, -1) >= 0) {
+        // `#define opterr opterr` beside `extern int opterr;` tells `#ifdef`
+        // that the name is there; the module binds it.
+        continue
+      }
+      const why = m.why.length > 0 ? m.why : this.claimName(m.name, names, owners, "an earlier constant")
+      if (why.length > 0) {
+        report.push(reportLine(m.name, why))
+        reportLines.push(m.line)
+      } else if (m.type === "string") {
+        consts.add(
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: string = ${this.word(m.body, WordKind.String)}\n`
+        )
+      } else {
+        plainChar = plainChar || m.plainChar
+        consts.add(
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: ${this.word(m.type, WordKind.Ident)} = ${this.word(`${m.value}`, WordKind.Integer)}\n`
+        )
+      }
+    }
+    return plainChar
+  }
+
+  /** The module's closing comment, which names in header order what it does not bind, or nothing. */
+  reportText(report: string[], reportLines: i64[]): string {
+    const out = new StringBuilder()
+    sortReport(report, reportLines)
+    if (report.length > 0) {
+      out.add("\n/* Not bound:\n")
+      for (const el of report) {
+        const line = this.word(el, WordKind.Comment)
+        out.add(" *   ")
+        out.add(line)
+        out.add("\n")
+      }
+      out.add(" */\n")
+    }
+    return out.toText()
+  }
+
+  /** The whole generated module. */
+  emit(args: CImportArgs): string {
+    const head = new StringBuilder()
+    const out = new StringBuilder()
+    // Whether anything the module binds took a plain `char` for this target's.
+    let plainChar = false
+    head.add(this.headText(args))
 
     // The report lists what is not bound in header order: each entry carries
     // its declaration's line, and functions from other headers go last.
@@ -3829,7 +5591,7 @@ class Importer {
     const reportLines: i64[] = []
 
     // The names the module gives out, each to its first claimant: functions,
-    // then classes, then constants, so a constant never shadows a declaration.
+    // then classes, variables and constants, so a constant never shadows a declaration.
     const names = new StringMap()
     const owners: string[] = []
     this.decideOpaque()
@@ -3837,9 +5599,10 @@ class Importer {
     const functions = new StringBuilder()
     for (let i = 0; i < this.funcs.length; i++) {
       const f = this.funcs[i]
-      if (this.selected(f)) {
+      if (this.isSelected(f)) {
         this.pendingOut = []
         this.pendingLayout = false
+        this.sawPlainChar = false
         let decl = this.functionDecl(f, true)
         if (!decl.startsWith("!") && (isNameReserved(f.name) || isOutName(f.name))) {
           decl = "!its name is a word or type Nish reserves"
@@ -3850,15 +5613,21 @@ class Importer {
         } else {
           // Another module may import a function whose types are all its
           // own to pass: an out class or a class with fields stays here.
-          const exported = this.pendingOut.length === 0 && !this.pendingLayout
+          // One a handle class calls stays here too, or a caller could free
+          // the object under the handle.
+          const exported = this.pendingOut.length === 0 && !this.pendingLayout && !f.handled
           const at = decl.indexOf("declare function ")
           const shown =
             exported && at >= 0 && at <= decl.length
               ? `${decl.substring(0, at)}export ${decl.slice(at)}`
               : decl
-          functions.add(`${this.docComment(f.doc)}${shown}\n`)
-          names.set(f.name, owners.length)
+          functions.add(`${f.handled ? "" : this.docComment(f.doc)}${shown}\n`)
+          if (f.wrapped) {
+            this.wrappers.add(this.wrapperOf(f))
+          }
+          names.set(f.symbol, owners.length)
           owners.push(`the function \`${f.name}\``)
+          plainChar = plainChar || this.sawPlainChar
           for (const item of this.pendingOut) {
             this.usedOut.add(item)
           }
@@ -3868,10 +5637,12 @@ class Importer {
         reportLines.push(f.line)
       }
     }
-    for (let i = 0; i < this.varNames.length && i < this.varLines.length; i++) {
-      report.push(reportLine(this.varNames[i], "a variable, which the generator does not bind"))
-      reportLines.push(this.varLines[i])
+    if (!this.wrappers.isEmpty()) {
+      out.add(this.companionText(args))
     }
+    out.add(this.regenerateText(args))
+
+    this.emitHandles(out, names, owners)
 
     const outs: string[] = [
       "OutPtr",
@@ -3879,6 +5650,7 @@ class Importer {
       "OutU32",
       "OutI64",
       "OutU64",
+      "OutI16",
       "OutU8",
       "OutU16",
       "OutF32",
@@ -3897,9 +5669,14 @@ class Importer {
     const done = new StringSet()
     for (let i = 0; i < this.records.length; i++) {
       const r = this.records[i]
+      if (r.handle >= 0) {
+        continue
+      }
       if (r.inHeader && r.complete && r.className.length > 0) {
         if (this.fits(i)) {
+          this.sawPlainChar = false
           this.emitClass(i, out, done)
+          plainChar = plainChar || this.sawPlainChar
           names.set(r.className, owners.length)
           owners.push(`the struct \`${r.key}\``)
         } else {
@@ -3908,7 +5685,7 @@ class Importer {
         }
       } else if (r.opaque) {
         out.add(
-          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, AS_IDENT)} {}\n\n`
+          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, WordKind.Ident)} {}\n\n`
         )
         names.set(r.className, owners.length)
         owners.push(`the struct \`${r.key}\``)
@@ -3921,68 +5698,68 @@ class Importer {
       }
     }
 
-    const consts = new StringBuilder()
-    for (const e of this.enums) {
-      for (
-        let j = 0;
-        e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
-        j++
-      ) {
-        const name = e.constNames[j]
-        const type = this.enumConstType(e)
-        let why = j < e.constWhys.length ? e.constWhys[j] : ""
-        if (why.length === 0 && !isIdent(name)) {
-          why = "its name is not an ASCII identifier"
-        }
-        if (why.length === 0) {
-          why =
-            type.length > 0
-              ? this.claimConst(name, names, owners)
-              : `an enumerator of ${this.enumScalar(e).reason.length > 0 ? this.enumScalar(e).reason : "a type that has no Nish scalar"}`
-        }
+    const variables = new StringBuilder()
+    for (let i = 0; i < this.vars.length; i++) {
+      const v = this.vars[i]
+      if (this.selected(v.name, v.inHeader)) {
+        this.sawPlainChar = false
+        const decl = this.variableDecl(v)
+        const why = decl.startsWith("!")
+          ? decl.slice(1)
+          : this.claimName(v.name, names, owners, `the variable \`${v.name}\``)
         if (why.length > 0) {
-          report.push(reportLine(name, why))
-          reportLines.push(e.constLines[j])
+          report.push(reportLine(v.name, why))
+          reportLines.push(v.inHeader ? v.line : this.place(toI32(this.files.length), i))
         } else {
-          consts.add(
-            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
-          )
+          variables.add(`${this.docComment(v.doc)}${decl}\n`)
+          plainChar = plainChar || this.sawPlainChar
         }
+      } else if (v.inHeader) {
+        report.push(reportLine(v.name, '"allow" does not name it'))
+        reportLines.push(v.line)
       }
     }
-    for (const m of this.macros) {
-      const why = m.why.length > 0 ? m.why : this.claimConst(m.name, names, owners)
-      if (why.length > 0) {
-        report.push(reportLine(m.name, why))
-        reportLines.push(m.line)
-      } else if (m.type === "string") {
-        consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
-        )
-      } else {
-        consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
-        )
-      }
-    }
-    sortReport(report, reportLines)
+
+    const consts = new StringBuilder()
+    plainChar = this.emitConsts(names, owners, consts, report, reportLines) || plainChar
     if (!consts.isEmpty()) {
       out.add(consts.toText())
       out.add("\n")
     }
-    out.add(functions.toText())
-    if (report.length > 0) {
-      out.add("\n/* Not bound:\n")
-      for (const el of report) {
-        const line = this.word(el, AS_COMMENT)
-        out.add(" *   ")
-        out.add(line)
-        out.add("\n")
-      }
-      out.add(" */\n")
+    if (!variables.isEmpty()) {
+      out.add(variables.toText())
+      out.add("\n")
     }
-    return out.toText()
+    out.add(functions.toText())
+    out.add(this.reportText(report, reportLines))
+    if (plainChar) {
+      head.add(`${CHAR_SIGN_LINE}${charSignOf(this.triple)}\n`)
+    }
+    head.add(out.toText())
+    return head.toText()
   }
+}
+
+/**
+ * Writes the companion of the module `args` asks for, and gives why it could
+ * not, or empty. Its `#include` is relative to it unless the header was named
+ * by an absolute path, so a package can hold both.
+ */
+const writeCompanion = (args: CImportArgs, importer: Importer): string => {
+  const path = companionPath(args.out, args.cxx)
+  const there = readFileSync(path)
+  if (there.isErr() ? realPath(path) !== null : !there.value.startsWith(COMPANION_MARKER)) {
+    return `${path} is not a companion c-import wrote, and the module needs one there`
+  }
+  const dir = realPath(dirname(args.out))
+  const header =
+    dir === null || args.header.startsWith("/") ? importer.headerAbs : relativePath(dir, importer.headerAbs)
+  const banner = `${COMPANION_MARKER} from ${args.header}. Do not edit; regenerate it with ${basename(args.out)}. */\n`
+  writeTextFile(
+    path,
+    `${banner}${args.cxx ? shimHead(header, importer.defines, cppPrefix(importer.headerAbs)) : companionHead(header, importer.defines)}${importer.wrappers.toText()}`
+  )
+  return ""
 }
 
 /** Whether a path in `paths` holds what the module cannot carry. */
@@ -4051,26 +5828,54 @@ export const cImport = (argv: string[]): i32 => {
     return 1
   }
   importer.scratch = scratch
-  importer.readHeader()
+  const cpp = new CppImporter(importer)
+  if (args.cxx) {
+    cpp.readHeader()
+  } else {
+    importer.readHeader()
+  }
   if (importer.failure.length === 0) {
     importer.readMacros()
   }
   if (importer.failure.length === 0) {
     importer.probeMacros()
   }
-  if (importer.failure.length === 0 && args.overrides.length > 0) {
-    importer.readOverrides(args.overrides, basename(args.header))
+  if (importer.failure.length === 0) {
+    if (args.cxx) {
+      cpp.bind()
+    } else if (args.overrides.length > 0) {
+      importer.readOverrides(args.overrides, basename(args.header))
+    } else {
+      importer.decideWrappers()
+    }
   }
   spawnSync(["rm", "-rf", "--", scratch])
   if (importer.failure.length > 0) {
     console.error(`c-import: ${importer.failure}`)
     return importer.failureStatus
   }
-  const text = importer.emit(args)
+  const text = args.cxx ? cpp.emit(args) : importer.emit(args)
   if (importer.refusedEmit) {
     console.error("c-import: a name or value the module would hold is not plain ASCII; nothing written")
     return 1
   }
+  if (!importer.wrappers.isEmpty()) {
+    const refused = writeCompanion(args, importer)
+    if (refused.length > 0) {
+      console.error(`c-import: ${refused}`)
+      return 1
+    }
+  }
   writeTextFile(args.out, text)
+  if (importer.wrappers.isEmpty()) {
+    // A package can still list the companion of an earlier import, so it is
+    // named and not removed.
+    const old = companionPath(args.out, args.cxx)
+    if (readFileSync(old).unwrapOr("").startsWith(COMPANION_MARKER)) {
+      console.error(
+        `c-import: note: the module needs no companion now, and ${old} is left from an earlier import`
+      )
+    }
+  }
   return 0
 }

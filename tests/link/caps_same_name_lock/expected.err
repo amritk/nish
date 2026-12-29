@@ -1,0 +1,1 @@
+the dependency `pkg_http` at `node_modules/pkg_app/node_modules/pkg_http` (the root package's `pkg_http` is `node_modules/pkg_http`) reaches `env` through `fetchNested`, which `nish-capabilities.lock.json` does not record for it

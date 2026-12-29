@@ -50,7 +50,6 @@
 #else
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #endif
 
 #if defined(NISH_THREADS) && !defined(__wasi__) && !defined(__wasm__)
@@ -73,9 +72,7 @@ static void nish_cross_oom(void) {
 #ifdef NISH_WASM_THREADS
   nish_wasm_oom();
 #else
-  nish_panic_claim();
-  (void)!write(2, "nish: out of memory\n", 20);
-  nish_fatal_exit();
+  nish_oom();
 #endif
 }
 

@@ -6,3 +6,15 @@ refused begin, flush: -1
 then flush: 0
 refused begin, bad range: -1
 then a range: true
+block type 1: exact room true, a byte short -1
+block type 2: exact room true, a byte short -1
+block type 0: exact room true, a byte short -1
+level 1, a shorter code after a longer one: true
+level 2, a shorter code after a longer one: true
+level 3, a shorter code after a longer one: true
+level 4, a shorter code after a longer one: true
+level 5, a shorter code after a longer one: true
+level 6, a shorter code after a longer one: true
+level 7, a shorter code after a longer one: true
+level 8, a shorter code after a longer one: true
+level 9, a shorter code after a longer one: true

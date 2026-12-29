@@ -75,7 +75,7 @@ export const main = (): i32 => {
   const hp = tree.as('hp', g.ui.text('').bindText(g.labels.computedStr(g, hpText)))
   hp.bindFontSize(g.hp.ref).bindChecked(g.low.ref).bindOpacity(g.alpha.ref)
   const score = tree.as('score', g.ui.text('').bindText(g.labels.computedStr(g, scoreText)))
-  tree.as('hud', g.ui.row().gap(8)).child(hp).child(score)
+  tree.as('hud', g.ui.row().itemsStart().gap(8)).child(hp).child(score)
   tree.frame()
 
   g.hp.set(100)
@@ -83,7 +83,7 @@ export const main = (): i32 => {
   g.hp.set(99)
   same('a changed one marks its label and the row, not the score', tree.marked(), 'hp:layout hud:layout')
   expect('and is shown', hp.shown() === 'hp 99' && score.shown() === 'score 0')
-  same('and one frame redoes them', tree.frame(), 'layout hud hp, paint')
+  same('and one frame redoes them', tree.frame(), 'layout hud hp, paint score')
 
   // The buffers have reached their size after one pass over the values.
   play(g, 200)

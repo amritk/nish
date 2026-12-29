@@ -4,7 +4,7 @@
 // process; it prints one JSON line. argv[2] is the page module, a copy whose
 // optional files each push their name onto `pageFiles` when they run, and
 // argv[3] the scenario.
-import { fakePage, gfxModule } from "./fake-page.mjs"
+import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
 const [, , pageUrl, scenario] = process.argv
 /** What each scenario's game keeps and draws; `gpu: false` is a browser with no adapter. */
@@ -19,6 +19,8 @@ const SCENARIOS = {
   sound: { sound: true },
   passes: { passes: true },
   mesh: { passes: true, mesh: true },
+  image: { passes: true, image: true },
+  hookless: { passes: true, image: true, hookless: true },
   broken: { passes: true, broken: true },
   refused: { gpu: false },
 }
@@ -77,41 +79,83 @@ if (wanted.passes) {
   }
 }
 if (wanted.mesh) {
-  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_POOL", "GFX_MESH_INDICES", "GFX_MESH_TABLE"]
-  names.push("GFX_MESH_ATTRIBUTES")
+  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_ATTRIBUTES"]
   names.forEach((name, i) => {
     module.layout[name] = { at: 16384 + i * 512, length: 64 }
     module.storage[name] = new Float32Array(64)
   })
 }
+if (wanted.image) {
+  module.layout.GFX_IMAGE_TABLE = { at: 16384, length: 256 }
+}
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
+const answer = {}
+/** What the page gave the module to import, and the texture or the buffers `setup` made through it. */
+let imports = null
+let texture = null
+const buffers = []
 const game = {
   start: () => {},
   step: () => {
     steps++
   },
   draw: () => {
+    if (wanted.hookless) {
+      // The page calls no `setup` for it, so its frame asks for the image: its first answer is kept.
+      answer.imageMade ??= imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+    }
     if (drawing) {
       // One run: texture 0, two sprites from the first.
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
     }
   },
+  // Only an image scenario reports what the page had fetched by `setup`, and
+  // makes an image there as its module would.
+  ...(wanted.image
+    ? {
+        setup: () => {
+          answer.atSetup = [...files]
+          const make = device.createTexture
+          device.createTexture = (desc) => {
+            texture = make(desc)
+            return texture
+          }
+          // One RGBA8 pixel.
+          answer.imageMade = imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+          device.createTexture = make
+        },
+      }
+    : {}),
+  // A mesh scenario does the same with a mesh of 3 floats and 3 indices.
+  ...(wanted.mesh
+    ? {
+        setup: () => {
+          answer.atSetup = [...files]
+          const make = device.createBuffer
+          device.createBuffer = (desc) => {
+            const buffer = make(desc)
+            buffers.push(buffer)
+            return buffer
+          }
+          answer.meshMade = imports["nish/page/gfx"].nishPageGfxMeshNew(3, 3, 0)
+          device.createBuffer = make
+        },
+      }
+    : {}),
   // A hook that records nothing: with the pass storage, a game's own passes.
-  ...(wanted.passes ? { scene: () => undefined } : {}),
+  ...(wanted.passes && !wanted.hookless ? { scene: () => undefined } : {}),
   ...module,
 }
 const errors = []
-/** Every settled promise's turn, a file's import included. */
-const settle = async () => {
-  for (let i = 0; i < 20; i++) {
-    await new Promise(setImmediate)
-  }
-}
-const answer = {}
 let running = null
 try {
   running = await startGfx(canvas, "http://page.test/main.wasm", {
-    loader: { load: async () => game },
+    loader: {
+      load: async (_, given) => {
+        imports = given
+        return game
+      },
+    },
     gpu: wanted.gpu === false ? { requestAdapter: async () => null } : gpu,
     onError: (e) => errors.push(String(e?.message ?? e)),
   })
@@ -148,6 +192,17 @@ if (running !== null) {
     await settle()
   }
   answer.drew = drew
+  if (wanted.image) {
+    answer.imageHeld = texture?.destroyed === false
+    running.stop()
+    answer.imageDestroyed = texture?.destroyed === true
+  }
+  if (wanted.mesh) {
+    const gone = () => buffers.map((buffer) => buffer.destroyed === true).join()
+    answer.meshHeld = gone()
+    running.stop()
+    answer.meshDestroyed = gone()
+  }
 }
 answer.files = files
 // A pipeline with a 64-byte vertex buffer is a sprite's: no other draw has one.

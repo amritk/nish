@@ -490,6 +490,7 @@
  * Every name here is `json`-prefixed, as `std/json.ts` explains, and every
  * code is an `i32`, so the module is the same under `--number-mode f64`.
  */
+import { hexCodeValue } from "nish/atoms/hex"
 import { JsonWriter } from "nish/json"
 import {
   JSON_DEFAULT_MAX_NUMBER_BYTES,
@@ -784,12 +785,12 @@ export class JsonNumber {
   }
 
   /**
-   * The number's text.
-   *
-   * @returns A new string of the text, exactly as it was decoded or set.
+   * The number's text, exactly as it was decoded or set.
+   * @returns A new string, `""` when `count` was set outside `bytes`.
    */
   text(): string {
-    return String.fromBytes(this.bytes, 0, this.count)
+    const { bytes, count } = this
+    return count < 0 || count > toI32(bytes.length) ? "" : String.fromBytes(bytes, 0, count)
   }
 
   /**
@@ -3993,11 +3994,6 @@ const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
 const JSON_REF_ZERO: i32 = 48
 const JSON_REF_ONE: i32 = 49
-const JSON_REF_NINE: i32 = 57
-const JSON_REF_UPPER_A: i32 = 65
-const JSON_REF_UPPER_F: i32 = 70
-const JSON_REF_LOWER_A: i32 = 97
-const JSON_REF_LOWER_F: i32 = 102
 const JSON_REF_TILDE: i32 = 126
 
 /**
@@ -4072,15 +4068,7 @@ export const jsonResolveRef = <T>(
           }
           let v: i32 = 0
           for (let k: i32 = 1; k <= 2; k++) {
-            const h: i32 = toI32(maybe.charCodeAt(i + k))
-            let d: i32 = -1
-            if (h >= JSON_REF_ZERO && h <= JSON_REF_NINE) {
-              d = h - JSON_REF_ZERO
-            } else if (h >= JSON_REF_UPPER_A && h <= JSON_REF_UPPER_F) {
-              d = h - JSON_REF_UPPER_A + 10
-            } else if (h >= JSON_REF_LOWER_A && h <= JSON_REF_LOWER_F) {
-              d = h - JSON_REF_LOWER_A + 10
-            }
+            const d: i32 = hexCodeValue(toI32(maybe.charCodeAt(i + k)))
             if (d < 0) {
               return Err(JSON_DECODE_REF_POINTER)
             }

@@ -21,8 +21,11 @@
 //     directory too when a command in the call has no global options. Not
 //     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
 //     `@file` of a `gh api -F body=@file`, a path that needs the shell to
-//     expand it, and a name with shell syntax straight after it, as in
-//     `(git commit -F msg.txt)`
+//     expand it, or a path only partly in quotes when the quotes come first or
+//     hold a space (`"my dir"/msg.txt`), or a path with a space in escaped
+//     quotes (`\"my dir/msg.txt\"`). A file in the `-C` directory of a
+//     command whose text names another `git -C` in escaped quotes or in a
+//     `$(...)` may not be read either
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -83,8 +86,18 @@ const WRITES_A_MESSAGE = new RegExp(
 /** Each global option in turn, with the directory when it is a `-C`. */
 const OPTION = new RegExp(`-C${GAP}(${WORD})|${WORD}`, "g")
 
-/** `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. */
-const MESSAGE_FILE = /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|[^\s;|&]+)/g
+/**
+ * `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. An
+ * unquoted name ends where the shell ends it, so not with the `)` of
+ * `(git commit -F msg.txt)`, but `msg"(1)".txt` is one name, and so is the
+ * `\"msg(1).txt\"` of a command in quotes. The match can run on past a quote
+ * that closes the command around this one: see `namesOf`.
+ */
+const MESSAGE_FILE =
+  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\"[^"\s]*\\"|\\.|"[^"\s]*"|'[^'\s]*'|[^\s;|&()<>\x60\\])+)/g
+
+/** A whole quoted string, or one escaped character. */
+const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'|\\./gs
 
 /** GitHub MCP tools whose input is prose that lands in a PR or an issue. */
 const GITHUB_PROSE =
@@ -112,33 +125,78 @@ const directoryOf = (options, cwd) =>
     cwd
   )
 
+/** Whether `text` closes a quote that was opened before it. */
+const leavesQuotes = (text) => /["']/.test(text.replace(QUOTED, ""))
+
 /**
- * The directories a message file may be read from: the one given by the last
- * match before it, and the working directory when any match has no global
- * options. A match can be prose, so in `gh pr create --title "git -C x commit"`
- * the `-C` does not hide the file in the working directory. It still does when
- * every match has options, as when a `git -C` commit names another in its text.
+ * The directories a message file may be read from. A match can be prose in an
+ * argument, so there can be up to three:
+ *   * the one given by the last match before the file
+ *   * the one given by the last match that is not in a quoted string the file
+ *     is outside of: `wt`, in `git -C wt commit -m "git -C sub commit" -F msg.txt`
+ *   * the working directory, when any match has no global options, so that in
+ *     `gh pr create --title "git -C x commit"` the `-C` does not hide the file
  */
-const directoriesOf = (writers, at, cwd) => {
-  const writer = writers.findLast(({ index }) => index < at)
-  const directory = directoryOf(writer?.[1] ?? "", cwd)
-  return writers.some(([, options]) => !options) ? new Set([directory, cwd]) : [directory]
+const directoriesOf = (command, writers, at, cwd) => {
+  const before = writers.filter(({ index }) => index < at)
+  const owner = before.findLast((writer) => !leavesQuotes(command.slice(writer.index + writer[0].length, at)))
+  const last = before.at(-1)
+  const directories = [last, owner ?? last].map((writer) => directoryOf(writer?.[1] ?? "", cwd))
+  return new Set(writers.some(([, options]) => !options) ? [...directories, cwd] : directories)
+}
+
+/** No path is longer, so no name is cut further along than this. */
+const PATH_MAX = 4096
+
+/**
+ * The names a matched word may stand for, the longest first: the whole word,
+ * then the word up to each of its quotes. A quote may open a part of the name,
+ * as in `msg"(1)".txt`, or close the command around this one, as in
+ * `sh -c "git commit -F msg.txt";"true"`, and the word alone does not say which.
+ */
+const namesOf = (word) => {
+  const cuts = [...word.slice(0, PATH_MAX).matchAll(/\\?["']/g)].map(({ index }) => word.slice(0, index))
+  return new Set([word, ...cuts.reverse()].map((name) => unquote(name).replace(/^["']+|["']+$/g, "")))
+}
+
+/** The text at `file`, or `undefined` when nothing readable is there: a flag's value, or a file not written yet. */
+const textAt = (file) => {
+  try {
+    return fs.readFileSync(file, "utf8")
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The texts that `file` may stand for in `directories`, and whether one of them
+ * is at that very path. `..` may step out of a directory the command is about
+ * to make, as in `mkdir o && git commit -F o/../msg.txt`, or to put in place of
+ * a symbolic link, so the path is also read without its `o/..`. That is a
+ * guess: it also makes `x.sh` of the run-on name `msg.txt;$X/../x.sh`, so it
+ * does not count as found.
+ */
+const readIn = (directories, file) => {
+  const read = [...directories].map((directory) => {
+    const exact = textAt(path.isAbsolute(file) ? file : `${directory}/${file}`)
+    return { found: exact !== undefined, texts: [exact, textAt(path.resolve(directory, file))] }
+  })
+  return {
+    found: read.some(({ found }) => found),
+    texts: read.flatMap(({ texts }) => texts).filter((text) => text !== undefined),
+  }
 }
 
 const readMessageFiles = (command, writers, cwd) => {
   const out = []
   for (const match of command.matchAll(MESSAGE_FILE)) {
-    // A quote left over closes the command around this one: `sh -c "... msg.txt"`.
-    const file = unquote(match[1]).replace(/^["']+|["']+$/g, "")
-    if (file === "-") {
-      continue // a message on stdin is already in the command
-    }
-    for (const directory of directoriesOf(writers, match.index, cwd)) {
-      try {
-        out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
-      } catch {
-        // Not a readable path (a flag value for something else, a file the
-        // command is about to write). Nothing to scan, and nothing to report.
+    const directories = directoriesOf(command, writers, match.index, cwd)
+    for (const file of namesOf(match[1])) {
+      // A message on stdin, `-`, is already in the command.
+      const { found, texts } = file === "-" ? { found: false, texts: [] } : readIn(directories, file)
+      out.push(...texts)
+      if (found) {
+        break // a longer name that exists is the one the shell passes
       }
     }
   }
