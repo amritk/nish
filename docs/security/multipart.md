@@ -107,7 +107,7 @@ The program calling the module is trusted. It sets the caps, decides what a
 
 MP-1 to MP-8 are shapes an attacker's body can take. Each was checked and
 found to hold. They are recorded so an audit can see what was tried, and they
-are not counted in the index. MP-9 and MP-10 are decisions, accepted with
+are not counted as findings. MP-9 and MP-10 are decisions, accepted with
 their reasons, and are not counted. MP-11 and MP-12 are fixed. MP-13 is open.
 MP-14 to MP-19 are the same for the writer: shapes checked and found to hold,
 not counted. MP-20 is open.

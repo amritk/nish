@@ -3839,6 +3839,14 @@ asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. It draws the nodes too, unless your program sets a `painter`
 to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
+## `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus`
+
+`makeControls(ui)` builds texts, buttons, checkboxes, toggles, sliders and
+images, each a node of the same tree. `nish/ui/events` finds the node an event is
+for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
+both, so most programs import only the controls. See
+[Controls](ui.md#controls).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
@@ -3860,6 +3868,47 @@ The picture of that tree, which is what a `UiApp` with no `painter` shows. A
 changed, and a `CpuPainter` draws the list into memory, with no window. A list
 can also hold round corners, gradients, shadows, arcs, images and clips of your
 own. See [Drawing a tree](ui.md#drawing-a-tree).
+
+## `nish/ui/editor/buffer`, `nish/ui/editor/moves` and `nish/ui/editor/commands`
+
+The text of a code editor, with no window and no keyboard: these draw nothing and
+read no event. `makeBuffer(text)` answers a `TextBuffer`, and a `Selection` is the
+cursor and what it selects. A command changes both and is one undo step:
+
+```ts
+import { makeBuffer, Selection } from "nish/ui/editor/buffer";
+import { newLine, typeText } from "nish/ui/editor/commands";
+import { Move, moveSelection } from "nish/ui/editor/moves";
+
+export function main(): number {
+  const made = makeBuffer("");
+  if (!made.ok) {
+    return 1;
+  }
+  const buffer = made.value;
+  const cursor = new Selection();
+  const typed = typeText(buffer, cursor, "if (ready) {", 0);
+  const broken = newLine(buffer, cursor, "  ");
+  if (!typed.ok || !broken.ok) {
+    return 1;
+  }
+  moveSelection(buffer, cursor, Move.Up, false, 20);
+  console.log(`${buffer.lineCount()} lines, cursor at ${cursor.head}`);
+  console.log(buffer.undo(cursor) ? buffer.text() : "nothing to undo");
+  return 0;
+}
+```
+
+A buffer holds at most 1 MiB and 50,000 lines of valid UTF-8. An edit that breaks
+one of these answers a `BufferError` and changes nothing. Undo keeps the last
+256 KiB of what edits removed and added, in at most 16,384 steps and 65,536
+edits, and a step too large for that empties the history. The last argument of `typeText` is the time in milliseconds. A run of
+typing is one undo step until a pause of more than half a second, a cursor move, a line
+break or an edit of another kind.
+
+`moveSelection` steps over an accent, an emoji of several code points, a flag or a
+CRLF line end whole. It knows these cases and not all of Unicode's rules, so some
+scripts take more than one step for what a reader sees as one character.
 
 ## `nish/credential`
 

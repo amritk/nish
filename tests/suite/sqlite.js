@@ -21,6 +21,14 @@ import {
   spawnNish,
 } from "./harness.js"
 
+/**
+ * The clang level of the ten test programs below that each compile all of
+ * SQLite: `-O0`, because they check what the code does, not how fast it is, and
+ * at `-O1` the optimiser was about half of this section's CPU time. The SQLite that
+ * ships is still compiled by `scripts/build.sh` at its own level.
+ */
+const SQLITE_TEST_LEVEL = "-O0"
+
 export const sqliteObjectsSections = () => {
   // ---- SQLite: the vendored amalgamation, linked when the IR calls it --------------------
   // scripts/build.sh compiles runtime/sqlite/*.c for a link whose IR declares an
@@ -346,7 +354,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
@@ -407,7 +415,7 @@ int main(void) {
           const built = spawnSync(
             "clang",
             [
-              "-O1",
+              SQLITE_TEST_LEVEL,
               "-w",
               ...b.flags,
               `-I${path.join(root, "runtime", "sqlite")}`,
@@ -448,7 +456,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
@@ -482,7 +490,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
@@ -517,7 +525,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
@@ -554,7 +562,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
@@ -594,7 +602,7 @@ int main(void) {
           const built = spawnSync(
             "clang",
             [
-              "-O1",
+              SQLITE_TEST_LEVEL,
               "-g",
               "-w",
               ...asan,
@@ -641,7 +649,7 @@ int main(void) {
           const built = spawnSync(
             "clang",
             [
-              "-O1",
+              SQLITE_TEST_LEVEL,
               "-g",
               "-w",
               ...asan,
@@ -682,7 +690,7 @@ int main(void) {
         const built = spawnSync(
           "clang",
           [
-            "-O1",
+            SQLITE_TEST_LEVEL,
             "-w",
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",

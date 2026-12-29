@@ -42,9 +42,10 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { TermEvent } from "../term"
-import { Dirty } from "./dirty"
-import { Ui } from "./node"
+import { ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
+import { Dirty, takeLast } from "./dirty"
+import { Input } from "./events"
+import { Ui, UiNode } from "./node"
 import { Paint } from "./paint"
 import { CpuPainter } from "./paint-cpu"
 
@@ -55,8 +56,36 @@ import { CpuPainter } from "./paint-cpu"
  */
 export type Painter = (ui: Ui) => void
 
+// Whether the event lets a button go only because the window lost the focus. A
+// window that does so lets go of all that was held first, each where it was pressed, and
+// that must not click what the pointer has long left.
+const isCut = (events: TermEvent[], at: i32): boolean => {
+  if (at < 0 || at >= toI32(events.length)) {
+    return false
+  }
+  for (let i = at; i < toI32(events.length); i += 1) {
+    const e = events[i]
+    if (e.type === EVENT_FOCUS) {
+      return !e.gained
+    }
+    if (e.action !== ACTION_RELEASE) {
+      return false
+    }
+  }
+  return false
+}
+
 /** What `UiApp.onEvent` holds: called with each key, mouse and focus event, oldest first. */
 export type OnEvent = (event: TermEvent) => void
+
+// Turns the order round, so there and back a list is as it was.
+const move = (from: UiNode[], to: UiNode[]): void => {
+  let n = takeLast(from)
+  while (n !== null) {
+    to.push(n)
+    n = takeLast(from)
+  }
+}
 
 const wake = (_dirty: Dirty): void => {
   requestRedraw()
@@ -101,30 +130,48 @@ const shrinkFor = (across: i32, down: i32): f64 => {
 // Rounded down, so that the two sides together are never past what the runner takes.
 const shrunk = (side: i32, shrink: f64): i32 => toI32(Math.floor(toF64(side) * shrink))
 
+// How many pixels of the picture one of the window is, along one side. Below 1 the
+// runner stretches the picture over a window that is larger than the viewport.
+const stretchOf = (asked: i32, scale: f64, window: i32): f64 =>
+  window > 0 ? toF64(sidePixels(asked, scale, window)) / toF64(window) : 1
+
+// The pixel of the picture that is drawn at one of the window: a whole one, so that the
+// last of the window is the last of the picture and not past it.
+const windowToPicture = (p: i32, stretch: f64): f64 => Math.floor((toF64(p) + 0.5) * stretch)
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
   readonly ui: Ui
-  /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
-  painter: Painter | null = null
   /** What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. */
   readonly paint: Paint
   private readonly pixels: CpuPainter = new CpuPainter()
   /**
+   * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
+   * once a node has a handler, `states` or a `tabIndex`. In a window larger than
+   * `Ui.viewport`, it gives the pointer where it is on the stretched picture.
+   */
+  readonly input: Input
+  /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
+  painter: Painter | null = null
+  /**
    * Given each event before the frame it caused is laid out. Leave it `null` in
-   * a game that calls `gfxReadInput()` itself: an event is read once, so the two
-   * would each see some of them.
+   * a game that calls `gfxReadInput()` itself, and give its nodes no handler,
+   * `states` or `tabIndex`: an event is read once, so the two would each see some of them.
    */
   onEvent: OnEvent | null = null
   /**
    * The frame's width in pixels, as the events last read left it: the unit an
    * event's `x` counts in. It is 0 until events are read, so a program with no
-   * `onEvent` never has it.
+   * `onEvent`, whose nodes take no events either, never has it.
    */
   width: i32 = 0
   /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
   height: i32 = 0
   private drawing: boolean = false
+  // What the first of two passes changed. Kept, so that a frame with two makes no lists.
+  private readonly laidOut: UiNode[] = []
+  private readonly painted: UiNode[] = []
 
   /**
    * Connects a tree to the loop, by setting its `dirty.requestRedraw`.
@@ -133,6 +180,7 @@ export class UiApp {
    */
   constructor(ui: Ui) {
     this.ui = ui
+    this.input = new Input(ui)
     this.paint = new Paint(ui)
     ui.dirty.requestRedraw = wake
     if (ui.dirty.waiting) {
@@ -158,7 +206,7 @@ export class UiApp {
     const onEvent = this.onEvent
     // The read keeps about 1 KB of the arena each time, so a frame with nothing to read skips it (GFX-34).
     // An empty ring's head and tail are equal, which is all this asks: `ringSize` costs each idle frame a division.
-    if (onEvent !== null && GFX_INPUT[0] !== GFX_INPUT[1]) {
+    if ((onEvent !== null || this.ui.routing.isUsed) && GFX_INPUT[0] !== GFX_INPUT[1]) {
       // A full ring may have refused a release, which is sent again only after this read. A waiting app has no
       // later frame to take it in.
       if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {
@@ -167,11 +215,22 @@ export class UiApp {
       const input = gfxReadInput()
       this.width = input.width
       this.height = input.height
-      for (const event of input.step.events) {
-        onEvent(event)
+      const { events } = input.step
+      for (let i = toI32(0); i < toI32(events.length); i += 1) {
+        if (onEvent !== null) {
+          onEvent(events[i])
+        }
+        this.route(events, i)
+      }
+      if (input.wheelX !== 0 || input.wheelY !== 0) {
+        this.input.wheel(input.wheelX * this.stretchX(), input.wheelY * this.stretchY())
       }
     }
     dirty.frame()
+    // The ring goes where this frame put the node, so a node that moved costs a second pass.
+    if (this.input.focus.place()) {
+      this.again()
+    }
     dirty.requestRedraw = ask
     // What a measure function marked waits for the next frame, and asked `already` for it.
     if (dirty.waiting) {
@@ -185,6 +244,45 @@ export class UiApp {
     }
     this.drawing = false
     return true
+  }
+
+  // A second pass, which looks like one frame with the first to what draws the tree. Without
+  // that, a painter would miss what the first changed, and a `Paint` would draw the whole window.
+  private again(): void {
+    const { laidOut, painted } = this
+    const { dirty } = this.ui
+    move(dirty.laidOut, laidOut)
+    move(dirty.painted, painted)
+    dirty.frame()
+    dirty.frames -= 1
+    move(laidOut, dirty.laidOut)
+    move(painted, dirty.painted)
+  }
+
+  // Asked for each event whether a node wants it: the one before may have added the first handler.
+  private route(events: TermEvent[], at: i32): void {
+    if (!this.ui.routing.isUsed || at < 0 || at >= toI32(events.length)) {
+      return
+    }
+    const e = events[at]
+    if (isCut(events, at)) {
+      this.input.leave()
+    } else if (e.type === EVENT_MOUSE) {
+      const x = windowToPicture(e.px, this.stretchX())
+      const y = windowToPicture(e.py, this.stretchY())
+      this.input.pointer(x, y, e.button, e.modifiers, e.action)
+    } else {
+      this.input.take(e)
+    }
+  }
+
+  // A `painter` draws on the window itself, so nothing is stretched.
+  private stretchX(): f64 {
+    return this.painter === null ? stretchOf(this.ui.windowW, this.ui.scale, this.width) : 1
+  }
+
+  private stretchY(): f64 {
+    return this.painter === null ? stretchOf(this.ui.windowH, this.ui.scale, this.height) : 1
   }
 
   /**
