@@ -16106,6 +16106,135 @@ const FETCH_CONTENT_CODING_DECLARED = [
   },
 ]
 
+/** WP68 S2's release-note words, from its subject. */
+const HEX_ATOM = "hex decoder from std/atoms/hex.ts"
+
+/**
+ * WP68 S2: the hex decoders of std/ call std/atoms/hex.ts, so every program
+ * that reaches one writes that module's IR, which the reference's std/ does
+ * not have. A program with another module named `hex` writes both under their
+ * paths.
+ */
+const HEX_ATOM_DECLARED = [
+  ...["hex.ll", "std_atoms_hex.ll", "crypto_x509_hex.ll"].map((file) => ({
+    file,
+    changelog: HEX_ATOM,
+    why: "std/atoms/hex.ts is a new module the json, yaml, regex, url, router and HTTP/1 modules import, so a program that reaches one of them writes its IR and the reference writes none, and tests/link/crypto_x509/hex.ts, where a program reaches it too, is written under its path instead of as hex.ll",
+  })),
+  // The atom's table is module storage, which numbers the storage after it one higher.
+  ...Object.entries({
+    "bench/serve-plain/main.ts": ["gzip.ll", "main.mjs"],
+    "bench/std-net-static.ts": ["gzip.ll", "std-net-static.mjs"],
+    "src/analysis/compact-rule.ts": ["compact-rule.mjs"],
+    "src/analysis/fill-dead.ts": ["fault-eval.ll", "fill-dead.mjs"],
+    "src/checker/hygiene.ts": ["hygiene.mjs"],
+    "src/contracts/caller.ts": ["caller.mjs"],
+    "src/contracts/fault.ts": ["fault.mjs"],
+    "src/contracts/violation.ts": ["violation.mjs"],
+    "src/contracts/window.ts": ["window.mjs"],
+    "src/driver/upgrade.ts": ["upgrade.mjs"],
+    "src/emit-ts/failure.ts": ["failure.mjs"],
+    "src/features/accumulate/check.ts": ["check.mjs"],
+    "src/features/accumulate/emit.ts": ["emit.mjs"],
+    "src/features/builder/check.ts": ["check.mjs", "fault-eval.ll"],
+    "src/features/builder/emit.ts": ["emit.mjs", "fault-eval.ll"],
+    "src/features/builder/report.ts": ["report.mjs", "fault-eval.ll"],
+    "src/features/compat/compat.ts": ["compat.mjs"],
+    "src/features/compat/date.ts": ["date.mjs", "fault-eval.ll"],
+    "src/features/compat/defaults.ts": ["defaults.mjs"],
+    "src/features/compat/overloads.ts": ["overloads.mjs"],
+    "src/features/failure/failure.ts": ["failure.mjs"],
+    "src/features/failure/seams.ts": ["seams.mjs"],
+    "src/features/fnrefs/emit.ts": ["emit.mjs"],
+    "src/features/fnrefs/fnrefs.ts": ["fnrefs.mjs"],
+    "src/features/fnrefs/places.ts": ["places.mjs"],
+    "src/features/module-storage/root.ts": ["root.mjs"],
+    "src/features/simd/hints.ts": ["hints.mjs"],
+    "src/tools/proto/cli.ts": ["cli.mjs"],
+    "src/tools/schema/cli.ts": ["cli.mjs", "fault-eval.ll"],
+    "tests/link/module_target_std_twin/main.ts": ["main.mjs"],
+    "tests/link/net_grpc_buffer/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http1_commit_window/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_stream_freed/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_prefork_spread/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_proto_getsum/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_deadline_default/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_idle_record/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_many_bursts/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_rss_flat/main.ts": ["gzip.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "std/atoms/hex.ts keeps its table in module storage, which numbers the storage symbols after it one higher",
+    })),
+  ),
+  // These modules import the atom in place of a decoder of their own.
+  ...Object.entries({
+    "dns-config.ll": [
+      "bench/std-net-dns-config.ts",
+      "bench/std-release.ts",
+    ],
+    "json-tokenizer.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/tools/schema/constraints.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/json_zero_cost/main.ts",
+      "tests/link/net_prefork_spread/main.ts",
+    ],
+    "regex.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/analysis/fill-dead.ts",
+      "src/features/builder/check.ts",
+      "src/features/builder/emit.ts",
+      "src/features/builder/report.ts",
+      "src/tools/schema/constraints.ts",
+      "src/tools/schema/emit.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/schema_refs/main.ts",
+    ],
+    "router.ll": [
+      "bench/std-net-static.ts",
+      "tests/link/net_prefork_spread/main.ts",
+    ],
+  }).flatMap(([file, programs]) =>
+    programs.map((program) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "the module declares and calls std/atoms/hex.ts's decoder in place of its own",
+    })),
+  ),
+  ...[
+    "bench/wp68-hex.ts",
+    "tests/link/std_regex/main.ts",
+    "tests/link/std_regex_f64/main.ts",
+    "tests/link/std_regex_unicode/main.ts",
+    "tests/link/wp68_hex/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: HEX_ATOM,
+    why: "the program reaches nish/atoms/hex, a module the reference's std/ does not have, so the reference refuses it",
+  })),
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_prefork_spread/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: HEX_ATOM,
+    why: "nish/net/http1-codec's http1HexValue reads the table in std/atoms/hex.ts in place of three comparisons, so its declaration here is readonly where the reference's is readnone",
+  })),
+]
+
 const RETURNED_SORT_OR_WRAP = "keep a returned sort or wrap result for its caller"
 
 /**
@@ -17036,6 +17165,7 @@ const DECLARED = [
     changelog: "narrow the SHA-256 scalar gap to OpenSSL",
     why: "std/crypto/sha256.ts's sha256Majority is `y ^ ((x ^ y) & (y ^ z))` and its big sigmas are three nested rotates, so those helpers' bodies change in the nish/crypto/sha256 module and in nothing that calls them",
   })),
+  ...HEX_ATOM_DECLARED,
   ...FLIP_REAL_NAMES_DECLARED,
   ...FETCH_CONTENT_CODING_DECLARED,
   ...RETURNED_SORT_OR_WRAP_DECLARED,
@@ -21745,12 +21875,6 @@ const DECLARED = [
     file: "exit",
     changelog: "optional chaining and nullish coalescing under --compat",
     why: "the case is compiled under --compat and uses optional calls as statements, which `optional-chaining` admits; the seed has no such feature and refuses it",
-  },
-  {
-    program: "tests/link/compat_optional_skipped_enum/main.ts",
-    file: "exit",
-    changelog: "optional chaining and nullish coalescing under --compat",
-    why: "the program's package.json turns on `optional-chaining` and it uses an optional call as a statement, which that feature admits; the seed has no such feature and refuses it",
   },
   {
     program: "tests/cases/perf_compat_number_i32.ts",
@@ -36866,6 +36990,35 @@ const DECLARED = [
     why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
   })),
   ...FETCH_H2_ALPN_DECLARED,
+  // An array grown through what a function answered counts as grown itself, so the function growing it opens no scope.
+  ...["answer", "argv", "call", "field", "function", "let", "loop", "map", "method", "object", "root", "wrapped"].map((name) => ({
+    program: `tests/cases/mem_grow_alias_${name}.ts`,
+    file: `mem_grow_alias_${name}.ll`,
+    changelog: "Keep an array grown through a helper's answer",
+    why: "the functions that grow an array the caller can reach through a second name open no arena scope, so the grown buffer lives as long as the caller's array",
+  })),
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/codegen/checked-strings.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/features/dyn/dispatch.ts",
+    "src/features/dyn/emit.ts",
+    "src/features/dyn/places.ts",
+    "src/features/dyn/refuse.ts",
+    "src/features/handles/ties.ts",
+    "src/features/module-storage/c-global-rules.ts",
+    "src/features/module-storage/c-globals.ts",
+    "src/interop/hpp.ts",
+    "src/tools/c-import/c-import.ts",
+    "src/tools/c-import/cpp-import.ts",
+  ].map((program) => ({
+    program,
+    file: "parallel.ll",
+    changelog: "Keep an array grown through a helper's answer",
+    why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+  })),
   // Two new gRPC programs: what a server's memory does over many calls, and a reply read through a slow window.
   ...Object.entries({
     "tests/link/net_grpc_memory/main.ts": ["grpc.ll", "main.ll", "peers.ll", "rig.ll", "taken.ll"],

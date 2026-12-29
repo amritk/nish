@@ -18,6 +18,16 @@ PASS  HTTP/3, client gone, 3: the request is held
 PASS  HTTP/3, client gone, 3: HANDLER_DROPPED
 PASS  HTTP/3, client gone, 4: the request is held
 PASS  HTTP/3, client gone, 4: HANDLER_DROPPED
+PASS  h2c, 0 declared, client gone, 0: the request is held
+PASS  h2c, 0 declared, client gone, 0: HANDLER_DROPPED
+PASS  h2c, 0 declared, client gone, 1: the request is held
+PASS  h2c, 0 declared, client gone, 1: HANDLER_DROPPED
+PASS  h2c, 0 declared, client gone, 2: the request is held
+PASS  h2c, 0 declared, client gone, 2: HANDLER_DROPPED
+PASS  h2c, 0 declared, client gone, 3: the request is held
+PASS  h2c, 0 declared, client gone, 3: HANDLER_DROPPED
+PASS  h2c, 0 declared, client gone, 4: the request is held
+PASS  h2c, 0 declared, client gone, 4: HANDLER_DROPPED
 PASS  client gone: whyRefused is left alone
 PASS  HTTP/1.1, 0: 200 with the whole body
 PASS  HTTP/1.1, 0: no trailers
@@ -87,6 +97,37 @@ PASS  h2c, a refused head, then trailers: a bare 500
 PASS  h2c, a refused head, then trailers: HANDLER_SENT
 PASS  h2c, a refused head, then trailers: whyRefused is the head's
 PASS  h2c: a trailers call after the first leaves nothing in the arena
+PASS  h2c, 0 declared, 0: the head is the whole response
+PASS  h2c, 0 declared, 0: no trailers and no reset
+PASS  h2c, 0 declared, 0: HANDLER_REFUSED
+PASS  h2c, 0 declared, 0: whyRefused
+PASS  h2c, 0 declared, 0: the connection serves the next request
+PASS  h2c, 0 declared, 1: the head is the whole response
+PASS  h2c, 0 declared, 1: no trailers and no reset
+PASS  h2c, 0 declared, 1: HANDLER_REFUSED
+PASS  h2c, 0 declared, 1: whyRefused
+PASS  h2c, 0 declared, 1: the connection serves the next request
+PASS  h2c, 0 declared, 2: the head is the whole response
+PASS  h2c, 0 declared, 2: no trailers and no reset
+PASS  h2c, 0 declared, 2: HANDLER_REFUSED
+PASS  h2c, 0 declared, 2: whyRefused
+PASS  h2c, 0 declared, 2: the connection serves the next request
+PASS  h2c, 0 declared, 3: the head is the whole response
+PASS  h2c, 0 declared, 3: no trailers and no reset
+PASS  h2c, 0 declared, 3: HANDLER_REFUSED
+PASS  h2c, 0 declared, 3: whyRefused
+PASS  h2c, 0 declared, 3: the connection serves the next request
+PASS  h2c, 0 declared, 4: the head is the whole response
+PASS  h2c, 0 declared, 4: no trailers and no reset
+PASS  h2c, 0 declared, 4: HANDLER_REFUSED
+PASS  h2c, 0 declared, 4: whyRefused
+PASS  h2c, 0 declared, 4: the connection serves the next request
+PASS  h2c, 0 declared, fields HTTP/2 refuses: the head is the whole response
+PASS  h2c, 0 declared, fields HTTP/2 refuses: no trailers and no reset
+PASS  h2c, 0 declared, fields HTTP/2 refuses: HANDLER_REFUSED
+PASS  h2c, 0 declared, fields HTTP/2 refuses: whyRefused
+PASS  h2c, 0 declared, fields HTTP/2 refuses: the connection serves the next request
+PASS  h2c, 0 declared: a trailers call leaves nothing in the arena
 PASS  HTTP/3, 0: 200 with the whole body and no trailers
 PASS  HTTP/3, 0: HANDLER_REFUSED
 PASS  HTTP/3, 1: 200 with the whole body and no trailers
@@ -128,4 +169,4 @@ PASS  HTTP/3, a refused head, then trailers: HANDLER_REFUSED
 PASS  HTTP/3, a refused head, then trailers: whyRefused
 PASS  HTTP/3, a refused head, then trailers: the connection serves the next request
 PASS  HTTP/3: a trailers call leaves nothing in the arena
-http server trailers unsent: 130 passed, 0 failed, 0 skipped
+http server trailers unsent: 171 passed, 0 failed, 0 skipped

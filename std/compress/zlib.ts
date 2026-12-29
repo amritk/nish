@@ -212,7 +212,7 @@ export class ZlibDecompressor {
    * nothing read or written. `nish/net/http-compress`'s decoder calls this
    * one, so a body it decodes reaches no panic.
    *
-   * @internal Called by std/net/http-compress.ts's body decoder.
+   * @internal Called by std/net/http-compress.ts's body decoder and std/png.ts.
    * @param src The array that holds the zlib stream.
    * @param off Where in `src` the stream starts.
    * @param end One past the stream's last byte.

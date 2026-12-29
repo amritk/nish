@@ -3223,6 +3223,264 @@ export const netTlsTcpSections = async () => {
     }
   }
 
+  // ---- `HttpOptions.minTlsVersion` against OpenSSL and Node (WP75) -----------------------
+  // `net_http_fetch_tls12` holds the fetches to scripted TLS 1.2 servers; this holds
+  // them to two other implementations. In `ask` mode it fetches each URL with one
+  // `FetchSyncClient`, then with the async `fetch`. `openssl s_server -www` answers
+  // with a page that names the version and suite of the connection it came on.
+  if (dealtHere("tlsClient")) {
+    const dir = path.join(buildDir, "net-fetch-tls12")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "net_http_fetch_tls12", "main.ts"),
+        ...["-o", dir + path.sep, "--link", exe, "--profile", "debug"],
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
+    )
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
+    const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
+    // s_server has no flag that turns the extended master secret off; its configuration file does.
+    fs.writeFileSync(
+      path.join(dir, "no-ems.cnf"),
+      "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = all\n[all]\nOptions = -ExtendedMasterSecret\n"
+    )
+    /** A certificate for `localhost` that the CA signs, with a key made by `key`, in `name`.pem and `name`.key. */
+    const issue = (name, key, serial) => [
+      ["req", "-new", ...key, "-keyout", `${name}.key`, "-out", `${name}.csr`, "-subj", "/CN=localhost"],
+      [
+        ...["x509", "-req", "-in", `${name}.csr`, "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", serial],
+        ...["-days", "2", "-extfile", "leaf.ext", "-out", `${name}.pem`],
+      ],
+    ]
+    const pki = [
+      [
+        ...["req", "-x509", ...p256, "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=nish test CA"],
+        ...["-days", "2", "-addext", "basicConstraints=critical,CA:TRUE"],
+        ...["-addext", "keyUsage=critical,keyCertSign"],
+      ],
+      ...issue("ecdsa", p256, "2"),
+      ...issue("rsa", ["-newkey", "rsa:2048", "-nodes"], "3"),
+    ].map(openssl)
+    const ready = built.status === 0 && pki.every((r) => r.status === 0)
+    if (
+      check(
+        "fetch-tls12: the program builds and openssl makes its certificates",
+        ready,
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
+      )
+    ) {
+      /** What `ask` prints for `urls` with `minTlsVersion` set to `version`, and its exit status. */
+      const ask = (version, urls) =>
+        new Promise((resolve) => {
+          const child = spawn(exe, ["ask", "ca.pem", version, ...urls], {
+            cwd: dir,
+            env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+          let out = ""
+          let err = ""
+          child.stdout.on("data", (chunk) => (out += chunk))
+          child.stderr.on("data", (chunk) => (err += chunk))
+          const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+          child.on("close", (status) => {
+            clearTimeout(killer)
+            resolve({ status, out, err })
+          })
+        })
+      /** What `ask` prints for each of `versions` against one s_server holding `leaf` and started with `flags` and `env`. */
+      const askOpenssl = async (leaf, flags, versions, env = {}) => {
+        const server = spawn(
+          "openssl",
+          ["s_server", "-accept", "0", "-www", "-cert", `${leaf}.pem`, "-key", `${leaf}.key`, ...flags],
+          { cwd: dir, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] }
+        )
+        const killer = setTimeout(() => server.kill("SIGKILL"), 60000)
+        const ended = new Promise((resolve) => server.on("close", resolve))
+        let log = ""
+        server.stderr.on("data", (chunk) => (log += chunk))
+        const port = await new Promise((resolve) => {
+          server.stdout.on("data", (chunk) => {
+            log += chunk
+            const m = /ACCEPT \S*:(\d+)\n/.exec(log)
+            if (m !== null) {
+              resolve(Number(m[1]))
+            }
+          })
+          server.on("close", () => resolve(0))
+        })
+        const answers = []
+        for (const version of versions) {
+          answers.push(
+            port === 0 ? { status: -1, out: "", err: "" } : await ask(version, [`https://localhost:${port}/`])
+          )
+        }
+        server.kill("SIGKILL")
+        await ended
+        clearTimeout(killer)
+        const said = answers.map((a) => `exit ${a.status}\n${a.out}\n${a.err}`).join("\n")
+        return { answers, said: `${said}\nserver: ${log}` }
+      }
+      /** Whether both clients got a page that says it came over `version` with `suite`. */
+      const served = (got, version, suite) =>
+        got.status === 0 &&
+        /^sync 200 /m.test(got.out) &&
+        /^async 200 /m.test(got.out) &&
+        [...got.out.matchAll(/^New, (\S+), Cipher is (\S+)$/gm)].map((m) => `${m[1]} ${m[2]}`).join() ===
+          `${version} ${suite},${version} ${suite}`
+      const refused = (got) => got.status === 0 && got.out === "sync tls\nasync tls\n"
+      const suites = ["ecdsa", "rsa"].flatMap((leaf) =>
+        ["AES128-GCM-SHA256", "AES256-GCM-SHA384", "CHACHA20-POLY1305"].map((aead) => ({
+          leaf,
+          suite: `ECDHE-${leaf.toUpperCase()}-${aead}`,
+        }))
+      )
+      // Each case has a server and a client of its own, so they run side by side.
+      await Promise.all([
+        ...suites.map(async ({ leaf, suite }) => {
+          const got = await askOpenssl(leaf, ["-tls1_2", "-cipher", suite], ["1.2", "1.3"])
+          check(
+            `fetch-tls12: ${suite} from openssl s_server -tls1_2 answers fetchSync's client and fetch`,
+            served(got.answers[0], "TLSv1.2", suite),
+            got.said
+          )
+          check(
+            `fetch-tls12: ${suite} from openssl s_server -tls1_2 is refused with minTlsVersion at its default`,
+            refused(got.answers[1]),
+            got.said
+          )
+        }),
+        ...[
+          { what: "a P-256 key exchange", leaf: "ecdsa", flags: ["-groups", "P-256"] },
+          { what: "an RSA PKCS#1 v1.5 signature", leaf: "rsa", flags: ["-sigalgs", "RSA+SHA256"] },
+          { what: "an RSA-PSS SHA-384 signature", leaf: "rsa", flags: ["-sigalgs", "rsa_pss_rsae_sha384"] },
+          { what: "an RSA-PSS SHA-512 signature", leaf: "rsa", flags: ["-sigalgs", "rsa_pss_rsae_sha512"] },
+        ].map(async ({ what, leaf, flags }) => {
+          const suite = `ECDHE-${leaf.toUpperCase()}-AES128-GCM-SHA256`
+          const got = await askOpenssl(leaf, ["-tls1_2", "-cipher", suite, ...flags], ["1.2"])
+          check(
+            `fetch-tls12: ${what} from openssl s_server -tls1_2 is taken`,
+            served(got.answers[0], "TLSv1.2", suite),
+            got.said
+          )
+        }),
+        // A client with no TLS 1.2 at all refuses these four as well: they say
+        // something only beside the cases above, which it fails.
+        ...[
+          { what: "CBC suites only", leaf: "ecdsa", flags: ["-cipher", "ECDHE-ECDSA-AES128-SHA256"] },
+          { what: "RSA key exchange only", leaf: "rsa", flags: ["-cipher", "AES128-GCM-SHA256"] },
+          { what: "P-384 only", leaf: "ecdsa", flags: ["-groups", "P-384"] },
+          {
+            what: "no extended master secret",
+            leaf: "ecdsa",
+            flags: [],
+            env: { OPENSSL_CONF: "no-ems.cnf" },
+          },
+        ].map(async ({ what, leaf, flags, env }) => {
+          const got = await askOpenssl(leaf, ["-tls1_2", ...flags], ["1.2"], env)
+          check(
+            `fetch-tls12: openssl s_server -tls1_2 with ${what} is refused`,
+            refused(got.answers[0]),
+            got.said
+          )
+        }),
+        // Client certificates are for TLS 1.3 only: a TLS 1.2 server is told there is none.
+        askOpenssl(
+          "ecdsa",
+          ["-tls1_2", "-CAfile", "ca.pem", "-verify", "1"],
+          ["1.2+ecdsa.pem+ecdsa.key"]
+        ).then(({ answers: [got], said }) =>
+          check(
+            "fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate, though one is configured",
+            got.status === 0 &&
+              /^sync 200 /m.test(got.out) &&
+              /^async 200 /m.test(got.out) &&
+              [...got.out.matchAll(/^no client certificate available$/gm)].length === 2,
+            said
+          )
+        ),
+        askOpenssl(
+          "ecdsa",
+          ["-tls1_2", "-CAfile", "ca.pem", "-Verify", "1"],
+          ["1.2+ecdsa.pem+ecdsa.key"]
+        ).then(({ answers: [got], said }) =>
+          check(
+            "fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses both clients",
+            refused(got),
+            said
+          )
+        ),
+        askOpenssl("ecdsa", ["-ciphersuites", "TLS_AES_128_GCM_SHA256"], ["1.2", "1.3"]).then((got) =>
+          check(
+            "fetch-tls12: openssl s_server with both versions is spoken to over TLS 1.3 whatever minTlsVersion says",
+            got.answers.every((a) => served(a, "TLSv1.3", "TLS_AES_128_GCM_SHA256")),
+            got.said
+          )
+        ),
+      ])
+
+      // Node's own HTTP/2 server, held to TLS 1.2: HTTP/2 over TLS 1.2 (RFC 9113
+      // Section 9.2), and each client keeps its one connection for the second fetch.
+      const faults = []
+      const sessions = new Set()
+      const server = http2.createSecureServer({
+        key: fs.readFileSync(path.join(dir, "ecdsa.key")),
+        cert: fs.readFileSync(path.join(dir, "ecdsa.pem")),
+        maxVersion: "TLSv1.2",
+      })
+      let opened = 0
+      server.on("session", (session) => {
+        session.nth = opened++
+        sessions.add(session)
+        session.on("close", () => sessions.delete(session))
+        session.on("error", (error) => faults.push(error.message))
+      })
+      server.on("sessionError", (error) => faults.push(error.message))
+      server.on("stream", (stream) => {
+        stream.respond({ ":status": 200 })
+        stream.end(`${stream.session.socket.getProtocol()} h2 ${stream.session.nth}`)
+      })
+      // A listen or a close that never calls back fails its check instead of holding the suite.
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      const listening = await within((done) => server.listen(0, "localhost", done))
+      if (!listening) {
+        // One that listens after its deadline would keep this process alive.
+        server.once("listening", () => server.close())
+      }
+      check("fetch-tls12: Node's HTTP/2 server listens within ten seconds", listening, JSON.stringify(faults))
+      if (listening) {
+        const url = `https://localhost:${server.address().port}/`
+        const shared = await ask("1.2", [url, url])
+        check(
+          "fetch-tls12: Node's HTTP/2 server at TLS 1.2 answers both clients, each on one connection",
+          shared.status === 0 &&
+            shared.out ===
+              ["sync", "sync", "async", "async"]
+                .map((how) => `${how} 200 TLSv1.2 h2 ${how === "sync" ? 0 : 1}\n`)
+                .join("") &&
+            faults.length === 0,
+          `exit ${shared.status}; ${JSON.stringify(faults)}\n${shared.out}\n${shared.err}`
+        )
+        for (const session of sessions) {
+          session.destroy()
+        }
+        const closed = await within((done) => server.close(done))
+        check("fetch-tls12: Node's HTTP/2 server closes within ten seconds", closed)
+      }
+    }
+  }
+
   // ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
   // A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
   // and `provesWindow` (src/analysis/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
@@ -3854,9 +4112,19 @@ export const fileServerSections = async () => {
             /:\d+:\d+: performance: this loop keeps what each pass/.test(l) &&
             l.includes("nothing bounds how many passes")
         )
+    // The case names a label, so it needs the dialect's `labels`, and
+    // `--number-mode i32` beside it puts NL9020 at the head of the report.
     const compileCase = (out, extra) =>
       spawnNish(
-        [path.join(casesDir, "perf_arena_unbounded_pass.ts"), "-o", path.join(srvDir, out), ...extra],
+        [
+          path.join(casesDir, "perf_arena_unbounded_pass.ts"),
+          "--compat=labels",
+          "--number-mode",
+          "i32",
+          "-o",
+          path.join(srvDir, out),
+          ...extra,
+        ],
         {
           cwd: root,
           encoding: "utf8",
@@ -3865,7 +4133,7 @@ export const fileServerSections = async () => {
 
     const plain = compileCase("plain.ll", [])
     const js = compileCase("json.ll", ["--json"])
-    const objects = js.stdout
+    const [note, ...objects] = js.stdout
       .trim()
       .split("\n")
       .filter((l) => l.length > 0)
@@ -3880,6 +4148,7 @@ export const fileServerSections = async () => {
       'nl9018: --json reports each of perf_arena_unbounded_pass\'s nineteen warnings with "code":"NL9018"',
       js.status === 0 &&
         objects.length === 19 &&
+        note?.code === "NL9020" &&
         objects.every((o) => o !== null && o.code === "NL9018" && o.severity === "performance") &&
         objects.map((o) => `${o.line}:${o.column}`).join(",") ===
           "33:3,49:5,61:3,74:3,84:3,97:3,105:3,117:3,134:3,149:3,165:3,181:3,196:10,209:3,228:3,242:3,254:3,271:5,285:5",
@@ -6874,50 +7143,57 @@ export const main = (): void => {}
       }
     }
 
-    // --- what nish/host/device costs a program that does not import it (WP115 S5) ---
-    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
-    // DEVICE_ storage, so the page loads no part for it, and there is no device unit to link.
-    if (!only || "host-device-size".includes(only)) {
-      const dir = path.join(buildDir, "host-device-size")
+    /**
+     * What `nish/host/<name>` costs a program that does not import it: two wasm32 builds that
+     * differ by one import, of `call`. Answers each one's units and the names in its loader that
+     * `storage` finds.
+     */
+    const hostModuleSize = (name, call, storage) => {
+      const dir = path.join(buildDir, `host-${name}-size`)
       fs.rmSync(dir, { recursive: true, force: true })
       fs.mkdirSync(dir, { recursive: true })
-      const at = (name) => path.join(dir, name)
+      const at = (rel) => path.join(dir, rel)
       const body = (extra) =>
         `export const add = (a: i32): i32 => a + 1${extra}\n\nexport const main = (): void => {}\n`
       fs.writeFileSync(at("plain.ts"), body(""))
       fs.writeFileSync(
         at("wired.ts"),
-        `import { deviceShareState } from "nish/host/device"\n\n${body(" + deviceShareState()")}`
+        `import { ${call} } from "nish/host/${name}"\n\n${body(` + ${call}()`)}`
       )
-      /** Compiles `dir/<name>.ts`: its units and the `DEVICE_` names in its loader. */
-      const built = (name) => {
+      const built = (program) => {
         const compiled = spawnNish(
           [
-            at(`${name}.ts`),
+            at(`${program}.ts`),
             "--target",
             "wasm32",
             "--emit-dts",
-            at(`${name}/${name}.d.ts`),
+            at(`${program}/${program}.d.ts`),
             "-o",
-            `${at(`${name}-ll`)}/`,
+            `${at(`${program}-ll`)}/`,
           ],
           { cwd: root, encoding: "utf8" }
         )
         if (compiled.status !== 0) {
           return shown(compiled)
         }
-        const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
-        const loader = fs.readFileSync(at(`${name}/${name}.mjs`), "utf8")
-        const names = [...new Set(loader.match(/DEVICE_(?:CTRL|TITLE|TEXT)\b/g))]
+        const units = fs.readdirSync(at(`${program}-ll`)).filter((file) => file.endsWith(".ll"))
+        const loader = fs.readFileSync(at(`${program}/${program}.mjs`), "utf8")
+        const names = [...new Set(loader.match(storage))]
         return `${units.sort().join(" ")}: ${names.sort().join(" ")}`
       }
-      const wired = built("wired")
+      return { wired: built("wired"), plain: built("plain") }
+    }
+
+    // --- what nish/host/device costs a program that does not import it (WP115 S5) ---
+    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
+    // DEVICE_ storage, so the page loads no part for it, and there is no device unit to link.
+    if (!only || "host-device-size".includes(only)) {
+      const { wired, plain } = hostModuleSize("device", "deviceShareState", /DEVICE_(?:CTRL|TITLE|TEXT)\b/g)
       check(
         "host-device-size: a module that imports nish/host/device lays out its three arrays",
         wired === "device.wasm32.ll text.ll wired.ll: DEVICE_CTRL DEVICE_TEXT DEVICE_TITLE",
         wired
       )
-      const plain = built("plain")
       check(
         "host-device-size: one without the import has none of them, and no device unit",
         plain === "plain.ll: ",
@@ -6925,12 +7201,14 @@ export const main = (): void => {}
       )
     }
 
-    // --- the security scope sees the device's files, and only a record's scope covers one (WP115 S5) ---
-    if (!only || "host-device-scope".includes(only)) {
-      const files = ["std/host/device.ts", "std/host/device.wasm32.ts", "runtime/page-device.mjs"]
-      /** Runs the scope check over a tree holding the device's files and a record whose scope has `rows`. */
+    /**
+     * The security scope sees each of `files`, those of `nish/host/<name>`, and only a record's
+     * scope covers one. `others` and `all` count them in the checks' names.
+     */
+    const hostModuleScope = (name, files, others, all) => {
+      /** Runs the scope check over a tree holding `files` and a record whose scope has `rows`. */
       const scoped = (rows) => {
-        const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-device-scope-"))
+        const tree = fs.mkdtempSync(path.join(os.tmpdir(), `nish-${name}-scope-`))
         const put = (rel, text) => {
           fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
           fs.writeFileSync(path.join(tree, rel), text)
@@ -6960,7 +7238,7 @@ export const main = (): void => {}
       for (const missing of files) {
         const res = scoped(files.filter((file) => file !== missing))
         check(
-          `host-device-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+          `host-${name}-scope: security-scope refuses ${missing} alone when a record's scope names ${others}`,
           res.status === 1 &&
             res.stderr.includes(`${missing}: in no record's scope`) &&
             files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
@@ -6969,10 +7247,145 @@ export const main = (): void => {}
       }
       const full = scoped(files)
       check(
-        "host-device-scope: and passes once a record's scope names all three",
+        `host-${name}-scope: and passes once a record's scope names ${all}`,
         full.status === 0,
         shown(full)
       )
+    }
+
+    // --- the security scope sees the device's files, and only a record's scope covers one (WP115 S5) ---
+    if (!only || "host-device-scope".includes(only)) {
+      const files = ["std/host/device.ts", "std/host/device.wasm32.ts", "runtime/page-device.mjs"]
+      hostModuleScope("device", files, "the other two", "all three")
+    }
+
+    // --- nish/host/save and the page half that keeps a save (WP114 S5) ---
+    // Two halves with one API. The page's: tests/link/std_host_save_wasm32/page-game.ts is a wasm
+    // game that only forwards the module's functions, compiled with every capability denied.
+    // tests/host-save/check.mjs loads it, attaches runtime/page-save.mjs over a stand-in
+    // localStorage, and prints a line per check; mutants.mjs runs that once per guard taken out.
+    // The desktop's: tests/host-save/desktop.mjs runs tests/link/std_host_save's program over
+    // data folders of its own, two runs at a time and two copies at once.
+    if (!only || "host-save".includes(only)) {
+      // relayDatagram resolves a script from tests/host-datagram.
+      const script = (name) => ["..", "host-save", name]
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`host-save: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "host-save")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const at = (name) => path.join(dir, name)
+        const compiled = spawnNish(
+          [
+            "tests/link/std_host_save_wasm32/page-game.ts",
+            "--target",
+            "wasm32",
+            "--deterministic",
+            "--deny",
+            "clock,entropy,env,exit,ffi,fs.read,fs.write,net,process.spawn,signal,tty,unsafe",
+            "--emit-dts",
+            at("game.d.ts"),
+            "-o",
+            `${at("ll")}/`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        check(
+          "host-save: a game over nish/host/save compiles for wasm32 with every capability denied",
+          compiled.status === 0,
+          shown(compiled)
+        )
+        const linked =
+          compiled.status === 0
+            ? wasmHostLink(
+                [
+                  at("ll/page-game.ll"),
+                  at("ll/save.wasm32.ll"),
+                  at("ll/save-place.ll"),
+                  at("ll/text.ll"),
+                  "runtime/runtime-wasm.c",
+                ],
+                ["-o", at("game.wasm"), "--profile", "wasm-host"]
+              )
+            : null
+        if (
+          linked !== null &&
+          check("host-save: it links as a wasm-host module", linked.status === 0, shown(linked))
+        ) {
+          relayDatagram("host-save", script("check.mjs"), [dir], "the checks ran to the end", 93)
+          relayDatagram("host-save", script("mutants.mjs"), [dir], "every mutant was run", 26)
+        }
+      }
+      const dir = path.join(buildDir, "host-save-desktop")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const exe = path.join(dir, "save")
+      const native = spawnNish(
+        ["tests/link/std_host_save/main.ts", "--number-mode", "i32", "-o", dir + path.sep, "--link", exe],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (check("host-save: the desktop half links as a program", native.status === 0, shown(native))) {
+        // Three checks read what only Linux has, and eight preload a library that makes the
+        // disk refuse part of a write.
+        const linux = process.platform === "linux"
+        const refuse = path.join(dir, "refuse.so")
+        let args = [exe]
+        if (linux && HAS_CLANG) {
+          const so = spawnSync(
+            "clang",
+            [
+              "-shared",
+              "-fPIC",
+              "-O2",
+              "-Wall",
+              "-Werror",
+              path.join(root, "tests/host-save/refuse.c"),
+              "-o",
+              refuse,
+              "-ldl",
+            ],
+            { encoding: "utf8", timeout: 60_000 }
+          )
+          check("host-save: the library that refuses part of a write builds", so.status === 0, shown(so))
+          args = [exe, refuse]
+        } else {
+          skip(
+            "host-save: a disk that refuses part of a write: an LD_PRELOAD library, on Linux with clang only"
+          )
+        }
+        const most = (linux ? 40 : 37) + (args.length > 1 ? 8 : 0)
+        relayDatagram("host-save", script("desktop.mjs"), args, "the desktop checks ran to the end", most)
+      }
+    }
+
+    // --- what nish/host/save costs a program that does not import it (WP114 S5) ---
+    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
+    // SAVE_ storage, so the page loads no part for it, and there is no save unit to link.
+    if (!only || "host-save-size".includes(only)) {
+      const { wired, plain } = hostModuleSize("save", "saveState", /SAVE_(?:CTRL|TEXT)\b/g)
+      check(
+        "host-save-size: a module that imports nish/host/save lays out its two arrays",
+        wired === "save-place.ll save.wasm32.ll text.ll wired.ll: SAVE_CTRL SAVE_TEXT",
+        wired
+      )
+      check(
+        "host-save-size: one without the import has none of them, and no save unit",
+        plain === "plain.ll: ",
+        plain
+      )
+    }
+
+    // --- the security scope sees the save's files, and only a record's scope covers one (WP114 S5) ---
+    if (!only || "host-save-scope".includes(only)) {
+      const files = [
+        "std/host/save.ts",
+        "std/host/save.wasm32.ts",
+        "std/host/save-place.ts",
+        "runtime/page-save.mjs",
+      ]
+      hostModuleScope("save", files, "the other three", "all four")
     }
 
     // --- examples/game-net-chat: two players over one server (WP102 S5) ---

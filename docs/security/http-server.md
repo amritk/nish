@@ -12,8 +12,8 @@ rather than after an audit, so that the audit of the HTTP application layer
 starts from evidence.
 
 Anchors are function names in `std/net/http-server.ts` at the commit that
-resets an HTTP/2 response its client does not take, the last to change it on
-the head that merges this record.
+finishes an empty HTTP/2 response without its trailers, the last to change it
+on the head that merges this record.
 
 **Result.** The façade parses nothing itself. A request's bytes are read by
 its carrier: the HTTP/1.1 head and body framing by `nish/net/http1-server`
@@ -70,7 +70,10 @@ response field the carrier refuses, such as a value holding CR LF that a
 program echoes, ended the server, and is now answered 500 (HTTPSRV-40, Medium).
 The same reasoning found one more: `trailers` panicked on an HTTP/1.1 or HTTP/3
 request, so a client ended the server by its choice of version. It now ends the
-response without them (HTTPSRV-42, Medium).
+response without them (HTTPSRV-42, Medium). A second way into `trailers` was
+found after that: on HTTP/2 it panicked when the head had declared a body
+length of 0, which an echo does when the client sends no body (HTTPSRV-44,
+Medium).
 Also left open: the cap that keeps one connection from taking the pool is
 per connection, not per peer, so a client with many connections can still
 fill it (HTTPSRV-6, Low); a WebSocket holds its request for its whole life,
@@ -113,7 +116,9 @@ second `start`, an answer through another server) panics, since a peer
 cannot cause it. A field the carrier refuses is not misuse, since a program may
 echo a peer's bytes in its value: it is answered 500 (HTTPSRV-40). Nor is `trailers` on an
 HTTP/1.1 or HTTP/3 request, since the client picks the version: the response
-ends without them (HTTPSRV-42).
+ends without them (HTTPSRV-42). Nor is `trailers` on HTTP/2 after a head that
+declared a length of 0, since a program may take that length from a peer's body
+(HTTPSRV-44).
 The WebSocket calls answer misuse instead of panicking: `sendFrame` and
 `closeWebSocket` answer `H1_INVALID` on a request that is not a held
 WebSocket, and `sendFrame` on a window outside its buffer (`link/net_http_server_ws`
@@ -129,7 +134,7 @@ attacker's traffic can take, each checked and found to hold. HTTPSRV-6, HTTPSRV-
 HTTPSRV-29, HTTPSRV-31, HTTPSRV-34 and HTTPSRV-38 are open. HTTPSRV-8, HTTPSRV-9,
 HTTPSRV-11, HTTPSRV-15 and HTTPSRV-20 are accepted. HTTPSRV-12, HTTPSRV-16,
 HTTPSRV-18, HTTPSRV-21, HTTPSRV-22 and HTTPSRV-23 were fixed in review, each with a test
-that failed before the fix, and HTTPSRV-40 and HTTPSRV-42 later with the same. HTTPSRV-30 is fixed by the entropy-result plan (#2559), HTTPSRV-32 by the std kept-panics sweep (#2595), and HTTPSRV-36 by the
+that failed before the fix, and HTTPSRV-40, HTTPSRV-42 and HTTPSRV-44 later with the same. HTTPSRV-30 is fixed by the entropy-result plan (#2559), HTTPSRV-32 by the std kept-panics sweep (#2595), and HTTPSRV-36 by the
 HTTP/2 write deadline, each with a test that fails without the fix.
 
 | Id | Severity | Where | Description | Disposition |
@@ -146,7 +151,7 @@ HTTP/2 write deadline, each with a test that fails without the fix.
 | HTTPSRV-10 | High if it failed | `sharedSlot`, `h2Reach`, `h2Widen`, `h2Holds`, `h2Conn`, `h2Event`, `live` | HTTP/2 over TLS and h2c share one table of slots, generations and stream entries; an answer or a request must not cross from a connection of one into a slot of the other, and widening the stream tables for the second listener must not move a request already taken. | **Holds.** `sharedSlot` gives slot `s` of the TLS carrier the table entry `2s` and slot `s` of the h2c one `2s + 1`, and `h2IsClear` and `h2Local` read the carrier and its slot back from that number alone, so a slot index means one connection of one carrier however far `h2Reach` has grown the arrays (`link/net_http_server_carriers` serves both side by side). Every stream table has the larger of the two listeners' caps as its width; when the second listener is wider, `h2Widen` lays every table made out again at the new width and remaps the entry of each HTTP/2 request already in the pool, so `live`'s slot and generation check (HTTPSRV-3) still names the same connection. A slot holds a table only while a connection is open on it (HTTPSRV-33). `r.secure` is set from the owning carrier, false on h2c. |
 | HTTPSRV-11 | Medium | `listenH2c` | An h2c connection is neither encrypted nor authenticated: anyone on the path reads and rewrites every request and answer. | **Accepted.** That is what h2c is; the guide page says to serve it only behind a proxy that ends TLS, or on a trusted network. The façade adds nothing on top that would claim otherwise: `r.secure` is false and no Alt-Svc is sent (HTTPSRV-7). |
 | HTTPSRV-12 | Medium | `h2Close`, `h3Clear`, `release`, `drop` | A stream reset while its answer was still flushing left its request outside the pool for good, so a client that reset enough streams emptied the pool and every later stream was refused. | **Fixed.** A reset now hands back a request in any state the program no longer holds (commit `2fa11bf`). `link/net_http_server_carriers` pins it with a pool of one: "the reset handed the request back: the next stream is answered, not refused", which failed before the fix. |
-| HTTPSRV-13 | Medium if it failed | `trailers`, `push`, `carryTrailers` | A trailer section the program ends an HTTP/2 answer with must not split the answer or smuggle a field the head could not carry, must not grow past `maxResponseFields` or the connection's output, and must not be sent on a carrier that has no trailers in the façade (HTTP/1.1, HTTP/3). | **Holds.** `trailers` runs the same `httpFieldsCheckOutgoing` as a head, so a name that is not a lowercase token (a pseudo-field included), a connection-specific field, or a value with CR, LF or NUL is not written: the stream is reset, since its head is out, and the call answers `HANDLER_REFUSED` (HTTPSRV-40). More fields than `maxResponseFields` answer `HANDLER_DROPPED` and reset the stream if it is still open, on a HEAD, 204 or 304 answer too, since the count is checked before a quiet answer's trailers are set aside; a section larger than the connection's output buffer answers `HANDLER_SENT`, is `H2_INVALID` from `Http2Connection.writeTrailers` when it comes to be sent, and `carryTrailers` resets the stream. On HTTP/1.1 and HTTP/3 nothing of the section is written: the response ends without it (HTTPSRV-42). `trailers` keeps the caller's `names` and `values` arrays and `carryTrailers` reads them when it sends, which can be after the call returns; a program that reuses one pair across requests sends what they hold then. The section goes only after the body's last byte, as one HEADERS frame with END_STREAM, and a HEAD, 204 or 304 answer, whose head ended the stream, sends none. A call after `end`, or after an earlier `trailers`, finds the answer no longer streaming and panics; `net_http_server_trailers_after_end` pins the first. |
+| HTTPSRV-13 | Medium if it failed | `trailers`, `push`, `carryTrailers` | A trailer section the program ends an HTTP/2 answer with must not split the answer or smuggle a field the head could not carry, must not grow past `maxResponseFields` or the connection's output, and must not be sent on a carrier that has no trailers in the façade (HTTP/1.1, HTTP/3). | **Holds.** `trailers` runs the same `httpFieldsCheckOutgoing` as a head, so a name that is not a lowercase token (a pseudo-field included), a connection-specific field, or a value with CR, LF or NUL is not written: the stream is reset, since its head is out, and the call answers `HANDLER_REFUSED` (HTTPSRV-40). More fields than `maxResponseFields` answer `HANDLER_DROPPED` and reset the stream if it is still open, on a HEAD, 204 or 304 answer too, since the count is checked before a quiet answer's trailers are set aside; a section larger than the connection's output buffer answers `HANDLER_SENT`, is `H2_INVALID` from `Http2Connection.writeTrailers` when it comes to be sent, and `carryTrailers` resets the stream. On HTTP/1.1 and HTTP/3 nothing of the section is written: the response ends without it (HTTPSRV-42), as it does on HTTP/2 after a head that declared a length of 0 (HTTPSRV-44). `trailers` keeps the caller's `names` and `values` arrays and `carryTrailers` reads them when it sends, which can be after the call returns; a program that reuses one pair across requests sends what they hold then. The section goes only after the body's last byte, as one HEADERS frame with END_STREAM, and a HEAD, 204 or 304 answer, whose head ended the stream, sends none. A call after `end`, or after an earlier `trailers`, finds the answer no longer streaming and panics; `net_http_server_trailers_after_end` pins the first. |
 | HTTPSRV-14 | Medium if it failed | `before`, `after`, `field`, `admit`, `start`, `outFields` | A step (WP43 stage 5) must run only for the route `Router.use` bound it to, on every version; a step that answers a request must stop the route body and every later step; and a field a step adds must not reach another request's answer, split the head, set a field the carrier reserves, or grow an answer without bound. | **Holds.** `before` and `after` run the same algorithm as the handler's (HANDLER-14), with an `own` check in front, over the request the façade laid out, so a request on HTTP/1.1, h2c or HTTP/3 runs the same steps in the same order. `admit` clears `stepped` and `added` for every request it lays out, whichever carrier read it. `field` keeps at most `HANDLER_MAX_ADDED` (16) fields and a seventeenth panics (`tests/link/net_http_server_steps_full`). `outFields` puts the added fields beside the answer's own, counts them against `maxResponseFields` (an answer over it is dropped as one the program gave too many fields is: the HTTP/1.1 connection ends, the HTTP/2 or HTTP/3 stream is reset), and hands them to the carrier's `respond`, so they meet the checks the program's own fields meet: a reserved name or a value holding CR LF is refused before a byte of the head is written, and the client is answered 500 (HTTPSRV-40; `tests/link/net_http_server_refused` drives a step's CR LF value on HTTP/1.1, h2c and HTTP/3). The count against `maxResponseFields` and the refusal of a step's reserved name hold by reading `outFields` and the carriers' `respond`, and no test drives either. The answers a carrier or the façade sends itself, to a malformed or oversized request, a timeout or a full pool, never reach `take`, so they run no step. |
 | HTTPSRV-15 | Low | `before`, `after` | A step runs only when the program's loop calls `before` and acts on what it answers, so a loop that skips it runs the route body unguarded. | **Accepted**, as HANDLER-15: steps are pulled and the loop is the program's. `before` and `after` here run the same algorithm as the handler's pair, with an `own` check in front; their cost was not measured (HANDLER-15 states the handler's), and a loop that calls neither pays nothing per request for them. The guide page (`docs/guide/using-nish/http-server.md`, "Steps before and after a route") shows the one to copy. |
 | HTTPSRV-16 | Medium | `outFields` | A field a step adds must not be sent twice: the server adds `content-length` on HTTP/2 and HTTP/3, and `alt-svc` on HTTP/1.1 and HTTP/2 over TLS, only when the answer carries none. Before the fix `outFields` looked only at the program's own fields, so a step that added either one sent the answer with two of it (two `content-length`s on an HTTP/2 or HTTP/3 stream, which a client must treat as malformed and an intermediary may read two ways). | **Fixed.** `outFields` now looks for the name among the step's added fields too, and adds its own only when neither gave one. `link/net_http_server_steps` pins it on the route `/sized`, whose step adds both: "HTTP/1.1 /sized: one alt-svc, the server adds none beside the step's", "h2c /sized: one content-length, the server adds none beside the step's" and "HTTP/3 /sized: one content-length, the server adds none beside the step's", the three of which failed before the fix. |
@@ -177,6 +182,7 @@ HTTP/2 write deadline, each with a test that fails without the fix.
 | HTTPSRV-41 | High if it failed | `append`, `taken`, `release`, `drop` | The bytes a response has not sent wait in blocks that other clients' responses held before. A client must be sent only bytes its own response wrote, and a block must not go back while a response still reads it. | **Holds.** A block is not cleared between two responses, so the earlier bytes are in it; what is sent is bounded by where the response's own bytes start and end in each block, and no public call answers the others. A block goes back as its last byte is sent, and however the response ends, `release` or `drop` gives back the rest, after which the request holds none. `link/net_http_server_block_edges` sends bodies that leave 16,383, 16,384, 16,385 and 65,537 bytes waiting and compares every byte that arrives: 25 of its 32 lines fail when a part-filled block is sent whole. `link/net_static_memory_rounds` pins the giving back, and that the next client gets its own answer. |
 | HTTPSRV-42 | Medium | `trailers` | A client chooses the HTTP version its request arrives on, so that choice must not end the server when a handler ends its response with trailers. | **Fixed.** Before: `trailers` panicked on an HTTP/1.1 or HTTP/3 request, so with a second kind of listener open, one plain request to a handler that did not check `r.version` ended the process and every connection with it. Now the call does what `end` does: the body goes out whole (after a refused `start` the client has a bare 500 instead), the fields are neither checked nor sent, the request goes back to the pool, and the call answers `HANDLER_REFUSED`, with a constant `whyRefused` sentence of its own, or `HANDLER_DROPPED` once the client has gone. A client still learns only that the trailers are absent, so a program whose answer needs them reads `r.version` before `start`. A body short of its declared length can still panic on every version, as it can in `end`: the program declared that length and a client cannot cause it. A HEAD, 204 or 304 answer, or a client that has gone, does not. After: `link/net_http_server_trailers_h1`, `link/net_http_server_trailers_h3` and `link/net_http_server_trailers_unsent`, each of which ends at its first such call without the fix ("Unsent trailers" below). |
 | HTTPSRV-43 | Low if it failed | `turnWith`, `pace` | Clients with many streams each must not make one turn read thousands of requests before the program answers the first, and what keeps a turn small must not let some connections be served ahead of others. | **Holds.** After a turn whose ready connections queued more than 256 requests, `pace` gives the next turn about half as many events, down to one connection, and a server's first turn takes one. So the turn that passes 256 is followed by smaller ones, but is not itself cut short: a quiet server that has grown its room can still read one burst from every ready connection, at most `maxEvents` of them and `limits.requests` requests. An event left behind stays ready and is reported before the connections just served, on a ring listener too when a watched descriptor is ready beside them ([net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md), NURING-72). `link/net_http_server_turn_bound` sends 50 requests from each of 16 clients at once, twice: no turn queues more than 306, and the first 16 batches come from 16 clients. Without `pace` one turn queues all 800. |
+| HTTPSRV-44 | Medium | `trailers` | A client chooses how long its request's body is, so an empty one must not end the server when a handler echoes it with a declared length and ends the response with trailers. | **Fixed.** Before: on HTTP/2 (TLS or h2c) a head that declares a body length of 0 ends the stream, and `trailers` then panicked, so one POST with no body to a handler that starts its response with `r.bodyLength` ended the process and every connection with it. The panic was recorded here as the program's mistake, which it is not when the length is the client's. Now the client keeps the response its head completed, the fields are neither checked nor sent, the stream is not reset, the request goes back to the pool, and the call answers `HANDLER_REFUSED` with a constant `whyRefused` sentence of its own, or `HANDLER_DROPPED` once the client has gone. The client learns only that the trailers are absent, so a program whose answer needs them starts with `HTTP1_CHUNKED`; `std/net/grpc.ts` never declares 0 before `trailers`. After: `link/net_http_server_trailers_ended` and `link/net_http_server_trailers_unsent`, each of which ends at its first such call without the fix ("Unsent trailers" below). |
 
 ## Properties verified
 
@@ -222,7 +228,15 @@ GET of /hello: 200 and its body", "with alt-svc naming the HTTP/3 port, and
 its content-length" (HTTPSRV-7), "a POST of /echo: its body echoed", "a GET
 of a path no route has: 404 as problem+json", and on HTTP/3 "the handshake
 through the listener into a slot, ALPN h3", "200 with its body echoed",
-"404 as problem+json". The same server's h2c listener answers the same
+"404 as problem+json". A client that gives a stream 20,000 bytes of credit for
+a 100,000-byte body, and keeps the connection busy, makes the server offer the
+full stream nothing until it has room (`HttpServerRequest.blocked`), and read
+the wall clock for the `date` once a turn: "turns that serve the connection
+meanwhile offer the full stream nothing", "and each reads the clock for the
+Date once". The room brings the rest: "MAX_STREAM_DATA: the rest of the body,
+and the stream ended". A blocked request is offered again only on H3_WRITABLE,
+so this relies on that event following every short write, which H3-13 in
+[http3.md](http3.md#findings) fixed. The same server's h2c listener answers the same
 requests alike: "h2c: a connection to the cleartext listener", "a GET of
 /hello: 200, its body, its content-length and no alt-svc"; and a server with
 the h2c listener alone turns by `wait`: "wait serves it: /hello answered and
@@ -284,7 +298,6 @@ section follows", each again for h2c; behind a body that waits for window,
 reset, "and trailers answers HANDLER_DROPPED". An uppercase name answers
 `HANDLER_REFUSED` (`link/net_http_server_trailers_fields`). The panics each exit 1 with
 their message: `link/net_http_server_trailers_unstarted`,
-`net_http_server_trailers_ended` (an HTTP/2 head that declared a length of 0),
 `net_http_server_trailers_short` and `net_http_server_trailers_h1_short` (a body
 short of its declared length, on HTTP/2 and on HTTP/1.1) and
 `net_http_server_trailers_after_end` (a call after `end`).
@@ -334,6 +347,16 @@ trailers: a bare 500" a head that was refused first. "h2c, 0: the whole
 body, then the trailers" pins that HTTP/2 still sends them. "a trailers call
 leaves nothing in the arena" pins that a client repeating the request grows
 nothing.
+
+**Trailers after a declared length of 0** (HTTPSRV-44): the same program starts
+responses with a length of 0 on one h2c connection. "h2c, 0 declared, 0: the
+head is the whole response", "no trailers and no reset", "HANDLER_REFUSED" and
+"the connection serves the next request" pin each of five calls, one more than
+the pool holds. "h2c, 0 declared, fields HTTP/2 refuses: no trailers and no
+reset" pins that a field the carrier refuses does not reset a stream whose
+response is whole, and "h2c, 0 declared, client gone, 0: HANDLER_DROPPED" the
+client that left. `link/net_http_server_trailers_ended` takes the 0 from the
+request's own empty body.
 
 A pipeline of HTTP/1.1 requests behind a held one must not grow the stack
 per request. `tests/run.js` runs `tests/link/net_http_server/deep.ts` under

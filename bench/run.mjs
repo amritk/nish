@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 117 programs, and the
+//     --instructions    count the instructions each of the 118 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1039,6 +1039,14 @@ const fontFile = (dir) => {
   return {}
 }
 
+/** The pictures bench/std-png.ts reads, placed in `dir`, where the program runs. */
+const pngFiles = (dir) => {
+  for (const name of ["rgb.png", "indexed.png", "deep.png"]) {
+    fs.copyFileSync(path.join(root, "bench", `std-png.${name}`), path.join(dir, name))
+  }
+  return {}
+}
+
 /**
  * The store bench/std-credential.ts reads, planted in `dir` as
  * std/credential.ts lays one out, and the environment that names it. The
@@ -1179,6 +1187,10 @@ const STD_COUNTED = [
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
+  {
+    name: "std-property",
+    what: "checkProperty over 20,000 cases that hold, each drawing ints, a bool and bytes",
+  },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1223,6 +1235,10 @@ const STD_COUNTED = [
   {
     name: "std-json-schema",
     what: "SchemaCompiler.compile of a 2020-12 schema and Schema.validate of 64 orders, a quarter of them invalid",
+  },
+  {
+    name: "std-json-schema-file",
+    what: "SchemaFileLoader.compileFile of a schema split over five files, three YAML and two JSON, under a root",
   },
   {
     name: "std-release",
@@ -1298,9 +1314,18 @@ const STD_COUNTED = [
     fixture: fontFile,
   },
   {
+    name: "std-png",
+    what: "nish/png over three small pictures, one a round: 8-bit RGB, an interlaced 4-bit palette and 16-bit RGBA, each with all five filters",
+    fixture: pngFiles,
+  },
+  {
     name: "std-ui-text",
     what: "a column of 8 texts in a font over nish/ui/text and nish/ui/atlas: a text changed, broken into lines and redrawn a round, the width one round in 32 and a font size one in 64",
     fixture: fontFile,
+  },
+  {
+    name: "std-ui-editor-text",
+    what: "50,000 lines over nish/ui/editor: characters typed, one erased, a line commented and all of it undone, at the first line, the middle one and the last in turn",
   },
   {
     name: "await-all-nowait",

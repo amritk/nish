@@ -42,7 +42,13 @@
 import { Emitter, LoopTarget } from "../../codegen/emit"
 import { FactsTable } from "../../analysis/attributes"
 import { internalErrorFor } from "../../support/ice"
-import { coalescesMaybe, intrinsicType, isOptionalChain, unwrapParens } from "../../codegen/util"
+import {
+  chainReceiver,
+  coalescesMaybe,
+  intrinsicType,
+  isOptionalChain,
+  unwrapParens,
+} from "../../codegen/util"
 import { StringSet } from "../../support/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../../syntax/nodes"
 import {
@@ -53,13 +59,10 @@ import {
   FUSE_USE,
   FUSE_WRITE_FOUND,
   FunctionSig,
-  MAP_GET_OR_INSERT,
-  MAP_HASH_KEY,
-  MAP_NONE,
-  MAP_RESERVE,
+  MapCall,
   StructInfo,
 } from "../../checker/program"
-import { declareResultTypes, packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { declareResultTypes, loadSlot, packResultObject, unpackReturnedResult } from "../../codegen/result"
 import { resultLayout } from "../../checker/result"
 import { isFindCall } from "../../checker/arrays"
 import { referenceTag } from "../fnrefs/emit"
@@ -80,10 +83,10 @@ import {
   TypeTable,
 } from "../../checker/types"
 
-/** The `MAP_*` role of `sig`, or `MAP_NONE` when it is not an instantiation of one of the two intrinsics. */
-export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
+/** The `MapCall` role of `sig`, or `MapCall.None` when it is not an instantiation of one of the two intrinsics. */
+export const mapIntrinsicOf = (sig: FunctionSig): MapCall => {
   const instance = sig.instance
-  return instance === null ? MAP_NONE : instance.mapIntrinsic
+  return instance === null ? MapCall.None : instance.mapIntrinsic
 }
 
 /**
@@ -93,7 +96,7 @@ export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
  */
 export const seedsHashKey = (table: TypeTable, sig: FunctionSig): boolean => {
   const instance = sig.instance
-  if (instance === null || instance.mapIntrinsic !== MAP_HASH_KEY || instance.typeArgs.length !== 1) {
+  if (instance === null || instance.mapIntrinsic !== MapCall.HashKey || instance.typeArgs.length !== 1) {
     return false
   }
   const key = instance.typeArgs[0]
@@ -113,7 +116,7 @@ export const emitMapIntrinsic = (emitter: Emitter, sig: FunctionSig, values: str
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` is not a key intrinsic`, emitter.opts.json))
   }
   const key = instance.typeArgs[0]
-  if (instance.mapIntrinsic === MAP_HASH_KEY) {
+  if (instance.mapIntrinsic === MapCall.HashKey) {
     return nonZero(emitter, hashOf(emitter, key, values[0]))
   }
   if (values.length !== 2) {
@@ -513,7 +516,7 @@ export const libraryReach = (emitter: Emitter, library: CheckedProgram): Functio
   }
   const out: FunctionSig[] = []
   for (const sig of library.functions) {
-    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MAP_NONE) {
+    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MapCall.None) {
       out.push(sig)
     }
   }
@@ -656,8 +659,8 @@ const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
   }
   declareResultTypes(emitter, type)
   const layout = resultLayout(table, type, emitter.pointerBytes())
-  const ok = loadResultField(emitter, answer, layout.name, layout.okIndex, T_BOOL)
-  const value = loadResultField(emitter, answer, layout.name, layout.valueIndex, elem)
+  const ok = loadSlot(emitter, layout, answer, layout.okIndex, T_BOOL)
+  const value = loadSlot(emitter, layout, answer, layout.valueIndex, elem)
   return new MaybeParts(ok, value, "", "", null)
 }
 
@@ -670,20 +673,6 @@ const payloadOf = (emitter: Emitter, type: i32, bits: string, slot: string): str
   }
   const low = to === slot ? bits : emitter.fn.emitValue(`trunc ${slot} ${bits} to ${to}`)
   return isFloat(type) ? emitter.fn.emitValue(`bitcast ${to} ${low} to ${llvm}`) : low
-}
-
-/** Field `index`, of type `type`, of the `Result` object `receiver` points to. */
-const loadResultField = (
-  emitter: Emitter,
-  receiver: string,
-  struct: string,
-  index: i32,
-  type: i32
-): string => {
-  const ty = `%struct.${struct}`
-  const llvm = emitter.llvm(type)
-  const ptr = emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`)
-  return emitter.fn.emitValue(`load ${llvm}, ${llvm}* ${ptr}${emitter.alignSuffix(type)}`)
 }
 
 /**
@@ -1017,7 +1006,7 @@ const optionalLinks = (chain: Node): i32 => {
     if (node.kind !== NodeKind.Call && (node.flags & FLAG_OPTIONAL) !== 0) {
       count = count + 1
     }
-    node = node.children[0]
+    node = chainReceiver(node)
   }
   return count
 }
@@ -1386,7 +1375,7 @@ const emitMapRoute = (emitter: Emitter, sig: FunctionSig, values: string[]): str
   }
   const fn = emitter.fn
   const table = `${emitter.llvm(sig.paramTypes[0])} ${values[0]}`
-  if (mapIntrinsicOf(sig) === MAP_RESERVE) {
+  if (mapIntrinsicOf(sig) === MapCall.Reserve) {
     const reserve = tableMethod(emitter, owner, "reserveSlots")
     fn.emit(`call void @${reserve.name}(${table}, ${emitter.llvm(reserve.paramTypes[1])} ${values[1]})`)
     return "void"
@@ -1483,14 +1472,14 @@ export const fusedCalleesOf = (
 /** Whether `sig` is an instance of `nish/map`'s `reserve` or `getOrInsert`, lowered at every call. */
 export const isMapRoute = (sig: FunctionSig): boolean => {
   const route = mapIntrinsicOf(sig)
-  return route === MAP_RESERVE || route === MAP_GET_OR_INSERT
+  return route === MapCall.Reserve || route === MapCall.GetOrInsert
 }
 
 /** The table functions a call of the `nish/map` instance `sig` is lowered to (`emitMapRoute`). */
 export const routeCalleesOf = (table: TypeTable, sig: FunctionSig): FunctionSig[] =>
   methodsNamed(
     routeOwnerOf(table, sig),
-    mapIntrinsicOf(sig) === MAP_RESERVE ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
+    mapIntrinsicOf(sig) === MapCall.Reserve ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
   )
 
 /** The methods of `owner` called `names`, those it has. */

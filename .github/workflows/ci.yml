@@ -43,8 +43,10 @@
 # sha256-macos: runtime/runtime-sha256.c's Apple detection, on its ARMv8
 #       kernel, natively on a macOS runner, under both NISH_SHA256 pins.
 # macos-keychain: nish/credential's Keychain backend against a throwaway
-#       keychain, through /usr/bin/security: tests/run.js's
-#       `credential-keychain` section, which skips on any other platform.
+#       keychain, through /usr/bin/security, and the roots
+#       pkiLoadSystemRoots takes from the machine's trust settings:
+#       tests/run.js's `credential-keychain` and `keychain-roots` sections,
+#       which skip on any other platform.
 # ref32-macos: a compact class's based ref32 link (any target but
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
@@ -71,8 +73,8 @@
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
 #       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
 #       windows-native, postgres-live, bootstrap and nish-cmp-elision, unless
-#       it changes the code only that job runs (cross-macos has no such
-#       exception), and the aarch64 rows of bootstrap, nish-cmp and
+#       it changes the code only that job runs (gfx-macos and cross-macos have
+#       no such exception), and the aarch64 rows of bootstrap, nish-cmp and
 #       nish-cmp-elision, to the Release PR and the release, which
 #       run every lane and row (docs/wp10-ci.md, "Deferred lanes"; ci:full
 #       runs them, and so does each change the script fails closed on, such as
@@ -426,7 +428,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
 
       # gcc-mingw-w64-x86-64 and mingw-w64-x86-64-dev are the mingw-w64
       # sysroot (/usr) the `windows` section links `nish --link --target
@@ -2122,6 +2124,9 @@ jobs:
   # and so runs on macOS alone. The section makes a keychain file of its own
   # and names it in every command; the runner's login keychain is not touched.
   # What the job runs is the section, so a check added there needs no edit here.
+  # WP75 S2: the Keychain's roots in std/crypto/pki-roots.ts, a second section
+  # here because it needs the same machine. That one does change the runner: it
+  # trusts and denies roots of its own in the admin domain, and removes them.
   macos-keychain:
     name: credentials in the macOS Keychain (macos-latest)
     needs: scope
@@ -2175,6 +2180,18 @@ jobs:
           grep -E "^PASS  credential-keychain: the store's round trips, quoting, limits and index$" "$RUNNER_TEMP/keychain.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/keychain.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/keychain.log"; then exit 1; fi
+
+      # The variable says this machine is a throwaway one, whose trust settings
+      # the section may change; without it the section skips, which fails here.
+      - name: The Keychain's trusted and denied roots
+        env:
+          NISH_TRUST_SETTINGS_TEST: "1"
+        run: |
+          set -o pipefail
+          node tests/run.js keychain-roots | tee "$RUNNER_TEMP/roots.log"
+          grep -E '^PASS  keychain-roots: a root the admin settings deny is not, and the other still is$' "$RUNNER_TEMP/roots.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/roots.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/roots.log"; then exit 1; fi
 
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
   # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and
@@ -2403,13 +2420,17 @@ jobs:
   # wgpu-native's Metal backend, and that both build there. A macOS runner is a
   # VM, so whether a Metal adapter answers is the VM's to say: the triangle's
   # checks are a counted skip when none does ("no GPU adapter answered"), and
-  # that is the one SKIP this step allows.
+  # that is the one SKIP this step allows. It is a release check: its lane has
+  # no `pullRequestPaths`, so a pull request that edits graphics code does not
+  # run it without `ci:full` or a case that fails closed, such as an edit to
+  # this job. A limit of 25 minutes cut runs off (docs/wp10-ci.md, "Deferred
+  # lanes", has the timings and the cases).
   gfx-macos:
     name: gfx (macos-latest, Metal)
     needs: scope
     if: needs.scope.outputs.gfx_macos != 'false'
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

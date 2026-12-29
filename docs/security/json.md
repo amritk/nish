@@ -34,6 +34,7 @@ follow in its section, where JSON-13 (Medium) is fixed.
 | --- | --- |
 | `std/json-tokenizer.ts` | `JsonLimits`; `JsonTokenizer`: `reset`, `next`, `skipValue`, `stringInto`, `stringLength`, `keyEquals`, `isInteger`, `numberI64`, `isU64`, `numberU64`, `isIntegral`, `numberF64`, and the scanners behind `next` (`value`, `key`, `open`, `close`, `literal`, `number`, `string`, `escapeCodePoint`, `integerScan`, `unsignedScan`, `numberSlow`); the helpers `jsonTokByteAt`, `jsonTokSkipBlank`, `jsonTokSkipDigits`, `jsonTokSkipPlain`, `jsonTokIsPlain`, `jsonTokHex4`, `jsonTokUtf8End`, `jsonTokUtf8Width`, `jsonTokUtf8Byte`, `jsonTokSigned`, `jsonTokPowerOfTen`, `jsonTokW64`, `jsonTokLeadingZeros`, `jsonTokEiselLemire`, `jsonTokPowerOfFive`, `jsonTokDigitsExceed` |
 | `std/json-lines.ts` | `jsonLineSpans`, which finds each NDJSON record with `indexOfByte` and reads no byte outside the array (it compiles under `--deny-panics`, as a `jsonLinesCheck` caller does: `tests/link/std_json_lines_deny_panics`); `jsonLinesCheck`, which tokenizes each record inside its span with the default `JsonLimits`, so a record past 128 levels or 256 number bytes answers its limit's code: "Each record is held to the default JsonLimits" in `tests/link/par_json_lines` (`[0,-9,0,-11]`, which a raised `maxDepth` and `maxNumberBytes` turn to `[0,0,0,0]`), and a span outside the array answers `JSON_TOK_ERR_WINDOW` (`[-13]`) |
+| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a `\u` escape, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
 
 Out of scope: `std/json.ts`'s `jsonField` and `jsonFields`, which read the
 compiler's own `--json` lines and validate nothing by design, and its writer
@@ -55,9 +56,9 @@ answered with `JSON_TOK_ERR_WINDOW` rather than a panic.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-1 | Low | `std/json-tokenizer.ts:1546` (`keyEquals`), `:1412` (`stringInto`) | Neither is constant time: `keyEquals` stops at the first byte that differs, so its timing says how long a prefix of the name matched. A key is a field name the program wrote, not a secret, and a value read with `stringInto` is copied in full whatever it holds. | **Accepted.** A program that compares a secret it received in JSON (a token, a password) copies it out with `stringInto` and compares it with `timingSafeEqual` from `nish/crypto/ct`, as it would any secret. |
-| JSON-2 | Low | `std/json-tokenizer.ts:369` (`JsonTokEnd`), `:844` (`reset`) | A window that ends within 64 bytes of 2^31 − 1 (past `JsonTokEnd`'s top) is refused with `JSON_TOK_ERR_WINDOW`, so that no offset the scanners add up (at most twelve past a position below the end) can overflow and panic. The guard's other arm, that `off + len` is summed in an `i64`, where it cannot overflow, before it is checked against `src.length`, is pinned by "WINDOW: an offset and a length of 2^31 - 1, refused without overflow" and "WINDOW: a length of 2^31 - 1 from 0": with a naive `off + len > src.length` the first panics with `attempt to add with overflow`. The ceiling arm itself is not reached by any test: a window passes the first test only inside its array, so ending past 2,147,483,583 takes an array of at least that many bytes. The language allows such a `u8[]` (`NISH_ARRAY_MAX` in `runtime/runtime.c` is 2^31 − 1 elements), but it is 2 GiB of memory on the host that runs the suite, which is the reason, not a limit of the language. | **Open.** The ceiling is one compare in `reset`; a test of it would allocate 2 GiB. |
-| JSON-3 | Low | `std/json-tokenizer.ts:905` (`next`) | Duplicate keys are two keys. `{"a":1,"a":2}` tokenizes as both members, and which one a reader keeps decides what it sees: `JSON.parse` keeps the last, a reader that stops at the first match keeps the first, and two components that disagree are a check bypassed (the shape of request smuggling). | **Fixed for `jsonDecode` callers** (#573). The tokenizer itself is unchanged: it still reports what is there, and a program reading tokens itself still decides, as its module header says. `jsonDecode` refuses a duplicate of a field with `JSON_DECODE_DUPLICATE` before the second value is read, at every depth (`std/json-typed.ts`, `duplicateField`; [The typed layer](#the-typed-layer); "a duplicate key: code" and "nested: a duplicate key in an element" in `tests/link/std_json_typed`). The one exception is a key `ignoreUnknown` steps over, whose duplicates are not refused: that is JSON-4. |
+| JSON-1 | Low | `std/json-tokenizer.ts:1529` (`keyEquals`), `:1395` (`stringInto`) | Neither is constant time: `keyEquals` stops at the first byte that differs, so its timing says how long a prefix of the name matched. A key is a field name the program wrote, not a secret, and a value read with `stringInto` is copied in full whatever it holds. | **Accepted.** A program that compares a secret it received in JSON (a token, a password) copies it out with `stringInto` and compares it with `timingSafeEqual` from `nish/crypto/ct`, as it would any secret. |
+| JSON-2 | Low | `std/json-tokenizer.ts:367` (`JsonTokEnd`), `:827` (`reset`) | A window that ends within 64 bytes of 2^31 − 1 (past `JsonTokEnd`'s top) is refused with `JSON_TOK_ERR_WINDOW`, so that no offset the scanners add up (at most twelve past a position below the end) can overflow and panic. The guard's other arm, that `off + len` is summed in an `i64`, where it cannot overflow, before it is checked against `src.length`, is pinned by "WINDOW: an offset and a length of 2^31 - 1, refused without overflow" and "WINDOW: a length of 2^31 - 1 from 0": with a naive `off + len > src.length` the first panics with `attempt to add with overflow`. The ceiling arm itself is not reached by any test: a window passes the first test only inside its array, so ending past 2,147,483,583 takes an array of at least that many bytes. The language allows such a `u8[]` (`NISH_ARRAY_MAX` in `runtime/runtime.c` is 2^31 − 1 elements), but it is 2 GiB of memory on the host that runs the suite, which is the reason, not a limit of the language. | **Open.** The ceiling is one compare in `reset`; a test of it would allocate 2 GiB. |
+| JSON-3 | Low | `std/json-tokenizer.ts:888` (`next`) | Duplicate keys are two keys. `{"a":1,"a":2}` tokenizes as both members, and which one a reader keeps decides what it sees: `JSON.parse` keeps the last, a reader that stops at the first match keeps the first, and two components that disagree are a check bypassed (the shape of request smuggling). | **Fixed for `jsonDecode` callers** (#573). The tokenizer itself is unchanged: it still reports what is there, and a program reading tokens itself still decides, as its module header says. `jsonDecode` refuses a duplicate of a field with `JSON_DECODE_DUPLICATE` before the second value is read, at every depth (`std/json-typed.ts`, `duplicateField`; [The typed layer](#the-typed-layer); "a duplicate key: code" and "nested: a duplicate key in an element" in `tests/link/std_json_typed`). The one exception is a key `ignoreUnknown` steps over, whose duplicates are not refused: that is JSON-4. |
 
 ## Fuzzing
 
@@ -98,7 +99,7 @@ depth of 128 and are refused at the 129th opener. The Node check holds every
 `y_` file's token stream, strings as UTF-8 and numbers as `numberF64`'s bits,
 to a walk of `JSON.parse`'s value.
 
-**Depth bombs** (`std/json-tokenizer.ts:1027`, `open`): an opener past
+**Depth bombs** (`std/json-tokenizer.ts:1010`, `open`): an opener past
 `maxDepth` is refused with `JSON_TOK_ERR_DEPTH` at its byte, before anything is
 pushed, and the depth stack is `maxDepth` bytes allocated once in the
 constructor, so 100,000 openers cost the same as 129: "DEPTH: a bomb of
@@ -106,7 +107,7 @@ constructor, so 100,000 openers cost the same as 129: "DEPTH: a bomb of
 128 levels fit the default". There is no recursion anywhere in the module, and
 `skipValue` loops over `next`.
 
-**Huge numbers** (`:1106`, `number`; `:1834`, `numberF64`; `:1635`,
+**Huge numbers** (`:1089`, `number`; `:1817`, `numberF64`; `:1618`,
 `integerScan`): a number longer than `maxNumberBytes` (256 by default) is
 refused with `JSON_TOK_ERR_NUMBER_LIMIT` ("NUMBER_LIMIT: 257 do not"); within
 it, an exponent stops being added up at 100,000 and the text goes to
@@ -186,7 +187,7 @@ bounded before it is scanned at all ("TOTAL_LIMIT: three bytes fit a total of
 3", "TOTAL_LIMIT: four are refused before anything is read", "TOTAL_LIMIT:
 even a malformed window is refused for its size").
 
-**Invalid UTF-8** (`:560`, `jsonTokUtf8End`): RFC 3629 §4's table row by
+**Invalid UTF-8** (`:543`, `jsonTokUtf8End`): RFC 3629 §4's table row by
 row, the second byte's range set by the lead, which refuses overlong forms,
 surrogates, code points past U+10FFFF and stray or missing continuation bytes
 ("UTF8: C0, an overlong lead" through "UTF8: an invalid byte in a key", and
@@ -196,7 +197,7 @@ cuts short". A byte of 0x80 or above outside a
 string is a syntax error. So `stringInto` only ever hands the caller valid
 UTF-8.
 
-**Lone surrogates** (`:1340`, `escapeCodePoint`): a `\u` escape of a high
+**Lone surrogates** (`:1323`, `escapeCodePoint`): a `\u` escape of a high
 surrogate must be followed at once by a `\u` escape of a low one, and a low
 surrogate may not stand alone; anything else is `JSON_TOK_ERR_SURROGATE`
 ("SURROGATE: a lone high surrogate" and eight more). RFC 8259 §8.2 allows them,
@@ -206,7 +207,7 @@ refuses would see different strings, which is the disagreement this record's
 threat model counts as a win. Refusing is the stricter reading, and it is what
 lets `stringInto` promise UTF-8.
 
-**Trailing garbage** (`:898`, `next`): after the top-level value only the four
+**Trailing garbage** (`:881`, `next`): after the top-level value only the four
 RFC 8259 blanks may follow; anything else, a second document or a NUL
 included, is `JSON_TOK_ERR_TRAILING` at its byte ("TRAILING: a second
 document", "TRAILING: a NUL after the value").
@@ -336,14 +337,14 @@ chooses the class, the limits and `ignoreUnknown`.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-4 | Low | `std/json-typed.ts:1517` (`unknownField`) | With `ignoreUnknown` set, a key that names no field is stepped over without being remembered, so a duplicate of such a key is not refused. Its value is checked by the tokenizer and never read, so no reading of it can differ between two components of this program. | **Accepted.** Remembering every unknown key would cost an allocation per key; a program that forwards the raw body to another parser leaves `ignoreUnknown` off. |
+| JSON-4 | Low | `std/json-typed.ts:1518` (`unknownField`) | With `ignoreUnknown` set, a key that names no field is stepped over without being remembered, so a duplicate of such a key is not refused. Its value is checked by the tokenizer and never read, so no reading of it can differ between two components of this program. | **Accepted.** Remembering every unknown key would cost an allocation per key; a program that forwards the raw body to another parser leaves `ignoreUnknown` off. |
 | JSON-5 | Low | `src/features/json/emit.ts:1754` (`emitJsonDecodeArrayBody`) | A nested object is decoded into the object its field already holds, and an array's elements into the objects it has, so two fields that hold one object are decoded into it twice and the second wins. | **Accepted.** It is what reuse costs, and it is in the rule (docs/LANGUAGE.md, "Typed JSON"); a program that shares an object between fields owns the sharing. |
-| JSON-6 | Low | `std/json-typed.ts:2058` (`string`) | A string that changes is a new arena string on every decode, so a server decoding a stream of distinct bodies into one object grows the arena by the strings it keeps, bounded by the bodies' size under `maxTotalBytes`. The bytes a string is decoded through are reclaimed at the call. | **Accepted.** Strings are immutable; a server that wants the arena flat releases per request what it decoded. |
-| JSON-17 | Low | `std/json-typed.ts:1563` (`unionTag`), `:1619` (`enterUnion`); `std/json-tokenizer.ts:1979` (`rewindObject`) | A tagged union's tag may be any key of its object. When it is not the first, `unionTag` steps over the values before it with `skipValue` to find the variant, and `enterUnion` rewinds to the object's first key, so those bytes are read twice; a union nested in what was stepped over reads ahead again when it is decoded. A body that puts every tag last makes each byte be read once per union object enclosing it, so a decode reads at most `maxDepth` + 1 times its input: 129 times at the default, never more. | **Accepted.** The bytes read twice are counted by `JsonTokenizer.unionReread` and pinned exactly ("deep reread 3248 of 384 true", below); the depth limit the read-ahead checks is tested ("deep 16 -9"). The bound is linear in the input for a fixed `maxDepth`, which the program sets; `skipValue` is iterative and recurses into nothing, so the read-ahead takes no native frames and allocates nothing. Tag-first input, what `jsonEncode` writes, reads every byte once. A program decoding untrusted input under a raised `maxDepth` keeps it low or rejects bodies whose tag is not first. |
+| JSON-6 | Low | `std/json-typed.ts:2059` (`string`) | A string that changes is a new arena string on every decode, so a server decoding a stream of distinct bodies into one object grows the arena by the strings it keeps, bounded by the bodies' size under `maxTotalBytes`. The bytes a string is decoded through are reclaimed at the call. | **Accepted.** Strings are immutable; a server that wants the arena flat releases per request what it decoded. |
+| JSON-17 | Low | `std/json-typed.ts:1564` (`unionTag`), `:1620` (`enterUnion`); `std/json-tokenizer.ts:1962` (`rewindObject`) | A tagged union's tag may be any key of its object. When it is not the first, `unionTag` steps over the values before it with `skipValue` to find the variant, and `enterUnion` rewinds to the object's first key, so those bytes are read twice; a union nested in what was stepped over reads ahead again when it is decoded. A body that puts every tag last makes each byte be read once per union object enclosing it, so a decode reads at most `maxDepth` + 1 times its input: 129 times at the default, never more. | **Accepted.** The bytes read twice are counted by `JsonTokenizer.unionReread` and pinned exactly ("deep reread 3248 of 384 true", below); the depth limit the read-ahead checks is tested ("deep 16 -9"). The bound is linear in the input for a fixed `maxDepth`, which the program sets; `skipValue` is iterative and recurses into nothing, so the read-ahead takes no native frames and allocates nothing. Tag-first input, what `jsonEncode` writes, reads every byte once. A program decoding untrusted input under a raised `maxDepth` keeps it low or rejects bodies whose tag is not first. |
 | JSON-22 | Low | `std/json-typed.ts` (`JsonDecoder.raw`), #3170 | A `JsonRaw` field keeps its value's text as the body gave it, so an object inside it may repeat a key: `{"a":1,"a":2}` is kept whole, and a program that later parses it decides which `a` it sees, as JSON-3 describes for the tokenizer. Every other limit applies inside it: the text is checked by `skipValue`, so the caller's `maxDepth`, `maxStringBytes` and malformed input fail the decode as they do elsewhere. | **Accepted.** Verbatim text is what the field is for (a schema's `default` or `example` is forwarded, not read); a program that reads inside one parses it with `JsonDocument`, whose duplicate-key rule it chooses. "raw dup" in `tests/link/json_kind_union` pins that the text is kept. |
 | JSON-7 | Low | `src/features/json/emit.ts:1055` (`emitJsonDecodeBody`), `:2284` (`emitJsonStopIfFailed`) | Decoding recurses one native frame per level of nesting, bounded only by the caller's `JsonLimits.maxDepth` (128 by default): a caller that raises it into the hundreds of thousands can overflow the stack on a deep enough body. And the writer refuses past 64 levels, so a value decoded at 65 to 128 levels does not encode back (`JSON_WRITE_TOO_DEEP`). | **Accepted.** The default is safe and the limit is the program's; docs/LANGUAGE.md ("Typed JSON") and the guide say to keep it to a few thousand, and name the 64-level writer limit. |
 | JSON-12 | Low | `src/features/json/emit.ts:2177` (`emitJsonDecodeMapBody`) | A `Map` field is emptied and filled anew on every decode, so its keys are new strings and its values new objects, arrays or maps each time: a server decoding a stream of bodies into one object grows the arena by the entries it keeps, bounded by the bodies' size under `maxTotalBytes`, as JSON-6's strings are. | **Accepted.** Reusing an entry would need its key found before the entry is kept or dropped, and would keep the old order where the input gives a new one; docs/LANGUAGE.md ("Typed JSON") says a map's entries are made anew. |
-| JSON-13 | Medium | `src/features/json/emit.ts:2177` (`emitJsonDecodeMapBody`), `std/json-typed.ts:1448` (`mapRoom`); the hash in `src/features/collections/emit.ts:176` (`emitStringHash`), `src/features/collections/emit.ts:320` (`seedHashKey`) and `std/collections.ts:71` (`hashKey`) | A `Map<string, V>` field takes its keys from the body, and the global `Map` hashes a string with unseeded FNV-1a and probes linearly, so a body can choose keys that all land on one probe chain and make each insert walk every key before it. Measured in review at `a336c929`, before any limit: a 278 KB body of 20,000 colliding keys decoded in 657 ms, against 2.4 ms for 20,000 ordinary keys (274x). | **Fixed.** Every `Map` and `Set` hashes a string with SipHash-1-3 under a 128-bit key the process draws from `getentropy` before `main`, so which keys share a bucket is not something a body can work out: the 4,096 keys of `tests/cases/map_hash_collide.ts`, which share one FNV-1a hash, took 8,386,560 key compares to insert under FNV-1a and take none now ("map_hash_collide: 4096 keys with one FNV-1a hash insert with under 16 key compares (8,386,560 unkeyed)", "map_hash_collide: the hash key is filled before main, and differently in two runs"), and under the key 00..0f the emitted hash and its 32-bit fold agree with a reference SipHash-1-3 checked against SipHash-2-4's published vector ("map_hash_kat: the string hash is SipHash-1-3 folded to 32 bits, as the reference computes it under key 00..0f"). Each module that hashes a string registers a constructor that fills `nish_hash_key` unless another already has, and panics before `main` when the entropy source fails rather than run unkeyed. The limit stays: `maxMapKeys` still bounds one decoding's keys, now as a bound on memory and not the only bound on time. What the key cannot reach: on wasm32 the bytes are whatever the host answers WASI's `random_get` with, and the constructor runs from `_start` or, in a reactor module, from `_initialize`, so an embedder that supplies predictable bytes, or calls an export without `_initialize`, leaves the hash keyed with what it supplied, or with zero. A reactor export that runs before `_initialize` and builds a table hashes it under the zero key, and once `_initialize` fills the key, lookups in that table miss. |
+| JSON-13 | Medium | `src/features/json/emit.ts:2177` (`emitJsonDecodeMapBody`), `std/json-typed.ts:1449` (`mapRoom`); the hash in `src/features/collections/emit.ts:176` (`emitStringHash`), `src/features/collections/emit.ts:320` (`seedHashKey`) and `std/collections.ts:71` (`hashKey`) | A `Map<string, V>` field takes its keys from the body, and the global `Map` hashes a string with unseeded FNV-1a and probes linearly, so a body can choose keys that all land on one probe chain and make each insert walk every key before it. Measured in review at `a336c929`, before any limit: a 278 KB body of 20,000 colliding keys decoded in 657 ms, against 2.4 ms for 20,000 ordinary keys (274x). | **Fixed.** Every `Map` and `Set` hashes a string with SipHash-1-3 under a 128-bit key the process draws from `getentropy` before `main`, so which keys share a bucket is not something a body can work out: the 4,096 keys of `tests/cases/map_hash_collide.ts`, which share one FNV-1a hash, took 8,386,560 key compares to insert under FNV-1a and take none now ("map_hash_collide: 4096 keys with one FNV-1a hash insert with under 16 key compares (8,386,560 unkeyed)", "map_hash_collide: the hash key is filled before main, and differently in two runs"), and under the key 00..0f the emitted hash and its 32-bit fold agree with a reference SipHash-1-3 checked against SipHash-2-4's published vector ("map_hash_kat: the string hash is SipHash-1-3 folded to 32 bits, as the reference computes it under key 00..0f"). Each module that hashes a string registers a constructor that fills `nish_hash_key` unless another already has, and panics before `main` when the entropy source fails rather than run unkeyed. The limit stays: `maxMapKeys` still bounds one decoding's keys, now as a bound on memory and not the only bound on time. What the key cannot reach: on wasm32 the bytes are whatever the host answers WASI's `random_get` with, and the constructor runs from `_start` or, in a reactor module, from `_initialize`, so an embedder that supplies predictable bytes, or calls an export without `_initialize`, leaves the hash keyed with what it supplied, or with zero. A reactor export that runs before `_initialize` and builds a table hashes it under the zero key, and once `_initialize` fills the key, lookups in that table miss. |
 | JSON-15 | Medium | at `65b8165a`: `src/features/collections/emit.ts:133` (`hashOf`), `:397` (`multiplyAddShift`), `:413` (`foldedMultiply`), `:358` (`spreadIntKey`); `std/collections.ts:82` (`homeBucket`) | Up to 0.28 a `Map` or `Set` keyed by an integer, a `boolean` or an enum hashed the key with MurmurHash3's `fmix32` (an `i64` with `fmix64`, folded), unkeyed. Both are bijections anyone can invert, so a peer that chooses the integers a program keys by (an id from a body, a port, a row number) can pick keys whose hashes share their low 16 bits after the fold into the home bucket, and make each insert walk every key before it. Measured at `65b8165a` with the 0.28 compiler: the 8,192 keys of `tests/cases/map_key_int_collide.ts` insert and are found about 210 to 220 times slower than as many ordinary keys. | **Fixed.** A key of 32 bits or fewer, a `boolean` and an enum hash by Dietzfelbinger's multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` by a folded 128-bit multiply, both under the two words of `@nish_int_hash_key`, which `seedHashKey` fills from `getentropy` before `main` as it fills the string key, spread with splitmix64 so that a structured entropy source still gives a usable `a`. The same flood now runs within a few percent of the ordinary keys (1.04 to 1.09x in review), and the case prints `true` where the 0.28 compiler's build prints `false` ("map_key_int_collide: native output matches .out"). What the key cannot reach: the `i64` hash is keyed but not provably universal (two words of key are too few for a universal family on 64-bit keys, docs/wp32-map.md §5.2), so its resistance is heuristic, as foldhash's is; and on wasm32 the key is what the host answers `random_get` with, as in JSON-13, except that before `_initialize` a reactor's integer key is zero, and multiply-add-shift under the zero key sends every key of 32 bits or fewer to bucket 0: a table built by an export that runs before `_initialize` is one probe chain. |
 | JSON-16 | Low | at `65b8165a`: `src/features/collections/emit.ts:138` (`hashOf`, `T_F64`), `:428` (`fmix64`), `:445` (`floatBits`) | A `Map` or `Set` keyed by an `f64` or `f32` still hashes the key's bits with `fmix64`, unkeyed, after folding `-0` into `+0` and every NaN into one, so a peer that chooses the floats a program keys by can make them collide as JSON-15's integers could. Reaching it takes a program that keys a table by a float the peer chose: a `jsonDecode` map field is keyed by strings only (`src/features/json/typed.ts:65`), and under the default `--number-mode i32` a decoded `number` is an `i32`, so the reach is a program built with `--number-mode f64`, or one that declares an `f64` key, keying by values from the input. A class instance key hashes its address the same way, but no input chooses an address. | **Open.** Keying the float hash is the integer change again on the canonical bits (`foldedMultiply` would serve), left out of #1107 to keep it to the keys the review measured; until then a program keying by peer floats converts them to a string or a scaled integer key. |
 | JSON-14 | Low | `std/json-typed.ts` (`jsonEncodeNumber`), at `18f35868` | A `JsonNumber` is written with `w.raw`, its bytes as they are. What decoding and `setText` put there is one JSON number, checked by the tokenizer, but `bytes` and `count` are fields a program can assign, and bytes it assigns are written unchecked, as anything handed to `w.raw` is. A `count` past `bytes.length` is no overread: `text()` panics on the range, as `String.fromBytes` does, and `jsonEncode` stops with the writer's `JSON_WRITE_BAD_WINDOW` (-7). | **Accepted.** The program is trusted, and the input cannot reach those fields except through `number` and `setText`; docs/LANGUAGE.md ("Typed JSON") names the two ways to set one. |
@@ -355,7 +356,7 @@ chooses the class, the limits and `ignoreUnknown`.
 | JSON-28 | Low | `std/json-constraints.ts` (`jsonCheckMultipleOf`), `std/json-number.ts` (`jsonNumberDivideSteps`), `std/json-typed.ts` (`takeMultipleOfSteps`), #3558 | A `multipleOf` on an `f64` or a `JsonNumber` field divides the number's text in decimal, one step per digit of the dividend (times all the divisor's digits when it has more than 18), and an exponent writes digits the body never sent: `1e1000000` is nine bytes and 1,000,001 steps. `JSON_NUMBER_MAX_STEPS` (2^20) bounds one value and nothing bounded the values, so an array of `1e1000000` cost about 100,000 steps for each byte of body, up to `maxTotalBytes` of them. | **Fixed.** `JsonLimits.maxMultipleOfSteps` (16,777,216) bounds the steps one input may take. `jsonNumberDivideSteps` counts a value's steps first (that it does so without dividing is read from the code); a value that would pass what is left fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`) and spends nothing, `reset` starts the next input with the whole budget, and under `coerce` the value takes its default like any other broken constraint. In `tests/link/json_check_state`, "16 of 1e1000000" decodes, "1000 of 1e1000000" is refused, which stops when the budget is removed, and "16 again after a reset", "coerced past the budget" and "a refused value spends nothing: 7 10" pin the other three: the last refuses a value of eleven steps and then reads one that needs what was left. A number `coerce` reads out of a string is divided without its quotes ("coerced from strings: 2.5 7 -3"). The check reads the number where it stands in the body and copies nothing ("kept by 500 divisions: 0"). A program that calls `jsonNumberMultipleOf` itself has the per-value bound alone (the "gap:" checks of `tests/link/std_json_number`). An integer field's `multipleOf` is one inline `srem` or `urem` and calls neither function (`tests/link/json_constraints/main.ll`). |
 
 The layer closes the tokenizer's JSON-3: a duplicate of a field is
-`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:1689` (`duplicateField`), before the second value is
+`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:1690` (`duplicateField`), before the second value is
 read, and so is a duplicate key of a `Map` field, compared once decoded, so an
 escape does not hide one (`src/features/json/emit.ts:2188`, `emitJsonDecodeMapBody`).
 
@@ -384,7 +385,7 @@ read").
 an element", "nested: a missing key in a | null object").
 
 **Type confusion.** Each value is read by the reader of its field's type,
-which refuses every other token (`std/json-typed.ts:1317`, `take`): a string
+which refuses every other token (`std/json-typed.ts:1318`, `take`): a string
 for an integer, an array for a scalar or a class, an object for an array, a
 number for a string, `null` for a field that is not `| null`, and a top-level
 value that is not an object ("a string for an i32: code" through "null at the
@@ -392,7 +393,7 @@ top: code", "nested: an element that is not an object", "nested: an object
 where the array is", "nested: null for an array that is not | null").
 
 An integer field takes only an integer written without a fraction or an
-exponent, in its range (`std/json-typed.ts:1796`, `integer`): "a fraction for an i32", "an
+exponent, in its range (`std/json-typed.ts:1797`, `integer`): "a fraction for an i32", "an
 exponent for an i32", "2^31 for an i32", "-2^31 - 1 for an i32", "-1 for a
 u32", "2^32 for a u32", "2^63 for an i64", "-2^63 - 1 for an i64".
 
@@ -435,7 +436,7 @@ or element holds a value its type cannot ("enum: 1 names no member: code",
 it are kept").
 
 **A string enum is read without allocating** (anchored at `936ba0b1`, after
-#1627). `JsonDecoder.enumString` (`std/json-typed.ts:1300`) takes one token
+#1627). `JsonDecoder.enumString` (`std/json-typed.ts:1301`) takes one token
 and answers `true` only at a string; any other value is `JSON_DECODE_TYPE`.
 The code the compiler writes then matches the string's decoded bytes against
 the members' strings with the key dispatch a class's keys use
@@ -933,7 +934,7 @@ document's bytes exactly as `key` and `string` escape a string of them
 and stringBytes as key and string write it"; `tests/link/std_json_writer`,
 "bytes: every byte value, minified, as string and key write it" and the lines
 after it). A window outside its array is `JSON_WRITE_BAD_WINDOW` before
-anything is written (`std/json.ts:1735`, `jsonWriterWindowOk`, which `keyBytes` (`:1343`) and `stringBytes` (`:1386`) call; "bytes: a
+anything is written (`std/json.ts:1722`, `jsonWriterWindowOk`, which `keyBytes` (`:1330`) and `stringBytes` (`:1373`) call; "bytes: a
 negative offset" through "bytes: keyBytes refuses a negative offset").
 
 `key` and `string` test and copy a string's bytes four at a time
@@ -1113,31 +1114,40 @@ where the two differ on purpose are the `differences:` and `depth:` lines.
 ## The schema validator
 
 `nish/json-schema` (#2023): `SchemaCompiler`, which compiles a JSON Schema of
-draft 2020-12 held in a `JsonDocument`, and `Schema.validate`, which checks a
+draft-04, draft-06, draft-07, 2019-09 or 2020-12 held in a `JsonDocument`, and `Schema.validate`, which checks a
 value of any `JsonDocument` against it. A server runs it on a body, and it may
-take the schema from a peer too.
+take the schema from a peer too. `nish/json-schema-file` (#2029):
+`SchemaFileLoader`, which compiles a schema from a file and reads the files its
+references name.
 
-**Anchors.** Every `file:line` in this section is at `200ebb171` on
-`feature/wp69-json-schema-runtime/s1-core`.
+**Anchors.** Every `file:line` in this section is at `e294b1dd5` on
+`feature/wp69-json-schema-runtime/s3-refs-file`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
 errors, or unusable with a reason. Depth, steps, the length of a name under
 `propertyNames`, subschemas, resources, patterns and the search for references
-each have a limit, and each limit has a case that fails without it. One finding
-is open: JSON-32 (Medium), the memory a call takes and does not give back.
-JSON-33, JSON-35, JSON-36, JSON-39, JSON-40 and JSON-41 (Medium) and JSON-34,
-JSON-37, JSON-38 and JSON-42 (Low) are fixed.
+each have a limit, and each limit has a case that fails without it. Three findings
+are open: JSON-32 (Medium), the memory a call takes and does not give back,
+JSON-43 (Low), a link swapped between the check of a schema file's path and its
+opening, and JSON-47 (Low), the list of missing documents made anew in each round.
+JSON-33, JSON-35, JSON-36, JSON-39, JSON-40, JSON-41, JSON-44 and JSON-46
+(Medium) and JSON-34, JSON-37, JSON-38, JSON-42 and JSON-45 (Low) are fixed.
 
 ### Scope
 
 | File | What |
 | --- | --- |
-| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `setDialect`, `setPatternSource`, `setBaseUri`, `addResource`, `missing`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+| `std/json-schema-file.ts` | `SchemaFileLoader`: `setRoot`, `maxBytes`, `maxFiles`, `compileFile`, `compile`; the mapping of a path to a `file:` URI and back, the choice of JSON or YAML, and the messages |
 
 Both documents are [the dynamic tree](#the-dynamic-tree)'s, whose limits hold
 before anything here reads them. What it calls is recorded elsewhere or has no
 record of its own: `nish/regex`, `nish/net/url`, `nish/json-equal`,
-`nish/json-format`, `nish/json-number` and `nish/json-pointer`.
+`nish/json-format`, `nish/json-number` and `nish/json-pointer`. The loader
+also calls `nish:fs`, and `nish/yaml`, `nish/yaml-json` and `nish/yaml-lines`
+([yaml.md](yaml.md)). A program that uses it reports the capabilities `fs.read`
+and `unsafe`, the second from `nish/yaml`'s own imports; a program that only
+uses `nish/json-schema` reports none.
 
 ### Threat model
 
@@ -1148,65 +1158,85 @@ and it does two things this module cannot check for it.
 
 - It tests for `SCHEMA_VALID`. A test for `SCHEMA_INVALID` alone lets the
   third answer, `SCHEMA_UNUSABLE`, through.
-- It leaves the schema's document as it was compiled. `validate` notices a
+- It leaves the schema's document, and every document it gave to `addResource`,
+  as it was compiled. `validate` notices a
   document that was cleared or parsed again and no longer has the schema's
   handle; it does not notice a member changed with `set`, or a new text whose
   values reuse the handle.
 
-A reference is resolved inside the schema's document only. Nothing here opens
-a file or a connection.
+The function a program gives to `setPatternSource` is trusted too. It is called
+once for each distinct pattern of a schema, on text the schema's author wrote,
+and no limit here counts the time or the memory it takes itself.
+
+`nish/json-schema` opens no file and no connection. It lists the absolute URIs
+a schema needs in `missing`, and they are the attacker's text when the schema
+is: a program that loads them itself must decide which it will load.
+
+`nish/json-schema-file` loads them, and only from `file:` URIs. A win against it
+is a file read outside the root the program set, or a call that reads without a
+bound or waits on a pipe. Without `setRoot` there is no fence: a schema may name
+any file the process can read, and the error tells its author whether that file
+exists and where it stops being JSON or YAML. The error can quote the file too,
+such as a key a map has twice or the value of a `$schema`. The root's
+own directories are trusted: see JSON-43. The loader keeps no other process
+from changing a file while it is read; what it read is what is compiled.
 
 ### Findings
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-32 | Medium | `std/json-schema.ts:2357` (`unique`), `:2152` (`equals`), `:2437` (`propertyNames`), `:2019` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A small value leaves memory too: `{"uniqueItems":true}` on `[{"a":1,"b":2},{"b":2,"a":1}]` leaves about 3.4 KB a call. Each `pattern` that fails leaves a copy of the pattern in its error: a pattern of 7,600 `\S` on `"ab"` leaves about 130 KB a call. The search tables of JSON-39 grow besides. The step limit bounds one call, not a server's sum of them. A long string takes far more, under common keywords. `minLength`, `maxLength`, `pattern` and `format` copy the string they check, and `additionalProperties`, `patternProperties` and `propertyNames` copy each member name, on every call. A thousand calls on one string or name of 100,000 units peak at 101 to 105 MB of resident memory, and at 202 MB under `propertyNames`; the same calls under `type`, `const`, `properties` or `required` peak at 13 MB, as under the schema `{}`. One call reaches 101 MB through an `allOf` of 1,000 `{"minLength":1}`. `compile` keeps what it took as well, also when it refuses the schema, and the compiler refuses it in an arena block too: one refused schema of 36 large patterns took a process to 403 MB, and three calls to 1,163 MB. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1724`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller, and `JsonDocument` to read a string or a name without copying it. The guide page names the keywords, gives the figures for a long string and for the small value, and tells a program that compiles strangers' schemas to have a memory limit for its process. |
+| JSON-32 | Medium | `std/json-schema.ts:2978` (`unique`), `:2770` (`equals`), `:3058` (`propertyNames`), `:2642` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A small value leaves memory too: `{"uniqueItems":true}` on `[{"a":1,"b":2},{"b":2,"a":1}]` leaves about 3.4 KB a call. Each `pattern` that fails leaves a copy of the pattern in its error: a pattern of 7,600 `\S` on `"ab"` leaves about 130 KB a call. The search tables of JSON-39 grow besides. The step limit bounds one call, not a server's sum of them. A long string takes far more, under common keywords. `minLength`, `maxLength`, `pattern` and `format` copy the string they check, and `additionalProperties`, `patternProperties` and `propertyNames` copy each member name, on every call. A thousand calls on one string or name of 100,000 units peak at 101 to 105 MB of resident memory, and at 202 MB under `propertyNames`; the same calls under `type`, `const`, `properties` or `required` peak at 13 MB, as under the schema `{}`. One call reaches 101 MB through an `allOf` of 1,000 `{"minLength":1}`. `compile` keeps what it took as well, also when it refuses the schema, and the compiler refuses it in an arena block too: one refused schema of 36 large patterns took a process to 403 MB, and three calls to 1,163 MB. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:2344`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller, and `JsonDocument` to read a string or a name without copying it. The guide page names the keywords, gives the figures for a long string and for the small value, and tells a program that compiles strangers' schemas to have a memory limit for its process. |
 | JSON-33 | Medium | `std/json-schema.ts`: `type`, `equals`, `compare`, `divide`, `required`, `propertyNames`, `matches`, `format`, `unevaluated` | An error's details were built before anything asked if the error would be kept, and were not charged. Under `not` or `if`, where every error is dropped, each item of a value still cost the keyword's text or the member name it failed on. A `type`, `const` or `enum` error was worse: `JsonDocument.stringify` makes a buffer for the whole document, so each one took the size of the schema. With 4,004 units of unrelated text in the schema, one failing item left 4,512 bytes under `type`, 4,584 under `const` and 4,632 under `enum`; with a member name of 4,000 units, one item under `not` left 12,136 bytes by `required` and 28,600 by `dependentRequired`. A small value with many such items could take memory far past both documents. | **Fixed.** Under `not` and `if`, and in a branch of `anyOf` after one that passed, no details are built (`unseen`). Elsewhere they are built in a buffer the size of the value they quote, which `schemaText` charges before it builds and `report` after. An error in a branch of `anyOf` or `oneOf` or an item of `contains` is built and charged, then dropped when the keyword passes, since only the later branches tell: a valid value can still take memory for it, within the step budget (`setMaxWork`) and counted under JSON-32. The same items leave 392, 464, 504, 56 and 56 bytes. The checks named "unseen: …" and "text: …" failed before. |
 | JSON-34 | Low | `std/json-schema.ts`: `format`, the compiler's `pattern` and `constant` | Two costs were charged less than they take. A `\p{…}` in a regular expression is a table of hundreds of ranges, and was charged by its few characters, both in a schema's `pattern` and in a value under `format: "regex"`. A `const` or `enum` value was measured without a charge, and measured again by every `const` inside it that a reference leads to, so nested ones cost the depth times the size. | **Fixed.** A property class is charged to the compile budget (`propertyWork`; 1,024 steps then, 16,384 since JSON-40), and each measured value is charged to the compile budget. "charge: format regex by its property escapes", "compile work: 1030 property classes" (written then for 16,500) and "compile work: 60 consts, each in the last, around a long string" failed before. |
-| JSON-35 | Medium | `std/json-schema.ts:1055` (the compiler's `pattern`) | A compiled pattern has a table with a row for each instruction and a column for each capture slot, and the limit on patterns counted instructions only. A pattern of 1,000 `()` and one repeat took 33 MB, ten took 314 MB and forty took 1,261 MB, from a schema of about 80 KB. | **Fixed.** A limit of its own held the tables of one schema to about 64 MB. Since JSON-41 they count toward `JSON_SCHEMA_MAX_PATTERN_BYTES`, at 8 bytes a cell, before the pattern is compiled. "compile: patterns of many groups, too large together" failed before. |
+| JSON-35 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`) | A compiled pattern has a table with a row for each instruction and a column for each capture slot, and the limit on patterns counted instructions only. A pattern of 1,000 `()` and one repeat took 33 MB, ten took 314 MB and forty took 1,261 MB, from a schema of about 80 KB. | **Fixed.** A limit of its own held the tables of one schema to about 64 MB. Since JSON-41 they count toward `JSON_SCHEMA_MAX_PATTERN_BYTES`, at 8 bytes a cell, before the pattern is compiled. "compile: patterns of many groups, too large together" failed before. |
 | JSON-36 | Medium | `std/json-schema.ts`: `member`, `required`, the dependent keywords, and the compiler's search for a reference | Looking for a name among an object's members was charged by the count of members, not by the text each comparison reads. A schema of 2,114 bytes on an object of 1,000 names of 1,000 units each (1,005,001 bytes) ran for 37.5 s inside the default budget. | **Fixed.** `searchCost` charges each member with the text it can share with the name, and the same call stops at the default budget after about 0.6 s. "charge: required compares the names it looks among", "compile work: 100 $refs among 100 long names" and "compile work: 1200 $refs among 1200 long names" failed before. |
-| JSON-37 | Low | `std/json-schema.ts:2126` (`format`) | A value under `format: "regex"` was charged by the instructions of its pattern, not by the table of JSON-35. 400 strings of 1,000 `()` took 5.8 s for 902,001 steps. | **Fixed.** `regexWork` charges the table too. "charge: format regex by its groups" failed before. |
-| JSON-38 | Low | `std/json-schema.ts:2152` (`equals`), `:2357` (`unique`) | Two numbers whose exponents are past 10^15 were compared as different even when equal, so `{"not":{"const":1e2000000000000000}}` passed `10e1999999999999999`. `const`, `enum` and `uniqueItems` were wrong the same way. | **Fixed.** `isHuge` finds such a number in either value, and the answer is `SCHEMA_UNUSABLE`. The checks "first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999" and "first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]" failed before. |
-| JSON-39 | Medium | `std/json-schema.ts:1055` (the compiler's `pattern`) | `nish/regex` keeps for each compiled pattern a table its searches build as they meet new text, measured at up to 3 MB, and it stays as long as the `Schema`. No limit counted these tables, so they grew with the number of patterns and the values matched: a process reached 197 MB with 300 distinct patterns, 652 MB with 1,000 and 1,148 MB with 3,000, under `pattern` or `patternProperties`. | **Fixed.** A schema has at most 128 distinct patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), and a pattern written twice counts once. The search tables of 128 patterns took a process to 374 MB at most in what was tried. Since JSON-41 each pattern's search table counts as 3,000,000 bytes toward `JSON_SCHEMA_MAX_PATTERN_BYTES`. "compile: 129 distinct patterns" and "compile: 129 distinct patterns, one in patternProperties" failed before. |
+| JSON-37 | Low | `std/json-schema.ts:2744` (`format`) | A value under `format: "regex"` was charged by the instructions of its pattern, not by the table of JSON-35. 400 strings of 1,000 `()` took 5.8 s for 902,001 steps. | **Fixed.** `regexWork` charges the table too. "charge: format regex by its groups" failed before. |
+| JSON-38 | Low | `std/json-schema.ts:2770` (`equals`), `:2978` (`unique`) | Two numbers whose exponents are past 10^15 were compared as different even when equal, so `{"not":{"const":1e2000000000000000}}` passed `10e1999999999999999`. `const`, `enum` and `uniqueItems` were wrong the same way. | **Fixed.** `isHuge` finds such a number in either value, and the answer is `SCHEMA_UNUSABLE`. The checks "first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999" and "first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]" failed before. |
+| JSON-39 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`) | `nish/regex` keeps for each compiled pattern a table its searches build as they meet new text, measured at up to 3 MB, and it stays as long as the `Schema`. No limit counted these tables, so they grew with the number of patterns and the values matched: a process reached 197 MB with 300 distinct patterns, 652 MB with 1,000 and 1,148 MB with 3,000, under `pattern` or `patternProperties`. | **Fixed.** A schema has at most 128 distinct patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), and a pattern written twice counts once. The search tables of 128 patterns took a process to 374 MB at most in what was tried. Since JSON-41 each pattern's search table counts as 3,000,000 bytes toward `JSON_SCHEMA_MAX_PATTERN_BYTES`. "compile: 129 distinct patterns" and "compile: 129 distinct patterns, one in patternProperties" failed before. |
 | JSON-40 | Medium | `std/json-schema.ts`: `propertyWork` | Compiling a `\p{…}` takes about 48 KB, and JSON-34's 1,024 steps let one schema have 16,384 of them. A schema of 160 patterns, each of 100 classes, took a process to between 749 and 765 MB while it compiled. | **Fixed.** A property class is 16,384 steps, so a schema has at most 1,024. 1,000 of them take a process to 50 MB, and to 56 MB inside a `[…]`. "compile work: 1030 property classes" failed before. |
-| JSON-41 | Medium | `std/json-schema.ts:1055` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
-| JSON-42 | Low | `std/json-schema.ts:2126` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
+| JSON-41 | Medium | `std/json-schema.ts:1488` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
+| JSON-42 | Low | `std/json-schema.ts:2744` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
+| JSON-43 | Low | `std/json-schema-file.ts:353` (`readFile`) | The root is checked against the path `realpathSync` answers (`:357` to `:359` of that file), and the file is then opened by that path (`:363`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
+| JSON-44 | Medium | `std/json-schema-file.ts:309` (`complete`) | The loader compiled the whole schema again for each file it added, and each compile kept its memory, so every limit of one compile held for a round and not for the call. A chain of files, each with one heavy pattern and each found only through the one before, took a process to 470 MB with 5 files, 1,719 MB with 10 and 3,249 MB with 20. A chain of 256 small files, inside the default `maxFiles`, took 2,632 MB and 2.18 s. | **Fixed.** The loader keeps one compile and goes on with it (`start` and `advance`, `std/json-schema.ts:3580` and `:3616`). The same files take 157, 314 and 407 MB, and the chain of 256 takes 38 MB and 0.03 s. "a chain of files keeps one compile, not one for every file" failed before. |
+| JSON-45 | Low | `std/json-schema-file.ts:208` (`schemaFilePrefix`) | A root whose resolved path does not start with `/`, as every path on a Windows drive, was kept without the `/` after it. A directory whose name starts with the root's, `C:/schemas-private` beside `C:/schemas`, would have passed the comparison. Read from the code; no Windows machine ran it. | **Fixed.** Such a path is no root, so `setRoot` answers `false` and nothing is read. "a path with a drive is no root" and "nor is the root of a drive" failed before. |
+| JSON-46 | Medium | `std/json-schema.ts:2141` (`resolve`), `:1993` (`lead`) | A reference that waits for a document was read again, its URI resolved and its pointer cut into names, each time a document was added, and each reading kept its memory. A chain of 128 files with 20 references each to a name the first file does not have took a process to 590 MB. With 256 files, or with 4,000 such references in the root file and a chain of 255, it took about 2 GB before the limit on work ended the compile. | **Fixed.** What a reference names is worked out once for each document and text and then kept (`leadOf`), and the list of those that wait is shortened in place. The same files take 13 MB, and the charge for work is unchanged. "is read once, not once for every document" failed before, and fails without `leadOf`. No case fails when only the shortening is undone, nor when only the check in `load` that skips a resource already held is. |
+| JSON-47 | Low | `std/json-schema.ts:2109` (`load`) | Each round of a compile lists every URI it does not hold in a new `missing` and a new `asked`, and both stay until the compile's memory is given back, so the memory grows with the absent URIs times the documents opened one after another. A schema with 4,097 references to absent documents and a chain of 999 added ones took a process to 235 MB, and one with 2,000 to 124 MB. A `compileFile` that finds a chain of 254 files its loader read before, with 4,097 absent references beside it, took 86 MB. | **Open.** The limit on work ends a larger one: of the shapes tried, up to 30,000 absent references and 1,023 documents, none took more than 235 MB. It takes a program that has added hundreds of documents which lead to each other in a chain. |
 
 **Untested guards.** These are read from the code only, since no input reaches
-them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:210`
-to `:292`) answer a fixed value for an index out of range, and `addSizes`,
+them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:269`
+to `:352`) answer a fixed value for an index out of range, and `addSizes`,
 `timesSizes` and `reachLabel` for a sum or product past `i32`. `propertyNames`
-(`:2437`) also stops when `newString` refuses the name, which it does for no name
+(`:3058`) also stops when `newString` refuses the name, which it does for no name
 within the longest length. In `restart`, emptying `todo` and setting `reach`
 change no answer.
 
 These are reached, but no case fails without them, because the call has given
 up by then and its answer stays `SCHEMA_UNUSABLE`:
 
-- the returns once a reason is set in `divide` (`:2080`), `comparable`
-  (`:2148`) and `collect` (`:2533`), and the loop in `additional` (`:2514`);
-- the cap `this.left()` on each `measure` (`:1919`, `:2165`, `:2363`), which
+- the returns once a reason is set in `divide` (`:2698`), `comparable`
+  (`:2766`) and `collect` (`:3154`), and the loop in `additional` (`:3135`);
+- the cap `this.left()` on each `measure` (`:2542`, `:2783`, `:2984`), which
   ends one pass over a value early.
 
-The highest budget `setMaxWork` keeps (`:2830`) has no case either: no call
+The highest budget `setMaxWork` keeps (`:3500`) has no case either: no call
 can spend it.
 
 ### Properties verified
 
 Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
-(quoted). A line said to fail was seen to fail with that check removed.
+(quoted), and those about files by `tests/link/std_json_schema_file`'s. A line said to fail was seen to fail with that check removed.
 
 **Nesting uses no stack, and is capped.** The walk keeps its frames in an
-array. `enter` (`:1806`) gives up at 4,096 open subschemas with
+array. `enter` (`:2426`) gives up at 4,096 open subschemas with
 `SCHEMA_UNUSABLE` ("depth: well below the cap", "depth: past the cap"). With
 the check removed, "depth: a $dynamicRef to itself" and "depth: past the cap"
 fail.
 
 **A reference loop that reaches no smaller value is refused by `compile`.**
-`cycle` (`:1609`) looks at every keyword that applies a subschema to the
+`cycle` (`:2224`) looks at every keyword that applies a subschema to the
 same value ("cycle: $ref to itself", "cycle: through allOf", and one line each
 for `anyOf`, `oneOf`, `not`, `if`, `then`, `else` and `dependentSchemas`); with
-the refusal in `build` (`:1652`) removed, these fail. A loop through a
+the refusal in `build` (`:2270`) removed, these fail. A loop through a
 member or an item is accepted, because the value gets smaller ("cycle: into a
 member is no cycle", "cycle: into an item is no cycle").
 
@@ -1215,30 +1245,30 @@ one is stopped by the depth cap ("depth: a $dynamicRef to itself") or by the
 budget ("work: a $dynamicRef to itself, on a smaller budget").
 
 **One `validate` spends a bounded number of steps.** Every operation and every
-subschema entered is a step, and `charge` (`:1741`) gives up past
+subschema entered is a step, and `charge` (`:2361`) gives up past
 `setMaxWork`'s limit, 16,777,216 unless the program sets another ("work: a
 schema that doubles", "work: the default budget", "work: a budget below zero is
 zero"). Work that grows with a size is charged by that size before it is done,
 except an error's text, which is charged as soon as it is built. Each such
 charge has a line that fails without it:
 
-- a `pattern` by the text times the pattern (`matches`, `:2019`):
+- a `pattern` by the text times the pattern (`matches`, `:2642`):
   "charge: pattern by the text and the pattern";
 - a member looked for by name, by the count of members and the text each can
   share with it (`searchCost`): "charge: required compares the names it looks
   among";
-- `multipleOf` by the steps of the division (`divide`, `:2067`):
+- `multipleOf` by the steps of the division (`divide`, `:2685`):
   "charge: multipleOf divides";
-- `uniqueItems` by all it reads (`unique`, `:2357`): "charge:
+- `uniqueItems` by all it reads (`unique`, `:2978`): "charge:
   uniqueItems reads the items", "charge: uniqueItems reads inside the items";
-- `const` and `enum` by both values (`equals`, `:2152`): "charge: enum
+- `const` and `enum` by both values (`equals`, `:2770`): "charge: enum
   reads a string it compares", "charge: enum reads a value it compares";
 - `format` by the text, or for `regex` by the program it compiles, its groups
-  and the memory its classes take (`format`, `:2126`): "charge: format reads a string",
+  and the memory its classes take (`format`, `:2744`): "charge: format reads a string",
   "charge: format regex by the pattern it names", "charge: format regex by its
   property escapes", "charge: format regex by its groups", "charge: format regex
   by the memory its classes take";
-- an error by its text (`report`, `:1952`): "charge: an error by the
+- an error by its text (`report`, `:2575`): "charge: an error by the
   text it holds", so a list of errors is bounded by the budget too. An error
   under `not` or `if` has no text; one that `anyOf`, `oneOf` or `contains`
   drops later is charged like one it keeps (JSON-33).
@@ -1253,54 +1283,148 @@ limits; `JsonRecoverReader`, the YAML loader and `set` do not. With the check
 removed, "name: past the cap" fails.
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
-`:845`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
-`:942`; "compile: 4097 resources"), 128 distinct patterns and patterns too
-large together (`pattern`, `:1055`; "compile: 129 distinct patterns", "compile:
+`:1156`; "compile: 100001 subschemas"), 4,096 resources over all
+its documents (`identify`, `:1334`; "compile: 4097 resources"; `open`, `:1203`;
+"and one more in another"), 128 distinct patterns and patterns too
+large together (`pattern`, `:1488`; "compile: 129 distinct patterns", "compile:
 patterns too large together", and the lines of JSON-35 and JSON-41) and 1,024
-rounds of the search for references (`resolve`, `:1533`;
+rounds of the search for references (`resolve`, `:2141`;
 "compile: 1025 references in a chain"). Each of those lines fails without its
 check.
 
 The bases, references, member searches, `const` and `enum` values and
-property classes are charged to a budget of their own (`:830`; "compile: more
+property classes are charged to a budget of their own (`:1134`; "compile: more
 references than the work allows", "compile work: 4000 $ids on a long base",
 "compile work: 4000 $refs on a long base", and those of JSON-34 and JSON-40).
 
+**The limits on patterns measure what is compiled.** Under `setPatternSource`
+the text the function returns is what `pattern` (`:1488`) sizes and hands to
+`regexCompile`, so a short pattern that becomes a huge one is refused like a huge
+one ("pattern: the limits measure the translation").
+
+**A pattern `nish/regex` refuses leaves no schema to use.** `compile` answers an
+`Err` that holds the pattern's pointer and the regex error, whether the pattern
+is as the schema wrote it or as the function returned it ("pattern: lookahead is
+refused", "pattern: a backreference is refused", "pattern: a refused key",
+"pattern: a refused translation is shown", "pattern: a refused translation of a
+key").
+
+**A dialect that is not known is refused.** A keyword can assert in one draft and
+be ignored in another, so to guess a dialect could let a value through unchecked.
+When the program names none, a `$schema` that is no draft's own URI makes
+`compile` refuse the schema ("says: 0 {"$schema":"http://example.com/mine"} on 1",
+"says: 0 {"$schema":""} on 1", "says: 0 {"$schema":7} on 1"), and so does a number
+that is no dialect in `setDialect` ("says: 5 true on 1"). A schema with no
+`$schema` is read as draft-07, which ignores the keywords later drafts added
+(`unevaluatedProperties`, `dependentRequired`, `prefixItems`) and every keyword
+beside a `$ref`: a program that takes schemas from a peer and wants those read
+names the dialect.
+
 **What was not decided is not a pass.** A limit reached, a number too large to
-compare or divide, a handle that names nothing and a schema document `validate`
-notices was parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
+compare or divide, a handle that names nothing and a document of the schema,
+an added one included, that `validate` notices was cleared or parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
 too large to compare", "results: a number too large to divide", "results: a
 handle that names nothing", "results: the schema's document parsed again",
+"is unusable once one is cleared",
 "results: which is neither a pass nor a fail").
 
 **One call does not change the next.** The kept walk is put back to its
-beginning by `restart` (`:1724`) however the last call ended. Fourteen
+beginning by `restart` (`:2344`) however the last call ended. Fourteen
 values, each after each, get the answer, errors, handles and steps a newly
 compiled schema gives ("reuse: a kept schema answers as a new one, the first
 error" and "…, every error"); some of the calls stop part way ("reuse: some of
 those stop part way, the first error"). With the reset of any of `errors`,
 `reason`, `work`, `saved`, `marks`, `nameOf` or `start` removed, these fail.
 
-**A reference out of the document is refused.** `{"$ref":"other.json"}` does
-not compile ("refused: {"$ref":"other.json"}"). The upstream tests that need
-another document are listed one by one as waiting, and one that starts
-to agree fails the run ("suite: the tests that wait").
+**A reference to what was not given is refused.** `{"$ref":"other.json"}` does
+not compile ("refused: {"$ref":"other.json"}"), and `missing` lists its absolute
+URI ("each missing resource once, in the schema's order, without a fragment").
+A resource that was added and is not reached is not read ("what a schema does
+not reach is not read"), and one whose document was cleared since does not
+compile ("and does not compile again").
 
-**The answers are JSON-Schema-Test-Suite's.** The draft 2020-12 files run from
-the pack in `tests/json-schema-suite`, required and optional, and each verdict
-is the suite's ("suite: the tests that ran") except in the tests listed as
-waiting. 1,455 tests ran and 85 wait. A schema that
-needs another document is refused (49 tests). Seven groups need `$schema` or
-`dependencies`, which are not read: they hold 36 tests, and 15 of the answers
-are not the suite's. Two more tests ask for a backreference and a lookbehind,
-which `nish/regex` does not have ("suite: the regular expressions nish/regex does
-not have").
+**A root holds every file the loader reads.** Each guard below was removed in a
+copy of the tree, and the lines it is quoted with failed.
+
+- What is compared is the resolved path, with a `/` after the root
+  (`std/json-schema-file.ts:357` to `:359`): "../ out of the root", "a file link
+  out of the root", "a directory link out of the root" and "a directory whose
+  name starts with the root's".
+- The file `compileFile` is given is held to it too ("the first file is held to
+  the root").
+- A root that is no directory leaves nothing readable, rather than everything
+  (`std/json-schema-file.ts:250`, `setRoot`): "a file is no root", "a missing
+  directory is no root", "after a root that failed, nothing is read".
+- A path that does not start with `/` once resolved, such as one on a Windows
+  drive, is no root (`schemaFilePrefix`, `std/json-schema-file.ts:208`): "a path
+  with a drive is no root", "nor is the root of a drive".
+- A file outside and one that does not exist get one error ("a missing file
+  outside gets the same answer", "and so does one inside"). A `..` kept from
+  the URI's own rules by an escaped slash is refused before anything is opened
+  (`schemaFilePath`, `:141`): otherwise a path out of the root and back would
+  load only when the directory it passes through exists ("a way back through a
+  directory outside").
+
+It does not promise three things. One is the window of JSON-43. The second is
+that a schema's author learns nothing about what is outside: a path that leaves
+the root and comes back in through a link outside, such as
+`/proc/<pid>/root/srv/schemas/x.json`, is read, so it tells whether that link
+is there. The third is what the compiler already holds: a document that was
+added, or a file that was read before `setRoot`, stays in reach ("a file
+outside, read before there was a root", "stays in the compiler after it").
+
+**Only a local file is named.** A reference with another scheme, another host,
+a port, a user, a password or a query is an error (`schemaFilePath`,
+`std/json-schema-file.ts:122`; "another scheme", "another host", "a port", "a
+user", "a password", "a query"), and so is a path with a NUL ("an escaped NUL") or one
+that is not UTF-8 ("a path that is not UTF-8").
+
+**What the loader reads is bounded.** One call reads at most `maxBytes` bytes
+over all its files, 16,777,216 by default ("a file of maxBytes is read", "a file
+of one byte more is not", "the limit is over all the files", "a limit below 0
+reads nothing"). `fileOpen` opens a regular file only, so a directory or a pipe
+is an error and nothing waits. Only the directory has a case ("a directory").
+
+One call reads at most `maxFiles` files, 256 by default ("maxFiles files are
+read", "one more is not"). The compiler's own limits, on patterns, subschemas,
+resources and work, hold over all of a call's files together, because the loader
+goes on with one compile when a file has been added.
+
+The memory of a compile is kept once and not once for every file ("a chain of files keeps one
+compile, not one for every file", JSON-44), and so is the text of a reference that
+waits while the files it needs are read ("is read once, not once for every
+document", JSON-46). The list of the documents that are missing is not: each
+round makes a new one (JSON-47, open). A chain of 256 small files takes a process to 38 MB in
+0.03 s, and the most seen with a heavy pattern in every file is 407 MB, where the
+limit on patterns refuses the schema.
+
+A program that loads schemas itself, with `missing` and `addResource`, calls
+`compile` again for each round. Each call starts over and keeps the memory of the
+one that failed (JSON-32), so such a program must bound the rounds and the bytes
+it loads.
+
+**The answers are JSON-Schema-Test-Suite's.** The files of all five drafts run
+from the packs in `tests/json-schema-suite`, required and optional, and each
+verdict is the suite's ("suite: the tests that agree" for 2020-12, and the same
+line under `draft4`, `draft6`, `draft7` and `draft2019-09`) except in the tests
+that are listed: 7,901 of 8,095 agree. Of the other 194:
+
+- 6 are the tests of one group in 2019-09 and in 2020-12 whose metaschema turns
+  the assertions off by `$vocabulary`, which is not read. One answer in each is
+  not the suite's: a valid value is refused;
+- 6 ask `format: "regex"` for a backreference or a lookbehind, which `nish/regex`
+  does not have;
+- 2 are the host name with `--` third and fourth that draft-04 and draft-06
+  allow, and which is refused;
+- 4 are draft-07's `contentEncoding` and `contentMediaType`, which that draft
+  lets a validator leave alone, so the invalid content is let through;
+- 176 are the 88 below, run again in draft-07 and in 2019-09.
 
 **88 more `format` answers are not the suite's, and each is an invalid string
 let through.** The 884 tests of the suite's other `optional/format` files, all but
 `ecmascript-regex`, run from the pack in `tests/json-schema-suite-format`, packed
-at the same commit. The 88 are
-listed by name, with the reason, in `tests/link/std_json_format/disagree.ts`: 58
+at the same commit. The same 88 are in the draft-07 and 2019-09 packs, and they are
+listed once, by name, with the reason, in `tests/link/std_json_format/disagree.ts`: 58
 of `idn-hostname` and 8 of `idn-email`, which are formats this module does not
 know and so passes, and 22 of `hostname`, which take a Punycode decoder or
 IDNA's tables to refuse.
@@ -1313,6 +1437,9 @@ on an internationalised name must not take `format` as proof that IDNA allows it
 ### Tests
 
 - `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
-  `std_json_schema`: every line quoted in this section.
+  `std_json_schema` and `std_json_schema_file`: every line quoted in this
+  section. Each has a twin under `--number-mode f64`, `std_json_schema_f64` and
+  `std_json_schema_file_f64`, and `std_json_schema_caps` and
+  `std_json_schema_file_caps` pin the capabilities.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
-  for `std/json-schema.ts` in both number modes.
+  for `std/json-schema.ts` and `std/json-schema-file.ts` in both number modes.

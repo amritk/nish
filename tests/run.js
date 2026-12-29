@@ -78,6 +78,7 @@ import {
   cImportSections,
   cImport2Sections,
   interopLibSections,
+  hppSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -131,9 +132,11 @@ import {
   nishRunnerSections,
   wasiLinksSections,
   wasmHostExportsSections,
+  gameInstallSections,
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
+  pageJoltSections,
   pageSizesSections,
 } from "./suite/wasm.js"
 import {
@@ -150,8 +153,10 @@ import {
   parMapVectorSections,
   fsExistsSyncThreadsLlSections,
   builderRuntimeSections,
+  tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
+import { stdPropertySections } from "./suite/property.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
 import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
 import {
@@ -233,6 +238,7 @@ nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
 stdFsmSections()
+stdPropertySections()
 sqliteObjectsSections()
 await crossLinkSections()
 await fileServerSections()
@@ -316,6 +322,7 @@ fbS4CountedPanicsSections()
 speedFlagsSections()
 playgroundLlvmSections()
 hostDatagramE2eSections()
+await gameInstallSections()
 await playgroundSections()
 closureNoAllocSections()
 await closureSignalsWasiSections()
@@ -326,6 +333,7 @@ signalsSections()
 netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
+await hppSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()
@@ -340,6 +348,8 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+tiersSections()
 pageCSections()
+await pageJoltSections()
 
 summarise()

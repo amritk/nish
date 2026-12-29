@@ -468,9 +468,7 @@ keeps the values stored:
   runs, after a join could have released it.
 
 Only a `string` or a `string | null` is carried this way. An array or an object
-holds pointers of its own, which no caller follows a level further down. Only a
-store that is its own statement is carried: an assignment's value is its
-right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+holds pointers of its own, which no caller follows a level further down.
 
 Inside the function the value is still in memory. A loop whose pass stores into
 an `xs` declared outside it gets no pass scope, and a `using a = arena()` block
@@ -480,8 +478,9 @@ that stores into an `xs` declared before it is refused.
 them as the call itself, as it follows the listing `readdirSync` returns. That
 covers an element read out of the array, a `for...of` variable over it, and a
 function that returns the array on. Passing the array to a function, `pop`, and
-every method but `join`, `indexOf` and `push` count as storing it, because each
-could hand an element back where the analysis does not follow. Reading `length`
+every method but `join`, `indexOf`, `includes` and `push` count as storing it,
+because each could hand an element back where the analysis does not follow. Reading
+`length`
 does not.
 
 *Tests:* `mem_return_array_scope`, where 1000 calls leave `Arena.used()` where

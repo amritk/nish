@@ -51,9 +51,10 @@ console.log(total)              // 10
 ```
 
 - **What moves:** every top-level statement (an expression, `if`, a loop,
-  `switch`, a block, a labelled statement, `throw`, `try`), every top-level
-  `let`, and every top-level `const` that is not exported and that no
-  declaration names. `return`, `break` and `continue` stay refused.
+  `switch`, a block, `throw`, `try`, and a labelled statement where
+  [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) is allowed), every top-level `let`, and every top-level
+  `const` that is not exported and that no declaration names. `return`, `break`
+  and `continue` stay refused.
 - **What stays:** functions, classes, interfaces, enums, types, imports, and
   a `const` that a function, a class or another staying constant names. That
   `const` is a [module constant](#module-constants) with all its rules, since a
@@ -591,7 +592,7 @@ and to a host function's buffer window
 storage is never lent. A lending to a function of the same module holds
 only while that function keeps the parameter in place: it may index it,
 read `.length` (never assign it or `++` it), loop over it with `for of`,
-call a method that reads it (`at`, `indexOf`, `slice`, `map`, …), call
+call a method that reads it (`at`, `indexOf`, `includes`, `slice`, `map`, …), call
 `fill`, `sort`, `reverse` or `copyWithin` as a statement, copy it with
 `String.fromBytes`, and lend it on to another such parameter or a buffer
 window. Anything else (binding it under another name, returning it,
@@ -1057,8 +1058,9 @@ it reads an enum as any of its members, which a member type cannot hold.
 The one exception is a union's tag: a member that tags a variant of a
 union is written as its name, or a string enum's member as its string,
 the union's [typed JSON](builtins.md#typed-json-nishjson-typed)
-tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type crosses to C and JavaScript exactly where its enum does, which
-is nowhere.
+tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type
+crosses to C exactly where its enum does, as the enum's own name, and to
+JavaScript nowhere.
 
 **A built-in type name may not be taken**: `enum i32 { ... }` is
 `` `i32` is a built-in type name and cannot be used for an enum ``
@@ -1113,14 +1115,23 @@ is the ambient form, which has nothing to declare against
 (`tests/cases/reject_enum_declare`; `declare const enum` too, since `declare`
 is written first).
 
-**An enum does not cross to C or JavaScript.** `--emit-header`, `--emit-dts`
-and `--emit-napi` have no spelling for one, so a function whose signature
-mentions a numeric enum is skipped with the note those generators write for
-every type they cannot carry (`weight(k: Kind): number: not declared; no C
-spelling for one of its types.`), and one whose signature holds a string
-enum is refused (NL4019, [String enums](#string-enums)). An enum is a type
-inside one module, as it is across a module boundary: give a host an `i32`
-or a `string` and keep the enum behind it.
+**A numeric enum crosses to C, and no enum crosses to JavaScript.**
+`--emit-header` writes each numeric enum an export reaches, through its
+parameters, its result or a field of a class it names, as
+`typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
+(`tests/interop/header-enums`). The typedef is the fixed-width integer
+because that is what the function takes; C chooses the width of an `enum`
+type itself. C checks nothing it passes, so a host must pass a member's
+value. An enum whose C names another declaration of the header takes is
+refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
+shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
+which every header includes, is written with `nish_enum_` before it, and so
+is a constant that joins into a C or C++ keyword: `SIZE.MAX` is
+`nish_enum_SIZE_MAX`, and `thread.local` is `nish_enum_thread_local`. `--emit-dts` and
+`--emit-napi` have no spelling for a numeric enum, so they skip a function
+whose signature mentions one, with the note they write for every type they
+cannot carry. A function whose signature holds a string enum is refused under
+each of them (NL4019, [String enums](#string-enums)).
 
 **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
 `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
@@ -2269,7 +2280,7 @@ A value is `T`-typed however it reached the receiver: a local inferred from a
 read through `this`, and the result of a generic call that returns its
 argument (`reject_generic_member_through_local`); a field of `new Box<T>(t)`,
 an element of `[t]` (`reject_generic_member_through_expression`); and a
-`Result<T, E>`'s `value`, `pop()` on a `T[]`, an assignment's value and `this`
+`Result<T, E>`'s `value`, `pop()` on a `T[]` and `this`
 copied into a local (`reject_generic_member_through_payload`). What decides it is where
 the value came from, never its type — at `T = Point` a `T` and a `Point` are
 one type, and only the `T` is refused
@@ -2675,8 +2686,9 @@ fold's identity `0.0` over an `f64[]` is an `f64` in either number mode
 **A function parameter may be called and passed on, and nothing else.**
 Passing it to another function-typed parameter forwards the callee as part
 of the key, so the innermost call is still direct
-(`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-in an array is
+(`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+[callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+that callee. Storing, returning, comparing or putting it in an array is
 `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
 (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 
@@ -2761,8 +2773,12 @@ a variable, not a field or an element, so a nullable one is read into a
 `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
 (NL2760, `reject_fnref_arg_element_nullable`,
 `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
-later argument of the same call assigns is refused, since the call reads it
-after its arguments where JavaScript reads it before them:
+statement inside an arrow in a later argument of the same call assigns is
+refused, since the call reads it
+after its arguments where JavaScript reads it before them. Passing a `const`
+instead settles the read and not the store, because an arrow argument never
+assigns a local of the function it is written in: the assignment moves
+before or after the call:
 `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
 (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
 another signature is refused as any other function argument is (NL2340,
@@ -3047,9 +3063,8 @@ so a reference directly in one — `Result<F, E>`, `Result<F | null, E>`,
 `Result<T, F>`, including through a generic's type parameter — is refused,
 `` `Result<(i32) => i32, string>` cannot hold a function reference in an arm: ... ``
 (NL2762, `reject_fnref_result`, `reject_fnref_result_generic`); an array of references in an arm holds the
-element place and compiles (`fnref_result_array`). An assignment used as a value,
-`k((r = inc))`, stores into its target and hands the same function on
-(`fnref_assign_value`). A set past
+element place and compiles (`fnref_result_array`). A local assigned a function
+hands the same one on wherever it is read next (`fnref_assign_value`). A set past
 eight members is warning NL9017, a choice at run time where a direct call
 makes none (`tests/wordings/nl9017_fnref_wide_set`): when each member is
 called with the reference's own arguments, the dispatcher loads it from a
@@ -4322,7 +4337,7 @@ rules keep the program's meaning the same either way:
 A `spawn`'s destination is a `const` local bound to a literal array or
 `new Array(...)` in the same function, used only by index, `.length`, a
 `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
-`join`, `set` or `fill` — never an argument, a task's argument, a stored
+`includes`, `join`, `set` or `fill` — never an argument, a task's argument, a stored
 value or a returned one, and never through `slice` or a method that takes
 a callback — so nothing else can reach it. Anything else is
 `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
@@ -5194,13 +5209,13 @@ the lower bound, only the upper bound, or the upper bound against another
 array's `length` stays unproven and is refused (`atomic_index_no_lower`,
 `atomic_index_no_upper`, `atomic_index_other_length`, and
 `atomic_index_unproven` with no guard at all). The index is judged as it
-stands once it is evaluated, before the later arguments run, so a later
-argument that rebinds it proves nothing (`atomic_index_later_arg`). The
+stands once it is evaluated, before the later arguments run. No later argument
+can rebind it, because an assignment is not a value (`atomic_index_later_arg`,
+`atomic_index_later_write`). The
 method checks it in its body, after every argument has run, so what that
 check passes on is known only past the call: a later argument's `x[i]`
 learns nothing from it (`atomic_index_later_read`), and the call leaves
-`0 <= i < a.length` behind only when no later argument assigns or calls
-anything. Rebinding `a` after the guard drops its facts, as for an array
+`0 <= i < a.length` behind only when no later argument calls anything. Rebinding `a` after the guard drops its facts, as for an array
 (`atomic_index_rebound`). The
 method itself still lists its own `index` site, at its declaration, since
 its body is the check; a caller does not inherit it (`callerProven`), so
@@ -5864,7 +5879,8 @@ export const main = (): i32 => {
   few one at a time, in Nish: the loop tests prove every lane in range, so
   there is no runtime kernel and no `memcmp` call to reach.
 - **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
-  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  one argument (`tests/cases/reject_bytes_index_of_from`), and so does its
+  `includes`; a search from an
   offset is `indexOfByte(b, byte, from, to)`.
 - **They are variable-time.** A mismatch returns at its block, so how long a
   call takes says where the first difference is. Compare a secret with
@@ -6494,7 +6510,9 @@ at compile time, so `puts("hello")` has no check and no site. So is a local
 the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
 < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
 the branch it fails, so `if (s.indexOf("\u0000") >= 0) { return … }` before
-the call leaves no check (`tests/link/ffi_nul_guarded`). Every other string
+the call leaves no check (`tests/link/ffi_nul_guarded`).
+`s.includes("\u0000")` proves it where it is false
+(`tests/link/ffi_nul_includes`). Every other string
 is checked with one scan of the bytes C is about to read anyway.
 
 **`string | null` passes `NULL` for `null`**, and checks only a string.
@@ -6815,7 +6833,9 @@ ffi.ok:
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
   operating system:
   `` `cErrno` reaches the operating system, and a wasm32 build has none to reach ``
-  (`reject_ffi_errno_wasm`). `--profile wasi` links wasi-libc and keeps it.
+  (`reject_ffi_errno_wasm`). A build with `--emit-dts` and no `--target` is a
+  page's module too, and is refused the same way at the import
+  (`tests/link/ffi_errno_page`). `--profile wasi` links wasi-libc and keeps it.
 - **It is `nish:unsafe` and an `unsafe` call** to `--deny unsafe`, like every
   export of the module; it reads a defined value and is no panic site.
 
@@ -6954,9 +6974,9 @@ passes a buffer is refused by `--deny ffi` like any other foreign call.
 32 bits there and the length check is the same 64-bit compare, but a C
 function whose count is a `size_t` takes 32 bits: declare its count `u64`
 only on a target where `size_t` is 64 bits, until a later release gives the
-count a target-width type. A freestanding wasm build (`--target wasm32`)
-refuses a `declare function`, so a buffer declaration is for `--profile
-wasi` there (see "Host modules" below).
+count a target-width type. For a page or a `--profile wasi` build, write
+`CountedBy<Float32Array, "n">` and a `u32` count, and pass
+`toU32(v.length)` (`tests/page-c/calls`).
 
 ### `CountedBy`: a buffer that names its count
 
@@ -7125,14 +7145,37 @@ through another owner (`_owner_cycle`). No type parameters and no
 `implements` (`_generic_class`, `_implements`), and no `static readonly
 json` (`_json`). A handle class may be `export`ed, and an importing module
 opens, lends, closes and owns it as its own module does: the close is the
-exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
-entry module is the exception: its exports are C symbols, and a C caller
-given or lent a handle runs no close, so it exports no handle class and no
-function whose parameters or result name one: `` Handle
-class `File` cannot cross an export of the entry module ``
-(`tests/link/reject_handle_entry_export`). A library module's handle
-class and the functions that name one link to its importers but stay out
-of `--emit-header`, `--emit-dts` and `--emit-napi`
+exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
+
+**It crosses an export to C with its close.** `--emit-header` writes a
+handle class an export names as an opaque `typedef struct File File;` beside
+`void File_free(struct File *handle);`, which runs what leaving a `using`
+block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
+(`tests/interop/header-handles`). A handle a function returns is the host's
+to free once; one the host passes stays the host's, unless the function keeps
+it in a handle it makes or fills, whose free then closes both. Only a class an export
+names has a `File_free`. One whose `File_free` is already another function
+is refused (`tests/link/reject_header_handle_free_name`), and so is one
+that shares its C name with a function the header declares
+(`tests/link/reject_header_handle_typedef_name`).
+
+**`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
+destructor and can be moved and not copied (`tests/hpp/handles`). An export
+that puts a name in the C header which the compiler knows as the C library's
+is refused, whether it is a function (`rand`), a type (`div_t`) or an
+enum's member (`SEEK.SET`, which C spells `SEEK_SET`). So is one named
+like the header's namespace, and so is a handle class named like a wrapper's
+member:
+`` every handle's class has a member `release`, so the C++ header
+`--emit-hpp` writes would not compile: rename it `` (NL4023,
+`tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+
+**A JavaScript host is given none,** because it runs no close. In a build
+that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
+module, the entry exports no handle class and no function whose parameters or
+result name one: `` Handle class `File` cannot cross an export of the entry
+module `` (NL2827, `tests/link/reject_handle_entry_export`). A library
+module's still link to its importers, and those sidecars leave them out
 (`tests/link/ffi_handle_sidecar`).
 
 **The write.** The constructor writes a native field once, as
@@ -7448,26 +7491,52 @@ and no `export` (NL2746; an opaque one may be exported, see
 [A binding exported from one module](#a-binding-exported-from-one-module)) —
 each pinned by a `reject_ffi_struct_*` case.
 
-**It stays in its module.** It cannot be a parameter or the return type of an
-exported function or an exported class's method, or a field of an exported
-class or interface: `` `declare class Point` cannot be a parameter of an
-exported function `` (`reject_ffi_struct_export_param`, `_return`, `_method`,
-`_field`, `_interface`). A type that holds one is refused there too, however deep —
-through `Result`, `T | null`, an array, a generic instance or a class of
-this program: `` `Wrap` holds a `declare class Point` and cannot be a
-parameter of an exported function `` (NL2756,
-`reject_ffi_struct_export_result`, `_generic`, `_holder`, `_holder_nullable`). So no `.d.ts`
-or N-API binding ever describes one, and `--emit-header`, which lists every
-class of the program, declares a class that holds one only as an opaque
-`typedef struct Holder Holder;` (`tests/ffi-struct.js`, `docs/wp27-ffi.md`
-§9g).
+**It crosses an export of a native build.** An exported function, a
+method of an exported class or a field of one may name it, or a type that
+holds it, and `--emit-header` writes the struct's definition with a static
+assertion on its size and on the offset of every field, so a host compiled
+for another layout does not compile (`tests/interop/header-structs`). The
+header writes only the structs an export reaches: a class no export reaches
+that holds one is the opaque `typedef struct Holder Holder;`
+(`tests/ffi-struct.js`).
 
-**It is a native build's.** A wasm module a page loads — freestanding wasm,
-or any build that writes `--emit-dts` — links no C to lend a struct to, and
-its IR is laid out for wasm32 later: `` `declare class Point` declares a C
-struct, and a wasm module a page loads links no C to lend it to `` (NL2757,
-`tests/wordings/nl2757_declare_class_emit_dts`, `nl2757_declare_class_wasm32`).
-A `--profile wasi` build is wasm32 from the start and keeps it.
+**An importing module may use one, and cannot name it.** A Nish module that
+imports such a function holds the struct it returns, passes it on, and reads
+and writes its fields (`tests/link/export_layout_importer`). It cannot write
+the class's name, so it declares no parameter of it and builds none with
+`new`.
+
+**A class whose name C cannot take is moved.** A keyword, or a name of a
+header every generated one includes, is written with `nish_struct_` before
+it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
+those headers, or a keyword, has a `_` after it, `NULL_`, and another while
+a field beside it has that name. A parameter moves the same way. A handle class moves the same
+way, and its free keeps its own name, `size_t_free`.
+
+**The header's definition is the host's to read.** The definition has the
+struct's own tag, so a header that defines the same tag, such as the C
+library's, cannot be included beside it. A `struct Point *` a function
+returns is an arena object, which the host reads before it resets the arena
+and never frees.
+
+**A JavaScript host is given none.** Under `--emit-dts`, `--emit-napi`,
+`--emit-napi-async` and in a wasm module the signature is refused:
+`` `declare class Point` cannot be a parameter of an exported function ``
+(NL2756, `reject_ffi_struct_export_param`, `_return`, `_method`, `_field`,
+`_interface`), and so is one naming a type that holds it, however deep —
+through `Result`, `T | null`, an array, a generic instance or a class of this
+program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
+an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
+`_holder`, `_holder_nullable`). The declaration itself stays in its module
+(NL2746, below), and so does an exported `declare function` that takes one.
+
+**It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
+out for wasm32, so a page lends one to the C it links
+(`tests/page-c/calls`). A build with `--emit-dts` and no `--target` makes a
+page's module without knowing it is wasm32, so a pointer field, whose size
+differs, is refused there: `` Field `next` of `declare class Node` is a
+pointer, which is eight bytes in this build and four in the wasm module a
+page loads `` (NL2952, `tests/link/ffi_layout_page_pointer`).
 
 **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
 any class without a constructor (`reject_ffi_struct_new_args`), and an object
@@ -7770,35 +7839,39 @@ declare void @counter_free(i8*)
   %4 = call i32 @counter_bump(i8* %3, i32 1)
 ```
 
-- **The importer reaches `ffi`, not the binding's module.** The call is where
-  C runs, so the capability report and `expected.caps.json` charge `ffi` to the
-  function that makes it, through every function that calls that one, and
-  `--deny ffi` refuses the program with the chain from `main` to the call
-  (`tests/link/export_declare_deny_ffi`). The module that only declares the
-  binding reaches nothing.
-- **A `declare class` with fields stays in its module**:
-  `` `declare class Point` cannot be exported: it has fields, and a C struct
-  layout is built and read only in the module that declares it `` (NL2746,
-  `tests/link/export_declare_layout`), and an exported `declare function` that
-  takes one, `| null` or not, is refused as an exported function of this
-  program is (NL2756, `tests/link/export_declare_layout_param`,
-  `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
-  is refused before that, because no `declare function` takes either
-  (`export_declare_layout_array`, `export_declare_layout_result`). Only an
-  opaque class, which every module holds as the same C pointer, crosses.
-- **A binding is not re-exported.** `export { counter_new } from "./sys"` is
-  refused as every re-export is (`tests/link/export_declare_reexport`), and
-  so is `import * as sys from "./sys"` (`tests/link/export_declare_namespace`):
-  a module that wants the binding imports it by name from the module that
-  declares it.
-- **It is a binding between modules of one program, and the program links the
-  C library** as it would for a declaration of its own. The symbol stays C's:
-  no module defines it, so `--emit-header`, `--emit-dts` and `--emit-napi`,
-  which describe the functions the program defines for a host, leave it out
-  however it is exported (`tests/link/export_declare_header`). The
-  `--emit-capabilities` report lists it under no module's functions either:
-  the `ffi` a call of it reaches is the caller's, witnessed at the call
-  (`tests/link/export_declare_handle`).
+**The importer reaches `ffi`, not the binding's module.** The call is where
+C runs, so the capability report and `expected.caps.json` charge `ffi` to the
+function that makes it, through every function that calls that one, and
+`--deny ffi` refuses the program with the chain from `main` to the call
+(`tests/link/export_declare_deny_ffi`). The module that only declares the
+binding reaches nothing.
+
+**A `declare class` with fields stays in its module**:
+`` `declare class Point` cannot be exported: it has fields, and a C struct
+layout is built and read only in the module that declares it `` (NL2746,
+`tests/link/export_declare_layout`). An exported `declare function` that
+takes one, `| null` or not, is refused in every build, where an exported
+function of this program is refused only for a JavaScript or WebAssembly
+host (NL2756, `tests/link/export_declare_layout_param`,
+`export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+is refused before that, because no `declare function` takes either
+(`export_declare_layout_array`, `export_declare_layout_result`). Only an
+opaque class, which every module holds as the same C pointer, crosses.
+
+**A binding is not re-exported.** `export { counter_new } from "./sys"` is
+refused as every re-export is (`tests/link/export_declare_reexport`), and
+so is `import * as sys from "./sys"` (`tests/link/export_declare_namespace`):
+a module that wants the binding imports it by name from the module that
+declares it.
+
+**It is a binding between modules of one program, and the program links the
+C library** as it would for a declaration of its own. The symbol stays C's:
+no module defines it, so `--emit-header`, `--emit-dts` and `--emit-napi`,
+which describe the functions the program defines for a host, leave it out
+however it is exported (`tests/link/export_declare_header`). The
+`--emit-capabilities` report lists it under no module's functions either:
+the `ffi` a call of it reaches is the caller's, witnessed at the call
+(`tests/link/export_declare_handle`).
 
 ### `readStruct`: a struct out of memory C owns
 
@@ -7907,7 +7980,8 @@ with
 `` C called the callback `visit` after the call that registered it returned ``
 (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
 the call, as `sqlite3_create_function` keeps one, is therefore not a use
-this rule allows. The counter is per function, not per call: while two
+this rule allows; `nish/sqlite` registers a C function of its own instead,
+and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
 threads each run a call that passed the same function, C on either thread
 may call it, and the check cannot tell which registration it came through.
 On `wasm32` the counter is a plain global, so the thread half is not
@@ -7950,6 +8024,32 @@ reference held in a variable or computed by an expression is NL2881
 (`c_callback_reject_variable`). The address is of the function named at
 the call, so none of these has one. A [function reference](#function-references)
 is still a tag this program's dispatchers read, never an address.
+
+**Or a function parameter passed on.** A function whose own parameter is
+written as an inline function type may hand that parameter to C, so a
+library can take a program's function and keep the `declare function` to
+itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+```ts
+declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+```
+
+[Each call of `each` is compiled for its callee](#function-parameters), so
+C is given the function that call named, and may call it while the C call
+runs, which is less than while `each` runs. C's parameter may be `| null`; `each`'s
+own may not, since a nullable parameter is a variable.
+
+**A passed-on function keeps every rule here.** An arrow is still NL2877 and
+one that captures NL2878, reported where the arrow is written
+(`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
+(`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+generic function has no one address, and an arrow that calls it has none
+either: write a function that calls it, and name that. The parameter is
+still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+is NL2587, also when a top-level function has the same name (`_shadow`).
 
 **The cost.** Around the call: the counter's load, add and store and an
 atomic add before C, the same after. In the entry, over a C callback: the
@@ -8037,6 +8137,36 @@ does not hold for a source whose meaning is "whatever this C function does"
 other way round: a golden `.ll`, an `llvm-as` pass, a native round trip against
 real libc, and the attribute assertions.
 
+### C in a page
+
+**A page's module calls C.** A build with `--target wasm32`, or with
+`--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
+as a native build does. Their C is linked into the module, so the page imports
+nothing for it. A C variable and `cErrno` are refused there: a C function that
+answers the value stands in for each.
+
+- **`--emit-link <file>` writes what to link**: the entries of the root's
+  `nish.link`, and of every dependency's it grants, one argument a line for
+  `scripts/build.sh --link-file`. The file is written on every compile, empty
+  when nothing is named. It is for a page's module: a native or WASI build, and
+  `--link`, refuse the flag. A page with something to link and no
+  `--emit-link` is refused, and nothing is written (exit 2,
+  `tests/page-c/calls.js`).
+- **The keys**: `sources`, `includeDirs`, `defines`, `objects` and
+  `staticLibraries` link as natively, and an object is one for wasm32. In
+  `libraries`, `m`, `c` and `pthread` are in the C library every such page has.
+  Any other library, and `libraryDirs`, `pkgConfig`, `frameworks` and `rpath`,
+  are native code's: `` `z` in `libraries` is native code's, and a page is a
+  wasm module: name the library's C files in `sources` `` (NL3060).
+- **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **A C function and a [host module](#host-modules-the-functions-a-page-supplies)'s
+  function have different names**, whichever modules declare and import them: a
+  page's module has one symbol of a name, so rename the host module's function
+  (NL3074, `tests/link/ffi_host_name_clash`).
+- **C constructors run once**, before any export is called: the loader calls the
+  module's `_initialize` when the program links anything.
+- **A refused program writes no link file.**
+
 ### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it
@@ -8122,11 +8252,9 @@ lose `readnone` and `willreturn` as for a C declaration. `wasm-ld` makes it
 an import with no `--allow-undefined`.
 
 **A host module exists only in a freestanding wasm build.** A native or
-`--target wasm32-wasi` build that imports one is refused (NL3050). A build
-that makes a page module (`--target wasm32`, or `--emit-dts` with no
-`--target`) refuses a `declare function` (NL2666): the module links no C, so
-the declaration would be an import the page does not supply. `--target
-wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
+`--target wasm32-wasi` build that imports one is refused (NL3050). A
+function imported from a host module is the page's; a `declare function` in
+the same program is C's, which the page links (see "C in a page" above).
 
 **The loader and its types.** `--emit-dts` adds
 `Imports = { host: typeof import("./host") }` to the `.d.ts`, and `load`
@@ -8149,22 +8277,28 @@ the TypeScript reading calls the same functions.
 `std/` module imports `nish/gfx/page`, a host module with no file whose
 text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
 supplies it: its functions are wasm imports from module `nish/page/gfx`,
-beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has six:
 `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
-shows a frame's pixels,
+shows a frame's pixels;
 `nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
-makes an image, and
+makes an image and
 `nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
-writes a rectangle of one of its layers (WP113 S1). A module imports only the
-ones it calls. The first and the last are
-buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
+writes a rectangle of one of its layers (WP113 S1);
+`nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32`
+declares a mesh and answers its number plus 1, and
+`nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32` and
+`nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32`
+send the next of its floats and of its indices (WP114 S1). A module imports only the
+ones it calls. Those that take an array are
+buffer windows as below, so `gfxPresentPixels`, `gfxImageWrite` and `gfxMesh` lend the caller's array
 to the page as any window is lent: a copy with two memories, the array itself
 with `--memories 1`. In a build no page instantiates, a native one or
 `--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
 linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+defines all six. A call to one is no `ffi` call: it only takes the caller's pixels for
 the GPU, so `--deny ffi` and `--deterministic` let a program that presents
-a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
+a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`).
+A program outside `std/`
 that imports it is refused (NL3064,
 `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
 `tests/link/reject_page_module_user`).

@@ -137,8 +137,12 @@ a new key may not repeat one:
 | `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
 | `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
 
-This prints all 55 from the source, and `LAST` of `std/ui/node`, which has no
-key: its slots hold references, and the page is given no view of those.
+This prints 86 names from the source: the 55 above, the 22 under
+[Keys this package adds](#keys-this-package-adds), eight that are in no table
+here (`GFX_BLOOM`, `GFX_EVENT_AT`, `GFX_NATIVE_LOCK`, `GFX_NATIVE_MOTION`,
+`GFX_STREAM`, `GFX_STREAM_RING`, `GFX_WINDOW_VIEW` and `REASONS`), and `LAST` of
+`std/ui/node`, which has no key: its slots hold references, and the page is given
+no view of those.
 
 ```bash
 grep -rhoE '^(export )?const [A-Z][A-Z0-9_]*(: [^=]+)? = new [A-Za-z0-9]*Array\b' std --include=*.ts |
@@ -155,9 +159,7 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 192 KiB of vertices, 49,152 floats | here |
-| `GFX_MESH_INDICES` | `nish/gfx/mesh`, S3 | 64 KiB of 16-bit indices, two an int | here |
-| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Where each mesh sits in the pool | here |
+| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Each of 1,024 meshes' floats, indices and largest index, and whether all of it was sent, 4 ints a mesh | here |
 | `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
 | `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
@@ -174,7 +176,14 @@ named here, because the plan describes the storage without naming it.
 | `DEVICE_CTRL` | `nish/host/device`, WP115 S5 | Vibration and share requests, the share's state and two lengths | here |
 | `DEVICE_TITLE` | `nish/host/device`, WP115 S5 | The title to share, in UTF-8 | here |
 | `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
+| `SAVE_CTRL` | `nish/host/save`, WP114 S5 | Request, state, length and whether the program opened it | here |
+| `SAVE_TEXT` | `nish/host/save`, WP114 S5 | The last text saved, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
+| `GFX_PICTURES`, `GFX_PICTURE_PATHS` | `nish/gfx/picture`, WP113 S8 | The picture files a program loads, 8 ints a load, and the bytes of their paths | here |
+| `GFX_SAFE_EDGES` | `nish/gfx/input`, WP115 S4 | Four words: the canvas pixels the phone covers at each edge, left, top, right and bottom | here |
+
+A mesh's vertices and indices are under none of these keys: `gfxMesh` sends both
+to the GPU before it returns (WP114 S1).
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.
@@ -200,6 +209,7 @@ words and the ring 2,048 where they were 7 and 1,792; `GFX_INPUT_STATE` went
 from 125 words to 145 and `GFX_APP` from 19 slots to 20. S9 adds the record types
 `GFX_EVENT_MOTION`, `GFX_EVENT_PHYSICAL_KEY`, `GFX_EVENT_LOCK` and
 `GFX_EVENT_ORIENTATION`, and `gfxReadInput` already drops a type it does not know.
+WP115 S4 took `GFX_APP` from 20 slots to 22, for `keepAwake` and `landscape`.
 
 ## 5. What each module answers natively
 
@@ -271,11 +281,14 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
+| `page-gfx-picture.mjs` | The layout has `GFX_PICTURES` | WP113 S8 |
+| `page-gfx-screen.mjs` | The game sets `keepAwake` or `fullscreen`, or the layout has `GFX_SAFE_EDGES` | WP115 S4 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
 | `page-datagram.mjs` | The layout has `DATAGRAM_CTRL` | S11 |
 | `page-fetch.mjs` | The layout has `FETCH_CTRL` | S12 |
+| `page-save.mjs` | The layout has `SAVE_CTRL` | WP114 S5 |
 
 ## 7. Out of scope
 

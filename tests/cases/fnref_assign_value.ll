@@ -40,11 +40,12 @@ entry:
 
 if.then:
   store i32 3, i32* %r.addr, align 4
-  ret i32 3
-
-if.end:
   %1 = load i32, i32* %r.addr, align 4
   ret i32 %1
+
+if.end:
+  %2 = load i32, i32* %r.addr, align 4
+  ret i32 %2
 }
 
 define void @nish_main() #1 {
@@ -55,44 +56,40 @@ entry:
   %arena.mark = call i64 @nish_arena_mark()
   store i32 1, i32* %r.addr, align 4
   store i32 2, i32* %r.addr, align 4
-  %0 = call i32 @k(i32 2)
-  store i32 %0, i32* %x.addr, align 4
+  %0 = load i32, i32* %r.addr, align 4
+  %1 = call i32 @k(i32 %0)
+  store i32 %1, i32* %x.addr, align 4
   store i32 3, i32* %r.addr, align 4
-  store i32 3, i32* %h.addr, align 4
-  %1 = load i32, i32* %x.addr, align 4
-  %2 = call i8* @nish_str_from_i32(i32 %1)
-  %3 = call i8* @nish_str_concat(i8* %2, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %4 = load i32, i32* %r.addr, align 4
-  %5 = call i32 @$ref.0.fr1.i32.i32.1(i32 %4, i32 3)
-  %6 = call i8* @nish_str_from_i32(i32 %5)
-  %7 = call i8* @nish_str_concat(i8* %3, i8* %6)
-  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %9 = load i32, i32* %h.addr, align 4
-  %10 = call i32 @$ref.0.fr1.i32.i32.2(i32 %9, i32 5)
-  %11 = call i8* @nish_str_from_i32(i32 %10)
-  %12 = call i8* @nish_str_concat(i8* %8, i8* %11)
-  %13 = call i8* @nish_str_concat(i8* %12, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %14 = call i32 @pick(i32 1)
-  %15 = call i32 @$ref.0.fr1.i32.i32.3(i32 %14, i32 7)
-  %16 = call i8* @nish_str_from_i32(i32 %15)
-  %17 = call i8* @nish_str_concat(i8* %13, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %19 = call i32 @pick(i32 0)
-  %20 = call i32 @$ref.0.fr1.i32.i32.3(i32 %19, i32 7)
-  %21 = call i8* @nish_str_from_i32(i32 %20)
-  %22 = call i8* @nish_str_concat(i8* %18, i8* %21)
-  call void @nish_print(i8* %22)
+  %2 = load i32, i32* %r.addr, align 4
+  store i32 %2, i32* %h.addr, align 4
+  %3 = load i32, i32* %x.addr, align 4
+  %4 = call i8* @nish_str_from_i32(i32 %3)
+  %5 = call i8* @nish_str_concat(i8* %4, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %6 = load i32, i32* %r.addr, align 4
+  %7 = call i32 @$ref.0.fr1.i32.i32.0(i32 %6, i32 3)
+  %8 = call i8* @nish_str_from_i32(i32 %7)
+  %9 = call i8* @nish_str_concat(i8* %5, i8* %8)
+  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %11 = load i32, i32* %h.addr, align 4
+  %12 = call i32 @$ref.0.fr1.i32.i32.0(i32 %11, i32 5)
+  %13 = call i8* @nish_str_from_i32(i32 %12)
+  %14 = call i8* @nish_str_concat(i8* %10, i8* %13)
+  %15 = call i8* @nish_str_concat(i8* %14, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %16 = call i32 @pick(i32 1)
+  %17 = call i32 @$ref.0.fr1.i32.i32.1(i32 %16, i32 7)
+  %18 = call i8* @nish_str_from_i32(i32 %17)
+  %19 = call i8* @nish_str_concat(i8* %15, i8* %18)
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %21 = call i32 @pick(i32 0)
+  %22 = call i32 @$ref.0.fr1.i32.i32.1(i32 %21, i32 7)
+  %23 = call i8* @nish_str_from_i32(i32 %22)
+  %24 = call i8* @nish_str_concat(i8* %20, i8* %23)
+  call void @nish_print(i8* %24)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
 define internal noundef i32 @$ref.0.fr1.i32.i32.0(i32 noundef %$t, i32 noundef %$a0) #0 {
-entry:
-  %0 = tail call i32 @plus1(i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @$ref.0.fr1.i32.i32.1(i32 noundef %$t, i32 noundef %$a0) #0 {
 entry:
   switch i32 %$t, label %sw.default [
     i32 1, label %sw.case
@@ -112,13 +109,7 @@ sw.default:
   ret i32 %2
 }
 
-define internal noundef i32 @$ref.0.fr1.i32.i32.2(i32 noundef %$t, i32 noundef %$a0) #0 {
-entry:
-  %0 = tail call i32 @dbl(i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @$ref.0.fr1.i32.i32.3(i32 noundef %$t, i32 noundef %$a0) #0 {
+define internal noundef i32 @$ref.0.fr1.i32.i32.1(i32 noundef %$t, i32 noundef %$a0) #0 {
 entry:
   switch i32 %$t, label %sw.default [
     i32 1, label %sw.case

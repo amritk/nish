@@ -61,7 +61,7 @@
 // is a name no other module can use — which the bootstrap found the moment this
 // file arrived. The stage0 twin keeps the same names so the two stay diffable.
 
-import { isDigit } from "../syntax/lexer"
+import { hexValue, isDigit } from "../syntax/lexer"
 import { splitByte, StringBuilder } from "../support/strings"
 
 const TAB: i32 = 9
@@ -84,7 +84,6 @@ const LOWER_N: i32 = 110
 const LOWER_R: i32 = 114
 const LOWER_T: i32 = 116
 const UPPER_A: i32 = 65
-const UPPER_F: i32 = 70
 const LOWER_U: i32 = 117
 /** Above any position a manifest reaches, so a span end `+ 1` past one is provably in range. */
 const MANIFEST_SPAN_LIMIT: i32 = 1073741824
@@ -322,7 +321,7 @@ const manifestDecodeString = (text: string, at: i32): string | null => {
         if (i >= text.length) {
           return null
         }
-        const digit = manifestHexDigit(text.charCodeAt(i))
+        const digit = hexValue(text.charCodeAt(i))
         if (digit < 0) {
           return null
         }
@@ -339,21 +338,6 @@ const manifestDecodeString = (text: string, at: i32): string | null => {
     i = i + 1
   }
   return null
-}
-
-/**
- * The value of a hex digit, or -1 for any other byte. The low nibble of a
- * digit is its value and that of a letter is its value less nine, so it is
- * masked rather than subtracted, which keeps an overflow check out of it.
- */
-const manifestHexDigit = (code: i32): i32 => {
-  if (isDigit(code)) {
-    return code & 15
-  }
-  if ((code >= LOWER_A && code <= LOWER_F) || (code >= UPPER_A && code <= UPPER_F)) {
-    return (code & 7) + 9
-  }
-  return -1
 }
 
 /**
@@ -818,7 +802,7 @@ export const linkKeys = (): string[] => [
   "defines",
   // Names `pkg-config --cflags --libs` is asked for at build time.
   "pkgConfig",
-  // The package's `.c` files, compiled into the link.
+  // The package's C and C++ files (`.c`, `.cpp` and `.cc`), compiled into the link.
   "sources",
   // The package's `.a` files.
   "staticLibraries",
@@ -967,8 +951,12 @@ const manifestLinkPathProblem = (path: string): string => {
   return ""
 }
 
-/** Why `path` is no file of the package whose name ends in `suffix`, or `""` when it is one. */
-const manifestLinkFileProblem = (path: string, suffix: string): string => {
+/** Whether `path` ends in one of `suffixes`, in the case they are written in. */
+const manifestLinkEndsIn = (path: string, suffixes: string[]): boolean =>
+  suffixes.some((suffix) => path.endsWith(suffix))
+
+/** Why `path` is no file of the package whose name ends in one of `suffixes`, or `""` when it is one. */
+const manifestLinkFileProblem = (path: string, suffixes: string[]): string => {
   const problem = manifestLinkPathProblem(path)
   if (problem.length > 0) {
     return problem
@@ -982,7 +970,11 @@ const manifestLinkFileProblem = (path: string, suffix: string): string => {
   if (path.indexOf("\\") >= 0 || path.charCodeAt(0) === MINUS) {
     return `\`${path}\` is not a plain relative path`
   }
-  return path.endsWith(suffix) ? "" : `\`${path}\` is not a \`${suffix}\` file`
+  if (manifestLinkEndsIn(path, suffixes)) {
+    return ""
+  }
+  const names = suffixes.map((suffix) => `\`${suffix}\``)
+  return `\`${path}\` is not a ${names.join(" or ")} file`
 }
 
 /**
@@ -1045,15 +1037,19 @@ const manifestLinkRpath = (path: string): boolean => {
   )
 }
 
-/** What the name of each file in `nish.link`'s list `kind` ends in, or `""` for a list that names no files. */
-export const manifestLinkSuffix = (kind: string): string => {
+/**
+ * What the name of each file in `nish.link`'s list `kind` ends in, one of
+ * these, or none for a list that names no files. A source's says what
+ * `scripts/build.sh` compiles it as, and that script refuses any other.
+ */
+export const manifestLinkSuffixes = (kind: string): string[] => {
   if (kind === "sources") {
-    return ".c"
+    return [".c", ".cpp", ".cc"]
   }
   if (kind === "staticLibraries") {
-    return ".a"
+    return [".a"]
   }
-  return kind === "objects" ? ".o" : ""
+  return kind === "objects" ? [".o"] : []
 }
 
 /**
@@ -1068,9 +1064,9 @@ const manifestLinkPcFile = (name: string): boolean =>
  * one. A kind no rule here is for has every entry refused.
  */
 const manifestLinkProblem = (kind: string, entry: string): string => {
-  const suffix = manifestLinkSuffix(kind)
-  if (suffix.length > 0) {
-    return manifestLinkFileProblem(entry, suffix)
+  const suffixes = manifestLinkSuffixes(kind)
+  if (suffixes.length > 0) {
+    return manifestLinkFileProblem(entry, suffixes)
   }
   if (kind === "includeDirs" || kind === "libraryDirs") {
     return manifestLinkDirProblem(entry)
@@ -1774,14 +1770,15 @@ export const manifestMalformedAt = (manifest: string): i32 => {
   return rest < manifest.length ? rest : -1
 }
 
-/** `engines.<condition>` is absent, or a floor this compiler meets. */
-const ENGINE_OK: i32 = 0
-
-/** `engines.<condition>` is a floor above this compiler's version. */
-export const ENGINE_TOO_OLD: i32 = 1
-
-/** `engines.<condition>` is present and is not a range this reader accepts. */
-export const ENGINE_UNREADABLE: i32 = 2
+/** How `engines.<condition>` stands to this compiler. */
+export enum EngineFloor {
+  /** `engines.<condition>` is absent, or a floor this compiler meets. */
+  Ok = 0,
+  /** `engines.<condition>` is a floor above this compiler's version. */
+  TooOld = 1,
+  /** `engines.<condition>` is present and is not a range this reader accepts. */
+  Unreadable = 2,
+}
 
 /**
  * The text of `engines.<condition>`, unquoted when it is a string and as
@@ -1869,43 +1866,43 @@ const manifestVersionParts = (text: string, at: i32, next: i32[]): i32[] => {
  *
  * The one range accepted is a floor, `>=X.Y.Z` or `>=X.Y`, with blanks allowed
  * around the version; every other shape — a caret, a tilde, an upper bound, a
- * `||`, a bare version, a value that is not a string — is `ENGINE_UNREADABLE`
+ * `||`, a bare version, a value that is not a string — is `EngineFloor.Unreadable`
  * and never treated as satisfied, because a floor this compiler cannot read is
  * a floor it cannot claim to meet.
  */
-export const manifestEngineCheck = (manifest: string, condition: string, version: string): i32 => {
+export const manifestEngineCheck = (manifest: string, condition: string, version: string): EngineFloor => {
   const raw = manifestField(manifestField(manifest, "engines"), condition)
   if (raw.length === 0) {
-    return ENGINE_OK
+    return EngineFloor.Ok
   }
   if (raw.charCodeAt(0) !== QUOTE) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const range = raw.substring(1, raw.length - 1)
   const next: i32[] = [0]
   const opAt = manifestSkipBlank(range, 0)
   if (!range.substring(opAt, range.length).startsWith(">=")) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const floor = manifestVersionParts(range, manifestSkipBlank(range, opAt + 2), next)
   if (floor.length === 0 || manifestSkipBlank(range, next[0]) < range.length) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   // This compiler's own version may carry a prerelease tag after its third
   // number, which is ignored: `0.9.0-rc.1` meets a floor of `>=0.9`.
   const running = manifestVersionParts(version, 0, next)
   if (running.length === 0) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   let i = 0
   while (i < 3 && i < running.length && i < floor.length) {
     if (running[i] > floor[i]) {
-      return ENGINE_OK
+      return EngineFloor.Ok
     }
     if (running[i] < floor[i]) {
-      return ENGINE_TOO_OLD
+      return EngineFloor.TooOld
     }
     i = i + 1
   }
-  return ENGINE_OK
+  return EngineFloor.Ok
 }

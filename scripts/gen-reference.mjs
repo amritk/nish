@@ -1366,6 +1366,10 @@ const collectPages = (project) => {
     if (SOURCE_MODULES.has(rel)) {
       continue
     }
+    // The atoms and molecules are `@internal`: parts of the library, not an API.
+    if (rel.startsWith("atoms/") || rel.startsWith("molecules/")) {
+      continue
+    }
     const source = `std/${rel}.ts`
     const spec = `nish/${rel}`
     pages.push({
@@ -1430,7 +1434,7 @@ const AREAS = [
   {
     title: "Core",
     about:
-      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner",
+      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, the test runner, and property tests",
     key: "/core/..",
     icon: "atom",
     names: [
@@ -1441,6 +1445,7 @@ const AREAS = [
       "fsm",
       "math",
       "pair",
+      "property",
       "random",
       "signals",
       "sort",
@@ -1475,7 +1480,7 @@ const AREAS = [
     key: "/graphics/..",
     icon: "paint-brush",
     // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
-    names: ["raster", "font", "synth", "sound", "gpu", "gfx", "gfx.wasm32", "ui"],
+    names: ["raster", "png", "font", "synth", "sound", "gpu", "gfx", "gfx.wasm32", "ui"],
   },
   {
     title: "Concurrency",
@@ -2571,6 +2576,15 @@ const main = async () => {
     }
   }
   const pages = collectPages(project)
+  // Said here, not in `tests/`: a pull request that changes only docs/reference/
+  // runs no test shard, and the lint job runs this for every one.
+  const internal = pages.filter((p) => /^std\/(atoms|molecules)\//.test(p.source))
+  if (internal.length > 0) {
+    for (const p of internal) {
+      console.error(`gen-reference: ${p.source} is an atom or a molecule, which has no page or route`)
+    }
+    process.exit(1)
+  }
   const configBefore = fs.readFileSync(path.join(root, configFile), "utf8")
   // Every page route also carries its generated head (scripts/route-head.mjs).
   const configAfter = withHeads(configText(configBefore, pages))

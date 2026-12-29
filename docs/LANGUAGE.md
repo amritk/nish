@@ -550,8 +550,8 @@ literal that does not fit the parameter is refused with the words a function's
 call gives, `` Non-integer literal `1.5` where i32 is expected ``
 (`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
 (`reject_method_arg_u8_range`).
-`xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
-is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
+`xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` are on the list only through
+a receiver that is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
 `toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
@@ -783,12 +783,11 @@ value, so nothing is boxed; `null` takes its type from context. A
   the narrowed `cur` on the right and then drops it) and before a loop whose
   body, condition, or update assigns the variable, because the second
   iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-  `reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-  `&&` or `||` chain the same holds operand by operand: an operand that
-  assigns the variable ends its narrowing for every operand after it and for
-  the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-  is refused, and a test after the assignment narrows again
-  (`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+  `reject_null_narrowing_leaks` for a use after the guarded block). Inside
+  the guarded block the same holds statement by statement: after
+  `if (p !== null) { p = null`, a test that reads `p.v` is refused, and a new
+  test of `p` narrows it again
+  (`tests/cases/reject_null_narrowing_assigned_in_chain`).
   Constants and parameters keep their narrowing for the whole region.
   Property paths are not narrowed: `if (n.next !== null) n.next.v` is
   rejected; copy into a local first *(CLI only)*.
@@ -1030,9 +1029,8 @@ const area = (s: Shape): i32 => {
   `reject_enum_narrow_or_if`, `reject_enum_narrow_or_ternary`,
   `reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
   `reject_enum_narrow_and_false`).
-- The test may read the variable through an assignment, which answers the
-  value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
-  `(k = next()) === Kind.A` narrows an enum `k`
+- A variable stored on the line before the test narrows as any other does:
+  `t = next()`, then `t.kind === Kind.Square`
   (`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
   `reject_enum_narrow_assign`).
 - The variable is a parameter or a `let` or `const` local; a narrowed `const`
@@ -1351,10 +1349,6 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
 - **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
   loop, not followed through it.
-- **A store inside an expression.** An assignment that is an argument,
-  `keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
-  inner store of a chain, `k = j = Kind.C`, rather than a statement of its
-  own.
 - **A value the pass cannot read.** A store of a field or a method call
   read through anything but `this`, a local or parameter the loop does not
   declare, or a field of one — an element, `j = gs[0].b` or
@@ -1569,8 +1563,8 @@ and hold after an `if` whose other branch cannot fall through:
 | `r.isOk() ? a : b` | in `a` (and in `b` for `isErr()`) |
 
 A field or element holding a `Result` is not narrowed; bind it to a local
-first, exactly as for a nullable. An assignment inside an `&&` or `||` chain
-ends the narrowing for the operands after it, as for a nullable
+first, exactly as for a nullable. An assignment to the variable ends the
+narrowing for what comes after it, as for a nullable
 (`tests/cases/reject_result_narrowing_assigned_in_chain`).
 
 **A proof stays with its variable.** What a test proved is seen only by a
@@ -1970,9 +1964,10 @@ console.log(total)              // 10
 ```
 
 - **What moves:** every top-level statement (an expression, `if`, a loop,
-  `switch`, a block, a labelled statement, `throw`, `try`), every top-level
-  `let`, and every top-level `const` that is not exported and that no
-  declaration names. `return`, `break` and `continue` stay refused.
+  `switch`, a block, `throw`, `try`, and a labelled statement where
+  [`labels`](#labels) is allowed), every top-level `let`, and every top-level
+  `const` that is not exported and that no declaration names. `return`, `break`
+  and `continue` stay refused.
 - **What stays:** functions, classes, interfaces, enums, types, imports, and
   a `const` that a function, a class or another staying constant names. That
   `const` is a [module constant](#module-constants) with all its rules, since a
@@ -2472,7 +2467,7 @@ export const step = (): void => {
   storage is never lent. A lending to a function of the same module holds
   only while that function keeps the parameter in place: it may index it,
   read `.length` (never assign it or `++` it), loop over it with `for of`,
-  call a method that reads it (`at`, `indexOf`, `slice`, `map`, …), call
+  call a method that reads it (`at`, `indexOf`, `includes`, `slice`, `map`, …), call
   `fill`, `sort`, `reverse` or `copyWithin` as a statement, copy it with
   `String.fromBytes`, and lend it on to another such parameter or a buffer
   window. Anything else (binding it under another name, returning it,
@@ -2907,8 +2902,9 @@ and their `.ll` goldens are byte-identical files.
     The one exception is a union's tag: a member that tags a variant of a
     union is written as its name, or a string enum's member as its string,
     the union's [typed JSON](#typed-json-nishjson-typed)
-    tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type crosses to C and JavaScript exactly where its enum does, which
-    is nowhere.
+    tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type
+    crosses to C exactly where its enum does, as the enum's own name, and to
+    JavaScript nowhere.
 - **A built-in type name may not be taken**: `enum i32 { ... }` is
   `` `i32` is a built-in type name and cannot be used for an enum ``
   (`tests/cases/reject_enum_builtin_name`), for the reason the same rule exists
@@ -2959,14 +2955,23 @@ and their `.ll` goldens are byte-identical files.
   is the ambient form, which has nothing to declare against
   (`tests/cases/reject_enum_declare`; `declare const enum` too, since `declare`
   is written first).
-- **An enum does not cross to C or JavaScript.** `--emit-header`, `--emit-dts`
-  and `--emit-napi` have no spelling for one, so a function whose signature
-  mentions a numeric enum is skipped with the note those generators write for
-  every type they cannot carry (`weight(k: Kind): number: not declared; no C
-  spelling for one of its types.`), and one whose signature holds a string
-  enum is refused (NL4019, [String enums](#string-enums)). An enum is a type
-  inside one module, as it is across a module boundary: give a host an `i32`
-  or a `string` and keep the enum behind it.
+- **A numeric enum crosses to C, and no enum crosses to JavaScript.**
+  `--emit-header` writes each numeric enum an export reaches, through its
+  parameters, its result or a field of a class it names, as
+  `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
+  (`tests/interop/header-enums`). The typedef is the fixed-width integer
+  because that is what the function takes; C chooses the width of an `enum`
+  type itself. C checks nothing it passes, so a host must pass a member's
+  value. An enum whose C names another declaration of the header takes is
+  refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
+  shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
+  which every header includes, is written with `nish_enum_` before it, and so
+  is a constant that joins into a C or C++ keyword: `SIZE.MAX` is
+  `nish_enum_SIZE_MAX`, and `thread.local` is `nish_enum_thread_local`. `--emit-dts` and
+  `--emit-napi` have no spelling for a numeric enum, so they skip a function
+  whose signature mentions one, with the note they write for every type they
+  cannot carry. A function whose signature holds a string enum is refused under
+  each of them (NL4019, [String enums](#string-enums)).
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
@@ -4056,7 +4061,7 @@ export const main = (): i32 => {
   read through `this`, and the result of a generic call that returns its
   argument (`reject_generic_member_through_local`); a field of `new Box<T>(t)`,
   an element of `[t]` (`reject_generic_member_through_expression`); and a
-  `Result<T, E>`'s `value`, `pop()` on a `T[]`, an assignment's value and `this`
+  `Result<T, E>`'s `value`, `pop()` on a `T[]` and `this`
   copied into a local (`reject_generic_member_through_payload`). What decides it is where
   the value came from, never its type — at `T = Point` a `T` and a `Point` are
   one type, and only the `T` is refused
@@ -4442,8 +4447,9 @@ export const main = (): i32 => {
 - **A function parameter may be called and passed on, and nothing else.**
   Passing it to another function-typed parameter forwards the callee as part
   of the key, so the innermost call is still direct
-  (`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-  in an array is
+  (`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+  [callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+  that callee. Storing, returning, comparing or putting it in an array is
   `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
   (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 - **An arrow may read the `const` locals and the parameters of the function
@@ -4526,8 +4532,12 @@ export const main = (): i32 => {
   `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
   (NL2760, `reject_fnref_arg_element_nullable`,
   `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
-  later argument of the same call assigns is refused, since the call reads it
-  after its arguments where JavaScript reads it before them:
+  statement inside an arrow in a later argument of the same call assigns is
+  refused, since the call reads it
+  after its arguments where JavaScript reads it before them. Passing a `const`
+  instead settles the read and not the store, because an arrow argument never
+  assigns a local of the function it is written in: the assignment moves
+  before or after the call:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
   (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
   another signature is refused as any other function argument is (NL2340,
@@ -4804,9 +4814,8 @@ export const main = (): void => {
   `Result<T, F>`, including through a generic's type parameter — is refused,
   `` `Result<(i32) => i32, string>` cannot hold a function reference in an arm: ... ``
   (NL2762, `reject_fnref_result`, `reject_fnref_result_generic`); an array of references in an arm holds the
-  element place and compiles (`fnref_result_array`). An assignment used as a value,
-  `k((r = inc))`, stores into its target and hands the same function on
-  (`fnref_assign_value`). A set past
+  element place and compiles (`fnref_result_array`). A local assigned a function
+  hands the same one on wherever it is read next (`fnref_assign_value`). A set past
   eight members is warning NL9017, a choice at run time where a direct call
   makes none (`tests/wordings/nl9017_fnref_wide_set`): when each member is
   called with the reference's own arguments, the dispatcher loads it from a
@@ -6033,7 +6042,7 @@ export const main = (): i32 => {
   - A `spawn`'s destination is a `const` local bound to a literal array or
     `new Array(...)` in the same function, used only by index, `.length`, a
     `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
-    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    `includes`, `join`, `set` or `fill` — never an argument, a task's argument, a stored
     value or a returned one, and never through `slice` or a method that takes
     a callback — so nothing else can reach it. Anything else is
     `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
@@ -6885,13 +6894,13 @@ export const main = (): i32 => {
   array's `length` stays unproven and is refused (`atomic_index_no_lower`,
   `atomic_index_no_upper`, `atomic_index_other_length`, and
   `atomic_index_unproven` with no guard at all). The index is judged as it
-  stands once it is evaluated, before the later arguments run, so a later
-  argument that rebinds it proves nothing (`atomic_index_later_arg`). The
+  stands once it is evaluated, before the later arguments run. No later argument
+  can rebind it, because an assignment is not a value (`atomic_index_later_arg`,
+  `atomic_index_later_write`). The
   method checks it in its body, after every argument has run, so what that
   check passes on is known only past the call: a later argument's `x[i]`
   learns nothing from it (`atomic_index_later_read`), and the call leaves
-  `0 <= i < a.length` behind only when no later argument assigns or calls
-  anything. Rebinding `a` after the guard drops its facts, as for an array
+  `0 <= i < a.length` behind only when no later argument calls anything. Rebinding `a` after the guard drops its facts, as for an array
   (`atomic_index_rebound`). The
   method itself still lists its own `index` site, at its declaration, since
   its body is the check; a caller does not inherit it (`callerProven`), so
@@ -7524,7 +7533,8 @@ export const main = (): i32 => {
   few one at a time, in Nish: the loop tests prove every lane in range, so
   there is no runtime kernel and no `memcmp` call to reach.
 - **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
-  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  one argument (`tests/cases/reject_bytes_index_of_from`), and so does its
+  `includes`; a search from an
   offset is `indexOfByte(b, byte, from, to)`.
 - **They are variable-time.** A mismatch returns at its block, so how long a
   call takes says where the first difference is. Compare a secret with
@@ -8120,7 +8130,9 @@ declare i8* @strdup(i8*)
   the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
   < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
   the branch it fails, so `if (s.indexOf("\u0000") >= 0) { return … }` before
-  the call leaves no check (`tests/link/ffi_nul_guarded`). Every other string
+  the call leaves no check (`tests/link/ffi_nul_guarded`).
+  `s.includes("\u0000")` proves it where it is false
+  (`tests/link/ffi_nul_includes`). Every other string
   is checked with one scan of the bytes C is about to read anyway.
 - **`string | null` passes `NULL` for `null`**, and checks only a string.
 - **The declaration carries no attribute** for a string parameter: `nocapture`
@@ -8431,7 +8443,9 @@ ffi.ok:
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
   operating system:
   `` `cErrno` reaches the operating system, and a wasm32 build has none to reach ``
-  (`reject_ffi_errno_wasm`). `--profile wasi` links wasi-libc and keeps it.
+  (`reject_ffi_errno_wasm`). A build with `--emit-dts` and no `--target` is a
+  page's module too, and is refused the same way at the import
+  (`tests/link/ffi_errno_page`). `--profile wasi` links wasi-libc and keeps it.
 - **It is `nish:unsafe` and an `unsafe` call** to `--deny unsafe`, like every
   export of the module; it reads a defined value and is no panic site.
 
@@ -8557,9 +8571,9 @@ declare function sum(xs: readonly u16[], n: u64): u32;
   32 bits there and the length check is the same 64-bit compare, but a C
   function whose count is a `size_t` takes 32 bits: declare its count `u64`
   only on a target where `size_t` is 64 bits, until a later release gives the
-  count a target-width type. A freestanding wasm build (`--target wasm32`)
-  refuses a `declare function`, so a buffer declaration is for `--profile
-  wasi` there (see "Host modules" below).
+  count a target-width type. For a page or a `--profile wasi` build, write
+  `CountedBy<Float32Array, "n">` and a `u32` count, and pass
+  `toU32(v.length)` (`tests/page-c/calls`).
 
 #### `CountedBy`: a buffer that names its count
 
@@ -8722,14 +8736,34 @@ before code that may panic when those bytes matter.
   `implements` (`_generic_class`, `_implements`), and no `static readonly
   json` (`_json`). A handle class may be `export`ed, and an importing module
   opens, lends, closes and owns it as its own module does: the close is the
-  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
-  entry module is the exception: its exports are C symbols, and a C caller
-  given or lent a handle runs no close, so it exports no handle class and no
-  function whose parameters or result name one: `` Handle
-  class `File` cannot cross an export of the entry module ``
-  (`tests/link/reject_handle_entry_export`). A library module's handle
-  class and the functions that name one link to its importers but stay out
-  of `--emit-header`, `--emit-dts` and `--emit-napi`
+  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
+- **It crosses an export to C with its close.** `--emit-header` writes a
+  handle class an export names as an opaque `typedef struct File File;` beside
+  `void File_free(struct File *handle);`, which runs what leaving a `using`
+  block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
+  (`tests/interop/header-handles`). A handle a function returns is the host's
+  to free once; one the host passes stays the host's, unless the function keeps
+  it in a handle it makes or fills, whose free then closes both. Only a class an export
+  names has a `File_free`. One whose `File_free` is already another function
+  is refused (`tests/link/reject_header_handle_free_name`), and so is one
+  that shares its C name with a function the header declares
+  (`tests/link/reject_header_handle_typedef_name`).
+- **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
+  destructor and can be moved and not copied (`tests/hpp/handles`). An export
+  that puts a name in the C header which the compiler knows as the C library's
+  is refused, whether it is a function (`rand`), a type (`div_t`) or an
+  enum's member (`SEEK.SET`, which C spells `SEEK_SET`). So is one named
+  like the header's namespace, and so is a handle class named like a wrapper's
+  member:
+  `` every handle's class has a member `release`, so the C++ header
+  `--emit-hpp` writes would not compile: rename it `` (NL4023,
+  `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+- **A JavaScript host is given none,** because it runs no close. In a build
+  that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
+  module, the entry exports no handle class and no function whose parameters or
+  result name one: `` Handle class `File` cannot cross an export of the entry
+  module `` (NL2827, `tests/link/reject_handle_entry_export`). A library
+  module's still link to its importers, and those sidecars leave them out
   (`tests/link/ffi_handle_sidecar`).
 - **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
@@ -9022,25 +9056,47 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   and no `export` (NL2746; an opaque one may be exported, see
   [A binding exported from one module](#a-binding-exported-from-one-module)) —
   each pinned by a `reject_ffi_struct_*` case.
-- **It stays in its module.** It cannot be a parameter or the return type of an
-  exported function or an exported class's method, or a field of an exported
-  class or interface: `` `declare class Point` cannot be a parameter of an
-  exported function `` (`reject_ffi_struct_export_param`, `_return`, `_method`,
-  `_field`, `_interface`). A type that holds one is refused there too, however deep —
-  through `Result`, `T | null`, an array, a generic instance or a class of
-  this program: `` `Wrap` holds a `declare class Point` and cannot be a
-  parameter of an exported function `` (NL2756,
-  `reject_ffi_struct_export_result`, `_generic`, `_holder`, `_holder_nullable`). So no `.d.ts`
-  or N-API binding ever describes one, and `--emit-header`, which lists every
-  class of the program, declares a class that holds one only as an opaque
-  `typedef struct Holder Holder;` (`tests/ffi-struct.js`, `docs/wp27-ffi.md`
-  §9g).
-- **It is a native build's.** A wasm module a page loads — freestanding wasm,
-  or any build that writes `--emit-dts` — links no C to lend a struct to, and
-  its IR is laid out for wasm32 later: `` `declare class Point` declares a C
-  struct, and a wasm module a page loads links no C to lend it to `` (NL2757,
-  `tests/wordings/nl2757_declare_class_emit_dts`, `nl2757_declare_class_wasm32`).
-  A `--profile wasi` build is wasm32 from the start and keeps it.
+- **It crosses an export of a native build.** An exported function, a
+  method of an exported class or a field of one may name it, or a type that
+  holds it, and `--emit-header` writes the struct's definition with a static
+  assertion on its size and on the offset of every field, so a host compiled
+  for another layout does not compile (`tests/interop/header-structs`). The
+  header writes only the structs an export reaches: a class no export reaches
+  that holds one is the opaque `typedef struct Holder Holder;`
+  (`tests/ffi-struct.js`).
+- **An importing module may use one, and cannot name it.** A Nish module that
+  imports such a function holds the struct it returns, passes it on, and reads
+  and writes its fields (`tests/link/export_layout_importer`). It cannot write
+  the class's name, so it declares no parameter of it and builds none with
+  `new`.
+- **A class whose name C cannot take is moved.** A keyword, or a name of a
+  header every generated one includes, is written with `nish_struct_` before
+  it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
+  those headers, or a keyword, has a `_` after it, `NULL_`, and another while
+  a field beside it has that name. A parameter moves the same way. A handle class moves the same
+  way, and its free keeps its own name, `size_t_free`.
+- **The header's definition is the host's to read.** The definition has the
+  struct's own tag, so a header that defines the same tag, such as the C
+  library's, cannot be included beside it. A `struct Point *` a function
+  returns is an arena object, which the host reads before it resets the arena
+  and never frees.
+- **A JavaScript host is given none.** Under `--emit-dts`, `--emit-napi`,
+  `--emit-napi-async` and in a wasm module the signature is refused:
+  `` `declare class Point` cannot be a parameter of an exported function ``
+  (NL2756, `reject_ffi_struct_export_param`, `_return`, `_method`, `_field`,
+  `_interface`), and so is one naming a type that holds it, however deep —
+  through `Result`, `T | null`, an array, a generic instance or a class of this
+  program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
+  an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
+  `_holder`, `_holder_nullable`). The declaration itself stays in its module
+  (NL2746, below), and so does an exported `declare function` that takes one.
+- **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
+  out for wasm32, so a page lends one to the C it links
+  (`tests/page-c/calls`). A build with `--emit-dts` and no `--target` makes a
+  page's module without knowing it is wasm32, so a pointer field, whose size
+  differs, is refused there: `` Field `next` of `declare class Node` is a
+  pointer, which is eight bytes in this build and four in the wasm module a
+  page loads `` (NL2952, `tests/link/ffi_layout_page_pointer`).
 - **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
   any class without a constructor (`reject_ffi_struct_new_args`), and an object
   literal typed as one is
@@ -9341,9 +9397,10 @@ declare void @counter_free(i8*)
 - **A `declare class` with fields stays in its module**:
   `` `declare class Point` cannot be exported: it has fields, and a C struct
   layout is built and read only in the module that declares it `` (NL2746,
-  `tests/link/export_declare_layout`), and an exported `declare function` that
-  takes one, `| null` or not, is refused as an exported function of this
-  program is (NL2756, `tests/link/export_declare_layout_param`,
+  `tests/link/export_declare_layout`). An exported `declare function` that
+  takes one, `| null` or not, is refused in every build, where an exported
+  function of this program is refused only for a JavaScript or WebAssembly
+  host (NL2756, `tests/link/export_declare_layout_param`,
   `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
   is refused before that, because no `declare function` takes either
   (`export_declare_layout_array`, `export_declare_layout_result`). Only an
@@ -9469,7 +9526,8 @@ export const main = (): void => {
   `` C called the callback `visit` after the call that registered it returned ``
   (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
   the call, as `sqlite3_create_function` keeps one, is therefore not a use
-  this rule allows. The counter is per function, not per call: while two
+  this rule allows; `nish/sqlite` registers a C function of its own instead,
+  and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
   threads each run a call that passed the same function, C on either thread
   may call it, and the check cannot tell which registration it came through.
   On `wasm32` the counter is a plain global, so the thread half is not
@@ -9507,6 +9565,30 @@ export const main = (): void => {
   (`c_callback_reject_variable`). The address is of the function named at
   the call, so none of these has one. A [function reference](#function-references)
   is still a tag this program's dispatchers read, never an address.
+- **Or a function parameter passed on.** A function whose own parameter is
+  written as an inline function type may hand that parameter to C, so a
+  library can take a program's function and keep the `declare function` to
+  itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+  ```ts
+  declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+  export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+  ```
+
+  [Each call of `each` is compiled for its callee](#function-parameters), so
+  C is given the function that call named, and may call it while the C call
+  runs, which is less than while `each` runs. C's parameter may be `| null`; `each`'s
+  own may not, since a nullable parameter is a variable.
+- **A passed-on function keeps every rule here.** An arrow is still NL2877 and
+  one that captures NL2878, reported where the arrow is written
+  (`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+  many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
+  (`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+  generic function has no one address, and an arrow that calls it has none
+  either: write a function that calls it, and name that. The parameter is
+  still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+  is NL2587, also when a top-level function has the same name (`_shadow`).
 - **The cost.** Around the call: the counter's load, add and store and an
   atomic add before C, the same after. In the entry, over a C callback: the
   counter's load, a compare and a branch, then a tail call to the function.
@@ -9593,6 +9675,36 @@ does not hold for a source whose meaning is "whatever this C function does"
 other way round: a golden `.ll`, an `llvm-as` pass, a native round trip against
 real libc, and the attribute assertions.
 
+#### C in a page
+
+**A page's module calls C.** A build with `--target wasm32`, or with
+`--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
+as a native build does. Their C is linked into the module, so the page imports
+nothing for it. A C variable and `cErrno` are refused there: a C function that
+answers the value stands in for each.
+
+- **`--emit-link <file>` writes what to link**: the entries of the root's
+  `nish.link`, and of every dependency's it grants, one argument a line for
+  `scripts/build.sh --link-file`. The file is written on every compile, empty
+  when nothing is named. It is for a page's module: a native or WASI build, and
+  `--link`, refuse the flag. A page with something to link and no
+  `--emit-link` is refused, and nothing is written (exit 2,
+  `tests/page-c/calls.js`).
+- **The keys**: `sources`, `includeDirs`, `defines`, `objects` and
+  `staticLibraries` link as natively, and an object is one for wasm32. In
+  `libraries`, `m`, `c` and `pthread` are in the C library every such page has.
+  Any other library, and `libraryDirs`, `pkgConfig`, `frameworks` and `rpath`,
+  are native code's: `` `z` in `libraries` is native code's, and a page is a
+  wasm module: name the library's C files in `sources` `` (NL3060).
+- **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **A C function and a [host module](#host-modules-the-functions-a-page-supplies)'s
+  function have different names**, whichever modules declare and import them: a
+  page's module has one symbol of a name, so rename the host module's function
+  (NL3074, `tests/link/ffi_host_name_clash`).
+- **C constructors run once**, before any export is called: the loader calls the
+  module's `_initialize` when the program links anything.
+- **A refused program writes no link file.**
+
 #### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it
@@ -9674,11 +9786,9 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   lose `readnone` and `willreturn` as for a C declaration. `wasm-ld` makes it
   an import with no `--allow-undefined`.
 - **A host module exists only in a freestanding wasm build.** A native or
-  `--target wasm32-wasi` build that imports one is refused (NL3050). A build
-  that makes a page module (`--target wasm32`, or `--emit-dts` with no
-  `--target`) refuses a `declare function` (NL2666): the module links no C, so
-  the declaration would be an import the page does not supply. `--target
-  wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
+  `--target wasm32-wasi` build that imports one is refused (NL3050). A
+  function imported from a host module is the page's; a `declare function` in
+  the same program is C's, which the page links (see "C in a page" above).
 - **The loader and its types.** `--emit-dts` adds
   `Imports = { host: typeof import("./host") }` to the `.d.ts`, and `load`
   takes it. The loader passes a function through by reference when every
@@ -9697,22 +9807,28 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `std/` module imports `nish/gfx/page`, a host module with no file whose
   text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
-  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has six:
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
-  shows a frame's pixels,
+  shows a frame's pixels;
   `nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
-  makes an image, and
+  makes an image and
   `nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
-  writes a rectangle of one of its layers (WP113 S1). A module imports only the
-  ones it calls. The first and the last are
-  buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
+  writes a rectangle of one of its layers (WP113 S1);
+  `nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32`
+  declares a mesh and answers its number plus 1, and
+  `nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32` and
+  `nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32`
+  send the next of its floats and of its indices (WP114 S1). A module imports only the
+  ones it calls. Those that take an array are
+  buffer windows as below, so `gfxPresentPixels`, `gfxImageWrite` and `gfxMesh` lend the caller's array
   to the page as any window is lent: a copy with two memories, the array itself
   with `--memories 1`. In a build no page instantiates, a native one or
   `--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-  defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+  defines all six. A call to one is no `ffi` call: it only takes the caller's pixels for
   the GPU, so `--deny ffi` and `--deterministic` let a program that presents
-  a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
+  a buffer, makes an image or declares a mesh build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`).
+  A program outside `std/`
   that imports it is refused (NL3064,
   `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
   `tests/link/reject_page_module_user`).
@@ -10137,8 +10253,9 @@ switch (node.kind) {
   ones below it.
 - `break` inside a `switch` leaves the switch, not an enclosing loop;
   `continue` looks past the switch to the loop
-  (`tests/cases/cf_switch_break`). A labelled `break` or `continue` names
-  the loop instead (see below, `cf_label_switch`).
+  (`tests/cases/cf_switch_break`). In the compatibility dialect a labelled
+  `break` or `continue` names the loop instead ([`labels`](#labels),
+  `cf_label_switch`).
 - A `switch` terminates (see Termination) when no `break` targets it, its
   last clause terminates, and it has a `default` or is a complete `switch` on a
   union's tag, whose labels name every variant
@@ -10148,33 +10265,19 @@ switch (node.kind) {
 
 ### `break` / `continue`
 
-A label goes on a loop, a block or a `switch` (`outer: for (...)`,
-`check: { ... }`, `sw: switch (...)`); on any other statement it is refused
-(`` Labeled statements are forbidden in Nish except on a loop, a block or a
-`switch` ``, `tests/cases/reject_label_if`). `break label` leaves the statement
-the label names, from any depth inside it; `continue label` starts the next turn
-of the loop it names. Each lowers to the branch a hand-kept `done` flag would
-take — to that statement's exit block or its loop's step block — with no flag
-(`tests/cases/cf_label_loops`, `cf_label_block`, `cf_label_switch`,
-`cf_label_walks`). Leaving a scoped pass or a `Map` walk this way releases it
-as an unlabelled exit would, and a `Secret` local a labelled exit skips past
-must be wiped first (`reject_label_secret_break`, `reject_label_secret_block`).
+`break` needs an enclosing loop or `switch`
+(`` `break` outside of a loop or `switch` ``, `tests/cases/reject_cf_break_outside`)
+and `continue` an enclosing loop (`` `continue` outside of a loop ``,
+`reject_cf_continue_outside`), which it finds past any `switch` in between.
+`tests/cases/cf_break_continue`, `cf_switch_break`.
 
-- A label is not reused inside the statement it names (``Duplicate label
-  'outer'``, `reject_label_duplicate`).
-- `continue label` names a loop (`` A `continue` can only jump to a label of
-  an enclosing loop ``, `reject_label_continue_block`), and `break label` a
-  statement around it (`` A `break` can only jump to a label of an enclosing
-  statement ``, `reject_label_unknown`).
-- A jump does not leave an arrow for a label outside it (``Jump target cannot
-  cross function boundary``, `reject_label_crosses_arrow`).
-
-Unlabelled, `break` needs an
-enclosing loop or `switch` (`` `break` outside of a loop or `switch` ``,
-`tests/cases/reject_cf_break_outside`) and `continue` an enclosing loop
-(`` `continue` outside of a loop ``, `reject_cf_continue_outside`), which it
-finds past any `switch` in between. `tests/cases/cf_break_continue`,
-`cf_switch_break`.
+**A label is refused in the strict dialect**: NL1069 on a loop, a block or a
+`switch` (`tests/cases/reject_label_strict`), NL1046 on any other statement
+(`reject_label_if`), so no `break` or `continue` names one. Put
+the labelled statement in a function and `return` where the jump leaves it, or,
+for `continue outer`, put the inner loop in a function that returns whether to
+go on. The compatibility dialect's [`labels`](#labels) feature accepts a label
+on a loop, a block or a `switch`.
 
 ### `throw` (removed)
 
@@ -10233,10 +10336,10 @@ Rules (`src/checker/hygiene.ts`):
   `for...of` binding included, that nothing reads is
   `` `x` is declared but never read `` (`reject_unread_local`,
   `reject_unread_for_of`). Storing into a local is not reading it: `n++` or
-  `n += 1` on a line of its own, or as a `for` loop's step, writes `n` and
+  `n += 1`, a line of its own or a `for` loop's step, writes `n` and
   uses nothing, so a counter nothing reports is
   `` `n` is assigned but its value is never read ``
-  (`reject_unread_local_written`); `const m = n++` reads it. A capture by an
+  (`reject_unread_local_written`). A capture by an
   arrow is a read. A lone name on its own line, `x;`, is not a read
   (`reject_unread_lone_name`). A name that starts with `_` is never reported,
   which is how a loop that only counts its turns is written:
@@ -10313,8 +10416,9 @@ in.
 ### Rejected statements
 
 `with` (`tests/cases/reject_with_statement`), `try` (`reject_try_catch`),
-`debugger` (`reject_debugger`), a label on a statement other than a loop, a
-block or a `switch` (`reject_label_if`),
+`debugger` (`reject_debugger`), a label (`reject_label_strict`; under
+[`labels`](#labels), one on a statement other than a loop, a block or a
+`switch`, `reject_label_if`),
 `var` (`reject_var_keyword`), `for...in` (`` `for...in` is forbidden in Nish
 (it enumerates property names, and object layout is fixed at compile time); use
 `for...of` ``, NL1056, `reject_for_in`), nested `function`, `enum`, `type`,
@@ -10380,10 +10484,10 @@ under [Semantics decisions](#semantics-decisions).
 | `c ? a : b` | `boolean`, two of one type | that type |
 | `a ?? d` | a `Map.get` result | `V` |
 | `a ?? d` | a `T \| null` | `T` or `T \| null` |
-| `x = e` | a mutable target | the target's type |
-| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | the target's type |
-| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | the target's type |
-| `++x --x x++ x--` | numeric mutable local | new / old value |
+| `x = e` | a mutable target | nothing: [a statement](#an-assignment-is-a-statement-not-a-value) |
+| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | nothing: a statement |
+| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | nothing: a statement |
+| `++x --x x++ x--` | numeric mutable local | nothing: a statement |
 | `,` | forbidden | – |
 | `a?.b ?? d`, `a?.m() ?? d` | a `T \| null` chain | the last link's type |
 | `await f(x)` | a direct `async` call | the call's `T` |
@@ -10549,8 +10653,8 @@ is evaluated exactly once.
   `reject_arr_element_bitwise_f64`;
   `tests/differential/corpus/bit_compound_target`
 
-**`++x --x x++ x--`** work on a numeric mutable local only, and give the new
-/ old value.
+**`++x --x x++ x--`** work on a numeric mutable local only, and are statements:
+neither form gives a value, so the two spellings mean the same.
 
 - *Lowering:* load, `add 1`, store.
 - *Tests:* `cf_incdec`; `reject_cf_incdec_param`, `reject_cls_field_incdec`
@@ -10597,6 +10701,42 @@ the validator ([Forbidden constructs](#expressions-1)).
 **`+x`** is not supported.
 
 - *Tests:* `Unsupported unary operator` *(CLI only)*
+
+### An assignment is a statement, not a value
+
+An assignment, a compound assignment, `++` and `--` store and give nothing
+back. Each stands as an expression statement, or as the whole initializer or
+incrementor of a `for` header; read anywhere else it is refused in both
+dialects: `` `a = ...` is a statement, not a value: … `` (NL2953). So `=`
+where `===` was meant, a chained assignment and a store inside a condition do
+not compile. The message ends with the rewrite for the place the store is in:
+
+| Refused | Written instead |
+| --- | --- |
+| `if ((a = next()) === 0)` | `a = next()` on the line above, then `if (a === 0)` |
+| `if (ok && (a = next()) === 0)`, and to the right of `\|\|`, `??` or `?` | an `if` nested in the first, because the line above would always store |
+| `else if ((a = next()) === 0)` | `else { a = next(); if (a === 0) … }` |
+| `while ((line = read()) !== null)` | `for (let line = read(); line !== null; line = read())` |
+| `while (n-- > 0)` | `while (n > 0) { n--; … }`, which leaves `n` at 0 after the loop, not one past it |
+| `while (i++ < 3)` | `while (true)`, then `const old = i`, `i++`, and a `break` where the test of `old` fails |
+| any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails: at the top of the body, or for a `do` at its end and before each `continue` |
+| `a = b = 1` | `b = 1` and then `a = b` |
+| `const id = next++`, `s.charCodeAt(i++)` | `const old = next` and `next++` above the statement, and `old` in it |
+| `if (a = b)` | `a === b` to compare, or `a = b` on the line above to assign |
+| `(x) => (x.done = true)` | a block body, `(x) => { x.done = true }` |
+
+Parentheses are looked through: `(n = 2);` and `for ((n = 0); n < 3; (n++))`
+compile. Only the outermost store of a `for` header is a statement, so
+`for (i = k = 0; …; i = k += 1)` is refused twice. A concise arrow body is a
+value even where its type is `void`, so the rule never depends on a type. A
+parenthesised destructuring assignment keeps its own refusal, NL2773.
+
+- *Lowering:* a store lowers to its `load`, arithmetic and `store`; nothing
+  reads the result.
+- *Tests:* `assign_statement`; `reject_assign_value`,
+  `reject_assign_value_compat`, `reject_assign_value_skipped`,
+  `reject_assign_value_compare`, `reject_assign_value_arrow`,
+  `reject_assign_value_step`
 
 ### Checked integer division
 
@@ -10910,23 +11050,22 @@ that, for a local and a path alike:
 
   - in `a && b` and `a || b`, `a`'s facts are proved before `b` runs, so they
     reach the code the condition guards only if nothing `b` does can undo
-    them. A call, an assignment or a field store in `b` drops them by the
-    rules below, and `i < xs.length && xs.pop() > 0` proves nothing about
-    `xs[i]` (`arr_bounds_cond_effect`, `arr_bounds_cond_assign`, and the path
+    them. A call in `b` drops them by the rules below, and
+    `i < xs.length && xs.pop() > 0` proves nothing about
+    `xs[i]` (`arr_bounds_cond_effect`, and the path
     forms `arr_path_cond_*`: a call, a store, a root reassignment, `||`, a
-    ternary, a `while`, a string path, a generic class and f64 mode);
+    ternary, a `while`, a string path, a generic class and f64 mode). A store
+    between the test and the index drops them too (`arr_bounds_cond_assign`);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
     `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
-    only if `v` leaves alone `a`, every local the index reads and any length it
-    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
-    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
-    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    only if `v` leaves alone `a` and any length the index is taken from:
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keeps
+    its check (`arr_index_bitwise_rebound`). A callee known only to read `xs`
+    leaves it proven. `v` cannot store into a local the index reads: a value
+    that is a store is refused (`arr_bounds_store_rhs`,
     `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
-    the last one proven. A field store evaluates its receiver before
-    its value, and `g.hs[i].n = (i = 0)` is judged that way round
-    (`arr_path_store_rhs_field`);
+    `arr_path_store_rhs_compound`, `arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
     body *and* from every `continue`, so they are judged against what holds
     on all of those edges: a `continue` branch that rebinds the array, moves
@@ -11018,8 +11157,8 @@ A function every call to which the compiler can see is **entered with what
 every call site proves** about its parameters: a floor and an upper bound of
 an integer parameter, and length facts about a holder read off a parameter or
 `this` — `this.v.length >= 6`, `i < this.v.length`. Each site is judged once
-its arguments have run, a fact about the local an argument named is carried
-only while no later argument writes it (`arr_range_call_arg_rebind`), and an
+its arguments have run, none of which can store into a local another one named
+(`arr_range_call_arg_rebind`), and an
 argument handed to a parameter of a different integer type carries nothing.
 The sites are joined — the weaker floor, the higher bound, the shorter
 length, a relation only where every site states it
@@ -11059,17 +11198,16 @@ is an index outside the "numeric-shaped" forms listed under
 use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
 the same expression bound to a local does, and a mask or a shift that bounds the
 index drops the check as it does there (`arr_index_bitwise`). An index that is
-a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
-`Element access requires a numeric index` *(CLI only)*, and so is one with such
-an operand to a binary operator or `~` (`reject_index_assignment`, and its
-`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
-operand of a unary `-` and a call's arguments are not looked into, so
-`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
-it needs `--allow-panics`. The array is read before the index, and a
+a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with a
+conditional as an operand to a binary operator or `~`
+(`reject_index_assignment_conditional`). A write in an index, `a[k = 1]`,
+`a[k++]` or `a[--k]`, is a store read as a value, NL2953
+(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`
+and `_not` forms). The array is read before the index, and a
 call in the index that may replace the array keeps the check. `a[i] = v` reads
-both before `v` and checks after it, so a call or a write in `v` that may change
-what was read keeps the check too (`arr_index_bitwise_rebound`,
-`arr_index_bitwise_rewritten`).
+both before `v` and checks after it, so a call in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`).
 
 ### Array literals
 
@@ -12110,7 +12248,7 @@ vector: `v` is unchanged.
   mask are refused with the usual operand-type diagnostics
   (`reject_simd_operators`); the lane-wise forms are the functions of the next
   section. `===`, `!==`, `<` and the rest, and the `===` inside an array's
-  `indexOf`, are
+  `indexOf` or `includes`, are
   `` `===` does not compare `nish:simd` vectors or masks (got i32x4): compare lane by lane with `eq`, `lt` and the rest, which answer a mask, and ask it `all` or `any` ``
   (NL2581, `reject_simd_compare`): a lane-wise compare answers a mask, not a
   boolean, and under Node a vector is a typed array whose `===` is identity. A
@@ -12647,12 +12785,9 @@ path by path rather than counted, because "wiped on one arm of an `if`" is not
     other use of it leaves a second name. Reading an integer element or field,
     `.length`, an array method on it, `===`, iterating over it, `wipe`, and
     handing it to a builtin, or to a function or method the whole-program
-    facts say keeps nothing of it, are all such uses. An initialiser, an
-    assignment's value, a field or element store, a literal's element, a
-    ternary arm, either side of `??`, the argument of `Ok` or `Err`, an
-    assignment to it used as a value (`alias = raw = [1]`, `xs.push(raw =
-    [1])`; one whose value is dropped, as a statement or in a `for` header,
-    is not), a later declarator of the same statement, a `return`, an argument of a method of
+    facts say keeps nothing of it, are all such uses. An initialiser, the
+    right-hand side of an assignment, a field or element store, a literal's element, a
+    ternary arm, either side of `??`, the argument of `Ok` or `Err`, a later declarator of the same statement, a `return`, an argument of a method of
     another value (`rows.push(raw)`, `m.set(k, raw)`), a read by an arrow
     that captures it (a data-parallel body or a spawned task), and a function or constructor
     that keeps it each leave one.
@@ -15319,11 +15454,11 @@ What each member takes and answers is on the globals page ([`Array`](reference/b
 These are all of them; any other name is refused
 ([Readonly arrays](#readonly-arrays)):
 
-- on an array: `length`, `push`, `pop`, `indexOf`, `join`, `set`, `fill`,
-  `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`,
-  `reduce`, `slice`;
+- on an array: `length`, `push`, `pop`, `indexOf`, `includes`, `join`, `set`,
+  `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
+  `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -15347,10 +15482,42 @@ element, such as `if (a.length > 0)`, the check is proven away
 
 **`a.indexOf(v)`** compares as `===` does: strings by content, classes,
 interfaces and arrays by identity, floats with `fcmp oeq`, so a `NaN` element
-is never found.
+is never found. In a `(string | null)[]` two `null`s are equal, and a `null`
+equals no string.
 
 - *Lowering:* a scan in the emitted code.
 - *Tests:* `arr_pop_index`; `reject_arr_index_of_type`.
+
+**`a.includes(v)`** answers whether an element is `v`, comparing as `indexOf`
+does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
+`0` are one value). It takes one argument: JavaScript's second, the index to
+start from, is refused
+(`` `includes` takes what to look for and no index to start from: … ``,
+NL2955).
+
+An array of an interface no class implements holds its records inline,
+so after `ps.push(p)` the element is a copy, and `ps.includes(p)` is `false`
+where Node answers `true`, as `ps.indexOf(p)` is `-1`. An array of a class, or
+of an interface a class implements, holds the object itself. Each instantiation
+of a generic interface counts on its own: where a class implements `Box<i32>`
+only, a `Box<string>[]` holds copies.
+
+- *Lowering:* the scan `indexOf` emits, answering an `i1`. A float element
+  matches on `fcmp oeq`, or on `fcmp uno` of both it and `v`. No allocation.
+- *Warning:* a search in a loop is NL9033 when the array is a local or a
+  parameter, searched under its own name and declared outside the innermost
+  loop, and a `Set` could key on the element (`perf_includes_loop`). A loop
+  that reads elements by index, searches the array or pushes to it is
+  reported. Not every other search is: not one of a module's `const`, of a
+  field (`this.items`), or of an array the innermost loop also walks with
+  `for...of`, passes to a function or copies (`slice`). Only what the loop does
+  under the array's own name counts: where it changes the array another way,
+  the `Set` would miss that, so keep the search.
+- *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_nullable`,
+  `arr_includes_callback`, `arr_includes_fnref`, `arr_includes_lend`,
+  `arr_includes_scope`;
+  `reject_arr_includes_from`, `reject_arr_includes_type`,
+  `reject_arr_includes_arity`, `reject_arr_includes_simd`.
 
 **`a.join(sep)`** is for **`string[]` only**
 (`` `join` requires string[], got i32[] ``, `reject_arr_join_elem`). Element
@@ -15434,6 +15601,13 @@ is required. See [`reduce`](#reduce).
 `reject_arr_reduce_right`, `reject_arr_find_last`,
 `reject_arr_find_last_index`): write the loop that counts down.
 
+**`concat`, `flat` and `flatMap`** are refused, because each would build a new
+array: `` `concat` would build a new array out of two on every call … `` is
+NL2956 (`reject_arr_concat`), and `` `flat` would build a new array out of
+nested ones … `` is NL2954 (`reject_arr_flat`, `reject_arr_flat_map`). Push each
+element in a loop: onto `a.slice()` to keep `a` as it is, or onto `a` itself to
+grow it.
+
 **`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
 `slice out of range: [start, end) of length len` and exits 1. It
@@ -15475,14 +15649,13 @@ swaps them into order, as JavaScript does, so it never panics.
   that removes a bounds check ([Element access](#element-access)), and a
   literal `0` is proven for every string, since none has a negative length.
   Each bound is proven against the facts that hold **where that
-  bound is evaluated** — the arguments run left to right and the receiver's
-  length is read before either of them, so an assignment in argument 1
-  cannot prove argument 0 and an argument that rebinds the receiver takes the
-  proof with it (`perf_clamp_order`, `perf_clamp_rebind`). A bound it could
+  bound is evaluated**, and no argument can store into a local that the
+  receiver or another bound reads (`perf_clamp_order`, `perf_clamp_rebind`).
+  A bound it could
   not prove keeps the clamp and is reported by the performance warning
   below.
 - *Tests:* `str_bytes`, `perf_clamp_quiet`, `perf_clamp_order`,
-  `perf_clamp_rebind`; `reject_str_substring_arity`.
+  `reject_str_substring_arity`.
 
 **`s.slice(start, end)`** does not clamp: `start` and `end` must satisfy
 `0 <= start <= end <= s.length` and anything else **panics** with
@@ -15508,6 +15681,21 @@ not ASCII (NL8001, under "Portability warnings").
 - *Tests:* `str_search`, `str_index_of_from`, `str_index_of_from_port`;
   `reject_str_index_of_type`, `reject_str_index_of_arity`,
   `reject_str_index_of_from_type`.
+
+**`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
+includes `""`. The answer is no offset, so whole non-ASCII literals (`"café".includes("é")`)
+answer as in Node. It compares bytes where Node compares UTF-16 units, so where
+a string holds other bytes here than Node's text has, or part of a character,
+the answer may differ from Node's.
+
+It takes one argument: JavaScript's second, the offset to start from, is
+refused under NL2955, whose message gives the test to write,
+`s.indexOf(sub, from) >= 0`, where `from` counts bytes.
+
+- *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
+  `icmp sge i64 …, 0`. No allocation.
+- *Tests:* `str_includes`; `reject_str_includes_from`,
+  `reject_str_includes_type`, `reject_str_includes_arity`.
 
 **`s.startsWith(sub)`, `s.endsWith(sub)`** compare bytes.
 
@@ -15552,8 +15740,8 @@ until the release that ships it (the rolling freeze).
   `reject_str_from_bytes_arity`, `reject_str_from_bytes_arena`,
   `reject_deny_panics_from_bytes`.
 
-A numeric literal argument to `push`, `indexOf` or `fill` takes the element
-type ([Numeric literals](#numeric-literals)).
+A numeric literal argument to `push`, `indexOf`, `includes` or `fill` takes the
+element type ([Numeric literals](#numeric-literals)).
 
 #### Sorting with a comparator
 
@@ -15745,8 +15933,9 @@ read:
   name, or one the enclosing function was handed (`reject_arr_find_inline_named`,
   `_inline_forwarded`, `reject_arr_find_forwarded_import`). Write
   `(p) => isFirst(p)` for `isFirst`;
-- a store to an element of a `P[]`, and any method of one but `indexOf` and
-  those whose callback rule already keeps it `readonly`, such as `some`
+- a store to an element of a `P[]`, and any method of one but `indexOf`,
+  `includes` and those whose callback rule already keeps it `readonly`, such as
+  `some`
   (`_inline_store`, `_inline_alias`, `_inline_nested`, `_inline_push`,
   `_inline_pop`, `_inline_sort`);
 - a call of a function value or of a closure, which may have captured the array
@@ -15808,7 +15997,10 @@ is the runtime's `sliceArray`, which applies the same check with the same
 words, so the two agree on every input; `map`, `filter`, `some`, `every`,
 `find`, `findIndex`, `forEach` and `reduce` are the platform's own `Array.prototype` methods
 there, and an answer that holds records inline is copied with the runtime's
-`copyRecords`, as the native `push` copies.
+`copyRecords`, as the native `push` copies. In a `?.` chain the two are written
+as links of it, `sliceOf(h?.xs)?.(1)` and `.map(copyIn)`, so a missing link
+skips them and their arguments, as the native chain does
+(`optional_chain_array_method`).
 
 ### Bulk writes: `set` and `fill`
 
@@ -15956,7 +16148,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `process.argv` is read-only under a rule of its own rather than this type:
 `` `process.argv` is read-only ``.
 
-There are no other array or string methods (`shift`, `concat`,
+There are no other array or string methods (`shift`, `unshift`,
 `toUpperCase`, `charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare
@@ -16275,11 +16467,10 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   (`map_fused_this_field`, `map_fused_literal_key`). Between the probe and the
   write — inside the value, and between the `has` and the branch's first
   statement — there is no call of any kind, no `new`, array or object literal,
-  template literal or string `+`, and no assignment, `++`, `--` or compound
-  assignment; `&&`, `||`, `??` and the ternary may stay, and a `??` default
+  template literal or string `+`; `&&`, `||`, `??` and the ternary may stay, and a `??` default
   still runs only where the key is missing. A pattern outside these rules is
   not an error: it compiles as the separate calls it is, one probe each, and
-  prints what they print (`map_fused_no_call`, `map_fused_no_assign`,
+  prints what they print (`map_fused_no_call`,
   `map_fused_no_key_spelling`, `map_fused_no_element_receiver`,
   `map_fused_no_template`, `map_fused_no_statement_before`). The places are
   compared, not what they hold, so an alias of the receiver is not fused
@@ -18452,9 +18643,7 @@ keeps the values stored:
   runs, after a join could have released it.
 
 Only a `string` or a `string | null` is carried this way. An array or an object
-holds pointers of its own, which no caller follows a level further down. Only a
-store that is its own statement is carried: an assignment's value is its
-right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+holds pointers of its own, which no caller follows a level further down.
 
 Inside the function the value is still in memory. A loop whose pass stores into
 an `xs` declared outside it gets no pass scope, and a `using a = arena()` block
@@ -18464,8 +18653,9 @@ that stores into an `xs` declared before it is refused.
 them as the call itself, as it follows the listing `readdirSync` returns. That
 covers an element read out of the array, a `for...of` variable over it, and a
 function that returns the array on. Passing the array to a function, `pop`, and
-every method but `join`, `indexOf` and `push` count as storing it, because each
-could hand an element back where the analysis does not follow. Reading `length`
+every method but `join`, `indexOf`, `includes` and `push` count as storing it,
+because each could hand an element back where the analysis does not follow. Reading
+`length`
 does not.
 
 *Tests:* `mem_return_array_scope`, where 1000 calls leave `Arena.used()` where
@@ -18662,7 +18852,8 @@ nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
 `x86-64-v3` is the name of a level. It is the only level Nish
-accepts.
+accepts for a native program. A page has a level of its own,
+[`simd128`](#a-pages-level-simd128).
 
 **The catch:** on a processor without AVX2, which the level includes, the program
 stops with an "illegal instruction" error. Use the flag for servers you control, not for a
@@ -18674,9 +18865,9 @@ download anyone may run.
 the module, the runtime and, when the program calls it, SQLite (each
 `runtime/sqlite/*.c` unit) are all compiled, and linked, with
 `-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2
-and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a` and every
-other value are a usage error (exit 2, one line), and so is the flag with
-`--profile wasi` or with a `--target` that is not x86-64.
+and FMA. It is the **one** native level: `native`, `x86-64-v4`, `armv8.2-a` and
+every other value but `simd128` are a usage error (exit 2, one line), and so is
+`x86-64-v3` with `--profile wasi` or with a `--target` that is not x86-64.
 
 Without `--target` the host's triple is the one checked, so a host that is not
 x86-64 refuses it the same way; an x86-64 `--target` on such a host is not
@@ -18684,9 +18875,20 @@ refused, and fails at the link as a toolchain error.
 `scripts/build.sh --cpu x86-64-v3` is the same build, and refuses the `wasm` and
 `wasi` profiles.
 
+#### A page's level: `simd128`
+
+**`--cpu simd128`** is for a page's module: it needs `--target wasm32`, and with
+any other target or with `--profile wasi` it is a usage error (exit 2). It writes
+`"target-features"="+simd128"` on every function the program defines, and
+without it no byte of the IR changes. LLVM inlines a C function only into a
+caller that allows every instruction the function does, so with this flag, and
+`--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
+into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
+browser with wasm SIMD.
+
 #### What stays the same
 
-**It changes the link and nothing else.** The IR is byte for byte the IR
+**`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
 without it, so the flag changes no operation's meaning; and
 `-ffp-contract=off` keeps the code generator from contracting a multiply and
 an add into one fused, once-rounded instruction the source did not write, so
@@ -19198,8 +19400,8 @@ so it is not counted either.
 Inside nested loops it has to leave every unbounded loop out to where its memory
 is released, not only the innermost: an unlabelled `break` ends only its own
 loop, so a temporary that breaks out of a `for...of` inside a `while (poll())`
-still counts, while a `return` or a `break` to a label on the outer loop leaves
-both.
+still counts, while a `return`, or in the compatibility dialect a `break` to a
+[label](#labels) on the outer loop, leaves both.
 
 The walk that proves it gives up at a `switch`, a `try` or a nested loop, so a
 temporary that a `return` inside a `switch` leaves with still counts.
@@ -20023,9 +20225,11 @@ holds a call, a step or an element read, which would then run twice
 
 The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
-one instance and by reference in another (`P` and `P | null`), or element
-types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
-`reject_emit_ts_instances`). Write a function per element type.
+one instance and by reference in another (`P` and `P | null`), or two
+element types whose zeros in `new Array<T>(n)`, whose literals (`0` and `0n`)
+or whose arithmetic (`+` over `i32` and `f64`) differ (NL4013,
+`reject_emit_ts_instances`, `reject_emit_ts_instances_literal`). Write a
+function per element type.
 
 A generic no instance reaches (a function, a method, or the methods and
 constructor of a class no type argument list names) has no types and no native
@@ -20062,8 +20266,9 @@ Every refusal in the program is reported before it exits.
 #### Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-dts`/`--emit-napi`/
-`--emit-napi-async` sidecars are refused beside it with exit 2, and so is
+`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
+and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
 directory is exit 2 as well, and so is a program that cannot be laid out
 under one directory: a module above the directory of the others, or two
@@ -20319,7 +20524,7 @@ are not all in `[0, length)`; and the second check of a compound store
   local after the guard drops what it proved.
 
   Every bound is a literal, a constant, a local, a `.length`, or a sum or
-  difference of them, and no later argument assigns or calls anything but a
+  difference of them, and no later argument calls anything but a
   builtin integer conversion, since the check reads the length after every
   argument has run. A proven check is left out of the IR, but for an array's
   `slice`, whose check `std/array.ts` still makes and its caller does not follow
@@ -20630,8 +20835,7 @@ and its check is followed as any call's is
   `readonly` (`fault_contract_literal_object`; `fault_contract_literal_mutable`
   stays unproven). The run follows Nish's own semantics on `i32`, `i64`,
   `boolean` and `string` values, string `.length` and `.charCodeAt(i)` and
-  template text included (a compound assignment reads its target before its
-  right side runs, `fault_contract_literal_order`), and answers *unknown*, which
+  template text included, and answers *unknown*, which
   proves nothing, on an overflow (`fault_contract_literal_overflow`, and
   `fault_contract_literal_wide` for an `i64` past what the run computes
   exactly), a division by zero (`fault_contract_literal_divide`), a shift past
@@ -20762,8 +20966,10 @@ holds a NUL byte, which C would read as the end of the string:
 
 - *What proves it away:* a literal with no NUL in it, which is not checked and
   not a site; a local searched with `indexOf("\u0000")` against `0` on the
-  branch where it found none, and not assigned since
-  (`tests/link/ffi_nul_guarded`; the search for another string, against
+  branch where it found none, or with `includes("\u0000")` on the branch where
+  that is false, and not assigned since (`tests/link/ffi_nul_guarded`,
+  `ffi_nul_includes`; `ffi_nul_includes_branch` for the other branch; the
+  search for another string, against
   another bound, on the other branch or before an assignment proves nothing:
   `ffi_nul_wrong_needle`, `_wrong_bound`, `_wrong_direction`, `_reassigned`);
   every other string is checked, and `string | null` checks only the string
@@ -21024,7 +21230,7 @@ performance warning about the same check is not printed beside the error.
 - **The root package's `"nish"` field is one object, written once, whose keys
   are `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link`, each
   written once**, and anything else is an error (NL3036) where `package.json`
-  writes it (`link`, the C libraries, sources, flags and prebuilt files a package links, has rules of
+  writes it (`link`, the C libraries, C and C++ sources, flags and prebuilt files a package links, has rules of
   its own: a bad shape is NL3059, a bad entry NL3060 and a dependency's entry
   the root does not grant NL3061,
   [`docs/security/package-link.md`](security/package-link.md)): a second
@@ -21354,6 +21560,7 @@ hi, grace
 | `for-of-string` | `for (const letter of "hé")` |
 | `overloads` | several signatures for one function |
 | `date` | a UTC `Date` object |
+| `labels` | a label, and the `break` or `continue` that names it |
 
 To turn on only what you need, name it, in `package.json`:
 
@@ -21423,11 +21630,11 @@ compiler's order:
 
 ```llvm
 !nish.compat = !{!0}
-!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads"}
+!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date", !"labels"}
 ```
 
 A strict build carries no `!nish.compat`. `--emit-checked` opens with the
-same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`, and prints no such
+same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date,labels]`, and prints no such
 line for a strict build.
 
 #### Finding the feature you need
@@ -21448,8 +21655,7 @@ strict dialect has none to give it. A chain that is a statement of its own,
 does nothing from the first one that is `null` or `undefined`, as in Node: the
 arguments of a call it skips are not evaluated
 (`tests/cases/compat_optional_chain_statement`, refused in the strict dialect as
-`reject_optional_chain_statement`), so an enum value one of them assigns is,
-after the call, one the variable may or may not hold, as `?:` has it
+`reject_optional_chain_statement`). None of them can be an assignment
 (`tests/link/compat_optional_skipped_enum`).
 
 `?.[i]` is admitted inside a chain that a member, a method call or a `??`
@@ -21519,11 +21725,11 @@ spells, are the same label (`compat_string_switch_duplicate_spelling`,
 `compat_string_switch_duplicate_template`).
 
 A `default` in any place, an empty case group, `return` from a case, `break`
-and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
-loop mean what they mean in Node, and the discriminant is run once, before the
-first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
-into the next one is NL2944, as in an integer switch
-(`reject_switch_fallthrough_string`).
+and, with [`labels`](#labels) allowed as well, a labelled `break` out of an
+enclosing loop, and `continue` of an enclosing loop mean what they mean in
+Node, and the discriminant is run once, before the first comparison
+(`tests/cases/compat_string_switch_flow`). A case that runs into the next one
+is NL2944, as in an integer switch (`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict
 refusal, naming no feature. The switch compares the discriminant with each label
@@ -21537,8 +21743,8 @@ matches, or to `default`: a chain, not a tree bucketed by length, because
 (`tests/cases/compat_for_of_string`, strict `reject_arr_forof_non_array`). Each
 pass binds `c` to the next code point, as Node walks a string: a character
 outside the Basic Multilingual Plane is one pass, not two. `c` is a new `string`
-holding that code point's UTF-8 bytes. `break`, `continue` and labels work as
-they do over an array.
+holding that code point's UTF-8 bytes. `break` and `continue`, and
+[labels](#labels) where they are allowed, work as they do over an array.
 
 A destructuring head, `for (const [a] of s)`, keeps the array walk's refusal
 (`tests/link/compat_for_of_string_destructure`), and so does a nullable
@@ -21646,6 +21852,34 @@ spread source (`compat_date_spread`), where Node's own copy finds no field.
 A `Date` is no value `console.log` or a template hole takes (`compat_date_log`,
 `compat_date_template`), where Node prints an ISO string and a local-time
 string. A module that declares or imports its own `Date` keeps it.
+
+##### `labels`
+
+**`labels` admits a label on a loop, a block or a `switch`**
+(`outer: for (...)`, `check: { ... }`, `sw: switch (...)`), and the
+`break label` and `continue label` that name it (strict, NL1069 with the
+feature's note, `tests/cases/reject_label_strict`; a compat build without the
+feature answers the same, `tests/link/compat_labels_feature`). On any other
+statement a label is refused in both dialects
+(`` Labeled statements are forbidden in Nish except on a loop, a block or a
+`switch` ``, `tests/cases/reject_label_if`).
+
+`break label` leaves the statement the label names, from any depth inside it;
+`continue label` starts the next turn of the loop it names. Each lowers to the branch a hand-kept `done` flag would
+take, to that statement's exit block or its loop's step block, with no flag
+(`tests/cases/cf_label_loops`, `cf_label_block`, `cf_label_switch`,
+`cf_label_walks`). Leaving a scoped pass or a `Map` walk this way releases it
+as an unlabelled exit would, and a `Secret` local a labelled exit skips past
+must be wiped first (`reject_label_secret_break`, `reject_label_secret_block`).
+
+- A label is not reused inside the statement it names (``Duplicate label
+  'outer'``, `reject_label_duplicate`).
+- `continue label` names a loop (`` A `continue` can only jump to a label of
+  an enclosing loop ``, `reject_label_continue_block`), and `break label` a
+  statement around it (`` A `break` can only jump to a label of an enclosing
+  statement ``, `reject_label_unknown`).
+- A jump does not leave an arrow for a label outside it (``Jump target cannot
+  cross function boundary``, `reject_label_crosses_arrow`).
 
 #### Programs that already compile
 
@@ -22131,7 +22365,9 @@ fragment `tests/run.js` matches and the case that proves it.
   (`reject_throw`)
 - **`debugger`**: `` `debugger` is forbidden in Nish (no debugger hook) ``
   (`reject_debugger`)
-- **a label on another statement**:
+- **a label**:
+  `` A label is accepted only in the compatibility dialect ``
+  (`reject_label_strict`); on a statement no jump can use, in both dialects,
   `` Labeled statements are forbidden in Nish except on a loop, a block or a `switch` ``
   (`reject_label_if`)
 - **`for...in`**:

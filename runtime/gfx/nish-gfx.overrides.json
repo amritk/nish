@@ -14,6 +14,7 @@
     "nishgfx_buffer_read": { "dst": { "buffer": "cap" } },
     "nishgfx_buffer_read_f32": { "dst": { "buffer": "cap" } },
     "nishgfx_event_read": { "out": { "buffer": "n" } },
+    "nishgfx_window_safe_area": { "out": { "buffer": "n" } },
     "nishgfx_buffer_create": { "label": { "nullable": true } },
     "nishgfx_buffer_new": { "label": { "nullable": true } },
     "nishgfx_adapter_request": { "surface": { "nullable": true } },

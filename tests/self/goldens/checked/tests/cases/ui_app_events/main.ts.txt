@@ -21,7 +21,9 @@ const GFX_APP_WINDOW_SAMPLES: i32 = 16 [exported]
 const GFX_APP_WINDOW_DEPTH: i32 = 17 [exported]
 const GFX_APP_WINDOW_SRGB: i32 = 18 [exported]
 const GFX_APP_STEP_AT: i32 = 19 [exported]
-const GFX_APP: f64[] = new Array<f64>(20) [exported]
+const GFX_APP_KEEP_AWAKE: i32 = 20 [exported]
+const GFX_APP_LANDSCAPE: i32 = 21 [exported]
+const GFX_APP: f64[] = new Array<f64>(22) [exported]
 struct FrameClock (class) size=48 align=8 exported
   field stepsPerSecond: f64 index=0 offset=0 readonly
   field accumulator: f64 index=1 offset=8
@@ -329,6 +331,7 @@ const GFX_EVENT_AT: i32[] = new Array<i32>(1)
 const GFX_UNRELEASED_MAX: i32 = 64
 const GFX_UNRELEASED: i32[] = new Array<i32>(513)
 const GFX_POINTER_LOCK: i32[] = new Array<i32>(1) [exported]
+const GFX_SAFE_EDGES: i32[] = new Array<i32>(4) [exported]
 const GFX_NATIVE_LOCK: i32[] = new Array<i32>(5)
 const GFX_NATIVE_MOTION: i32[] = new Array<i32>(2)
 const GFX_MOTION_MAX: f64 = 1073741824
@@ -371,7 +374,7 @@ struct GfxLook (class) size=16 align=8 exported
   field x: f64 index=0 offset=0
   field y: f64 index=1 offset=8
   constructor -> @nish.GfxLook.constructor
-struct GfxInput (class) size=112 align=8 exported
+struct GfxInput (class) size=128 align=8 exported
   field step: StepInput index=0 offset=0 readonly
   field at: f64 index=1 offset=8
   field touches: GfxTouch[] index=2 offset=16 readonly
@@ -387,9 +390,13 @@ struct GfxInput (class) size=112 align=8 exported
   field mouseY: i32 index=12 offset=92
   field width: i32 index=13 offset=96
   field height: i32 index=14 offset=100
-  field locked: boolean index=15 offset=104
-  field quit: boolean index=16 offset=105
-  field focused: boolean index=17 offset=106
+  field safeLeft: i32 index=15 offset=104
+  field safeTop: i32 index=16 offset=108
+  field safeRight: i32 index=17 offset=112
+  field safeBottom: i32 index=18 offset=116
+  field locked: boolean index=19 offset=120
+  field quit: boolean index=20 offset=121
+  field focused: boolean index=21 offset=122
   constructor -> @nish.GfxInput.constructor
   method isDown -> @nish.GfxInput.isDown
   method isKeyDown -> @nish.GfxInput.isKeyDown
@@ -443,7 +450,7 @@ function setKeyDown(bits: i32[], key: i32, down: boolean): void -> @nish.setKeyD
 function GfxInput.constructor(this: GfxInput): void -> @nish.GfxInput.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.GfxOrientation.constructor nish.GfxPad.constructor nish.GfxTouch.constructor nish.KeyState.constructor nish.StepInput.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=128 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:17 new StepInput -> @nish.StepInput.constructor
   callee +0:31 new KeyState -> @nish.KeyState.constructor
@@ -451,41 +458,41 @@ function GfxInput.constructor(this: GfxInput): void -> @nish.GfxInput.constructo
   callee +4:25 new GfxTouch -> @nish.GfxTouch.constructor
   local +7:14 i: i32 (let)
   callee +8:22 new GfxPad -> @nish.GfxPad.constructor
-  callee +20:24 new GfxOrientation -> @nish.GfxOrientation.constructor
+  callee +24:24 new GfxOrientation -> @nish.GfxOrientation.constructor
 function GfxInput.isDown(this: GfxInput, key: i32, code: i32): boolean -> @nish.GfxInput.isDown [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code key
   calls: nish.StepInput.isDown
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 StepInput.isDown -> @nish.StepInput.isDown
 function GfxInput.isKeyDown(this: GfxInput, key: i32): boolean -> @nish.GfxInput.isKeyDown [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
   calls: nish.hasKey
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 hasKey -> @nish.hasKey
 function GfxInput.wasKeyPressed(this: GfxInput, key: i32): boolean -> @nish.GfxInput.wasKeyPressed [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
   calls: nish.hasKey
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 hasKey -> @nish.hasKey
 function GfxInput.pad(this: GfxInput, index: i32): GfxPad | null -> @nish.GfxInput.pad [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touch(this: GfxInput, index: i32): GfxTouch | null -> @nish.GfxInput.touch [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touchCount(this: GfxInput): i32 -> @nish.GfxInput.touchCount [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (let)
   local +1:14 i: i32 (let)
@@ -587,7 +594,7 @@ function gfxTouch(input: GfxInput, id: i32, action: i32, x: i32, y: i32, time: i
   sharedWrite: +0:9
   escaping: id x y
   calls: nish.gfxEventTime
-  pointer input: size=112 writesThrough=false captured=false
+  pointer input: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:9 at: f64 (const)
   callee -6:38 gfxEventTime -> @nish.gfxEventTime
@@ -602,7 +609,7 @@ function loadOrientation(input: GfxInput): void -> @nish.loadOrientation
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.angleOf
-  pointer input: size=112 writesThrough=false captured=false
+  pointer input: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +2:29 angleOf -> @nish.angleOf
   callee +3:28 angleOf -> @nish.angleOf
@@ -612,13 +619,13 @@ function keepOrientation(input: GfxInput, screen: i32, alpha: i32, beta: i32, ga
   sharedWrite: +0:3
   escaping: alpha beta gamma screen
   calls: nish.loadOrientation
-  pointer input: size=112 writesThrough=false captured=false passedTo=nish.loadOrientation#0
+  pointer input: size=128 writesThrough=false captured=false passedTo=nish.loadOrientation#0
   stackSites=0 stackLocals=0
   callee +5:3 loadOrientation -> @nish.loadOrientation
 function addLook(input: GfxInput, dx: i32, dy: i32): void -> @nish.addLook
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  pointer input: size=112 writesThrough=true captured=false
+  pointer input: size=128 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function gfxAxisOf(raw: i32): f64 -> @nish.gfxAxisOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -630,7 +637,7 @@ function gfxPad(input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x:
   sharedWrite: +0:5
   escaping: code pad x
   calls: nish.gfxAxisOf
-  pointer input: size=112 writesThrough=false captured=false
+  pointer input: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:9 base: i32 (const)
   local -2:9 p: GfxPad (const)
@@ -638,12 +645,12 @@ function gfxPad(input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x:
   local +5:14 a: i32 (let)
   callee +18:20 gfxAxisOf -> @nish.gfxAxisOf
 function gfxLoadInput(): GfxInput -> @nish.gfxLoadInput
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=112
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
   sharedWrite: +0:5
   calls: nish.GfxInput.constructor nish.KeyState.apply nish.TermEvent.constructor nish.gfxAxisOf nish.loadOrientation nish_alloc_struct nish_array_grow
   stackSites=1 stackLocals=1
-  local -34:9 input: GfxInput (const)
-  callee -34:17 new GfxInput -> @nish.GfxInput.constructor
+  local -38:9 input: GfxInput (const)
+  callee -38:17 new GfxInput -> @nish.GfxInput.constructor
   local -26:9 keys: KeyState (const)
   local -22:9 held: i32 (const)
   local -21:9 presses: TermEvent[] (const)
@@ -667,7 +674,7 @@ function gfxSaveInput(input: GfxInput): void -> @nish.gfxSaveInput
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.gfxEventTime
-  pointer input: size=112 writesThrough=false captured=false
+  pointer input: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +6:9 down: i32[] (const)
   local +7:7 n: i32 (let)
@@ -685,7 +692,7 @@ function gfxSaveInput(input: GfxInput): void -> @nish.gfxSaveInput
   local +31:13 k: i32 (const)
   local +35:12 i: i32 (let)
 function gfxReadInput(): GfxInput -> @nish.gfxReadInput [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=112
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
   sharedWrite: +0:7
   calls: nish.KeyState.apply nish.TermEvent.constructor nish.addLook nish.gfxLoadInput nish.gfxPad nish.gfxPushHeldReleases nish.gfxSaveInput nish.gfxTouch nish.keepOrientation nish.ringClear nish.ringShift nish.ringSize nish.setKeyDown nish_alloc_struct nish_array_grow
   stackSites=1 stackLocals=1
@@ -6371,6 +6378,20 @@ function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer pixels: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32 -> @nishPageGfxMeshNew [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32 -> @nishPageGfxMeshVertices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32 -> @nishPageGfxMeshIndices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 module std/raster.ts [package nish]
 const RASTER_SOLID: i32 = 256 [exported]
@@ -15111,6 +15132,7 @@ function blurred(b: Round, x: f64, y: f64, sigma: f64): f64 -> @nish.blurred
   callee +13:21 bell -> @nish.bell
   callee +15:10 unit -> @nish.unit
 module std/term-pixels.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import base64EncodeIfFits from "nish/base64" -> function @nish.base64EncodeIfFits
 import COLOR_DEFAULT from "nish/term" -> const COLOR_DEFAULT
 import ATTR_NONE from "nish/term" -> const ATTR_NONE
@@ -15187,12 +15209,13 @@ struct PixelBytes (class) size=80 align=8 exported
 function pixelsHex(text: string, at: i32, count: i32): i32 -> @nish.pixelsHex
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
+  calls: nish.hexCodeValue
   stackSites=0 stackLocals=0
   local +0:7 v: i32 (let)
   local +1:9 length: i32 (const)
   local +2:9 end: i64 (const)
   local +3:12 i: i32 (let)
-  local +4:11 c: i32 (const)
+  callee +4:20 hexCodeValue -> @nish.hexCodeValue
 function pixelsSizeProblem(who: string, width: i32, height: i32): string -> @nish.pixelsSizeProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
@@ -15723,6 +15746,16 @@ function drawAscii(fb: Framebuffer, screen: Screen, rect: PixelRect, colors: i32
   local +33:13 fg: i32 (const)
   callee +33:39 pixelsNearestAnsi16 -> @nish.pixelsNearestAnsi16
   callee +34:7 Screen.set -> @nish.Screen.set
+module std/atoms/hex.ts [package nish]
+const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: byte
+  stackSites=0 stackLocals=0
+function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
 module std/base64.ts [package nish]
 const BASE64_ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 const BASE64_PAD: i32 = 61

@@ -1,18 +1,20 @@
 # JSON-Schema-Test-Suite, packed
 
-Sixty-two files of the
-[JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)'s
-draft 2020-12 tests, in [`cases.txt`](cases.txt), for the validator
-`std/json-schema.ts`, for the keyword helpers `std/json-equal.ts`,
+The tests of five drafts from the
+[JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
+one pack for each. [`cases.txt`](cases.txt) holds sixty-two files of draft
+2020-12, for the validator `std/json-schema.ts`, for the keyword helpers `std/json-equal.ts`,
 `std/json-number.ts` and `std/json-pointer.ts`, and for the classes
-`nish schema` writes. Upstream is MIT (Copyright (c) 2012 Julian Berman); the licence text is
+`nish schema` writes. The packs of the four older drafts are for
+`std/json-schema.ts` alone. Upstream is MIT (Copyright (c) 2012 Julian Berman); the licence text is
 [`LICENSE-json-schema-test-suite`](LICENSE-json-schema-test-suite), and
-`THIRD_PARTY_NOTICES.md` lists the file.
+`THIRD_PARTY_NOTICES.md` lists the files.
 
 ## The pin
 
 `pack.js` pins upstream commit `89e83a74014617ffbe79a56d83d14d054cd11417` and
-the sha256 of each file it packs, all under `tests/draft2020-12/`:
+a sha256 for all it packs. The files of `cases.txt`, each with its own, are under
+`tests/draft2020-12/`:
 
 | File | Groups | Tests | Read by |
 | --- | --- | --- | --- |
@@ -86,6 +88,28 @@ from the commit pinned here, so one commit answers for both. The link tests run
 every test of the files they read, except for the groups and tests
 [the validator does not answer yet](#what-the-validator-does-not-answer-yet).
 
+The older drafts are packed whole: every file under `tests/<draft>/`, those of
+`optional/format` included. One sha256 of the packed lines pins each.
+`tests/link/std_json_schema` alone reads them.
+
+| Pack | Upstream | Files | Groups | Tests |
+| --- | --- | --- | --- | --- |
+| [`cases-draft4.txt`](cases-draft4.txt) | `tests/draft4/` | 43 | 199 | 1,012 |
+| [`cases-draft6.txt`](cases-draft6.txt) | `tests/draft6/` | 52 | 277 | 1,364 |
+| [`cases-draft7.txt`](cases-draft7.txt) | `tests/draft7/` | 64 | 322 | 1,862 |
+| [`cases-draft2019-09.txt`](cases-draft2019-09.txt) | `tests/draft2019-09/` | 78 | 449 | 2,315 |
+
+The documents the groups refer to are packed beside them, one per line, and
+`tests/link/std_json_schema` hands each to the compiler that asks for it:
+
+| Pack | From | Documents |
+| --- | --- | --- |
+| [`remotes.txt`](remotes.txt) | the suite's `remotes/`, at the commit pinned here, less `draft3/` and `v1/` | 61 |
+| [`metaschemas.txt`](metaschemas.txt) | the meta-schemas of the five drafts and their vocabularies, from `json-schema.org` | 19 |
+
+The meta-schemas are Copyright (c) 2022 JSON Schema Specification Authors, under
+the BSD-3-Clause licence in [`LICENSE-json-schema-spec`](LICENSE-json-schema-spec).
+
 ## The format
 
 UTF-8 text, one record per line, `\n` line ends. The first five lines start
@@ -97,7 +121,7 @@ line is one test group:
 <file> <group>
 ```
 
-- `file` is the file's path under `tests/draft2020-12/` without `.json`
+- `file` is the file's path under its draft's directory without `.json`
   (`const`, `optional/format/json-pointer`).
 - `group` is the group's JSON object, `{"description", "schema", "tests"}`,
   exactly as upstream writes it but for the whitespace between tokens, which
@@ -107,67 +131,70 @@ line is one test group:
 
 Groups are in the table's file order, then upstream's.
 
+A record of the two document packs is `<uri> <document>` instead: the absolute
+URI the document is found at, then its JSON text, squeezed the same way.
+
 ## The validator's runner
 
 [`tests/link/std_json_schema/suite.ts`](../link/std_json_schema/suite.ts)
-compiles each group's schema with `nish/json-schema` and validates each test's
-`data`, which must be valid exactly when upstream says so. Formats are asserted
-for the files under `optional/format` and for `optional/format-assertion`, and
-are annotations for the rest, as the draft has it. The runner picks those files
-by name: the validator does not read the `$vocabulary` that asks for the
-assertion in `optional/format-assertion`. It makes one check per file, which holds the number of tests that
-ran and the number that wait.
+compiles each group's schema with `nish/json-schema` under the dialect of its
+pack, which it names with `setDialect`, and validates each test's `data`, which
+must be valid exactly when upstream says so. Formats are asserted for the files
+under `optional/format` and for `optional/format-assertion`, and are annotations
+for the rest, as the drafts have it. The runner picks those files by name: the
+validator does not read the `$vocabulary` that asks for the assertion in
+`optional/format-assertion`. It makes one check per file of each pack, which
+holds the number of tests that ran and the number that wait.
 
 ### What the validator does not answer yet
 
-The runner lists 30 groups, 85 tests, by name, and two more tests one by one. A
-listed group or test must still fail the way it is listed, so one that starts to
-agree fails the run until it is taken off the list.
+[`waiting.ts`](../link/std_json_schema/waiting.ts) lists, for each pack, the
+groups and tests the validator does not answer as upstream does. A listed one
+must still fail the way it is listed, so one that starts to agree fails the run
+until it is taken off the list, and one that is not in the pack fails it too.
 
-**A document the schema does not hold** (23 groups, 49 tests). The schema refers
-to another document: a file the suite expects at `http://localhost:1234/`, or a
-draft's metaschema. `compile` opens nothing, so it refuses each with "leads
-nowhere in this document". They wait for the stage that lets a program hand
-other documents to the compiler (stage S3 of #3908).
+| Pack | Agree | A vocabulary | The format corpus | One by one |
+| --- | --- | --- | --- | --- |
+| draft-04 | 1,011 | 0 | 0 | 1 |
+| draft-06 | 1,363 | 0 | 0 | 1 |
+| draft-07 | 1,768 | 0 | 88 | 6 |
+| 2019-09 | 2,222 | 3 | 88 | 2 |
+| 2020-12 | 1,537 | 3 | 0 | 2 |
 
-| File | Group |
-| --- | --- |
-| `defs` | validate definition against metaschema |
-| `dynamicRef` | strict-tree schema, guards against misspelled properties |
-| `dynamicRef` | tests for implementation dynamic anchor and reference link |
-| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $defs first |
-| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $ref first |
-| `dynamicRef` | $ref to $dynamicRef finds detached $dynamicAnchor |
-| `ref` | remote ref, containing refs itself |
-| `refRemote` | all 15 groups |
-| `optional/cross-draft` | refs to historic drafts are processed as historic drafts |
+**A vocabulary that is not read** (one group of `vocabulary`, 3 tests, in 2019-09
+and in 2020-12: schema that uses custom metaschema with with no validation
+vocabulary). Its `$schema` names a metaschema of the suite's own, whose
+`$vocabulary` turns the assertions off. The caller names the dialect here, so
+the schema compiles, but one of the three answers is not upstream's. The
+validator does not read `$vocabulary`: a program that names no dialect gets
+such a schema refused, as one in a dialect that is not known.
 
-**A vocabulary or a keyword that is not read** (7 groups, 36 tests). The schema
-compiles, every test gets a valid or an invalid, and the runner holds each group
-to the number of answers that are not upstream's. They wait for stage S2 of #3908,
-which reads `$schema` and adds the drafts that have `dependencies`. All six
-`dependencies` groups declare draft 2020-12, which lets a validator go on
-enforcing the older keyword, so S2 has to do that under 2020-12 too for them to pass.
-
-| File | Group | Needs | Wrong answers |
-| --- | --- | --- | --- |
-| `vocabulary` | schema that uses custom metaschema with with no validation vocabulary | `$schema`, whose metaschema turns the assertions off | 1 of 3 |
-| `optional/dependencies-compatibility` | single dependency | `dependencies` | 1 of 7 |
-| `optional/dependencies-compatibility` | multiple dependents required | `dependencies` | 3 of 6 |
-| `optional/dependencies-compatibility` | dependencies with escaped characters | `dependencies` | 2 of 4 |
-| `optional/dependencies-compatibility` | single schema dependency | `dependencies` | 3 of 8 |
-| `optional/dependencies-compatibility` | boolean subschemas | `dependencies` | 2 of 4 |
-| `optional/dependencies-compatibility` | schema dependencies with escaped characters | `dependencies` | 3 of 4 |
+**The format corpus's list** (88 tests of `hostname`, `idn-email` and
+`idn-hostname`, in draft-07 and in 2019-09). They are the tests of
+[the 2020-12 formats](../json-schema-suite-format/README.md) that
+`tests/link/std_json_format/disagree.ts` lists, with the reason for each. The
+runner takes them from that list, so they are not listed twice.
 
 **A regular expression `nish/regex` does not have** (2 tests of
-`optional/format/ecmascript-regex`). ECMA-262 has backreferences and lookbehind.
-`nish/regex` matches in linear time and refuses both, so `format: "regex"`, which
-asks it, answers invalid where upstream says valid. No stage changes that.
+`optional/format/ecmascript-regex`, in draft-07, 2019-09 and 2020-12). ECMA-262
+has backreferences and lookbehind. `nish/regex` matches in linear time and
+refuses both, so `format: "regex"`, which asks it, answers invalid where upstream
+says valid. No stage changes that.
 
 | Group | Test | Instance |
 | --- | --- | --- |
 | ECMA 262 named groups and backreferences are valid | an ECMA 262 named backreference `\k<name>` | `(?<n>a)\k<n>` |
 | ECMA 262 lookbehind is valid, including variable width | a variable-width lookbehind (ES2018) | `(?<=a+)b` |
+
+**A host name with two hyphens** (1 test of `optional/format/hostname`, in
+draft-04 and in draft-06: hostname with consecutive hyphens (RFC1123)). Those
+drafts name RFC 1034, section 3.1, and no Punycode rule, so `--` may be the third
+and fourth characters of a label. `nish/json-format` reads host names as the
+later drafts do, which add RFC 5891 and so reserve that place for `xn--`.
+
+**Encoded content** (4 tests of `optional/content`, in draft-07). Draft-07 lets a
+validator check `contentEncoding` and `contentMediaType`, and lets it leave them.
+This one leaves them, as 2019-09 and 2020-12 say to.
 
 ## The helpers' driver
 
@@ -208,13 +235,16 @@ does. The counts per keyword are in
 ## Repacking and checking
 
 ```
-node tests/json-schema-suite/pack.js            # clone the pin into build/json-schema-suite (or reuse it) and rewrite cases.txt
-node tests/json-schema-suite/pack.js --check    # verify cases.txt; nothing is fetched or written
+node tests/json-schema-suite/pack.js            # clone the pin into build/json-schema-suite (or reuse it) and rewrite every pack
+node tests/json-schema-suite/pack.js --check    # verify every pack; nothing is fetched or written
 ```
+
+Rewriting downloads the meta-schemas from `json-schema.org`; behind a proxy set
+`NODE_USE_ENV_PROXY=1`, or Node connects directly.
 
 `--check` checks the header, the group count, each record's shape and the
 body against its sha256, and when the cached checkout is at the pinned commit
-it also repacks that and compares byte for byte. To move the pin, change `COMMIT`, the
-file hashes and `GROUP_COUNT` in `pack.js`, repack, and update the counts in
-the table, the link tests, the design note and `THIRD_PARTY_NOTICES.md`, and
-rewrite `left-out.txt`.
+it also repacks that and compares byte for byte. To move the pin, change `COMMIT` and the
+hashes and counts of `FILES` and `PACKS` in `pack.js`, repack, and update the counts in
+the table, the link tests, the design note, `docs/security/json.md` and
+`THIRD_PARTY_NOTICES.md`, and rewrite `left-out.txt`.

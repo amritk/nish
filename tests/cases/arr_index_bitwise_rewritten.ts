@@ -1,7 +1,7 @@
-// `a[i >> 2] = v` reads the index before `v`, so a `v` that writes `i` leaves a
-// range that is not the stored index's. Each store below keeps its bounds
-// check, wherever in the index the local sits; `kept` writes another local and
-// loses none.
+// `a[i >> 2] = v` reads the index before `v`. A `v` that writes a local, the
+// index's own (`shifted`, `offset`) or another (`kept`), is refused, because an
+// assignment is a statement (WP110 S2). `arr_index_bitwise_rebound` holds the
+// `v` that writes through a call.
 const shifted = (xs: i32[], n: i32): i32 => {
   let i = n
   if (xs.length < 1) {

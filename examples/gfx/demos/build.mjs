@@ -19,6 +19,9 @@
 //                      names, so each demo has an address to share
 // <out>/shots/         web/shots/<demo>.jpg, each demo as it draws, taken by
 //                      shoot.mjs from a built gallery
+// <out>/courtyard-sign.png  web/courtyard-sign.png, the picture file the
+//                      courtyard loads as it runs, painted by
+//                      tests/gfx-demos/sign.mjs
 // <out>/_headers       web/_headers: the response headers Cloudflare
 //                      sends, COOP and COEP among them
 // <out>/coi-sw.js      web/coi-sw.js, for a host that sends no headers
@@ -109,11 +112,14 @@ const PAGE = [
   "page-gfx-image.mjs",
   "page-gfx-input.mjs",
   "page-gfx-mesh.mjs",
+  "page-gfx-picture.mjs",
+  "page-gfx-screen.mjs",
   "page-gfx-sprite.mjs",
   "page-gfx-stream.mjs",
   "page-datagram.mjs",
   "page-fetch.mjs",
   "page-device.mjs",
+  "page-save.mjs",
   "page-parts.mjs",
   "page-socket.mjs",
   "page.mjs",
@@ -124,6 +130,7 @@ const COPIED = [
   ["coi-sw.js", path.join(web, "coi-sw.js")],
   ["_headers", path.join(web, "_headers")],
   ["mark.svg", path.join(root, "docs", "site", "mark.svg")],
+  ["courtyard-sign.png", path.join(web, "courtyard-sign.png")],
   ...DEMOS.map(({ name }) => [`shots/${name}.jpg`, path.join(web, "shots", `${name}.jpg`)]),
 ]
 

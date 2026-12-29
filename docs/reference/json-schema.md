@@ -2,7 +2,7 @@
 
 # nish/json-schema
 
-JSON Schema draft 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it.
+JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it.
 
 ```ts
 import {
@@ -15,6 +15,13 @@ import {
   JSON_SCHEMA_MAX_RESOURCES,
   JSON_SCHEMA_MAX_ROUNDS,
   JSON_SCHEMA_MAX_WORK,
+  PatternSource,
+  SCHEMA_DIALECT_AUTO,
+  SCHEMA_DRAFT_04,
+  SCHEMA_DRAFT_06,
+  SCHEMA_DRAFT_07,
+  SCHEMA_DRAFT_2019_09,
+  SCHEMA_DRAFT_2020_12,
   SCHEMA_INVALID,
   SCHEMA_UNUSABLE,
   SCHEMA_VALID,
@@ -89,16 +96,70 @@ neither a pass nor a fail, so a caller that only tests for
 
 </scalar-detail>
 
+<scalar-detail title="Dialects">
+
+A schema is read under one dialect from its root to its last
+subschema: the one `setDialect` names, or else the one the root's `$schema`
+names, or else draft-07. Unless `setDialect` named one, a `$schema` this
+module does not know is an error of `compile`. A resource `addResource` gave
+is read under the dialect its own root's `$schema` names, and under the
+schema's where it names none. A `$schema` below a root is not read, and
+neither is `$vocabulary`.
+
+</scalar-detail>
+
+The dialect decides which keywords there are, and what a few of them mean:
+before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
+`items` may be an array, with `additionalItems` behind it; and draft-04 has
+`id` for `$id`, a boolean `exclusiveMaximum` and `exclusiveMinimum`, and an
+`integer` that `1.0` is not. Three things are read in every dialect, the
+drafts without them included: a schema that is `true` or `false`,
+`dependencies` and `definitions`.
+
 <scalar-detail title="What is read">
 
-Every applicator and assertion keyword of draft 2020-12,
-with `$id`, `$anchor`, `$dynamicAnchor`, `$ref` and `$dynamicRef` resolved
-inside the schema document. A reference to any other document is an error of
-`compile`: nothing here opens a file or a connection. `format` is an
-annotation, as the draft has it, until `setAssertFormats(true)`; a format
-`nish/json-format` does not know is ignored. `$schema` is not read, and an
-unknown keyword is ignored. `pattern` is `nish/regex`'s dialect, which has
-no lookaround and no backreference: a schema that uses one does not compile.
+Every applicator and assertion keyword of the dialect.
+`format` is an annotation until `setAssertFormats(true)`; a format
+`nish/json-format` does not know is ignored, and so is an unknown keyword.
+
+</scalar-detail>
+
+<scalar-detail title="Other documents">
+
+Nothing here opens a file or a connection. A reference
+to a document the compiler does not hold is an error of `compile`, and
+`missing()` then lists the absolute URI of each one. Load them by any means,
+give each to `addResource`, and compile again, because what was added may
+name more. The compiler keeps the documents, so each needs one of its own:
+
+<scalar-code-group>
+
+```ts example.ts
+let compiled = compiler.compile(doc, root)
+while (compiled.isErr() && compiler.missing().length > 0) {
+  for (const uri of compiler.missing()) {
+    const other = new JsonDocument(new JsonLimits())
+    if (!compiler.addResource(uri, other, load(uri, other))) {   // `load` is yours
+      return 1                            // it could not be loaded, so the schema cannot be used
+    }
+  }
+  compiled = compiler.compile(doc, root)
+}
+```
+
+</scalar-code-group>
+
+</scalar-detail>
+
+`nish/json-schema-file` is that loop for schemas in files.
+
+<scalar-detail title="Patterns">
+
+`pattern` and the keys of `patternProperties` are read by
+`nish/regex`, which has no lookaround and no backreference: a schema that
+uses one does not compile, and the error has the pattern's pointer.
+`setPatternSource` gives a function that rewrites each pattern first, for
+schemas written for another engine.
 
 </scalar-detail>
 
@@ -134,9 +195,9 @@ than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past
 A compiled schema, from `SchemaCompiler.compile`. It can validate any number
 of values, from any documents.
 
-It reads `const` and `enum` out of the schema's own document, so that
-document has to stay as it was. Do not clear it, parse into it again or
-change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
+It reads `const` and `enum` out of the schema's own document and those of the
+added resources it reached, so they have to stay as they were. Do not clear one, parse
+into it again or change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
 and it does not always notice.
 
 ```ts
@@ -157,11 +218,16 @@ class SchemaCompiler
 
 | Member | |
 | --- | --- |
-| `new SchemaCompiler()` | A compiler that stops at the first error, takes `format` as an annotation, and allows `JSON_SCHEMA_MAX_WORK` steps. |
+| `new SchemaCompiler()` | A compiler that reads each schema under the dialect its `$schema` names, stops at the first error, takes `format` as an annotation, gives patterns to `nish/regex` as they are written, allows `JSON_SCHEMA_MAX_WORK` steps, and holds no resource but the schema it compiles. |
+| `addResource(uri: string, doc: JsonDocument, root: JsonValue): boolean` | Hold a document for references to lead to. Every schema compiled after this may use it, and only the resources a schema reaches are read. |
 | `compile(doc: JsonDocument, value: JsonValue): Result<Schema, string>` | Compile the schema `value` of `doc`, and every subschema in it, reached or not. |
+| `missing(): string[]` | The resources the last `compile` needed and did not hold. |
 | `setAllErrors(all: boolean): void` | Choose between the first error and all of them. |
 | `setAssertFormats(assert: boolean): void` | Choose what `format` does. |
+| `setBaseUri(uri: string): boolean` | Say where the schemas compiled after this were loaded from. Their relative references, and a relative `$id` at the root, resolve against it. |
+| `setDialect(dialect: i32): void` | Choose the dialect schemas are read under, whatever their `$schema` says. An added resource whose `$schema` names a dialect is still read under that one. |
 | `setMaxWork(steps: i64): void` | Set how much one `validate` may do before it answers `SCHEMA_UNUSABLE`. `SchemaResult.work` says what a call took. |
+| `setPatternSource(translate: PatternSource): void` | Set what turns a pattern as a schema writes it into one `nish/regex` reads. |
 
 ### SchemaError
 
@@ -174,9 +240,9 @@ class SchemaError
 | Member | |
 | --- | --- |
 | `instancePath: string` | The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. |
-| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
+| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `additionalItems`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
 | `params: string` | The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. |
-| `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. |
+| `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. In a resource `addResource` gave, its URI comes before the `#`. |
 | `value: JsonValue` | The value that failed, in the document checked. For a member name that fails under `propertyNames` it is the object the member is in. |
 | `describe(): string` | The error in one line, for a log or a person: where, which keyword, and its details. The wording may change; a program reads the fields. |
 
@@ -194,6 +260,16 @@ class SchemaResult
 | `reason: string` | Why the question was not answered; `""` unless `state` is `SCHEMA_UNUSABLE`. |
 | `state: i32` | `SCHEMA_VALID`, `SCHEMA_INVALID` or `SCHEMA_UNUSABLE`. |
 | `work: i64` | The steps the call took, to choose a limit for `setMaxWork` by. |
+
+## Types
+
+### PatternSource
+
+What turns a pattern as a schema writes it into the one to compile: a top-level function or an arrow.
+
+```ts
+type PatternSource = { (source: string): string }
+```
 
 ## Limits
 
@@ -255,7 +331,9 @@ The most schema resources (a root, or a subschema with an `$id`) in one schema.
 
 `JSON_SCHEMA_MAX_ROUNDS: i32`
 
-The longest chain of references each found only through the one before, outside the places a keyword puts a subschema.
+The longest chain of references each found only through the one before,
+outside the places a keyword puts a subschema or in another resource that
+`addResource` gave.
 
 </scalar-card>
 
@@ -281,6 +359,54 @@ times the length of a base URI or of an object, the values of `const` and
 `JSON_SCHEMA_MAX_WORK: i64`
 
 The steps one `validate` may take, unless `setMaxWork` says otherwise.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`SCHEMA_DIALECT_AUTO: i32`
+
+`setDialect`: the root's `$schema` names the dialect, and a root without one is read as draft-07.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_04: i32`
+
+`setDialect`: draft-04.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_06: i32`
+
+`setDialect`: draft-06.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_07: i32`
+
+`setDialect`: draft-07.
+
+</scalar-card>
+
+<scalar-card title="2,019" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_2019_09: i32`
+
+`setDialect`: draft 2019-09.
+
+</scalar-card>
+
+<scalar-card title="2,020" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_2020_12: i32`
+
+`setDialect`: draft 2020-12.
 
 </scalar-card>
 

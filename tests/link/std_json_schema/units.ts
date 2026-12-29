@@ -3,17 +3,17 @@
 // `validate` cannot answer.
 import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler, SchemaResult } from "nish/json-schema";
 import { Suite } from "nish/testing";
-import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
+import { jsuAsk, jsuCompile, jsuCompiler, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
 /** `jsuAsk` held to `want`, stopping at the first failure. */
 const jsuFirst = (t: Suite, schema: string, value: string, want: string): void => {
-  const got: string = jsuAsk(new SchemaCompiler(), schema, value);
+  const got: string = jsuAsk(jsuCompiler(), schema, value);
   t.eqStr(`first: ${schema} on ${value}`, got, want);
 };
 
 /** `jsuAsk` held to `want`, collecting every error. */
 const jsuAll = (t: Suite, schema: string, value: string, want: string): void => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAllErrors(true);
   const got: string = jsuAsk(compiler, schema, value);
   t.eqStr(`all: ${schema} on ${value}`, got, want);
@@ -180,7 +180,7 @@ const jsuMalformed = (t: Suite): void => {
   jsuRefused(t, '{"dependentRequired":[]}', "#/dependentRequired: must be an object");
   jsuRefused(t, '{"pattern":"("}', '#/pattern: "(": regex: missing ) at byte 0');
   jsuRefused(t, '{"pattern":"a(?=b)"}', '#/pattern: "a(?=b)": regex: lookahead is not supported at byte 1');
-  jsuRefused(t, '{"patternProperties":{"[":true}}', '#/patternProperties: "[": regex: missing ] at byte 0');
+  jsuRefused(t, '{"patternProperties":{"[":true}}', '#/patternProperties/[: "[": regex: missing ] at byte 0');
   jsuRefused(t, '{"maxLength":-1}', "#/maxLength: must be a non-negative integer");
   jsuRefused(t, '{"minItems":1.5}', "#/minItems: must be a non-negative integer");
   jsuRefused(t, '{"contains":true,"minContains":-1}', "#/minContains: must be a non-negative integer");
@@ -200,7 +200,7 @@ const jsuMalformed = (t: Suite): void => {
   jsuRefused(t, '{"format":1}', "#/format: must be a string");
   jsuRefused(t, '{"$ref":"#/a"}', '#/$ref: "#/a" leads nowhere in this document');
   jsuRefused(t, '{"$ref":"#a"}', '#/$ref: "#a" leads nowhere in this document');
-  jsuRefused(t, '{"$ref":"other.json"}', '#/$ref: "other.json" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"other.json"}', '#/$ref: "other.json" names json-schema:///other.json, which is not loaded');
   jsuRefused(t, '{"$ref":"http://[a"}', '#/$ref: "http://[a" leads nowhere in this document');
   jsuRefused(t, '{"$ref":"#/minimum","minimum":1}', "#/minimum: a schema must be an object, true or false");
   jsuRefused(t, '{"maxLength":2.0,"maxItems":1e1}', "compiles");
@@ -210,7 +210,7 @@ const jsuMalformed = (t: Suite): void => {
 /** What the options change, and what a schema keeps from them. */
 const jsuOptions = (t: Suite): void => {
   const schema: string = '{"format":"ipv4"}';
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   t.ok("options: a format is an annotation", jsuAsk(compiler, schema, '"x"') === "valid");
   compiler.setAssertFormats(true);
   t.ok(
@@ -219,10 +219,13 @@ const jsuOptions = (t: Suite): void => {
   );
   t.ok("options: an asserted format passes a number", jsuAsk(compiler, schema, "1") === "valid");
   t.ok("options: an unknown format is ignored", jsuAsk(compiler, '{"format":"nope"}', '"x"') === "valid");
-  const compiled = jsuCompile(compiler, '{"format":"ipv4","minLength":9}');
-  compiler.setAllErrors(true);
-  compiler.setAssertFormats(false);
-  compiler.setMaxWork(0);
+  const both = new JsuText('{"format":"ipv4","minLength":9}');
+  const changed = new SchemaCompiler();
+  changed.setAssertFormats(true);
+  const compiled = changed.compile(both.doc, both.root);
+  changed.setAllErrors(true);
+  changed.setAssertFormats(false);
+  changed.setMaxWork(0);
   const value = new JsuText('"x"');
   t.ok(
     "options: a compiled schema keeps the ones it was compiled with",
@@ -233,7 +236,7 @@ const jsuOptions = (t: Suite): void => {
 /** The result's own fields, `describe`, and the questions with no answer. */
 const jsuResults = (t: Suite): void => {
   const schema = new JsuText('{"properties":{"a":{"maximum":5}},"required":["a"]}');
-  const compiled = new SchemaCompiler().compile(schema.doc, schema.root);
+  const compiled = jsuCompiler().compile(schema.doc, schema.root);
   if (compiled.isErr()) {
     t.fail("results: the schema compiles", compiled.error);
     return;
@@ -261,16 +264,16 @@ const jsuResults = (t: Suite): void => {
     "results: a handle that names nothing",
     jsuShow(compiled.value.validate(doc, -1)) === "unusable: the handle names no value in this document",
   );
-  const none = new SchemaCompiler().compile(schema.doc, -1);
+  const none = jsuCompiler().compile(schema.doc, -1);
   t.ok("results: a schema handle that names nothing", none.isErr() && none.error === "#: the handle names no value in this document");
-  const within = new SchemaCompiler().compile(schema.doc, schema.doc.get(schema.doc.get(schema.root, "properties"), "a"));
+  const within = jsuCompiler().compile(schema.doc, schema.doc.get(schema.doc.get(schema.root, "properties"), "a"));
   t.ok("results: a schema inside a document", within.isOk() && jsuShow(within.value.validate(doc, doc.get(root, "a"))) === 'maximum "" #/maximum {"comparison":"<=","limit":5}');
   const again = schema.doc.parseText("{}");
   const stale = compiled.value.validate(doc, root);
   t.ok("results: the schema's document parsed again", again !== 0 && jsuShow(stale) === "unusable: the schema's document has changed since it was compiled");
   t.eqI32("results: which is neither a pass nor a fail", stale.state, SCHEMA_UNUSABLE);
-  t.ok("results: a number too large to compare", jsuAsk(new SchemaCompiler(), '{"maximum":1}', "1e9999999999999999") === "unusable: a number is too large to compare with 1");
-  t.ok("results: a number too large to divide", jsuAsk(new SchemaCompiler(), '{"multipleOf":3}', "1e9999999999999999") === "unusable: a number is too large to divide by 3");
+  t.ok("results: a number too large to compare", jsuAsk(jsuCompiler(), '{"maximum":1}', "1e9999999999999999") === "unusable: a number is too large to compare with 1");
+  t.ok("results: a number too large to divide", jsuAsk(jsuCompiler(), '{"multipleOf":3}', "1e9999999999999999") === "unusable: a number is too large to divide by 3");
 };
 
 /** The handle each error of `result` holds. */
@@ -322,7 +325,7 @@ const jsuReuse = (t: Suite): void => {
     "7",
   ];
   for (const all of [false, true]) {
-    const compiler = new SchemaCompiler();
+    const compiler = jsuCompiler();
     compiler.setAllErrors(all);
     compiler.setMaxWork(300);
     const kept = jsuCompile(compiler, schema);

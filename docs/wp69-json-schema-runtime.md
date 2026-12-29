@@ -1,7 +1,7 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: S1, `nish/json-schema` for draft 2020-12, and S6, every `format`
-test of the suite run or listed, are built; S7 and S2 to S5
+**Status: S1 and S2, `nish/json-schema` for draft-04 to 2020-12, are built, and
+so are S3, external references and `nish/json-schema-file`, S6 and S7; S4 and S5
 ([§7](#7-stages)) are not.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
@@ -131,15 +131,15 @@ Spectral's order.
 ajv does not follow the order of the schema's text. It groups the keywords by
 the type they apply to, and each group has an order of its own:
 
-1. any type: `$dynamicRef`, `$ref`, `const`, `enum`, `not`, `anyOf`, `oneOf`,
-   `allOf`, `if`;
+1. any type: `$dynamicRef`, `$recursiveRef`, `$ref`, `const`, `enum`, `not`,
+   `anyOf`, `oneOf`, `allOf`, `if`;
 2. numbers: `maximum`, `minimum`, `exclusiveMaximum`, `exclusiveMinimum`,
    `multipleOf`, `format`;
 3. strings: `maxLength`, `minLength`, `pattern`, `format`;
-4. arrays: `maxItems`, `minItems`, `prefixItems`, `items`, `contains`,
-   `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
+4. arrays: `maxItems`, `minItems`, `additionalItems`, `prefixItems`, `items`,
+   `contains`, `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
 5. objects: `maxProperties`, `minProperties`, `required`, `propertyNames`,
-   `additionalProperties`, `properties`, `patternProperties`,
+   `additionalProperties`, `dependencies`, `properties`, `patternProperties`,
    `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`.
 
 `type` comes before all of them, with one exception: when it names a single
@@ -171,8 +171,8 @@ Spectral compiles a schema's `pattern` without the `u` flag (§3), so a
 pattern such as `{}` (a literal brace) is valid there and refused by
 `nish/regex`. The validator takes an optional function reference,
 `(source: string) => string`, applied to each `pattern` and
-`patternProperties` key before `regexCompile`; it is a capture-free top-level
-function, which Nish can hold (LANGUAGE.md, "Function references"). The
+`patternProperties` key before `regexCompile`; it is a top-level function
+or an arrow, which Nish can hold (LANGUAGE.md, "Function references"). The
 linter passes the normaliser it already uses for ruleset patterns
 ([WP70 §7](wp70-linter-surface.md#7-regex-lookaround-backreferences-and-annex-b-not-planned)).
 `nish/regex` itself does not change: a pattern it refuses — lookaround,
@@ -186,7 +186,9 @@ A schema can name resources it does not hold: `$ref: "./common.yaml#/Pet"`,
 does no I/O of its own:
 
 1. Compiling a schema answers the absolute URIs (resolved against each
-   `$id`'s base) that it references and does not hold.
+   `$id`'s base) that it references and does not hold: `compile` is an `Err`,
+   and `missing()` lists them. `setBaseUri(uri)` is the base of a schema that
+   has no `$id`.
 2. The caller loads each one, by any means, and adds it with
    `addResource(uri, document, root)`.
 3. Compiling again answers what the added resources reference in turn, until
@@ -199,8 +201,8 @@ capability:
 
 - **`nish/json-schema-file`** (`fs.read`): resolves a `file:` URI or a
   relative reference against the referring resource's base and reads it.
-  `.yaml`/`.yml` is YAML, `.json` is JSON, and anything else is tried as JSON
-  and then as YAML. An optional root refuses a resolved path outside it,
+  `.json` is JSON, and anything else, `.yaml` and `.yml` included, is tried as
+  JSON and then as YAML. An optional root refuses a resolved path outside it,
   after `realpathSync`.
 - **`nish/json-schema-http`** (`net`, through `nish/net/fetch`): off unless
   the caller enables it. It takes the three options a linter's resolver has
@@ -260,7 +262,8 @@ time, in one pass over text. Nothing here blocks or replaces them, and their
 import { JsonDocument, JsonValue } from "nish/json-value";
 import { SchemaCompiler, SchemaResult, SCHEMA_DIALECT_AUTO } from "nish/json-schema";
 
-const compiler = new SchemaCompiler(SCHEMA_DIALECT_AUTO);
+const compiler = new SchemaCompiler();
+compiler.setDialect(SCHEMA_DIALECT_AUTO);
 compiler.setAllErrors(false);
 compiler.setAssertFormats(true);
 compiler.setPatternSource(toStrictPattern); // a top-level (source: string) => string
@@ -278,7 +281,7 @@ states) is the decision.
 ## 6. How it is tested
 
 - **JSON-Schema-Test-Suite** for draft-04, draft-06, draft-07, 2019-09 and
-  2020-12, `optional/format` included; 2020-12's are vendored under
+  2020-12, `optional/format` included, all vendored under
   `tests/json-schema-suite` and `tests/json-schema-suite-format`. A skipped
   file is listed with its reason.
 - **A differential against ajv 8 configured as Spectral configures it** (§3),

@@ -45,10 +45,9 @@
 //   a read of a field or an element, which the node may change.
 //   `this.pos + this.read().orReturn()` reads `this.pos` first, and
 //   `a / b + f().orReturn()` may stop at the division first, so neither is
-//   hoisted. A read of a local blocks the hoist only when the node itself
-//   writes something (`n + g(n++).orReturn()`): an arrow is handed what it
-//   captures as an argument and may not assign to it, so no call can write a
-//   local, and an assignment to it before the node is an effect already.
+//   hoisted. A read of a local never blocks the hoist: an assignment is a
+//   statement, and an arrow is handed what it captures as an argument and may
+//   not assign to it, so nothing inside a statement can write a local.
 //
 // A hook that cannot hoist writes the node some other way; the control row
 // has one for every node it hoists.
@@ -169,7 +168,7 @@ export const REGION_REFUSAL: string =
 
 /** The message NL4013 carries; `src/diagnostics/codes.ts` keys the code on it. */
 const INSTANCES_REFUSAL: string =
-  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type"
+  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types whose zeros, literals or arithmetic differ; write a function per element type"
 
 /** The message NL4014 carries; `src/diagnostics/codes.ts` keys the code on it. */
 const UNTYPED_REFUSAL: string =
@@ -214,9 +213,10 @@ export class Walk {
    */
   stubbed: boolean[]
   /**
-   * The nodes inside the instance being walked whose text the records row
-   * chose from the instance's types, each with that text, in walk order: where
-   * two instances that disagree are refused.
+   * The nodes of the instance being walked, children before parents, each with
+   * the text a row wrote for it (empty where none did): the first that differs
+   * between two instances is where they are refused. In a body no instance
+   * reaches (`untyped`), only the nodes that set `instanceChoice`.
    */
   choiceNodes: Node[]
   choiceTexts: string[]
@@ -314,9 +314,8 @@ export class Walk {
   /** The second or a later instance of one template is being walked: its refusals were already recorded. */
   repeat: boolean
   /**
-   * The records row chose a copy or a zero from the instance's types while
-   * this instance was walked, so instances that disagree are refused (NL4013)
-   * rather than reported as an internal error.
+   * The records row met a copy or a zero in an `untyped` body that only an
+   * instance's types could settle, so the body is refused (NL4014) or stubbed.
    */
   instanceChoice: boolean
   /**
@@ -343,8 +342,6 @@ export class Walk {
   hoistable: boolean
   /** An effect, a possible panic or a read of a field or an element ran in the current statement, and was not hoisted. */
   effects: boolean
-  /** A local was read in the current statement, outside what was hoisted. */
-  localsRead: boolean
 
   constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
     this.program = program
@@ -422,7 +419,6 @@ export class Walk {
     this.listAt = 0
     this.hoistable = false
     this.effects = false
-    this.localsRead = false
     this.lastOperands = null
     this.preludes = []
     this.temps = 0
@@ -998,44 +994,6 @@ const mayPanic = (walk: Walk, node: Node): boolean => {
 }
 
 /**
- * Whether child `i` of `node` reads a local. The target of a plain `=` is
- * written, not read.
- */
-const readsLocal = (walk: Walk, node: Node, i: i32): boolean => {
-  const child = node.children[i]
-  if (child.kind !== NodeKind.Ident || walk.program.nodeLocals[child.id] === null) {
-    return false
-  }
-  return !(i === 0 && node.kind === NodeKind.Binary && node.text === "=")
-}
-
-/**
- * Whether `node` assigns, increments or decrements anything, outside the
- * functions inside it. Hoisting it past an earlier read of a local would let
- * the read see a write to that local; a write to a field or an element blocks
- * the hoist too, which is more than it needs.
- */
-const writes = (node: Node): boolean => {
-  if (node.kind === NodeKind.Arrow || node.kind === NodeKind.FunctionDecl) {
-    return false
-  }
-  if (
-    hasEffect(node) &&
-    node.kind !== NodeKind.Call &&
-    node.kind !== NodeKind.New &&
-    node.kind !== NodeKind.VarDecl
-  ) {
-    return true
-  }
-  for (const child of node.children) {
-    if (writes(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
  * Whether child `i` of `node` reads a field or an element, which a call later
  * in the statement may change. The target of a plain `=` is written, not
  * read, and a member of an enum is a constant.
@@ -1065,15 +1023,12 @@ const readsState = (walk: Walk, node: Node, i: i32): boolean => {
 const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void => {
   const here = walk.hoistHere
   const effects = walk.effects
-  const localsRead = walk.localsRead
   const mark = walk.preludes.length
   walk.hoistHere = true
   walk.effects = false
-  walk.localsRead = false
   changedText(walk, stmt, out, slot)
   walk.hoistHere = here
   walk.effects = effects
-  walk.localsRead = localsRead
   if (walk.preludes.length === mark) {
     return
   }
@@ -1306,7 +1261,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   const callee = math.length > 0 ? math : temporalCallee(walk, node)
   const here = walk.hoistHere
   const effectsBefore = walk.effects
-  const localsBefore = walk.localsRead
   const operands = new Operands(node, walk.source.text)
   const walked = writtenChildren(node)
   const outerList = walk.list
@@ -1338,9 +1292,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
       if (readsState(walk, node, i)) {
         walk.effects = true
       }
-      if (readsLocal(walk, node, i)) {
-        walk.localsRead = true
-      }
     }
     // Statements stand in a Block, or in the List of a `case`. A moved
     // initializer lies outside its Block, and the names of a pattern
@@ -1370,7 +1321,7 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     operands.any = true
   }
   walk.hoistHere = here
-  walk.hoistable = here && !effectsBefore && !inOptionalChain(node) && !(localsBefore && writes(node))
+  walk.hoistable = here && !effectsBefore && !inOptionalChain(node)
   const hoisted = walk.preludes.length
   const choiceBefore = walk.instanceChoice
   walk.instanceChoice = false
@@ -1386,9 +1337,12 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   if (rewritten === null) {
     rewritten = controlRow(walk, node, operands)
   }
-  if (walk.instanceChoice) {
+  if (walk.inInstance) {
     walk.choiceNodes.push(node)
-    walk.choiceTexts.push(rewritten ?? walk.spanOf(node))
+    walk.choiceTexts.push(rewritten !== null && rewritten !== walk.spanOf(node) ? rewritten : "")
+  } else if (walk.instanceChoice) {
+    walk.choiceNodes.push(node)
+    walk.choiceTexts.push("")
   }
   walk.instanceChoice = choiceBefore || walk.instanceChoice
   walk.hoistable = false
@@ -1397,7 +1351,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     // What ran before this node ran before the statement now, so it is as if
     // nothing in the node had run yet.
     walk.effects = effectsBefore
-    walk.localsRead = localsBefore
   } else if (hasEffect(node) || mayPanic(walk, node)) {
     walk.effects = true
   }
@@ -1416,9 +1369,10 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
 
 /**
  * A template node, walked once per instance. The first instance's answer is
- * the one written; every later one has to agree with it. A disagreement the
- * records row caused by choosing a copy or a zero per instance is refused
- * (NL4013); any other is a bug in a row, and fails.
+ * the one written; every later one has to agree with it. A disagreement a row
+ * caused at some node (a copy, a zero, the `n` of a literal, integer
+ * arithmetic) is refused there (NL4013); one no node accounts for is a bug in
+ * the composer, and fails.
  */
 const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32): void => {
   const program = walk.program
@@ -1431,24 +1385,18 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
   const temps = walk.temps
   let tempsAfter = temps
   const effects = walk.effects
-  const localsRead = walk.localsRead
-  const choiceBefore = walk.instanceChoice
-  let choice = false
-  // The first instance's choices, which every later one's are held to.
+  // The first instance's texts, which every later one's are held to.
   const choicesFrom = walk.choiceNodes.length
   let firstChoices = choicesFrom
   while (k >= 0) {
     walk.temps = temps
     walk.effects = effects
-    walk.localsRead = localsRead
     program.enterInstance(walk.instances[k])
     walk.inInstance = true
     walk.repeat = !first
-    walk.instanceChoice = false
     out.texts[slot] = ""
     out.changed[slot] = false
     changedText(walk, node, out, slot)
-    choice = choice || walk.instanceChoice
     walk.inInstance = false
     walk.repeat = false
     program.leaveInstance()
@@ -1462,9 +1410,9 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
       first = false
     } else if (!sameAnswer(firstChanged, firstText, out.changed[slot], out.texts[slot])) {
       const differs = differingChoice(walk, choicesFrom, firstChoices)
-      if (choice && differs !== null) {
+      if (differs !== null) {
         // One body is written for every instance, so instances that need
-        // a different copy or zero cannot all be served by it.
+        // different text cannot all be served by it.
         walk.refuse(differs, INSTANCES_REFUSAL)
       } else {
         const at = node.start
@@ -1476,7 +1424,7 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
       continue
     }
     if (!first) {
-      // A later instance's choices were compared; only the first's are kept.
+      // A later instance's texts were compared; only the first's are kept.
       while (walk.choiceNodes.length > firstChoices) {
         walk.choiceNodes.pop()
         walk.choiceTexts.pop()
@@ -1488,16 +1436,16 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
     walk.choiceNodes.pop()
     walk.choiceTexts.pop()
   }
-  walk.instanceChoice = choiceBefore
   walk.temps = tempsAfter
   out.texts[slot] = firstText
   out.changed[slot] = firstChanged
 }
 
 /**
- * The first node at which the instance just walked chose other text than the
- * first instance did, whose choices are `walk.choiceNodes[from..firstEnd)` and
- * the just-walked one's those after; or `null` where every choice agrees.
+ * The first node the instance just walked wrote as other text than the first
+ * instance did, whose nodes are `walk.choiceNodes[from..firstEnd)` and the
+ * just-walked one's those after; or `null` where every node agrees. Children
+ * come before their parent, so it is the innermost node that differs.
  */
 const differingChoice = (walk: Walk, from: i32, firstEnd: i32): Node | null => {
   const count = firstEnd - from

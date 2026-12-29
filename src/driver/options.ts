@@ -88,6 +88,7 @@ export class Options {
    * that reaches the driver's second half is kept.
    */
   emitHeader: string
+  emitHpp: string
   emitDts: string
   /**
    * WP50 stage 2: the files `--host` names, as written, each a host module: the
@@ -96,6 +97,18 @@ export class Options {
    * to them. Empty in every build that names none.
    */
   hosts: string[]
+  /**
+   * `--emit-link`: the file a page compile writes its granted `nish.link`
+   * entries to, one `scripts/build.sh` argument a line, or the empty string.
+   */
+  emitLink: string
+  /**
+   * Whether the page links any C, so whether the loader has constructors to
+   * run (`generateWasmLoader`). Set by the driver once the link set is read.
+   */
+  linksC: boolean
+  /** `--cpu simd128`: every function of a wasm32 module may use wasm's 128-bit vectors. */
+  simd128: boolean
   emitNapi: string
   /**
    * WP24 A1: the same shim with the asynchronous exports added. A separate
@@ -407,8 +420,12 @@ export class Options {
     this.threads = false
     this.compactLinks = false
     this.emitHeader = ""
+    this.emitHpp = ""
     this.emitDts = ""
     this.hosts = []
+    this.emitLink = ""
+    this.linksC = false
+    this.simd128 = false
     this.emitNapi = ""
     this.emitNapiAsync = ""
     this.emitTs = ""

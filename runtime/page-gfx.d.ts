@@ -113,6 +113,10 @@ export interface GfxSettings {
   readonly mode: 0 | 1;
   /** Whether the canvas asks to fill the screen on its first press. */
   readonly fullscreen: boolean;
+  /** The app's `keepAwake`: whether the page holds a screen wake lock while it shows. */
+  readonly keepAwake: boolean;
+  /** Whether the canvas is held in landscape while it fills the screen: the app's `landscape`, false without `fullscreen`. */
+  readonly landscape: boolean;
   /** The canvas's backing width in pixels. */
   readonly width: number;
   /** The canvas's backing height in pixels. */
@@ -123,6 +127,8 @@ export interface GfxSettings {
   readonly minScale: number;
   /** The largest scale dynamic resolution draws at. */
   readonly maxScale: number;
+  /** The app's render divisor: the game draws at 1 / `divisor` of each side, 1 for every pixel. */
+  readonly divisor: number;
   /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
   readonly maxPixelRatio: number;
   /** The app's `windowSamples`: the samples a pass into the window draws with, any other count read as 1. */
@@ -226,6 +232,8 @@ export interface GfxLoopOptions {
   readonly sound?: () => void;
   /** Called once a frame is presented. */
   readonly after?: () => void;
+  /** Called after `after`: starts the files the frame asked for. */
+  readonly load?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
   readonly keepPolling?: () => boolean;
   /**
@@ -406,6 +414,8 @@ export interface GfxPassesOptions {
   readonly window?: { readonly samples: 1 | 4; readonly depth: number; readonly srgb: boolean };
   /** Where the images go, for the module's imports to call: `images` is set before `setup` runs, for a game that imports `nish/gfx/image`. */
   readonly lending?: { images?: GfxImages | null };
+  /** Called when a picture file has loaded or failed, for a loop that waits to run the frame that takes it. */
+  readonly wake?: () => void;
 }
 
 /** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
@@ -422,7 +432,8 @@ export interface GfxPasses {
  * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform
  * blocks. A game that imports `nish/gfx/mesh` has its meshes uploaded too, by
  * `page-gfx-mesh.mjs`, and one that imports `nish/gfx/image` has its images
- * made by `page-gfx-image.mjs`; each is imported for the game that needs it.
+ * made by `page-gfx-image.mjs` and the picture files of one that imports
+ * `nish/gfx/picture` loaded by `page-gfx-picture.mjs`; each is imported for the game that needs it.
  *
  * @param options - the device, module, scene size and canvas format
  * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
@@ -487,6 +498,14 @@ export interface GfxOptions {
    * one is read against, and how long an answer has to arrive.
    */
   readonly fetch?: FetchOptions;
+  /**
+   * The name of the save of a game that imports `nish/host/save`, kept in this
+   * browser under `nish:<name>`: 1 to 64 lowercase letters, digits and `-`,
+   * starting with a letter or a digit, and not a name Windows keeps for a
+   * device, such as `con`. Another name rejects the start. Absent, the game has
+   * nowhere to keep one.
+   */
+  readonly save?: string;
   /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,

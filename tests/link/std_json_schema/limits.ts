@@ -6,7 +6,7 @@ import { JSON_SCHEMA_MAX_NAME_BYTES, JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHE
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
-import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
+import { jsuAsk, jsuCompile, jsuCompiler, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
 /** `0` to `n - 1`, each between `before` and `after`, with commas between them. */
 const jsuEach = (n: i32, before: string, after: string): string => {
@@ -34,6 +34,18 @@ const jsuRounds = (n: i32): string => {
   }
   parts.push(`,"r${n - 1}":true}`);
   return parts.join("");
+};
+
+/** What `compile` says of a chain of references through `n` added documents. */
+const jsuResourceRounds = (n: i32): string => {
+  const compiler: SchemaCompiler = new SchemaCompiler();
+  for (let i: i32 = 1; i <= n; i++) {
+    const held: JsuText = new JsuText(i === n ? "true" : `{"$ref":"http://a/${i + 1}"}`);
+    compiler.addResource(`http://a/${i}`, held.doc, held.root);
+  }
+  const text: JsuText = new JsuText('{"$ref":"http://a/1"}');
+  const compiled = compiler.compile(text.doc, text.root);
+  return compiled.isErr() ? compiled.error : "compiles";
 };
 
 /**
@@ -65,6 +77,8 @@ const jsuCompileCaps = (t: Suite): void => {
   const rounds: string = "#: more than 1024 references each found only through the one before";
   jsuSame(t, "compile: 1024 references in a chain", jsuRefusal(jsuRounds(1024)), "compiles");
   jsuSame(t, "compile: 1025 references in a chain", jsuRefusal(jsuRounds(1025)), rounds);
+  jsuSame(t, "compile: a chain through 1023 added documents", jsuResourceRounds(1023), "compiles");
+  jsuSame(t, "compile: a chain through 1024 added documents", jsuResourceRounds(1024), rounds);
   // A pattern written twice is compiled once, and counts once.
   const few: string = jsuEach(128, '{"pattern":"^k', '"}');
   const distinct: string = "more than 128 distinct patterns";
@@ -188,7 +202,7 @@ const jsuCycles = (t: Suite): void => {
     `#/$defs/a: ${why}`,
   );
   const list: string = '{"properties":{"next":{"$ref":"#"}},"required":["v"]}';
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   jsuSame(t, "cycle: into a member is no cycle", jsuAsk(compiler, list, '{"v":1,"next":{"v":2}}'), "valid");
   jsuSame(
     t,
@@ -219,7 +233,7 @@ const jsuDeep = (n: i32): string => {
 /** What stops a validation: the depth of the schema, and the steps. */
 const jsuRunCaps = (t: Suite): void => {
   const deeper: string = "unusable: the schema nests deeper than 4096 subschemas on this value";
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   jsuSame(t, "depth: a $dynamicRef to itself", jsuAsk(compiler, '{"$dynamicAnchor":"a","$dynamicRef":"#a"}', "1"), deeper);
   jsuSame(t, "depth: well below the cap", jsuAsk(compiler, jsuDeep(3000), "1"), "valid");
   jsuSame(t, "depth: past the cap", jsuAsk(compiler, jsuDeep(5000), "1"), deeper);
@@ -239,13 +253,13 @@ const jsuRunCaps = (t: Suite): void => {
   // A class is charged by the ranges it may hold, not by each character of its text.
   const prose: string = '{"items":{"pattern":"^[A-Za-z0-9 _.,;:!?()-]{0,1000}$"}}';
   const lines: string = jsuTimes(40, `"${jsuTimes(200, "a", "")}"`, ",");
-  jsuSame(t, "work: 40 strings against a long class", jsuAsk(new SchemaCompiler(), prose, `[${lines}]`), "valid");
+  jsuSame(t, "work: 40 strings against a long class", jsuAsk(jsuCompiler(), prose, `[${lines}]`), "valid");
   t.ok("work: the default budget", JSON_SCHEMA_MAX_WORK === 16777216);
 };
 
 /** What `schema` answers for an object whose one member has a name of `n` bytes, parsed under limits that let it in. */
 const jsuNamed = (schema: string, n: i32): string => {
-  const compiled = jsuCompile(new SchemaCompiler(), schema);
+  const compiled = jsuCompile(jsuCompiler(), schema);
   if (compiled.isErr()) {
     return `refused: ${compiled.error}`;
   }
@@ -267,7 +281,7 @@ const jsuNames = (t: Suite): void => {
 
 /** Under one budget `schema` answers `small` and gives up on `large`, a check of one value. */
 const jsuCharged = (t: Suite, name: string, budget: i64, schema: string, small: string, large: string): void => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAssertFormats(true);
   compiler.setMaxWork(budget);
   const compiled = jsuCompile(compiler, schema);
@@ -315,7 +329,7 @@ const jsuCharges = (t: Suite): void => {
   jsuCharged(t, "items goes to each item", 500, '{"items":true}', "[1]", `[${jsuEach(1000, "", "")}]`);
   jsuCharged(t, "unevaluatedItems goes to each item", 500, '{"unevaluatedItems":true}', "[1]", `[${jsuEach(1000, "", "")}]`);
   // An error is charged for the text it holds, or a deep value would write its path once for each error.
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAllErrors(true);
   compiler.setMaxWork(2000);
   const small: string = jsuAsk(compiler, '{"items":{"items":false}}', "[[1]]");
@@ -335,7 +349,7 @@ const jsuCharges = (t: Suite): void => {
  * far smaller than a chunk.
  */
 const jsuTaken = (schema: string, item: string): i64 => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAssertFormats(true);
   const compiled = jsuCompile(compiler, schema);
   if (compiled.isErr()) {
@@ -389,7 +403,7 @@ const jsuUnseen = (t: Suite): void => {
 
 /** The memory `validate` takes on `value` when a budget of `budget` steps stops it, or a negative number if nothing stops it. */
 const jsuStoppedIn = (budget: i64, schema: string, value: string): i64 => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAssertFormats(true);
   compiler.setMaxWork(budget);
   const compiled = jsuCompile(compiler, schema);
@@ -428,7 +442,7 @@ const jsuPadded = (t: Suite, name: string, keyword: string): void => {
 
 /** `value` against `schema` takes exactly `want` steps, all errors kept. */
 const jsuSteps = (t: Suite, name: string, schema: string, value: string, want: i64): void => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAllErrors(true);
   const compiled = jsuCompile(compiler, schema);
   if (compiled.isErr()) {

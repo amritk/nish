@@ -1,8 +1,8 @@
 // WP111 S15's optional page files: startGfx imports the sprite, audio and
 // advice files only for a game that needs them, and says which one did not
 // load. tests/gfx/start-files.mjs (stream-files.mjs for a game with a sound
-// stream) runs each scenario in a process of its own,
-// over copies of the page whose optional files record that they ran. Each
+// stream, picture-files.mjs for one that loads pictures) runs each scenario in
+// a process of its own, over copies of the page whose optional files record that they ran. Each
 // answer then has a mutant of the page that must lose it.
 import fs from "node:fs"
 import path from "node:path"
@@ -12,13 +12,18 @@ import { pageBuild } from "./passes.js"
 
 const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
 const STREAMS = path.join(import.meta.dirname, "..", "stream-files.mjs")
+const PICTURES = path.join(import.meta.dirname, "..", "picture-files.mjs")
 const SPRITE = "page-gfx-sprite.mjs"
 const AUDIO = "page-gfx-audio.mjs"
 const STREAM = "page-gfx-stream.mjs"
 const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
 const IMAGE = "page-gfx-image.mjs"
+const PICTURE = "page-gfx-picture.mjs"
+const SCREEN = "page-gfx-screen.mjs"
 const SOCKET = "page-socket.mjs"
+/** Where picture-files.mjs says its page is, which a picture's path is read against. */
+const BASE = "http://page.test/game/"
 const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
 const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
 
@@ -124,9 +129,14 @@ const CHECKS = [
     want: { started: [], files: [], errors: [], destroyed: false },
   },
   {
-    what: "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other",
+    what: "a game that links nish/gfx/mesh has the mesh file before `setup` declares its first mesh, and no other",
     scenario: "mesh",
-    want: { started: [MESH], files: [MESH], errors: [] },
+    want: { atSetup: [MESH], started: [MESH], files: [MESH], errors: [] },
+  },
+  {
+    what: "the buffers of a mesh a game's `setup` declared are destroyed when the game stops, and not before",
+    scenario: "mesh",
+    want: { meshMade: 1, meshHeld: "false,false,false", meshDestroyed: "true,true,true", errors: [] },
   },
   {
     what: "a mesh file that did not load is named, and the device goes",
@@ -162,6 +172,61 @@ const CHECKS = [
     want: {
       threw: {
         message: `nish/page/gfx: ${IMAGE} did not load, which a game that makes images needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
+    what: "a game that links nish/gfx/picture has the image and picture files before its first frame, and no other",
+    script: PICTURES,
+    scenario: "pictures",
+    want: { started: [IMAGE, PICTURE], files: [IMAGE, PICTURE], errors: [], destroyed: false },
+  },
+  {
+    what: "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame right after it",
+    script: PICTURES,
+    scenario: "pictures",
+    want: {
+      atStart: [`${BASE}a`],
+      afterTwo: [`${BASE}a`, `${BASE}b`],
+      fetched: [`${BASE}a`, `${BASE}b`],
+      reasons: [404, 404],
+      errors: [],
+    },
+  },
+  {
+    what: "a game that stops lets go of the pictures still on their way",
+    script: PICTURES,
+    scenario: "stopped",
+    want: { before: [false, false], aborted: [true, true], errors: [] },
+  },
+  {
+    what: "a game that could not start lets go of the pictures its `setup` asked for",
+    script: PICTURES,
+    scenario: "refused",
+    want: {
+      before: [false],
+      aborted: [true],
+      threw: { message: "no such buffer", advice: null },
+      destroyed: true,
+      errors: [],
+    },
+  },
+  {
+    what: "a game that links nish/gfx/image and no picture has no picture file",
+    script: PICTURES,
+    scenario: "images",
+    want: { files: [IMAGE], fetched: [], errors: [] },
+  },
+  {
+    what: "a picture file that did not load is named, and the device goes",
+    script: PICTURES,
+    scenario: "pictures",
+    missing: PICTURE,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${PICTURE} did not load, which a game that loads pictures needs: no such file`,
         advice: null,
       },
       destroyed: true,
@@ -211,6 +276,62 @@ const MUTANTS = [
     moves: "files",
   },
   {
+    guard: "leaves a game's meshes behind when it stops",
+    was: "      made.push(meshes);\n",
+    to: "",
+    scenario: "mesh",
+    moves: "meshDestroyed",
+  },
+  {
+    guard: "fetches the picture file for every game that makes images",
+    was: "game.layout?.GFX_PICTURES !== undefined &&",
+    to: "",
+    script: PICTURES,
+    scenario: "images",
+    moves: "files",
+  },
+  {
+    guard: "asks for no picture until the first frame",
+    was: "      pictures.take();\n    }\n",
+    to: "    }\n",
+    script: PICTURES,
+    scenario: "pictures",
+    moves: "atStart",
+  },
+  {
+    guard: "asks for a frame's pictures a frame late",
+    was: "load: passes?.pictures?.take,",
+    to: "",
+    script: PICTURES,
+    scenario: "pictures",
+    moves: "afterTwo",
+  },
+  {
+    guard: "leaves a game's pictures on their way when it stops",
+    was: "      made.push(pictures);\n",
+    to: "",
+    script: PICTURES,
+    scenario: "stopped",
+    moves: "aborted",
+  },
+  {
+    guard: "leaves a game's pictures on their way when it could not start",
+    was: "    passes?.destroy();\n    ending();",
+    to: "    ending();",
+    script: PICTURES,
+    scenario: "refused",
+    moves: "aborted",
+  },
+  {
+    guard: "blames the image file for the picture file's failure",
+    was: 'notLoaded("picture"',
+    to: 'notLoaded("image"',
+    script: PICTURES,
+    scenario: "pictures",
+    missing: PICTURE,
+    moves: "threw",
+  },
+  {
     guard: "leaves a game's images behind when it stops",
     was: "      made.push(images);\n",
     to: "",
@@ -235,6 +356,13 @@ const MUTANTS = [
     guard: "imports the socket file for every game",
     was: 'import { loadError, loadParts } from "./page-parts.mjs";\n',
     to: 'import { loadError, loadParts } from "./page-parts.mjs";\nimport "./page-socket.mjs";\n',
+    scenario: "plain",
+    moves: "files",
+  },
+  {
+    guard: "fetches the screen file for every game",
+    was: "if (!keepAwake && !fullscreen && game.layout?.GFX_SAFE_EDGES === undefined) {",
+    to: "if (false) {",
     scenario: "plain",
     moves: "files",
   },
@@ -333,8 +461,8 @@ const MUTANTS = [
   },
   {
     guard: "blames the audio file for the stream file's failure",
-    was: 'refused("page-gfx-stream.mjs")',
-    to: 'refused("page-gfx-audio.mjs")',
+    was: 'notLoaded("stream"',
+    to: 'notLoaded("audio"',
     script: STREAMS,
     scenario: "both",
     missing: STREAM,
@@ -353,7 +481,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(
@@ -436,6 +564,7 @@ export default (helpers) => {
     [false, pagesOf(dir, "whole", [], false)],
     [true, pagesOf(dir, "missing", [], true)],
     [STREAM, pagesOf(dir, "missing-stream", [], STREAM)],
+    [PICTURE, pagesOf(dir, "missing-picture", [], PICTURE)],
   ])
   /** What each scenario answered over the unedited page. */
   const real = new Map()

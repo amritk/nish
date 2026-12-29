@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { runGfxChecks } from "../gfx.js"
 import { runGfxWindowsChecks } from "../gfx/windows.js"
+import { writePngImages } from "./png-images.js"
 import { decodePng, encodePng, PICTURES, readPictures } from "../ui-pixels/png.js"
 import {
   HAS_LLVM_AS,
@@ -48,13 +49,13 @@ export const gfxDemosSections = () => {
       encoding: "utf8",
     })
     // The count is pinned, as break-web's is: a check that goes missing is
-    // caught. A skip leaves the browser's checks unrun; the thirteen before them,
+    // caught. A skip leaves the browser's checks unrun; the fourteen before them,
     // each demo's own page and its twin, and the worker-stack pin, the two
     // left-out links (a lock's wait, a channel), the _headers rules and their
     // two twins, the service worker's and the
     // reload guard's after them, never need one.
-    const GFX_DEMOS_CHECKS = 59
-    const GFX_DEMOS_CHECKS_NO_BROWSER = 27
+    const GFX_DEMOS_CHECKS = 65
+    const GFX_DEMOS_CHECKS_NO_BROWSER = 28
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
     const skips = lines.filter((line) => line.startsWith("skip "))
@@ -190,31 +191,36 @@ const uiPixelChecks = () => {
 }
 
 export const uiProgramsSections = () => {
-  // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, and std/font ---
-  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/`,
-  // `ui_scenario_*/`, `ui_text_*/` and `font_*/` is one program, a directory because it
-  // imports `nish/ui/node` or `nish/font/ttf`. The entry's IR is pinned as `expected.ll`,
+  // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, std/font and std/png ---
+  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_layout_*/`,
+  // `ui_paint_*/`, `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
+  // because it imports `nish/ui/node`, `nish/font/ttf` or `nish/png`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is. It
-  // runs in the root, where a program finds `tests/fonts/`, and an `args` file beside
+  // runs in the root, where a program finds `tests/fonts/` and the pictures in `build/test/png/`, and an `args` file beside
   // `main.ts` holds the flags a program needs, one a line.
   if (dealtHere("uiPrograms")) {
     const programs = fs
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|layout|paint|scenario|text)|font)_/.test(name) &&
+          /^(ui_(app|atlas|bind|editor|layout|paint|scenario|text)|font|png)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_".includes(only)
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
+        only
+      )
     ) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }
     if (selects("ui_paint")) {
       uiPixelChecks()
+    }
+    if (programs.some((name) => name.startsWith("png_"))) {
+      writePngImages(path.join(buildDir, "png"))
     }
     for (const name of programs) {
       const at = path.join(casesDir, name)
@@ -523,6 +529,8 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-picture.mjs",
+      "runtime/page-gfx-screen.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",

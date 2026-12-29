@@ -527,21 +527,24 @@ export const PAR_MAP_NEW: i32 = 6
 /** `parallelFrom` from `nish/threads`: its call to `fromRange` becomes a region. */
 export const PAR_FROM: i32 = 7
 
-// WP32: what an instantiation is to the emitter's `Map` lowering
-// (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
-
-/** An ordinary instantiation. */
-export const MAP_NONE: i32 = 0
-/** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
-export const MAP_HASH_KEY: i32 = 1
-/** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
-export const MAP_SAME_KEY: i32 = 2
-/** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
-export const MAP_RESERVE: i32 = 3
-/** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
-export const MAP_GET_OR_INSERT: i32 = 4
-/** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
-export const MAP_STORED_KEY: i32 = 5
+/**
+ * WP32: what an instantiation is to the emitter's `Map` lowering
+ * (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
+ */
+export enum MapCall {
+  /** An ordinary instantiation. */
+  None = 0,
+  /** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
+  HashKey = 1,
+  /** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
+  SameKey = 2,
+  /** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
+  Reserve = 3,
+  /** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
+  GetOrInsert = 4,
+  /** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
+  StoredKey = 5,
+}
 
 // Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
 // the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
@@ -1037,8 +1040,8 @@ export class Instantiation {
   functionBindings: FunctionBindings
   /** WP29 P1: one of the `PAR_*` roles; `PAR_NONE` for everything but `nish/threads`'s four templates. */
   parallel: i32
-  /** WP32: one of the `MAP_*` roles; `MAP_NONE` for everything but `std/collections.ts`'s two intrinsics. */
-  mapIntrinsic: i32
+  /** WP32: the `MapCall` role; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
+  mapIntrinsic: MapCall
   /** One of the `JSON_*` roles; `JSON_NONE` for everything but `nish/json-typed`'s two templates. */
   jsonRoute: i32
   /**
@@ -1075,7 +1078,7 @@ export class Instantiation {
     this.functionArgs = []
     this.functionBindings = new FunctionBindings()
     this.parallel = PAR_NONE
-    this.mapIntrinsic = MAP_NONE
+    this.mapIntrinsic = MapCall.None
     this.jsonRoute = JSON_NONE
     this.channelSenders = []
     this.refSlots = []
@@ -1556,6 +1559,13 @@ export class StructInfo {
    */
   handle: boolean
   /**
+   * WP99 S15. A `--emit-header` header offers this handle class to a C host,
+   * so its module defines `<name>_free`, which runs the class's close. Set by
+   * `acceptsSidecars` (`src/interop/abi.ts`), after checking and before
+   * emission. Always false for a class that is no handle.
+   */
+  offersFree: boolean
+  /**
    * The fields a handle class owns, in declaration order: each `CPtr`,
    * opaque `declare class`, `HostHandle` and handle-class field. Every exit
    * of a `using` block closes them in the reverse of this order. Empty for
@@ -1628,6 +1638,7 @@ export class StructInfo {
     this.atomic = false
     this.builder = false
     this.handle = false
+    this.offersFree = false
     this.owned = []
   }
 
@@ -2027,6 +2038,24 @@ export class DeferredConstraint {
   }
 }
 
+/**
+ * One exported use of a C struct layout that a C header can describe
+ * (`checkExportedLayouts` in `src/checker/annotations.ts`). `message` is the
+ * refusal an N-API build reports at `node`, since the checker does not know
+ * which sidecars the build writes.
+ */
+export class ExportedLayout {
+  type: i32
+  node: Node
+  message: string
+
+  constructor(type: i32, node: Node, message: string) {
+    this.type = type
+    this.node = node
+    this.message = message
+  }
+}
+
 /** One name brought in by `import { f, g as h } from "./m"`. */
 export class ImportBinding {
   /** Module specifier text: a relative path (`./math`) or a builtin module (`nish:fs`). */
@@ -2202,6 +2231,14 @@ export class CheckedProgram {
   functions: FunctionSig[]
   /** Source name -> index into `functions`, for every `export function`. */
   exports: StringMap
+  /** Every exported signature and field that names or holds a `declare class` with fields. */
+  exportedLayouts: ExportedLayout[]
+  /**
+   * The build hands the entry's exports to a JavaScript host: a page module
+   * or a WebAssembly one. No JavaScript host closes a handle, so an entry
+   * export that names one is refused there (`handleFindings`).
+   */
+  javaScriptHost: boolean
   imports: ImportBinding[]
 
   /**
@@ -2532,10 +2569,14 @@ export class CheckedProgram {
   /**
    * WP66 S6: every argument this module's calls give a `declare function` as
    * a callback, the top-level function named there, and beside it the function
-   * it names. The emitter passes that function's C entry for it.
+   * it names. The emitter passes that function's C entry for it. A function
+   * parameter passed on names a different function in each instantiation, so
+   * beside both is the `nodeCallees` table installed when it was checked, as
+   * `refCallTables` is beside `refCalls`.
    */
   callbackArgs: Node[]
   callbackFns: FunctionSig[]
+  callbackTables: (FunctionSig | null)[][]
   /** `CPtr` parameters refused unless their function is a C callback (WP66 S6). */
   cptrParamSigs: FunctionSig[]
   cptrParamNodes: Node[]
@@ -2723,6 +2764,8 @@ export class CheckedProgram {
     this.symbolPrefix = packageSymbolPrefix(packageName)
     this.functions = []
     this.exports = new StringMap()
+    this.exportedLayouts = []
+    this.javaScriptHost = false
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1
@@ -2822,6 +2865,7 @@ export class CheckedProgram {
     this.refCalls = []
     this.callbackArgs = []
     this.callbackFns = []
+    this.callbackTables = []
     this.cptrParamSigs = []
     this.cptrParamNodes = []
     this.refCallTables = []

@@ -193,11 +193,13 @@ const storageLengthShaped = (info: ConstInfo, expr: Node): boolean => {
 }
 
 /** What a storage element's check found: nothing wrong, an element with no type, a zero that is no value, or a type storage cannot hold. */
-const FAULT_NONE: i32 = 0
-const FAULT_SILENT: i32 = 1
-const FAULT_ZERO: i32 = 2
-const FAULT_HOLD: i32 = 3
-const FAULT_NESTED: i32 = 4
+enum StorageFault {
+  None = 0,
+  Silent = 1,
+  Zero = 2,
+  Hold = 3,
+  Nested = 4,
+}
 
 /**
  * Whether `elem` is a type whose zero fill is one of its values and holds no
@@ -212,10 +214,10 @@ const checkStorageElement = (
 ): boolean => {
   const table = ctx.table
   const fault = storageElementFault(ctx, info, elem)
-  if (fault === FAULT_NONE) {
+  if (fault === StorageFault.None) {
     return true
   }
-  if (fault !== FAULT_HOLD) {
+  if (fault !== StorageFault.Hold) {
     return storageFaultReport(ctx, info, at, fault, spelled)
   }
   const scope = info.scope
@@ -224,11 +226,11 @@ const checkStorageElement = (
     return storageFaultReport(ctx, info, at, fault, spelled)
   }
   let bad = -1
-  let inner = FAULT_NONE
+  let inner = StorageFault.None
   let k = 0
   while (bad < 0 && k < record.fields.length) {
     inner = storageElementFault(ctx, info, record.fields[k].type)
-    if (inner !== FAULT_NONE) {
+    if (inner !== StorageFault.None) {
       bad = k
     }
     k = k + 1
@@ -239,9 +241,9 @@ const checkStorageElement = (
   const field = record.fields[bad]
   // A field that is itself a record is a pointer to it, so it is refused as nested.
   const nested =
-    inner === FAULT_HOLD && scope !== null && inlineElementStruct(scope, table, field.type) !== null
+    inner === StorageFault.Hold && scope !== null && inlineElementStruct(scope, table, field.type) !== null
   const label = `${spelled}.${field.name} (${table.typeName(field.type)})`
-  return storageFaultReport(ctx, info, at, nested ? FAULT_NESTED : inner, label)
+  return storageFaultReport(ctx, info, at, nested ? StorageFault.Nested : inner, label)
 }
 
 /**
@@ -272,7 +274,7 @@ export const recheckStorage = (ctx: CheckContext, info: ConstInfo): void => {
     checkRootClosure(ctx, info)
     return
   }
-  if (scope === null || storageElementFault(ctx, info, elem) !== FAULT_HOLD) {
+  if (scope === null || storageElementFault(ctx, info, elem) !== StorageFault.Hold) {
     return
   }
   if (storageRecord(scope, ctx.table, elem) !== null) {
@@ -280,7 +282,7 @@ export const recheckStorage = (ctx: CheckContext, info: ConstInfo): void => {
   }
   const expr = storageNewNode(info.decl.children[2])
   const at = expr.children[1].children.length > 0 ? expr.children[1].children[0] : expr
-  storageFaultReport(ctx, info, at, FAULT_HOLD, ctx.table.typeName(elem))
+  storageFaultReport(ctx, info, at, StorageFault.Hold, ctx.table.typeName(elem))
 }
 
 // ---- Root storage (WP55) -------------------------------------------------------
@@ -408,18 +410,18 @@ const rootFault = (
 }
 
 /** What is wrong with `elem` as a storage element or a record field, never looking inside a record. */
-const storageElementFault = (ctx: CheckContext, info: ConstInfo, elem: i32): i32 => {
+const storageElementFault = (ctx: CheckContext, info: ConstInfo, elem: i32): StorageFault => {
   const table = ctx.table
   if (elem < 0) {
-    return FAULT_SILENT
+    return StorageFault.Silent
   }
   if (isNumeric(elem) || elem === T_BOOL || table.isHostHandle(elem)) {
-    return FAULT_NONE
+    return StorageFault.None
   }
   if (table.isEnum(elem) || table.isEnumMemberType(elem) || table.isRanged(elem)) {
-    return storageZeroIsMember(ctx, info, elem) ? FAULT_NONE : FAULT_ZERO
+    return storageZeroIsMember(ctx, info, elem) ? StorageFault.None : StorageFault.Zero
   }
-  return FAULT_HOLD
+  return StorageFault.Hold
 }
 
 /** Report `fault` for the element spelled `spelled`, and answer false. */
@@ -427,24 +429,24 @@ const storageFaultReport = (
   ctx: CheckContext,
   info: ConstInfo,
   at: Node,
-  fault: i32,
+  fault: StorageFault,
   spelled: string
 ): boolean => {
-  if (fault === FAULT_ZERO) {
+  if (fault === StorageFault.Zero) {
     storageReport(
       ctx,
       info,
       at,
       `Module storage \`${info.name}\` is zero-filled, and 0 is not a value of ${spelled}; give the type a zero member, or store the number and convert it where it is read`
     )
-  } else if (fault === FAULT_NESTED) {
+  } else if (fault === StorageFault.Nested) {
     storageReport(
       ctx,
       info,
       at,
       `Module storage \`${info.name}\` cannot hold ${spelled}: a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record`
     )
-  } else if (fault === FAULT_HOLD) {
+  } else if (fault === StorageFault.Hold) {
     storageReport(
       ctx,
       info,

@@ -1,0 +1,19 @@
+PASS  int stays from lo to hi
+PASS  int answers lo
+PASS  int answers hi
+PASS  int takes the whole i32 range
+PASS  the low quarter of the range is drawn
+PASS  the high quarter of the range is drawn
+PASS  int answers lo when hi is not above it
+PASS  bool draws
+PASS  bool answers true
+PASS  bool answers false
+PASS  bytes holds up to max
+PASS  bytes answers none
+PASS  bytes answers max
+PASS  a low byte is drawn
+PASS  a high byte is drawn
+PASS  bytes answers none for a max of 0 or below
+PASS  holds
+PASS  checkProperty answers true when it held
+property: 18 passed, 0 failed, 0 skipped

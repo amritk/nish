@@ -1,0 +1,71 @@
+0:
+
+3:
+Auth --AuthSasl--> ScramFirst
+ScramFirst --SaslContinue--> ScramFinal
+ScramFinal --SaslFinal--> Auth
+
+4:
+ScramFirst --Fatal--> Failed
+Auth --AuthSasl--> ScramFirst
+ScramFirst --SaslContinue--> ScramFinal
+ScramFinal --Fatal--> Failed
+
+stateDiagram-v2
+  state "Auth" as s0
+  state "ScramFirst" as s1
+  state "ScramFinal" as s2
+  state "Starting" as s3
+  state "Ready" as s4
+  state "Failed" as s5
+  [*] --> s0
+  s0 --> s3 : AuthOk / None
+  s0 --> s1 : AuthSasl / SendSaslInitial
+  s0 --> s5 : Fatal / Fail
+  s1 --> s2 : SaslContinue / SendSaslResponse
+  s1 --> s5 : Fatal / Fail
+  s2 --> s0 : SaslFinal / None
+  s2 --> s5 : Fatal / Fail
+  s3 --> s4 : ReadyForQuery / None
+  s3 --> s5 : Fatal / Fail
+
+digraph {
+  start [shape=point];
+  s0 [label="Auth"];
+  s1 [label="ScramFirst"];
+  s2 [label="ScramFinal"];
+  s3 [label="Starting"];
+  s4 [label="Ready"];
+  s5 [label="Failed"];
+  start -> s0;
+  s0 -> s3 [label="AuthOk / None"];
+  s0 -> s1 [label="AuthSasl / SendSaslInitial"];
+  s0 -> s5 [label="Fatal / Fail"];
+  s1 -> s2 [label="SaslContinue / SendSaslResponse"];
+  s1 -> s5 [label="Fatal / Fail"];
+  s2 -> s0 [label="SaslFinal / None"];
+  s2 -> s5 [label="Fatal / Fail"];
+  s3 -> s4 [label="ReadyForQuery / None"];
+  s3 -> s5 [label="Fatal / Fail"];
+}
+
+stateDiagram-v2
+  state "end" as s0
+  state "end" as s1
+  state "#32;" as s2
+  state "a#34;b#92;c#38;d#10;#95;" as s3
+  [*] --> s1
+  s1 --> s2 : say #34;a#58;b#59;#34; #38; #92;n#10;#35;1 / é#95;0#45;9./#60;b#62;#37;#37;#123;#125;
+  s2 --> s0 : in directio#110;#44; change Directio#110; LR#44; ddirectio#110; LR / #64;AZ#91;#96;az#123;#0;
+
+digraph {
+  start [shape=point];
+  s0 [label="end"];
+  s1 [label="end"];
+  s2 [label=""];
+  s3 [label="a\"b\\c&amp;d\n_"];
+  start -> s1;
+  s1 -> s2 [label="say \"a:b;\" &amp; \\n\n#1 / é_0-9./<b>%%{}"];
+  s2 -> s0 [label="in direction, change Direction LR, ddirection LR / @AZ[`az{&#65533;"];
+}
+

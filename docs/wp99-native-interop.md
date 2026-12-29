@@ -37,13 +37,12 @@ in each of four places.
   only for the `napi` profile (`scripts/build.sh:1334`). No profile writes a
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
-  header leaves out enums, handle classes and `declare class` structs
-  (`src/interop/header.ts:119`).
-- **C++ and Rust have no route of their own.** Each reaches Nish only through
-  the C header, by hand. There is no `--emit-rust`, no cargo helper, no
-  `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources. Its include paths, defines, search paths, static archives,
-  frameworks and `pkg-config` came with S11.
+  header left out enums, handle classes and `declare class` structs until S15.
+- **Rust has no route of its own.** It reaches Nish only through the C header,
+  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+  until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
+  `.cc` sources of `nish.link` came with S19; its include paths, defines,
+  search paths, static archives, frameworks and `pkg-config` with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -60,8 +59,8 @@ it moved that number.
 | Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/checker/structs.ts:219`, `:1376`, `:562` |
 | Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
-| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
+| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`); `--lang c++` for a C++ header (S19) | `src/tools/c-import/c-import.ts:2603` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c`, `.cpp` and `.cc` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
@@ -619,20 +618,25 @@ of the root package (S11):
   - `string` parameters take `std::string_view` and buffers take `std::span`.
 
   It is tested by compiling a host with `clang++ -std=c++17` and with
-  `-std=c++23`.
+  `-std=c++23` (`node tests/run.js hpp`). Which type a host gets follows the
+  library's feature-test macros and not `__cplusplus`: clang 18 with
+  libstdc++ 13 has no `std::expected` under `-std=c++23`. As built:
+  [wp8-interop.md](wp8-interop.md#--emit-hpp-filehpp).
 - **S19**: `nish c-import --lang c++` reads clang's C++ AST and writes:
   - an `extern "C"` shim (`.cpp`) with one `noexcept` wrapper per free
     function and per non-template member function (`this` comes first);
-  - constructor and destructor wrappers;
+  - constructor and destructor wrappers. A constructor's wrapper keeps the new
+    object for the module's `newX` function to take, because a Nish constructor
+    cannot return the `Err` of one that throws;
   - suffixed names for overloads;
   - the Nish module that binds the shim, with handle classes for the
     classes.
 
   Templates, operators other than `==`/`<`, and virtual inheritance are not
   bound and are listed, which is the subset (D8). The shim's exception rule
-  (D8): every wrapper catches everything and turns it into an error code that
-  the Nish side receives as a `Result`, or aborts with the message. `.cpp`
-  sources and the C++ standard library link through S11's keys.
+  (D8): every wrapper catches everything, and the Nish side returns a `Result`
+  error with `what()`, or a fixed message for an exception that is not a
+  `std::exception`. `.cpp` and `.cc` sources and the C++ standard library link through S11's keys.
 
 ### 6.11 Proof on every target
 

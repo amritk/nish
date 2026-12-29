@@ -10,6 +10,7 @@
 # are modules that need one of those; the rest are pure code no counted program
 # calls yet, and say so.
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
+std/crypto/pki-roots-host.darwin.ts: the macOS twin of std/crypto/pki-roots-host.ts, built only for an apple-darwin target and reading the Keychain's trust settings through Security.framework; no counted program builds for macOS
 std/crypto/pki-roots-host.windows.ts: the Windows twin of std/crypto/pki-roots-host.ts, built only for --target x86_64-w64-windows-gnu and reading the ROOT system store through Win32; no counted program builds for the Windows triple
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
 std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run
@@ -18,6 +19,8 @@ std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no count
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
 std/gfx/bloom.ts: declares and records a std/gfx runner's passes, draws and shaders; no counted program opens a pass
 std/gfx/image.ts: pure image checks and tables over the GPU images a std/gfx runner makes; no counted program draws an image
+std/gfx/picture.ts: reads and decodes a picture file into the GPU images a std/gfx runner makes; no counted program draws an image
+std/gfx/picture.wasm32.ts: the wasm32 twin of std/gfx/picture.ts, built only for --target wasm32 and served by nish/page/gfx, which a native counted run cannot load
 std/gfx/stream.ts: a live sound stream paced by the device's clock through nish-gfx.c; a counted run links no shim and plays no sound
 std/gfx/stream.wasm32.ts: the wasm32 twin of std/gfx/stream.ts, built only for --target wasm32 and drained by nish/page/gfx's WebAudio, which a native counted run cannot load
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
@@ -41,6 +44,9 @@ std/host/device.ts: the native twin of std/host/device.wasm32.ts, whose calls an
 std/host/device.wasm32.ts: the wasm32 twin of std/host/device.ts, built only for --target wasm32 and driven by runtime/page-device.mjs's navigator, which a native counted run cannot load
 std/host/fetch.ts: the native twin of std/host/fetch.wasm32.ts, whose calls answer FETCH_UNSUPPORTED with no page behind them; a count of it measures no request, and tests/link/std_host_fetch pins its answers
 std/host/fetch.wasm32.ts: the wasm32 twin of std/host/fetch.ts, built only for --target wasm32 and driven by runtime/page-fetch.mjs's fetch, which a native counted run cannot load
+std/host/save-place.ts: a save's name and folders for std/host/save.ts and its wasm32 twin, joined once when a program opens its save and once a write; no counted program keeps a save, and tests/link/std_host_save pins its answers
+std/host/save.ts: keeps a save in the user's data folder, so a run writes under the user's home and its count is the file system's calls, not a loop; tests/host-save/desktop.mjs drives it over folders of its own
+std/host/save.wasm32.ts: the wasm32 twin of std/host/save.ts, built only for --target wasm32 and driven by runtime/page-save.mjs's localStorage, which a native counted run cannot load
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers
 std/host/socket.wasm32.ts: the wasm32 twin of std/host/socket.ts, built only for --target wasm32 and driven by nish/page/socket's WebSocket, which a native counted run cannot load
 std/net/dns-host.windows.ts: the Windows twin of std/net/dns-host.ts, built only for --target x86_64-w64-windows-gnu and reading GetNetworkParams through Win32; no counted program builds for the Windows triple
@@ -54,4 +60,3 @@ std/net/webtransport.ts: WebTransport sessions over HTTP/3, so a run needs a bro
 std/pair.ts: a two-field value type with no loop of its own; no counted program imports it
 std/region.ts: the source of the nish:region builtin module; no counted program imports nish:region
 std/sqlite.ts: drives the native SQLite library on a database file, which no counted program opens
-std/testing.ts: the runner of Nish test suites, whose count is the suites it runs, not its own code

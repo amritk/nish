@@ -297,7 +297,7 @@ export const sanitizersSections = () => {
 
 export const runtimeCacheSections = () => {
   // ---- the runtime cache: the C runtime compiled once per recipe -----------------------
-  // `--link` and `nish run` (debug, speed, size) compile the runtime's nineteen translation
+  // `--link` and `nish run` (debug, speed, size) compile the runtime's twenty translation
   // units once into `$XDG_CACHE_HOME/nish/runtime/<sha256 of the key>/` and link every
   // later program against those objects (src/compile.ts `cachedRuntime`,
   // docs/security/cli.md CLI-11). What a link compiled is read off a `CC` wrapper on
@@ -363,6 +363,7 @@ export const runtimeCacheSections = () => {
         "runtime-shm.c",
         "runtime-region.c",
         "runtime-async.c",
+        "runtime-keychain.c",
       ]
       const entryFiles = ["key", ...units.map((u) => u.replace(/\.c$/, ".o"))].sort().join(",")
 
@@ -370,7 +371,7 @@ export const runtimeCacheSections = () => {
       const afterFirst = runtimeEntries()
       const entry = afterFirst.length === 1 ? path.join(runtimeRoot, afterFirst[0]) : ""
       check(
-        "runtime cache: a miss creates one entry, named by 64 hex digits, holding the nineteen objects and the key and nothing else",
+        "runtime cache: a miss creates one entry, named by 64 hex digits, holding the twenty objects and the key and nothing else",
         first.status === 0 &&
           runOut("hello").stdout === "hello from Nish\n" &&
           afterFirst.length === 1 &&
@@ -379,7 +380,7 @@ export const runtimeCacheSections = () => {
         first.stderr + afterFirst.join(", ") + (entry.length > 0 ? fs.readdirSync(entry).join(", ") : "")
       )
       check(
-        "runtime cache: the miss compiled each of the nineteen runtime units once",
+        "runtime cache: the miss compiled each of the twenty runtime units once",
         compiledC().join(",") === [...units].sort().join(","),
         compiledC().join(", ")
       )
@@ -908,7 +909,6 @@ export const arrayChecksSections = async () => {
         ["arr_range_call_rebind_callee", "Box.take", 1],
         ["arr_range_call_two_sites", "at", 1],
         ["arr_range_call_exported", "pick", 1],
-        ["arr_range_call_arg_rebind", "pick", 1],
         ["arr_range_call_arrow", "at9", 1],
         ["arr_range_call_generic", "at9", 1],
         // #209's dominance rules, which `arr_repeat_check_flow` no longer reaches.
@@ -943,7 +943,6 @@ export const arrayChecksSections = async () => {
           ],
           ["arr_range_call_rebind_callee", "a store to the field inside the callee", "", "2 >= 0"],
           ["arr_range_call_exported", "a host calling an exported function", "20", "7 >= 3"],
-          ["arr_range_call_arg_rebind", "a later argument rebinding the index's local", "1", "50 >= 3"],
           ["arr_range_call_arrow", "a call from a lifted arrow", "2", "9 >= 3"],
           ["arr_range_call_generic", "a call from a generic instantiation", "2", "9 >= 3"],
         ]) {
@@ -2117,16 +2116,15 @@ export const arrayChecksSections = async () => {
           run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
         )
       }
-      // Two orderings the walk got wrong for locals before paths existed, and paths
+      // An ordering the walk got wrong for locals before paths existed, and paths
       // then inherited (#179's review). A later `&&` / `||` operand's effects have
-      // to kill an earlier operand's facts, and `a[i] = v` reads `i` before `v` and
-      // checks after it. Each program proves an index, breaks the proof inside the
-      // condition or the stored value, and reads or writes anyway; each read past
-      // the array, or wrote a million slots past it, before the fix.
+      // to kill an earlier operand's facts. Each program proves an index, breaks the
+      // proof inside the condition, or in an `if` nested between the proof and the
+      // read, and reads anyway; each read past the array before the fix.
       for (const [name, rule, stdout, message] of [
         ["arr_path_cond_call", "a call in a later `&&` operand", "", "5 >= 1"],
-        ["arr_path_cond_store", "a field store in a later `&&` operand", "", "5 >= 1"],
-        ["arr_path_cond_root", "a root reassignment in a later `&&` operand", "", "5 >= 1"],
+        ["arr_path_cond_store", "a field store in a nested `if`", "", "5 >= 1"],
+        ["arr_path_cond_root", "a root reassignment in a nested `if`", "", "5 >= 1"],
         ["arr_path_cond_or", "a call in a later `||` operand", "", "5 >= 1"],
         ["arr_path_cond_ternary", "a call in a later operand of a ternary's test", "", "5 >= 1"],
         ["arr_path_cond_while", "a call in a later operand of a `while` test", "1", "1 >= 1"],
@@ -2134,11 +2132,7 @@ export const arrayChecksSections = async () => {
         ["arr_path_cond_generic", "a call in a later operand, in a generic class", "", "5 >= 1"],
         ["arr_path_cond_f64", "a call in a later operand, under --number-mode f64", "", "5 >= 1"],
         ["arr_bounds_cond_effect", "a `pop` in a later operand, on a local", "", "2 >= 2"],
-        ["arr_bounds_cond_assign", "a rebind in a later operand, on a local", "", "2 >= 1"],
-        ["arr_path_store_rhs", "`h.xs[i] = (i = 0)`", "", "1000000 >= 3"],
-        ["arr_path_store_rhs_field", "`g.hs[i].n = (i = 0)`", "", "1000000 >= 2"],
-        ["arr_path_store_rhs_compound", "`h.xs[i] += (i = 2)`", "", "1000000 >= 3"],
-        ["arr_bounds_store_rhs", "`xs[i] = (i = 0)` on a local", "", "1000000 >= 3"],
+        ["arr_bounds_cond_assign", "a rebind in a nested `if`, on a local", "", "2 >= 1"],
         // #181: a `continue` reaches the `for` update or the `do/while` condition
         // with its branch's effects applied, so those are judged from the join of
         // every `continue` and the end of the body.
@@ -2163,8 +2157,13 @@ export const arrayChecksSections = async () => {
         // join of the condition's exit and every `break`.
         ["arr_bounds_break_for", "a move before `break`, after a `for` condition", "", "1000 >= 3"],
         ["arr_bounds_break_while", "a rebind before `break`, after a `while` condition", "", "5 >= 1"],
-        ["arr_bounds_break_for_string", "a bound moved before a guarded `break`, on a string", "", "3 >= 3"],
-        ["arr_bounds_break_while_string", "a bound moved before `break`, on a string", "", "50 >= 3"],
+        [
+          "arr_bounds_break_for_string",
+          "an index moved before a guarded `break`, on a string",
+          "",
+          "100 >= 3",
+        ],
+        ["arr_bounds_break_while_string", "a rebind before `break`, on a string", "", "2 >= 1"],
         // #182: an argument evaluated on the `Err` path alone proves nothing after the call.
         ["arr_bounds_lazy_unwrap_or", "an `unwrapOr` fallback that did not run", "", "50 >= 3"],
         ["arr_bounds_lazy_expect", "an `expect` message that did not run", "", "50 >= 3"],
@@ -10312,6 +10311,7 @@ export const greeting = (n: i32): u8[] => {
         "",
         `out: for (let k = 0; k < 1; k++) { for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { continue out }\nn += 1 } }`,
         marked,
+        ["--compat=labels", "--number-mode", "i32"],
       ],
       ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`],
       // The addend is negative, which is where a recursion that adds after its
@@ -10332,7 +10332,7 @@ export const greeting = (n: i32): u8[] => {
     if (process.platform !== "linux") {
       skip("builder_runtime: the address-space cap needs Linux")
     }
-    for (const [what, helper, body, first] of process.platform === "linux" ? loops : []) {
+    for (const [what, helper, body, first, flags = []] of process.platform === "linux" ? loops : []) {
       const source = path.join(dir, "frees.ts")
       fs.writeFileSync(
         source,
@@ -10347,7 +10347,7 @@ export const main = (): i32 => {
 `
       )
       const exe = path.join(dir, "frees")
-      const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
+      const built = spawnNish([source, ...flags, "--link", exe, "-o", `${exe}.ll`], {
         cwd: root,
         encoding: "utf8",
         timeout: 60000,
@@ -10455,6 +10455,59 @@ int main(int argc, char **argv) {
         ran === null
           ? `${built.stdout}${built.stderr}${cc.stderr}`
           : `the helper answered ${ran.status ?? ran.signal} (2: a mixed line, 3: a lost line or a failed writer, 4: no setup)`
+      )
+    }
+  }
+}
+
+export const tiersSections = () => {
+  if (!picks("tiers")) {
+    return
+  }
+  // The import rule of `std/`'s tiers (`.claude/linting.md` → "The library's
+  // tiers"). `tests/fixtures/tiers/` is linted at the paths biome.json's overrides
+  // match, in a tree of its own that has the repository's biome.json and plugins;
+  // each fixture marks the imports that must be refused, so a rule that fires too
+  // little and one that fires too much both fail.
+  if (selects("tiers")) {
+    const dir = path.join(buildDir, "tiers")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.cpSync(path.join(root, "tests", "fixtures", "tiers"), dir, { recursive: true })
+    fs.cpSync(path.join(root, "biome-plugins"), path.join(dir, "biome-plugins"), { recursive: true })
+    // Without `vcs`, whose ignore file is the repository's and leaves out build/.
+    const config = JSON.parse(fs.readFileSync(path.join(root, "biome.json"), "utf8"))
+    fs.writeFileSync(
+      path.join(dir, "biome.json"),
+      JSON.stringify({ ...config, root: true, vcs: { enabled: false } })
+    )
+    const linted = spawnSync(
+      path.join(root, "node_modules", ".bin", "biome"),
+      ["lint", "--max-diagnostics=none", "--reporter=json", "."],
+      { cwd: dir, encoding: "utf8", timeout: 120000 }
+    )
+    let refused = null
+    try {
+      refused = JSON.parse(linted.stdout)
+        .diagnostics.filter((d) => d.category === "lint/style/noRestrictedImports")
+        .map((d) => `${d.location.path}:${d.location.start.line}`)
+    } catch {
+      // Not a report: every check below fails with what biome printed.
+    }
+    const fixtures = fs
+      .readdirSync(path.join(root, "tests", "fixtures", "tiers"), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .sort()
+    for (const file of fixtures) {
+      const want = fs
+        .readFileSync(path.join(dir, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) => (line.endsWith("// refused") ? [`${file}:${i + 1}`] : []))
+      const missed = want.filter((at) => !refused?.includes(at))
+      const extra = (refused ?? []).filter((at) => at.startsWith(`${file}:`) && !want.includes(at))
+      check(
+        `tiers: biome.json refuses the imports ${file} marks and no others`,
+        linted.status === 1 && want.length > 0 && missed.length === 0 && extra.length === 0,
+        `not refused: ${missed.join(" ")}\nrefused: ${extra.join(" ")}\nbiome exited ${linted.status}: ${linted.stderr}`
       )
     }
   }

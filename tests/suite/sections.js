@@ -88,6 +88,7 @@ export const KEYED_SECTIONS = [
   "speedFlags",
   "playgroundLlvm",
   "hostDatagramE2e",
+  "gameInstall",
   "playground",
   "closureNoAlloc",
   "closureSignalsWasi",
@@ -98,6 +99,7 @@ export const KEYED_SECTIONS = [
   "netSseAlloc",
   "ctAsmConstantTime",
   "interopLib",
+  "hpp",
   "tfbLockStress",
   "cryptoDit",
   "netRelayF64",
@@ -112,7 +114,9 @@ export const KEYED_SECTIONS = [
   "gatheredGuard",
   "stdJsonRecover",
   "netHttp2TlsClock",
+  "tiers",
   "pageC",
+  "pageJolt",
 ]
 
 /**

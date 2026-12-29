@@ -20,15 +20,15 @@
 // compiler checks that never failed on a pull request by themselves
 // (`bootstrap`, `nish-cmp-elision`). A pull request runs one only when it
 // changes a path of the lane's `pullRequestPaths`, the code that platform path,
-// that server exchange or that check is in (`cross_macos` lists none, so no
-// file a pull request changes there runs it), and otherwise leaves it, with
-// the other platforms' `bootstrap`, `nish-cmp` and `nish-cmp-elision` rows
-// (`rows=native`), to the Release PR's dispatched run and the release, which
-// run every lane. `ci:full` and NISH_CI_SCOPE=full run them on a pull request
-// too, and so does every change this script fails closed on: a deleted file
-// that is not one of CI's own, a rename across a lane's read set, an unknown or
-// truncated file list, and an edit to ci.yml or to an action that changes the
-// lane's own job or a key every job shares (`env`).
+// that server exchange or that check is in (`gfx_macos` and `cross_macos` list
+// none, so no file a pull request changes there runs them), and otherwise
+// leaves it, with the other platforms' `bootstrap`, `nish-cmp` and
+// `nish-cmp-elision` rows (`rows=native`), to the Release PR's dispatched run
+// and the release, which run every lane. `ci:full` and NISH_CI_SCOPE=full run
+// them on a pull request too, and so does every change this script fails closed
+// on: a deleted file that is not one of CI's own, a rename across a lane's read
+// set, an unknown or truncated file list, and an edit to ci.yml or to an action
+// that changes the lane's own job or a key every job shares (`env`).
 //
 // The suite runs what reads a changed file (`relatedChecks`): the sections
 // `tests/section-reads.json` records as reading it, and the link programs and
@@ -157,7 +157,8 @@ const SEED_FILES = [".github/seed-*"]
 
 /**
  * The code only the graphics lanes run: a window, a GPU and the page modules
- * that stand in for them in a browser. Each such lane adds what it alone opens.
+ * that stand in for them in a browser. `gfx` and `gfx_windows` each add what
+ * they alone open; `gfx_macos` is a release check and takes none of it.
  */
 const GFX_PATHS = [
   "runtime/gfx/**",
@@ -167,6 +168,8 @@ const GFX_PATHS = [
   "runtime/page-gfx-image.mjs",
   "runtime/page-gfx-input.mjs",
   "runtime/page-gfx-mesh.mjs",
+  "runtime/page-gfx-picture.mjs",
+  "runtime/page-gfx-screen.mjs",
   "runtime/page-gfx-sprite.mjs",
   "runtime/page-gfx-stream.mjs",
   "runtime/page-game.mjs",
@@ -176,6 +179,7 @@ const GFX_PATHS = [
   "runtime/page-datagram.mjs",
   "runtime/page-fetch.mjs",
   "runtime/page-device.mjs",
+  "runtime/page-save.mjs",
   "std/gpu/**",
   "std/gfx/**",
   "std/gfx.ts",
@@ -387,12 +391,12 @@ export const LANES = [
     // Run 45857452100's row, 4.5 minutes.
     minutes: 4.5,
     // The one job that links SDL's Cocoa driver and wgpu-native's Metal
-    // backend, and draws in macOS's Chrome, so a pull request that changes
-    // the gfx runtime, std/gpu, std/gfx, nish/page/gpu, nish/page/gfx, the
-    // socket pump nish/page/gfx runs around a frame, or the link recipe still
-    // runs it.
+    // backend, and draws in macOS's Chrome. It is a release check, by the
+    // owner's decision on #4214: with no `pullRequestPaths`, an edit to
+    // the gfx runtime, std/gfx, the page modules or the link recipe does not
+    // run it on a pull request, which needs `ci:full` or a case that fails
+    // closed (the header lists them). It waits for the Release PR.
     pullRequests: false,
-    pullRequestPaths: [...GFX_PATHS, "runtime/page-gpu.mjs", "std/gfx.wasm32.ts"],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -455,20 +459,37 @@ export const LANES = [
     name: "macos_keychain",
     jobs: ["macos-keychain"],
     names: ["credentials in the macOS Keychain (macos-latest)"],
-    // An estimate until a run records the job: a seed fetch, one link and
-    // up to a minute of a locked keychain's dialog.
-    minutes: 3,
+    // Measured once (docs/wp10-ci.md): a seed fetch, two links and up to a
+    // minute of a locked keychain's dialog.
+    minutes: 8,
     // The one job that runs nish/credential's Keychain backend, so a pull
     // request that changes the store, the encoder its command line is built
     // with, the runtime's process spawn or the program it drives still runs it.
+    // It is also the one job that compiles and links runtime-keychain.c and
+    // reads real trust settings, so the readers of the system's roots, the
+    // compiler's choice of the macOS twin and of the runtime's units, the script
+    // that adds the frameworks to the link and that program run it too.
     pullRequests: false,
     pullRequestPaths: [
       "std/credential.ts",
       "std/crypto/base64url.ts",
       "runtime/runtime-os.c",
       "tests/link/std_credential_keychain/**",
+      "std/crypto/pki-roots.ts",
+      "std/crypto/pki-roots-host.ts",
+      "std/crypto/pki-roots-host.darwin.ts",
+      "std/crypto/pki-roots-records.ts",
+      "runtime/runtime-keychain.c",
+      "src/checker/std-modules.ts",
+      "src/codegen/target.ts",
+      "src/driver/compilation.ts",
+      "src/driver/run-cache.ts",
+      "scripts/build.sh",
+      "tests/link/crypto_pki_roots_keychain/**",
     ],
-    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts);
+    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts)
+    // and "keychain-roots" (tests/link/crypto_pki_roots_keychain/main.ts, and
+    // the certificates it makes itself);
     // tests/run.js imports bench/*.mjs before any section runs.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
@@ -1247,6 +1268,7 @@ export const RUNTIME_AREAS = [
     links: ["httparena", "net", "std_dns", "std_http", "std_http1", "tfb"],
   },
   { files: ["runtime/runtime-async.c"], core: true, sections: NET_SECTIONS, links: ["async", "net"] },
+  { files: ["runtime/runtime-keychain.c"], core: true, sections: [], links: ["crypto_pki_roots"] },
   {
     files: ["runtime/runtime-parallel.c", "runtime/runtime-cross.c"],
     core: true,
@@ -1311,6 +1333,7 @@ export const RUNTIME_AREAS = [
   // Linked by nothing but its own programs, so its rows are its readers.
   { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
+  { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
   {
     files: ["runtime/sqlite/*"],
     sections: ["sqliteObjects", "sqliteWalFull"],
@@ -2026,7 +2049,7 @@ const SHARDS = 9
 export const NEEDS = {
   wine: { sections: [WINDOWS_SECTION], shard: 3 },
   simd: { sections: ["simd"], shard: 2 },
-  browser: { sections: ["playground", "hostDatagramE2e", "realtimeBench"], shard: 1 },
+  browser: { sections: ["playground", "hostDatagramE2e", "gameInstall", "realtimeBench"], shard: 1 },
   landlock: { sections: ["sandbox"], shard: 1 },
   "par-map-vector": { sections: ["parMapVector"], shard: 1 },
   "cpu-level": { sections: ["cpuLevel"], shard: 1 },

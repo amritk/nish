@@ -126,6 +126,7 @@ import {
   H3_NEED_MORE,
   H3_REQUEST,
   H3_RESET,
+  H3_WRITABLE,
   Http3Config,
   Http3Connection,
 } from "nish/net/http3"
@@ -182,6 +183,9 @@ const HTTP_SERVER_TRAILERS_REFUSED: string =
 /** `whyRefused` after trailers on a version that carries none, whole for the same reason. */
 const HTTP_SERVER_TRAILERS_UNSENT: string =
   "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
+/** `whyRefused` after trailers on an HTTP/2 stream its head has ended, whole for the same reason. */
+const HTTP_SERVER_TRAILERS_ENDED: string =
+  "HttpServer.trailers: the trailers were not sent, since the head declared a body length of 0, which ended the HTTP/2 stream; HTTP1_CHUNKED leaves it open for them"
 
 // A request's life: free, reading its body, whole but parked behind a full output, queued for `take`,
 // held by the program, streaming its response, and flushing the response's last bytes; or, once
@@ -206,9 +210,14 @@ const HTTP_SERVER_VALUE_START: i32 = 2
 const HTTP_SERVER_VALUE_END: i32 = 3
 
 // Which carrier a request came in on.
-const HTTP_SERVER_H1: i32 = 1
-const HTTP_SERVER_H2: i32 = 2
-const HTTP_SERVER_H3: i32 = 3
+enum HttpVersion {
+  /** Not set yet. */
+  None = 0,
+  H1 = 1,
+  H2 = 2,
+  H3 = 3,
+}
+
 // Poll tokens: an HTTP/1.1 slot is its `h1Slots` index, below `HTTP_SERVER_H2_BASE`; an HTTP/2 slot is that
 // base and its own index; a watched descriptor is `-2 - id`, and a listener's token less -100 is its entry in `restUntil`.
 const HTTP_SERVER_H1_LISTENER: i32 = -100
@@ -401,6 +410,11 @@ export class HttpServerRequest {
    * @internal Set by `HttpServer` in this module for a streaming request, and cleared by `take` or when it goes back.
    */
   again: boolean = false
+  /**
+   * Whether the HTTP/3 stream's send buffer took less than was offered, and no `H3_WRITABLE` has named it since.
+   * @internal Set and read by `HttpServer` in this module, so a full stream is offered nothing until it has room.
+   */
+  blocked: boolean = false
   /** The connection's slot in its carrier. */
   slot: i32 = 0
   /**
@@ -411,10 +425,10 @@ export class HttpServerRequest {
   /** Its index in the server's pool. */
   index: i32 = 0
   /**
-   * Which carrier it came on, one of the module's private `HTTP_SERVER_H*` kinds.
+   * Which carrier it came on, an `HttpVersion`.
    * @internal Read by `HttpServer` in this module to answer through that carrier.
    */
-  kind: i32 = 0
+  kind: HttpVersion = HttpVersion.None
   /**
    * Where the request is in its life, one of the module's private `HTTP_SERVER_*` states.
    * @internal Moved by `HttpServer` in this module from free through reading, queued, held and streaming, and back.
@@ -1156,12 +1170,15 @@ class HttpServerH1Slot {
  * cleartext) and HTTP/3: configure up to one listener of each kind, then
  * loop on `waitSigned` (or `wait`), `ready` and `take`, answering each
  * request with `send`, `json` and `sendJson`, `problem`, `refuse`, or
- * `start`, `write` and `end`. A call out of order or a window outside its
- * buffer is the program's mistake and panics; a field the carrier refuses
- * may be a client's doing, so it never does: the client is answered 500 and
- * the call answers `HANDLER_REFUSED`. The client also chooses the version, so
- * `trailers` on HTTP/1.1 or HTTP/3 ends the response without them and
- * answers `HANDLER_REFUSED` too.
+ * `start`, `write` and `end`.
+ *
+ * A call out of order or a window outside its buffer is the program's
+ * mistake and panics; a field the carrier refuses may be a client's doing,
+ * so it never does: the client is answered 500 and the call answers
+ * `HANDLER_REFUSED`. The client also chooses the version, so `trailers` on
+ * HTTP/1.1 or HTTP/3 ends the response without them and answers
+ * `HANDLER_REFUSED` too, as it does on HTTP/2 after a head that declared a
+ * body length of 0, which an echo of an empty body declares.
  */
 export class HttpServer {
   private router: Router
@@ -1337,6 +1354,8 @@ export class HttpServer {
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
   private jsonBegun: boolean = false
   private h3Readable: boolean = false
+  /** What `http3BodyOffers` answers. */
+  private h3Offers: u64 = 0
 
   /**
    * A server routing through `router`, held to `limits`. It has no listener
@@ -1680,7 +1699,7 @@ export class HttpServer {
     }
     if (was > 0) {
       for (const r of this.requests) {
-        if (r.kind === HTTP_SERVER_H2 && r.entry >= 0) {
+        if (r.kind === HttpVersion.H2 && r.entry >= 0) {
           r.entry = httpServerCell(r.entry / was, width, r.entry % was, toI32(streams.length))
         }
       }
@@ -1914,6 +1933,27 @@ export class HttpServer {
       h2.tick(0)
     }
     return this.queueCount
+  }
+
+  /**
+   * How many times the HTTP/3 listener's date has read the wall clock.
+   *
+   * @returns the count since `listenHttp3`, for a test that checks a turn reads once; 0 without an HTTP/3 listener
+   * @internal Read by the tests.
+   */
+  http3ClockReads(): i64 {
+    const h3: Http3Server | null = this.h3
+    return h3 !== null ? h3.date.clockReads() : 0
+  }
+
+  /**
+   * How many times a response's body, or its end, was offered to an HTTP/3 stream, taken or refused.
+   *
+   * @returns the count since the server was made, for a test that checks a full stream is not offered again
+   * @internal Read by the tests.
+   */
+  http3BodyOffers(): i64 {
+    return toI64(this.h3Offers)
   }
 
   /**
@@ -2764,7 +2804,7 @@ export class HttpServer {
     r.methodEnd = p.methodEnd
     r.targetStart = p.targetStart
     r.targetEnd = p.targetEnd
-    r.kind = HTTP_SERVER_H1
+    r.kind = HttpVersion.H1
     r.version = 1
     r.secure = s.tls
     r.slot = s.slot
@@ -2990,6 +3030,7 @@ export class HttpServer {
     r.since = this.turnAt
     r.state = HTTP_SERVER_READING
     r.hung = false
+    r.blocked = false
     r.quiet = r.methodIs("HEAD")
     r.left = -1
     r.ended = false
@@ -3532,12 +3573,12 @@ export class HttpServer {
     if (!this.live(r)) {
       return true
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       return conn === null || conn.inputEnded
     }
     const conn: Http1Connection | null = this.h1ConnOf(r)
-    return r.kind === HTTP_SERVER_H1 && conn !== null && conn.ended()
+    return r.kind === HttpVersion.H1 && conn !== null && conn.ended()
   }
 
   /** Panics, naming `who`, unless `r` is one of this server's own requests. */
@@ -3568,14 +3609,14 @@ export class HttpServer {
 
   /** Whether `r`'s connection is the one it was read on, still open, and its stream not reset. */
   private live(r: HttpServerRequest): boolean {
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
       return s !== null && this.h1Holds(s) && s.gen === r.gen
     }
     if (r.hung) {
       return false
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       return this.h2Holds(r.slot) && httpServerAt(this.h2Gen, r.slot) === r.gen
     }
     const h3: Http3Server | null = this.h3
@@ -3589,7 +3630,7 @@ export class HttpServer {
     if (e < 0) {
       return
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const reqs: i32[] = this.h2Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         reqs[e] = -1
@@ -3597,7 +3638,7 @@ export class HttpServer {
           this.h2Idle(r.slot, this.turnAt)
         }
       }
-    } else if (r.kind === HTTP_SERVER_H3) {
+    } else if (r.kind === HttpVersion.H3) {
       const reqs: i32[] = this.h3Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h3Gen, r.slot) === r.gen) {
         reqs[e] = -1
@@ -3660,7 +3701,7 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const conn: Http1Connection | null = this.h1ConnOf(r)
       if (conn === null) {
         return HANDLER_DROPPED // `live` holds no HTTP/1.1 request without its slot's carrier
@@ -3690,7 +3731,7 @@ export class HttpServer {
     }
     const endNow: boolean = r.quiet || bodyLength === 0
     let sent: i32 = -1
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         sent = conn.respond(toI32(r.stream), status, this.outNames, this.outValues, endNow)
@@ -3748,7 +3789,7 @@ export class HttpServer {
   /**
    * Why the last answer call answered `HANDLER_REFUSED`.
    * A later refusal replaces it, so read it before the next answer call.
-   * @returns the reason, one of three fixed sentences, or "" before any refusal
+   * @returns the reason, one of four fixed sentences, or "" before any refusal
    */
   whyRefused(): string {
     return this.refusal
@@ -3767,12 +3808,12 @@ export class HttpServer {
     // through a proxy that answers on another port.
     const addAlt: boolean =
       altSvc !== null &&
-      r.kind !== HTTP_SERVER_H3 &&
-      (r.kind !== HTTP_SERVER_H2 || r.secure) &&
+      r.kind !== HttpVersion.H3 &&
+      (r.kind !== HttpVersion.H2 || r.secure) &&
       !this.hasField(names, given, this.altSvcName) &&
       !this.hasField(r.addedNames, r.added, this.altSvcName)
     const addLength: boolean =
-      r.kind !== HTTP_SERVER_H1 &&
+      r.kind !== HttpVersion.H1 &&
       !r.quiet &&
       bodyLength >= 0 &&
       !this.hasField(names, given, this.contentLengthName) &&
@@ -3895,7 +3936,7 @@ export class HttpServer {
    */
   private abort(r: HttpServerRequest): void {
     r.hung = true
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
       if (s !== null && this.live(r)) {
         if (s.listed) {
@@ -3906,7 +3947,7 @@ export class HttpServer {
       }
       return
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       if (this.h2Holds(r.slot) && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         const conn: Http2Connection | null = this.h2Conn(r.slot)
         if (conn === null || conn.reset(toI32(r.stream), H2_INTERNAL_ERROR) === H2_AGAIN) {
@@ -3999,7 +4040,7 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    if (!ends || r.kind !== HTTP_SERVER_H2) {
+    if (!ends || r.kind !== HttpVersion.H2) {
       this.nudge(r)
     }
     return HANDLER_SENT
@@ -4012,7 +4053,7 @@ export class HttpServer {
    */
   private carry(r: HttpServerRequest, buf: u8[], off: i32, len: i32, last: boolean): i32 {
     let taken: i32 = -1
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       // `write` keeps `len` within what the head declared, so the carrier
       // refuses only a closed connection here.
       const conn: Http1Connection | null = this.h1ConnOf(r)
@@ -4022,7 +4063,7 @@ export class HttpServer {
       if (taken === H1_AGAIN) {
         return 0
       }
-    } else if (r.kind === HTTP_SERVER_H2) {
+    } else if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         taken = conn.writeData(toI32(r.stream), buf, off, len, last)
@@ -4038,8 +4079,10 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
+        this.h3Offers += toU64(1)
         taken = h3.connection(r.slot).writeData(r.stream, buf, off, len, last)
       }
+      r.blocked = taken === H3_AGAIN || (taken >= 0 && taken < len)
       if (taken === H3_AGAIN) {
         return 0
       }
@@ -4050,9 +4093,9 @@ export class HttpServer {
   /** After the program wrote to `r`: what the carrier holds is sent now, or by the turn's flush when more is coming, as it always is on HTTP/3. */
   private nudge(r: HttpServerRequest): void {
     const h3: Http3Server | null = this.h3
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       this.driveOf(r, true)
-    } else if (r.kind === HTTP_SERVER_H2) {
+    } else if (r.kind === HttpVersion.H2) {
       if (this.h2Holds(r.slot)) {
         this.h2Later(r.slot)
       }
@@ -4075,15 +4118,15 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.end: the response is not started (state ${r.state})`)
     }
-    const conn: Http1Connection | null = r.kind === HTTP_SERVER_H1 ? this.h1ConnOf(r) : null
-    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && conn === null)) {
+    const conn: Http1Connection | null = r.kind === HttpVersion.H1 ? this.h1ConnOf(r) : null
+    if (!this.live(r) || (r.kind === HttpVersion.H1 && conn === null)) {
       this.release(r)
       return HANDLER_DROPPED
     }
     if (r.left > 0 && !r.quiet) {
       panic(`HttpServer.end: the body is ${r.left} byte(s) short of the length the response declared`)
     }
-    if (r.kind === HTTP_SERVER_H1 && conn !== null) {
+    if (r.kind === HttpVersion.H1 && conn !== null) {
       this.finishH1(r, conn)
       this.driveOf(r, true)
       return HANDLER_SENT
@@ -4108,17 +4151,18 @@ export class HttpServer {
    * On HTTP/2 `r` is the server's again once the trailers are sent.
    * The arrays are read until then, not copied: arrays that stay as they
    * are, or ones kept per request (by `r.index`), which `take` hands out
-   * again only after the trailers went. An answer that ends with trailers
-   * starts with a body length above 0 or `HTTP1_CHUNKED`, since a head
-   * declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the
-   * head ended it too, and the trailers are dropped as body bytes are.
+   * again only after the trailers went. A head that declared a body length
+   * of 0 has ended the stream: the client has the whole response, the fields
+   * are neither checked nor sent, and the answer is `HANDLER_REFUSED`. Start
+   * with `HTTP1_CHUNKED` when the body may be empty and the trailers matter.
+   * On a HEAD request, a 204 or a 304 the head ended the stream too, and the
+   * trailers are dropped as body bytes are.
    * Panics on another server's request and when the response is not started.
-   * It can panic on a body short of the declared length, on any version, and
-   * on HTTP/2 on a head that declared a body length of 0. Fields HTTP/2
-   * refuses (a name that is not a lowercase token, a value that is not field
-   * text, a connection-specific field, or names and values of different
-   * lengths) are not sent: a stream whose body has not ended is reset, and
-   * `r` is the server's again.
+   * It can panic on a body short of the declared length, on any version.
+   * Fields HTTP/2 refuses (a name that is not a lowercase token, a value that
+   * is not field text, a connection-specific field, or names and values of
+   * different lengths) are not sent: a stream whose body has not ended is
+   * reset, and `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again once the response is sent
@@ -4128,15 +4172,15 @@ export class HttpServer {
    *   stream closed first, or on HTTP/2 there are more fields than
    *   `limits.maxResponseFields`, which resets a stream whose body has not ended, or
    *   `HANDLER_REFUSED` when the carrier refuses the fields, or when the
-   *   request came over HTTP/1.1 or HTTP/3 and the response ended without
-   *   them (`whyRefused` says which)
+   *   request came over HTTP/1.1 or HTTP/3, or the head declared a body
+   *   length of 0, and the response ended without them (`whyRefused` says which)
    */
   trailers(r: HttpServerRequest, names: u8[][], values: u8[][]): i32 {
     this.own(r, "trailers")
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.trailers: the response is not started (state ${r.state})`)
     }
-    if (r.kind !== HTTP_SERVER_H2) {
+    if (r.kind !== HttpVersion.H2) {
       if (r.left > 0 && !r.quiet && this.live(r)) {
         panic(`HttpServer.trailers: the body is ${r.left} byte(s) short of the length the response declared`)
       }
@@ -4144,6 +4188,14 @@ export class HttpServer {
         return HANDLER_DROPPED
       }
       this.refusal = HTTP_SERVER_TRAILERS_UNSENT
+      return HANDLER_REFUSED
+    }
+    if (r.ended && !r.quiet) {
+      // Before the fields are checked: a refusal of those resets the stream, and this response is whole.
+      if (this.end(r) === HANDLER_DROPPED) {
+        return HANDLER_DROPPED
+      }
+      this.refusal = HTTP_SERVER_TRAILERS_ENDED
       return HANDLER_REFUSED
     }
     if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
@@ -4156,11 +4208,6 @@ export class HttpServer {
         this.release(r)
       }
       return HANDLER_REFUSED
-    }
-    if (r.ended && !r.quiet) {
-      panic(
-        "HttpServer.trailers: the head declared a body length of 0, which ended the stream; start with HTTP1_CHUNKED"
-      )
     }
     if (!this.live(r)) {
       this.release(r)
@@ -4242,7 +4289,7 @@ export class HttpServer {
     // A local zero: the window prover reads locals, not module constants.
     const zero: i32 = 0
     let done: i32 = -1
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         done = conn.writeData(toI32(r.stream), r.body, zero, zero, true)
@@ -4253,8 +4300,10 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
+        this.h3Offers += toU64(1)
         done = h3.connection(r.slot).writeData(r.stream, r.body, zero, zero, true)
       }
+      r.blocked = done === H3_AGAIN
       if (done === H3_AGAIN) {
         return 0
       }
@@ -4472,7 +4521,7 @@ export class HttpServer {
    */
   acceptWebSocket(r: HttpServerRequest, protocol: string): i32 {
     this.own(r, "acceptWebSocket")
-    if (r.state !== HTTP_SERVER_HELD || r.kind !== HTTP_SERVER_H1 || this.draining) {
+    if (r.state !== HTTP_SERVER_HELD || r.kind !== HttpVersion.H1 || this.draining) {
       return H1_INVALID
     }
     const conn: Http1Connection | null = this.h1ConnOf(r)
@@ -5154,7 +5203,7 @@ export class HttpServer {
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
-      r.kind = HTTP_SERVER_H2
+      r.kind = HttpVersion.H2
       r.version = 2
       r.secure = !this.h2IsClear(slot)
       r.stream = toI64(id)
@@ -5522,6 +5571,8 @@ export class HttpServer {
   private h3Turn(h3: Http3Server, now: i64, key: Secret<u8[]>): void {
     const ms: i64 = now / HTTP_SERVER_NANOS_PER_MS
     h3.clock(now / toI64(1000))
+    // Every lookup of a connection brings the date up to now: one clock read serves the turn.
+    h3.date.hold()
     if (this.h3Readable) {
       let round: i32 = 0
       while (
@@ -5537,6 +5588,7 @@ export class HttpServer {
       this.h3Serve(h3, slot)
       slot = h3.ready()
     }
+    h3.date.unhold()
     h3.flush(ms)
   }
 
@@ -5628,7 +5680,7 @@ export class HttpServer {
     const end: i32 = this.h3End(slot)
     for (let e: i32 = this.h3Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
       const r: HttpServerRequest | null = this.requestAt(reqs[e])
-      if (r !== null) {
+      if (r !== null && !r.blocked) {
         this.moves(r)
       }
     }
@@ -5656,7 +5708,7 @@ export class HttpServer {
         conn.reset(id, H3_REQUEST_REJECTED)
         return
       }
-      r.kind = HTTP_SERVER_H3
+      r.kind = HttpVersion.H3
       r.version = 3
       r.secure = true
       r.stream = id
@@ -5693,6 +5745,8 @@ export class HttpServer {
       if (r.state === HTTP_SERVER_READING) {
         this.enqueue(r)
       }
+    } else if (event === H3_WRITABLE) {
+      r.blocked = false
     } else if (event === H3_RESET) {
       // A request still read, or flushed after its answer, is the server's
       // alone; one queued or the program's goes back when it is answered.

@@ -20,7 +20,7 @@ The globals and the 14 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner: 16 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, the test runner, and property tests: 17 modules.
 
 </scalar-card>
 
@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 20 modules.
+Strings, regular expressions, JSON and YAML: 21 modules.
 
 </scalar-card>
 
@@ -44,13 +44,13 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 54 modules.
+Drawing into a frame of pixels and making short sounds: 60 modules.
 
 </scalar-card>
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 14 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 17 modules.
 
 </scalar-card>
 
@@ -62,13 +62,13 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 67 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
 
 </scalar-card>
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 29 modules.
+Hashes, ciphers, signatures, certificates and passwords: 31 modules.
 
 </scalar-card>
 
@@ -125,6 +125,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/fsm`](fsm.md) | A finite state machine over three enums, checked as a whole when it is built and stepped by one table lookup. |
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
+| [`nish/property`](property.md) | Checks a property over many generated inputs, reduces a failure to a small one, and prints what runs that one case again. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
 | [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
@@ -155,7 +156,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
-| [`nish/json-schema`](json-schema.md) | JSON Schema draft 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
+| [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
+| [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
 | [`nish/json-value`](json-value.md) | Any JSON document as a tree a program can read, build and write back, with every number kept as the text it was written in. |
@@ -199,8 +201,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/image`](gfx/image.md) | Images made from pixels the program holds, for any pass or mesh draw to sample: textures, masks, a glyph atlas. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
-| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
+| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
+| [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
+| [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
 | [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
@@ -223,6 +227,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/texture`](gpu/texture.md) |  |
 | [`nish/gpu/texture.wasm32`](gpu/texture.wasm32.md) |  |
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
+| [`nish/png`](png.md) | Reads a PNG picture into pixels: 4 bytes a pixel, red, green, blue and alpha, in rows from the top. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
@@ -234,6 +239,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/atlas`](ui/atlas.md) | The glyphs of one font at one size, drawn once and kept side by side in one bitmap. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
 | [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
+| [`nish/ui/editor/buffer`](ui/editor/buffer.md) | A program's text, held so that an edit anywhere in it is cheap, with its lines and its undo. |
+| [`nish/ui/editor/commands`](ui/editor/commands.md) | What the keys of a code editor do to a `nish/ui/editor/buffer`: typing with its pairs, erasing, a new line, and moving, copying, indenting and commenting whole lines. |
+| [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
@@ -252,6 +260,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
+| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. |
+| [`nish/host/save`](host/save.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
+| [`nish/host/save.wasm32`](host/save.wasm32.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
 | [`nish/host/socket.wasm32`](host/socket.wasm32.md) | One WebSocket for a game built for `wasm32`, pumped by the page that runs it. |
 | [`nish/host/text`](host/text.md) | Text in module storage, for a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §7). |
@@ -324,13 +335,14 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/serve`](net/serve.md) | An HTTP/1.1 server for an `async` program: one task and one region per request, answers in request order. |
 | [`nish/net/sse`](net/sse.md) | Server-sent events: a `text/event-stream` body read event by event, as the WHATWG HTML standard's "Interpreting an event stream" says (https://html.spec.whatwg.org/multipage/server-sent-events.html). |
 | [`nish/net/static`](net/static.md) | Serves the files under one directory through `nish/net/http-server` (HTTP/1.1, HTTP/2 over TLS and cleartext, HTTP/3) or through `nish/net/handler` (HTTP/1.1), with a content type per extension, an ETag and a Last-Modified, a single byte range, and a path check that refuses to leave the directory. |
-| [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
+| [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS over TCP (WP34 T2): a pool of TLS 1.3 server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
 | [`nish/net/tls/client-auth`](net/tls/client-auth.md) | Reads the certificate a TLS client proves itself with from PEM text, for `TlsClientConfig.clientCertificate`. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
+| [`nish/net/tls/client12`](net/tls/client12.md) | The TLS 1.2 half of the client handshake, for a `TlsClient` whose configuration allows TLS 1.2 and whose server picked it: from the ServerHello to the server's Finished, under the profile of `docs/wp75-tls-client-reach.md` and nothing wider. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
 | [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |
-| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
+| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS client over a byte stream, TLS 1.3 and, when `TlsClientConfig.allowTls12` lets the server pick it, TLS 1.2: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
 | [`nish/net/tls/record-server`](net/tls/record-server.md) | A TLS 1.3 server over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls`'s `TlsServer`, sans-IO. |
 | [`nish/net/tls/record`](net/tls/record.md) | The TLS 1.3 record layer (RFC 8446 §5): the framing of a byte stream into records, the protection of one direction of it under a traffic secret, and the next secret a KeyUpdate moves to. |
 | [`nish/net/tls/record12`](net/tls/record12.md) | TLS 1.2 record protection for the opt-in client profile (`docs/wp75-tls-client-reach.md`): RFC 5246 §6.2.3.3 AEAD records under AES-GCM (RFC 5288) and ChaCha20-Poly1305 (RFC 7905). |
@@ -361,8 +373,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
+| [`nish/crypto/pki-roots-host.darwin`](crypto/pki-roots-host.darwin.md) | Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, comes with the OS version and does not follow the machine's settings: it lacks a root an administrator or a user has trusted and still holds one they have denied. Both come from the trust settings the Keychain keeps, through Security.framework (PKI-R7). |
 | [`nish/crypto/pki-roots-host`](crypto/pki-roots-host.md) | The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. |
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
+| [`nish/crypto/pki-roots-records`](crypto/pki-roots-records.md) | The records the runtime's two readers of a system certificate store answer, cut into certificates: `nishpki_store_read` on Windows and `nishpki_trust_read` on macOS. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
 | [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |

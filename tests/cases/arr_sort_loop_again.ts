@@ -129,11 +129,12 @@ const exchangedInside = (passes: i32): i32 => {
   return last
 }
 
-/** An assignment that is part of something else: one of a chain, and a `for` header's last part. */
+/** A second name assigned from the first, and an assignment in a `for` header's last part. */
 const chained = (xs: i32[]): i32 => {
   let ys: i32[] = []
   let zs: i32[] = []
-  ys = zs = xs.sort((a, b) => a - b)
+  zs = xs.sort((a, b) => a - b)
+  ys = zs
   return ys[0] + zs[2]
 }
 const inHeader = (xs: i32[]): i32 => {

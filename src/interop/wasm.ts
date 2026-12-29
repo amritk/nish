@@ -50,6 +50,7 @@ import {
   tsSignatureLine,
   TypedView,
   typedView,
+  withoutHandles,
 } from "./abi"
 import { crossesMemories } from "../codegen/emit"
 import { takesRange } from "../codegen/builtins"
@@ -1117,9 +1118,10 @@ export const loaderGuarded = (compilation: Compilation): boolean => compilation.
 
 export const generateWasmLoader = (
   compilation: Compilation,
-  fns: ExternalFunction[],
+  external: ExternalFunction[],
   dtsFile: string
 ): string => {
+  const fns = withoutHandles(external)
   const table = compilation.table
   const keepsRoots = compilation.rootSymbols().length > 0
   const bridge = wasmBridged(table, fns, keepsRoots)
@@ -1197,6 +1199,12 @@ export const generateWasmLoader = (
   }
   if (guard) {
     lines.push("  state.memory = raw.memory;")
+  }
+  if (compilation.opts.linksC) {
+    // Only a module whose C has constructors exports it (`scripts/build.sh`).
+    lines.push("  raw._initialize?.();")
+  }
+  if (guard) {
     pushAll(lines, guardLoader(bridge.needsRuntime, keepsRoots, cross))
   }
   if (bridge.needsRuntime) {

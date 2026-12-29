@@ -37,8 +37,8 @@
 // - Integer `/` and `%` at every width are `idiv(a, b)` and `irem(a, b)`.
 // - f32 `+ - * / %` and a float literal at f32 are rounded with `Math.fround`.
 // - `x op= e`, `++` and `--` are the same operation assigned back. That
-//   reads the target twice, so a target whose index holds a call, a step or
-//   an element read is refused (NL4012).
+//   reads the target twice, so a target whose index holds a call or an
+//   element read is refused (NL4012).
 // - An i64 or u64 string index, array index proven in range, or offset of
 //   an array's `fill`, goes through `Number`.
 // - The conversions whose source or target is unsigned or f32 go through
@@ -64,7 +64,7 @@ import { Operands, Walk } from "./edits"
 import { atomic, elementArguments, idxArguments } from "./records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "../codegen/util"
 import { jsonQuote } from "../support/strings"
-import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
+import { Node, NodeKind } from "../syntax/nodes"
 import {
   T_BOOL,
   T_F32,
@@ -97,9 +97,6 @@ export const numbersRow = (walk: Walk, node: Node, operands: Operands): string |
   }
   if (kind === NodeKind.Call) {
     return callRow(walk, node, operands)
-  }
-  if (kind === NodeKind.ExprStmt) {
-    return statementRow(walk, node)
   }
   if (kind === NodeKind.VarDecl) {
     return typedConstant(walk, node, operands)
@@ -534,10 +531,10 @@ const pure = (node: Node): boolean => {
     return receiver.kind === NodeKind.This || receiver.kind === NodeKind.Ident
   }
   if (node.kind === NodeKind.Unary) {
-    return node.text !== "++" && node.text !== "--" && pure(node.children[0])
+    return pure(node.children[0])
   }
   if (node.kind === NodeKind.Binary) {
-    return !isAssignmentOperator(node.text) && pure(node.children[0]) && pure(node.children[1])
+    return pure(node.children[0]) && pure(node.children[1])
   }
   return false
 }
@@ -714,7 +711,7 @@ const shift = (walk: Walk, site: Node, op: string, type: i32, a: string, b: stri
 const unaryRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   const op = node.text
   if (op === "++" || op === "--") {
-    return stepped(walk, node, operands.at(0), (node.flags & FLAG_POSTFIX) !== 0, false)
+    return stepped(walk, node, operands.at(0))
   }
   return negation(walk, node, typeOf(walk, node), operands.at(0))
 }
@@ -766,11 +763,11 @@ const negation = (walk: Walk, node: Node, type: i32, x: string): string | null =
 
 /**
  * `++x`, `x++`, `--x` and `x--` on an integer or f32 local: the step assigned
- * back. A postfix one's value is the old one: the new one stepped back at
- * an integer width, read before the store at f32. `null` where JavaScript's operator is already exact: a
- * proven i32 or i64 step, and every f64 one.
+ * back. It stands as a statement or in a `for` header, so the assignment
+ * needs no parentheses. `null` where JavaScript's operator is already exact:
+ * a proven i32 or i64 step, and every f64 one.
  */
-const stepped = (walk: Walk, node: Node, name: string, postfix: boolean, bare: boolean): string | null => {
+const stepped = (walk: Walk, node: Node, name: string): string | null => {
   const type = typeOf(walk, node.children[0])
   if (!isInteger(type) && type !== T_F32) {
     return null
@@ -782,40 +779,7 @@ const stepped = (walk: Walk, node: Node, name: string, postfix: boolean, bare: b
   const one = isBig(type) ? "1n" : "1"
   const up = node.text === "++"
   const value = operation(walk, node, up ? "+" : "-", type, name, one)
-  if (value === null) {
-    return null
-  }
-  if (bare) {
-    return `${name} = ${value}`
-  }
-  const assigned = `(${name} = ${value})`
-  if (!postfix) {
-    return assigned
-  }
-  if (type === T_F32) {
-    // Stepping back would round again, so the old value is read before the store.
-    return `[${name}, ${name} = ${value}][0]`
-  }
-  return wrapTo(type, `${assigned} ${up ? "-" : "+"} ${one}`)
-}
-
-/**
- * An expression statement that is only a step: its value is unused, so it is
- * the bare assignment, which reads better than taking a postfix step's old
- * value back.
- */
-const statementRow = (walk: Walk, node: Node): string | null => {
-  const expr = node.children[0]
-  if (expr.kind !== NodeKind.Unary || (expr.text !== "++" && expr.text !== "--")) {
-    return null
-  }
-  // A step's target is a plain local, so no row has rewritten it.
-  const target = expr.children[0]
-  const step = stepped(walk, expr, between(walk, target.start, target.end), false, true)
-  if (step === null) {
-    return null
-  }
-  return `${between(walk, node.start, expr.start)}${step}${between(walk, expr.end, node.end)}`
+  return value === null ? null : `${name} = ${value}`
 }
 
 /** The source between two offsets. */
@@ -1178,9 +1142,6 @@ const enumCall = (walk: Walk, node: Node, name: string, args: Node, operands: Op
   const type = typeOf(walk, args.children[0])
   if (type < 0) {
     return null
-  }
-  if (walk.inInstance) {
-    walk.instanceChoice = true
   }
   if (name === "enumCount") {
     // The argument still runs; `void` keeps TypeScript from calling it unused.

@@ -816,9 +816,11 @@ const X509_CE_EXT_KEY_USAGE: i32 = 37
 const X509_CE_POLICY_CONSTRAINTS: i32 = 36
 
 /** What `x509ReadExtension` answers: an extension it does not decode, one it decoded, one that is malformed. */
-const X509_EXT_UNKNOWN: i32 = 0
-const X509_EXT_SOUND: i32 = 1
-const X509_EXT_MALFORMED: i32 = 2
+enum X509Ext {
+  Unknown = 0,
+  Sound = 1,
+  Malformed = 2,
+}
 
 /** id-pe-authorityInfoAccess, 1.3.6.1.5.5.7.1.1 (RFC 5280 §4.2.2.1). */
 const x509OidAuthorityInfoAccess = (): u8[] => x509DerOidContents([43, 6, 1, 5, 5, 7, 1, 1])
@@ -2307,12 +2309,12 @@ const x509NoteCritical = (ce: i32, out: X509Certificate): void => {
 
 /**
  * One extension's value, the contents of its extnValue OCTET STRING, decoded
- * into `out` by the arc `ce` it has under 2.5.29: `X509_EXT_SOUND`, or
- * `X509_EXT_MALFORMED`. An extension this module does not decode answers
- * `X509_EXT_UNKNOWN` with `out` untouched, and `ce` is -1 for one outside the
+ * into `out` by the arc `ce` it has under 2.5.29: `X509Ext.Sound`, or
+ * `X509Ext.Malformed`. An extension this module does not decode answers
+ * `X509Ext.Unknown` with `out` untouched, and `ce` is -1 for one outside the
  * arc.
  */
-const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): i32 => {
+const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): X509Ext => {
   let sound: boolean = false
   if (ce === X509_CE_SUBJECT_ALT_NAME) {
     sound = x509ReadSubjectAltName(der, start, end, out)
@@ -2329,9 +2331,9 @@ const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Ce
   } else if (ce === X509_CE_AUTHORITY_KEY_ID) {
     sound = x509ReadAuthorityKeyId(der, start, end, out)
   } else {
-    return X509_EXT_UNKNOWN
+    return X509Ext.Unknown
   }
-  return sound ? X509_EXT_SOUND : X509_EXT_MALFORMED
+  return sound ? X509Ext.Sound : X509Ext.Malformed
 }
 
 /** The arc under 2.5.29 an extnID names, 1 to 127 (one octet), or -1 for an OID outside it. */
@@ -2401,8 +2403,8 @@ const x509ReadExtensions = (der: u8[], e: X509DerElement, out: X509Certificate):
       return false
     }
     const ce: i32 = x509ExtensionArc(der, id)
-    const read: i32 = x509ReadExtension(der, ce, value.start, value.end, out)
-    if (read === X509_EXT_MALFORMED) {
+    const read: X509Ext = x509ReadExtension(der, ce, value.start, value.end, out)
+    if (read === X509Ext.Malformed) {
       return false
     }
     if (x509DerContentsAre(der, id, aia) && !x509AuthorityInfoAccessSound(der, value.start, value.end)) {
@@ -2414,7 +2416,7 @@ const x509ReadExtensions = (der: u8[], e: X509DerElement, out: X509Certificate):
     if (critical) {
       x509NoteCritical(ce, out)
     }
-    if (read === X509_EXT_UNKNOWN) {
+    if (read === X509Ext.Unknown) {
       out.unknownCritical = out.unknownCritical || critical
     }
     at = ext.end

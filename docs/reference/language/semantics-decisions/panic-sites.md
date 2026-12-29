@@ -247,7 +247,7 @@ into a local the guard tests (`const end = this.end`), and a write to that
 local after the guard drops what it proved.
 
 Every bound is a literal, a constant, a local, a `.length`, or a sum or
-difference of them, and no later argument assigns or calls anything but a
+difference of them, and no later argument calls anything but a
 builtin integer conversion, since the check reads the length after every
 argument has run. A proven check is left out of the IR, but for an array's
 `slice`, whose check `std/array.ts` still makes and its caller does not follow
@@ -559,8 +559,7 @@ A `const` of an object type counts only when every field of its interface is
 `readonly` (`fault_contract_literal_object`; `fault_contract_literal_mutable`
 stays unproven). The run follows Nish's own semantics on `i32`, `i64`,
 `boolean` and `string` values, string `.length` and `.charCodeAt(i)` and
-template text included (a compound assignment reads its target before its
-right side runs, `fault_contract_literal_order`), and answers *unknown*, which
+template text included, and answers *unknown*, which
 proves nothing, on an overflow (`fault_contract_literal_overflow`, and
 `fault_contract_literal_wide` for an `i64` past what the run computes
 exactly), a division by zero (`fault_contract_literal_divide`), a shift past
@@ -691,8 +690,10 @@ holds a NUL byte, which C would read as the end of the string:
 
 - *What proves it away:* a literal with no NUL in it, which is not checked and
   not a site; a local searched with `indexOf("\u0000")` against `0` on the
-  branch where it found none, and not assigned since
-  (`tests/link/ffi_nul_guarded`; the search for another string, against
+  branch where it found none, or with `includes("\u0000")` on the branch where
+  that is false, and not assigned since (`tests/link/ffi_nul_guarded`,
+  `ffi_nul_includes`; `ffi_nul_includes_branch` for the other branch; the
+  search for another string, against
   another bound, on the other branch or before an assignment proves nothing:
   `ffi_nul_wrong_needle`, `_wrong_bound`, `_wrong_direction`, `_reassigned`);
   every other string is checked, and `string | null` checks only the string

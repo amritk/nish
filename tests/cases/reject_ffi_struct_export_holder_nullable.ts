@@ -1,4 +1,4 @@
-// WP27 S4.1: a class holding a layout is refused in an exported signature behind `| null` too.
+// WP99 S15: a class holding a layout is refused in a signature a `.d.ts` describes behind `| null` too.
 declare class Point {
   x: i32
 }

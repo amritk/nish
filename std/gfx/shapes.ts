@@ -24,9 +24,9 @@
  *
  * **Every call makes two new arrays**, so a shape is built once, in `App.setup`,
  * and moved by its instance. Its comment says how many vertices and indices it
- * makes, because all the meshes of a program share a pool of 6144 vertices of
- * this size and 32768 indices, and `gfxMesh` answers -1 for a mesh the rest of
- * the pool cannot hold.
+ * makes, because `gfxMesh` answers -1 for a mesh with an index past 65535, and
+ * for one that takes the meshes of a program past 4194304 vertices of this size
+ * or 33554432 indices.
  *
  * A step count outside its range is held to the nearest one inside it. A size
  * that is not a positive finite number gives a shape with two empty arrays, which
@@ -155,8 +155,8 @@ export const planeShape = (width: f32, depth: f32, columns: i32, rows: i32): Gfx
  * indices: 559 and 2880 at 32 by 16. The middle of the picture faces +z and
  * its two sides meet at -z.
  *
- * With twice as many columns as rows, 104 by 52 is the largest that an empty
- * pool takes, at 5563 vertices and 31824 indices.
+ * 256 by 254 is the largest of 256 columns that `gfxMesh` takes, at 65533
+ * vertices and 388608 indices: one more row takes its indices past 65535.
  *
  * Each pole is a vertex for every column, all in one place, so that each
  * triangle there has the picture coordinates of its own column.
