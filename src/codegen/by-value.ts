@@ -15,6 +15,7 @@ import {
   PASS_SRET,
 } from "./c-abi"
 import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
+import { objectAlign, structBytes } from "./c-layout"
 import { Emitter } from "./emit"
 import { resolveTarget } from "./target"
 
@@ -30,7 +31,7 @@ import { resolveTarget } from "./target"
 const COPY_ALIGN: i32 = 16
 
 /** The convention `emitter` calls C with. */
-const cAbiFor = (emitter: Emitter): i32 => {
+export const cAbiFor = (emitter: Emitter): i32 => {
   const opts = emitter.opts
   if (callsWasmC(opts)) {
     return C_ABI_WASM32
@@ -214,7 +215,7 @@ const passArgument = (
   const body = structTypeName(info)
   const copy = stackCopy(emitter, info)
   const from = emitter.fn.emitValue(`bitcast ${body}* ${value} to i8*`)
-  copyStruct(emitter, copy, COPY_ALIGN, from, 1, info.size)
+  copyStruct(emitter, copy, copyAlign(info), from, 1, info.size)
   if (passing.mode !== PASS_PARTS) {
     passed.push(`${memoryText(passing, body)} ${castTo(emitter, copy, body)}`)
     return
@@ -249,16 +250,19 @@ export const emitByValueResult = (
       i = i + 1
     }
   }
-  const object = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${info.size})`)
-  copyStruct(emitter, object, 8, call.copy, COPY_ALIGN, info.size)
+  const object = structBytes(emitter, info)
+  copyStruct(emitter, object, objectAlign(info), call.copy, copyAlign(info), info.size)
   return castTo(emitter, object, structTypeName(info))
 }
+
+/** The alignment of a stack copy of `info`: what a register part asks for, or its class's own when that is more. */
+const copyAlign = (info: StructInfo): i32 => (info.align > COPY_ALIGN ? info.align : COPY_ALIGN)
 
 /** An `i8*` to a fresh entry-block slot for one `info`, whose body the module then has. */
 const stackCopy = (emitter: Emitter, info: StructInfo): string => {
   declareBody(emitter, info)
   const words = copyBytes(info) / 8
-  const slot = emitter.fn.emitAlloca(`${info.name}.copy`, `[${words} x i64]`, COPY_ALIGN)
+  const slot = emitter.fn.emitAlloca(`${info.name}.copy`, `[${words} x i64]`, copyAlign(info))
   return emitter.fn.emitValue(`bitcast [${words} x i64]* ${slot} to i8*`)
 }
 

@@ -51,8 +51,18 @@ import {
 } from "./ops"
 import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
+import { placeAlign } from "../checker/c-layout"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./strings"
 import { intrinsicType, omittedDefaults, unwrapParens } from "./util"
+import {
+  accessSuffix,
+  byteFieldPointer,
+  layoutForWindows,
+  loadBits,
+  objectAlign,
+  storeBits,
+  structBytes,
+} from "./c-layout"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -84,17 +94,29 @@ export const structFieldPointer = (
   receiver: string,
   field: FieldInfo
 ): string => {
+  if (info.byteBody) {
+    return byteFieldPointer(emitter, info, receiver, field)
+  }
   const ty = structTypeName(info)
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
+/**
+ * The value of `field` in `receiver`. `place` is the alignment of the
+ * receiver's address, which only a struct nested in a packed one has less of
+ * than its class says (`placeAlign`); 0 is the class's own.
+ */
 export const loadField = (
   emitter: Emitter,
   info: StructInfo,
   receiver: string,
   field: FieldInfo,
-  inLoop: boolean = false
+  inLoop: boolean = false,
+  place: i32 = 0
 ): string => {
+  if (field.bitWidth >= 0) {
+    return loadBits(emitter, info, receiver, field)
+  }
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   const tbaa = fieldTbaa(emitter, info, field)
@@ -103,7 +125,8 @@ export const loadField = (
   }
   const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
   const facts = shared || !inLoop ? "" : arrayLoadFacts(emitter, field.type)
-  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
+  const align = accessSuffix(emitter, info, field, place > 0 ? place : info.align, field.type)
+  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${align}${tbaa}${facts}`)
 }
 
 export const storeField = (
@@ -111,8 +134,13 @@ export const storeField = (
   info: StructInfo,
   receiver: string,
   field: FieldInfo,
-  value: string
+  value: string,
+  place: i32 = 0
 ): void => {
+  if (field.bitWidth >= 0) {
+    storeBits(emitter, info, receiver, field, value)
+    return
+  }
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   if (field.link) {
@@ -121,7 +149,8 @@ export const storeField = (
     return
   }
   const tbaa = fieldTbaa(emitter, info, field)
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const align = accessSuffix(emitter, info, field, place > 0 ? place : info.align, field.type)
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${align}${tbaa}`)
 }
 
 // WP48 (docs/wp48-ref32-classes.md §4): a link is a 32-bit offset, in 4-byte
@@ -173,14 +202,14 @@ const loadRefBase = (emitter: Emitter): string => {
 
 /**
  * Storage for one object of `info`: an entry-block alloca when `site` was
- * proved not to escape (always 8-aligned like arena objects, so every pointer
+ * proved not to escape (at least 8-aligned like arena objects, so every pointer
  * attribute stays true), else `info.size` bytes bumped from the arena.
  */
 const allocate = (emitter: Emitter, info: StructInfo, site: Node): string => {
   // A compact class is never a stack site (`compactType` in escape.ts): a
   // link reaches only the arena's range.
   if (emitter.isStackSite(site)) {
-    return emitter.fn.emitAlloca(`${info.name}.obj`, structTypeName(info), 8)
+    return emitter.fn.emitAlloca(`${info.name}.obj`, structTypeName(info), objectAlign(info))
   }
   return arenaObject(emitter, info)
 }
@@ -196,8 +225,9 @@ const compactInstance = (emitter: Emitter, info: StructInfo): boolean =>
 
 /** `info.size` bytes from the arena, as a `%struct.X*`. */
 const arenaObject = (emitter: Emitter, info: StructInfo): string => {
-  const bump = compactInstance(emitter, info) ? "nish_alloc_ref" : "nish_alloc_struct"
-  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime(bump)}(i64 ${info.size})`)
+  const raw = compactInstance(emitter, info)
+    ? emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_ref")}(i64 ${info.size})`)
+    : structBytes(emitter, info)
   return emitter.fn.emitValue(`bitcast i8* ${raw} to ${structTypeName(info)}*`)
 }
 
@@ -513,8 +543,8 @@ export const copyStruct = (
  */
 export const emitStructCopy = (emitter: Emitter, info: StructInfo, from: string): string => {
   emitFfiNullTest(emitter, from, `\`readStruct\` read a NULL pointer into a \`${info.name}\``)
-  const bytes = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${info.size})`)
-  copyStruct(emitter, bytes, 8, from, 1, info.size)
+  const bytes = structBytes(emitter, info)
+  copyStruct(emitter, bytes, objectAlign(info), from, 1, info.size)
   return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
 }
 
@@ -558,7 +588,8 @@ export const emitPropertyAccess = (emitter: Emitter, expr: Node): string => {
   }
   if (field !== null) {
     const inLoop = unwrapParens(expr.children[0]).kind === NodeKind.This && emitter.inLoopSource(expr)
-    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop)
+    const place = placeAlign(emitter.program, emitter.table, expr.children[0], info)
+    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop, place)
   }
   process.exit(
     internalErrorFor(`emitter: unknown field \`${expr.text}\` on \`${info.name}\``, emitter.opts.json)
@@ -667,6 +698,7 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // element and the right side may move the array, the store addresses it
   // again afterwards (`emitStoreReceiver`, CG-14).
   const kept = emitStoreReceiver(emitter, target.children[0], expr.children[1])
+  const place = placeAlign(emitter.program, emitter.table, target.children[0], info)
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     const receiver = retakeReceiver(emitter, kept)
@@ -679,7 +711,7 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
       finishReceiver(emitter, kept)
       return value
     }
-    storeField(emitter, info, receiver, field, value)
+    storeField(emitter, info, receiver, field, value, place)
     finishReceiver(emitter, kept)
     return value
   }
@@ -691,12 +723,17 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // One GEP for both halves of the read-modify-write, so `p.f op= e` addresses
   // the field once however the receiver was spelled, unless the right side
   // may have moved the element the receiver is.
-  const ptr = structFieldPointer(emitter, info, kept.address, field)
+  // A bitfield has no address: its read and its write take the object's.
+  const bits = field.bitWidth >= 0
+  const ptr = bits ? kept.address : structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
+  const align = accessSuffix(emitter, info, field, place, field.type)
   // Tagged as loadField and storeField tag a plain access, so `this.end += 1`
   // does not make every other field and array header look clobbered.
   const tbaa = fieldTbaa(emitter, info, field)
-  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const old = bits
+    ? loadBits(emitter, info, ptr, field)
+    : emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${align}${tbaa}`)
   let value = ""
   if (isBitwiseAssignment(expr.text)) {
     value = emitBitwiseCombine(emitter, expr.text, field.type, old, expr.children[1])
@@ -716,9 +753,14 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   emitRangedStore(emitter, expr, value)
   let store = ptr
   if (kept.base !== null || kept.dropped) {
-    store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
+    const again = retakeReceiver(emitter, kept)
+    store = bits ? again : structFieldPointer(emitter, info, again, field)
   }
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}${tbaa}`)
+  if (bits) {
+    storeBits(emitter, info, store, field, value)
+  } else {
+    emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${align}${tbaa}`)
+  }
   finishReceiver(emitter, kept)
   return value
 }
@@ -779,6 +821,7 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const sig of emitter.program.functions) {
     noteByValue(emitter, infos, sig)
   }
+  layoutForWindows(emitter, infos)
   let at = 0
   while (at < infos.length) {
     const info = infos[at]
@@ -866,6 +909,9 @@ const noteByValue = (emitter: Emitter, infos: StructInfo[], sig: FunctionSig): v
  * (`src/features/failure/seams.ts`); `addTypeDecl` keeps one copy of the same text.
  */
 export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
+  if (info.byteBody) {
+    return `%struct.${info.symbol} = type { [${info.size} x i8] }`
+  }
   const types: string[] = []
   for (const field of info.fields) {
     types.push(fieldLLVMType(emitter, field))

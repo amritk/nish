@@ -51,6 +51,8 @@ import {
   isBitwiseAssignment,
 } from "./ops"
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
+import { accessSuffix, byteFieldPointer } from "./c-layout"
+import { placeAlign } from "../checker/c-layout"
 import { emitWalk } from "../features/collections/emit"
 import { RootTraces, rootTable } from "../features/module-storage/root"
 import { emitChannelWalk } from "../features/parallel/emit"
@@ -1797,9 +1799,31 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   if (!emitter.program.nodeProvenIndex[site.id]) {
     emitRangeCheck(emitter, idx, `${field.cLength}`)
   }
+  if (info.byteBody) {
+    const elem = emitter.llvm(emitter.typeOf(site))
+    const first = byteFieldPointer(emitter, info, object, field)
+    return emitter.fn.emitValue(`getelementptr inbounds ${elem}, ${elem}* ${first}, i64 ${idx}`)
+  }
   const ty = `%struct.${info.symbol}`
   return emitter.fn.emitValue(
     `getelementptr inbounds ${ty}, ${ty}* ${object}, i32 0, i32 ${field.index}, i64 ${idx}`
+  )
+}
+
+/** The `, align N` of the element `site` of such a field (`accessSuffix`). */
+const cArrayElementAlign = (emitter: Emitter, site: Node, elem: i32): string => {
+  const member = unwrapParens(site.children[0])
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(member.children[0])))
+  const field = cArrayField(emitter.program, emitter.table, site.children[0])
+  if (info === null || field === null) {
+    return emitter.alignSuffix(elem)
+  }
+  return accessSuffix(
+    emitter,
+    info,
+    field,
+    placeAlign(emitter.program, emitter.table, member.children[0], info),
+    elem
   )
 }
 
@@ -1808,7 +1832,7 @@ export const emitElementAccess = (emitter: Emitter, expr: Node): string => {
   const field = cArrayElementPointer(emitter, expr)
   if (field !== null) {
     const ty = emitter.llvm(elem)
-    return emitter.fn.emitValue(`load ${ty}, ${ty}* ${field}${emitter.alignSuffix(elem)}`)
+    return emitter.fn.emitValue(`load ${ty}, ${ty}* ${field}${cArrayElementAlign(emitter, expr, elem)}`)
   }
   emitter.declareType(ARRAY_TYPE)
   const base = emitArrayBase(emitter, expr.children[0])
@@ -1974,7 +1998,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
  */
 const emitCArrayAssignment = (emitter: Emitter, expr: Node, elem: i32, slot: string): string => {
   const ty = emitter.llvm(elem)
-  const align = emitter.alignSuffix(elem)
+  const align = cArrayElementAlign(emitter, expr.children[0], elem)
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${slot}${align}`)

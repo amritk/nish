@@ -31,6 +31,17 @@ import {
   markAtomicClass,
 } from "../features/parallel/parallel"
 import { builderNewMessage, markBuilderClass } from "../features/builder/check"
+import {
+  cAtArguments,
+  cAtOffset,
+  cBitsArguments,
+  cBitsForm,
+  checkMarkedLayout,
+  layoutMarked,
+  needsByteBody,
+  readCBits,
+  takeLayoutMarker,
+} from "./c-layout"
 import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
@@ -137,7 +148,7 @@ const SLICE_BYTES: i32 = 16
  * the larger of the header's 8 and its slots' own, as the LLVM literal struct
  * `{ %struct.nish_array, [K x T] }` is aligned. A vector slot asks sixteen.
  */
-const fieldAlign = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
+export const fieldAlign = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
   const nested = field.nested
   if (nested !== null) {
     return nested.align
@@ -163,7 +174,7 @@ const fieldAlign = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
  * The slots are values, never records: `src/analysis/inline-arrays.ts` refuses a record
  * element type.
  */
-const fieldWidth = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
+export const fieldWidth = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
   const nested = field.nested
   if (nested !== null) {
     return nested.size
@@ -224,6 +235,10 @@ const compactClassOf = (ctx: CheckContext, type: i32): string | null => {
  */
 export const computeLayout = (ctx: CheckContext, info: StructInfo): i32 => {
   const pointer = pointerBytes(ctx)
+  if (info.byteBody) {
+    layoutMarked(ctx.table, info, pointer, false)
+    return info.size
+  }
   let offset = 0
   let align = 1
   let used = 0
@@ -253,6 +268,9 @@ export const computeLayout = (ctx: CheckContext, info: StructInfo): i32 => {
  * uses stays the one `computeLayout` settled; `src/analysis/compact-rule.ts` asks it.
  */
 export const narrowedSize = (table: TypeTable, info: StructInfo, target: i32, wasm: boolean): i32 => {
+  if (info.byteBody) {
+    return info.size // a marked C layout holds no link, and its size is not its fields'
+  }
   const pointer = info.layout && wasm ? 4 : 8
   let offset = 0
   let align = 1
@@ -1804,7 +1822,7 @@ export const foreignCountWidth = (program: CheckedProgram, table: TypeTable, typ
     return type
   }
   const info = layoutClass(program, table, type)
-  return info !== null && info.fields.length === 1 && isUnsignedScalar(info.fields[0].type)
+  return info !== null && info.fields.length === 1 && !info.byteBody && isUnsignedScalar(info.fields[0].type)
     ? info.fields[0].type
     : -1
 }
@@ -1835,9 +1853,24 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     ctx.error(decl.children[2], `${what} cannot have an initializer: \`new\` zero-fills a C struct`)
     return
   }
+  // WP99 S6: `CAt<T, Offset>` and `CBits<T, N, At>` wrap the field's own type.
+  const bits = cBitsArguments(ctx, decl.children[1])
+  if (bits !== null && !cBitsForm(ctx, decl.children[1], bits)) {
+    return
+  }
+  const at = cAtArguments(ctx, decl.children[1])
+  const offset = at !== null ? cAtOffset(ctx, decl.children[1], at) : -1
+  if (at !== null && offset < 0) {
+    return
+  }
+  const wrapper = bits ?? at
+  const written = wrapper !== null ? wrapper.children[0] : decl.children[1]
   // WP66 S4: `Record<integer<0, Hi>, T>` is C's `T name[Hi + 1]`, laid out
   // inline; the field's type is then the element's (`FieldInfo.cLength`).
-  const elements = cArrayArguments(decl.children[1])
+  let elements: Node | null = null
+  if (bits === null) {
+    elements = cArrayArguments(written)
+  }
   let length = -1
   if (elements !== null) {
     length = cArrayLength(ctx, what, elements.children[0])
@@ -1848,7 +1881,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   // `number` is i32 or f64 as `--number-mode` says, and a C struct has one
   // layout whatever flag the program is built with. The resolver counts every
   // spelling that reaches it (parentheses, an alias chain, an imported alias).
-  const annotation = elements !== null ? elements.children[1] : decl.children[1]
+  const annotation = elements !== null ? elements.children[1] : written
   const before = ctx.numberSpellings
   const type = resolveType(annotation, ctx)
   if (type === T_ERROR) {
@@ -1872,11 +1905,12 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     const array = new FieldInfo(name, type, decl)
     array.index = owner.fields.length
     array.cLength = length
+    array.cOffset = offset
     owner.fieldIndex.set(name, owner.fields.length)
     owner.fields.push(array)
     return
   }
-  if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
+  if (rejectOpaque(ctx, type, "a field", written)) {
     return
   }
   // A nested layout is collected first, so its size and alignment are known;
@@ -1885,7 +1919,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   if (nested !== null) {
     if (nested.laying) {
       ctx.error(
-        decl.children[1],
+        written,
         `${what} embeds \`${nested.name}\` in itself: a C struct cannot contain itself by value`
       )
       return
@@ -1894,11 +1928,11 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   } else if (!isLayoutScalar(type) && ctx.table.stripNull(type) !== T_CPTR) {
     const target = compactClassOf(ctx, type)
     if (target !== null) {
-      ctx.error(decl.children[1], compactLayoutFieldMessage(owner.name, name, target))
+      ctx.error(written, compactLayoutFieldMessage(owner.name, name, target))
       return
     }
     ctx.error(
-      decl.children[1],
+      written,
       `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
     )
     return
@@ -1908,7 +1942,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   // a pointer: this compile gives one eight bytes and that C gives it four.
   if (nested === null && ctx.pageModule && !ctx.wasm && ctx.table.stripNull(type) === T_CPTR) {
     ctx.error(
-      decl.children[1],
+      written,
       `${what} is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass \`--target wasm32\` with \`--emit-dts\`, so the layout is that module's`
     )
     return
@@ -1916,6 +1950,10 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   const field = new FieldInfo(name, type, decl)
   field.index = owner.fields.length
   field.nested = nested
+  field.cOffset = offset
+  if (bits !== null && !readCBits(ctx, field, bits)) {
+    return
+  }
   owner.fieldIndex.set(name, owner.fields.length)
   owner.fields.push(field)
 }
@@ -1923,14 +1961,19 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
 /**
  * The members of a `declare class`: its fields, laid out in declaration order
  * as clang lays out the C struct, with no padding warning, since the order is
- * C's. Everything a C struct cannot have is refused: a heritage clause, a
- * method, a constructor.
+ * C's. Everything a C struct cannot have is refused: a heritage clause other
+ * than a layout marker (WP99 S6), a method, a constructor.
  */
 const collectLayoutMembers = (ctx: CheckContext, info: StructInfo): void => {
   const decl = info.decl
   info.laying = true
-  if (decl.children[1].kind !== NodeKind.Empty || decl.children[2].children.length > 0) {
-    const clause = decl.children[1].kind !== NodeKind.Empty ? decl.children[1] : decl.children[2].children[0]
+  let clause: Node | null = decl.children[1].kind !== NodeKind.Empty ? decl.children[1] : null
+  for (const iface of decl.children[2].children) {
+    if (!takeLayoutMarker(ctx, info, iface) && clause === null) {
+      clause = iface
+    }
+  }
+  if (clause !== null) {
     ctx.error(
       clause,
       namesMarker(ctx, clause, "Compact")
@@ -1957,7 +2000,11 @@ const collectLayoutMembers = (ctx: CheckContext, info: StructInfo): void => {
       )
     }
   }
+  info.byteBody = needsByteBody(info)
   computeLayout(ctx, info)
+  if (info.byteBody) {
+    checkMarkedLayout(ctx, info, pointerBytes(ctx))
+  }
   info.laying = false
   info.collected = true
 }

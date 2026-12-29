@@ -65,7 +65,7 @@ import { internalErrorFor } from "../support/ice"
 import { IRFunction, IRModule, paramSuffix } from "./ir"
 import { StringMap } from "../support/map"
 import { Node } from "../syntax/nodes"
-import { CheckedProgram, EnumInfo, FunctionSig, StructInfo } from "../checker/program"
+import { CheckedProgram, EnumInfo, FieldInfo, FunctionSig, StructInfo } from "../checker/program"
 import { ResultLayout, resultLayout } from "../checker/result"
 import { StringBuilder } from "../support/strings"
 import { Local } from "../checker/symbols"
@@ -456,6 +456,14 @@ export class DebugInfo {
     )
   }
 
+  /** The member of a C bitfield, whose size and offset are in bits of the struct (`CBits`). */
+  bitMember(name: string, scope: string, type: string, field: FieldInfo, file: string, line: i32): string {
+    const offset = field.offset * 8 + field.bitOffset
+    return this.module.addMetadata(
+      `!DIDerivedType(tag: DW_TAG_member, name: ${quote(name)}, scope: ${scope}, file: ${file}, line: ${line}, baseType: ${type}, size: ${field.bitWidth}, offset: ${offset}, flags: DIFlagBitField)`
+    )
+  }
+
   /** One `DW_TAG_member`; an empty `file` is a member with no declaration to point at. */
   member(
     name: string,
@@ -524,6 +532,10 @@ export class DebugInfo {
         continue
       }
       const base = this.typeRef(f.type)
+      if (f.bitWidth >= 0) {
+        members.push(this.bitMember(f.name, ref, base, f, file, line))
+        continue
+      }
       members.push(this.member(f.name, ref, base, this.memberBits(f.type), f.offset * 8, file, line))
     }
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)

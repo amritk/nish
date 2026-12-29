@@ -7,6 +7,7 @@ const SAYS_NOTHING =
 const spelled = (text) =>
   ` ${text} `
     .replace(SAYS_NOTHING, "")
+    .replaceAll("%union.", "%struct.")
     .replace(/[%\w.]+\*+/g, "ptr")
     .trim()
 
@@ -29,6 +30,36 @@ const topLevelParts = (text) => {
   return parts.map((part) => part.trim()).filter((part) => part !== "")
 }
 
+/** What `ir` calls each of its structs and unions, by the name `spelled` gives it. */
+const typesOf = (ir) =>
+  new Map(
+    [...ir.matchAll(/^(%(?:struct|union)\.\w+) = type (.*)$/gm)].map(([, name, body]) => [
+      spelled(name),
+      spelled(body),
+    ])
+  )
+
+/** The scalars of `type` in order, as `types` has its parts. */
+const scalarsOf = (types, type) => {
+  const array = /^\[(\d+) x (.*)\]$/.exec(type)
+  if (array !== null) {
+    return Array.from({ length: Number(array[1]) }, () => scalarsOf(types, array[2])).flat()
+  }
+  if (types.has(type)) {
+    return scalarsOf(types, types.get(type))
+  }
+  const body = /^<?\{(.*)\}>?$/.exec(type)
+  return body === null ? [type] : topLevelParts(body[1]).flatMap((part) => scalarsOf(types, part))
+}
+
+/**
+ * An aggregate result as its scalars, each of which LLVM returns in a register
+ * of its own however they are nested: `[2 x float]` and a struct of two are
+ * one answer.
+ */
+const resultOf = (types, result) =>
+  /^[%[{<]/.test(result) ? `{ ${scalarsOf(types, result).join(", ")} }` : result
+
 /**
  * The signature of every function `ir` has a line of `kind` (`define` or
  * `declare`) for, by name: attributes that change what is passed kept, names of
@@ -36,9 +67,10 @@ const topLevelParts = (text) => {
  */
 export const signaturesOf = (ir, kind) => {
   const found = new Map()
+  const types = typesOf(ir)
   for (const [, head, name, rest] of ir.matchAll(new RegExp(`^${kind} (.*?)@([\\w$.]+)\\((.*)\\)`, "gm"))) {
     const params = rest.replace(/ %[\w.]+(?=,|$)/g, "")
-    found.set(name, `${spelled(head)} (${spelled(params)})`)
+    found.set(name, `${resultOf(types, spelled(head))} (${spelled(params)})`)
   }
   return found
 }
@@ -51,11 +83,12 @@ export const signaturesOf = (ir, kind) => {
  */
 export const callsOf = (ir) => {
   const found = new Map()
+  const types = typesOf(ir)
   for (const [, head, name, rest] of ir.matchAll(
     /^ +(?:%[\w.]+ = )?(?:tail |notail )?call (.*?)@([\w$.]+)\((.*)\)/gm
   )) {
     const params = topLevelParts(rest).map((argument) => argument.replace(/ \S+$/, ""))
-    const call = `${spelled(head)} (${spelled(params.join(", "))})`
+    const call = `${resultOf(types, spelled(head))} (${spelled(params.join(", "))})`
     const earlier = found.get(name) ?? []
     found.set(name, earlier.includes(call) ? earlier : [...earlier, call])
   }

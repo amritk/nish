@@ -1,11 +1,13 @@
 /**
  * WP99 S5: a struct passed or returned by value reaches C as clang passes it.
+ * WP99 S6: a struct a marker lays out has each field where clang has it.
  * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { chosen, random } from "../abi-conformance/shapes.js"
+import { layoutDifferences } from "../abi-conformance/layouts.js"
+import { chosen, marked, random } from "../abi-conformance/shapes.js"
 import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
 import {
   HAS_CLANG,
@@ -172,6 +174,43 @@ const checkOutputs = () => {
   })
 }
 
+/** Each field of the marked shapes of `table`, held to where clang has it on every target. */
+const checkLayouts = (dir, name, table) => {
+  const count = Object.keys(table.reads).length
+  if (count === 0) {
+    return
+  }
+  const program = path.join(dir, "reads.ts")
+  const source = path.join(dir, "reads.c")
+  fs.writeFileSync(program, table.nishReads)
+  fs.writeFileSync(source, table.cReads)
+  for (const [triple] of TARGETS) {
+    const ours = path.join(dir, `reads.${triple}.ll`)
+    const theirs = path.join(dir, `reads.${triple}.c.ll`)
+    const options = { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 }
+    const clang = ["-w", `--target=${triple}`, source]
+    const ran = [
+      spawnNish([program, "--target", triple, "-o", ours], options),
+      spawnSync("clang", [...clang, "-S", "-emit-llvm", "-o", theirs], options),
+      spawnSync("clang", [...clang, "-fsyntax-only", "-Xclang", "-fdump-record-layouts-complete"], options),
+    ]
+    const failed = ran.find((run) => run.status !== 0)
+    const wrong = failed
+      ? [shown(failed)]
+      : layoutDifferences(table.reads, {
+          nish: fs.readFileSync(ours, "utf8"),
+          c: fs.readFileSync(theirs, "utf8"),
+          dump: ran[2].stdout,
+          pointer: triple.startsWith("wasm32") ? 4 : 8,
+        })
+    check(
+      `abi-conformance: ${name}, ${triple}: all ${count} marked structs are laid out as clang lays them out`,
+      wrong.length === 0,
+      wrong.slice(0, 10).join("\n")
+    )
+  }
+}
+
 /** The calls of a table of structs, held to clang's functions and run through them. */
 const checkShapes = () => {
   // The chosen shapes name what the classification can get wrong. The random
@@ -179,8 +218,10 @@ const checkShapes = () => {
   for (const [name, table] of [
     ["chosen", chosen()],
     ["random", random(1, 60)],
+    ["marked", marked()],
+    ["random marked", random(2, 60, true)],
   ]) {
-    const dir = path.join(buildDir, "abi-conformance", name)
+    const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
@@ -208,6 +249,8 @@ const checkShapes = () => {
             .join("\n")
       )
     }
+    checkLayouts(dir, name, table)
+
     // Without this a reader of the IR that found nothing to compare, or that
     // dropped what differs, would pass every row above.
     const linux = built.get("x86_64-unknown-linux-gnu")
