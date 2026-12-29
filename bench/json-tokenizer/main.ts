@@ -61,7 +61,7 @@ const benchOne = (tok: JsonTokenizer, body: u8[], out: u8[]): i64 => {
   return k === JSON_TOK_END ? sum : toI64(-1)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const rounds: i32 = process.argv.length > 1 ? toI32(parseInt(process.argv[1])) : 200000
   const body = benchBytes(BODY)
   const out = new Array<u8>(toI32(body.length))

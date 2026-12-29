@@ -86,16 +86,18 @@ before does not end an expression.
 <scalar-detail title="It reads a name from the words round it">
 
 Nish lets a variable or a member have the
-name `static`, `delete` or `await`. Such a word is a keyword here, unless a `const` or a
-`let` stands before it on its line, or a `:`, `,`, `=`, `.`, `)`, `;` or a division follows.
+name `static`, `delete` or `await`. Such a word is mostly a keyword here. It is a name after
+a dot, after a `const` or a `let` on its line, and where a `:`, `,`, `=`, `.`, `)`, `;` or a
+division comes next, with no comment between.
 
 </scalar-detail>
 
-The words `as`, `from`, `of`, `type` and `using` are read more closely. Left wrong: a member
-named `of` or `as` is a keyword after a `}` on its line, or where a space, a comment or a
-line break follows its name. A type or a class named with one of the five can be a keyword.
-In a loop, a variable such as `await` on the line after its `const` makes the `of` a name,
-and an `as` that ends its line after such a word is a name too.
+The words `as`, `from`, `of`, `type` and `using` are read more closely, and some are still
+wrong. A method named `of` or `as` can be a keyword after a `}` on its line, or where a
+space, a comment or a line break follows its name. A type or a class named with one of the
+five can be a keyword. In a loop, a variable such as `await` or `get` on the line after its
+`const` makes the `of` a name, and an `as` that ends its line after such a word can be a
+name.
 
 <scalar-detail title="It can take a `/` for the other one">
 
@@ -103,9 +105,9 @@ It reads a regular expression as a division after
 the `)` of an `if`, after a `}`, after a word such as `typeof` or `await`, which can be a
 name, and after an `of` that starts a line or follows such a word. It reads a division as
 a regular expression after a variable named `in` or `instanceof` that follows such a word,
-or that starts a line where the line before ends an expression. The `/=` operator is no
-part of this: after those words it is always an operator. A backtick or a `/*` in
-such a place changes the kinds of all the lines after it.
+or that starts a line where the line before ends an expression. A `/=` straight after
+one of those words is always an operator. A backtick or a `/*` in such a place changes the
+kinds of all the lines after it.
 
 </scalar-detail>
 

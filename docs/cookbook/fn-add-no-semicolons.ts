@@ -1,1 +1,1 @@
-const add = (a: number, b: number): number => a + b
+const add = (a: i32, b: i32): i32 => a + b

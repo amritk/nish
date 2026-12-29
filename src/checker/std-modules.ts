@@ -10,6 +10,7 @@
 import { CLI, STD_PREFIX } from "../driver/branding"
 import { normalizePath } from "../support/paths"
 import { splitByte } from "../support/strings"
+import { ASYNC_SPECIFIER } from "./nish-modules"
 
 const SLASH: i32 = 47
 const DOT: i32 = 46
@@ -128,7 +129,7 @@ export const isStdModuleName = (name: string): boolean => {
  * against `package.json`.
  */
 export const stdModuleNames = (): string =>
-  "array, atoms/hex, base64, bytes, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mldsa, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/pki-roots-records, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, font/raster, font/ttf, fsm, gfx, gfx/actions, gfx/audio, gfx/bloom, gfx/clock, gfx/cull, gfx/ease, gfx/framebuffer, gfx/image, gfx/input, gfx/mat4, gfx/mesh, gfx/pass, gfx/picture, gfx/quat, gfx/ray, gfx/scale, gfx/shapes, gfx/sprite, gfx/stream, gfx/texture, gfx/touch, gfx/wgsl, glob, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/device, host/fetch, host/game, host/ring, host/save, host/save-place, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-recover, json-schema, json-schema-file, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-client, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/client-auth, net/tls/client12, net/tls/codec, net/tls/prf12, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/record12, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, png, property, random, raster, regex, region, release, secret, signals, sort, sound/ears, sound/effects, sound/foley, sound/mixer, sound/parts, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/atlas, ui/controls, ui/dirty, ui/display-list, ui/editor/buffer, ui/editor/commands, ui/editor/complete, ui/editor/expand, ui/editor/moves, ui/editor/tokens, ui/events, ui/focus, ui/layout, ui/node, ui/paint, ui/paint-cpu, ui/text, yaml, yaml-json, yaml-lines, yaml-write"
+  "array, async, atoms/hex, base64, bytes, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mldsa, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/pki-roots-records, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, font/raster, font/ttf, fsm, gfx, gfx/actions, gfx/audio, gfx/bloom, gfx/clock, gfx/cull, gfx/ease, gfx/framebuffer, gfx/image, gfx/input, gfx/mat4, gfx/mesh, gfx/pass, gfx/picture, gfx/quat, gfx/ray, gfx/scale, gfx/shapes, gfx/sprite, gfx/stream, gfx/texture, gfx/touch, gfx/wgsl, glob, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/device, host/fetch, host/game, host/ring, host/save, host/save-place, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-recover, json-schema, json-schema-file, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-client, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/client-auth, net/tls/client12, net/tls/codec, net/tls/prf12, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/record12, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, png, property, random, raster, regex, region, release, secret, signals, sort, sound/ears, sound/effects, sound/foley, sound/mixer, sound/parts, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/atlas, ui/controls, ui/dirty, ui/display-list, ui/editor/buffer, ui/editor/commands, ui/editor/complete, ui/editor/expand, ui/editor/moves, ui/editor/tokens, ui/events, ui/focus, ui/layout, ui/node, ui/paint, ui/paint-cpu, ui/text, yaml, yaml-json, yaml-lines, yaml-write"
 
 /**
  * `nish/collections`: the module the global `Map` and `Set` are declared in
@@ -259,6 +260,31 @@ export const isJsonTypedModule = (packageName: string, name: string): boolean =>
  * `src/features/secret/secret.ts` have one name to be read under.
  */
 export const SECRET_STD_SPECIFIER: string = "nish/secret"
+
+/**
+ * `std/async.ts`, the source of `WaitOutcome`, the one export of `nish:async`
+ * that is a type. A program names it only through `nish:async`, and
+ * `Checker.importWaitOutcome` refuses this spelling.
+ */
+export const ASYNC_STD_SPECIFIER: string = "nish/async"
+
+/**
+ * The specifier a program wrote for the module `specifier` names, for a
+ * message: an import of `WaitOutcome` is bound to `nish/async`, a spelling the
+ * checker refuses, so a message that printed it would send the reader there.
+ *
+ * @param specifier The specifier an import is bound to.
+ * @returns `nish:async` for `nish/async`, and any other specifier unchanged.
+ */
+export const writtenSpecifier = (specifier: string): string =>
+  specifier === ASYNC_STD_SPECIFIER ? ASYNC_SPECIFIER : specifier
+
+/** The local `WaitOutcome` is bound under where the program imports a bounded wait but does not name its answer. */
+export const WAIT_OUTCOME_LOCAL: string = "WaitOutcome#library"
+
+/** Whether a module is the standard library's `std/async.ts`: the package is part of the test, as for `isCollectionsModule`. */
+export const isAsyncModule = (packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(ASYNC_STD_SPECIFIER)
 
 /**
  * `nish/text`: ordinary Nish but for one call, `indexOfAny`'s walk, which the

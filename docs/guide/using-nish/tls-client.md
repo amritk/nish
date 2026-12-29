@@ -34,7 +34,7 @@ its total against a limit, before it adds them up.
 import { netAddress } from "nish:net";
 import { tlsConnect } from "nish/net/tls-tcp";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const addr: u8[] = new Array<u8>(18);
   netAddress(addr, "127.0.0.1", 8443);
   const client = tlsConnect(addr, "localhost", ["http/1.1"], 5000);
@@ -156,7 +156,7 @@ const bytes = (start: i32, count: i32): u8[] => {
   return out;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const config = new TlsClientConfig("example.com", ["h2", "http/1.1"]);
   const client = new TlsClient(config, bytes(1, 32), bytes(0x40, 32), bytes(0x60, 32), bytes(0x80, 64));
   if (client.start() !== 0) {
@@ -221,7 +221,7 @@ export const decide = (conn: TlsRecordClient, trust: TlsClientTrust): i32 => {
   return tlsClientAuthenticate(conn, trust, toI64(Date.now()));
 };
 
-export const main = (): number => 0;
+export const main = (): i32 => 0;
 ```
 
 A check of your own has to do all of it: that the certificate chain leads
@@ -250,7 +250,7 @@ export const decide = (conn: TlsRecordClient): void => {
   }
 };
 
-export const main = (): number => 0;
+export const main = (): i32 => 0;
 ```
 
 `authenticate` answers 0 and `reject` the alert it sent; once the connection
@@ -272,7 +272,7 @@ import { TlsClientConfig } from "nish/net/tls/client";
 import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth";
 import { tlsClientSystemTrust } from "nish/net/tls/verify";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const chainPem = readFileSync("client.pem");
   const keyPem = readFileSync("client.key");
   if (chainPem.isErr() || keyPem.isErr()) {
@@ -326,7 +326,7 @@ to another origin is followed only with both `followRedirects` and
 ```ts
 import { FetchSyncClient, HttpOptions, HttpRequest } from "nish/net/fetch";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const options = new HttpOptions();
   options.clientCertPemPath = "client.pem";
   options.clientKeyPemPath = "client.key";
@@ -382,7 +382,7 @@ With [`nish/net/fetch`](http-client.md), set `minTlsVersion`:
 ```ts
 import { FetchSyncClient, HttpOptions, HttpRequest, TLS_VERSION_1_2 } from "nish/net/fetch";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const options = new HttpOptions();
   options.minTlsVersion = TLS_VERSION_1_2;
   const client = new FetchSyncClient(options);

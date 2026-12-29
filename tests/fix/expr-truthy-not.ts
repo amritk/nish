@@ -12,7 +12,7 @@ class Node {
 }
 const count = (xs: i32[]): i32 => xs.length
 const isTrue = (b: boolean): i32 => (b ? 1 : 0)
-export const test = (): number => {
+export const test = (): i32 => {
   const xs: i32[] = [1, 2, 3]
   let n: i32 = 0
   if (!xs.length) {

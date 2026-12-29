@@ -18,7 +18,7 @@ const weight = (level: Level): i32 => {
 
 const levels = (level: Level): i32 => enumCount(level)
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${suit(Suit.Hearts)} ${weight(Level.Mid)} ${levels(Level.Low)}`)
   return 0
 }

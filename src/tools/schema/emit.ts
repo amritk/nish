@@ -671,7 +671,7 @@ const commentLines = (text: string): string[] => {
  * none: `\r\n` is one, and U+2028 and U+2029 are one UTF-16 unit or, where
  * strings are UTF-8 bytes as in the compiled compiler, three.
  */
-const lineBreakWidth = (text: string, i: number): number => {
+const lineBreakWidth = (text: string, i: i32): i32 => {
   const c = text.charCodeAt(i)
   if (c === 10 || c === 0x2028 || c === 0x2029) {
     return 1

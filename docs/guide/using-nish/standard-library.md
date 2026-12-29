@@ -120,7 +120,7 @@ it; it handles the failure or passes it on:
 
 <!-- nish:ok -->
 ```ts
-const size = (path: string): Result<number, i32> => {
+const size = (path: string): Result<i32, i32> => {
   const text = readFileSync(path).orReturn()
   return Ok(text.length)
 }
@@ -165,7 +165,7 @@ decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
 `writeFileSync(path, bytes)` are the route that is exact everywhere.
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const r = readBytesSync("logo.png");
   if (!r.ok) {
     console.log(`read failed: ${r.error}`);
@@ -194,7 +194,7 @@ one already closed. The buffer is yours, so memory stays the size of the
 window:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const opened = fileOpen("big.log");
   if (opened.isErr()) {
     console.log(`open failed: ${opened.error}`);
@@ -3880,7 +3880,7 @@ import { makeBuffer, Selection } from "nish/ui/editor/buffer";
 import { newLine, typeText } from "nish/ui/editor/commands";
 import { Move, moveSelection } from "nish/ui/editor/moves";
 
-export function main(): number {
+export function main(): i32 {
   const made = makeBuffer("");
   if (!made.ok) {
     return 1;

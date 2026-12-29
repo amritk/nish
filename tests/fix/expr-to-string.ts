@@ -1,7 +1,7 @@
 // NL2249: `toString` is not a method of a number or a boolean, and with no
 // argument its fix is the template literal. A parenthesised receiver loses its
 // parentheses inside the hole.
-export const test = (): number => {
+export const test = (): i32 => {
   const n: i32 = 7
   const x: f64 = 1.5
   const ok = true

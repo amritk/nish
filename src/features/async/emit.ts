@@ -451,7 +451,8 @@ const emitSpawnedFrame = (
  * frame slot; the poll block reads it until the wait is over, suspending the
  * function at a state of its own while it pends. The answer is an `i1`: true
  * when the time passed or the descriptor is ready, false when the wait could
- * not be made (a negative `ms`, a closed or bad descriptor).
+ * not be made (a negative `ms`, a closed or bad descriptor). A bounded wait's
+ * is the runtime's outcome code as it stands, which is `WaitOutcome`'s value.
  */
 export const emitKernelWait = (emitter: Emitter, expr: Node, builtin: string): string => {
   const fn = emitter.fn
@@ -460,12 +461,13 @@ export const emitKernelWait = (emitter: Emitter, expr: Node, builtin: string): s
     asyncFail(emitter, `\`${builtin}\` outside a suspending function`)
     return ""
   }
+  const bounded = builtin === "async.readableWithin" || builtin === "async.writableWithin"
   const args = expr.children[1].children
   const arg = emitter.emitExpression(args[0])
   let token = ""
   if (builtin === "async.sleep") {
     token = fn.emitValue(`call i64 ${emitter.useRuntime("nish_async_sleep")}(i32 ${arg})`)
-  } else if (builtin === "async.readableWithin" || builtin === "async.writableWithin") {
+  } else if (bounded) {
     const ms = emitter.emitExpression(args[1])
     const dir = builtin === "async.writableWithin" ? 1 : 0
     token = fn.emitValue(
@@ -481,7 +483,9 @@ export const emitKernelWait = (emitter: Emitter, expr: Node, builtin: string): s
   fn.emit(`br label %${poll.label}`)
   fn.placeBlock(poll)
   const held = fn.emitValue(`load i64, i64* ${slot}`)
-  const answer = fn.emitValue(`call i32 ${emitter.useRuntime("nish_async_poll")}(i64 ${held})`)
+  const answer = fn.emitValue(
+    `call i32 ${emitter.useRuntime(bounded ? "nish_async_poll_outcome" : "nish_async_poll")}(i64 ${held})`
+  )
   const pends = fn.emitValue(`icmp slt i32 ${answer}, 0`)
   const ready = fn.newBlock("wait.ready")
   const pending = fn.newBlock("wait.pending")
@@ -491,7 +495,7 @@ export const emitKernelWait = (emitter: Emitter, expr: Node, builtin: string): s
   fn.emit(`store i32 ${emitter.asyncPolls.length}, i32* %async.state`)
   fn.emit("br label %async.suspend")
   fn.placeBlock(ready)
-  return fn.emitValue(`icmp ne i32 ${answer}, 0`)
+  return bounded ? answer : fn.emitValue(`icmp ne i32 ${answer}, 0`)
 }
 
 /** Whether `builtin`, a canonical name, is one of `nish:async`'s cancellation calls. */

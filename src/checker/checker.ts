@@ -11,6 +11,7 @@
 // than the six `try`/`catch` sites stage0's `src/` uses.
 
 import { attachOverloads } from "../features/compat/overloads"
+import { isBoundedWait } from "../features/async/check"
 import { recordAccumulation } from "../features/accumulate/check"
 import { removedFileBuiltin } from "./builtins"
 import {
@@ -37,6 +38,7 @@ import {
 } from "./constants"
 import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
+  ASYNC_SPECIFIER,
   isBuiltinSpecifier,
   isNishModule,
   nishExport,
@@ -113,6 +115,9 @@ import {
 import { lateUses, scriptMain } from "./script"
 import {
   ARRAY_SPECIFIER,
+  ASYNC_STD_SPECIFIER,
+  WAIT_OUTCOME_LOCAL,
+  writtenSpecifier,
   arrayMethodLocal,
   arrayMethodTemplate,
   arrayMethodTemplateCount,
@@ -303,6 +308,7 @@ export class Checker {
     this.importSort()
     this.importArrayMethods()
     this.importFailure()
+    this.importWaitOutcome()
     this.importTemporal()
     this.importDate()
     this.importJsonConstraints()
@@ -830,6 +836,45 @@ export class Checker {
     this.importFailureCall(FAILURE_TO_PUBLIC_JSON_LOCAL, "failureToPublicJson")
   }
 
+  /**
+   * `WaitOutcome` is the one export of `nish:async` with source behind it
+   * (`std/async.ts`), so an import of it is sent there. A module that imports a
+   * bounded wait is given an import of its own under a local no declaration
+   * can take, because the wait has that type whether or not the program names
+   * it. `nish/async` as the program wrote it is refused: one module, one
+   * spelling. That is said here and not where a specifier resolves, because by
+   * then the imports this makes are spelled the same way.
+   */
+  importWaitOutcome(): void {
+    let refused: Node = this.program.file
+    let bounded = false
+    for (const imp of this.program.imports) {
+      if (imp.specifier === ASYNC_STD_SPECIFIER) {
+        if (imp.decl !== refused) {
+          refused = imp.decl
+          this.ctx.errored = false
+          this.ctx.errorAtSpecifier(
+            imp.decl,
+            `\`${ASYNC_STD_SPECIFIER}\` is the builtin module \`${ASYNC_SPECIFIER}\`: import \`WaitOutcome\` from \`${ASYNC_SPECIFIER}\``
+          )
+        }
+      } else if (imp.specifier === ASYNC_SPECIFIER) {
+        if (imp.importedName === "WaitOutcome") {
+          imp.specifier = ASYNC_STD_SPECIFIER
+        } else if (isBoundedWait(imp.importedName)) {
+          bounded = true
+        }
+      }
+    }
+    if (bounded) {
+      const at = this.program.file
+      this.program.imports.push(
+        new ImportBinding(ASYNC_STD_SPECIFIER, "WaitOutcome", WAIT_OUTCOME_LOCAL, at, at)
+      )
+      this.program.typeNames.add(WAIT_OUTCOME_LOCAL)
+    }
+  }
+
   importFailureCall(local: string, exported: string): void {
     const at = this.program.file
     this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
@@ -1028,6 +1073,9 @@ export class Checker {
       return
     }
     const type = this.ctx.table.declaredEnumOf(name)
+    if (this.program.asyncLibrary && name === "WaitOutcome") {
+      this.ctx.table.waitOutcome = type
+    }
     const info = new EnumInfo(
       name,
       stmt,
@@ -1913,7 +1961,7 @@ export class Checker {
       this.ctx.error(
         imp.node,
         other !== null
-          ? `\`${imp.localName}\` is already imported from \`${other.specifier}\``
+          ? `\`${imp.localName}\` is already imported from \`${writtenSpecifier(other.specifier)}\``
           : `\`${imp.localName}\` is already declared in this module`
       )
       return false
@@ -1999,7 +2047,10 @@ export class Checker {
     // duplicate-import mistake whatever it names, a builtin included.
     const typeImport = this.importedType(imp.localName)
     if (typeImport !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${typeImport.specifier}\``)
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already imported from \`${writtenSpecifier(typeImport.specifier)}\``
+      )
       return
     }
     // A `nish:` import names a builtin, so it never looks at `target`: there is
@@ -4989,7 +5040,7 @@ const scanCollectionNames = (
  * The type-parameter list a declaration binds for its own extent — a function
  * in either spelling, a method, a class or an interface — or `null`.
  */
-const boundTypeParameters = (node: Node): Node | null => {
+export const boundTypeParameters = (node: Node): Node | null => {
   let at = -1
   if (node.kind === NodeKind.FunctionDecl || node.kind === NodeKind.Method || node.kind === NodeKind.Class) {
     at = 4
