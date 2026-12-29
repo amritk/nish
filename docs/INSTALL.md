@@ -502,7 +502,7 @@ beside `-DNISH_THREADS=1`).
 Create `hello.ts`:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   console.log("hello from Nish");
   return 0;
 };

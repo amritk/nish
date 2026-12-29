@@ -10,7 +10,7 @@ const dot = (xs: i32[], ys: i32[], idx: i32[]): i32 => {
   return total
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${dot([1, 2, 3], [4, 5, 6], [0, 2])}`)
   return 0
 }

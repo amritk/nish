@@ -1115,7 +1115,7 @@ supervisor decide:
 ```ts
 import { PREFORK_STOPPED, PreforkConfig, preforkWith } from "nish/net/prefork";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const config = new PreforkConfig();
   config.restart = false;
   const worker = preforkWith(process.argv, config);
@@ -1188,7 +1188,7 @@ const heard = (log: Log, index: i32, fd: i32, events: i32): void => {
   }
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const config = new PreforkConfig();
   config.supervisorChannels = true;
   config.serviceWorker = 0;

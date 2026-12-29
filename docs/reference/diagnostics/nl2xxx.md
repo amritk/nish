@@ -479,7 +479,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
+…` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 [`nl2038_keyof_type.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2038_keyof_type.ts):
@@ -498,7 +498,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
+Unsupported type `keyof Point` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 ## NL2039
@@ -506,7 +506,7 @@ Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, i8, i16, u8, 
 The message of an error contains:
 
 ```log
-` (supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
+` (supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
 ```
 
 ## NL2040
@@ -2843,7 +2843,7 @@ Duplicate parameter `a`
 The message of an error contains:
 
 ```log
-Empty array literal needs a type annotation, e.g. `const xs: number[] = []`
+Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`
 ```
 
 ## NL2200

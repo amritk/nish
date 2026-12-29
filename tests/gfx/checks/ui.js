@@ -90,7 +90,7 @@ const drawThenPress = (alpha: f64): void => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const args = argv
   const app = makeApp()
   app.draw = drawThenPress
@@ -117,7 +117,7 @@ ${pixelLine(48, 36, `twice ? ${(72 * 192 + 96) * 4} : ${(36 * 96 + 48) * 4}`)}
 `
 
 const HUD_MAIN = `${PIXEL_AT}
-export const main = (): number => {
+export const main = (): i32 => {
   const args = argv
   const app = makeApp()
   app.offscreen = true
@@ -170,7 +170,7 @@ const drawThenUse = (alpha: f64): void => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const args = argv
   const app = makeApp()
   app.draw = drawThenUse

@@ -39,7 +39,7 @@ ends. Build the compressor once and keep it — it holds its tables, about
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
 import { GzipCompressor, GzipDecompressor } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const text: string = '{"items":[{"id":1,"title":"one"},{"id":2,"title":"two"},{"id":3,"title":"three"}]}';
   const body: u8[] = [];
   for (let k: i32 = 0; k < 40; k++) {
@@ -118,7 +118,7 @@ negative error code and never panics:
 import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST } from "nish/compress/deflate";
 import { GzipCompressor, GzipDecompressor } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const zeros: u8[] = new Array<u8>(1000000);
   zeros.fill(0);
   const packed: u8[] = new Array<u8>(1100000);
@@ -154,7 +154,7 @@ another body.
 ```ts
 import { GzipReader, GzipWriter, GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const w = new GzipWriter(6);
   const stream: u8[] = [];
   const room: i32 = w.bound(1000);
@@ -234,7 +234,7 @@ Call one of them before each body; the same reader serves them all.
 import { GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
 import { InflateReader } from "nish/compress/inflate-reader";
 
-export const main = (): number => {
+export const main = (): i32 => {
   // printf 'one two one two one two one two' | gzip -n
   const body: u8[] = [
     31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 203, 207, 75, 85, 40, 41,
@@ -323,7 +323,7 @@ const ascii = (s: string): u8[] => {
   return out;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const accept: u8[] = ascii("gzip, deflate, br, zstd");
   const coding: i32 = httpAcceptEncoding(accept, 0, toI32(accept.length), HTTP_OFFER_GZIP);
   console.log(coding === HTTP_CODING_GZIP ? "gzip" : "identity");
@@ -433,7 +433,7 @@ import {
   HttpCompressor,
 } from "nish/net/http-compress";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const enc = new HttpCompressor(DEFLATE_FAST, 0, 65536);
   enc.minSavingPercent = 20;
   const item = '{"id":1,"ok":true},';
@@ -497,7 +497,7 @@ bytes always hold the member.
 ```ts
 import { gzipFixedBound, gzipInto } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const text: string = '{"id":7,"name":"seven","tags":["a","b","c"]},';
   const body: u8[] = [];
   for (let k: i32 = 0; k < 20; k++) {

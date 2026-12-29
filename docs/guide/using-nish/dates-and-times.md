@@ -55,7 +55,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -103,7 +103,7 @@ instead:
 ```ts
 import { PlainDate, plainDateFromOrNull } from "nish/temporal";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const inputs: string[] = ["2024-02-29", "2023-02-29", "2024-01-15T12:00Z"];
   for (const text of inputs) {
     const d: PlainDate | null = plainDateFromOrNull(text);
@@ -137,7 +137,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -176,7 +176,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -218,7 +218,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -278,7 +278,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -312,7 +312,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -380,7 +380,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const done = run();
   if (done.isErr()) {
     console.error(done.error);
@@ -427,7 +427,7 @@ const run = (): Result<void, string> => {
   return Ok();
 };
 
-export const main = (): number => (run().isErr() ? 1 : 0);
+export const main = (): i32 => (run().isErr() ? 1 : 0);
 ```
 
 
