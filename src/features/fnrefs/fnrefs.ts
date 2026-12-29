@@ -660,34 +660,52 @@ const closeOverFields = (contexts: CheckContext[], reached: i32[], from: i32): v
   }
 }
 
-/** A signature with a `hostExportHint`, and the classes a host reaches first through it. */
+/** The classes a signature with a `hostExportHint` names, and that hint. */
 class HintedReach {
+  table: TypeTable
   types: i32[]
   why: string
 
-  constructor(types: i32[], why: string) {
+  constructor(table: TypeTable, types: i32[], why: string) {
+    this.table = table
     this.types = types
     this.why = why
   }
 }
 
-/** Adds `types`, and the classes their fields reach, to `reached`: answers those it did not hold. */
-const reachMore = (contexts: CheckContext[], reached: i32[], types: i32[]): i32[] => {
-  const from = reached.length
-  for (const type of types) {
-    if (reached.indexOf(type) < 0) {
-      reached.push(type)
-    }
+/** The hint of the classes in `reached` before `end` and past the stretch before this one's. */
+class HintStretch {
+  end: i32
+  why: string
+
+  constructor(end: i32, why: string) {
+    this.end = end
+    this.why = why
   }
-  closeOverFields(contexts, reached, from)
-  return reached.slice(from)
 }
 
-/** The hint of the signature a host reaches `type` through, empty when that signature has none. */
-const hintReaching = (hinted: HintedReach[], type: i32): string => {
-  for (const reach of hinted) {
-    if (reach.types.indexOf(type) >= 0) {
-      return reach.why
+/** Adds the classes of `reach`, and those their fields reach, to `reached`, and the stretch they fill to `stretches`. */
+const reachMore = (
+  contexts: CheckContext[],
+  reached: i32[],
+  reach: HintedReach,
+  stretches: HintStretch[]
+): void => {
+  const from = reached.length
+  for (const type of reach.types) {
+    classesOf(reach.table, type, reached)
+  }
+  closeOverFields(contexts, reached, from)
+  stretches.push(new HintStretch(reached.length, reach.why))
+}
+
+/** The hint of the class at `at` in `reached`, whose first `own` a signature with no hint reaches. */
+const hintAt = (own: i32, stretches: HintStretch[], at: i32): string => {
+  if (at >= own) {
+    for (const stretch of stretches) {
+      if (at < stretch.end) {
+        return stretch.why
+      }
     }
   }
   return ""
@@ -804,28 +822,28 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       }
       classesOf(table, sig.returnType, into)
       if (why !== "" && into.length > 0) {
-        hinted.push(new HintedReach(into, why))
+        hinted.push(new HintedReach(table, into, why))
       }
     }
   }
   // The classes those signatures reach, and the classes their fields reach.
   closeOverFields(contexts, reached, 0)
+  const own = reached.length
+  const stretches: HintStretch[] = []
   for (const reach of hinted) {
-    reach.types = reachMore(contexts, reached, reach.types)
+    reachMore(contexts, reached, reach, stretches)
   }
   for (const ctx of contexts) {
     for (const info of ctx.program.structList) {
-      if (info.origin !== ctx.program.source || reached.indexOf(info.type) < 0) {
+      const at = reached.indexOf(info.type)
+      if (info.origin !== ctx.program.source || at < 0) {
         continue
       }
       for (const field of info.fields) {
         if (holdsFnRef(ctx.table, field.type)) {
           ctx.error(
             fieldNode(info, field.name),
-            hostReferenceMessage(
-              `Field \`${field.name}\` of \`${info.name}\``,
-              hintReaching(hinted, info.type)
-            )
+            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``, hintAt(own, stretches, at))
           )
         }
       }

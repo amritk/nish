@@ -4350,10 +4350,14 @@ import Array.prototype.some from "nish/array" -> generic function some
 const CLOSURE_SLOTS: i32 = 4
 const WIDE_SET: i32 = 8 [exported]
 struct HintedReach (class) size=24 align=8
-  field types: i32[] index=0 offset=0
-  field why: string index=1 offset=8
-  field closed: boolean index=2 offset=16
+  field table: TypeTable index=0 offset=0
+  field types: i32[] index=1 offset=8
+  field why: string index=2 offset=16
   constructor -> @HintedReach.constructor
+struct HintStretch (class) size=16 align=8
+  field end: i32 index=0 offset=0
+  field why: string index=1 offset=8
+  constructor -> @HintStretch.constructor
 function genericReferenceMessage(name: string): string -> @genericReferenceMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -4788,9 +4792,10 @@ function classesOf(table: TypeTable, type: i32, into: i32[]): void -> @classesOf
   callee -2:5 classesOf -> @classesOf
   callee -2:22 TypeTable.errOf -> @TypeTable.errOf
   callee -1:14 TypeTable.isStruct -> @TypeTable.isStruct
-function closeOverFields(contexts: CheckContext[], reached: i32[]): void -> @closeOverFields
+function closeOverFields(contexts: CheckContext[], reached: i32[], from: i32): void -> @closeOverFields
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via classesOf
+  escaping: from
   calls: classesOf
   pointer contexts: size=0 writesThrough=false captured=false
   pointer reached: size=0 writesThrough=true captured=false passedTo=classesOf#2
@@ -4801,21 +4806,37 @@ function closeOverFields(contexts: CheckContext[], reached: i32[]): void -> @clo
   local +4:18 info: StructInfo (const)
   local +6:22 field: FieldInfo (const)
   callee +7:13 classesOf -> @classesOf
-function HintedReach.constructor(this: HintedReach, types: i32[], why: string): void -> @HintedReach.constructor [constructor]
+function HintedReach.constructor(this: HintedReach, table: TypeTable, types: i32[], why: string): void -> @HintedReach.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: types why
+  escaping: table types why
   pointer this: size=24 writesThrough=true captured=false
+  pointer table: size=248 writesThrough=true captured=true
   pointer types: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function hintReaching(contexts: CheckContext[], hinted: HintedReach[], type: i32): string | null -> @hintReaching
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: closeOverFields
-  pointer contexts: size=0 writesThrough=false captured=false passedTo=closeOverFields#0
-  pointer hinted: size=0 writesThrough=false captured=false
+function HintStretch.constructor(this: HintStretch, end: i32, why: string): void -> @HintStretch.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: end why
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:14 reach: HintedReach (const)
-  callee -1:7 closeOverFields -> @closeOverFields
+function reachMore(contexts: CheckContext[], reached: i32[], reach: HintedReach, stretches: HintStretch[]): void -> @reachMore
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: HintStretch.constructor classesOf closeOverFields nish_alloc_struct nish_array_grow
+  pointer contexts: size=0 writesThrough=false captured=false passedTo=closeOverFields#0
+  pointer reached: size=0 writesThrough=true captured=false passedTo=classesOf#2 closeOverFields#1
+  pointer reach: size=24 writesThrough=false captured=false
+  pointer stretches: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:9 from: i32 (const)
+  local -4:14 type: i32 (const)
+  callee -3:5 classesOf -> @classesOf
+  callee -1:3 closeOverFields -> @closeOverFields
+  callee +0:18 new HintStretch -> @HintStretch.constructor
+function hintAt(own: i32, stretches: HintStretch[], at: i32): string -> @hintAt
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer stretches: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 stretch: HintStretch (const)
 function paramList(decl: Node): Node | null -> @paramList
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -4839,10 +4860,10 @@ function refuseCharSign(contexts: CheckContext[], mode: BuildMode): void -> @ref
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign
-  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher HintedReach.constructor TypeTable.isCallback classesOf closeOverFields fieldNode hintReaching holdsFnRef hostExportHint hostReferenceMessage hostVisible nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq paramList refuseCharSign rejectDynAcrossAbi
-  pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0 closeOverFields#0 hintReaching#0
+  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher HintedReach.constructor TypeTable.isCallback classesOf closeOverFields fieldNode hintAt holdsFnRef hostExportHint hostReferenceMessage hostVisible nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq paramList reachMore refuseCharSign rejectDynAcrossAbi
+  pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0 closeOverFields#0 reachMore#0
   pointer mode: size=16 writesThrough=false captured=false passedTo=refuseCharSign#1 hostVisible#0
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=2
   callee +0:3 refuseCharSign -> @refuseCharSign
   local +1:9 reached: i32[] (const)
   local +2:9 hinted: HintedReach[] (const)
@@ -4883,16 +4904,20 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   callee +60:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
   callee +62:7 classesOf -> @classesOf
   callee +64:21 new HintedReach -> @HintedReach.constructor
-  callee +68:3 closeOverFields -> @closeOverFields
-  local +69:14 ctx: CheckContext (const)
-  local +70:16 info: StructInfo (const)
-  local +74:18 field: FieldInfo (const)
-  callee +75:14 holdsFnRef -> @holdsFnRef
-  local +78:15 why: string | null (const)
-  callee +78:60 hintReaching -> @hintReaching
-  callee +80:11 CheckContext.error -> @CheckContext.error
-  callee +81:13 fieldNode -> @fieldNode
-  callee +82:13 hostReferenceMessage -> @hostReferenceMessage
+  callee +69:3 closeOverFields -> @closeOverFields
+  local +70:9 own: i32 (const)
+  local +71:9 stretches: HintStretch[] (const)
+  local +72:14 reach: HintedReach (const)
+  callee +73:5 reachMore -> @reachMore
+  local +75:14 ctx: CheckContext (const)
+  local +76:16 info: StructInfo (const)
+  local +77:13 at: i32 (const)
+  local +81:18 field: FieldInfo (const)
+  callee +82:13 holdsFnRef -> @holdsFnRef
+  callee +83:11 CheckContext.error -> @CheckContext.error
+  callee +84:13 fieldNode -> @fieldNode
+  callee +85:13 hostReferenceMessage -> @hostReferenceMessage
+  callee +85:81 hintAt -> @hintAt
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq
