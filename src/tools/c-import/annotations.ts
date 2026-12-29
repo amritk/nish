@@ -10,7 +10,7 @@ import { splitByte } from "../../support/strings"
 import { isIdent, trimSpaces } from "./c-import"
 
 /** What clang's text dump calls an annotation, up to its address. */
-const NODE = "AnnotateAttr 0x"
+const NODE: string = "AnnotateAttr 0x"
 
 /** Whether only the tree clang draws stands between the start of the line and `at`. */
 const startsNode = (dump: string, at: i32): boolean => {

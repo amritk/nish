@@ -1015,8 +1015,8 @@ const scalarBytes = (type: string): i32 => {
 const nonNullBuffer = (element: string): string => (element.length > 0 ? `a \`${element}[]\`` : "an array")
 
 /** What `Importer.noteRecords` holds for an annotation that is not on a field. */
-const NOTE_LOOSE = -1
-const NOTE_COPY = -2
+const NOTE_LOOSE: i32 = -1
+const NOTE_COPY: i32 = -2
 
 /** Whether the integer type `type`, of at most 32 bits, holds `value`. */
 const holdsInteger = (type: string, value: i32): boolean => {
@@ -5625,8 +5625,8 @@ export class Importer {
       values.add(`  ${value} = ${this.word(`${v.code}`, WordKind.Integer)},\n`)
       variants.add(`interface ${variant} {\n  readonly ${tag}: ${name}.${value}\n  ${member}: ${type}\n}\n\n`)
     }
-    out.add(`enum ${name} {\n${values.toString()}}\n\n`)
-    out.add(variants.toString())
+    out.add(`enum ${name} {\n${values.toText()}}\n\n`)
+    out.add(variants.toText())
     return names.join(" | ")
   }
 
