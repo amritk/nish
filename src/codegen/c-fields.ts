@@ -11,7 +11,7 @@
 
 import { accessAlign, intBits, isUnsigned } from "../checker/types"
 import { FieldInfo, StructInfo } from "../checker/program"
-import { alignAt, layoutMarked } from "../checker/c-layout"
+import { alignAt, relayoutForWindows } from "../checker/c-layout"
 import { C_ABI_WIN64 } from "./c-abi"
 import { cAbiFor } from "./by-value"
 import { structTypeName } from "./classes"
@@ -173,26 +173,6 @@ export const layoutForWindows = (emitter: Emitter, infos: StructInfo[]): void =>
     return
   }
   for (const info of infos) {
-    relayout(emitter, info)
+    relayoutForWindows(emitter.table, info, emitter.pointerBytes())
   }
-}
-
-/** `info` after the structs nested in it, whose sizes it reads. */
-const relayout = (emitter: Emitter, info: StructInfo): void => {
-  if (!info.byteBody) {
-    return
-  }
-  for (const field of info.fields) {
-    const nested = field.nested
-    if (nested !== null) {
-      relayout(emitter, nested)
-    }
-    for (const payload of field.tagged) {
-      const member = payload.nested
-      if (member !== null) {
-        relayout(emitter, member)
-      }
-    }
-  }
-  layoutMarked(emitter.table, info, emitter.pointerBytes(), true)
 }

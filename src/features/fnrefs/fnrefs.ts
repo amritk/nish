@@ -8,6 +8,7 @@
 // each place can hold and gives every call a dispatcher of its own set, a
 // generated function whose `switch` makes the direct calls (§2.3).
 
+import { checkMarkedLayout, relayoutForWindows } from "../../checker/c-layout"
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
 import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "../../checker/generics"
@@ -22,6 +23,7 @@ import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
+import { C_ABI_WIN64 } from "../../codegen/c-abi"
 import { unwrapParens } from "../../codegen/util"
 import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
 
@@ -643,6 +645,29 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
   }
 }
 
+/** Bytes of a pointer on every Windows target. */
+const WINDOWS_POINTER: i32 = 8
+
+/**
+ * Checks each marked C layout again with the offsets Windows gives it, where a
+ * bitfield can push a later field past the size the class states, or onto a
+ * pointer. Both would write outside the field, so the build stops.
+ */
+const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void => {
+  if (mode.cAbi !== C_ABI_WIN64) {
+    return
+  }
+  for (const ctx of contexts) {
+    for (const info of ctx.program.structList) {
+      if (info.byteBody && info.origin === ctx.program.source) {
+        relayoutForWindows(ctx.table, info, WINDOWS_POINTER)
+        ctx.errored = false
+        checkMarkedLayout(ctx, info, WINDOWS_POINTER)
+      }
+    }
+  }
+}
+
 /**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
@@ -656,10 +681,12 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
  * C is given an address for (WP66 S6).
  *
  * It is the pass that knows both the whole program and the build's target, so
- * it also refuses a `c-import` module written for the other plain `char`.
+ * it also refuses a `c-import` module written for the other plain `char`, and
+ * a C layout that Windows places differently and that no longer holds.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   refuseCharSign(contexts, mode)
+  refuseWindowsLayouts(contexts, mode)
   const reached: i32[] = []
   for (const ctx of contexts) {
     const program = ctx.program

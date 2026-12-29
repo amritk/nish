@@ -1365,6 +1365,11 @@ export class FieldInfo {
   /** The field of the same class whose value says which of `tagged` is there, or `null`. */
   tagBy: FieldInfo | null
   /**
+   * Whether the field's type is spelled with `number`, whose width
+   * `--number-mode` chooses, so that it is no member of a C union.
+   */
+  viaNumber: boolean
+  /**
    * The class a `new` initializer constructs (`child: Leaf = new Leaf(0)`),
    * set once every constructor's signature is known
    * (`resolveNewInitializers` in `src/checker/structs.ts`); `null` for any other
@@ -1401,6 +1406,7 @@ export class FieldInfo {
     this.tagged = []
     this.tagValues = []
     this.tagBy = null
+    this.viaNumber = false
     this.type = type
     this.index = 0
     this.offset = 0

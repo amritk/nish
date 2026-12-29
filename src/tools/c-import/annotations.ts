@@ -38,6 +38,12 @@ const textStart = (line: string): i32 => {
   return plain < 0 ? -1 : plain + 3
 }
 
+/** Where the line that holds `from` ends. */
+const lineEnd = (dump: string, from: i32): i32 => {
+  const newline = dump.indexOf("\n", from)
+  return newline < 0 ? dump.length : newline
+}
+
 /**
  * The text of each annotation in clang's text dump, in the order clang lists
  * them. `null` when a line does not have the form this reads.
@@ -54,12 +60,20 @@ export const annotationTexts = (dump: string): string[] | null => {
       from = at + 1
       continue
     }
-    const newline = dump.indexOf("\n", at)
-    const end = newline < 0 ? dump.length : newline
-    const line = dump.slice(at, end)
+    let end = lineEnd(dump, at)
+    let line = dump.slice(at, end)
     const open = textStart(line)
-    if (open < 0 || !line.endsWith('"') || line.length - 1 < open) {
+    if (open < 0) {
       return null
+    }
+    // clang writes a newline in the text as it is. A text line that itself ends
+    // in a quote cuts the text short there, which no `nish:` form accepts.
+    while (!line.endsWith('"') || line.length - 1 < open) {
+      if (end >= dump.length) {
+        return null
+      }
+      end = lineEnd(dump, end + 1)
+      line = dump.slice(at, end)
     }
     texts.push(line.slice(open, line.length - 1))
     from = end

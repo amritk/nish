@@ -28,6 +28,24 @@ interface TakesTwo {
   one: i32
   two: i32
 }
+// `number` is as wide as `--number-mode` says, spelled here or behind a name.
+interface TakesNumber {
+  readonly type: Tag.B
+  count: number
+}
+type Count = number
+interface TakesCount {
+  readonly type: Tag.B
+  count: Count
+}
+declare class Counted {
+  type: i32
+  data: IsA | TakesNumber
+}
+declare class CountedToo {
+  type: i32
+  data: IsA | TakesCount
+}
 class IsClass {
   readonly type: Tag.B = Tag.B
   b: i32 = 0

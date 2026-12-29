@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1187
+export const RULE_COUNT: i32 = 1189
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -419,6 +419,8 @@ const diagnosticRules = (): string[] => [
   "NL2349",
   "` has both a parameter with a default and a rest parameter, which this version does not combine: write every argument before the rest, or pass the rest as an array",
   "NL2599",
+  "` takes no number of bytes: it is C's `packed` attribute, which places every field at the next byte. Give a field `#pragma pack` places elsewhere its offset with `",
+  "NL2984",
   " and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`",
   "NL2371",
   ": build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names \u2014 the chain that reaches it: ",
@@ -1884,6 +1886,8 @@ const diagnosticRules = (): string[] => [
   "NL2076",
   "` is set twice in the object literal",
   "NL2088",
+  "` states its size twice: write one `",
+  "NL2985",
   "` vector as its first argument, got ",
   "NL2582",
   "`, and this program is compiling in ",

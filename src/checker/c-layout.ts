@@ -8,9 +8,12 @@
 // A class with none of them keeps `computeLayout`'s walk.
 //
 // A marked class is laid out twice where the target is Windows: its bitfields
-// follow Microsoft's rule there and the Itanium one everywhere else, and the
-// checker does not know which triple it checks for. No answer of the checker
-// depends on the difference.
+// follow Microsoft's rule there and the Itanium one everywhere else, and a
+// module is checked before the triple is known. So the pass that knows it
+// (`src/features/fnrefs/fnrefs.ts`) checks the Windows layouts again. What it
+// leaves is `refuseMisalignedNested`, which judges a nested address by the
+// Itanium offsets: a packed class whose bitfields state no place can pass an
+// address there that only Windows misaligns. x86-64 reads one all the same.
 
 import { declaresType } from "./annotations"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
@@ -39,6 +42,10 @@ const ALIGN_MAX: i32 = 4096
 
 /** The furthest byte a field may be stated at, so that a bit's position fits an `i32` too. */
 const OFFSET_MAX: i32 = 134217728
+
+/** A field typed `number`, where C has one layout whatever `--number-mode` says. `what` names it. */
+export const numberFieldMessage = (what: string): string =>
+  `${what} has type \`number\`, whose width \`--number-mode\` chooses: a C struct field has one layout, so spell it \`i32\` or \`f64\``
 
 /** Whether `name` is one of the global types a C layout is stated with. */
 export const isLayoutMarker = (name: string): boolean =>
@@ -86,7 +93,16 @@ const markerNumber = (ctx: CheckContext, node: Node, what: string, lo: i32, hi: 
  * layout marker. Answers whether it is one, refused or not.
  */
 export const takeLayoutMarker = (ctx: CheckContext, info: StructInfo, iface: Node): boolean => {
-  if (markerArguments(ctx, iface, PACKED) !== null) {
+  const packed = markerArguments(ctx, iface, PACKED)
+  if (packed !== null) {
+    if (packed.children.length > 0) {
+      ctx.error(
+        iface,
+        `\`${PACKED}\` takes no number of bytes: it is C's \`packed\` attribute, which places every field at the next byte. Give a field \`#pragma pack\` places elsewhere its offset with \`${AT}\``
+      )
+      info.poisoned = true
+      return true
+    }
     info.cPacked = true
     return true
   }
@@ -108,6 +124,11 @@ export const takeLayoutMarker = (ctx: CheckContext, info: StructInfo, iface: Nod
     return true
   }
   if (aligned === null) {
+    if (info.cSize !== 0) {
+      ctx.error(iface, `\`declare class ${info.name}\` states its size twice: write one \`${SIZED}\``)
+      info.poisoned = true
+      return true
+    }
     info.cSize = bytes
     return true
   }
@@ -220,6 +241,10 @@ export const collectTaggedField = (
         at,
         `${what} is a C tagged union, and \`${info.name}\` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a \`declare class\`, an integer or a float`
       )
+      return false
+    }
+    if (held.viaNumber) {
+      ctx.error(at, numberFieldMessage(`Field \`${held.name}\` of \`${info.name}\`, a member of a C union,`))
       return false
     }
     const payload = new FieldInfo(held.name, held.type, held.decl)
@@ -472,6 +497,30 @@ export const placeAlign = (
     return info.align
   }
   return alignAt(placeAlign(program, table, member.children[0], outer), field.offset)
+}
+
+/**
+ * Lays `info` out again for Windows, whose compilers give a bitfield a unit of
+ * its declared type rather than the next free bits. The structs nested in it
+ * go first, since it reads their sizes.
+ */
+export const relayoutForWindows = (table: TypeTable, info: StructInfo, pointer: i32): void => {
+  if (!info.byteBody) {
+    return
+  }
+  for (const field of info.fields) {
+    const nested = field.nested
+    if (nested !== null) {
+      relayoutForWindows(table, nested, pointer)
+    }
+    for (const payload of field.tagged) {
+      const member = payload.nested
+      if (member !== null) {
+        relayoutForWindows(table, member, pointer)
+      }
+    }
+  }
+  layoutMarked(table, info, pointer, true)
 }
 
 /**

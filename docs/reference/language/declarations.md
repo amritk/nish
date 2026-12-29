@@ -7759,8 +7759,14 @@ is a load or a store, except that a bitfield's masks and shifts too
   overlap, since nothing in the struct says which one was written last ``
   (NL2972).
 - **The size must fit.** `CSized` is a multiple of the alignment and holds
-  every field (NL2973), and a class that lists no field takes no marker
-  (NL2974).
+  every field (NL2973), is written once (NL2985), and a class that lists no
+  field takes no marker (NL2974). `CPacked` takes no number (NL2984): a field
+  that `#pragma pack` places elsewhere has its offset in `CAt`.
+- **A Windows build checks the layout again.** Microsoft's bitfield rule can
+  need more bytes than `CSized` states, or reach a pointer that has its own
+  offset, in a class that holds on every other target. A build for Windows
+  refuses that class, in the module that declares it
+  (`tests/link/ffi_c_layout_windows_size`).
 - **An under-aligned nested struct is not passed to C.** C reads a `struct
   pair` at an address its alignment divides, and one inside a packed struct may
   not be at such an address: `` sits at an address that is only a multiple of
@@ -7807,6 +7813,9 @@ const code = (e: Event): i32 => {
 }
 ```
 
+- **A member has one width.** `number` is as wide as `--number-mode` says, so a
+  variant's member is an `i32` or an `f64`, as a field of the class is
+  (NL2755, `tests/link/ffi_c_union_form`).
 - **A read copies the member the tag names** into a new object of this
   program, so what C writes there later is not seen through it, and a pointer
   inside is only ever read out of the member that holds it

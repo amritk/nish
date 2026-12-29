@@ -40,6 +40,7 @@ import {
   collectTaggedField,
   layoutMarked,
   needsByteBody,
+  numberFieldMessage,
   readCBits,
   resolveTagFields,
   takeLayoutMarker,
@@ -948,7 +949,9 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     ctx.error(decl, `${what}: \`static\` members are not supported (use a top-level function or const)`)
     return
   }
+  const numbers = ctx.numberSpellings
   const type = resolveType(decl.children[1], ctx)
+  const viaNumber = ctx.numberSpellings !== numbers
   if (type === T_VOID) {
     ctx.error(decl.children[1], `${what} cannot have type void`)
     return
@@ -992,6 +995,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   field.index = owner.fields.length
   field.readonly = (decl.flags & FLAG_READONLY) !== 0
   field.optional = optional
+  field.viaNumber = viaNumber
   field.spelling = annotationSpelling(ctx, true, decl.children[1])
   if (owned) {
     owner.owned.push(new OwnedField(name))
@@ -1904,10 +1908,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     return
   }
   if (ctx.numberSpellings !== before) {
-    ctx.error(
-      annotation,
-      `${what} has type \`number\`, whose width \`--number-mode\` chooses: a C struct field has one layout, so spell it \`i32\` or \`f64\``
-    )
+    ctx.error(annotation, numberFieldMessage(what))
     return
   }
   if (length >= 0) {

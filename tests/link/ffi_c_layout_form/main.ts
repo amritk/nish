@@ -112,6 +112,14 @@ declare class Lettered {
   a: CAt<string, 0>
 }
 
+// `packed` has no number in C, and a class has one size.
+declare class PackedFour implements CPacked<4> {
+  a: i32
+}
+declare class SizedTwice implements CSized<8>, CSized<16> {
+  a: i32
+}
+
 // Two that hold: neighbours that touch, and two pointer-free members sharing.
 declare class Neighbours {
   link: CAt<CPtr | null, 0>

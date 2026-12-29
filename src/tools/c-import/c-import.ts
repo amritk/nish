@@ -5644,11 +5644,13 @@ export class Importer {
       const member = this.word(v.member.name, WordKind.Ident)
       const variant = this.word(this.unusedClassName(`${r.className}_${v.value}`), WordKind.Ident)
       const t = this.resolve(v.member.type)
+      // Asked of every member, since it notes a plain `char` for the module's header.
+      const plain = this.fieldType(t)
       let type = v.type
       if (v.held) {
         // An interface of the program holds no C pointer and no C array.
         type = this.word(this.unusedClassName(`${r.className}_${v.value}_${v.member.name}`), WordKind.Ident)
-        out.add(`declare class ${type} {\n  value: ${this.fieldType(t)}\n}\n\n`)
+        out.add(`declare class ${type} {\n  value: ${plain}\n}\n\n`)
       } else if (t.base === BASE_RECORD) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
@@ -5826,6 +5828,18 @@ export class Importer {
     return t.base === BASE_RECORD && t.pointers > 0 ? this.recordOf(t.tag) : -1
   }
 
+  /** Keeps what the field `m` of `r` points to a `CPtr`, and marks it in `named`. */
+  keepFieldCPtr(named: boolean[], r: CRecord, m: CMember): void {
+    const index = this.pointee(this.resolve(m.type))
+    if (index >= 0 && index < named.length) {
+      named[index] = true
+    }
+    this.keepCPtr(
+      index,
+      `the field \`${m.name}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
+    )
+  }
+
   /**
    * Decides which incomplete structs of the header become an opaque
    * `declare class`: one that a bound function returns by single pointer,
@@ -5922,14 +5936,15 @@ export class Importer {
         continue
       }
       for (const m of r.members) {
-        const index = m.left.length > 0 ? -1 : this.pointee(this.resolve(m.type))
-        if (index >= 0 && index < named.length) {
-          named[index] = true
+        const tagged = m.tagged
+        if (m.left.length === 0) {
+          this.keepFieldCPtr(named, r, m)
         }
-        this.keepCPtr(
-          index,
-          `the field \`${m.name}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
-        )
+        if (tagged !== null) {
+          for (const v of tagged.variants) {
+            this.keepFieldCPtr(named, r, v.member)
+          }
+        }
       }
     }
     for (let i = 0; i < this.records.length && i < named.length && i < returned.length; i++) {

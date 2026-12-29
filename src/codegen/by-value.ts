@@ -1,9 +1,6 @@
 import { FunctionSig, StructInfo } from "../checker/program"
-import { callsWasmC } from "../checker/visibility"
+import { cAbiOfBuild } from "../checker/visibility"
 import {
-  C_ABI_SYSV,
-  C_ABI_WASM32,
-  cAbiOf,
   classifyArgument,
   classifyResult,
   copyBytes,
@@ -17,7 +14,6 @@ import {
 import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
 import { objectAlign, structBytes } from "./c-fields"
 import { Emitter } from "./emit"
-import { resolveTarget } from "./target"
 
 // The IR of a `ByValue<T>` parameter or result (WP99 S5): `src/codegen/c-abi.ts`
 // says how the struct travels, and this file writes the `declare` and the call
@@ -31,15 +27,7 @@ import { resolveTarget } from "./target"
 const COPY_ALIGN: i32 = 16
 
 /** The convention `emitter` calls C with. */
-export const cAbiFor = (emitter: Emitter): i32 => {
-  const opts = emitter.opts
-  if (callsWasmC(opts)) {
-    return C_ABI_WASM32
-  }
-  // A host with no triple of its own (a BSD) is an x86-64 System V one.
-  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
-  return target === null ? C_ABI_SYSV : cAbiOf(target.triple)
-}
+export const cAbiFor = (emitter: Emitter): i32 => cAbiOfBuild(emitter.opts)
 
 /** What a call answers: `{ A, B }` for a result in two registers, `void` for one C writes through a pointer. */
 const resultText = (passing: CPassing): string => {

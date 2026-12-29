@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 974 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 976 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17848,4 +17848,20 @@ The message of an error contains:
 
 ```log
 `, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`
+```
+
+## NL2984
+
+The message of an error contains:
+
+```log
+` takes no number of bytes: it is C's `packed` attribute, which places every field at the next byte. Give a field `#pragma pack` places elsewhere its offset with `
+```
+
+## NL2985
+
+The message of an error contains:
+
+```log
+` states its size twice: write one `
 ```

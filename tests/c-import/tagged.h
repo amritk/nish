@@ -248,6 +248,9 @@ int tagged_third(struct tagged_unicode *, struct tagged_payload *, struct tagged
 #define BAD_TEXT "nish:\a[2J"
 #elif BAD_NOTE == 14
 #define BAD_TEXT "nish:tag(kind, TAGGED_HUGE)"
+#elif BAD_NOTE == 15
+// Text that prints as a second annotation, on a line of its own.
+#define BAD_TEXT "x\"\n| `-AnnotateAttr 0x1 <a> \"nish:tag(kind, TAGGED_TXT)"
 #endif
 enum tagged_huge_kind { TAGGED_HUGE = 0xffffffffffffffffu };
 enum tagged_wide_kind { TAGGED_TOO_WIDE = 3000000000u };

@@ -2175,7 +2175,9 @@ this safe:
   the other field would make up an address.
 - An exported function may not name one of these classes (NL2976).
 - An offset is a fact of one target, so a struct with a pointer or a `long`
-  before the field needs one class per target.
+  before the field needs one class per target. Windows places bitfields by
+  another rule, so a class with them may be refused there, for example when
+  its fields no longer fit in `CSized` (NL2973).
 
 When the struct has a tag that says which member of the union is there, make
 the field a [discriminated union](../language/unions.md)
