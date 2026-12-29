@@ -133,6 +133,9 @@ class Heights {
 
   /** The last row that starts at a place or before it, of the first `n`. */
   find(place: f64, n: i32): i32 {
+    if (n < 1) {
+      return 0
+    }
     const { each, sums } = this
     let sum = NONE
     let pos: i32 = 0
@@ -272,6 +275,9 @@ export class VirtualList {
   }
 
   private rowAt(place: f64, n: i32): i32 {
+    if (n < 1) {
+      return 0
+    }
     const { each, heights } = this
     if (heights !== null) {
       return heights.find(place, n)

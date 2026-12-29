@@ -295,8 +295,8 @@ export class Paint {
         }
         const { id, children } = n
         if (clips.length > 0 && n === clips[clips.length - 1]) {
-          this.span(1, 1)
           clips.pop()
+          this.span(1, 1)
           left = toF64(this.side(i, 0))
           top = toF64(this.side(i, 1))
           right = toF64(this.side(i, 2))
