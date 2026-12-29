@@ -1,0 +1,74 @@
+PASS  a press and a release on a node click it
+PASS  a node keeps the pointer until the button is up
+PASS  and then no more
+PASS  one that comes back clicks
+PASS  a press beside a node is no click on it
+PASS  nor is one that the window lost
+PASS  the right button does not click
+PASS  while a node holds the pointer it has the other buttons
+PASS  a notch of the wheel is no button
+PASS  what is drawn last is found
+PASS  and what is under it beside it
+PASS  a child is found outside its parent
+PASS  a box has its first pixel
+PASS  and not the one after its last
+PASS  nothing is found beside the tree
+PASS  pointerEvents(false) lets the pointer through
+PASS  to what is in the node too
+PASS  and true takes it again
+PASS  a node with an opacity of 0 is not found
+PASS  a text in a button is found
+PASS  and pressing it presses the button
+PASS  the window clips
+PASS  at a ratio of 2 a box is twice as far
+PASS  and twice as wide
+PASS  and a handler reads the pixels of the layout
+PASS  for the wheel too
+PASS  which goes to what is under the pointer
+PASS  nothing starts hovered or pressed
+PASS  the pointer hovers a node and what it is in
+PASS  a press shows on both
+PASS  hover follows the pointer while a node holds it
+PASS  states that are made late start as the node is
+PASS  a release ends the press
+PASS  a window that gains the focus changes nothing
+PASS  one that loses it ends the press and the hover
+PASS  states answers the same object
+PASS  a label with states leaves the press to its button
+PASS  and the click
+PASS  a scope
+PASS  states outlive the scope that asked first
+PASS  an effect that asked first ran again
+PASS  and the states are the same ones
+PASS  what is bound to them follows the pointer
+PASS  both ways
+PASS  a computed that asks first is an error
+PASS  and asking outside it makes them
+PASS  an effect sees what the pointer does
+PASS  it never sees the hover on its way from one node to the next
+PASS  nor the press
+PASS  the wheel reaches a node around the one under the pointer
+PASS  but not one that is no longer drawn
+PASS  nor one that gave up the pointer since
+PASS  the wheel goes to what a frame put under a pointer that is still
+PASS  and back when it moves away
+PASS  and nowhere once the pointer has left
+PASS  states made during a press say so
+PASS  a press in it is a click on it
+PASS  a node that only hears a button come up holds the press
+PASS  and so does one that only hears moves
+PASS  the tree on top takes the press
+PASS  the one below takes what is beside it
+PASS  a press says which keys are held
+PASS  a wheel has no button
+PASS  a key has no wheel
+PASS  and a move no key
+PASS  a pixel is in the box its middle is in
+PASS  and not in one it only touches
+PASS  the last pixel of the window is in it
+PASS  nothing is found past its far edges
+PASS  nor before its near ones
+PASS  a box has the same pixels as its picture wherever it is
+PASS  the wheel turns over the node
+PASS  10,000 events allocate nothing
+ui pointer input: 73 passed, 0 failed, 0 skipped
