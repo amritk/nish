@@ -294,9 +294,6 @@ const settleExportedLayout = (
 
 /** Refuses an export `use` that is, or holds, a layout stated with markers, unless `use` is refused already. */
 const refuseMarkedExport = (ctx: CheckContext, use: ExportedLayoutUse): void => {
-  if (ctx.errored) {
-    return
-  }
   const marked = heldLayout(ctx.program, ctx.table, use.type, new StringSet(), true)
   if (marked !== null) {
     ctx.error(

@@ -1,9 +1,14 @@
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-w64-windows-gnu"
 
+%struct.Outer = type { [12 x i8] }
+%struct.EventBits = type { i32, %struct.Bits* }
+%struct.EventCount = type { i32, i16 }
+%struct.Event = type { [16 x i8] }
 %struct.Bits = type { [8 x i8] }
 %struct.Tight = type { [5 x i8] }
 %struct.Placed = type { [16 x i8] }
+%union.tagged = type { i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @nish_arena = external global %struct.nish_arena, align 8
@@ -105,6 +110,42 @@ entry:
   %6 = bitcast i8* %5 to i32*
   %7 = load i32, i32* %6, align 4
   ret i32 %7
+}
+
+define noundef signext i16 @outerTail(i16 noundef %tail) #1 {
+entry:
+  %o.addr = alloca %struct.Outer*, align 8
+  %Outer.obj = alloca %struct.Outer, align 8
+  %0 = bitcast %struct.Outer* %Outer.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 12, i1 false)
+  store %struct.Outer* %Outer.obj, %struct.Outer** %o.addr, align 8
+  %1 = load %struct.Outer*, %struct.Outer** %o.addr, align 8
+  %2 = getelementptr inbounds %struct.Outer, %struct.Outer* %1, i32 0, i32 0, i64 8
+  %3 = bitcast i8* %2 to i16*
+  store i16 %tail, i16* %3, align 2
+  %4 = load %struct.Outer*, %struct.Outer** %o.addr, align 8
+  %5 = getelementptr inbounds %struct.Outer, %struct.Outer* %4, i32 0, i32 0, i64 8
+  %6 = bitcast i8* %5 to i16*
+  %7 = load i16, i16* %6, align 2
+  ret i16 %7
+}
+
+define noundef signext i16 @eventTail(i16 noundef %tail) #1 {
+entry:
+  %e.addr = alloca %struct.Event*, align 8
+  %Event.obj = alloca %struct.Event, align 8
+  %0 = bitcast %struct.Event* %Event.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 16, i1 false)
+  store %struct.Event* %Event.obj, %struct.Event** %e.addr, align 8
+  %1 = load %struct.Event*, %struct.Event** %e.addr, align 8
+  %2 = getelementptr inbounds %struct.Event, %struct.Event* %1, i32 0, i32 0, i64 12
+  %3 = bitcast i8* %2 to i16*
+  store i16 %tail, i16* %3, align 2
+  %4 = load %struct.Event*, %struct.Event** %e.addr, align 8
+  %5 = getelementptr inbounds %struct.Event, %struct.Event* %4, i32 0, i32 0, i64 12
+  %6 = bitcast i8* %5 to i16*
+  %7 = load i16, i16* %6, align 2
+  ret i16 %7
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

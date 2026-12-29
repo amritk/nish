@@ -1808,7 +1808,7 @@ class EscapeAnalysis {
    */
   readsOnlyScalars(site: Node): boolean {
     const holder = this.unit.parents.parentOf(site)
-    if (holder === null || holder.kind !== NodeKind.VarDecl || holder.children[2] !== site) {
+    if (holder === null || holder.kind !== NodeKind.VarDecl) {
       return false
     }
     const local = this.unit.program.nodeLocals[holder.id]
@@ -1826,7 +1826,12 @@ class EscapeAnalysis {
         node = parent
         parent = this.unit.parents.parentOf(node)
       }
-      const type = this.table.stripNull(this.unit.program.nodeTypes[node.id])
+      // The target of an assignment to the local has no type of its own.
+      const read = this.unit.program.nodeTypes[node.id]
+      if (read < 0) {
+        return false
+      }
+      const type = this.table.stripNull(read)
       const enumerated = this.table.isEnum(type) || this.table.isEnumMemberType(type)
       if (!enumerated && !isNumeric(type) && type !== T_CPTR) {
         return false

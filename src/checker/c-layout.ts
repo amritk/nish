@@ -70,7 +70,7 @@ export const cBitsArguments = (ctx: CheckContext, annotation: Node): Node | null
  * once it is refused. `what` names the number in the message.
  */
 const markerNumber = (ctx: CheckContext, node: Node, what: string, lo: i32, hi: i32): i32 => {
-  if (node.kind === NodeKind.TypeLiteral && !node.text.startsWith("-") && !isFractional(node.text)) {
+  if (node.kind === NodeKind.TypeLiteral && !isFractional(node.text)) {
     // A string literal type has no digits, and reads as NaN.
     const magnitude = numericLiteralValue(node.text)
     if (magnitude >= toF64(lo) && magnitude <= toF64(hi)) {
@@ -322,7 +322,7 @@ export const taggedMember = (program: CheckedProgram, table: TypeTable, node: No
   }
   const type = program.nodeTypes[node.children[0].id]
   const info: StructInfo | null = type < 0 ? null : program.structByType(table.stripNull(type))
-  if (info === null || !info.layout) {
+  if (info === null) {
     return null
   }
   for (const field of info.fields) {
@@ -440,7 +440,7 @@ export const layoutMarked = (table: TypeTable, info: StructInfo, pointer: i32, m
 /** The alignment of the address `offset` bytes past one aligned to `align`. */
 export const alignAt = (align: i32, offset: i32): i32 => {
   let at = align
-  while (at > 1 && (offset & (at - 1)) !== 0) {
+  while ((offset & (at - 1)) !== 0) {
     at = at >> 1
   }
   return at
@@ -458,18 +458,12 @@ export const placeAlign = (
   info: StructInfo
 ): i32 => {
   const member = unwrapParens(receiver)
-  if (!info.layout || member.kind !== NodeKind.Member) {
+  if (member.kind !== NodeKind.Member) {
     return info.align
   }
+  // An enum's or a namespace's name is the holder of a member and has no type.
   const holder = program.nodeTypes[member.children[0].id]
-  if (holder < 0) {
-    return info.align
-  }
-  const inner = table.stripNull(holder)
-  if (!table.isStruct(inner)) {
-    return info.align
-  }
-  const outer = program.structByType(inner)
+  const outer: StructInfo | null = holder < 0 ? null : program.structByType(table.stripNull(holder))
   if (outer === null) {
     return info.align
   }
@@ -487,12 +481,8 @@ export const placeAlign = (
  * machines. The offsets are the Itanium ones (see the top of this file).
  */
 export const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32): void => {
-  const inner = ctx.table.stripNull(type)
-  if (!ctx.table.isStruct(inner)) {
-    return
-  }
-  const info = ctx.program.structByType(inner)
-  if (info === null || !info.layout) {
+  const info = ctx.program.structByType(ctx.table.stripNull(type))
+  if (info === null) {
     return
   }
   const place = placeAlign(ctx.program, ctx.table, arg, info)
@@ -538,7 +528,7 @@ export const checkMarkedLayout = (ctx: CheckContext, info: StructInfo, pointer: 
         if (other !== field && other.offset < last && field.offset < past) {
           ctx.error(
             field.decl.children[0],
-            `Field \`${field.name}\` of \`declare class ${info.name}\` holds a pointer and shares its bytes with \`${other.name}\`: only the pointer-free members of a C union may overlap, since nothing in the struct says which one was written last`
+            `Field \`${field.name}\` of \`declare class ${info.name}\` holds a pointer or the tag of one, and shares its bytes with \`${other.name}\`: only the pointer-free members of a C union may overlap, since nothing in the struct says which one was written last`
           )
           return
         }

@@ -9,8 +9,11 @@ const why =
 
 export const declared = [
   "tests/cases/ffi_c_layout.ts",
+  "tests/cases/ffi_c_layout_debug.ts",
+  "tests/cases/ffi_c_layout_mixed.ts",
   "tests/cases/ffi_c_layout_windows.ts",
   "tests/cases/ffi_c_union.ts",
+  "tests/cases/ffi_c_union_escape.ts",
   "tests/cases/panics_ffi_union_tag.ts",
   "docs/cookbook/decl-ffi-layout.ts",
   "docs/cookbook/decl-ffi-union.ts",

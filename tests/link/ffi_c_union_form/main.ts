@@ -98,4 +98,43 @@ declare class Over {
   data: CAt<IsA | IsB, 0>
 }
 
+// An enum with a value below zero, which an unsigned tag cannot hold.
+enum Signed {
+  LOW = -1,
+  HIGH = 1,
+}
+interface IsLow {
+  readonly type: Signed.LOW
+  a: i32
+}
+interface IsHigh {
+  readonly type: Signed.HIGH
+  b: i32
+}
+declare class Below {
+  type: u32
+  data: IsLow | IsHigh
+}
+
+// A second name for the tag's bytes, beside a union one member of which holds
+// a pointer: writing the name would change what the pointer is read from.
+declare class Ptr {
+  at: CPtr | null
+}
+interface IsPtr {
+  readonly type: Tag.B
+  held: Ptr
+}
+declare class Alias {
+  type: CAt<i32, 0>
+  alias: CAt<i32, 0>
+  data: CAt<IsA | IsPtr, 8>
+}
+// Neither member holds one, so here the second name is allowed.
+declare class Plain {
+  type: CAt<i32, 0>
+  alias: CAt<i32, 0>
+  data: CAt<IsA | IsB, 8>
+}
+
 export const main = (): i32 => 0

@@ -17743,7 +17743,7 @@ The type of a bitfield must be i8, i16, i32, i64, u8, u16, u32 or u64, got `
 The message of an error contains:
 
 ```log
-` holds a pointer and shares its bytes with `
+` holds a pointer or the tag of one, and shares its bytes with `
 ```
 
 ## NL2971

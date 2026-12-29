@@ -4674,17 +4674,14 @@ function declareBody(emitter: Emitter, info: StructInfo): void -> @declareBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareBody
   calls: IRModule.addTypeDecl declareBody structBodyLine
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=declareBody#0 declareBody#0 structBodyLine#0
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=declareBody#0 structBodyLine#0
   pointer info: size=232 writesThrough=false captured=false passedTo=structBodyLine#1
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
   local +1:11 nested: StructInfo | null (const)
   callee +3:7 declareBody -> @declareBody
-  local +5:16 payload: FieldInfo (const)
-  local +6:13 member: StructInfo | null (const)
-  callee +8:9 declareBody -> @declareBody
-  callee +12:3 IRModule.addTypeDecl -> @IRModule.addTypeDecl
-  callee +12:30 structBodyLine -> @structBodyLine
+  callee +6:3 IRModule.addTypeDecl -> @IRModule.addTypeDecl
+  callee +6:30 structBodyLine -> @structBodyLine
 function partPointer(emitter: Emitter, copy: string, part: CPart): string -> @partPointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

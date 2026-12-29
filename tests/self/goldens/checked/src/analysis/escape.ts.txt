@@ -5502,12 +5502,13 @@ function EscapeAnalysis.readsOnlyScalars(this: EscapeAnalysis, site: Node): bool
   local +10:11 parent: Node | null (let)
   callee +10:20 ParentTable.parentOf -> @ParentTable.parentOf
   callee +17:18 ParentTable.parentOf -> @ParentTable.parentOf
-  local +19:13 type: i32 (const)
-  callee +19:20 TypeTable.stripNull -> @TypeTable.stripNull
-  local +20:13 enumerated: boolean (const)
-  callee +20:26 TypeTable.isEnum -> @TypeTable.isEnum
-  callee +20:53 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee +21:27 isNumeric -> @isNumeric
+  local +20:13 read: i32 (const)
+  local +24:13 type: i32 (const)
+  callee +24:20 TypeTable.stripNull -> @TypeTable.stripNull
+  local +25:13 enumerated: boolean (const)
+  callee +25:26 TypeTable.isEnum -> @TypeTable.isEnum
+  callee +25:53 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee +26:27 isNumeric -> @isNumeric
 function EscapeAnalysis.decide(this: EscapeAnalysis): void -> @EscapeAnalysis.decide [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

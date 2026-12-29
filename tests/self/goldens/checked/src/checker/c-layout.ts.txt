@@ -4497,11 +4497,11 @@ function cBitsArguments(ctx: CheckContext, annotation: Node): Node | null -> @cB
 function markerNumber(ctx: CheckContext, node: Node, what: string, lo: i32, hi: i32): i32 -> @markerNumber
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error CheckContext.textOf isFractional nish_str_at nish_str_concat nish_str_from_i32 numericLiteralValue parseIntegerLiteral
+  calls: CheckContext.error CheckContext.textOf isFractional nish_str_concat nish_str_from_i32 numericLiteralValue parseIntegerLiteral
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
-  callee +0:76 isFractional -> @isFractional
+  callee +0:46 isFractional -> @isFractional
   local +2:11 magnitude: f64 (const)
   callee +2:23 numericLiteralValue -> @numericLiteralValue
   callee +4:20 parseIntegerLiteral -> @parseIntegerLiteral
@@ -4696,47 +4696,44 @@ function layoutMarked(table: TypeTable, info: StructInfo, pointer: i32, microsof
   local +40:16 payload: FieldInfo (const)
   callee +45:45 roundUpTo -> @roundUpTo
 function alignAt(align: i32, offset: i32): i32 -> @alignAt [exported]
-  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: align
+  calls: nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 at: i32 (let)
 function placeAlign(program: CheckedProgram, table: TypeTable, receiver: Node, info: StructInfo): i32 -> @placeAlign [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.structByType StructInfo.field TypeTable.isStruct TypeTable.stripNull alignAt nish_panic_index placeAlign unwrapParens
+  calls: CheckedProgram.structByType StructInfo.field TypeTable.stripNull alignAt nish_panic_index placeAlign unwrapParens
   pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0 placeAlign#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isStruct#0 placeAlign#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 placeAlign#1
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer info: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 member: Node (const)
   callee +0:18 unwrapParens -> @unwrapParens
-  local +4:9 holder: i32 (const)
-  local +8:9 inner: i32 (const)
-  callee +8:17 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +9:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local +12:9 outer: StructInfo | null (const)
-  callee +12:17 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +16:9 field: FieldInfo | null (const)
-  callee +16:17 StructInfo.field -> @StructInfo.field
-  callee +20:10 alignAt -> @alignAt
-  callee +20:18 placeAlign -> @placeAlign
+  local +5:9 holder: i32 (const)
+  local +6:9 outer: StructInfo | null (const)
+  callee +6:56 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +6:77 TypeTable.stripNull -> @TypeTable.stripNull
+  local +10:9 field: FieldInfo | null (const)
+  callee +10:17 StructInfo.field -> @StructInfo.field
+  callee +14:10 alignAt -> @alignAt
+  callee +14:18 placeAlign -> @placeAlign
 function refuseMisalignedNested(ctx: CheckContext, arg: Node, type: i32): void -> @refuseMisalignedNested [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: type
-  calls: CheckContext.error CheckContext.textOf CheckedProgram.structByType TypeTable.isStruct TypeTable.stripNull nish_str_concat nish_str_from_i32 placeAlign
+  calls: CheckContext.error CheckContext.textOf CheckedProgram.structByType TypeTable.stripNull nish_str_concat nish_str_from_i32 placeAlign
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=placeAlign#2 CheckContext.error#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
-  local +0:9 inner: i32 (const)
-  callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +1:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local +4:9 info: StructInfo | null (const)
-  callee +4:16 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +8:9 place: i32 (const)
-  callee +8:17 placeAlign -> @placeAlign
-  callee +10:5 CheckContext.error -> @CheckContext.error
-  callee +12:12 CheckContext.textOf -> @CheckContext.textOf
+  local +0:9 info: StructInfo | null (const)
+  callee +0:16 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +0:41 TypeTable.stripNull -> @TypeTable.stripNull
+  local +4:9 place: i32 (const)
+  callee +4:17 placeAlign -> @placeAlign
+  callee +6:5 CheckContext.error -> @CheckContext.error
+  callee +8:12 CheckContext.textOf -> @CheckContext.textOf
 function checkMarkedLayout(ctx: CheckContext, info: StructInfo, pointer: i32): void -> @checkMarkedLayout [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

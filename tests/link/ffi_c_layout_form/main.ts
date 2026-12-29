@@ -78,6 +78,40 @@ declare class Ragged implements CSized<6> {
 
 declare class Hidden implements CPacked {}
 
+// Smaller than its fields, though the size is a multiple of the alignment.
+declare class Ended implements CSized<8> {
+  a: i64
+  b: i32
+}
+
+// The bytes are a number, not a type.
+declare class NotNumber implements CAligned<i32> {
+  a: i32
+}
+
+declare class FourArgs {
+  a: CBits<u8, 1, 0, 0>
+}
+
+declare class FarPlace {
+  a: CAt<i32, 134217729>
+}
+
+// A layout class extends nothing, whatever else its heading says.
+declare class Child extends Holder implements CPacked {
+  a: i32
+}
+
+// A string is no type of a field, even one that spells a marker.
+declare class Spelled {
+  a: "CAt"
+}
+
+// A marker around a type C has no bytes for.
+declare class Lettered {
+  a: CAt<string, 0>
+}
+
 // Two that hold: neighbours that touch, and two pointer-free members sharing.
 declare class Neighbours {
   link: CAt<CPtr | null, 0>

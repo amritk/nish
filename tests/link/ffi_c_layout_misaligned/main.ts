@@ -28,6 +28,10 @@ declare class Aligned implements CAligned<4> {
 
 declare function use_pair(p: Pair | null): i32
 
+// A function of the program, whose call below is refused for holding the field
+// as a value, and not for where the field is.
+const own = (p: Pair): i32 => p.a
+
 export const main = (): i32 => {
   const outer = new Outer()
   use_pair(new Holder().odd)
@@ -37,5 +41,8 @@ export const main = (): i32 => {
   use_pair(new Aligned().copy)
   // These hold: the offset and the outer struct are both multiples of four.
   use_pair(new Aligned().even)
+  own(new Holder().odd)
+  // A name that means nothing is one mistake, not two.
+  use_pair(missing)
   return use_pair(null)
 }

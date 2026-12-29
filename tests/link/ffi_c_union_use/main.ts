@@ -34,4 +34,17 @@ const spread = (e: Event): Copy => {
   return copy
 }
 
+// Packed bytes hold their array in place, where another object keeps a
+// reference, so a spread cannot copy it.
+declare class Marks implements CPacked {
+  all: Record<integer<0, 2>, i16>
+}
+interface MarksCopy {
+  all: i16[]
+}
+const unpacked = (m: Marks): MarksCopy => {
+  const copy: MarksCopy = { ...m }
+  return copy
+}
+
 export const main = (): i32 => 0
