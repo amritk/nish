@@ -12,23 +12,25 @@ nish/temporal, but it is not an independent reading of RFC 9557: where
 RFC 9557 leaves a choice to the recipient, it restates the choice of this
 profile. Those choices are that a string with no time zone is refused, that
 an offset the time zone does not have is refused whether or not the zone is
-marked critical, that a calendar other than iso8601 is refused, and that a
-leap second reads as second 59.
+marked critical, that a calendar other than iso8601 is refused, that a
+fraction of more than nine digits is refused, that a leap second reads as
+second 59, and that an offset prints to the nearest minute.
 
-It departs from the module in two places, where RFC 9557 decides and the
+It departs from the module in three places, where RFC 9557 decides and the
 module does otherwise: a key that starts with an underscore is refused
-(Section 3.2), and an offset of -00:00 means what "Z" does (Section 2).
+(Section 3.2), an offset of -00:00 means what "Z" does (Section 2), and an
+offset that only rounds to the zone's is inconsistent with it (Section 3.4).
 """
 
 import re
 import sys
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-# RFC 3339 Section 5.6, with the lower-case "t" and "z" its NOTE allows.
+# RFC 3339 Section 5.6, with the lower-case "t" and "z" and the space its NOTEs allow.
 DATE_TIME = (
-    r"(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt]"
-    r"(?P<hm>[0-9]{2}:[0-9]{2}):(?P<s>[0-9]{2})(?:\.(?P<f>[0-9]{1,9}))?"
+    r"(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ]"
+    r"(?P<hm>[0-9]{2}:[0-9]{2}):(?P<s>[0-5][0-9]|60)(?:\.(?P<f>[0-9]{1,9}))?"
     r"(?P<off>[Zz]|[+-][0-9]{2}:[0-9]{2})"
 )
 # RFC 9557 Section 4.1, Figure 3.
@@ -73,11 +75,15 @@ def read(text):
         return None
     out = here.replace(tzinfo=None).isoformat()
     fraction = (m["f"] or "").rstrip("0")
-    minutes = round(here.utcoffset() / timedelta(minutes=1))
-    sign = "-" if minutes < 0 else "+"
-    offset = f"{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}"
+    size = here.utcoffset()
+    minutes = (abs(size) + timedelta(seconds=30)) // timedelta(minutes=1)
+    sign = "-" if size < timedelta(0) and minutes else "+"
+    offset = f"{sign}{minutes // 60:02d}:{minutes % 60:02d}"
     return out + ("." + fraction if fraction else "") + offset + "[" + m["zone"] + "]"
 
 
-answer = read(sys.argv[1])
+try:
+    answer = read(sys.argv[1])
+except (ValueError, ZoneInfoNotFoundError):  # a month 13, or a zone the database lacks
+    answer = None
 print("null" if answer is None else answer)

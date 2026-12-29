@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 64565bdb6463a39c28dcdd914b0483a6c6f93e22cdd6db7f53a7c47348bc2267
+// vector-contract-sha256: 3b7f75592509ad9ad81bee2728ee6ccb3a4a673f706445fd75fbfe47ec366f32
 
 import { Suite } from "nish/testing";
 import { ZonedDateTime, zonedDateTimeFromOrNull } from "nish/temporal";
@@ -524,6 +524,21 @@ const clause_YEAR_END = (t: Suite): boolean => {
 };
 
 /**
+ * an offset of -00:44:30, exact in the local time and printed to the nearest minute
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_SUB_MINUTE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1971-01-01T12:00:00Z[Africa/Monrovia]");
+  if (proj_r === null) {
+    return t.fail("[SUB-MINUTE] an offset of -00:44:30, exact in the local time and printed to the nearest minute (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[SUB-MINUTE] an offset of -00:44:30, exact in the local time and printed to the nearest minute (R-Z)", proj_r.toString(), "1971-01-01T11:15:30-00:45[Africa/Monrovia]");
+};
+
+/**
  * an instant before 1970
  *
  * R-Z — RFC 9557 §3.4, DEFINITION:
@@ -570,6 +585,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LOWER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LEAP_DAY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_YEAR_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SUB_MINUTE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_BEFORE_1970(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;

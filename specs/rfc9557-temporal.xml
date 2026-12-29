@@ -47,23 +47,27 @@ such a string into a ZonedDateTime, an instant in a time zone, and
 answers null for text it does not accept. Three choices RFC 9557 leaves
 to the recipient are made here. A string with no time zone in brackets is
 refused, since a ZonedDateTime has one. A numeric offset the time zone
-does not have at that local time is refused, whether or not the time zone
-is marked critical. A calendar other than iso8601 is refused.</t>
+does not have at that local time, to the nearest minute, is refused,
+whether or not the time zone is marked critical. A calendar other than
+iso8601 is refused.</t>
       <t>Each value is read back through its <tt>toString()</tt>, which prints the local
 date and time in the zone, the fraction without its trailing zeros, the
-zone's offset at that instant, and the zone in brackets. It prints
-neither the critical flag nor any suffix tag. A leap second, second 60, is
-read as second 59.</t>
+zone's offset at that instant to the nearest minute, and the zone in
+brackets. It prints neither the critical flag nor any suffix tag. A leap
+second, second 60, is read as second 59. A ZonedDateTime counts
+nanoseconds, so a fraction of more than nine digits is refused.</t>
       <t>An IANA time zone is looked up in the system's Time Zone Database, which
 nish/temporal reads from <tt>$TZDIR</tt> or else /usr/share/zoneinfo. A row that
 names one needs that directory.</t>
       <t>The reader also accepts what RFC 9557 neither requires nor forbids, among
 it the forms of ISO 8601 outside RFC 3339's profile. No row below reads
 them.</t>
-      <t>The reader's refusals are not tested here, and two of its answers differ
-from RFC 9557's: the Out of Scope section lists both.</t>
+      <t>The reader's refusals are not tested here, and three of its answers
+differ from RFC 9557's: the Out of Scope section lists them.</t>
       <t>Out of scope: zonedDateTimeFrom, the same reader as zonedDateTimeFromOrNull answering a <tt>Result&lt;ZonedDateTime, string&gt;</tt>, which no ts-interface type declares</t>
-      <t>Out of scope: plainDateFromOrNull, plainTimeFromOrNull and plainDateTimeFromOrNull, the readers of a value with no time zone, specified by rfc3339-temporal</t>
+      <t>Out of scope: plainDateFromOrNull, the reader of a date with no time zone, specified by rfc3339-temporal</t>
+      <t>Out of scope: plainTimeFromOrNull, the reader of a time with no time zone, specified by rfc3339-temporal</t>
+      <t>Out of scope: plainDateTimeFromOrNull, the reader of a date-time with no time zone, specified by rfc3339-temporal</t>
       <t>Out of scope: instantFromOrNull, the reader of a timestamp as a UTC instant, which has no time zone</t>
     </section>
     <section anchor="interface">
@@ -189,7 +193,7 @@ expect yet (Out of Scope):</t>
         <t>In case of an inconsistency between time-offset and time zone suffix, if the critical flag is used on the time zone suffix, an application <bcp14>MUST</bcp14> act on the inconsistency.
 <xref section="3.4" sectionFormat="of" target="RFC9557"/></t>
       </blockquote>
-      <t>Untested: the reader acts by answering null, critical or not, and a null answer waits on amritk/vector#286</t>
+      <t>Untested: the reader acts by answering null, critical or not, except where the offset is the zone's to the nearest minute (Out of Scope); a null answer waits on amritk/vector#286</t>
       <blockquote>
         <t>However, because Europe/London used offset +01:00 in July 2022, the timestamps are inconsistent, where the first case is one for which the application <bcp14>MUST</bcp14> act on the inconsistency (the time zone suffix is marked critical) and the second case is one for which it <bcp14>MAY</bcp14> act on the inconsistency (the time zone suffix is elective).
 <xref section="3.4" sectionFormat="of" target="RFC9557"/></t>
@@ -203,8 +207,12 @@ instant: Figure 5, both of Figure 2, Section 1.2's offset time zone and
 Section 3.3's Europe/Paris. The others cover the characters of a time
 zone name and of a tag, the critical flag on what the reader can process,
 the choice of the first calendar, both sides of a clock change, years the
-zone's rules reach only by its repeating rule, and a date the offset
-carries over a day, a month and a year.</t>
+zone's rules reach only by its repeating rule, a zone offset that is not
+whole minutes, and a date the offset carries over a day, a month and a
+year. Two alternatives of the grammar have no row: a key that starts with
+an underscore, which Section 3.2 has a recipient reject, and a part of a
+time zone name that starts with "." or "_", since the Time Zone Database
+has no such name.</t>
       <t>RFC 9557 prints the answers of FIG5 and OFFSET-ZONE, which are the
 strings themselves, and those rows cite it. It prints PARIS-Z's as well,
 in an aside a row cannot cite. The rest it does not print. Each of these
@@ -546,6 +554,17 @@ to the recipient, it restates this profile's.</t>
             <td align="left">December 31 carried into the next year</td>
           </tr>
           <tr>
+            <td align="left">SUB-MINUTE</td>
+            <td align="left">
+              <tt>zonedDateTimeFromOrNull("1971-01-01T12:00:00Z[Africa/Monrovia]")</tt></td>
+            <td align="left">
+              <tt>"1971-01-01T11:15:30-00:45[Africa/Monrovia]"</tt></td>
+            <td align="left">R-Z</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9557-temporal.ref.py '1971-01-01T12:00:00Z[Africa/Monrovia]'</tt></td>
+            <td align="left">an offset of -00:44:30, exact in the local time and printed to the nearest minute</td>
+          </tr>
+          <tr>
             <td align="left">BEFORE-1970</td>
             <td align="left">
               <tt>zonedDateTimeFromOrNull("1969-07-20T20:17:40Z[America/New_York]")</tt></td>
@@ -561,14 +580,19 @@ to the recipient, it restates this profile's.</t>
     </section>
     <section anchor="out-of-scope">
       <name>Out of Scope</name>
-      <t>Two answers of zonedDateTimeFromOrNull differ from RFC 9557, and no row
+      <t>Three answers of zonedDateTimeFromOrNull differ from RFC 9557, and no row
 here hides them. Section 3.2 has an implementation outside the experiment
 reject a key that starts with an underscore; the reader ignores such a tag when it is elective, so
 "1996-12-19T16:39:57-08:00[America/Los_Angeles][_foo=bar]" is read as
 though the tag were absent. Sections 2 and 3.4 give an offset of -00:00
 the meaning of "Z"; the reader takes it for the numeric offset +00:00, so
 it answers null for "2022-07-08T00:14:07-00:00[Europe/London]", where the
-same string with "Z" is read.</t>
+same string with "Z" is read. Section 3.4 has a recipient act on an offset
+that is inconsistent with a critical time zone; the reader takes a
+whole-minute offset for the zone's own when the zone's rounds to it. So
+"1971-01-01T12:00:00-00:45[!Africa/Monrovia]" is read, though the zone's
+offset was -00:44:30 then, and its instant is 30 seconds before the one
+the timestamp alone names.</t>
       <t>The reader's refusals have no rows. It answers null for these strings of
 RFC 9557:</t>
       <ul spacing="normal">
@@ -594,6 +618,8 @@ Figure 1's timestamps, whose offset the time zone did not have then;</t>
 in brackets, so they are refused for that as well.</t>
         </li>
       </ul>
+      <t>It answers null for a fraction of more than nine digits too, which RFC
+3339's grammar allows.</t>
       <t>vector 0.8.1 reads a class result back through its <tt>/* project */</tt> method
 and refuses a null Expected for it, so none of these can be a row. The
 form they need, a projected class result that may be null, is
@@ -659,134 +685,143 @@ amritk/vector#286. Until it ships, these answers are untested here.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-8BduwU0pD/wLo0hYvy3fF1Bw9vZop5Kz13F26rW9OvCx8ga81k2DuuQc/Jr8
-2ACFBJ58KGze4tMeexfeZNSri8yoIqdfsLybftGVuvQ7VtTwCxb9v2UKS9mo
-Fn6cWVG+0A9Wdm0QkQWY2weAcBkqvRI19OR2BdfcqVTqzla9svsa1r+1faP+
-pEA9PDAHm/lFzrd8UCBWuwNci7Ymj13H9Y3pOXIXUk0WUkWOZ4er5VzPlnE7
-JhWuMbvFSqXySovBNh4maOPWWL5yddc6sTBbpLMgCbVUG1gwq1niEx2p2s2T
-5kGn9Y9Hsz2lToV/uXg5yZSOgVcy/icCpqcgxJJIYiPdMpGGQsW5sD3N4VJw
-kjrt48F58XzoZFQkWzl+FtBerEZNxS5LQZuLowm7k/Ozw/Mzu+KgoK2JXBaN
-54HvJyG3klQTPgy8k81kpKmzqIzprGnI5TqIavv8VHnUpvfFcxjpZ5fAOeIy
-dm6JmV8B0RPsvl3ZBkYuorLbcfbUGDUiHZinnM+ji3oGwuA6LRstrH+CoS94
-xqvOQTFJRPvUzxlgjQ/h+P3s/LLzgz7w5t4Pwmi/6/EQAponukTVLEKsVEtt
-9gnbqsY37H8+v9ucW0OOF036YmYJr5gGS4Zr1R0ygrfzxzmS337GGPPms82d
-/S54ndqHmy8f9/YrPxZ2PgZ4/GY0ipOvSfRpNkPnv7cfzbQfhoWYiI3GPNbp
-aqvaKH/vqlw+2T6gGitp/q89/WUbTGvjpHl22Lj8UZWJ7R7f1xtb9bd/8TH3
-IRd9ogKpJuFP0IxVpBLE3Gi8phDjuPlWLtqkHqb4PiHaap//QOiUJfJFhsqn
-IZiV+p8QQq0iWSOZ6TJSJrxYOiLwKO1rg/I+AbmoV3532nmd4+EXfJkxVruz
-hcSUdnM8Dz7pZBqNucxUpzFjL4YoHcxsUsly79xoBsrx+4vj5hNgSazKBTgC
-m8f2RYg75fMwqlYSjLZMczR/488HbMnMK9AbTsdD4Rsi1Dm+bD4hq0tmboC7
-9CPX5+XfYuGjPcYtm7mgOQloNRO0ZQ/4vwNvCQX5IFLBEE9sjKljl8L4hIrI
-9Q3EZauD7AoiRaOMWDK/NPQ8mOBcSxeOn6mdSu7w/ORw5nNWr9tx7MoOJkQ1
-XNCc1pyJycf3QXifRWLNWxQsTy4MrDeLiiNSL0bDk5K9794NIwZDGQ5lkk7b
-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
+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
+yflf6CGNvnxUAAA=
 
 -->
 

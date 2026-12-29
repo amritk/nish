@@ -10,7 +10,7 @@
     {
       "id": "rfc9557-temporal",
       "path": "../specs/rfc9557-temporal.xml",
-      "sha256": "c31bad467dd9b454a3b310fe93cf768ffc9078fabe111e7a26c236a638ebab73"
+      "sha256": "d4cacb053d6506b0acd2b6e2f2c0dedd6a26ed28340b4e8c2fcde4ecd80e5d06"
     },
     {
       "id": "rfc9557",
@@ -155,7 +155,7 @@
     {
       "section": "3.4",
       "quote": "In case of an inconsistency between time-offset and time zone suffix, if the critical flag is used on the time zone suffix, an application MUST act on the inconsistency.",
-      "reason": "the reader acts by answering null, critical or not, and a null answer waits on amritk/vector#286"
+      "reason": "the reader acts by answering null, critical or not, except where the offset is the zone's to the nearest minute (Out of Scope); a null answer waits on amritk/vector#286"
     },
     {
       "section": "3.4",
@@ -779,6 +779,26 @@
     },
     {
       "kind": "vector",
+      "id": "SUB-MINUTE",
+      "title": "an offset of -00:44:30, exact in the local time and printed to the nearest minute",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '1971-01-01T12:00:00Z[Africa/Monrovia]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1971-01-01T12:00:00Z[Africa/Monrovia]"
+        }
+      ],
+      "expect": {
+        "str": "1971-01-01T11:15:30-00:45[Africa/Monrovia]"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "BEFORE-1970",
       "title": "an instant before 1970",
       "covers": ["R-Z"],
@@ -805,7 +825,15 @@
     },
     {
       "name": "plainDateFromOrNull",
-      "reason": "plainTimeFromOrNull and plainDateTimeFromOrNull, the readers of a value with no time zone, specified by rfc3339-temporal"
+      "reason": "the reader of a date with no time zone, specified by rfc3339-temporal"
+    },
+    {
+      "name": "plainTimeFromOrNull",
+      "reason": "the reader of a time with no time zone, specified by rfc3339-temporal"
+    },
+    {
+      "name": "plainDateTimeFromOrNull",
+      "reason": "the reader of a date-time with no time zone, specified by rfc3339-temporal"
     },
     {
       "name": "instantFromOrNull",

@@ -36,14 +36,16 @@ such a string into a ZonedDateTime, an instant in a time zone, and
 answers null for text it does not accept. Three choices RFC 9557 leaves
 to the recipient are made here. A string with no time zone in brackets is
 refused, since a ZonedDateTime has one. A numeric offset the time zone
-does not have at that local time is refused, whether or not the time zone
-is marked critical. A calendar other than iso8601 is refused.
+does not have at that local time, to the nearest minute, is refused,
+whether or not the time zone is marked critical. A calendar other than
+iso8601 is refused.
 
 Each value is read back through its `toString()`, which prints the local
 date and time in the zone, the fraction without its trailing zeros, the
-zone's offset at that instant, and the zone in brackets. It prints
-neither the critical flag nor any suffix tag. A leap second, second 60, is
-read as second 59.
+zone's offset at that instant to the nearest minute, and the zone in
+brackets. It prints neither the critical flag nor any suffix tag. A leap
+second, second 60, is read as second 59. A ZonedDateTime counts
+nanoseconds, so a fraction of more than nine digits is refused.
 
 An IANA time zone is looked up in the system's Time Zone Database, which
 nish/temporal reads from `$TZDIR` or else /usr/share/zoneinfo. A row that
@@ -53,12 +55,16 @@ The reader also accepts what RFC 9557 neither requires nor forbids, among
 it the forms of ISO 8601 outside RFC 3339's profile. No row below reads
 them.
 
-The reader's refusals are not tested here, and two of its answers differ
-from RFC 9557's: the Out of Scope section lists both.
+The reader's refusals are not tested here, and three of its answers
+differ from RFC 9557's: the Out of Scope section lists them.
 
 Out of scope: zonedDateTimeFrom, the same reader as zonedDateTimeFromOrNull answering a `Result<ZonedDateTime, string>`, which no ts-interface type declares
 
-Out of scope: plainDateFromOrNull, plainTimeFromOrNull and plainDateTimeFromOrNull, the readers of a value with no time zone, specified by rfc3339-temporal
+Out of scope: plainDateFromOrNull, the reader of a date with no time zone, specified by rfc3339-temporal
+
+Out of scope: plainTimeFromOrNull, the reader of a time with no time zone, specified by rfc3339-temporal
+
+Out of scope: plainDateTimeFromOrNull, the reader of a date-time with no time zone, specified by rfc3339-temporal
 
 Out of scope: instantFromOrNull, the reader of a timestamp as a UTC instant, which has no time zone
 
@@ -194,7 +200,7 @@ A timestamp whose offset is "Z" takes its local time from the time zone:
 > {{Section 3.4 of RFC9557}}
 {: gi="blockquote"}
 
-Untested: the reader acts by answering null, critical or not, and a null answer waits on amritk/vector#286
+Untested: the reader acts by answering null, critical or not, except where the offset is the zone's to the nearest minute (Out of Scope); a null answer waits on amritk/vector#286
 
 > However, because Europe/London used offset +01:00 in July 2022, the timestamps are inconsistent, where the first case is one for which the application MUST act on the inconsistency (the time zone suffix is marked critical) and the second case is one for which it MAY act on the inconsistency (the time zone suffix is elective).
 > {{Section 3.4 of RFC9557}}
@@ -209,8 +215,12 @@ instant: Figure 5, both of Figure 2, Section 1.2's offset time zone and
 Section 3.3's Europe/Paris. The others cover the characters of a time
 zone name and of a tag, the critical flag on what the reader can process,
 the choice of the first calendar, both sides of a clock change, years the
-zone's rules reach only by its repeating rule, and a date the offset
-carries over a day, a month and a year.
+zone's rules reach only by its repeating rule, a zone offset that is not
+whole minutes, and a date the offset carries over a day, a month and a
+year. Two alternatives of the grammar have no row: a key that starts with
+an underscore, which Section 3.2 has a recipient reject, and a part of a
+time zone name that starts with "." or "\_", since the Time Zone Database
+has no such name.
 
 RFC 9557 prints the answers of FIG5 and OFFSET-ZONE, which are the
 strings themselves, and those rows cite it. It prints PARIS-Z's as well,
@@ -253,18 +263,24 @@ to the recipient, it restates this profile's.
 | LOWER | `zonedDateTimeFromOrNull("2022-07-08t00:14:07z[Europe/Paris]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-Z, R-EXT | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08t00:14:07z[Europe/Paris]'` | lower-case t and z, which RFC 3339 Section 5.6 allows |
 | LEAP-DAY | `zonedDateTimeFromOrNull("2024-02-29T23:30:00Z[Asia/Tokyo]")` | `"2024-03-01T08:30:00+09:00[Asia/Tokyo]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2024-02-29T23:30:00Z[Asia/Tokyo]'` | February 29 carried into March |
 | YEAR-END | `zonedDateTimeFromOrNull("2022-12-31T23:30:00Z[Asia/Tokyo]")` | `"2023-01-01T08:30:00+09:00[Asia/Tokyo]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-12-31T23:30:00Z[Asia/Tokyo]'` | December 31 carried into the next year |
+| SUB-MINUTE | `zonedDateTimeFromOrNull("1971-01-01T12:00:00Z[Africa/Monrovia]")` | `"1971-01-01T11:15:30-00:45[Africa/Monrovia]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1971-01-01T12:00:00Z[Africa/Monrovia]'` | an offset of -00:44:30, exact in the local time and printed to the nearest minute |
 | BEFORE-1970 | `zonedDateTimeFromOrNull("1969-07-20T20:17:40Z[America/New_York]")` | `"1969-07-20T16:17:40-04:00[America/New_York]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1969-07-20T20:17:40Z[America/New_York]'` | an instant before 1970 |
 
 # Out of Scope
 
-Two answers of zonedDateTimeFromOrNull differ from RFC 9557, and no row
+Three answers of zonedDateTimeFromOrNull differ from RFC 9557, and no row
 here hides them. Section 3.2 has an implementation outside the experiment
 reject a key that starts with an underscore; the reader ignores such a tag when it is elective, so
 "1996-12-19T16:39:57-08:00[America/Los_Angeles][_foo=bar]" is read as
 though the tag were absent. Sections 2 and 3.4 give an offset of -00:00
 the meaning of "Z"; the reader takes it for the numeric offset +00:00, so
 it answers null for "2022-07-08T00:14:07-00:00[Europe/London]", where the
-same string with "Z" is read.
+same string with "Z" is read. Section 3.4 has a recipient act on an offset
+that is inconsistent with a critical time zone; the reader takes a
+whole-minute offset for the zone's own when the zone's rounds to it. So
+"1971-01-01T12:00:00-00:45[!Africa/Monrovia]" is read, though the zone's
+offset was -00:44:30 then, and its instant is 30 seconds before the one
+the timestamp alone names.
 
 The reader's refusals have no rows. It answers null for these strings of
 RFC 9557:
@@ -282,6 +298,9 @@ RFC 9557:
   "2022-07-08T00:14:07Z[u-ca=chinese][!u-ca=japanese]" and
   "2022-07-08T00:14:07Z[!knort=blargel]". The last three have no time zone
   in brackets, so they are refused for that as well.
+
+It answers null for a fraction of more than nine digits too, which RFC
+3339's grammar allows.
 
 vector 0.8.1 reads a class result back through its `/* project */` method
 and refuses a null Expected for it, so none of these can be a row. The
