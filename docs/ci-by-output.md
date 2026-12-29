@@ -20,3 +20,21 @@ separate caches, on one 4-core Intel Xeon at 2.30 GHz:
 | Checks passed | 68 of 68 | 68 of 68 |
 
 That is 48% less CPU time. Each side ran once, so there is no noise band.
+
+What `-O0` must not lose is a bug that `-O1` catches. One bug per program,
+planted in a scratch copy of `runtime/sqlite/nish-sqlite.c` with the program's
+own flags, failed it at both levels with the same exit code. The unchanged
+adapter passed all ten at both levels.
+
+| Program | Planted bug | Exit code at `-O1` and `-O0` |
+| --- | --- | --- |
+| `pcache-park` | `nishsqlite_pcache_raise` never raises `bound`, so truncates are skipped | 26 |
+| `huge-pages` | `nsh_give` leaves an emptied chunk advised as huge | 22 |
+| `huge-pages-asan` | `nsh_free` drops memory the default allocator gave | 1, LeakSanitizer |
+| `rowid-cache` | An index rowid read in place loses its sign | 10 |
+| `moved-row` | `record` does not check that the row has moved | 21 |
+| `seek-cold` | The step back takes any row for the one sought | 15 |
+| `leaf-seek` | A key past the leaf answers without checking it is the last leaf | 10 |
+| `corrupt-record` | `row_of` loses its `d <= sz` bound | 1, AddressSanitizer |
+| `cursor-reuse` | `shape_empty` keeps the old generation | 74 |
+| `feed-fetches` | A seek to the row before descends from the root | 11 |
