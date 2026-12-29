@@ -44,7 +44,8 @@
 // and the CPU time of every cell: each side's median (min–max), the change of
 // the median, and the cell's own noise band, the median over the runs of how
 // far the base's copy was from the base in the same run. A cell is "slower"
-// or "faster" only outside that band.
+// or "faster" only outside that band. The band is a median, so of many cells a
+// few land just past it by chance: run a lone one again before believing it.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import { createServer } from "node:net"

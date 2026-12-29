@@ -186,9 +186,9 @@
  *  as a later key's row does; with `sorted` false it does not (no Sort node,
  *  when `orderBy` is ""), rows are answered in whatever order they come, and
  *  every last event waits for the execution's end. It reads no clock, and after
- *  its constructor allocates only when a take binds more requests than its
- *  arrays have held (the connection's output buffer a take writes into may also
- *  grow, up to its `maxOutput`); when to take is the program's.
+ *  its constructor allocates only when a take fills its arrays, which then
+ *  double, up to `maxRequests` (the connection's output buffer a take writes
+ *  into may also grow, up to its `maxOutput`); when to take is the program's.
  *
  * **Batching writes.** `PgBatcher` is for reads only, and this module has no
  * counterpart that merges different requests' writes into one statement. A
@@ -5143,7 +5143,7 @@ export const PG_BATCH_FAILED: i32 = 4
 
 // The most requests one execution answers. The cost of a request does not grow
 // with it: each probes at most `PG_BATCH_PROBES` slots, and the arrays that
-// hold a take grow with the requests it binds, not with the cap. It is
+// hold a take double as it fills them, whatever the cap. It is
 // 65536 so that one full run's arrays stay at 512 KiB, and one execution's
 // int8 key array, which the server reads into memory whole, at about 1.4 MiB
 // (65536 keys of at most 20 digits and a comma); a text key array is bounded
