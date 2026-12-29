@@ -49,20 +49,44 @@ export const clangLayouts = (dump) => {
   return layouts
 }
 
-/** The first bit and, of a bitfield, the width that the body of one of Nish's reads takes from `%struct.<name>`. */
-const readBits = (body, name) => {
-  const byte = new RegExp(`getelementptr inbounds %struct\\.${name}, [^\\n]*, i32 0, i32 0, i64 (\\d+)`).exec(
-    body
-  )
-  if (byte === null) {
+/** The size and alignment of LLVM's `type`, and of a struct the first byte of each element, from the types `ir` defines. */
+const llvmLayout = (ir, type, pointer) => {
+  const array = /^\[(\d+) x (.*)\]$/.exec(type)
+  if (array !== null) {
+    const { size, align } = llvmLayout(ir, array[2], pointer)
+    return { size: Number(array[1]) * size, align }
+  }
+  if (!type.startsWith("%struct.") || type.endsWith("*")) {
+    const size = naturalAlign(type, pointer)
+    return { size, align: size }
+  }
+  const body = new RegExp(`^${type.replace(".", "\\.")} = type \\{ (.*) \\}$`, "m").exec(ir)?.[1]
+  const layout = { size: 0, align: 1, offsets: [] }
+  for (const element of (body ?? "").split(", ")) {
+    const { size, align } = llvmLayout(ir, element, pointer)
+    const offset = Math.ceil(layout.size / align) * align
+    layout.offsets.push(offset)
+    layout.size = offset + size
+    layout.align = Math.max(layout.align, align)
+  }
+  return { ...layout, size: Math.ceil(layout.size / layout.align) * layout.align }
+}
+
+/** The first bit and, of a bitfield, the width that the body of one of Nish's reads takes from `%struct.<name>`, whose elements start at `offsets`. */
+const readBits = (body, name, offsets) => {
+  const element = new RegExp(
+    `getelementptr inbounds %struct\\.${name}, [^\\n]*, i32 0, i32 (\\d+)(?:, i64 (\\d+))?`
+  ).exec(body)
+  if (element === null) {
     return undefined
   }
+  const start = (offsets[Number(element[1])] + Number(element[2] ?? 0)) * 8
   const { type } = lastLoad(body)
   const unit = Number(type.slice(1))
   const shift = (op) => Number(new RegExp(`= ${op} i${unit} [^,]+, (\\d+)`).exec(body)?.[1] ?? 0)
   const above = shift("shl")
   const width = unit - (shift("lshr") || shift("ashr"))
-  return { byte: Number(byte[1]) * 8, first: Number(byte[1]) * 8 + unit - width - above, width }
+  return { byte: start, first: start + unit - width - above, width }
 }
 
 /**
@@ -76,13 +100,13 @@ export const layoutDifferences = (reads, { nish, c, dump, pointer }) => {
   const layouts = clangLayouts(dump)
   return Object.entries(reads).flatMap(([name, fields]) => {
     const layout = layouts.get(name)
-    const size = new RegExp(`^%struct\\.${name} = type \\{ \\[(\\d+) x i8\\] \\}$`, "m").exec(nish)?.[1]
-    if (layout === undefined || Number(size) !== layout.size) {
+    const { size, offsets } = llvmLayout(nish, `%struct.${name}`, pointer)
+    if (layout === undefined || size !== layout.size) {
       return [`${name}: nish ${size} bytes, clang ${layout?.size}`]
     }
     return fields.flatMap(({ isBits, leafIsBits }, i) => {
       const read = `at_${name}_${i}`
-      const at = readBits(ours.get(read) ?? "", name)
+      const at = readBits(ours.get(read) ?? "", name, offsets)
       const want = layout.fields[i]
       if (isBits) {
         return at !== undefined && at.first === want.bit && at.width === want.width

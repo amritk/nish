@@ -464,11 +464,17 @@ const readsOf = ({ shapes }) =>
  * A program that only reads fields: each has its own function, so the one load
  * in it says where the field is and how it is aligned.
  */
-const nishReadSource = ({ shapes }) => {
-  const reads = Object.entries(shapes).map(([name, shape]) => ({ name, shape, own: nishReads(shapes, name) }))
+const nishReadSource = (table) => {
+  const classes = Object.entries(table.shapes).flatMap(([name, shape]) => nishClass(name, shape))
+  return [...classes, importReadSource(table)].join("\n")
+}
+
+/** The reads alone, for a module whose classes `c-import` wrote. */
+const importReadSource = ({ shapes }) => {
+  const reads = Object.keys(shapes).map((name) => ({ name, own: nishReads(shapes, name) }))
   // Only `main` is exported: a wasm export may not take a `declare class`.
   return [
-    ...reads.flatMap(({ name, shape, own }) => [...nishClass(name, shape), ...own]),
+    ...reads.flatMap(({ own }) => own),
     "export const main = (): i32 => {",
     ...reads.flatMap(({ name, own }) => own.map((_, i) => `  at_${name}_${i}(new ${name}())`)),
     "  return 0",
@@ -491,6 +497,10 @@ const withSources = (table) => ({
   c: cSource(table),
   nish: nishSource(table),
   nishReads: nishReadSource(table),
+  header: `${Object.entries(table.shapes)
+    .map(([name, shape]) => cStruct(name, shape))
+    .join("\n")}\n`,
+  importReads: importReadSource(table),
   cReads: cReadSource(table),
   reads: readsOf(table),
   expected: expectedOutput(table),

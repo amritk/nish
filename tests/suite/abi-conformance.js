@@ -174,40 +174,58 @@ const checkOutputs = () => {
   })
 }
 
-/** Each field of the marked shapes of `table`, held to where clang has it on every target. */
+/**
+ * Each field of the marked shapes of `table`, held to where clang has it on
+ * every target: in the classes written by hand, and in those `c-import` writes
+ * from the same C for that target.
+ */
 const checkLayouts = (dir, name, table) => {
   const count = Object.keys(table.reads).length
   if (count === 0) {
     return
   }
-  const program = path.join(dir, "reads.ts")
   const source = path.join(dir, "reads.c")
-  fs.writeFileSync(program, table.nishReads)
+  const header = path.join(dir, "shapes.h")
   fs.writeFileSync(source, table.cReads)
+  fs.writeFileSync(header, table.header)
+  const options = { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 }
   for (const [triple] of TARGETS) {
-    const ours = path.join(dir, `reads.${triple}.ll`)
     const theirs = path.join(dir, `reads.${triple}.c.ll`)
-    const options = { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 }
     const clang = ["-w", `--target=${triple}`, source]
-    const ran = [
-      spawnNish([program, "--target", triple, "-o", ours], options),
-      spawnSync("clang", [...clang, "-S", "-emit-llvm", "-o", theirs], options),
-      spawnSync("clang", [...clang, "-fsyntax-only", "-Xclang", "-fdump-record-layouts-complete"], options),
-    ]
-    const failed = ran.find((run) => run.status !== 0)
-    const wrong = failed
-      ? [shown(failed)]
-      : layoutDifferences(table.reads, {
-          nish: fs.readFileSync(ours, "utf8"),
-          c: fs.readFileSync(theirs, "utf8"),
-          dump: ran[2].stdout,
-          pointer: triple.startsWith("wasm32") ? 4 : 8,
-        })
-    check(
-      `abi-conformance: ${name}, ${triple}: all ${count} marked structs are laid out as clang lays them out`,
-      wrong.length === 0,
-      wrong.slice(0, 10).join("\n")
+    const compiled = spawnSync("clang", [...clang, "-S", "-emit-llvm", "-o", theirs], options)
+    const dumped = spawnSync(
+      "clang",
+      [...clang, "-fsyntax-only", "-Xclang", "-fdump-record-layouts-complete"],
+      options
     )
+    const byHand = path.join(dir, `reads.${triple}.ts`)
+    fs.writeFileSync(byHand, table.nishReads)
+    const imported = path.join(dir, `imported.${triple}.ts`)
+    const wrote = spawnNish(["c-import", header, "--target", triple, "-o", imported], options)
+    if (wrote.status === 0) {
+      fs.appendFileSync(imported, table.importReads)
+    }
+    for (const [which, program] of [
+      ["the marked structs", byHand],
+      ["the structs c-import binds", imported],
+    ]) {
+      const ours = `${program}.ll`
+      const ran = [compiled, dumped, wrote, spawnNish([program, "--target", triple, "-o", ours], options)]
+      const failed = ran.find((run) => run.status !== 0)
+      const wrong = failed
+        ? [shown(failed)]
+        : layoutDifferences(table.reads, {
+            nish: fs.readFileSync(ours, "utf8"),
+            c: fs.readFileSync(theirs, "utf8"),
+            dump: dumped.stdout,
+            pointer: triple.startsWith("wasm32") ? 4 : 8,
+          })
+      check(
+        `abi-conformance: ${name}, ${triple}: ${which}, all ${count}, are laid out as clang lays them out`,
+        wrong.length === 0,
+        wrong.slice(0, 10).join("\n")
+      )
+    }
   }
 }
 
