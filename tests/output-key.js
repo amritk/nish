@@ -12,8 +12,8 @@
  * and all of `std/` byte for byte, so any `src/` change is a new key for every
  * program, where this one moves only for the programs whose output moved.
  *
- * **`output`** is what the compiler answered: every file it wrote, its
- * diagnostics and its exit status, once for each compile the harness makes. That
+ * **`output`** is what the compiler answered: every file it wrote and its
+ * diagnostics, once for each compile the harness makes. That
  * is the build that is linked, the listing `--emit-panics` writes, the `wasm32`
  * module where `args` names that target, and the portability warnings where the
  * program pins them.
@@ -214,8 +214,8 @@ export const withoutLists = (text) =>
   text.replace(/^export const (DEALT_SECTIONS|KEYED_SECTIONS) = ([{[])\n[\s\S]*?^[}\]]$/gm, "$1 $2")
 
 /**
- * Every path of the checkout the program names, in quotes or in a command line,
- * other than its own directories. `namedOutsidePath` stops at the first name and passes
+ * Every path of the checkout the program names, in quotes or in a command line.
+ * `namedOutsidePath` stops at the first name and passes
  * over what the link-results key holds whole (`std/`, `runtime/`, the harness),
  * so it is asked again with each answer until it has none, and the second pattern
  * finds the names it passes over.
@@ -242,7 +242,7 @@ const namedPaths = (tree, dirs) => {
     )
     for (const f of entriesUnder(path.join(tree.top, dir))) {
       const file = path.join(tree.top, dir, f)
-      if (f.split("/").includes("node_modules") || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
         continue
       }
       // An import is the compile's to follow, and a comment reads nothing.
@@ -252,7 +252,7 @@ const namedPaths = (tree, dirs) => {
         .filter((l) => !/^\s*(?:\/\/|\/?\*)|\bfrom\s*["']|^\s*import\s*["']/.test(l))
       for (const m of lines.join("\n").matchAll(word)) {
         const rel = (m[1] ?? m[2]).replace(/[/.]+$/, "")
-        if (!dirs.some((d) => rel === d || rel.startsWith(`${d}/`)) && tree.has(rel)) {
+        if (tree.has(rel)) {
           found.add(rel)
         }
       }
@@ -480,7 +480,7 @@ export const outputKey = async (checkout, compiler, name) => {
         return {
           status: r.status,
           stderr: r.stderr,
-          text: [`${dir} ${r.status}`, clean(r.stdout), clean(r.stderr), ...hashes].join("\n"),
+          text: [dir, clean(r.stdout), clean(r.stderr), ...hashes].join("\n"),
         }
       })
     )

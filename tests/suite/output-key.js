@@ -27,10 +27,13 @@ const PROGRAMS = {
     '  console.log(readFileSync("package.json").unwrapOr(""))\n' +
     '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n}\n',
   "shelf/notes.txt": "notes\n",
-  // Imports a module of std/ by its path, which is the compile's to follow.
+  // Imports a module of std/ by its path, which is the compile's to follow, and
+  // has a function of the same name as a private one there, so the module's
+  // symbols are spelled with its path from here.
   "direct/main.ts":
-    'import { padStart } from "../../../std/text.ts"\n\nexport const main = (): void => {\n' +
-    '  console.log(padStart("ab", 4, "."))\n}\n',
+    'import { padStart, trimStart } from "../../../std/text.ts"\n\n' +
+    "const isTextBlankByte = (code: i32): boolean => code === 7\n\nexport const main = (): void => {\n" +
+    '  console.log(padStart(trimStart(" ab"), isTextBlankByte(7) ? 4 : 3, "."))\n}\n',
   "prog/expected.stdout": "..ab\n",
   "prog/node_modules/one/package.json":
     '{ "name": "one", "version": "1.0.0", "exports": { ".": { "nish": "./index.ts" } } }\n',
@@ -45,6 +48,10 @@ const PROGRAMS = {
     '{ "name": "sent", "private": true, "nish": { "link": { "sources": ["probe.c"], "includeDirs": ["inc"] } } }\n',
   "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n#include "probe.h"\n',
   "sent/inc/probe.h": "#define PROBE 1\n",
+  // The recipe asks the compiler itself which C++ library to link.
+  "cxx/main.ts": MAIN,
+  "cxx/package.json": '{ "name": "cxx", "private": true, "nish": { "link": { "sources": ["probe.cpp"] } } }\n',
+  "cxx/probe.cpp": "int probe() { return 1; }\n",
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
   // Each of these files changes the compiles the harness makes.
@@ -275,6 +282,17 @@ const EDITS = [
   ],
   ["a path under std/ the program names", "prog", "link", (t) => t.append("std/license.txt", "moved\n")],
   ["package.json, where the program names it", "prog", "link", (t) => t.append("package.json", "\n")],
+  [
+    "a flag the compiler gives the C compiler",
+    "sqlite",
+    "link",
+    (t) =>
+      t.write(
+        "build/moved",
+        '#!/bin/sh\nNISH_SQLITE_CFLAGS=-DMOVED exec "$(dirname "$0")/nish" "$@"\n',
+        0o755
+      ),
+  ],
   ["scripts/build.sh", "prog", "link", (t) => t.append("scripts/build.sh", "# moved\n")],
   [
     "the profile tests/speed-link.txt gives it",
@@ -339,7 +357,7 @@ export const outputKeySections = async () => {
   makeTree(base)
   const nish = (top) => path.join(top, "build", "nish")
 
-  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite", "direct"]
+  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite", "direct", "cxx"]
   const keys = await pool(names, defaultJobs(), (name) => outputKey(base, nish(base), name))
   const before = Object.fromEntries(names.map((name, i) => [name, keys[i]]))
   for (const name of names) {
@@ -361,12 +379,14 @@ export const outputKeySections = async () => {
     Object.keys(before.sent.inputs).join("\n")
   )
 
-  const again = movedBy(before.sent, await outputKey(base, nish(base), "sent"))
-  check(
-    "output-key: the header an earlier compile left in build/ moves nothing",
-    again === null,
-    JSON.stringify(again)
-  )
+  // `sqlite` is compiled in a temporary directory with a new name each time.
+  for (const [name, what] of [
+    ["sent", "the header an earlier compile left in build/"],
+    ["sqlite", "the name of the link recipe's temporary directory"],
+  ]) {
+    const again = movedBy(before[name], await outputKey(base, nish(base), name))
+    check(`output-key: ${what} moves nothing`, again === null, JSON.stringify(again))
+  }
 
   // Each edit is made in a checkout of its own, at a path of its own, so an
   // edit that must move nothing also shows that the path is in neither hash.
@@ -389,7 +409,7 @@ export const outputKeySections = async () => {
   // checkout at another depth compiles to other text for the same program.
   const deep = path.join(scratch, "three", "levels", "down")
   fs.mkdirSync(path.dirname(deep), { recursive: true })
-  const deeper = movedBy(before.prog, await outputKey(twinOf(base, deep).top, nish(deep), "prog"))
+  const deeper = movedBy(before.direct, await outputKey(twinOf(base, deep).top, nish(deep), "direct"))
   check("output-key: a checkout at another depth gives the same key", deeper === null, JSON.stringify(deeper))
 
   // A source whose headers cannot be listed stands for all of runtime/, so a
@@ -442,6 +462,13 @@ export const outputKeySections = async () => {
     const { refusal } = await outputKey(refused.top, nish(refused.top), name)
     check(`output-key: ${name} has no key, and the reason says why`, why.test(refusal ?? ""), String(refusal))
   }
+  refused.write("build/silent", "#!/bin/sh\nexit 0\n", 0o755)
+  const silent = await outputKey(refused.top, path.join(refused.top, "build", "silent"), "prog")
+  check(
+    "output-key: a compile that calls no C compiler has no key",
+    silent.refusal?.startsWith("no C compiler call") === true,
+    JSON.stringify(silent)
+  )
   let foreign = ""
   try {
     await outputKey(base, NISH, "prog")
