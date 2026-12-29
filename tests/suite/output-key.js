@@ -17,23 +17,24 @@ const MAIN = "export const main = (): void => {\n  console.log(1)\n}\n"
 
 /** The programs of the scratch checkout, by path under `tests/link`. */
 const PROGRAMS = {
-  // Reads a sibling directory, a module of std/, a package of its own and four named paths.
+  // Reads a sibling directory, two modules of std/, a package of its own and four
+  // named paths. nish/json-number has a private JsonNumberSource too, whose
+  // symbol is then spelled with that module's path from here.
   "prog/main.ts":
     'import { twice } from "../lib/twice"\nimport { padStart } from "nish/text"\nimport { one } from "one"\n' +
-    'import { readFileSync } from "nish:fs"\n\n// docs/prose.md is only a comment.\nexport const main = (): void => {\n' +
-    '  console.log(padStart(twice(one()) === 2 ? "ab" : "c", 4, "."))\n' +
+    'import { JsonNumberString } from "nish/json-number"\nimport { readFileSync } from "nish:fs"\n\n' +
+    "// docs/prose.md is only a comment.\ninterface JsonNumberSource {\n  width: i32\n}\n\n" +
+    "export const main = (): void => {\n  const own: JsonNumberSource = { width: 2 }\n" +
+    '  console.log(padStart(twice(one()) === 2 ? "ab" : "c", new JsonNumberString("ab").size() + own.width, "."))\n' +
     '  console.log(readFileSync("examples/data.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("./std/license.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("package.json").unwrapOr(""))\n' +
     '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n}\n',
   "shelf/notes.txt": "notes\n",
-  // Imports a module of std/ by its path, which is the compile's to follow, and
-  // has a function of the same name as a private one there, so the module's
-  // symbols are spelled with its path from here.
+  // Imports a module of std/ by its path, which is the compile's to follow.
   "direct/main.ts":
-    'import { padStart, trimStart } from "../../../std/text.ts"\n\n' +
-    "const isTextBlankByte = (code: i32): boolean => code === 7\n\nexport const main = (): void => {\n" +
-    '  console.log(padStart(trimStart(" ab"), isTextBlankByte(7) ? 4 : 3, "."))\n}\n',
+    'import { padStart } from "../../../std/text.ts"\n\nexport const main = (): void => {\n' +
+    '  console.log(padStart("ab", 4, "."))\n}\n',
   "prog/expected.stdout": "..ab\n",
   "prog/node_modules/one/package.json":
     '{ "name": "one", "version": "1.0.0", "exports": { ".": { "nish": "./index.ts" } } }\n',
@@ -409,7 +410,7 @@ export const outputKeySections = async () => {
   // checkout at another depth compiles to other text for the same program.
   const deep = path.join(scratch, "three", "levels", "down")
   fs.mkdirSync(path.dirname(deep), { recursive: true })
-  const deeper = movedBy(before.direct, await outputKey(twinOf(base, deep).top, nish(deep), "direct"))
+  const deeper = movedBy(before.prog, await outputKey(twinOf(base, deep).top, nish(deep), "prog"))
   check("output-key: a checkout at another depth gives the same key", deeper === null, JSON.stringify(deeper))
 
   // A source whose headers cannot be listed stands for all of runtime/, so a
