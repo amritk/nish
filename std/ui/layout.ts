@@ -316,6 +316,8 @@ export class Layout {
   private readonly queue: UiNode[] = []
   private readonly walk: UiNode[] = []
   private readonly out: Measured = new Measured()
+  // The parent of a box that is laid out by itself. Made at the first of those.
+  private aside: Frame | null = null
   private winW: f64 = -1e300
   private winH: f64 = -1e300
   private scale: f64 = 1
@@ -443,6 +445,20 @@ export class Layout {
   }
 
   /**
+   * Whether a box is out of the flow with an inset on each axis. Its parent then takes
+   * nothing from it, neither its size nor its place, so it can be laid out by itself.
+   *
+   * @internal
+   */
+  isApart(id: i32): boolean {
+    return (
+      this.choice(id, ABSOLUTE) !== 0 &&
+      (this.length(id, INSET) !== AUTO || this.length(id, INSET + 2) !== AUTO) &&
+      (this.length(id, INSET + 1) !== AUTO || this.length(id, INSET + 3) !== AUTO)
+    )
+  }
+
+  /**
    * Sets the window. A side below 0 is no limit.
    *
    * @param w - the width.
@@ -516,8 +532,9 @@ export class Layout {
   }
 
   /**
-   * Lays out a node whose own size does not depend on its parent now: the top of a
-   * tree, or a fixed box. Then goes on to each node below that a new size reaches.
+   * Lays out a node its parent does not have to be laid out for: the top of a tree, a
+   * fixed box, or one that is apart. Then goes on to each node below that a new size
+   * reaches.
    *
    * @param root - the node.
    * @param laidOut - takes the nodes that were laid out, a level at a time.
@@ -532,7 +549,12 @@ export class Layout {
       this.sizeTop(root)
     }
     const queue = this.queue
-    queue.push(root)
+    const above = root.parent
+    if (above !== null && this.isApart(root.id)) {
+      this.sizeApart(root, above)
+    } else {
+      queue.push(root)
+    }
     // The queue grows while it is walked.
     for (const n of queue) {
       this.keep(n.id, DONE, 1)
@@ -548,6 +570,17 @@ export class Layout {
     }
     empty(queue)
     this.snapAll(root, moved)
+  }
+
+  /**
+   * Moves a node to where its shift puts it now, with all that is in it.
+   *
+   * @param n - the node, which was laid out before.
+   * @param moved - takes the ones that this frame did not lay out.
+   * @internal
+   */
+  shift(n: UiNode, moved: UiNode[]): void {
+    this.snapAll(n, moved)
   }
 
   // --- small readers ---
@@ -1686,6 +1719,19 @@ export class Layout {
     return true
   }
 
+  // Settles a box that is apart in a parent that stays as it is. The frame is not one of
+  // `frames`, so that `drain` answers what the box asks and does not go on to its parent.
+  private sizeApart(n: UiNode, above: UiNode): void {
+    const f = this.aside ?? new Frame(above)
+    this.aside = f
+    f.n = above
+    f.w = this.got(above.id, BOX)
+    f.h = this.got(above.id, BOX + 1)
+    while (!this.settleAbsolute(f, n, false)) {
+      this.drain()
+    }
+  }
+
   // The size a box out of the flow sets, or the one its two insets leave.
   private between(id: i32, axis: i32, of: f64): f64 {
     const own = this.pixels(id, slot(SIZE, axis), of)
@@ -1786,8 +1832,8 @@ export class Layout {
 
   private snap(n: UiNode, left: f64, top: f64, moved: UiNode[]): void {
     const id = n.id
-    const x = left + this.got(id, REL)
-    const y = top + this.got(id, REL + 1)
+    const x = left + this.got(id, REL) + n.shiftX
+    const y = top + this.got(id, REL + 1) + n.shiftY
     const isNew = this.isLaidOut(id)
     if (!isNew && !this.isForced && x === this.got(id, ORIGIN) && y === this.got(id, ORIGIN + 1)) {
       return

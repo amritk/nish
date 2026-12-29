@@ -32,16 +32,18 @@
  * **What a node draws**, in this order: its background, its border in the colour
  * of its text, its image, and its text, in the font of the node or else in
  * `nish/raster`'s. `rounded` curves the corners of the first three. Its children are
- * drawn over it, in order, and may be outside its box. A tree is drawn over the ones
- * whose top was made before its own.
+ * drawn over it, in order, and may be outside its box, unless it has `clip`: then
+ * what is in it shows only inside its border. A tree is drawn over the ones whose top
+ * was made before its own.
  *
  * **Opacity** makes each thing in the node fainter on its own. Where two of them
  * overlap, the lower one shows through the upper one.
  *
  * **Damage** is the parts of the window whose pixels may differ from the last
- * frame's: at most 8 rectangles that do not overlap, or the whole window. A node
- * that comes out as it was adds none, even when it was laid out again. A painter
- * that kept its last frame draws only the damage.
+ * frame's: at most 8 rectangles that do not overlap, and one around them all where
+ * there would be more. A node that comes out as it was adds none, even when it was laid
+ * out again, and neither does what a clip cuts off. A painter that kept its last frame
+ * draws only the damage.
  *
  * **Each node has a range of the list**, so a frame makes the ops again only for
  * the nodes that `Dirty` was told about. The ranges are not in the order they are
@@ -56,7 +58,7 @@ import { Ui, UiNode } from "./node"
 const RECTS: i32 = 8
 
 // The numbers of a node in `ranges`.
-const WORDS: i32 = 7
+const WORDS: i32 = 8
 const START: i32 = 0
 const COUNT: i32 = 1
 const ROOM: i32 = 2
@@ -67,6 +69,8 @@ const BYTE_ROOM: i32 = 5
 const PARENT: i32 = 6
 const TOP: i32 = -1
 const UNSEEN: i32 = -2
+// 1 for a node whose range ends with the start of a clip.
+const CLIP: i32 = 7
 
 // The numbers of a node in `looks`: the sides of what it draws, then its opacity.
 const SIDES: i32 = 5
@@ -151,6 +155,8 @@ export class Paint {
   private readonly looks: f64[] = []
   // `null` ends the opacity of a node whose children are done.
   private readonly stack: (UiNode | null)[] = []
+  // The nodes whose clip `walk` is in, from the outermost. Each is in `stack` a second time.
+  private readonly clips: UiNode[] = []
   private readonly box: Shape = new Shape()
   private readonly shown: Shape = new Shape()
   // What the list was made for. No tree has a scale of 0, so the first `update` makes the whole list.
@@ -269,11 +275,11 @@ export class Paint {
    * @param i - which rectangle, from 0.
    */
   walk(i: i32): void {
-    const { stack, looks } = this
-    const left = toF64(this.side(i, 0))
-    const top = toF64(this.side(i, 1))
-    const right = toF64(this.side(i, 2))
-    const bottom = toF64(this.side(i, 3))
+    const { stack, looks, clips } = this
+    let left = toF64(this.side(i, 0))
+    let top = toF64(this.side(i, 1))
+    let right = toF64(this.side(i, 2))
+    let bottom = toF64(this.side(i, 3))
     this.spanCount = 0
     for (const root of this.ui.nodes) {
       if (root.parent !== null) {
@@ -288,23 +294,50 @@ export class Paint {
           continue
         }
         const { id, children } = n
+        if (clips.length > 0 && n === clips[clips.length - 1]) {
+          this.span(1, 1)
+          clips.pop()
+          left = toF64(this.side(i, 0))
+          top = toF64(this.side(i, 1))
+          right = toF64(this.side(i, 2))
+          bottom = toF64(this.side(i, 3))
+          for (const c of clips) {
+            left = larger(left, getLength(looks, cell(c.id, SIDES, 0)))
+            top = larger(top, getLength(looks, cell(c.id, SIDES, 1)))
+            right = smaller(right, getLength(looks, cell(c.id, SIDES, RIGHT)))
+            bottom = smaller(bottom, getLength(looks, cell(c.id, SIDES, BOTTOM)))
+          }
+          continue
+        }
         const alpha = getLength(looks, cell(id, SIDES, ALPHA))
         // A node made since the last frame has no opacity here either.
         if (!(alpha > CLEAR)) {
+          continue
+        }
+        const isNear =
+          getLength(looks, cell(id, SIDES, 0)) < right &&
+          getLength(looks, cell(id, SIDES, 1)) < bottom &&
+          getLength(looks, cell(id, SIDES, RIGHT)) > left &&
+          getLength(looks, cell(id, SIDES, BOTTOM)) > top
+        const isClip = this.word(id, CLIP) !== 0
+        if (isClip && !isNear) {
+          // Nothing in it shows either.
           continue
         }
         if (alpha < SOLID) {
           const nothing: UiNode | null = null
           stack.push(nothing)
         }
-        if (
-          alpha < SOLID ||
-          (getLength(looks, cell(id, SIDES, 0)) < right &&
-            getLength(looks, cell(id, SIDES, 1)) < bottom &&
-            getLength(looks, cell(id, SIDES, RIGHT)) > left &&
-            getLength(looks, cell(id, SIDES, BOTTOM)) > top)
-        ) {
+        if (alpha < SOLID || isNear) {
           this.span(this.word(id, START), this.word(id, COUNT))
+        }
+        if (isClip) {
+          stack.push(n)
+          clips.push(n)
+          left = larger(left, getLength(looks, cell(id, SIDES, 0)))
+          top = larger(top, getLength(looks, cell(id, SIDES, 1)))
+          right = smaller(right, getLength(looks, cell(id, SIDES, RIGHT)))
+          bottom = smaller(bottom, getLength(looks, cell(id, SIDES, BOTTOM)))
         }
         for (let k = toI32(children.length) - 1; k >= 0; k--) {
           if (k < toI32(children.length)) {
@@ -422,10 +455,15 @@ export class Paint {
         i++
       }
     }
-    const at = this.damageCount
+    let at = this.damageCount
     if (at < 0 || at >= RECTS) {
-      this.whole()
-      return
+      for (let k: i32 = 0; k < RECTS; k++) {
+        left = lower(left, this.side(k, 0))
+        top = lower(top, this.side(k, 1))
+        right = higher(right, this.side(k, 2))
+        bottom = higher(bottom, this.side(k, 3))
+      }
+      at = 0
     }
     while (toI32(damage.length) < RECTS * 4) {
       damage.push(NO)
@@ -437,36 +475,66 @@ export class Paint {
     this.damageCount = at + 1
   }
 
-  private hurtNode(id: i32): void {
+  // No more than the clips the node is in let show. Where one of those moved, or began or
+  // ceased to clip, `renew` hurts all of it, so it does not matter which of the two was first.
+  private hurtNode(n: UiNode): void {
     const { looks } = this
-    this.hurt(
-      getLength(looks, cell(id, SIDES, 0)),
-      getLength(looks, cell(id, SIDES, 1)),
-      getLength(looks, cell(id, SIDES, RIGHT)),
-      getLength(looks, cell(id, SIDES, BOTTOM))
-    )
+    const { id } = n
+    let left = getLength(looks, cell(id, SIDES, 0))
+    let top = getLength(looks, cell(id, SIDES, 1))
+    let right = getLength(looks, cell(id, SIDES, RIGHT))
+    let bottom = getLength(looks, cell(id, SIDES, BOTTOM))
+    if (this.ui.hasClip && this.isAtHome(n)) {
+      let p = n.parent
+      while (p !== null) {
+        if (this.word(p.id, CLIP) !== 0) {
+          left = larger(left, getLength(looks, cell(p.id, SIDES, 0)))
+          top = larger(top, getLength(looks, cell(p.id, SIDES, 1)))
+          right = smaller(right, getLength(looks, cell(p.id, SIDES, RIGHT)))
+          bottom = smaller(bottom, getLength(looks, cell(p.id, SIDES, BOTTOM)))
+        }
+        p = p.parent
+      }
+    }
+    this.hurt(left, top, right, bottom)
+  }
+
+  // Whether each node from this one up has the parent it was drawn in.
+  private isAtHome(n: UiNode): boolean {
+    let at = n
+    let p = n.parent
+    while (p !== null) {
+      if (this.word(at.id, PARENT) !== p.id) {
+        return false
+      }
+      at = p
+      p = p.parent
+    }
+    return this.word(at.id, PARENT) === TOP
   }
 
   // The opacity, or what the nodes are over, changed: that shows wherever one of them draws.
   private hurtTree(top: UiNode): void {
     const { stack } = this
-    this.hurtNode(top.id)
+    this.hurtNode(top)
     stack.push(top)
     while (stack.length > 0) {
       const n = this.unstack()
       if (n !== null) {
         for (const child of n.children) {
-          this.hurtNode(child.id)
+          this.hurtNode(child)
           stack.push(child)
         }
       }
     }
   }
 
-  // Empties a list but for its first op, the end of an opacity that `walk` uses for every node.
+  // Empties a list but for its first two ops, the end of an opacity and of a clip, which
+  // `walk` uses for every node.
   private begin(list: DisplayList): void {
     list.clear()
     list.popOpacity()
+    list.popClip()
     this.wasted = 0
     this.wastedBytes = 0
   }
@@ -521,6 +589,7 @@ export class Paint {
     setLength(looks, cell(id, SIDES, RIGHT), this.right)
     setLength(looks, cell(id, SIDES, BOTTOM), this.bottom)
     setLength(looks, cell(id, SIDES, ALPHA), n.alpha)
+    this.setWord(id, CLIP, n.isClip ? 1 : 0)
   }
 
   // Makes the ops of one node again.
@@ -535,7 +604,9 @@ export class Paint {
     const oldStart = this.word(id, START)
     const oldByteStart = this.word(id, BYTE_START)
     const above = parent === null ? TOP : parent.id
-    const isOver = this.word(id, PARENT) !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
+    const isRecut = (this.word(id, CLIP) !== 0) !== n.isClip
+    const isOver =
+      isRecut || this.word(id, PARENT) !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
     if (
       !isOver &&
       count === this.word(id, COUNT) &&
@@ -545,7 +616,12 @@ export class Paint {
       list.cut(start, byteStart)
       return
     }
-    this.hurtNode(id)
+    if (isRecut && n.isClip) {
+      // What is cut off from now on showed until now.
+      this.hurtTree(n)
+    } else {
+      this.hurtNode(n)
+    }
     if (count <= this.word(id, ROOM) && byteCount <= this.word(id, BYTE_ROOM)) {
       list.move(list, start, oldStart, count, byteStart, oldByteStart, byteCount)
       list.cut(start, byteStart)
@@ -560,7 +636,7 @@ export class Paint {
     if (isOver) {
       this.hurtTree(n)
     } else {
-      this.hurtNode(id)
+      this.hurtNode(n)
     }
   }
 
@@ -584,8 +660,28 @@ export class Paint {
     this.spare = from
   }
 
-  // Adds the ops of a node at the end of the list, and works out the sides of what they draw.
+  // Adds the ops of a node at the end of the list, and works out the sides of what they
+  // draw. The last op of a node that clips is the start of the clip its children are in.
   private build(n: UiNode): void {
+    this.draw(n)
+    if (n.isClip) {
+      const { scale, box } = this
+      const { layout } = this.ui
+      const x = Math.round(n.x() * scale)
+      const y = Math.round(n.y() * scale)
+      const w = Math.round((n.x() + n.w()) * scale) - x
+      const h = Math.round((n.y() + n.h()) * scale) - y
+      const left = larger(layout.length(n.id, slot(BORDER, 0)), NOTHING) * scale
+      const top = larger(layout.length(n.id, slot(BORDER, 1)), NOTHING) * scale
+      const right = larger(layout.length(n.id, slot(BORDER, 2)), NOTHING) * scale
+      const bottom = larger(layout.length(n.id, slot(BORDER, 3)), NOTHING) * scale
+      this.list.pushClip(box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING)))
+      // `walk` looks inside where the sides meet the damage.
+      this.reach(x, y, w, h)
+    }
+  }
+
+  private draw(n: UiNode): void {
     const { list, scale, box, ui } = this
     const { id } = n
     const { layout } = ui

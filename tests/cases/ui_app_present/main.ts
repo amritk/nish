@@ -117,8 +117,8 @@ const caps = (t: Suite): void => {
   GFX_FRAMEBUFFER_WINDOW[1] = 2160
   app.draw()
   t.ok('a larger one has a picture made smaller, of the same proportions', drawn(3739, 2103))
-  t.ok('which the nodes are made smaller with', list.num(1, 2) === 3739 && list.num(1, 3) === 2103)
-  t.ok('and still touch where they touched', list.num(3, 0) === 17 && list.num(3, 0) + list.num(3, 2) === list.num(4, 0))
+  t.ok('which the nodes are made smaller with', list.num(2, 2) === 3739 && list.num(2, 3) === 2103)
+  t.ok('and still touch where they touched', list.num(4, 0) === 17 && list.num(4, 0) + list.num(4, 2) === list.num(5, 0))
   t.ok('while the layout keeps the pixels of the window', board.w() === 3840 && board.h() === 2160)
 }
 

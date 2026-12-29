@@ -179,6 +179,9 @@ const orAuto = (v: i32): f64 => (v < 0 ? AUTO : toF64(v))
 // NaN, which `AUTO` is too, is not above 0 either.
 const amount = (v: f64): f64 => (v > 0 ? Math.min(v, HUGE) : 0)
 
+// How far a node is moved. Further than this, no box is.
+const far = (v: f64): f64 => (v >= -1e12 ? Math.min(v, 1e12) : v < 0 ? -1e12 : NONE)
+
 // The highest number of each choice.
 const lastOf = (what: i32): i32 => {
   if (what === FLOW) {
@@ -262,6 +265,10 @@ export class UiNode {
   fill: i32 = -1
   /** The radius of the corners. */
   cornerPx: i32 = 0
+  /** How far `shift` moves the node to the right. */
+  shiftX: f64 = 0
+  /** How far `shift` moves the node down. */
+  shiftY: f64 = 0
   /** @internal */
   readonly id: i32
   /** @internal */
@@ -278,6 +285,10 @@ export class UiNode {
   isChecked: boolean = false
   /** Whether the node looks pressed. */
   isPressed: boolean = false
+  /** Whether what is in the node is cut off at its edges. `clip` sets it. */
+  isClip: boolean = false
+  /** Whether the next frame moves the node to another shift. @internal */
+  isShifted: boolean = false
 
   /** @internal */
   constructor(ui: Ui, isRow: boolean) {
@@ -1257,6 +1268,44 @@ export class UiNode {
   }
 
   /**
+   * Moves the node, with all that is in it, from where the layout put it. Nothing is laid
+   * out for it, and nothing makes room: a frame draws the node, and the pointer finds it,
+   * in the new place. It is what a scrolled view does to its content.
+   *
+   * @param x - the pixels to the right. NaN counts as 0, and none is further than 1e12.
+   * @param y - the pixels down, in the same way.
+   * @returns the node.
+   */
+  shift(x: f64, y: f64): UiNode {
+    const toX = far(x)
+    const toY = far(y)
+    if (toX !== this.shiftX || toY !== this.shiftY) {
+      this.shiftX = toX
+      this.shiftY = toY
+      this.ui.dirty.shift(this)
+    }
+    return this
+  }
+
+  /**
+   * Cuts what is in the node off at its edges: the part outside is not drawn, and the
+   * pointer does not find it. The corners cut nothing off, however round they are. The
+   * node's size does not change, so give it one, or `minHeight(0)` in a column that is to
+   * shrink it.
+   *
+   * @param v - `false` to show what is outside again. This is how a node starts.
+   * @returns the node.
+   */
+  clip(v: boolean): UiNode {
+    if (v !== this.isClip) {
+      this.isClip = v
+      this.ui.hasClip = true
+      this.ui.dirty.paint(this)
+    }
+    return this
+  }
+
+  /**
    * Sets what the image of the node does when the node has another shape. It is
    * `Fit.Fill` until this is called.
    *
@@ -1374,6 +1423,7 @@ export class UiNode {
     this.children.push(n)
     // A frame may have laid out the child as the top of a tree, in another size.
     this.ui.dirty.size(n)
+    this.ui.dirty.content(this)
     return this
   }
 
@@ -2145,7 +2195,13 @@ export class UiNode {
   /** @internal */
   isAbsolute(v: boolean): UiNode {
     if (this.ui.layout.choose(this.id, ABSOLUTE, v ? 1 : 0)) {
-      this.ui.dirty.size(this)
+      const { parent } = this
+      const { dirty } = this.ui
+      dirty.size(this)
+      // The line it leaves closes, also when nothing it does from now on moves its parent.
+      if (parent !== null) {
+        dirty.content(parent)
+      }
     }
     return this
   }
@@ -2572,6 +2628,9 @@ export class Ui {
   windowH: i32 = -1
   /** @internal */
   scale: f64 = 1
+  // Whether a node ever cut off what is in it. The pointer looks for one only then.
+  /** @internal */
+  hasClip: boolean = false
   /** The event a handler was called for. The next one overwrites it, so copy out what you keep. */
   readonly event: UiEvent = new UiEvent()
   /** @internal */
