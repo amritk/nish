@@ -79,7 +79,7 @@ other's wake-ups as its own. The program gives each pool its own range.
 
 Rows UPSTREAM-1 to UPSTREAM-6 are the shapes an attacker's traffic can take,
 each checked and found to hold. UPSTREAM-7, UPSTREAM-8, UPSTREAM-12 and
-UPSTREAM-13 were fixed before merge and are counted as fixed in the index;
+UPSTREAM-13 were fixed before merge;
 UPSTREAM-9 to UPSTREAM-11 and UPSTREAM-14 are accepted and not counted. The
 table is in id order.
 

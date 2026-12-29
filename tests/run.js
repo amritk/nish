@@ -159,6 +159,7 @@ import {
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
 import { stdPropertySections } from "./suite/property.js"
+import { securityCountsSections } from "./suite/security-counts.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
 import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
 import {
@@ -168,6 +169,7 @@ import {
   gfxMat4AllocSections,
   gfxPageScopeSections,
 } from "./suite/gfx.js"
+import { syncMainSections } from "./suite/sync-main.js"
 import {
   memAwfySections,
   benchSections,
@@ -269,6 +271,7 @@ gfxSections()
 await hostSocketSections()
 jsonCoerceCorpusSections()
 uiProgramsSections()
+securityCountsSections()
 
 // A filtered run's `tail` groups are shard 1's, and the line below names them.
 for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
@@ -354,6 +357,7 @@ tiersSections()
 pageCSections()
 await pageJoltSections()
 await linkGroupsSections()
+syncMainSections()
 ciCostSections()
 
 summarise()

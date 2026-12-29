@@ -91,8 +91,7 @@ with the reason in `whyRefused()`, and sends nothing (#2399;
 Rows HANDLER-1 to HANDLER-6 are the shapes an attacker's traffic can take,
 each checked and found to hold; they are recorded so that the audit can see
 what was tried. HANDLER-7 and HANDLER-8 are accepted. HANDLER-9 to
-HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge and are counted
-as fixed in the index; none is open. HANDLER-16, HANDLER-19 and HANDLER-24 hold; HANDLER-17 is accepted.
+HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge; none is open. HANDLER-16, HANDLER-19 and HANDLER-24 hold; HANDLER-17 is accepted.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |

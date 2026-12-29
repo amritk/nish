@@ -1631,6 +1631,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/gen-reference.mjs", "the generator, whose --check lint runs"],
       ["scripts/language-pages.mjs", "the generator's language half"],
       ["scalar.config.json", "the site's routes, which the generator writes"],
+      ["scripts/sync-main.mjs", "the paths a merge regenerates"],
+      ["tests/suite/sync-main.js", "a fixture's file"],
       ["tests/ci-scope/related.js", "a fixture's file"],
     ]
     // The one file that names a plan while no section opens any: its plans are a fixture's.

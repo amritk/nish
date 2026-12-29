@@ -64,8 +64,8 @@ Rows ROUTE-1 to ROUTE-7 are the shapes an attacker's target can take, each
 checked and found to hold; they are recorded so that the audit can see what
 was tried. ROUTE-8 and ROUTE-9 are accepted. ROUTE-10 to ROUTE-12 are what the
 exact-path table adds to the surface, and ROUTE-13 what the packed method
-compare adds, checked the same way, and ROUTE-14 what the step table adds. None is counted as
-fixed or open in the index.
+compare adds, checked the same way, and ROUTE-14 what the step table adds. None is a
+fixed or open finding.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
