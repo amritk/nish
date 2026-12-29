@@ -122,6 +122,8 @@ export const stopwatch = (now) => {
       const at = now()
       close(open?.piece.link ? printed : at)
       start(false, key, at, true)
+      // One that prints nothing before a link program gives it all its time.
+      printed = at
     },
     /** The lines of the link program `name` start; `judged` is false when its time is not its own. */
     link: (name, judged) => {

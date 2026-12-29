@@ -41,10 +41,10 @@ const totalProblem = (costs, total) => {
 }
 
 /** The rows that are of no section and no program: what was renamed or removed kept its row. */
-const staleRows = (costs, { sections, links }) => {
+const staleRows = (costs, { sections, links }, own = OWN_ROWS) => {
   const { link, shardOne: _, ...rest } = costs
   return [
-    ...Object.keys({ ...rest, ...OWN_ROWS }).filter((key) => !sections.includes(key)),
+    ...Object.keys({ ...rest, ...own }).filter((key) => !sections.includes(key)),
     ...Object.keys(link)
       .filter((name) => !links.includes(name))
       .map((name) => `link/${name}`),
@@ -75,6 +75,8 @@ export const suiteBudgetSections = () => {
       totalProblem({ ...costs, bench: costs.bench + TOTAL }, TOTAL) ?? ""
     )
   )
+  const sum = rowsTotal({ shardOne: 1, bench: 2, link: { one: 4 } }, { playground: 8 })
+  check("suite-budget: the sum is of every row of both tables", sum === 15, String(sum))
   const names = { sections: [...Object.keys(DEALT_SECTIONS), ...KEYED_SECTIONS], links: [...linkTests] }
   const stale = staleRows(costs, names)
   check(
@@ -84,11 +86,12 @@ export const suiteBudgetSections = () => {
   )
   const renamed = staleRows(
     { shardOne: 1, gone: 1, bench: 1, link: { goneToo: 1, [linkTests[0]]: 1 } },
-    names
+    names,
+    { goneAsWell: 1, playground: 1 }
   )
   check(
     "suite-budget: a row whose section or program is gone is named",
-    isDeepStrictEqual(renamed, ["gone", "link/goneToo"]),
+    isDeepStrictEqual(renamed, ["gone", "goneAsWell", "link/goneToo"]),
     renamed.join(", ")
   )
 
@@ -124,6 +127,11 @@ export const suiteBudgetSections = () => {
       false,
     ],
     ["a link program past its own seconds fails", piece("hidden", 60 * TIMES + 1, { link: true }), true],
+    [
+      "a section shard 1 alone runs is held to OWN_ROWS",
+      piece("playground", OWN_ROWS.playground * TIMES),
+      false,
+    ],
     ["a section is not held to a link program's row", piece("shown", OVER + 1), true],
     ["a piece with a failed check is not judged", piece("big", 1000, { failed: 1 }), false],
     ["a piece that passed nothing is not judged", piece("big", 1000, { passed: 0 }), false],
@@ -181,14 +189,39 @@ export const suiteBudgetSections = () => {
   clocked.at(33)
   clocked.section("a")
   clocked.at(40)
-  const timed = clocked.end().map((p) => [p.key, p.link, p.seconds, p.passed, p.failed, p.judged])
+  clocked.line(true)
+  clocked.link("three", true)
+  clocked.at(42)
+  clocked.line(true)
+  clocked.at(50)
+  clocked.section("silent")
+  clocked.at(55)
+  clocked.link("four", true)
+  clocked.at(56)
+  clocked.line(true)
+  clocked.at(60)
+  const other = made()
+  other.section("last")
+  other.at(4)
+  const timed = [...clocked.end(), ...other.end()].map((p) => [
+    p.key,
+    p.link,
+    p.seconds,
+    p.passed,
+    p.failed,
+    p.judged,
+  ])
   check(
     "suite-budget: a section lasts to the next one and adds up, and a program from the line before its first to its last",
     isDeepStrictEqual(timed, [
-      ["a", false, 4 + 7, 1, 0, true],
+      ["a", false, 4 + 7, 2, 0, true],
       ["one", true, 20 - 14, 1, 0, true],
       ["two", true, 29 - 20, 0, 1, false],
       ["b", false, 3, 0, 0, true],
+      ["three", true, 42 - 40, 1, 0, true],
+      ["silent", false, 0, 0, 0, true],
+      ["four", true, 56 - 50, 1, 0, true],
+      ["last", false, 4, 0, 0, true],
     ]),
     JSON.stringify(timed)
   )
@@ -197,7 +230,7 @@ export const suiteBudgetSections = () => {
   const elsewhere = [{ env: {} }, { platform: "darwin" }, { arch: "arm64" }, { filter: "net" }]
   check(
     "suite-budget: only a run of whole sections in CI on Linux x64 is held to it",
-    enforced(ci) && elsewhere.every((other) => !enforced({ ...ci, ...other }))
+    enforced(ci) && elsewhere.every((off) => !enforced({ ...ci, ...off }))
   )
   check(
     "suite-budget: a limit is past both numbers",
