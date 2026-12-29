@@ -304,10 +304,11 @@ const TABLE = {
     ["tests/self/seed.js"],
     ONLY({ sections: "selfHosting" }),
   ],
-  "the declared differences from the last release: the section that checks them": [
-    ["tests/nish-cmp/declared.js", ...added("tests/nish-cmp/new.js")],
-    ONLY({ sections: "selfHosting" }),
-  ],
+  "the declared differences from the last release: the section that checks them, and the one that scans for names":
+    [
+      ["tests/nish-cmp/declared.js", ...added("tests/nish-cmp/new.js")],
+      ONLY({ sections: "ciScope selfHosting" }),
+    ],
   "a workflow: the filters that read it": [
     ["package.json"],
     ONLY({ words: "ci.yml wp12 wp19 third-party-licence" }),

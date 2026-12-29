@@ -433,8 +433,8 @@ files:
 | --- | --- |
 | `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one also runs the four sections that scan every file's name (`SCANNERS`) and those that list its directory |
 | `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none |
-| a file of a new `tests/link/<name>/` | that program alone |
-| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, beside the `nish-cmp` job |
+| a file of a new `tests/link/<name>/` | that program alone; a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
+| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, and `ciScope`, which looks in every test file for the name of a document, beside the `nish-cmp` job |
 | a golden case, a link program | that case or program, whatever imports it, and the sections whose row names it |
 | `tests/suite/<area>.js` | that area's sections, and every case for `cases.js` |
 | `tests/suite/link.js` | its own sections, and one link program in ten (`LINK_SAMPLE`) |
@@ -476,7 +476,7 @@ file:
   section that starts to open a note is chosen for it by its row alone. A row
   that is untraced, or that names everything, does not count;
 - a file of `REFERENCE_DIRS` in a directory no row reads, which today is
-  `rfcs/`.
+  `.refcache/` and `rfcs/`.
 
 A new document outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/` and
 `docs/reference/`) runs `ciScope` among the scanners, because its name has not

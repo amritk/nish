@@ -569,12 +569,18 @@ export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/referenc
 /**
  * Files kept to be compared with: other implementations' sources, the text of
  * standards, their vectors. One no row names runs the sections that read its
- * directory, which is none for `rfcs/`.
+ * directory, which is none for `.refcache/` and `rfcs/`.
  */
-export const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schema-suite/**"]
+const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schema-suite/**"]
 
 /** The differences from the last release that `nish-cmp` allows, one file to a pull request. */
 const DECLARATIONS = ["tests/nish-cmp/*.js"]
+
+/**
+ * What a declaration runs beside the `nish-cmp` job: the section that checks
+ * them, and the one that looks in every test file for the name of a document.
+ */
+const DECLARATION_CHECKS = ["selfHosting", "ciScope"]
 
 /** The lanes a pull request leaves to the Release PR and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
@@ -1459,11 +1465,18 @@ const readersOf = (file, tree) => {
   return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(near(tree.rows[key]), file))
 }
 
-/** The sections whose row names a file of the {@link REFERENCE_DIRS} directory `file` is in; none for a file in none. */
-const referenceReaders = (file, tree) => {
-  const dir = REFERENCE_DIRS.filter((glob) => matches(file, [glob]))
-  const kept = dir.length === 0 ? [] : [...tree.files].filter((f) => matches(f, dir))
-  return [...new Set(kept.flatMap((f) => readersOf(f, tree)))]
+/**
+ * The sections whose row names a file of the {@link REFERENCE_DIRS} directory
+ * `file` is in; none for a file in none. `known` keeps each directory's answer,
+ * since a change often adds many files to one.
+ */
+const referenceReaders = (file, tree, known) => {
+  const dir = REFERENCE_DIRS.find((glob) => matches(file, [glob]))
+  if (dir !== undefined && !known.has(dir)) {
+    const kept = [...tree.files].filter((f) => matches(f, [dir]))
+    known.set(dir, new Set(kept.flatMap((f) => readersOf(f, tree))))
+  }
+  return known.get(dir) ?? []
 }
 
 /**
@@ -1476,13 +1489,11 @@ const listersOf = (file, old, tree) => {
   const dirs = changedListings(file, old)
   const apart = matches(file, [...REFERENCE_DIRS, ...DOCUMENT_DIRS]) || unreadDocument(file, tree)
   const scanned = !matches(file, DOCUMENT_DIRS)
-  return tree.sections.filter((key) =>
-    dirs.some((dir) =>
-      !apart || (scanned && SCANNERS.includes(key))
-        ? listsDirectory(tree.rows[key], dir)
-        : (tree.rows[key].lists ?? []).includes(dir)
-    )
-  )
+  return tree.sections.filter((key) => {
+    const row = tree.rows[key]
+    const byGlob = !apart || (scanned && SCANNERS.includes(key))
+    return dirs.some((dir) => (byGlob ? listsDirectory(row, dir) : (row.lists ?? []).includes(dir)))
+  })
 }
 
 /** Every directory that holds one of `files`, at any depth. */
@@ -1528,6 +1539,9 @@ const wholeSuite = (reason, closed = false) => ({
   why: [],
 })
 
+/** Whether a selection names nothing. */
+const selectsNothing = (own) => Object.values(own).every((names) => names.length === 0)
+
 /**
  * What the suite runs for a change: the sections, link programs and golden
  * cases that read one of its files, by the reads `scripts/section-reads.mjs`
@@ -1557,6 +1571,7 @@ const relatedChecks = (files, tree) => {
   const picked = { sections: new Set(), links: new Set(), cases: new Set() }
   const added = new Set(files.filter((f) => NEW.includes(f.status ?? "")).map((f) => f.path))
   const old = directoriesOf(added.size === 0 ? [] : [...tree.files].filter((f) => !added.has(f)))
+  const references = new Map()
   const why = []
   let words = []
   let examples = false
@@ -1566,18 +1581,18 @@ const relatedChecks = (files, tree) => {
         picked[list].add(name)
       }
     }
-    if (Object.values(own).some((names) => names.length > 0)) {
+    if (!selectsNothing(own)) {
       why.push(`${p}: ${related(own)}`)
     }
   }
   for (const file of files) {
     const p = file.path
-    if ([p, file.previous].filter(Boolean).every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
+    const both = [p, file.previous].filter(Boolean)
+    if (both.every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
       words = FOCUS
       why.push(`${p}: ${FOCUS.join(", ")}`)
       continue
     }
-    const both = [p, file.previous].filter(Boolean)
     const moved = file.status === "removed" || file.status === "renamed" || both.length > 1
     if (both.every((f) => unreadDocument(f, tree) && (!moved || matches(f, DOCUMENT_DIRS)))) {
       examples ||= matches(p, EXAMPLES_READS)
@@ -1593,7 +1608,7 @@ const relatedChecks = (files, tree) => {
     }
     const program = programOf(p, tree)
     if (matches(p, DECLARATIONS)) {
-      pick(p, { sections: [SELF_HOSTING] })
+      pick(p, { sections: DECLARATION_CHECKS })
       continue
     }
     if (program?.[0] === "links" && !old.has(`tests/link/${program[1]}`) && added.has(p)) {
@@ -1630,10 +1645,10 @@ const relatedChecks = (files, tree) => {
     if (early && own.links.length === 0 && own.sections.every((key) => SCANNERS.includes(key))) {
       return wholeSuite(`${p} is read before the first section`)
     }
-    if (Object.values(own).every((names) => names.length === 0)) {
-      own.sections.push(...referenceReaders(p, tree))
+    if (selectsNothing(own)) {
+      own.sections.push(...referenceReaders(p, tree, references))
     }
-    if (Object.values(own).every((names) => names.length === 0) && !matches(p, REFERENCE_DIRS)) {
+    if (selectsNothing(own) && !matches(p, REFERENCE_DIRS)) {
       return wholeSuite(`no row of tests/section-reads.json names ${p}`, true)
     }
     // Read by their whole directories, so this names no file.
