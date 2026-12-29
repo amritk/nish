@@ -458,7 +458,7 @@ the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `builder-loop` and seventy-nine programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `builder-loop` and eighty programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
@@ -494,6 +494,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
+`std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
 `std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,

@@ -540,8 +540,8 @@ const hold = (s: Scroll): void => {
 }
 
 /**
- * Puts a node in a view that scrolls. The view shows
- * nothing until it is in a tree and has a size.
+ * Puts a node in a view that scrolls. The view shows nothing until it is
+ * in a tree and has a size.
  *
  * @param child A node of the same tree with no parent. The view is its parent from here on.
  */

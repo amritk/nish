@@ -60,7 +60,6 @@ import { Scroll, scrollView } from "./scroll"
 
 const NONE: f64 = 0
 const ZERO: i32 = 0
-const ONE: i32 = 1
 const NO_ITEM: i32 = -1
 
 // The rows kept ready on each side of the view, so that Tab finds one to go to, and the most
@@ -72,6 +71,10 @@ const MOST_ROWS: i32 = 4096
 // that keeps a height for each has 8 bytes for each up to the last one that was in view.
 const MOST_ITEMS: i32 = 1 << 30
 const MOST_HEIGHTS: i32 = 1 << 24
+
+// How high a row counts as at least. A row with nothing in it yet would let any number of them
+// into the view, and the list would go through all its items.
+const LEAST: f64 = 1
 
 // Less than this is the rounding of the sums, and not another height.
 const SAME: f64 = 0.01
@@ -211,7 +214,7 @@ export class VirtualList {
     this.ui = ui
     this.count = count
     this.build = build
-    this.each = toF64(Math.max(ONE, height))
+    this.each = Math.max(LEAST, toF64(height))
     this.heights = isMeasured ? new Heights(this.each) : null
     this.scope = new Scope(ui.rt)
     this.body = ui.column().absolute().left(0).right(0).top(0)
@@ -378,7 +381,7 @@ export class VirtualList {
       for (const row of rows) {
         const i = row.index.peek()
         // One that got its item after the layout still has the height of the item before.
-        if (i >= 0 && row.since < ui.dirty.rounds && heights.put(i, ui.dirty.tall(row.slot))) {
+        if (i >= 0 && row.since < ui.dirty.rounds && heights.put(i, Math.max(LEAST, ui.dirty.tall(row.slot)))) {
           isOther = true
         }
       }
@@ -470,8 +473,8 @@ export const virtualList = (ui: Ui, count: Signal<i32>, rowHeight: i32, build: B
 /**
  * Makes a list whose rows are as high as what is in them. The first item in view stays where
  * it is while rows are measured, and a list at its end stays at its end. It shows the first
- * 16,777,216 items, and keeps 8 bytes for each item up to the furthest one that was in view,
- * rounded up to a power of two.
+ * 16,777,216 items and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
+ * the furthest one that was in view, rounded up to a power of two.
  *
  * @param estimate How high a row is until it was near the view. The nearer it is to the
  *   truth, the less the thumb of the scrollbar moves by itself.

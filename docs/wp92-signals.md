@@ -691,6 +691,16 @@ control. The colour of the focus ring is an effect, not a computed: a program
 with no computed skips a test on every update, and `nish/ui/node` keeps it so.
 A swap marks what section 7 says: paint for a colour, layout for a font size.
 
+S12 ships the list of sections 1 and 8. A row is not re-pointed by writing its
+context's fields: item `i` is on row `i % n`, and one `set` of the row's
+`index: Signal<i32>` moves it, so whatever a row binds follows by the usual
+marking and a step makes no graph node, no string and no arena memory. While the
+number of rows stays, an item in view keeps its row. An offset is a paint-only
+write, like an opacity: it moves boxes the last layout placed, and only the
+re-pointed rows are laid out. The heights a list measured are not signals but a
+tree of sums, 8 bytes an item up to the furthest one seen, so the row at an
+offset is found in one step for each bit of the count.
+
 ## Reproduce
 
 ```sh

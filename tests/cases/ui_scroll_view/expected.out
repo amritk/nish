@@ -1,0 +1,55 @@
+PASS  it goes as far as the child is higher than the view
+PASS  the child is as wide as the view
+PASS  the wheel scrolls
+PASS  the child is where the wheel moved it
+PASS  and nothing was laid out
+PASS  it stops at the start
+PASS  a wheel at the start asks for no frame
+PASS  one that is too large goes to the end
+PASS  and one at the end asks for no frame either
+PASS  a wheel that is no number does nothing
+PASS  by says whether it moved
+PASS  a place written before the first frame is kept
+PASS  one past the end becomes the end
+PASS  one that is no number becomes the start
+PASS  one before the start becomes the start
+PASS  the range is the one of the frame that shows it
+PASS  a child that shrinks takes the end with it
+PASS  a view with no height shows nothing, and goes nowhere
+PASS  and has its place when it is back
+PASS  a child that fits does not scroll
+PASS  the arrows go a line
+PASS  and back
+PASS  Page Down goes most of a view
+PASS  and Page Up as far back
+PASS  End goes to the end
+PASS  and Home to the start
+PASS  a key with Ctrl is not for the view
+PASS  a view that only goes sideways pages sideways
+PASS  the thumb is as long as the part in view
+PASS  and at the right edge
+PASS  there is none for the side that fits
+PASS  it is at the end when the child is
+PASS  the child follows it
+PASS  as far as there is
+PASS  and no more once it is let go
+PASS  a thumb is never shorter than what a pointer can take
+PASS  the wheel turns the view under it
+PASS  up to its end
+PASS  and then the one around it
+PASS  but starts again with the inner one
+PASS  so does a key
+PASS  at the end of the inner one
+PASS  Tab reaches a node that no view shows
+PASS  and both views scroll to it
+PASS  no further than it takes
+PASS  one that is in view moves nothing
+PASS  nor does a part that fills the view
+PASS  and one that is larger than the view
+PASS  has its start in view
+PASS  End is for the slider with the focus
+PASS  and so is Page Down
+PASS  even where the slider goes no further
+PASS  the child has the pointer where it shows
+PASS  and not where the view cuts it off
+ui_scroll_view: 54 passed, 0 failed, 0 skipped

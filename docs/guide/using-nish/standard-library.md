@@ -3847,6 +3847,13 @@ for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
 both, so most programs import only the controls. See
 [Controls](ui.md#controls).
 
+## `nish/ui/scroll` and `nish/ui/virtual-list`
+
+`scrollView(ui, child)` shows a part of a node that is larger than its place, and
+moves it with the wheel, a finger, the keys or two signals of yours. A
+`virtualList` shows any number of items with the nodes of the rows in view. See
+[Scrolling and long lists](ui.md#scrolling-and-long-lists).
+
 ## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
 
 The `Theme` that controls are drawn with, the reader of W3C design token files that
