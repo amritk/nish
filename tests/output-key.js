@@ -3,13 +3,15 @@
  *
  *   import { outputKey } from "./output-key.js"
  *   const key = await outputKey(tree, `${tree}/build/nish-test`, "std_map")
+ *   node tests/output-key.js --base <tree> --base-compiler <nish> --compiler <nish> --out <file>
  *
  * `outputKey` compiles one program of `tests/link` in one checkout, the way
  * `runLinkProgram` in `tests/suite/harness.js` does, and hashes everything the
  * program's checks could see. Two checkouts that give a program the same key
  * build and run it the same, so a run in one answers for the other: a change to
  * `src/` moves only the programs whose output it moved. `scripts/output-moved.mjs`
- * asks it of two checkouts, and `tests/link-results.js` of two runs.
+ * asks it of two checkouts, and `tests/link-results.js` of two runs. Run as a
+ * script it compares this checkout with a base (`compareKeys`), for CI's `moved` job.
  *
  * **`output`** is what the compiler answered: every file it wrote and its
  * diagnostics, once for each compile the harness makes. That is the build that is
@@ -46,9 +48,12 @@ import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
+import { movedBy } from "../scripts/output-moved.mjs"
 import { withAllowPanics } from "./allow-panics.js"
 import { harnessFiles, linkDirsOf, namedOutsidePath } from "./link-results.js"
-import { run } from "./pool.js"
+import { defaultJobs, pool, run } from "./pool.js"
 import { SECTION_LINKS } from "./suite/sections.js"
 
 /** Long enough for the largest compile here on a loaded machine; a compile that hangs has no key. */
@@ -507,7 +512,8 @@ const which = (cmd) =>
  * @param {string} given a compiler in the checkout's `build/`, which is how it finds `std/`
  * @param {string} name a directory of tests/link
  * @returns {Promise<{output: string, link: string, inputs: Record<string, string>, refusal: null}
- *   | {refusal: string}>}
+ *   | {refusal: string, answer?: string}>} `answer` is a hash of what a compiler
+ *   that built nothing said, all of it, which `refusal` cuts short
  */
 export const outputKey = async (checkout, given, name) => {
   // It runs in the checkout, so a path from the caller's directory would be lost.
@@ -583,6 +589,7 @@ export const outputKey = async (checkout, given, name) => {
     if (failed !== undefined) {
       return {
         refusal: `the build failed, exit ${failed.status}: ${clean(failed.stderr).trim().slice(0, 300)}`,
+        answer: sha(answers.map((a) => a.text).join("\0")),
       }
     }
     // `args` may send a header or a sidecar to `build/`, outside the scratch
@@ -615,5 +622,72 @@ export const outputKey = async (checkout, given, name) => {
     }
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/** How a program moved, or null; two refusals are one answer only when the compiler said the same. */
+const moveOf = (was, now) => {
+  if (was.refusal === null && now.refusal === null) {
+    return movedBy(was, now)
+  }
+  if (was.refusal === now.refusal && was.answer === now.answer) {
+    return { because: "no key", detail: now.refusal }
+  }
+  return { because: "output", detail: now.refusal ?? `in the base: ${was.refusal}` }
+}
+
+/**
+ * The link programs of `head` that differ from `base`'s, with every key of
+ * `head`, which `--link-keys` hands to the shards. A program that has a key in
+ * one checkout alone moved, and so did one the two compilers refuse in
+ * different words. One refused alike in both has no key, and nothing here says
+ * whether it needs to run.
+ *
+ * @param {{tree: string, compiler: string}} base
+ * @param {{tree: string, compiler: string}} head
+ * @param {{links?: string[], jobs?: number}} [options] the programs, every one unless said
+ */
+export const compareKeys = async (base, head, { links, jobs = defaultJobs() } = {}) => {
+  const was = new Tree(base.tree)
+  const now = new Tree(head.tree)
+  const isProgram = (tree, name) => tree.has(`tests/link/${name}/main.ts`)
+  const names =
+    links ?? fs.readdirSync(path.join(now.top, "tests", "link")).filter((name) => isProgram(now, name))
+  const keys = {}
+  const moves = await pool(names.sort(), jobs, async (name) => {
+    const { output, link, inputs, refusal, answer } = await outputKey(now, head.compiler, name)
+    keys[name] = refusal === null ? { output, link, refusal } : { refusal }
+    const before = isProgram(was, name)
+      ? await outputKey(was, base.compiler, name)
+      : { refusal: "it is not in the base" }
+    const move = moveOf(before, { output, link, inputs, refusal, answer })
+    return move && { name, ...move }
+  })
+  return { programs: names.length, moved: moves.filter((m) => m !== null), keys }
+}
+
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({
+    options: {
+      base: { type: "string" },
+      "base-compiler": { type: "string" },
+      compiler: { type: "string" },
+      out: { type: "string" },
+    },
+  })
+  const tree = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+  try {
+    const compared = await compareKeys(
+      { tree: values.base, compiler: values["base-compiler"] },
+      { tree, compiler: values.compiler }
+    )
+    fs.mkdirSync(path.dirname(values.out), { recursive: true })
+    fs.writeFileSync(values.out, JSON.stringify(compared))
+    console.log(
+      `output-key: ${compared.moved.length} of ${compared.programs} link programs moved or have no key`
+    )
+  } catch (error) {
+    console.error(`output-key: ${error.message}`)
+    process.exitCode = 2
   }
 }

@@ -63,7 +63,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 export const FORMAT = "link-results 3"
 
 /** The suite's flags that only place work, each with the value after it. */
-export const PLACING_FLAGS = ["--shard", "--jobs", "--seed", "--link-results"]
+export const PLACING_FLAGS = ["--shard", "--jobs", "--seed", "--link-results", "--link-keys"]
 
 /** How long a record replays after the run that built it: a week. */
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -205,6 +205,26 @@ export const machineIdentity = () => {
     `node ${process.version} ${process.platform} ${process.arch} ${os.release()} glibc ${glibc}`,
     `cpu ${field("model name")}|${field("flags") || field("Features")}|${os.cpus()[0]?.model ?? ""} cores ${os.cpus().length}`,
   ].join("\n")
+}
+
+/**
+ * What answers for a program's key from the file `--link-keys` names, which the
+ * comparison with the base wrote (`compareKeys` in tests/output-key.js), so
+ * that a shard compiles nothing for a key. A program the file does not name,
+ * or a file that cannot be read, gives no key, and the program runs.
+ *
+ * @param {string} file the comparison
+ * @returns {(name: string) => Promise<{output: string, link: string, refusal: null} | {refusal: string}>}
+ */
+export const keysFrom = (file) => {
+  let keys = {}
+  try {
+    keys = JSON.parse(fs.readFileSync(file, "utf8")).keys ?? {}
+  } catch {
+    // Every program is refused below, each saying so.
+  }
+  return async (name) =>
+    Object.hasOwn(keys, name) ? keys[name] : { refusal: "the comparison with the base gave it no key" }
 }
 
 /**

@@ -8,7 +8,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { openLinkGroups, readGroups } from "../link-groups.js"
-import { baseKey as linkResultsBase, openLinkResults, reasonsLine } from "../link-results.js"
+import { baseKey as linkResultsBase, keysFrom, openLinkResults, reasonsLine } from "../link-results.js"
 import { Tree, outputKey } from "../output-key.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -48,6 +48,7 @@ import {
   linkDir,
   linkProfile,
   linkReported,
+  linkKeysAt,
   linkResultsAt,
   linkShard,
   linkSpecimens,
@@ -292,7 +293,8 @@ export const poolLinkSelectedSections = async () => {
       LINK_RESULTS_FILE === null
         ? ""
         : linkResultsBase({ argv: withoutShare(withoutExact(process.argv.slice(2))) }),
-    keyOf: (name) => outputKey(linkTree, NISH, name),
+    keyOf:
+      linkKeysAt >= 0 ? keysFrom(process.argv[linkKeysAt + 1]) : (name) => outputKey(linkTree, NISH, name),
     never: LINK_READ_LATER,
     shares: SHARE,
   })

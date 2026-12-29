@@ -446,9 +446,9 @@ export const summarise = () => {
   // the count this run built.
   if (replayedLinks.length > 0) {
     console.log(
-      `\nReplayed: ${replayedLinks.length} tests/link program(s) were not built again: an earlier run whose ` +
-        "compiler, harness, runtime, toolchain, program and sources were these passed every one of their checks " +
-        "(--link-results, tests/link-results.js). Their REPLAY lines name them."
+      `\nReplayed: ${replayedLinks.length} tests/link program(s) were not built again: an earlier run in which ` +
+        "the compiler's output for them, what they link and read, the harness and the toolchain were these " +
+        "passed every one of their checks (--link-results, tests/link-results.js). Their REPLAY lines name them."
     )
   }
 
@@ -613,14 +613,15 @@ const jobsAt = process.argv.indexOf("--jobs")
 // `--link-results <file>`: where the link programs' results are kept between
 // runs (tests/link-results.js). Read here because its value is not a filter.
 export const linkResultsAt = process.argv.indexOf("--link-results")
-{
-  const value = linkResultsAt >= 0 ? process.argv[linkResultsAt + 1] : ""
-  if (
-    value === undefined ||
-    value.startsWith("-") ||
-    process.argv.some((a) => a.startsWith("--link-results="))
-  ) {
-    console.error("tests/run.js: --link-results wants a file after it, as `--link-results <file>`")
+// `--link-keys <file>`: the keys the comparison with the base already computed.
+export const linkKeysAt = process.argv.indexOf("--link-keys")
+for (const [flag, at] of [
+  ["--link-results", linkResultsAt],
+  ["--link-keys", linkKeysAt],
+]) {
+  const value = at >= 0 ? process.argv[at + 1] : ""
+  if (value === undefined || value.startsWith("-") || process.argv.some((a) => a.startsWith(`${flag}=`))) {
+    console.error(`tests/run.js: ${flag} wants a file after it, as \`${flag} <file>\``)
     process.exit(2)
   }
 }
@@ -629,9 +630,14 @@ export const only = withoutSeed(
     .slice(2)
     .filter(
       (_, i) =>
-        ![shardAt, jobsAt, linkResultsAt, shareFlagAt(process.argv), ...exactFlagsAt(process.argv)].some(
-          (at) => at >= 0 && (i + 2 === at || i + 1 === at)
-        )
+        ![
+          shardAt,
+          jobsAt,
+          linkResultsAt,
+          linkKeysAt,
+          shareFlagAt(process.argv),
+          ...exactFlagsAt(process.argv),
+        ].some((at) => at >= 0 && (i + 2 === at || i + 1 === at))
     )
 ).find((arg) => !arg.startsWith("-"))
 const creditedCases = (names) => creditedList(names, casesDir, (name) => path.join(casesDir, `${name}.ts`))
