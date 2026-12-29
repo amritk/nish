@@ -8,3 +8,6 @@ struct __attribute__((packed)) plain { unsigned char tag; double d; };
 enum mode { MODE_OFF, MODE_ON };
 struct enum_bits { enum mode m : 2; };
 int windows_use(struct bits *, struct packed_bits *, struct plain *, struct enum_bits *);
+/* The bitfield comes first, and decides for the struct however plain the last member is. */
+struct bits_first { unsigned a : 3; int b; };
+int windows_more(struct bits_first *);

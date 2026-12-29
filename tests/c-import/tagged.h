@@ -184,6 +184,39 @@ struct tagged_lost_largest {
 struct tagged_rounded tagged_rounded_give(void);
 int tagged_more(struct tagged_reserved *, struct tagged_eval *, struct tagged_holds_wide *, struct tagged_shared_tag *,
                 struct tagged_float_tag *, struct tagged_apart *, struct tagged_rounded *, struct tagged_lost_largest *);
+/* A union whose name is no ASCII identifier, and one whose payload is a struct nothing else names. */
+struct tagged_unicode { int kind; union { int a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } données; };
+struct tagged_only_here { int x; };
+struct tagged_payload {
+  int kind;
+  union { struct tagged_only_here a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+/* The payload's struct is defined where the member is. */
+struct tagged_inline {
+  int kind;
+  union { struct tagged_inner { int x; } a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+/* Two unions, each with a tag of its own, one of which has the name made up for the other. */
+struct tagged_twice {
+  int kind;
+  int other;
+  union { int a NISH_TAG(other, TAGGED_KEY); int b NISH_TAG(other, TAGGED_PTR); } by_kind;
+  union { int c NISH_TAG(kind, TAGGED_KEY); int d NISH_TAG(kind, TAGGED_PTR); };
+};
+/* A union that names itself as its tag. */
+struct tagged_itself { int n; union { int a NISH_TAG(data, TAGGED_KEY); int b NISH_TAG(data, TAGGED_PTR); } data; };
+/* A tag that is a union no class holds, after the union it is the tag of. */
+struct tagged_late_float { int n; union { int a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data; union { int *p; } kind; };
+/* A payload that holds a pointer, in a union, and one that does not cross by value. */
+union tagged_under { int n; struct tagged_event event; };
+struct tagged_wide_payload { int x __attribute__((aligned(16))); };
+struct tagged_uncrossed {
+  int kind;
+  union { struct tagged_wide_payload a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+int tagged_uncrossed_take(struct tagged_uncrossed v);
+int tagged_fourth(struct tagged_inline *, struct tagged_twice *, struct tagged_itself *, union tagged_under *);
+int tagged_third(struct tagged_unicode *, struct tagged_payload *, struct tagged_late_float *);
 
 /* What tagged.refusals.json defines, each an annotation the import stops at. */
 #ifdef BAD_NOTE
@@ -213,7 +246,10 @@ int tagged_more(struct tagged_reserved *, struct tagged_eval *, struct tagged_ho
 #define BAD_TEXT "nish:owns, and so many words after it that the message would be longer than anyone reads"
 #elif BAD_NOTE == 13
 #define BAD_TEXT "nish:\a[2J"
+#elif BAD_NOTE == 14
+#define BAD_TEXT "nish:tag(kind, TAGGED_HUGE)"
 #endif
+enum tagged_huge_kind { TAGGED_HUGE = 0xffffffffffffffffu };
 enum tagged_wide_kind { TAGGED_TOO_WIDE = 3000000000u };
 enum tagged_low_kind { TAGGED_TOO_LOW = -3000000000 };
 struct tagged_bad {

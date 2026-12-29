@@ -3424,9 +3424,8 @@ export class Importer {
     }
     t.scalar = aboveInt ? "u32" : "i32"
     // An enum of its own width is an `int` in an expression and `unsigned` in
-    // a bitfield when no value is negative, but for the Microsoft compiler's.
-    const microsoft = this.triple.indexOf("windows") >= 0 && this.triple.indexOf("windows-gnu") < 0
-    t.bitScalar = negative || microsoft ? t.scalar : "u32"
+    // a bitfield when no value is negative, on every target c-import knows.
+    t.bitScalar = negative ? t.scalar : "u32"
     return t
   }
 
@@ -3729,9 +3728,6 @@ export class Importer {
     if (isFieldReserved(m.name)) {
       return `${field}named with a word Nish reserves`
     }
-    if (!u.inHeader) {
-      return `${field}a tagged union not defined in the header`
-    }
     if (m.type.length > 0 && this.resolve(m.type).aligned) {
       return `${field}a typedef with its own \`aligned\` attribute`
     }
@@ -3858,7 +3854,7 @@ export class Importer {
       return new LaidField(m.offset, 0, -1, past > 0 ? width + align - past : width, align)
     }
     const t = this.resolve(m.type)
-    if (t.base === BASE_ARRAY && t.pointers === 0) {
+    if (t.base === BASE_ARRAY) {
       const width = this.bytesOf(this.valueType(this.resolve(t.element)))
       return new LaidField(m.offset, m.bit, m.bits, width * t.length, width)
     }

@@ -193,6 +193,57 @@ declare class huge_head {
   b: CAt<f32, 0>
 }
 
+declare class straddles {
+  a: CBits<u32, 20>
+  b: CBits<u32, 20>
+}
+
+declare class packed_straddles implements CPacked {
+  a: CBits<u32, 20>
+  b: CBits<u32, 20>
+}
+
+declare class packed_two implements CPacked, CAligned<2> {
+  tag: u8
+  d: i32
+}
+
+declare class packed_union implements CPacked, CAligned<2> {
+  a: CAt<i32, 0>
+  b: CAt<f64, 0>
+}
+
+declare class holds_packed_union {
+  tag: u8
+  u: packed_union
+}
+
+declare class laid_pointers {
+  f: CBits<u32, 3>
+  next: CPtr | null
+  last: u8
+}
+
+declare class single_member {
+  a: CAt<i32, 0>
+  b: CAt<i32, 4>
+}
+
+declare class field_aligned_noted implements CAligned<16> {
+  x: i32
+  y: i32
+}
+
+declare class holds_left implements CAligned<8> {
+  k: CAt<i32, 0>
+  i: CAt<i32, 8>
+}
+
+declare class unnamed_bits implements CSized<1> {
+  low: CBits<u8, 3, 0>
+  high: CBits<u8, 3, 5>
+}
+
 export const MODE_OFF: i32 = 0
 export const MODE_ON: i32 = 1
 export const MODE_AUTO: i32 = 2
@@ -207,6 +258,8 @@ declare function over_aligned_use(v: ByValue<over_aligned>): i32
 declare function field_aligned8_use(v: ByValue<field_aligned8>): i32
 declare function more_use(arg0: inner_aligned, arg1: outer_aligned, arg2: pointed, arg3: deep_pointer, arg4: deep_union, arg5: late_macro, arg6: CPtr, arg7: CPtr, arg8: CPtr): i32
 declare function layouts_use(arg0: bits, arg1: enum_bits, arg2: packed_bits, arg3: value, arg4: mixed, arg5: around, arg6: anonymous, arg7: nameless, arg8: clash, arg9: clash_a, arg10: CPtr, arg11: CPtr, arg12: CPtr, arg13: CPtr): i32
+declare function fourth_use(arg0: single_member, arg1: holds_left, arg2: unnamed_bits): i32
+declare function third_use(arg0: straddles, arg1: packed_straddles, arg2: packed_two, arg3: packed_union, arg4: holds_packed_union, arg5: laid_pointers): i32
 
 /* Not bound:
  *   union mixed.p: left out of the class: field `p` is a pointer in a union, which a write to another member would forge
@@ -230,9 +283,11 @@ declare function layouts_use(arg0: bits, arg1: enum_bits, arg2: packed_bits, arg
  *   outer_aligned_use: parameter `v` is a struct passed by value, and a field of it has its own `aligned` attribute
  *   struct deep_pointer.p: left out of the class: field `p` is a pointer in a union, which a write to another member would forge
  *   struct deep_union.q: left out of the class: field `q` is a pointer in a union, which a write to another member would forge
- *   late_macro: removed by a later `#undef`
- *   inner: removed by a later `#undef`
  *   struct aligned_bits: field `a` is a typedef with its own `aligned` attribute
  *   struct huge: 134217736 bytes aligned to 4, more than a declare class can be
  *   union whole_huge: 134217732 bytes aligned to 4, more than a declare class can be
+ *   field_aligned_noted_use: parameter `v` is a struct passed by value, and a field of it has its own `aligned` attribute
+ *   struct holds_left.h: left out of the class: field `h` is a pointer in a union, which a write to another member would forge
+ *   late_macro: not an integer constant
+ *   inner: not an integer constant
  */

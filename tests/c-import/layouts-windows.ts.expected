@@ -24,7 +24,13 @@ declare class enum_bits implements CSized<4> {
   m: CBits<u32, 2, 0>
 }
 
+declare class bits_first implements CSized<8> {
+  a: CBits<u32, 3, 0>
+  b: CAt<i32, 4>
+}
+
 export const MODE_OFF: i32 = 0
 export const MODE_ON: i32 = 1
 
 declare function windows_use(arg0: bits, arg1: packed_bits, arg2: plain, arg3: enum_bits): i32
+declare function windows_more(arg0: bits_first): i32

@@ -5701,7 +5701,7 @@ int main(void) { return run(); }
       const annotations = (form) => {
         const args = ["-fsyntax-only", "-Xclang", form, path.join(fixtures, "tagged.h")]
         const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26 })
-        return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|\bAnnotateAttr 0x/).length - 1
+        return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|^[ |`-]*AnnotateAttr 0x/m).length - 1
       }
       check(
         "c-import: clang's JSON and text dumps of tagged.h list the same number of annotations",
@@ -6768,6 +6768,28 @@ export const main = (): i32 => {
         "wrappers",
         'clang refuses the signatures in "macros"'
       )
+
+      // A clang that will not list layouts costs the classes that need them, not the import.
+      const unlisted = (name, spoil, kept) => {
+        const cc = path.join(cImportDir, `clang-${name}`)
+        fs.writeFileSync(
+          cc,
+          `#!/bin/bash\ncase " $* " in\n  *" -fdump-record-layouts "*) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`
+        )
+        fs.chmodSync(cc, 0o755)
+        const unlistedTs = path.join(cImportDir, `unlisted-${name}.ts`)
+        const run = cImport(["layouts.h", "-o", unlistedTs], { CC: cc })
+        const text = run.status === 0 ? fs.readFileSync(unlistedTs, "utf8") : ""
+        check(
+          `c-import: ${name} leaves out the classes whose layout it does not know`,
+          text.includes("struct bits: a layout clang did not list\n") &&
+            !text.includes("declare class bits ") &&
+            text.includes("declare class clash_tag {\n") === kept,
+          shown(run)
+        )
+      }
+      unlisted("a clang that fails to dump layouts", "exit 1", true)
+      unlisted("a clang that dumps no layout", "exit 0", false)
 
       // The zlib case's module and companion are what its Regenerate line
       // writes. zlib.h is read for x86_64, so only that host has its headers.

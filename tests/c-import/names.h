@@ -37,3 +37,12 @@ struct CAligned { int a; };
 struct CSized { int a; };
 struct CAt { int a; };
 struct CBits { int a; };
+
+/* A function nish has no name for is not bound, and neither is a struct only it takes. */
+struct only_reserved { int a; };
+int globalThis(struct only_reserved *);
+/* A nameless member of a struct whose own name nish cannot say. */
+struct nommé { struct { int a; } b; };
+/* A struct only functions without a declaration name is no handle. */
+struct reserved_handle;
+int arguments(struct reserved_handle *);

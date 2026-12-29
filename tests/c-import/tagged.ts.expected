@@ -434,6 +434,131 @@ declare class tagged_lost_largest implements CSized<44> {
   data: CAt<tagged_lost_largest_TAGGED_KEY | tagged_lost_largest_TAGGED_PTR, 4>
 }
 
+declare class tagged_unicode implements CSized<8> {
+  kind: CAt<i32, 0>
+}
+
+declare class tagged_only_here {
+  x: i32
+}
+
+enum tagged_payload_data_tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_payload_TAGGED_KEY {
+  readonly kind: tagged_payload_data_tag.TAGGED_KEY
+  a: tagged_only_here
+}
+
+interface tagged_payload_TAGGED_PTR {
+  readonly kind: tagged_payload_data_tag.TAGGED_PTR
+  b: i32
+}
+
+declare class tagged_payload {
+  kind: i32
+  data: tagged_payload_TAGGED_KEY | tagged_payload_TAGGED_PTR
+}
+
+declare class tagged_inner {
+  x: i32
+}
+
+enum tagged_inline_data_tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_inline_TAGGED_KEY {
+  readonly kind: tagged_inline_data_tag.TAGGED_KEY
+  a: tagged_inner
+}
+
+interface tagged_inline_TAGGED_PTR {
+  readonly kind: tagged_inline_data_tag.TAGGED_PTR
+  b: i32
+}
+
+declare class tagged_inline {
+  kind: i32
+  data: tagged_inline_TAGGED_KEY | tagged_inline_TAGGED_PTR
+}
+
+enum tagged_twice_by_kind_tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_twice_TAGGED_KEY {
+  readonly other: tagged_twice_by_kind_tag.TAGGED_KEY
+  a: i32
+}
+
+interface tagged_twice_TAGGED_PTR {
+  readonly other: tagged_twice_by_kind_tag.TAGGED_PTR
+  b: i32
+}
+
+enum tagged_twice_by_kind__tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_twice_TAGGED_KEY_ {
+  readonly kind: tagged_twice_by_kind__tag.TAGGED_KEY
+  c: i32
+}
+
+interface tagged_twice_TAGGED_PTR_ {
+  readonly kind: tagged_twice_by_kind__tag.TAGGED_PTR
+  d: i32
+}
+
+declare class tagged_twice {
+  kind: i32
+  other: i32
+  by_kind: tagged_twice_TAGGED_KEY | tagged_twice_TAGGED_PTR
+  by_kind_: tagged_twice_TAGGED_KEY_ | tagged_twice_TAGGED_PTR_
+}
+
+declare class tagged_itself implements CSized<8> {
+  n: CAt<i32, 0>
+}
+
+declare class tagged_late_float implements CAligned<8>, CSized<16> {
+  n: CAt<i32, 0>
+}
+
+declare class tagged_under implements CAligned<8>, CSized<40> {
+  n: CAt<i32, 0>
+}
+
+declare class tagged_wide_payload implements CAligned<16> {
+  x: i32
+}
+
+enum tagged_uncrossed_data_tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_uncrossed_TAGGED_KEY {
+  readonly kind: tagged_uncrossed_data_tag.TAGGED_KEY
+  a: tagged_wide_payload
+}
+
+interface tagged_uncrossed_TAGGED_PTR {
+  readonly kind: tagged_uncrossed_data_tag.TAGGED_PTR
+  b: i32
+}
+
+declare class tagged_uncrossed {
+  kind: i32
+  data: tagged_uncrossed_TAGGED_KEY | tagged_uncrossed_TAGGED_PTR
+}
+
 export const TAGGED_KEY: i32 = 3
 export const TAGGED_NEG: i32 = -2
 export const TAGGED_TXT: i32 = 700
@@ -464,6 +589,8 @@ declare function tagged_take(v: ByValue<tagged_holds_named>): i32
 declare function tagged_use(e: tagged_event, a: tagged_anonymous, n: tagged_holds_named, w: tagged_narrow, b: tagged_bit_tag, t: tagged_no_tag, l: tagged_wide_tag, o: tagged_one, i: tagged_inside, d: tagged_two, c: tagged_clash, ck: tagged_clash_TAGGED_KEY, ct: tagged_clash_data_tag): i32
 declare function tagged_rounded_give(): ByValue<tagged_rounded>
 declare function tagged_more(arg0: tagged_reserved, arg1: tagged_eval, arg2: tagged_holds_wide, arg3: tagged_shared_tag, arg4: CPtr, arg5: CPtr, arg6: tagged_rounded, arg7: tagged_lost_largest): i32
+declare function tagged_fourth(arg0: tagged_inline, arg1: tagged_twice, arg2: tagged_itself, arg3: tagged_under): i32
+declare function tagged_third(arg0: tagged_unicode, arg1: tagged_payload, arg2: tagged_late_float): i32
 
 /* Not bound:
  *   NISH_TAG: a function-like macro
@@ -499,4 +626,11 @@ declare function tagged_more(arg0: tagged_reserved, arg1: tagged_eval, arg2: tag
  *   struct tagged_float_tag: field `kind` is `long double`
  *   struct tagged_apart: field `each` is an array of structs
  *   struct tagged_lost_largest.data.big: left out of the class: the header does not say which value of the tag means it
+ *   a declaration whose name is not printable ASCII: left out of the class: a tagged union whose name is not an ASCII identifier
+ *   struct tagged_itself.data: left out of the class: field `data` is a tagged union, and the struct has no field `data` to hold its tag
+ *   struct tagged_late_float.data: left out of the class: field `data` is a tagged union, and field `kind` is a struct that is not a declare class (`union tagged_late_float.kind`)
+ *   struct tagged_late_float.kind: left out of the class: field `kind` is a struct that is not a declare class (`union tagged_late_float.kind`)
+ *   union tagged_late_float.kind: a union with no member a declare class can hold
+ *   union tagged_under.event: left out of the class: field `event` is a pointer in a union, which a write to another member would forge
+ *   tagged_uncrossed_take: parameter `v` is a struct passed by value, and in its field `a`, a field of it has its own `aligned` attribute
  */

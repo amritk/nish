@@ -7163,7 +7163,7 @@ function Importer.enumType(this: Importer, name: string): CType -> @Importer.enu
 function Importer.enumScalar(this: Importer, e: CEnum): CType -> @Importer.enumScalar [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via Importer.resolve
-  calls: CType.constructor Importer.resolve nish_alloc_struct nish_str_index_of nish_str_index_of_from refusedType
+  calls: CType.constructor Importer.resolve nish_alloc_struct refusedType
   pointer this: size=448 writesThrough=false captured=false passedTo=Importer.resolve#0
   pointer e: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -7177,7 +7177,6 @@ function Importer.enumScalar(this: Importer, e: CEnum): CType -> @Importer.enumS
   local +12:13 v: i64 (const)
   callee +14:16 refusedType -> @refusedType
   callee +20:14 refusedType -> @refusedType
-  local +25:11 microsoft: boolean (const)
 function Importer.builtinType(this: Importer, builtin: string, longs: i32, isUnsigned: boolean, isSigned: boolean): CType -> @Importer.builtinType [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
   calls: CType.constructor nish_alloc_struct nish_str_eq refusedType
@@ -7338,15 +7337,15 @@ function Importer.taggedType(this: Importer, r: CRecord, m: CMember): string -> 
   callee -2:7 filter<CMember, (other) => ...> -> @nish.filter$$CMember$fn.26.Importer.taggedType$arrow0
   local +2:11 field: string (const)
   callee +3:9 isFieldReserved -> @isFieldReserved
-  callee +9:30 Importer.resolve -> @Importer.resolve
-  local +15:11 tag: string (const)
-  callee +15:17 Importer.tagTypeOf -> @Importer.tagTypeOf
-  local +19:11 tagged: CTagged (const)
-  callee +19:20 new CTagged -> @CTagged.constructor
-  local +20:14 k: i32 (let)
-  local +26:14 i: i32 (let)
-  callee +27:7 Importer.addVariant -> @Importer.addVariant
-  local +30:13 lost: string (const)
+  callee +6:30 Importer.resolve -> @Importer.resolve
+  local +12:11 tag: string (const)
+  callee +12:17 Importer.tagTypeOf -> @Importer.tagTypeOf
+  local +16:11 tagged: CTagged (const)
+  callee +16:20 new CTagged -> @CTagged.constructor
+  local +17:14 k: i32 (let)
+  local +23:14 i: i32 (let)
+  callee +24:7 Importer.addVariant -> @Importer.addVariant
+  local +27:13 lost: string (const)
 function Importer.tagTypeOf(this: Importer, r: CRecord, m: CMember, name: string): string -> @Importer.tagTypeOf [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.memberType

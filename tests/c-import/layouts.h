@@ -87,20 +87,43 @@ int outer_aligned_use(struct outer_aligned v);
 /* Two anonymous types deep, a pointer still shares its bytes. */
 struct deep_pointer { int k; union { int a; struct { void *p; int n; }; }; };
 struct deep_union { struct { union { int a; void *q; }; int after; }; };
-/* A macro of a field's name, and of a tag's, which comes after them. */
+/* The end of this header makes macros of both names. */
 struct late_macro { struct { int a; } inner; union { int i; float f; } data; };
-#define late_macro broken(
-#define inner broken(
 /* An alignment the bitfield's type brings along. */
 typedef unsigned aligned_word __attribute__((aligned(16)));
 struct aligned_bits { aligned_word a : 3; int b; };
 /* One byte past the most a class can say. */
 struct huge { union { int a; float b; } head; char rest[134217729]; };
 union whole_huge { int a; char rest[134217729]; };
-#undef late_macro
-#undef inner
 int more_use(struct inner_aligned *, struct outer_aligned *, union pointed *, struct deep_pointer *,
              struct deep_union *, struct late_macro *, struct aligned_bits *, struct huge *, union whole_huge *);
 int layouts_use(struct bits *, struct enum_bits *, struct packed_bits *, union value *, union mixed *, struct around *,
                 struct anonymous *, struct nameless *, struct clash *, struct clash_a *, struct far *,
                 struct only_padding *, struct nish_owned *, struct holds_owned *);
+
+/* A bitfield that does not fit what is left of its unit starts the next one, unless the struct is packed. */
+struct straddles { unsigned a : 20; unsigned b : 20; };
+struct __attribute__((packed)) packed_straddles { unsigned a : 20; unsigned b : 20; };
+/* Packed and then raised to two bytes, which is less than a member's own alignment. */
+struct __attribute__((packed, aligned(2))) packed_two { unsigned char tag; int d; };
+union __attribute__((packed, aligned(2))) packed_union { int a; double b; };
+struct holds_packed_union { unsigned char tag; union packed_union u; };
+/* A pointer to a struct is as wide as any other beside a bitfield. */
+struct laid_pointers { unsigned f : 3; struct straddles *next; unsigned char last; };
+/* One member is a union still, and what follows it is laid beside it. */
+struct single_member { union { int a; }; int b; };
+/* A second attribute on the field leaves the first there. */
+struct field_aligned_noted { int x __attribute__((aligned(16))) __attribute__((deprecated)); int y; };
+int field_aligned_noted_use(struct field_aligned_noted v);
+/* A member left out names no handle, and its pointer is the only one to this struct. */
+struct left_handle;
+struct holds_left { int k; union { int i; struct left_handle *h; }; };
+/* Unnamed bits in the byte two fields share: only the second field's bit moves. */
+struct unnamed_bits { unsigned char low : 3; unsigned char : 2; unsigned char high : 3; };
+int fourth_use(struct single_member *, struct holds_left *, struct unnamed_bits *);
+int third_use(struct straddles *, struct packed_straddles *, struct packed_two *, union packed_union *,
+              struct holds_packed_union *, struct laid_pointers *);
+
+/* Macros of a tag's name and of a field's, which are still there when clang is asked for the layouts. */
+#define late_macro 7 7
+#define inner 7 7
