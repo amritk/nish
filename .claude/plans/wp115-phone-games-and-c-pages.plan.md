@@ -451,6 +451,12 @@ Starts after S2. It does not need #2796: joltc passes structs by pointer, and on
 - S6: `NEEDS.browser` in `scripts/ci-scope.mjs` has no `words` any more, so its approved change is the `sections` entry alone.
 - S8: `docs/wp10-ci.md`, whose table lists the packages of the `test` job.
 
+**Refined at the start of the third run,** 2026-12-29, against main @ b7bcd35612765f0caa0015d84636b776d8e19491. #2796 is closed (merged as #4404), so S7, the last stage, starts. The other seven are merged. No goal, scope, criterion or decision changed. What changed:
+
+- S7: `knip.json` lists `tests/page-jolt/*.ts`, so a `.ts` file under `tests/page-box3d/` adds one entry beside it.
+- S7 merges after #4360 (WP99 S16), which changes `scripts/ci-scope.mjs`. It is built meanwhile.
+- S7 is built without `--allow-panics` from the start, because the examples-strict plan is about to refuse a new one under `examples/`.
+
 **Before the run:**
 
 - Nothing is needed to start. To see S4, S5 and S6 on real phones, the owner opens the starter on an Android phone and an iPhone after the run. No criterion waits for that.
