@@ -110,11 +110,26 @@ changes' output as this one's.
 `tests/nish-cmp.js --reference <base>/build/nish --base <base>` then puts only
 the declarations the base does not have in force. What a pull request declares,
 and why it still has to, is in
-[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md).
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md). The job's third
+comparison, `tests/differential/fuzz.js --stage1 --base <base>`, does the same
+with the two lists in that file: an entry the base has is neither used nor
+reported as stale.
+
+**A declaration may come late.** What an earlier merge moved without declaring
+it is red on the Release PR and invisible in every later pull request, so a pull
+request may add the entry afterwards. An added entry that matches no difference
+from the base is looked for in a comparison with the last release, which is the
+seed the job already has. If it matches there, the run accepts it and prints a
+`declared late:` line. It is an error only when it matches neither. Only the
+programs such entries name are compared with the release; an entry of the fuzz
+lists names none, so those are looked for in the run's own generated programs.
+An `undo` names no program either, so an added one has to match a difference
+from the base: declare a late difference with a `program` and a `file`.
 
 Every other run compares with the released seed, as before: the Release PR
-(`release/next`), the run it is dispatched with, and the release itself. The
-seed builds the candidate in both cases.
+(`release/next`), the run it is dispatched with, a merge queue's run
+(`merge_group`), and the release itself. The seed builds the candidate in both
+cases.
 
 ### `main` against a new release
 
@@ -133,7 +148,8 @@ reports to `scripts/nish-cmp-main.mjs`. That keeps one open issue, labelled
 `main` after the release's tag, and any pass that left no result. A rerun
 rewrites the issue and comments on it; a run that agrees closes it. The run is
 red while they differ. It declares, pushes and merges nothing: the fix is a pull
-request that adds the declarations.
+request that adds the declarations, which its own `nish-cmp` accepts as late
+([above](#what-a-pull-request-is-compared-with)).
 
 `release.yml`'s `nish-cmp-main` job dispatches it on `main` once `release` has
 published. The dispatch is what makes it run: the release is made with

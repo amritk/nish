@@ -38070,8 +38070,11 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
       --base <tree>           the tree --reference was built from, when that is
                               the commit a pull request starts from: only the
                               declarations its tests/nish-cmp/ does not have
-                              are in force, and one that no difference matches
-                              fails the run
+                              are in force. One that no difference matches is
+                              looked for in the last release's output
+                              ($NISH_BOOTSTRAP), for the program it names and
+                              no other, and fails the run when that does not
+                              differ there either
       --changelog <file>      where a released difference is named (default:
                               CHANGELOG.md); an unreleased one is named by the
                               section scripts/changelog-gen.mjs would render
@@ -38097,6 +38100,38 @@ With no programs named, the whole corpus is compared (tests/self/corpus.js).
 
 exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference
 or a declaration that does not hold, 2 usage or a compiler that would not build`
+
+// The entries of `entries` that the last release's output differs at, though the
+// base's does not: a pull request that declares, late, what an earlier one
+// moved. Only the programs they name are compared, so what else moved since the
+// release is never this run's to report. `error` is set when the release cannot
+// be compared with.
+const matchedByRelease = async (entries, inputs, candidate, jobs, sidecars) => {
+  const programs = new Set(entries.map((entry) => entry.program))
+  const files = inputs.filter((file) => programs.has(path.relative(root, file)))
+  const seed = seedFromEnvironment()
+  if (files.length === 0 || seed === null) {
+    return { late: new Set(), release: null }
+  }
+  const release = resolveCompiler(seed, "release")
+  if (release.error !== undefined) {
+    return { error: release.error }
+  }
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-cmp-release-"))
+  const pair = { reference: release, candidate }
+  const results = await pooled(files, jobs, (file, slot) =>
+    compareAsync(pair, path.join(work, String(slot)), file, { lines: 0, sidecars, entries: [] })
+  )
+  fs.rmSync(work, { recursive: true, force: true })
+  const moved = new Set()
+  for (const [index, file] of files.entries()) {
+    for (const { surface } of results[index].differences ?? []) {
+      moved.add(`${path.relative(root, file)} ${surface}`)
+    }
+  }
+  const late = new Set(entries.filter((entry) => moved.has(`${entry.program} ${entry.file}`)))
+  return { late, release }
+}
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
@@ -38334,40 +38369,12 @@ const main = async (argv) => {
       covered.set(entry, row.declared)
     }
   }
-  const claims = [...reasons, ...covered.keys()]
-  const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
-  const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
-  for (const [reason, count] of byReason) {
-    const where = `${reason.program ?? "every program"} ${reason.file ?? ""}`.trim()
-    process.stdout.write(`declared: ${count} × ${where} — ${reason.why}\n`)
-  }
-  for (const [entry, first] of covered) {
-    process.stdout.write(
-      `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
-    )
-  }
-  for (const reason of unnamed) {
-    process.stdout.write(
-      `  FAIL neither ${changelog} nor the pending release notes name this difference: the declaration asks ` +
-        `for "${reason.changelog}"\n`
-    )
-  }
-  if (unnamed.length > 0 && pending?.error !== undefined) {
-    process.stdout.write(`  FAIL the pending release notes could not be read: ${pending.error}\n`)
-  }
-  // Against a release, a declaration that covers nothing is not a failure — a
-  // single-program run is entitled to match none of them — but it is worth
-  // saying on a full run, because an allowlist nobody prunes is how the next
-  // real difference gets waved through. Against a pull request's base it is
-  // one: the entry is this change's own, and claims a move it does not make.
+  // Against a pull request's base, an added entry that covers nothing claims a
+  // move this tree does not make, unless it declares one an earlier pull request
+  // made: then the last release still differs there, and the entry is accepted.
   const unmatched = inForce.filter((entry) => !byReason.has(entry) && !covered.has(entry))
-  const spelled = (entry) => {
-    const source = perChange.sources?.get(entry)
-    return {
-      where: `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim(),
-      from: source === undefined ? "" : ` in tests/${source}`,
-    }
-  }
+  let late = new Set()
+  let release = null
   let baseless = []
   if (base !== null) {
     // Whether this run could have matched the entry. A program both compilers
@@ -38383,15 +38390,72 @@ const main = async (argv) => {
         entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
       return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
     }
-    baseless = unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
-    for (const entry of baseless) {
-      const { where, from } = spelled(entry)
-      process.stdout.write(
-        `  FAIL nothing differs from the base at ${where}: the declaration${from} for "${entry.changelog}" ` +
-          "names a change this tree does not make\n"
-      )
+    const unfound = unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
+    const searched = await matchedByRelease(unfound, inputs, pair.candidate, jobs, options.sidecars)
+    if (searched.error !== undefined) {
+      process.stderr.write(`nish-cmp: the last release: ${searched.error}\n`)
+      return 2
     }
-  } else if (named.length === 0) {
+    ;({ late, release } = searched)
+    baseless = unfound.filter((entry) => !late.has(entry))
+  }
+  // Why the last release does not answer for a declaration the base does not.
+  const notInRelease = (entry) => {
+    if (entry.undo !== undefined) {
+      return ", and an undo names no program to compare with the last release (name the program and the file)"
+    }
+    return release === null
+      ? ", and it was not compared with the last release (NISH_BOOTSTRAP is unset, or the corpus has no such program)"
+      : ` or from the last release (${release.version})`
+  }
+  // The words of an entry that corrects one the base has are checked whether or
+  // not it matched: this is the last run before the release that would read them.
+  const claims = [...reasons, ...covered.keys(), ...late, ...unmatched.filter((entry) => reworded.has(entry))]
+  const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
+  const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
+  for (const [reason, count] of byReason) {
+    const where = `${reason.program ?? "every program"} ${reason.file ?? ""}`.trim()
+    process.stdout.write(`declared: ${count} × ${where} — ${reason.why}\n`)
+  }
+  for (const [entry, first] of covered) {
+    process.stdout.write(
+      `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
+    )
+  }
+  for (const entry of late) {
+    process.stdout.write(
+      `declared late: ${entry.program} ${entry.file} — ${entry.why} ` +
+        `(differs from the last release, ${release.version}, and not from the base)\n`
+    )
+  }
+  for (const reason of unnamed) {
+    process.stdout.write(
+      `  FAIL neither ${changelog} nor the pending release notes name this difference: the declaration asks ` +
+        `for "${reason.changelog}"\n`
+    )
+  }
+  if (unnamed.length > 0 && pending?.error !== undefined) {
+    process.stdout.write(`  FAIL the pending release notes could not be read: ${pending.error}\n`)
+  }
+  const spelled = (entry) => {
+    const source = perChange.sources?.get(entry)
+    return {
+      where: `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim(),
+      from: source === undefined ? "" : ` in tests/${source}`,
+    }
+  }
+  for (const entry of baseless) {
+    const { where, from } = spelled(entry)
+    process.stdout.write(
+      `  FAIL nothing differs from the base at ${where}${notInRelease(entry)}: the declaration${from} ` +
+        `for "${entry.changelog}" names a change this tree does not make\n`
+    )
+  }
+  // Against a release, a declaration that covers nothing is not a failure: a
+  // single-program run is entitled to match none of them. It is worth saying on
+  // a full run, because an allowlist nobody prunes is how the next real
+  // difference gets waved through.
+  if (base === null && named.length === 0) {
     for (const entry of unmatched) {
       const { where, from } = spelled(entry)
       process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
@@ -38464,6 +38528,13 @@ const main = async (argv) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // A reader that closes the pipe early (`| head`) has what it asked for: the
+  // verdict is still the comparison's, not an uncaught EPIPE.
+  process.stdout.on("error", (error) => {
+    if (error.code !== "EPIPE") {
+      throw error
+    }
+  })
   // Not `process.exit`: a write to a pipe is asynchronous, and exiting drops
   // whatever the reader has not taken yet, the summary line first (#3858).
   process.exitCode = await main(process.argv.slice(2))

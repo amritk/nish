@@ -107,8 +107,10 @@ test is **data, not code**: a source file next to the output it must produce.
   refuses it before compiling. The PR that moves the IR declares it
   ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
   comparison reaches: CI's `nish-cmp` job runs both against the pull request's
-  base commit, where a nish-cmp entry the pull request adds and nothing matches
-  is an error, and against the released seed on the Release PR
+  base commit, where only the entries that commit lacks are in force, and against
+  the released seed on the Release PR. An entry a pull request adds that matches
+  no difference from the base is a late declaration if it matches one from the
+  last release, and an error if it matches neither
   ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real

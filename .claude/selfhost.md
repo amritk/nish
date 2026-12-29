@@ -440,10 +440,11 @@ read and takes no new entries. After the release that ships the change, the
 file is deleted.
 
 CI compares a pull request with its base commit, so a red `nish-cmp` there is
-this change's own output, or an entry it adds that nothing matches
+this change's own output, an entry it adds that matches no difference from the
+base or from the last release, or `changelog` words no release note carries
 ([the rules](../tests/nish-cmp/README.md)). A plain local run compares with the
 seed and also reports what `main` moved since the release; to see what CI sees,
-build the base in a worktree and pass it:
+build the base in a worktree and pass it, with `NISH_BOOTSTRAP` naming the seed:
 `node tests/nish-cmp.js --reference <base>/build/nish --base <base>`
 ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
 

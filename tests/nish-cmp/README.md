@@ -50,8 +50,15 @@ has its `changelog` words checked.
 - A difference needs an entry in this pull request, even where the base already
   declares that place. The Release PR reads the same files, so an entry left out
   here would be missing there.
-- An added entry that no difference matches fails the run. Correcting the
-  `changelog` or `why` of an entry in the file that already holds it does not.
+- An added entry has to match a difference from the base or, if it matches none,
+  one from the last release. The second is a late declaration, of output an
+  earlier merge moved and did not declare: the run accepts it and prints
+  `declared late:` with its place. An entry that matches neither fails the run.
+- A late declaration needs a `program` and a `file`. An `undo` names no program
+  to compare with the release, so an added one has to match a difference from
+  the base.
+- Correcting the `changelog` or `why` of an entry in the file that already holds
+  it adds no entry. The new `changelog` words are still checked.
 - An entry the base has is not reported at all, so output an earlier merge moved
   never makes a pull request red.
 

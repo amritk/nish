@@ -1302,8 +1302,8 @@ jobs:
   #
   # A pull request compares with the compiler of the commit it starts from
   # instead, so it answers for the output it moves and never for what an
-  # earlier merge moved. The Release PR, the release and a dispatched run
-  # compare with the released seed.
+  # earlier merge moved. The Release PR, the release, a merge queue's run and
+  # a dispatched one compare with the released seed.
   #
   # It is a job rather than a step in `test` because it needs a seed, which
   # `test` has no reason to download, and because it costs the corpus twice --
@@ -1505,9 +1505,10 @@ jobs:
         env:
           SEED: ${{ steps.download.outputs.path }}
           REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}
+          BASE: ${{ steps.base.outputs.tree }}
         run: |
           NISH_BOOTSTRAP="$SEED" node tests/differential/fuzz.js --stage1 --seed 20261001 --count 200 \
-            --reference "$REFERENCE" --candidate build/self/compile
+            --reference "$REFERENCE" ${BASE:+--base "$BASE"} --candidate build/self/compile
 
       # The same programs held to the other round trip (WP33 R4): each built
       # natively and written out with `--emit-ts` by the same HEAD compiler,

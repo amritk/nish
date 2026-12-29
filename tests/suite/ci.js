@@ -3591,7 +3591,7 @@ export const workflowPermissionsSections = async () => {
       '--reference "$REFERENCE"',
       'NISH_BOOTSTRAP="$SEED" node ',
     ])
-    const undeclaredBase = lacking(comparing.slice(0, 2), [
+    const undeclaredBase = lacking(comparing, [
       "\n          BASE: ${{ steps.base.outputs.tree }}\n",
       '--reference "$REFERENCE" ${BASE:+--base "$BASE"} ',
     ])
@@ -3610,6 +3610,19 @@ export const workflowPermissionsSections = async () => {
         undeclaredBase,
       })
     )
+    // A base step below a comparison leaves its outputs empty there, and an `if:`
+    // on a comparison can turn it off: both read as a green comparison with the seed.
+    const cmpSteps = stepsOf(cmpJob)
+    const orderOf = (step) => cmpSteps.indexOf(step)
+    const conditional = comparing.filter((step) => /^ {8}if:/m.test(step))
+    check(
+      "ci.yml: nish-cmp has the base commit's compiler before it compares, and compares on every event",
+      orderOf(baseStep) >= 0 &&
+        orderOf(baseStep) < orderOf(linkStep) &&
+        comparing.every((step) => orderOf(linkStep) < orderOf(step)) &&
+        conditional.length === 0,
+      JSON.stringify({ order: [baseStep, linkStep, ...comparing].map(orderOf), conditional })
+    )
     const cmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-cmp-base-"))
     try {
       const at = (...parts) => path.join(cmpDir, ...parts)
@@ -3622,7 +3635,8 @@ export const workflowPermissionsSections = async () => {
         fs.mkdirSync(path.dirname(at(file)), { recursive: true })
         fs.writeFileSync(at(file), text, { mode })
       }
-      // The step runs with GitHub's own shell flags; `outputs` is what it leaves for later steps.
+      // `runStep` adds `pipefail` to the flags GitHub gives these steps, which name no `shell:` and
+      // have no pipe; `outputs` is what the step leaves for later ones.
       const stepRun = (step, cwd, env) => {
         put("outputs", "")
         const ran = runStep(step, {
