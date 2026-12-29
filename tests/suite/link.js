@@ -8,7 +8,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { openLinkGroups, readGroups } from "../link-groups.js"
-import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
+import { baseKey as linkResultsBase, openLinkResults, reasonsLine } from "../link-results.js"
 import { Tree, outputKey } from "../output-key.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -294,6 +294,7 @@ export const poolLinkSelectedSections = async () => {
         : linkResultsBase({ argv: withoutShare(withoutExact(process.argv.slice(2))) }),
     keyOf: (name) => outputKey(linkTree, NISH, name),
     never: LINK_READ_LATER,
+    shares: SHARE,
   })
   // `--share`: a program that replays is not built at all, so what is left is
   // what shares, and every answer has to be in before the programs are grouped.
@@ -312,13 +313,16 @@ export const poolLinkSelectedSections = async () => {
       toShare.push(name)
     }
   }
+  const groups = SHARE.size === 0 ? {} : readGroups()
+  const rules = openLinkGroups()
+  const names = new Set(toShare)
   const sharing =
     SHARE.size === 0
       ? null
       : await openSharing({
-          rules: openLinkGroups(),
-          groups: readGroups(),
-          names: new Set(toShare),
+          rules,
+          groups,
+          names,
           outDir: path.join(buildDir, "link-groups"),
           alone: runLinkProgram,
         })
@@ -328,13 +332,27 @@ export const poolLinkSelectedSections = async () => {
       reportCase(program)
     }
   }
+  // Each shared program's own steps with its tests' records, which are kept
+  // together once all are in. A program that did not build has its tests here
+  // too: they pass alone, and replaying them would leave it out of the next run.
+  const sharedRuns = rules.plan(groups, names).map(({ members }, at) => ({
+    steps: sharing.programs[at].steps,
+    members,
+    records: new Map(),
+  }))
+  const sharedRunOf = new Map(sharedRuns.flatMap((run) => run.members.map((name) => [name, run])))
   const runOrReplay = async (name) => {
     const kept = await replayOf(name)
     if (kept !== null) {
       return { ...kept, name }
     }
     const record = await (sharing?.has(name) ? sharing.run(name) : runLinkProgram(name))
-    await linkResults.keep(name, record)
+    const shared = sharedRunOf.get(name)
+    if (shared === undefined) {
+      await linkResults.keep(name, record)
+    } else {
+      shared.records.set(name, record)
+    }
     return record
   }
   await pool(linkSelected, LINK_JOBS, async (name, at) => {
@@ -351,20 +369,16 @@ export const poolLinkSelectedSections = async () => {
     const at = linkReported
     reportLink(linkRuns[at].serial ? await runOrReplay(linkSelected[at]) : linkRuns[at])
   }
+  for (const { steps, records } of sharedRuns) {
+    await linkResults.keepShared(steps, records)
+  }
   if (LINK_RESULTS_FILE !== null && !UPDATE_LINK_GOLDENS) {
     linkResults.save()
-    const reasons = (whys) => {
-      const counts = new Map()
-      for (const why of whys.values()) {
-        counts.set(why, (counts.get(why) ?? 0) + 1)
-      }
-      return counts.size > 0 ? ` (${[...counts].map(([why, n]) => `${n}: ${why}`).join("; ")})` : ""
-    }
     console.log(
       `link results: ${linkResults.replayed.length} of ${linkSelected.length} program(s) replayed, ` +
         `${linkResults.kept.length} built and kept, ` +
-        `${linkResults.refused.size} not kept${reasons(linkResults.refused)}, ` +
-        `${linkResults.unkeyed.size} given no key${reasons(linkResults.unkeyed)}` +
+        `${linkResults.refused.size} not kept${reasonsLine(linkResults.refused)}, ` +
+        `${linkResults.unkeyed.size} given no key${reasonsLine(linkResults.unkeyed)}` +
         ` -> ${path.relative(root, LINK_RESULTS_FILE)}`
     )
   }

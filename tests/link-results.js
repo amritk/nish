@@ -9,8 +9,9 @@
  * compiler answers for it and everything its link and its run read, so when the
  * key is the one of a run in which every check passed, the same checks pass
  * again, and a pull request's second push replays the first one's record instead
- * of building the program again. A change to the compiler, `std/` or `runtime/`
- * that leaves a program's output alone leaves its record good. The `test` job
+ * of building the program again. A new compiler or an edit in `std/` that leaves
+ * a program's output alone leaves its record good; an edit to a `runtime/` file
+ * the program links does not, because the key holds that file too. The `test` job
  * keeps the file in the Actions cache, per shard (`docs/wp10-ci.md`,
  * "Link-program results across runs"); the Release PR's run and the release
  * never read it.
@@ -33,9 +34,15 @@
  * section reads the output of (`never`, `LINK_READ_LATER` in
  * tests/suite/harness.js); and a program with no output key.
  *
- * **A test that passed in a shared program is kept too** (`--share`): the entry
- * needs no build directory, and a pass there is a pass built alone
- * (tests/suite/link-groups.js).
+ * **A test that passed in a shared program** (`--share`) is kept as `shared`,
+ * and replays only for a run that names it in `--share` too. Its record has the
+ * checks on its run and none on its own modules: `llvm-as` and `opt` read the
+ * shared program's, which the compiler optimises as a whole. A run that would
+ * build it alone still does, and its record then stands for both kinds of run.
+ * `keepShared` keeps the tests of one shared program together or not at all: a
+ * failure of that program is in no test's record, and one test's failure there
+ * may need the others beside it, so with the others replayed neither would be
+ * seen again.
  *
  * **Age.** A record replays for `MAX_AGE_MS` after the run that built it,
  * and a replay carries that time forward unchanged, so the clock (a
@@ -48,6 +55,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { defaultJobs, pool } from "./pool.js"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -332,6 +340,32 @@ export const keepable = (record) =>
   record.steps.some((s) => s.kind === "check") &&
   record.steps.every((s) => s.kind === "check" && s.ok === true)
 
+/** The most reasons `reasonsLine` spells out: past this a line says less, not more. */
+const REASONS = 8
+
+/**
+ * Why programs were left out, counted, the commonest first: ` (3: a, 1: b)`, or
+ * nothing for none. It is one line whatever a reason holds, because
+ * scripts/ci-test-summary.mjs reads the line it ends up in, and a failed build
+ * is one reason whatever the compiler printed.
+ *
+ * @param {Map<string, string>} whys each program with its reason
+ * @returns {string} the text, with a space before it
+ */
+export const reasonsLine = (whys) => {
+  const counts = new Map()
+  for (const why of whys.values()) {
+    const kind = why.replace(/^(the build failed, exit [^:]*):.*$/s, "$1").replace(/\s+/g, " ")
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  }
+  const kinds = [...counts].sort((a, b) => b[1] - a[1])
+  const rest = kinds.slice(REASONS).reduce((sum, [, n]) => sum + n, 0)
+  const said = kinds.slice(0, REASONS).map(([why, n]) => `${n}: ${why}`)
+  return kinds.length === 0
+    ? ""
+    : ` (${[...said, ...(rest > 0 ? [`${rest}: other reasons`] : [])].join("; ")})`
+}
+
 /**
  * The results file of one run, read and written by the link-program loop.
  *
@@ -341,22 +375,27 @@ export const keepable = (record) =>
  * @param {string | null} options.file the results file (`--link-results`), or null for none
  * @param {string} options.base `baseKey` of this run
  * @param {(name: string) => Promise<{output: string, link: string, refusal: null} | {refusal: string}>} options.keyOf
- *   a program's `outputKey`, asked once for each program and only with a results file
+ *   a program's `outputKey`, which costs a compile: asked at most once for each
+ *   program, and only when there is a record to compare or one to keep
  * @param {Iterable<string>} [options.never] programs that always run
+ * @param {{has: (name: string) => boolean}} [options.shares] the programs this run may
+ *   build in a shared program (`--share`)
  * @param {() => number} [options.now] the clock, which a check replaces
  * @returns {{
  *   lookup: (name: string) => Promise<object | null>,
  *   keep: (name: string, record: object) => Promise<string | null>,
+ *   keepShared: (steps: object[], records: Map<string, object>) => Promise<void>,
  *   save: () => void,
  *   replayed: string[],
  *   kept: string[],
  *   refused: Map<string, string>,
  *   unkeyed: Map<string, string>,
  * }} the cache: `lookup` gives a kept record or null, `keep` stores a fresh one
- *   (or says why not), and `save` writes every entry of this run. `unkeyed` is
+ *   (or says why not), `keepShared` stores those of one shared program, given the
+ *   program's own steps, and `save` writes every entry of this run. `unkeyed` is
  *   the programs with no key, each with why, and `refused` the others not kept.
  */
-export const openLinkResults = ({ file, base, keyOf, never = [], now = Date.now }) => {
+export const openLinkResults = ({ file, base, keyOf, never = [], shares = new Set(), now = Date.now }) => {
   const nevers = new Set(never)
   let old = {}
   if (file !== null && fs.existsSync(file)) {
@@ -391,50 +430,58 @@ export const openLinkResults = ({ file, base, keyOf, never = [], now = Date.now 
     }
     return keys.get(name)
   }
+  /** Stores a record, or says why not. Everything that needs no key is asked first. */
+  const keepAs = async (name, record, shared, failed) => {
+    if (file === null) {
+      return "no results file"
+    }
+    if (nevers.has(name)) {
+      unkeyed.set(name, "a later section reads its output")
+      return unkeyed.get(name)
+    }
+    const reason = keepable(record) ? failed : "not every check passed"
+    if (reason !== null) {
+      refused.set(name, reason)
+      return reason
+    }
+    const key = await programKey(name)
+    if (key === null) {
+      return unkeyed.get(name)
+    }
+    fresh[name] = {
+      key,
+      built: now(),
+      shared,
+      record: { steps: record.steps, irDelegated: record.irDelegated === true },
+    }
+    kept.push(name)
+    return null
+  }
   return {
     lookup: async (name) => {
-      if (file === null || nevers.has(name)) {
-        return null
-      }
-      // Before the program runs, so the key says what the run was given.
-      const key = await programKey(name)
       const entry = old[name]
-      const age = now() - Number(entry?.built)
-      if (!entry || !(age >= 0 && age <= MAX_AGE_MS) || !keepable(entry.record)) {
+      if (file === null || nevers.has(name) || !entry) {
         return null
       }
-      if (key === null || entry.key !== key) {
+      const age = now() - Number(entry.built)
+      if (!(age >= 0 && age <= MAX_AGE_MS) || !keepable(entry.record)) {
+        return null
+      }
+      if (entry.shared !== false && !shares.has(name)) {
+        return null
+      }
+      if ((await programKey(name)) !== entry.key) {
         return null
       }
       fresh[name] = entry
       replayed.push(name)
       return { ...entry.record, replayed: entry.key.slice(0, 12) }
     },
-    keep: async (name, record) => {
-      if (file === null) {
-        return "no results file"
-      }
-      const refuse = (reason) => {
-        refused.set(name, reason)
-        return reason
-      }
-      if (nevers.has(name)) {
-        return refuse("a later section reads its output")
-      }
-      const key = await programKey(name)
-      if (key === null) {
-        return unkeyed.get(name)
-      }
-      if (!keepable(record)) {
-        return refuse("not every check passed")
-      }
-      fresh[name] = {
-        key,
-        built: now(),
-        record: { steps: record.steps, irDelegated: record.irDelegated === true },
-      }
-      kept.push(name)
-      return null
+    keep: (name, record) => keepAs(name, record, false, null),
+    keepShared: async (steps, records) => {
+      const passed = steps.every((s) => s.ok === true) && [...records.values()].every(keepable)
+      const failed = passed ? null : "a check of its shared program, or of a test in it, failed"
+      await pool([...records], defaultJobs(), ([name, record]) => keepAs(name, record, true, failed))
     },
     save: () => {
       if (file === null) {
