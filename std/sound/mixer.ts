@@ -1698,7 +1698,7 @@ export class SoundWorld {
     }
     for (const s of this.slots) {
       if (s.voice >= 0) {
-        this.render(s, n, surface)
+        this.render(s, n)
       }
     }
     if (echoing) {
@@ -1716,7 +1716,7 @@ export class SoundWorld {
   /** Settle which voices give echoes in this block: the loudest that are heard. */
   private seatEchoes(surface: f64): void {
     const { echoes, slots } = this
-    echoes.hear(this.place.x, this.place.y, this.place.z, this.rx, this.ry, this.rz)
+    echoes.hear(this.place.x, this.place.y, this.place.z, this.rx, this.ry, this.rz, surface)
     for (const s of slots) {
       const index: i32 = s.voice
       if (index >= 0 && index < toI32(this.voices.length) && s.echo >= 0) {
@@ -1729,7 +1729,8 @@ export class SoundWorld {
     if (surface <= 0.0) {
       return
     }
-    for (let i: i32 = 0; i < ECHO_VOICES; i++) {
+    let starting = false
+    for (let i: i32 = 0; i <= ECHO_VOICES; i++) {
       let best: i32 = -1
       let loud: f64 = 0.0
       for (let k: i32 = 0; k < toI32(slots.length); k++) {
@@ -1737,7 +1738,7 @@ export class SoundWorld {
         const index: i32 = s.voice
         if (index >= 0 && index < toI32(this.voices.length) && s.echo < 0) {
           const v = this.voices[index]
-          if (v.kind !== NOTE && v.loud > loud) {
+          if (v.kind !== NOTE && v.loud > loud && !(starting && v.from > 0.0)) {
             best = k
             loud = v.loud
           }
@@ -1753,11 +1754,15 @@ export class SoundWorld {
       }
       const v = this.voices[index]
       const seat = echoes.sit(index, v.age, loud, v.from > 0.0, v.bus)
-      if (seat < 0) {
+      if (seat >= 0) {
+        s.echo = seat
+      } else if (starting || v.from <= 0.0) {
         // The rest are no louder.
         return
+      } else {
+        // A sound that starts now can have a seat that one under way cannot.
+        starting = true
       }
-      s.echo = seat
     }
   }
 
@@ -2055,7 +2060,7 @@ export class SoundWorld {
   }
 
   /** Add a voice that is heard to its bus. */
-  private render(s: Slot, n: i32, surface: f64): void {
+  private render(s: Slot, n: i32): void {
     const line = this.line
     const { tail, voice: index } = s
     if (index < 0 || index >= toI32(this.voices.length) || n < 1 || n > BLOCK) {
@@ -2083,7 +2088,7 @@ export class SoundWorld {
     }
     dullen(line, s, open, toF32(v.gain) * s.fade, n)
     if (s.echo >= 0) {
-      this.echoes.aim(s.echo, v.at.x, v.at.y, v.at.z, surface)
+      this.echoes.aim(s.echo, v.at.x, v.at.y, v.at.z)
       this.echoes.feed(s.echo, line, LINE_AT, n)
     }
     const share: f32 = toF32(v.kind === NOTE ? v.send : (v.send * v.far) / (v.far + NEAR_ROOM))
@@ -2091,8 +2096,9 @@ export class SoundWorld {
     if (bus >= 0 && bus < toI32(this.buses.length)) {
       const b = this.buses[bus]
       b.silent = false
-      if (this.reverb.open()) {
-        pour(b.send, line, LINE_AT, s.fresh ? share : s.send, share, n)
+      const sent: f32 = s.fresh ? share : s.send
+      if (this.reverb.open() && (sent > 0.0 || share > 0.0)) {
+        pour(b.send, line, LINE_AT, sent, share, n)
       }
       if (v.kind !== NOTE && this.useEars) {
         s.rightEar.aim(this.ears, v.right, v.up, v.behind)
@@ -2166,6 +2172,7 @@ export class SoundWorld {
     const step: f32 = toF32(n) / toF32(BLOCK)
     const same = this.useEars === this.wantEars
     this.veil = same ? Math.min(veil + step, 1.0) : Math.max(veil - step, 0.0)
+    const open = this.reverb.open()
     for (const b of buses) {
       const under: i32 = b.under
       let gain = b.volume.value()
@@ -2176,7 +2183,9 @@ export class SoundWorld {
       if (!b.silent) {
         pour(mixLeft, b.left, 0, b.gain, to, n)
         pour(mixRight, b.right, 0, b.gain, to, n)
-        pour(mixSend, b.send, 0, b.gain, to, n)
+        if (open) {
+          pour(mixSend, b.send, 0, b.gain, to, n)
+        }
       }
       b.gain = to
     }

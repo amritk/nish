@@ -590,10 +590,11 @@ in a tunnel: it still rings
 
 Two surfaces give no echo of a sound: one that is between it and the listener,
 and one so far off that its echo would come more than a third of a second after
-the sound, which is some 57 metres further to go. A wall has no edges, so clear
-one with `clearWall` when the player has gone past its end. Notes and music are not in the room. `setSend(voice, 0.3)` puts one
-there, and for a sound with a place it says how much more or less of it the room
-hears.
+the sound, which is some 114 metres further to go. A wall has no edges, so clear
+one with `clearWall` when the player has gone past its end.
+
+Notes and music are not in the room. `setSend(voice, 0.3)` puts one there, and
+for a sound with a place it says how much more or less of it the room hears.
 
 ### When there are too many sounds
 

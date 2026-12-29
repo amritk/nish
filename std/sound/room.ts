@@ -115,6 +115,9 @@ const THICKNESS: f32 = 0.6
 /** The samples of a line of the reverb: the longest is 71.6 ms. */
 const LINE_RING: i32 = 4096
 
+/** The samples that the end of a line is faded over when a room is left. */
+const FADE: i32 = 64
+
 /** The samples of an all-pass filter. */
 const THICKEN_RING: i32 = 1024
 
@@ -161,6 +164,13 @@ const TRAVEL: f64 = 139.94169096209913
  */
 const SLIDE: f64 = 0.25
 
+/**
+ * The least an echo is late, in samples, when the first of four samples is
+ * read. The last of the four can be three times `SLIDE` nearer, and the sample
+ * after it has to be there too.
+ */
+const NEAREST: f64 = 1.0
+
 /** How late the softening of a surface makes an echo, in samples. */
 const SOFT_DELAY: f64 = 1.5
 
@@ -180,6 +190,13 @@ const within = (x: f64, low: f64, high: f64): f64 => {
   }
   return low
 }
+
+/** Four samples of a line that starts at `from`. */
+const ramp = (from: f32, step: f32): f32x4 => f32x4(from, from + step, from + step * 2.0, from + step * 3.0)
+
+/** The largest of four. */
+const most = (x: f32x4): f32 =>
+  Math.max(Math.max(extract(x, 0), extract(x, 1)), Math.max(extract(x, 2), extract(x, 3)))
 
 /** `frames` samples of silence. */
 const silence = (frames: i32): f32[] => {
@@ -276,8 +293,8 @@ class Shape {
       const high: f64 = bright > 0.0 ? Math.exp((FALL * d) / bright) : 0.0
       // The filter gives `centre + 2 side cos w`. It stays over 0 for as long
       // as `side` is no more than this, and so is loudest at the bottom.
-      const most = middle / (1.0 + COS_MIDDLE)
-      const twice = within((middle - high) / (COS_MIDDLE - COS_BRIGHT), 0.0, most)
+      const ceiling = middle / (1.0 + COS_MIDDLE)
+      const twice = within((middle - high) / (COS_MIDDLE - COS_BRIGHT), 0.0, ceiling)
       const centre = middle - twice * COS_MIDDLE
       const loudest = centre + twice
       const hold: f64 = loudest > MOST_BACK ? MOST_BACK / loudest : 1.0
@@ -325,7 +342,7 @@ export class Reverb {
   private wish: Room = Room.None
   private wishFrames: f64 = 0.0
   private room: Room = Room.None
-  /** The frames since anything was heard in the lines. */
+  /** The frames since anything was put in the lines. */
   private still: i32 = LINE_RING
   private readonly sent: f32[] = silence(BLOCK)
   /** The block of each line, one after the other. */
@@ -396,6 +413,10 @@ export class Reverb {
       return
     }
     this.begin()
+    // In no room, with nothing left in the lines, there is nothing to work out.
+    if (!this.open() && this.still >= LINE_RING) {
+      return
+    }
     const next = this.after(frames)
     const heard = this.take(send, frames, next)
     if (heard > NOTHING) {
@@ -412,13 +433,10 @@ export class Reverb {
     ) {
       this.thicken(frames)
       this.read(frames, next)
-      const loud = this.turn(left, right, frames)
-      this.write(frames)
-      if (loud > NOTHING || heard > NOTHING) {
-        this.still = 0
-      } else {
-        this.still = Math.min(still + frames, LINE_RING)
-      }
+      this.turn(left, right, frames)
+      // By what goes in the lines and not by what is heard: a sound is in them
+      // for a while before it is heard, and in the all-pass filters after it.
+      this.still = this.write(frames) > NOTHING ? 0 : Math.min(still + frames, LINE_RING)
       this.at = (at + frames) & (LINE_RING - 1)
       this.thickenAt = (thickenAt + frames) & (THICKEN_RING - 1)
     }
@@ -447,6 +465,38 @@ export class Reverb {
     this.changing = true
     this.share = 0.0
     this.pace = 1.0 / Math.max(this.wishFrames, toF64(BLOCK))
+    this.forget()
+  }
+
+  /**
+   * Take out of the lines what has gone round already. A room with longer lines
+   * would read it a second time, from when it was louder. The end is faded, so
+   * that it is no click.
+   */
+  private forget(): void {
+    const { at, shape } = this
+    const { delays } = shape
+    if (at < 0 || at >= LINE_RING) {
+      return
+    }
+    for (let k: i32 = 0; k < LINES && k < toI32(this.rings.length) && k < toI32(delays.length); k++) {
+      const ring = this.rings[k]
+      const delay: i32 = delays[k]
+      if (delay < 0 || delay >= LINE_RING) {
+        continue
+      }
+      for (let i: i32 = 0; i < LINE_RING && i < toI32(ring.length); i++) {
+        // The next block reads from one before the delay.
+        const over: i32 = (i < at ? at - i : at - i + LINE_RING) - delay - 1
+        if (over > 0) {
+          ring[i] = over < FADE ? ring[i] * (1.0 - toF32(over) / toF32(FADE)) : 0.0
+          const copy: i32 = i + LINE_RING
+          if (copy < toI32(ring.length)) {
+            ring[copy] = ring[i]
+          }
+        }
+      }
+    }
   }
 
   /** Take the send in, at the level of the room, and answer its peak there. */
@@ -459,7 +509,7 @@ export class Reverb {
     const span: f32 = this.changing ? this.coming.into - from : 0.0
     const start: f32 = from + span * toF32(this.share)
     const step: f32 = (span * toF32(next - this.share)) / toF32(frames)
-    let gain = f32x4(start, start + step, start + step * 2.0, start + step * 3.0)
+    let gain = ramp(start, step)
     const by = splatF32x4(step * 4.0)
     const limit = splatF32x4(SAMPLE_LIMIT)
     const none = splatF32x4(0.0)
@@ -474,10 +524,7 @@ export class Reverb {
       peak = max(peak, abs(y))
       gain = add(gain, by)
     }
-    return Math.max(
-      Math.max(extract(peak, 0), extract(peak, 1)),
-      Math.max(extract(peak, 2), extract(peak, 3))
-    )
+    return most(peak)
   }
 
   /** Make one click many, with the pitch of none, so that the tail is smooth from the start. */
@@ -551,7 +598,7 @@ export class Reverb {
     const from: i32 = (now - late - 1) & (LINE_RING - 1)
     const centre = splatF32x4(centres[k])
     const side = splatF32x4(sides[k])
-    let g = f32x4(gain, gain + step, gain + step * 2.0, gain + step * 3.0)
+    let g = ramp(gain, step)
     const by = splatF32x4(step * 4.0)
     for (let i: i32 = 0; i < frames; i += 4) {
       const at: i32 = from + i
@@ -568,17 +615,15 @@ export class Reverb {
 
   /**
    * Hear every line on both sides, then mix them so that each feeds all: a
-   * Hadamard matrix, which keeps the energy. The answer is the peak that was
-   * heard.
+   * Hadamard matrix, which keeps the energy.
    */
-  private turn(left: f32[], right: f32[], frames: i32): f32 {
+  private turn(left: f32[], right: f32[], frames: i32): void {
     if (frames < 1 || frames > BLOCK) {
-      return 0.0
+      return
     }
     const { mixed } = this
     // 1 over the root of 8, which is what keeps the energy.
     const even = splatF32x4(0.35355339)
-    let peak = splatF32x4(0.0)
     for (let i: i32 = 0; i < frames; i += 4) {
       const at1: i32 = i + APART
       const at2: i32 = i + 2 * APART
@@ -593,7 +638,7 @@ export class Reverb {
         at2 > toI32(mixed.length) - 4 ||
         at3 > toI32(mixed.length) - 4
       ) {
-        return 0.0
+        return
       }
       if (
         at4 > toI32(mixed.length) - 4 ||
@@ -601,10 +646,10 @@ export class Reverb {
         at6 > toI32(mixed.length) - 4 ||
         at7 > toI32(mixed.length) - 4
       ) {
-        return 0.0
+        return
       }
       if (i > toI32(left.length) - 4 || i > toI32(right.length) - 4) {
-        return 0.0
+        return
       }
       const a = loadF32x4(mixed, i)
       const b = loadF32x4(mixed, at1)
@@ -620,7 +665,6 @@ export class Reverb {
       const apart = sub(add(b, e), add(d, f))
       const l = add(both, apart)
       const r = sub(both, apart)
-      peak = max(peak, max(abs(l), abs(r)))
       store(add(loadF32x4(left, i), l), left, i)
       store(add(loadF32x4(right, i), r), right, i)
       const a1 = add(a, e)
@@ -648,18 +692,15 @@ export class Reverb {
       store(mul(add(g2, h2), even), mixed, at6)
       store(mul(sub(g2, h2), even), mixed, at7)
     }
-    return Math.max(
-      Math.max(extract(peak, 0), extract(peak, 1)),
-      Math.max(extract(peak, 2), extract(peak, 3))
-    )
   }
 
-  /** Put what the matrix gave back in the lines, with what the room heard. */
-  private write(frames: i32): void {
+  /** Put what the matrix gave back in the lines, with what the room heard, and answer the peak of it. */
+  private write(frames: i32): f32 {
     const { at, mixed, sent } = this
     if (at < 0 || at >= LINE_RING || frames < 1 || frames > BLOCK) {
-      return
+      return 0.0
     }
+    let peak = splatF32x4(0.0)
     for (let k: i32 = 0; k < LINES && k < toI32(this.rings.length); k++) {
       const ring = this.rings[k]
       for (let i: i32 = 0; i < frames; i += 4) {
@@ -671,12 +712,15 @@ export class Reverb {
           from > toI32(mixed.length) - 4 ||
           i > toI32(sent.length) - 4
         ) {
-          return
+          return 0.0
         }
-        store(add(loadF32x4(mixed, from), loadF32x4(sent, i)), ring, to)
+        const x = add(loadF32x4(mixed, from), loadF32x4(sent, i))
+        peak = max(peak, abs(x))
+        store(x, ring, to)
       }
       seam(ring, at, frames)
     }
+    return most(peak)
   }
 }
 
@@ -741,12 +785,16 @@ export class Echoes {
   private readonly seats: Seat[] = []
   /** Where the next sample goes in every ring. */
   private at: i32 = 0
+  /** What a surface gives back, against what it gave back a block ago. */
+  private fade: f32 = 0.0
   private x: f64 = 0.0
   private y: f64 = 0.0
   private z: f64 = 0.0
   private rx: f64 = 1.0
   private ry: f64 = 0.0
   private rz: f64 = 0.0
+  /** What a surface gives back. */
+  private surface: f64 = 0.0
 
   /** The ground at a height of 0, and no walls. */
   constructor() {
@@ -830,8 +878,12 @@ export class Echoes {
    * @param rx the way of the listener's right ear, of length one
    * @param ry its part up
    * @param rz its part back
+   * @param surface the part of a sound that a surface gives back. With 0 the
+   *   echoes that are on their way fade out as well
    */
-  hear(x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64): void {
+  hear(x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64, surface: f64): void {
+    this.fade = this.surface > 0.0 ? toF32(surface / this.surface) : 0.0
+    this.surface = surface
     this.x = x
     this.y = y
     this.z = z
@@ -885,7 +937,8 @@ export class Echoes {
    * a time, and at most two are made to give theirs up in a block. A voice that
    * starts takes the seat of one as loud as itself that has played for longer.
    * One that is under way has to be a quarter louder, so that two do not take a
-   * seat from each other in turn.
+   * seat from each other in turn, and leaves the last echoes of a voice that has
+   * ended alone.
    *
    * @param voice the number of the voice
    * @param age which of the voices that have had that number it is
@@ -908,12 +961,13 @@ export class Echoes {
         if (taken < ECHO_SEATS) {
           taken += 1
         }
-        let claim = s.loud
-        if (s.state === RUNNING_OUT) {
-          claim = s.loud * 0.5
-        } else if (late) {
-          claim = s.loud * 1.25
+        const over = s.state === RUNNING_OUT
+        // The voice that a short sound took its seat from is still there when
+        // that ends, and would have the seat back before the echo is heard.
+        if (over && late) {
+          continue
         }
+        const claim = s.loud * (over ? 0.5 : 1.0) * (late ? 1.25 : 1.0)
         if (last < 0 || claim < least || (claim === least && s.filled > longest)) {
           least = claim
           longest = s.filled
@@ -977,9 +1031,8 @@ export class Echoes {
    * @param x metres right
    * @param y metres up
    * @param z metres back
-   * @param surface the part of a sound that a surface gives back
    */
-  aim(seat: i32, x: f64, y: f64, z: f64, surface: f64): void {
+  aim(seat: i32, x: f64, y: f64, z: f64): void {
     if (seat < 0 || seat >= toI32(this.seats.length)) {
       return
     }
@@ -1006,7 +1059,7 @@ export class Echoes {
         // A surface between the two, or that one of them is in, gives nothing back.
         if (off * mine > 0.0 && extra <= LATEST) {
           e.delayTo = extra
-          const gain = (surface * Math.max(far, 1.0)) / Math.max(path, 1.0)
+          const gain = (this.surface * Math.max(far, 1.0)) / Math.max(path, 1.0)
           const pan = (mx * this.rx + my * this.ry + mz * this.rz) / Math.max(path, 1.0)
           e.leftTo = toF32(gain * Math.sqrt(Math.max(1.0 - pan, 0.0) * 0.5))
           e.rightTo = toF32(gain * Math.sqrt(Math.max(1.0 + pan, 0.0) * 0.5))
@@ -1038,10 +1091,12 @@ export class Echoes {
     const at: i32 = this.at & (ECHO_RING - 1)
     s.fed = true
     const step: f32 = s.late ? toF32(1.0) / toF32(frames) : 0.0
-    let g = s.late ? f32x4(0.0, step, step * 2.0, step * 3.0) : splatF32x4(1.0)
+    let g = s.late ? ramp(0.0, step) : splatF32x4(1.0)
     const by = splatF32x4(step * 4.0)
     const one = splatF32x4(0.125)
     const three = splatF32x4(0.375)
+    const limit = splatF32x4(SAMPLE_LIMIT)
+    const none = splatF32x4(0.0)
     for (let i: i32 = 0; i < frames; i += 4) {
       const from: i32 = first + i
       const to: i32 = at + i
@@ -1059,7 +1114,8 @@ export class Echoes {
       }
       const outer = add(loadF32x4(line, from), loadF32x4(line, from3))
       const inner = add(loadF32x4(line, from1), loadF32x4(line, from2))
-      store(mul(add(mul(one, outer), mul(three, inner)), g), ring, to)
+      const y = add(mul(one, outer), mul(three, inner))
+      store(mul(select(gt(limit, abs(y)), y, none), g), ring, to)
       g = add(g, by)
     }
     s.late = false
@@ -1086,6 +1142,10 @@ export class Echoes {
       this.rest(s, frames)
     }
     for (const e of s.echoes) {
+      if (s.state === RUNNING_OUT) {
+        e.leftTo *= this.fade
+        e.rightTo *= this.fade
+      }
       let to = e.delayTo
       let l = s.state === LEAVING ? toF32(0.0) : e.leftTo
       let r = s.state === LEAVING ? toF32(0.0) : e.rightTo
@@ -1129,7 +1189,8 @@ export class Echoes {
           s.filled = Math.min(filled + frames, ECHO_RING)
         }
         if (s.state === RUNNING_OUT) {
-          if (rest > frames) {
+          // In no room its echoes have faded out, and it would only keep others out.
+          if (rest > frames && this.surface > 0.0) {
             s.rest = rest - frames
           } else {
             s.state = FREE
@@ -1168,17 +1229,20 @@ export class Echoes {
     const n = toF64(frames)
     const move = (to - e.delay) / n
     const slip: f32 = toF32(-move)
-    const slips = f32x4(0.0, slip, slip * 2.0, slip * 3.0)
+    const slips = ramp(0.0, slip)
+    const ones = splatF32x4(1.0)
+    // How far the last of four samples falls behind the first, and gets ahead of it.
+    const ahead = Math.min(move * -3.0, 0.0)
+    const reach = Math.max(move * -3.0, 0.0)
     const stepLeft: f32 = (l - e.left) / toF32(frames)
     const stepRight: f32 = (r - e.right) / toF32(frames)
-    let gl = f32x4(e.left, e.left + stepLeft, e.left + stepLeft * 2.0, e.left + stepLeft * 3.0)
-    let gr = f32x4(e.right, e.right + stepRight, e.right + stepRight * 2.0, e.right + stepRight * 3.0)
+    let gl = ramp(e.left, stepLeft)
+    let gr = ramp(e.right, stepRight)
     const byLeft = splatF32x4(stepLeft * 4.0)
     const byRight = splatF32x4(stepRight * 4.0)
     const filled = toF64(s.filled)
-    // The softening is late by itself, so the echo is read that much sooner. A
-    // sample is read with the one after it, which has to be there.
-    let delay = Math.max(e.delay - SOFT_DELAY, 1.0)
+    // The softening is late by itself, so the echo is read that much sooner.
+    let delay = Math.max(e.delay - SOFT_DELAY, NEAREST)
     for (let i: i32 = 0; i < frames; i += 4) {
       if (i > toI32(left.length) - 4 || i > toI32(right.length) - 4) {
         return
@@ -1187,19 +1251,28 @@ export class Echoes {
       // samples that `sit` made silent.
       if (delay <= filled + toF64(i + 4)) {
         const place = toF64(this.at) + toF64(ECHO_RING + i) - delay
-        const whole: i32 = toI32(within(place, 0.0, 3.0 * toF64(ECHO_RING)))
-        const part = add(splatF32x4(toF32(place - toF64(whole))), slips)
+        const whole: i32 = toI32(within(place + ahead, 0.0, 3.0 * toF64(ECHO_RING)))
+        const first = place - toF64(whole)
         const from: i32 = whole & (ECHO_RING - 1)
-        if (from <= toI32(ring.length) - 5) {
-          const x = loadF32x4(ring, from)
-          const y = add(x, mul(sub(loadF32x4(ring, from + 1), x), part))
+        if (from <= toI32(ring.length) - 6) {
+          let part = add(splatF32x4(toF32(first)), slips)
+          let x = loadF32x4(ring, from)
+          let after = loadF32x4(ring, from + 1)
+          if (first + reach >= 1.0) {
+            // Some of the four are a sample further on than the rest.
+            const on = gt(part, ones)
+            x = select(on, after, x)
+            after = select(on, loadF32x4(ring, from + 2), after)
+            part = select(on, sub(part, ones), part)
+          }
+          const y = add(x, mul(sub(after, x), part))
           store(add(loadF32x4(left, i), mul(y, gl)), left, i)
           store(add(loadF32x4(right, i), mul(y, gr)), right, i)
         }
       }
       gl = add(gl, byLeft)
       gr = add(gr, byRight)
-      delay = Math.max(delay + move * 4.0, 1.0)
+      delay = Math.max(delay + move * 4.0, NEAREST)
     }
   }
 }

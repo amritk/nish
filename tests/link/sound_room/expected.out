@@ -46,6 +46,9 @@ PASS  one asked for during it waits
 PASS  and then comes
 PASS  a tail is over with its room
 PASS  and leaves silence
+PASS  a room that comes back has nothing of what sounded in it before
+PASS  a tail is no louder in a longer room than it was
+PASS  and what was in the smaller one ends softly
 PASS  the ground: the echo is as late as its way is longer
 PASS  and on the side it comes from
 PASS  and as loud as that way leaves it
@@ -79,6 +82,16 @@ PASS  a ninth that is quieter does not
 PASS  one that is louder takes a place
 PASS  and so does one that is as loud and starts
 PASS  each shot of a burst has its echo, long after it
+PASS  a short sound has its echo after it ends
+PASS  and with eight loops beside it
+PASS  and with another that waits for a place
+PASS  an echo on its way is as loud as the next room has it
+PASS  and not when there is none
+PASS  eight loops echo again after a block in no room
+PASS  an echo has no gap as its sound comes up to the wall
+PASS  the echo of a high tone that stands still is a tone
+PASS  so is one that goes away
+PASS  however fast, and the other way
 PASS  a voice under way that is a little louder takes no place
 PASS  one that is a third louder does
 PASS  a voice that has ended gives way to one half as loud
@@ -122,4 +135,5 @@ PASS  a voice is given a seat
 PASS  it is not another's
 PASS  it keeps it
 PASS  and is nowhere past the last
-nish/sound/room: 124 passed, 0 failed, 0 skipped
+PASS  a sample that is no number has no echo
+nish/sound/room: 138 passed, 0 failed, 0 skipped
