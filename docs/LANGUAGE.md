@@ -9196,10 +9196,11 @@ export const flip = (p: Point): f64 => mirrored(p).x
   lifetime crosses, so `ByValue` is a global type beside `CPtr` and
   `CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
   to the program: the argument is a `Point`, and so is the value the call
-  gives (`tests/cases/ffi_by_value`). A class, an interface, an alias or an
-  enum of the program named `ByValue` keeps its own meaning, with type
-  arguments or without (`tests/link/by_value_shadow`). A module that imports
-  any name `ByValue`, a value's included, has no global of that name.
+  gives (`tests/cases/ffi_by_value`).
+- **A name of the program wins.** A class, an interface, an alias or an enum
+  of the program named `ByValue` keeps its own meaning, with type arguments or
+  without (`tests/link/by_value_shadow`). A module that imports any name
+  `ByValue`, a value's included, has no global of that name.
 - **The struct goes where clang puts it for the target**, because LLVM does
   not lower a struct argument by the C rules on its own:
 

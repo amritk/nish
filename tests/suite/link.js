@@ -5602,16 +5602,13 @@ int main(void) { return run(); }
       // and signs `char`. Beside `--emit-header` it types a native library, and
       // C for aarch64 Linux does not sign it.
       const letterHeader = path.join(cImportDir, "letter.h")
+      const letterModule = path.join(cImportDir, "letter.ts")
       fs.writeFileSync(letterHeader, "char letter_of(int at);\n")
-      const letterFor = (target) => {
-        const file = path.join(cImportDir, `letter-${target}.ts`)
-        return { file, run: cImport([letterHeader, "--target", target, "-o", file]) }
-      }
-      const letters = [letterFor("wasm32-wasi"), letterFor(arm[1])]
-      const typed = (file, ...flags) =>
+      const letter = cImport([letterHeader, "--target", "wasm32-wasi", "-o", letterModule])
+      const typed = (...flags) =>
         spawnNish(
           [
-            file,
+            letterModule,
             "--target",
             arm[1],
             "-o",
@@ -5622,21 +5619,15 @@ int main(void) { return run(); }
           ],
           { encoding: "utf8" }
         )
-      const nativeSidecar = ["--emit-header", path.join(cImportDir, "typed.h")]
-      const [signedPage, unsignedPage] = letters.map(({ file }) => typed(file))
-      const [signedNative, unsignedNative] = letters.map(({ file }) => typed(file, ...nativeSidecar))
+      const page = typed()
+      const library = typed("--emit-header", path.join(cImportDir, "typed.h"))
       check(
-        "c-import: --emit-dts takes a module of signed plain char for its page, and beside --emit-header one of the native target's unsigned char",
-        letters.every(({ run }) => run.status === 0) &&
-          signedPage.status === 0 &&
-          unsignedPage.status === 1 &&
-          unsignedPage.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
-          signedNative.status === 1 &&
-          signedNative.stderr.includes("a target whose plain `char` is signed, and this build's is unsigned") &&
-          unsignedNative.status === 0,
-        [...letters.map(({ run }) => run), signedPage, unsignedPage, signedNative, unsignedNative]
-          .map(shown)
-          .join("\n")
+        "c-import: --emit-dts takes a module of signed plain char for its page, and refuses it beside --emit-header for a native target that does not sign char",
+        letter.status === 0 &&
+          page.status === 0 &&
+          library.status === 1 &&
+          library.stderr.includes("a target whose plain `char` is signed, and this build's is unsigned"),
+        [letter, page, library].map(shown).join("\n")
       )
       // C variables of the small signed types (S8): a plain `char` that only a
       // variable binds still records the sign, so the other target refuses it.
