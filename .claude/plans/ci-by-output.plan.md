@@ -297,10 +297,14 @@ flowchart LR
   o11 --> o14
   o10 --> o14
   o12 --> o14
-  o13 --> o14
+  o1 --> o13 --> o14
 ```
 
-**Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `KEYED_SECTIONS` in `tests/suite/sections.js`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. The first stage to need `docs/ci-by-output.md` creates it. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
+**Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `KEYED_SECTIONS` in `tests/suite/sections.js`, `RECOGNIZERS` in `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`, the row for that note in `docs/README.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
+
+**Adding a section.** Without a row in `tests/section-reads.json` for it, `scripts/ci-scope.mjs` runs the whole suite for every change and the `ci-scope` section fails. Write the row with `node scripts/section-reads.mjs <key>`. A section in `DEALT_SECTIONS` also needs its entry in `RECOGNIZERS` and its row in `tests/shard-costs.json`; one in `KEYED_SECTIONS` needs neither.
+
+**`docs/ci-by-output.md`.** o3, o5, o7 and o10 run at once and each may create it, so each starts it with the same lines: the title `# CI by output`, then the sentence "The measurements behind [the plan](../.claude/plans/ci-by-output.plan.md): one heading per stage." Its own `##` heading and text follow. A conflict keeps both sides. Until o1 has merged, no code file (a `.js`, `.mjs`, `.json` or `.yml`, comments aside) names this note: `SUITE_READ` in `scripts/ci-scope.mjs`, which o1 owns, would have to list it.
 
 **Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, so do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6 or o9. Pull requests open on 28 December touch these files too: #4257, #4279, #4351 and #4352 `scripts/ci-scope.mjs` (#4351 also `ci.yml`, #4352 also `tests/suite/link.js`), #4350 `tests/suite/harness.js`, and #4331 `tests/suite/runtime.js`. None blocks a stage: whichever merges second merges `main` and runs its section again.
 
@@ -318,6 +322,7 @@ This is issue #4136. `scripts/ci-scope.mjs` falls back to all nine shards for a 
 
 1. A file under `.refcache/`, `rfcs/`, `specs/` or `tests/json-schema-suite/` selects the sections that read that directory, or none.
 2. A document no recorded section opens is answered "read by nothing". The answer is computed from `tests/section-reads.json`, never kept as a hand-written list. A section whose row is untraced, or names everything, does not count as reading the document. A check in `tests/suite/ci.js` collects every tracked document named in a string in `tests/**/*.js` and `scripts/*.mjs`, and fails when no row names it. It cannot see a path built at run time, so a section that builds one counts as naming everything.
+   The same answer covers `.claude/plans/`. Today `SUITE_UNREAD` says no section reads it, and a check in `tests/suite/ci.js` fails when any code file names it. The section o13 adds reads every plan file, so make that answer follow the table too: with no row naming a plan file, a plan-only pull request starts no shard, as now, and once a section's row names them it starts that section alone. A case holds both. o13 then needs no edit to `scripts/ci-scope.mjs`.
 3. A new `tests/link/<name>/` directory selects that program.
 4. A `tests/nish-cmp/*.js` declaration selects the `nish-cmp` job and the section that validates declarations.
 
@@ -327,7 +332,7 @@ Each rule has a case in `tests/suite/ci.js` that fails without it. Run `node scr
 
 **Depends on:** o1-unread-files.
 
-**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/nish-cmp.js`, `tests/nish-cmp-checks.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/README.md`, `.claude/selfhost.md`
+**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/nish-cmp.js`, `tests/nish-cmp-checks.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/README.md`, `.claude/selfhost.md`, `.claude/testing.md`, `.claude/orientation.md`, `docs/ARCHITECTURE.md`
 
 **Pre-approved:** yes, for `.github/workflows/ci.yml` and `scripts/ci-scope.mjs`, limited to comparing with the pull request's starting point and keeping the release comparison on the Release PR.
 
@@ -337,6 +342,7 @@ Today every pull request is compared with the last release, so a gap left by one
 - Pass it as `node tests/nish-cmp.js --reference <base compiler>`. The seed still builds the candidate. The fuzz pass and the closing notice use the same reference and name the base commit.
 - On `release/next` nothing changes: the reference is the released seed.
 - A pull request that moves output still adds its `DECLARED` entry, because the Release PR needs it. A declaration this pull request adds that matches no difference is an error on this path. Declarations already on the base are not reported at all.
+- `.claude/testing.md`, `.claude/orientation.md` and `docs/ARCHITECTURE.md` each say `nish-cmp` compares with the last release; say what a pull request compares with now.
 - Issue #3858 says the IR-only pass compares nothing, probably because `tests/nish-cmp.js` calls `process.exit` before its output is written. Fix that in `tests/nish-cmp.js` here, with a case that pipes more than 64 KB. The other half, failing the second step when the summary line is missing, edits `ci.yml` outside the line above, so o6 does it.
 
 `scripts/nish-cmp-main.mjs` and issue #4019 are about `main` against a release and stay as they are.
@@ -418,7 +424,7 @@ If the full set gives more than 1% wrong answers, or saves less than half the bu
 
 **Depends on:** o3-output-key, o4-quick-checks. o4 brings in o5.
 
-**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`, `tests/suite/sections.js`
+**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`, `tests/suite/sections.js`, `scripts/ci-test-summary.mjs`, `scripts/shard-costs.mjs`
 
 **Pre-approved:** yes, for `.github/workflows/ci.yml` and `scripts/ci-scope.mjs`, limited to listing the moved programs in the quick job and splitting the shards from that list.
 
@@ -508,13 +514,14 @@ Read page by page, because `--paginate` can stop early, and say so when a page i
 
 **Depends on:** nothing.
 
-**Owns:** `docs/security/**`, `scripts/security-counts.mjs` (new), `scripts/security-scope.mjs`, `tests/suite/security-counts.js` (new), `.claude/evidence.md`
+**Owns:** `docs/security/**`, `scripts/security-counts.mjs` (new), `scripts/security-scope.mjs`, `tests/suite/security-counts.js` (new), `.claude/evidence.md`, `docs/wp61-json-typed-checks.md`
 
 - The Areas table keeps `Area`, `Record` and `Scope`. The two count columns, the Total row and the footnotes that explain a count go. A footnote that explains a finding moves to that finding's record.
 - `node scripts/security-counts.mjs` reads the findings tables (`Id`, `Severity`, …, last column the disposition) and prints fixed and open per severity, per record and in total. [scripts/security-scope.mjs](../../scripts/security-scope.mjs) reads the Areas table, and `tests/suite/gfx.js`, `net.js` and `selfhost.js` run it over temporary trees, so its answers must not change: run those checks too.
 - About 1,000 rows start with some 20 different words, `Fixed`, `Open`, `Holds`, `Accepted`, `Decided` and `Closed` being most of them. `--check` accepts those six plus `Recorded`, `Mitigated`, `Narrowed` and `Superseded`, and fails on any other. Reword the few that fail without changing what they say.
 - The new totals will not equal the present 485 fixed and 150 open, which were kept by hand. Put the difference and its reasons in the pull request. Do not change a record to make them agree.
 - No finding's severity or disposition changes, and no record is deleted.
+- `docs/wp61-json-typed-checks.md` cites a row of the index by its line number: cite the row by name.
 
 [.claude/evidence.md](../evidence.md) ("A record's counts and citations move together") tells a pull request to update the index row for a count; drop the count from that rule here. The sentence in `CLAUDE.md` that says the same is changed in o14. Until then, a record whose counts change has no count to update.
 
@@ -535,7 +542,7 @@ Read page by page, because `--paginate` can stop early, and say so when a page i
 
 ## Plans reserve their diagnostic codes
 
-**Depends on:** nothing.
+**Depends on:** o1-unread-files, which lets a section read plan files.
 
 **Owns:** `scripts/gen-diagnostic-codes.mjs`, `tests/suite/code-reservations.js` (new), `.claude/plan-review.md`
 
@@ -567,15 +574,17 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 - **Assumed:** the owner starts runs, as many at once as they choose. The report in o10 shows queue wait and limits nothing.
 - **Run:** no limit on stages at once · deadline 24h
 
+- **Refined at pickup, 2026-12-29, against `main` @ f80e1701.** The goal, scope, acceptance criteria and every decision above are unchanged. o13 now waits for o1. o2, o6 and o11 own the files that pin what they change, and the shared list names two more.
+
 ## Acceptance
 
-- A documentation-only pull request, and one that adds only a link program, start no shard they do not need.
-- A pull request that changes `std/` or `runtime/` builds and runs only the link programs that moved, plus those with no key.
-- A pull request that changes `src/` runs every link program it moved, where today it runs almost none.
-- `sqliteObjects` takes at most half the CPU time it does today, with every check still there.
-- A pull request is never red because of output an earlier merge moved.
-- The replay in `docs/ci-by-output.md` shows no past failure that the new selection would have missed.
-- The median machine time per merge is recorded beside the 12-hour baseline. The target is 2 hours; missing it is reported, not hidden.
+1. A documentation-only pull request, and one that adds only a link program, start no shard they do not need.
+2. A pull request that changes `std/` or `runtime/` builds and runs only the link programs that moved, plus those with no key.
+3. A pull request that changes `src/` runs every link program it moved, where today it runs almost none.
+4. `sqliteObjects` takes at most half the CPU time it does today, with every check still there.
+5. A pull request is never red because of output an earlier merge moved.
+6. The replay in `docs/ci-by-output.md` shows no past failure that the new selection would have missed.
+7. The median machine time per merge is recorded beside the 12-hour baseline. The target is 2 hours; missing it is reported, not hidden.
 
 ## Out of scope
 
