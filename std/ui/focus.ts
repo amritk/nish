@@ -16,7 +16,7 @@
  * drawn over the trees that were made before it, and never takes the pointer.
  */
 
-import { Signal, signal } from "../signals"
+import { Signal } from "../signals"
 import { drawnOrder, isDrawn, isNode, statesOf } from "./events"
 import { Ui, UiNode } from "./node"
 
@@ -45,7 +45,11 @@ const rankOf = (n: UiNode): i64 => {
 /** The focus of one tree. */
 export class Focus {
   private readonly ui: Ui
-  /** The `UiNode.id` of the node with the focus, or -1. An effect that reads it runs when the focus moves. */
+  /**
+   * The `UiNode.id` of the node with the focus, or -1. An effect that reads it runs when the
+   * focus moves. It lives until `Rt.close`. A computed can make no signal, so when the first
+   * `Input` of a tree is made inside one, its `current` never changes.
+   */
   readonly current: Signal<i32>
   /** The box of the focus ring, to change its `color` or `border`. `null` until a node first takes the focus. */
   ring: UiNode | null = null
@@ -60,7 +64,7 @@ export class Focus {
   /** @internal */
   constructor(ui: Ui) {
     this.ui = ui
-    this.current = signal(ui.rt, toI32(-1))
+    this.current = ui.focusSignal()
   }
 
   /**

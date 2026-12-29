@@ -1349,9 +1349,10 @@ record `gfxReadInput` already holds. A record can hold any position, key code or
 order of events, because the window system, and in a page any script on it,
 decides them. What a record can get wrong is which handler runs. Every handler
 is the program's own, and none of them runs with a bound of its own: a handler
-that blocks holds the frame. The checks are in the four programs
+that blocks holds the frame. The checks are in the five programs
 `tests/cases/ui_input_app`, `tests/cases/ui_input_pointer`,
-`tests/cases/ui_input_focus` and `tests/cases/ui_input_controls`, and in
+`tests/cases/ui_input_focus`, `tests/cases/ui_input_owners` and
+`tests/cases/ui_input_controls`, and in
 `tests/gfx/checks/ui.js` over `examples/ui/controls.ts`.
 
 | Bound | Where | Check that fails without it |

@@ -57,6 +57,7 @@ const refused = [
   "tests/cases/ui_input_app/main.ts",
   "tests/cases/ui_input_controls/main.ts",
   "tests/cases/ui_input_focus/main.ts",
+  "tests/cases/ui_input_owners/main.ts",
   "tests/cases/ui_input_pointer/main.ts",
   "tests/cases/ui_paint_image/main.ts",
 ].map((program) => ({

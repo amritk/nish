@@ -444,7 +444,7 @@ the node as usual, and the node keeps the first reason in `error`:
 | the `Ref` was disposed, belongs to another `Rt`, or `rt.close()` ran | `UiError.DeadRef` |
 | a bound choice is none of its constants | `UiError.BadChoice` |
 | a bind setter ran inside a computed | `UiError.NoBinding` |
-| `states()` was first asked for inside a computed | `UiError.NoStates` |
+| `states()` was first asked for inside a computed, or after `rt.close()` | `UiError.NoStates` |
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
 A number outside its range is brought into it: a negative gap, padding, border,
@@ -528,9 +528,11 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 | `onWheel` | the wheel turned over the node |
 
 A handler reads what happened from `ui.event`: `x` and `y` from
-the window's corner in the same pixels as `node.x()`, `button`, `key`, `code`,
+the picture's corner in the same pixels as `node.x()`, `button`, `key`, `code`,
 `modifiers`, and `wheelX` and `wheelY`. It is one record that the next event writes
-again, so copy what you want to keep.
+again, so copy what you want to keep. The picture's corner is the window's. In a window
+larger than `ui.viewport`, `x` and `y` are where the pointer is on the stretched picture,
+while `app.onEvent` is given pixels of the window.
 
 - **The node on top is asked first**, then the node it is in, and so on up to one
   with a handler for that event. `pointerEvents(false)` lets the pointer through a node
@@ -544,7 +546,8 @@ again, so copy what you want to keep.
   edge reads as one on it.
 - **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
   bind a colour to. Ask once before a computed does: a computed cannot make them, and
-  `node.error` is then `UiError.NoStates`.
+  `node.error` is then `UiError.NoStates`. They last until `rt.close()`, whatever effect or
+  scope asked for them first.
 
 ### The keyboard
 

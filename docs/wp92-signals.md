@@ -677,8 +677,9 @@ only be read, and a click has to write. A handler reads its event from
 `ui.event`, one record that each event writes over, because `Act<C>` is given its
 context and nothing else. `hovered`, `pressed` and `focused` are signals that a
 node makes when something first asks for `states()`, so a tree where nothing
-asks has none. A scope of the `Ui` owns them, so they outlive an effect that
-asked first; a computed can make no signal, so asking first in one is
+asks has none. A scope that nothing but `Rt.close` frees owns them and the signal
+of `Focus.current`, so they outlive the effect or scope that asked first and the
+one `makeUi` ran in; a computed can make no signal, so asking first in one is
 `UiError.NoStates`.
 
 ## Reproduce

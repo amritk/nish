@@ -11,6 +11,10 @@
  * follows. All of them work by the pointer and by the keyboard: Tab goes to the
  * next one, Enter and Space do what a click does, and the arrow keys move a slider.
  *
+ * What a control binds and handles belongs to the scope or effect that made it, as a
+ * binding of `nish/ui/node` does. When that ends, the control stays as it last looked
+ * and no longer takes a click.
+ *
  *     import { Rt, signal } from "nish/signals"
  *     import { makeControls } from "nish/ui/controls"
  *     import { Input } from "nish/ui/events"

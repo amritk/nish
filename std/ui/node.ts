@@ -37,7 +37,7 @@
  * reason in `UiNode.error`.
  */
 
-import { Effect, Handler, Ref, Rt, Scope, Store, TextBuf } from "../signals"
+import { Effect, Handler, Ref, Rt, Scope, Signal, signal, Store, TextBuf } from "../signals"
 import { Dirty, empty, Mark } from "./dirty"
 import { Picture, Shape } from "./display-list"
 import { holds, isNode, NodeInput, NodeStates, Routing, UiEvent } from "./events"
@@ -1468,10 +1468,10 @@ export class UiNode {
 
   /**
    * Answers what the pointer and the keyboard do to the node, as signals to bind to.
-   * They are made by the first call, so a node nobody asks has none, and they are the
-   * tree's: an effect that asks can run again without ending them. A computed cannot make
-   * them. When the first call is in one, `error` is `NoStates` and the signals never
-   * change, so ask once outside it. A node that has
+   * They are made by the first call, so a node nobody asks has none, and they live until
+   * `Rt.close`: no effect or scope that asks owns them, nor what `makeUi` ran in. A
+   * computed cannot make them. When the first call is in one, or after `Rt.close`, `error`
+   * is `NoStates` and the signals never change, so ask once outside it. A node that has
    * them takes a press, so `pressed` tells of one without a handler, unless a node around
    * it has a click or pointer handler: the press is then that node's.
    *
@@ -1483,19 +1483,18 @@ export class UiNode {
     if (had !== null && had.focused.ref.live()) {
       return had
     }
-    const { owner, routing, rt } = this.ui
+    const { routing, rt } = this.ui
     if (!rt.canChange()) {
       this.refuse(UiError.NoStates)
     }
-    // False when what `makeUi` ran in is gone. The states are then the caller's.
-    const isOwned = owner.enter()
+    const owner = this.ui.enterOwner()
     const made = new NodeStates(
       rt,
       holds(this, routing.over),
       holds(this, routing.held),
       isNode(routing.focused, this)
     )
-    if (isOwned) {
+    if (owner !== null) {
       owner.leave()
     }
     input.states = made
@@ -2500,6 +2499,15 @@ const putText = (b: Binding<TextBuf>): void => {
   }
 }
 
+// Runs as an effect. Node 0 owns what is made outside every scope and effect, and only
+// `Rt.close` frees it.
+const makeOwner = (b: Binding<boolean>): void => {
+  const { ui } = b.node
+  if (ui.rt.enterScope(0)) {
+    ui.owner = new Scope(ui.rt)
+  }
+}
+
 /** One tree's state. `makeUi` makes it. */
 export class Ui {
   /** The graph its bindings are on. */
@@ -2537,9 +2545,12 @@ export class Ui {
   // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
   private readonly stale: UiNode[] = []
 
-  // Owns the states of the nodes, which would otherwise end with the effect that asked first.
+  // Owns what the tree makes for itself when something first asks: the states of the nodes
+  // and the signal of the focus. It is the graph's own, so it ends with nothing before that.
   /** @internal */
-  readonly owner: Scope
+  owner: Scope | null = null
+  // The signal of `Focus.current`, one for each tree, as `routing.focused` is.
+  private focus: Signal<i32> | null = null
 
   /** @internal */
   before: Ui | null
@@ -2548,12 +2559,52 @@ export class Ui {
   constructor(rt: Rt, before: Ui | null) {
     this.rt = rt
     this.before = before
-    this.owner = new Scope(rt)
     this.dirty = new Dirty(this.layout)
     this.i32s = new Store<Binding<i32>>(rt, rt.addStore(updateI32s))
     this.f64s = new Store<Binding<f64>>(rt, rt.addStore(updateF64s))
     this.bools = new Store<Binding<boolean>>(rt, rt.addStore(updateBools))
     this.texts = new Store<Binding<TextBuf>>(rt, rt.addStore(updateTexts))
+  }
+
+  /**
+   * Enters the scope of what the tree makes for itself, whatever scope or effect is current.
+   *
+   * @returns the scope to leave, or `null` when the graph can make nothing now.
+   * @internal
+   */
+  enterOwner(): Scope | null {
+    if (this.owner === null && this.rt.canChange()) {
+      // An effect gives the current owner back as it ends, whatever its body entered. It is on
+      // a store there is: with one more, a program has fewer of its own before the compiler
+      // stops calling each update directly.
+      const { bools, rt } = this
+      const none = signal(rt, false)
+      // The node is in no list, so nothing draws it or finds it.
+      const b = new Binding<boolean>(new UiNode(this, true), Prop.Checked, none.ref)
+      bools.effect(b, makeOwner).dispose()
+      none.dispose()
+    }
+    const { owner } = this
+    return owner !== null && owner.enter() ? owner : null
+  }
+
+  /**
+   * The signal with the `UiNode.id` of the node with the focus, or -1.
+   *
+   * @internal
+   */
+  focusSignal(): Signal<i32> {
+    const had = this.focus
+    if (had !== null && had.ref.live()) {
+      return had
+    }
+    const owner = this.enterOwner()
+    const made = signal(this.rt, this.routing.focused?.id ?? toI32(-1))
+    if (owner !== null) {
+      owner.leave()
+    }
+    this.focus = made
+    return made
   }
 
   /**

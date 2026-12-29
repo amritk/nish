@@ -82,11 +82,12 @@ import { Ui, UiNode } from "./node"
 /** The event a handler was called for. The next event overwrites it. */
 export class UiEvent {
   /**
-   * How far the pointer is from the left edge of the window, in the pixels of
-   * `UiNode.x`. A key or wheel event leaves where the last pointer event was.
+   * How far the pointer is from the left edge of the picture, in the pixels of
+   * `UiNode.x`. The picture is the window, unless `Ui.viewport` is smaller and
+   * `nish/ui/app` stretches it. A key or wheel event leaves where the last pointer event was.
    */
   x: f64 = 0
-  /** How far the pointer is from the top edge of the window. */
+  /** How far the pointer is from the top edge of the picture. */
   y: f64 = 0
   /**
    * The `MOUSE_` button of `nish/term` that went down or came up. For a move it is
@@ -341,8 +342,8 @@ export class Input {
   /**
    * Finds what is under a point.
    *
-   * @param px - the device pixels from the left edge of the window.
-   * @param py - the device pixels from the top edge of the window.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
    * @returns the node that is drawn last there, or `null`.
    */
   hit(px: f64, py: f64): UiNode | null {
@@ -387,8 +388,8 @@ export class Input {
   /**
    * Moves the pointer.
    *
-   * @param px - the device pixels from the left edge of the window.
-   * @param py - the device pixels from the top edge of the window.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
    */
   move(px: f64, py: f64): void {
     this.pointer(px, py, MOUSE_NONE, 0, ACTION_MOVE)
@@ -397,8 +398,8 @@ export class Input {
   /**
    * Presses the left button.
    *
-   * @param px - the device pixels from the left edge of the window.
-   * @param py - the device pixels from the top edge of the window.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
    */
   press(px: f64, py: f64): void {
     this.pointer(px, py, MOUSE_LEFT, 0, ACTION_PRESS)
@@ -407,8 +408,8 @@ export class Input {
   /**
    * Lets the left button go.
    *
-   * @param px - the device pixels from the left edge of the window.
-   * @param py - the device pixels from the top edge of the window.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
    */
   release(px: f64, py: f64): void {
     this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
@@ -417,8 +418,8 @@ export class Input {
   /**
    * Gives the tree a pointer event.
    *
-   * @param px - the device pixels from the left edge of the window.
-   * @param py - the device pixels from the top edge of the window.
+   * @param px - the device pixels from the left edge of the picture.
+   * @param py - the device pixels from the top edge of the picture.
    * @param button - the `MOUSE_` button of `nish/term` that went down or came up. One of the
    * wheel only moves the pointer: `wheel` turns it.
    * @param modifiers - the `MOD_` bits that are held.

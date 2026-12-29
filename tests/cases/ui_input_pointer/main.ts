@@ -329,16 +329,6 @@ const checkOwners = (): void => {
   scope.leave()
   scope.dispose()
   expect('states outlive the scope that asked first', alone.states() === kept && kept.hovered.ref.live())
-
-  // A tree whose own scope is gone has no better owner for them than who asks.
-  const other = new Rt()
-  const short = new Scope(other)
-  expect('another scope', short.enter())
-  const orphan = makeUi(other)
-  short.leave()
-  short.dispose()
-  const late = orphan.column()
-  expect('a tree made in a scope that is gone still has states', late.states().hovered.ref.live())
 }
 
 // What asks for the states of a node, and what it binds to them.

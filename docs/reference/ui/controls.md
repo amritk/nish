@@ -65,6 +65,10 @@ next one, Enter and Space do what a click does, and the arrow keys move a slider
 
 </scalar-callout>
 
+What a control binds and handles belongs to the scope or effect that made it, as a
+binding of `nish/ui/node` does. When that ends, the control stays as it last looked
+and no longer takes a click.
+
 ## Functions
 
 ### makeControls

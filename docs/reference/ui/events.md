@@ -164,5 +164,5 @@ class UiEvent
 | `modifiers: i32` | The `MOD_` bits of `nish/term` that were held. A native window gives none with a move. A wheel event leaves those of the event before it. |
 | `wheelX: f64` | How far the wheel moved to the right, in the pixels of `UiNode.x`. 0 for other events. |
 | `wheelY: f64` | How far the wheel moved down. |
-| `x: f64` | How far the pointer is from the left edge of the window, in the pixels of `UiNode.x`. A key or wheel event leaves where the last pointer event was. |
-| `y: f64` | How far the pointer is from the top edge of the window. |
+| `x: f64` | How far the pointer is from the left edge of the picture, in the pixels of `UiNode.x`. The picture is the window, unless `Ui.viewport` is smaller and `nish/ui/app` stretches it. A key or wheel event leaves where the last pointer event was. |
+| `y: f64` | How far the pointer is from the top edge of the picture. |

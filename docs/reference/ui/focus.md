@@ -48,7 +48,7 @@ class Focus
 
 | Member | |
 | --- | --- |
-| `readonly current: Signal<i32>` | The `UiNode.id` of the node with the focus, or -1. An effect that reads it runs when the focus moves. |
+| `readonly current: Signal<i32>` | The `UiNode.id` of the node with the focus, or -1. An effect that reads it runs when the focus moves. It lives until `Rt.close`. A computed can make no signal, so when the first `Input` of a tree is made inside one, its `current` never changes. |
 | `ring: UiNode \| null` | The box of the focus ring, to change its `color` or `border`. `null` until a node first takes the focus. |
 | `blur(): void` | Takes the focus away, so that no node has it. |
 | `focus(n: UiNode): boolean` | Gives a node the focus. |

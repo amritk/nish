@@ -38,8 +38,6 @@ PASS  a label with states leaves the press to its button
 PASS  and the click
 PASS  a scope
 PASS  states outlive the scope that asked first
-PASS  another scope
-PASS  a tree made in a scope that is gone still has states
 PASS  an effect that asked first ran again
 PASS  and the states are the same ones
 PASS  what is bound to them follows the pointer
@@ -73,4 +71,4 @@ PASS  nor before its near ones
 PASS  a box has the same pixels as its picture wherever it is
 PASS  the wheel turns over the node
 PASS  10,000 events allocate nothing
-ui pointer input: 75 passed, 0 failed, 0 skipped
+ui pointer input: 73 passed, 0 failed, 0 skipped
