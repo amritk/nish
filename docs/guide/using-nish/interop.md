@@ -887,6 +887,10 @@ A `Result` whose value is not a string crosses only when each arm is a
 `boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
 lists any other function as a comment.
 
+With two memories, the default, an export that answers text or a typed array
+and calls itself can overflow the stack when the recursion is deep. Recurse in
+a function you do not export, and let the export call it.
+
 Text that crosses every frame can skip both. Declare a `u8[]`
 storage, have the page write into it with `TextEncoder.encodeInto`, and pass
 the byte count. `nish/host/text` is the module's half of both directions:
