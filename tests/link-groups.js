@@ -271,11 +271,11 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
       const owner = file.startsWith(stdDir) ? "std" : "root"
       for (const fn of facts.functions) {
         if (fn !== "main") {
-          names.set(`function ${fn} of ${owner}`, file)
+          names.set(`symbol ${fn} of ${owner}`, file)
         }
       }
       for (const [fn, types] of facts.declares) {
-        names.set(`function ${fn} of root`, types)
+        names.set(`symbol ${fn} of root`, types)
       }
       for (const type of facts.types) {
         names.set(`type ${type}`, file)

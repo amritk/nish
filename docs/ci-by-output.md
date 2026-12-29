@@ -209,5 +209,5 @@ program they are made once, over all its members:
   member's own functions are not held to it.
 
 SQLite is built for threads when any part of the program starts one. `g11` holds
-14 `std_sqlite` tests beside 3 that use threads, so those 14 run on a SQLite
+14 `std_sqlite` tests beside 4 that use threads, so those 14 run on a SQLite
 built with `SQLITE_THREADSAFE=2`, where alone they run on one built with 0.

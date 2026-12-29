@@ -106,6 +106,7 @@ const MAY_SHARE = [
   [
     "returns_void",
     {
+      // nish-function: a main declared as a function may share as well
       "main.ts": `import { twice } from "./parts/twice"
 
 export function main(): void {
@@ -312,7 +313,11 @@ export const main = (): i32 => {
 /** Tests that may each share, and not all with each other: what they export decides. */
 const EXPORTERS = [
   ["one_pick", `export const pick = (): i32 => 0\n${RETURNS_0}`],
-  ["two_pick", `export function pick(): i32 {\n  return 0\n}\n${RETURNS_0}`],
+  [
+    "two_pick",
+    // nish-function: a declared function exports its name as a const does
+    `export function pick(): i32 {\n  return 0\n}\n${RETURNS_0}`,
+  ],
   // std/testing exports the class `Suite`, and a class is one for the program.
   ["uses_suite", `import { Suite } from "../../../../../std/testing"\n${RETURNS_0}`],
   ["own_suite", `export interface Suite {\n  n: i32\n}\n${RETURNS_0}`],
@@ -370,12 +375,12 @@ const checkRules = (rules) => {
     [
       "one function twice",
       rules.problems({ g: ["one_pick", "two_pick"] }),
-      clash("two_pick", "function pick of root"),
+      clash("two_pick", "symbol pick of root"),
     ],
     [
       "one function, listed",
       rules.problems({ g: ["one_pick", "lists_pick"] }),
-      clash("lists_pick", "function pick of root"),
+      clash("lists_pick", "symbol pick of root"),
     ],
     [
       "a type std/ exports",
@@ -391,7 +396,7 @@ const checkRules = (rules) => {
     ...["declares_abs_as_u32", "declares_abs_to_u32", "own_abs"].map((name) => [
       `a C function, and ${name}`,
       rules.problems({ g: ["declares_abs", name] }),
-      clash(name, "function abs of root"),
+      clash(name, "symbol abs of root"),
     ]),
     ["a C function std/ exports the name of", rules.problems({ g: ["uses_text", "declares_trim"] }), []],
     ["a function std/ exports", rules.problems({ g: ["uses_text", "own_text"] }), []],
