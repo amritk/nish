@@ -3820,7 +3820,9 @@ export class Importer {
         width = Math.max(width, field.width)
         align = Math.max(align, field.align)
       }
-      return new LaidField(m.offset, 0, -1, width, align)
+      // C ends a union on its own alignment, and Nish gives the field that size.
+      const past = align > 0 ? width % align : 0
+      return new LaidField(m.offset, 0, -1, past > 0 ? width + align - past : width, align)
     }
     const t = this.resolve(m.type)
     if (t.base === BASE_ARRAY && t.pointers === 0) {

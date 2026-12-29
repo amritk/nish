@@ -16,6 +16,20 @@ const lastLoad = (body) => {
   return found && { type: found[1], align: Number(found[2]) }
 }
 
+/**
+ * The end of `body` from the last place it reaches into `%struct.<name>`. A
+ * tagged union's read reaches in for the tag first and for its last member
+ * last, and then loads that member out of the copy it made.
+ */
+const lastReach = (body, name) =>
+  body.slice(Math.max(0, body.lastIndexOf(`getelementptr inbounds %struct.${name},`)))
+
+/** What Nish's read `body` of a field of `name` loads: the first load after the field is reached. */
+const fieldLoad = (body, name) => {
+  const found = /= load ([^,]+), [^,]+, align (\d+)/.exec(lastReach(body, name))
+  return found && { type: found[1], align: Number(found[2]) }
+}
+
 /** The bytes a loaded `type` is aligned to where nothing says otherwise. */
 const naturalAlign = (type, pointer) =>
   /\*$|^ptr$/.test(type) ? pointer : ({ float: 4, double: 8 }[type] ?? Number(type.slice(1)) / 8)
@@ -76,12 +90,12 @@ const llvmLayout = (ir, type, pointer) => {
 const readBits = (body, name, offsets) => {
   const element = new RegExp(
     `getelementptr inbounds %struct\\.${name}, [^\\n]*, i32 0, i32 (\\d+)(?:, i64 (\\d+))?`
-  ).exec(body)
+  ).exec(lastReach(body, name))
   if (element === null) {
     return undefined
   }
   const start = (offsets[Number(element[1])] + Number(element[2] ?? 0)) * 8
-  const { type } = lastLoad(body)
+  const { type } = fieldLoad(body, name)
   const unit = Number(type.slice(1))
   const shift = (op) => Number(new RegExp(`= ${op} i${unit} [^,]+, (\\d+)`).exec(body)?.[1] ?? 0)
   const above = shift("shl")
@@ -121,7 +135,7 @@ export const layoutDifferences = (reads, { nish, c, dump, pointer }) => {
       }
       // A larger alignment than the field has is undefined behaviour, and a
       // smaller one a slower load. Clang also claims what is above natural.
-      const { type, align } = lastLoad(ours.get(read))
+      const { type, align } = fieldLoad(ours.get(read), name)
       const known = Math.min(naturalAlign(type, pointer), lastLoad(theirs.get(read)).align)
       return align === known ? [] : [`${read}: nish loads at align ${align}, clang ${known}`]
     })

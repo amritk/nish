@@ -193,7 +193,7 @@ export const fieldWidth = (table: TypeTable, field: FieldInfo, pointer: i32): i3
     for (const payload of field.tagged) {
       most = Math.max(most, fieldWidth(table, payload, pointer))
     }
-    return most
+    return roundUpTo(most, fieldAlign(table, field, pointer)) // and pads its end to its own alignment
   }
   if (field.cLength >= 0) {
     return field.cLength * table.alignWithPointer(field.type, pointer) // WP66 S4: `N` elements, no padding between

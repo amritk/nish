@@ -6,7 +6,7 @@
  */
 
 /** Each scalar: its spelling in Nish and in C. */
-const SCALARS = {
+export const SCALARS = {
   i8: { nish: "i8", c: "signed char" },
   u8: { nish: "u8", c: "unsigned char" },
   i16: { nish: "i16", c: "short" },
@@ -224,7 +224,7 @@ const leavesOf = (shapes, type) => {
  * not hold, signed ones a negative, and floats a fraction, so a part dropped,
  * cut or extended wrongly shows. Every sum of them is exact in a double.
  */
-const VALUES = {
+export const VALUES = {
   i8: { js: (n) => -n, c: "-(n)" },
   u8: { js: (n) => 128 + (n % 128), c: "128 + (n) % 128" },
   i16: { js: (n) => -(n + 512), c: "-((n) + 512)" },
@@ -362,10 +362,10 @@ const nishReads = (shapes, name) =>
       : `const at_${name}_${i} = (p: ${name}): ${SCALARS[type].nish} => p.f${i}${at}`
   })
 
-const nishLiteral = (scalar, value) => (scalar === "ptr" ? `pointerAt(${value})` : `${value}`)
+export const nishLiteral = (scalar, value) => (scalar === "ptr" ? `pointerAt(${value})` : `${value}`)
 
 /** `leaves` of the value `base`, for a template literal. A pointer is an address, read into a local that `lines` gains. */
-const nishShown = (lines, base, leaves) =>
+export const nishShown = (lines, base, leaves) =>
   leaves
     .map(({ scalar, at }) => {
       if (scalar !== "ptr") {

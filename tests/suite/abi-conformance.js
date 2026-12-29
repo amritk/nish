@@ -1,7 +1,8 @@
 /**
  * WP99 S5: a struct passed or returned by value reaches C as clang passes it.
  * WP99 S6: a struct a marker lays out has each field where clang has it.
- * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`.
+ * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`,
+ * and those that hold a union beside its tag by `tests/abi-conformance/tagged.js`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -9,6 +10,7 @@ import path from "node:path"
 import { layoutDifferences } from "../abi-conformance/layouts.js"
 import { chosen, marked, random } from "../abi-conformance/shapes.js"
 import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
+import { tagged } from "../abi-conformance/tagged.js"
 import {
   HAS_CLANG,
   HOST_TRIPLE,
@@ -238,6 +240,7 @@ const checkShapes = () => {
     ["random", random(1, 60)],
     ["marked", marked()],
     ["random marked", random(2, 60, true)],
+    ["tagged", tagged()],
   ]) {
     const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
     fs.rmSync(dir, { recursive: true, force: true })
