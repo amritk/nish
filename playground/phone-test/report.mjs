@@ -1,6 +1,7 @@
 // The checklist, and the report the owner pastes back. The report holds the
-// answers, the browser, the screen and how many events of each kind came, and
-// nothing that was typed: no function here is given any text.
+// answers, the browser, the screen, how many events of each kind came and the
+// times `timing.mjs` took, and nothing that was typed: no function here is given
+// any text.
 
 /** What the owner does, and when it passes. */
 export const CHECKS = [
@@ -75,9 +76,9 @@ export const startTally = () => {
  * The report's text.
  *
  * @param answers - one of `ANSWERS`, or null, for each of `CHECKS`
- * @param about - `{ commit, userAgent, screen, tally }`, with `screen` as `{ width, height, ratio }` and `tally` the lines of a tally
+ * @param about - `{ commit, userAgent, screen, tally, times }`, with `screen` as `{ width, height, ratio }`, `tally` the lines of a tally and `times` a list of `[heading, lines]`
  */
-export const reportOf = (answers, { commit, userAgent, screen, tally }) =>
+export const reportOf = (answers, { commit, userAgent, screen, tally, times }) =>
   [
     "nish phone test",
     `Commit: ${commit}`,
@@ -88,5 +89,6 @@ export const reportOf = (answers, { commit, userAgent, screen, tally }) =>
     "",
     "Events:",
     ...(tally.length > 0 ? tally : ["  none"]),
+    ...times.flatMap(([heading, lines]) => ["", `${heading}:`, ...lines]),
     "",
   ].join("\n")
