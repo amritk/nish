@@ -153,6 +153,12 @@ forall (a: string /* 1..1 ascii-printable */) => isEmail("\"\\" + a + "\"@exampl
 ~~~
 
 ~~~ ts-property
+// P-BACKTICK covers R-DOMAIN, R-LITERALS — the character before `a` is refused in a domain, in a tag and in an IPv6 address
+// samples: 50
+forall (a: string /* 1..4 "abcdef" */, b: string /* 1..1 "`" */) => !isEmail("joe@" + a + b + a) && !isEmail("joe@[" + a + b + a + ":x]") && !isEmail("joe@[IPv6:" + b + "::]") && isEmail("joe@[IPv6:" + a + "::]")
+~~~
+
+~~~ ts-property
 // P-CONTENT covers R-LITERALS — the content of a general literal is any printable character but a space, a bracket and a backslash
 // samples: 200
 forall (a: string /* 1..20 "!#$%&'()*+,-./09:;<=>?@AZ^_`az{|}~" */) => isEmail("joe@[tag:" + a + "]")
@@ -164,7 +170,8 @@ RFC 5322's examples of an `addr-spec` stand inside whole messages. Every row's
 source is a reference written from the grammar, which also checks that Python's
 `email.headerregistry` reads each accepted address as the same local part and
 domain. The rows named `M4-`, `M6-` and `MH-` put the addresses and names of the
-other specs of this module in an address.
+other specs of this module in an address. No row holds a control character but
+the tab: a contract cannot write one.
 
 The strings the table writes with an escape, each as it is on a line of its own:
 
@@ -262,6 +269,7 @@ joe@[tag:a\b]
 | M-GENERAL-BACKSLASH | `isEmail("joe@[tag:a\\b]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[tag:a\\b]"'` | a backslash in the content |
 | M-GENERAL-UTF8 | `isEmail("joe@[tag:é]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[tag:é]"'` | a letter outside ASCII in the content |
 | M-GENERAL-UNDERSCORE | `isEmail("joe@[t_g:x]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[t_g:x]"'` | an underscore in the tag |
+| M-V6-LETTERS | `isEmail("joe@[IPv6:abcd:ef::]")` | `true` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:abcd:ef::]"'` | the lower-case letters of a field |
 | M-LITERAL-EMPTY | `isEmail("joe@[]")` | `false` | R-DOMAIN-LITERAL | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[]"'` | an empty literal |
 | M-LITERAL-CUT | `isEmail("joe@[")` | `false` | R-DOMAIN-LITERAL | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@["'` | an opening bracket alone |
 | M-LITERAL-OPEN | `isEmail("joe@[1.2.3.4")` | `false` | R-DOMAIN-LITERAL | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.3.4"'` | no closing bracket |

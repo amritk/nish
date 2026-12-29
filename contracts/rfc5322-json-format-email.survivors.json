@@ -1,0 +1,159 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 160,
+      "reason": "Equivalent: the answer is only compared with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 408,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 410,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 417,
+      "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 423,
+      "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 427,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 446,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 486,
+      "reason": "Equivalent: every range starts at 2 or later, after a local part and its `@`, so one that the first two comparisons could refuse is empty, which the last comparison refuses."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 494,
+      "reason": "Equivalent: a label of four characters with its last a hyphen is refused above, and one of three has the delimiter after it, or -1 at the end of the text, where its fourth character would be."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 505,
+      "reason": "Equivalent: an empty range has no unit to read, and its one label is refused as empty."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 552,
+      "reason": "Equivalent: the unit added is `a`, which is a letter and so an atext already."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 553,
+      "reason": "Two units. `z` is a letter and so an atext already, so adding it is equivalent. U+007F is not reached: no row asks it: it is a control character, which a string of a contract cannot hold."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 564,
+      "reason": "Equivalent: the unit past the end is -1, which the loop refuses as the missing quote is refused after it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 571,
+      "reason": "Equivalent: the unit past the end is -1, which the next comparison refuses."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 572,
+      "reason": "Equivalent: `isEmail` refuses every negative answer, and 0 as well, the text starting with a quote and not with an `@`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 575,
+      "reason": "Not reached: the units a quoted pair would gain are U+001F and U+007F. No row asks them: they are control characters, which a string of a contract cannot hold."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 576,
+      "reason": "Equivalent: `isEmail` refuses every negative answer, and 0 as well, the text starting with a quote and not with an `@`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 579,
+      "reason": "Two kinds of unit. The quote and the backslash are handled by the branches above, so adding them is equivalent. U+007F is not reached: no row asks it: it is a control character, which a string of a contract cannot hold."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 582,
+      "reason": "Equivalent: `isEmail` refuses every negative answer, and 0 as well, the text starting with a quote and not with an `@`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 586,
+      "reason": "Equivalent: `isEmail` refuses every negative answer, and 0 as well, the text starting with a quote and not with an `@`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 590,
+      "reason": "Equivalent: the unit past the end is -1, which is no atext."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 594,
+      "reason": "Equivalent: `isEmail` refuses every negative answer."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 596,
+      "reason": "Equivalent: the unit past the end is -1, which is no dot."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 609,
+      "reason": "Equivalent: the unit at `to` is the closing bracket, which is no letter, digit or hyphen."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 612,
+      "reason": "Equivalent: the unit at `to` is the closing bracket, which is no colon."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 621,
+      "reason": "Not reached: the unit a literal would gain is U+007F. No row asks it: it is a control character, which a string of a contract cannot hold."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 639,
+      "reason": "Equivalent: a local part is never empty, so `at` is -1 or at least 1, and there is no `@` at -1."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 655,
+      "reason": "Equivalent: `IPv6:` holds no closing bracket, so where it matches `end` is at least `inner + 5`, and the empty address there is refused as an address and as a general literal alike."
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 902689596d676ea145939cddd15360f98c6db31047b5a56f112ebd79d99e3614
+// vector-contract-sha256: 419d9531d8936e0459835e4358e34192988b5810f2abad253617ebb39496ada4
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -593,6 +593,14 @@ const clause_M_GENERAL_UTF8 = (t: Suite): boolean => t.eqBool("[M-GENERAL-UTF8] 
  *   General-address-literal = Standardized-tag ":" 1*dcontent
  */
 const clause_M_GENERAL_UNDERSCORE = (t: Suite): boolean => t.eqBool("[M-GENERAL-UNDERSCORE] an underscore in the tag (R-GENERAL)", isEmail("joe@[t_g:x]"), false);
+
+/**
+ * the lower-case letters of a field
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_M_V6_LETTERS = (t: Suite): boolean => t.eqBool("[M-V6-LETTERS] the lower-case letters of a field (R-V6)", isEmail("joe@[IPv6:abcd:ef::]"), true);
 
 /**
  * an empty literal
@@ -2883,6 +2891,136 @@ const clause_P_PAIR = (t: Suite): boolean => {
 };
 
 /**
+ * the character before `a` is refused in a domain, in a tag and in an IPv6 address
+ *
+ * R-DOMAIN — RFC 5321 §4.1.2, DEFINITION:
+ *   Domain = sub-domain *("." sub-domain)
+ *
+ * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
+ *   General-address-literal = Standardized-tag ":" 1*dcontent
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_P_BACKTICK = (t: Suite): boolean => {
+  const table_a: string[] = [
+    "ff",
+    "c",
+    "bf",
+    "cff",
+    "fdce",
+    "b",
+    "cbc",
+    "cabe",
+    "bfed",
+    "beca",
+    "a",
+    "ad",
+    "dbbc",
+    "ba",
+    "eb",
+    "cfff",
+    "dcef",
+    "eaa",
+    "cd",
+    "bda",
+    "aabf",
+    "ede",
+    "bd",
+    "af",
+    "add",
+    "bc",
+    "fab",
+    "affa",
+    "bded",
+    "adb",
+    "e",
+    "affd",
+    "dae",
+    "aee",
+    "daaf",
+    "fdbc",
+    "dce",
+    "cfea",
+    "cfe",
+    "d",
+    "dcb",
+    "ceff",
+    "fdd",
+    "dffd",
+    "baa",
+    "bbc",
+    "fb",
+    "eecc",
+    "cdde",
+    "cef",
+  ];
+  const table_b: string[] = [
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+    "`",
+  ];
+  for (let i: i32 = 0; i < 50 && i < table_a.length && i < table_b.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const v_a: string = r_a;
+    const v_b: string = r_b;
+    const holds: boolean = (!isEmail(`${`${`${"joe@"}${v_a}`}${v_b}`}${v_a}`) && !isEmail(`${`${`${`${"joe@["}${v_a}`}${v_b}`}${v_a}`}${":x]"}`) && !isEmail(`${`${"joe@[IPv6:"}${v_b}`}${"::]"}`) && isEmail(`${`${"joe@[IPv6:"}${v_a}`}${"::]"}`));
+    if (!holds) {
+      return t.fail("[P-BACKTICK] the character before `a` is refused in a domain, in a tag and in an IPv6 address (R-DOMAIN, R-GENERAL, R-V6)", `sample ${i + 1} of 50 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-BACKTICK] the character before `a` is refused in a domain, in a tag and in an IPv6 address (R-DOMAIN, R-GENERAL, R-V6) — 50 samples");
+};
+
+/**
  * the content of a general literal is any printable character but a space, a bracket and a backslash
  *
  * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
@@ -3173,6 +3311,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M_GENERAL_BACKSLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_GENERAL_UTF8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_GENERAL_UNDERSCORE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M_V6_LETTERS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_LITERAL_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_LITERAL_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_LITERAL_OPEN(t) ? "1" : "0"}`;
@@ -3324,6 +3463,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_NO_ATOM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_QUOTED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PAIR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_BACKTICK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CONTENT(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
