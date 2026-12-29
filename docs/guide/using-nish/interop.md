@@ -121,9 +121,10 @@ the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 native build does, correctly rounded; `process.platform` and `process.arch`
 answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
 compiler-rt's `__multi3`, links too: `scripts/build.sh` links
-`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may return a `string`, which the
-loader decodes into a JS string, and a host import may take one (see
-[Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may take and return a
+`string`, which the loader encodes from and decodes into a JS string, and a host
+import may take one (see [Strings and the page](#strings-and-the-page) below).
+Functions that take a `string[]` or a `string | null`, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
 build that reaches a builtin the freestanding runtime has none of — a file
 read, `getenv`, a clock, a spawn — is refused at compile time rather than at
@@ -232,8 +233,10 @@ it cannot, however much room the arena has: a call whose values do not fit
 panics with `exchange area full` in a program that keeps storage or imports a
 host module, and ends in a bare `RuntimeError: unreachable` in one that does
 neither. Under `--memory 16`, an export that sums a `Float64Array` takes
-100,000 elements (800 KB) and not 200,000 (1.6 MB). Raise the area with
-`--exchange` to fit the largest call you make:
+100,000 elements (800 KB) and not 200,000 (1.6 MB). A string argument asks
+for three bytes for each unit of its JS `length`, the most UTF-8 can take, so
+1 MiB holds one of about 349,000 units, whatever it encodes to. Raise the
+area with `--exchange` to fit the largest call you make:
 
 ```console
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
@@ -766,11 +769,29 @@ it is the rest of the module's memory
 
 ### Strings and the page
 
-A string crosses out of the module two ways: as an export's result, and as an
-argument to a host function. Both arrive as an ordinary JS string, decoded
-from the module's UTF-8 bytes by the loader with `TextDecoder`, so `"😀é"`
-arrives as `"😀é"` and a byte sequence that is not UTF-8 arrives as U+FFFD.
-A template formats a number the way JavaScript does: `${0.1 + 0.2}` is
+An export takes and returns a `string` as an ordinary JS string, and a host
+function takes one. A formatter's page module is one function:
+
+```ts
+// format.ts
+export const format = (path: string, source: string): string => {
+  return path.endsWith(".ts") ? source.replaceAll("\t", "  ") : source;
+};
+```
+
+```js
+const app = loadSync(bytes);
+app.format("a.ts", "\tlet x = 1"); // "  let x = 1"
+```
+
+**Going in**, the loader encodes the argument as UTF-8, so its `length` in the
+module counts bytes: `"é"` has length 2. A lone surrogate, which UTF-8 cannot
+hold, arrives as U+FFFD. An argument that is not a string, `null` included, is
+a `TypeError` before the module runs, and the next call works.
+
+**Coming out**, the loader decodes the module's bytes with `TextDecoder`, so
+`"😀é"` arrives as `"😀é"` and a byte sequence that is not UTF-8 arrives as
+U+FFFD. A template formats a number the way JavaScript does: `${0.1 + 0.2}` is
 `0.30000000000000004`, `${1e21}` is `1e+21`.
 
 ```ts
@@ -792,12 +813,20 @@ app.label(7); // "item 7"
 
 A string the module builds during a call lives only until that call returns:
 the loader decodes the result first, so `label` can be called in a loop and
-the module's memory stays where it was.
+the module's memory stays where it was. A string argument lives as long: one
+the module keeps in [root storage](#keeping-objects-between-calls-root-storage) is copied
+with the rest of what the root reaches, and every other is released.
 
-An export cannot *take* a string; the `.d.ts` lists it as a comment that says
-so. Text goes in through module storage instead: declare a `u8[]` storage, have
-the page write into it with `TextEncoder.encodeInto`, and pass the byte count.
-`nish/host/text` is the module's half of both directions:
+**What an argument costs** is one allocation and one copy for each string on
+each call, beside the encoding itself. A path and a 50 KB ASCII source file
+take 2.8 µs a call in Node 22 on a 2.3 GHz Xeon. Encoding both in the page and
+passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µs.
+Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
+([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
+
+Text that crosses every frame can skip both. Declare a `u8[]`
+storage, have the page write into it with `TextEncoder.encodeInto`, and pass
+the byte count. `nish/host/text` is the module's half of both directions:
 
 ```ts
 // app.ts
