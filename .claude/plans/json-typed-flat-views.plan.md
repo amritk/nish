@@ -62,7 +62,7 @@ stages:
         content: Add the table decoder to the typed layer of docs/security/json.md with a row for the keyed map index, the table limit and the bounded second run, each citing the check that fails without it — see JSON views S3
         status: pending
       - id: s3-docs
-        content: Add the jsonDecodeTable rule to docs/LANGUAGE.md beside Typed JSON, its cookbook entry, the typed-JSON text in docs/guide/using-nish/standard-library.md, and regenerate docs/reference — see JSON views S3
+        content: Add the jsonDecodeTable rule to docs/LANGUAGE.md beside Typed JSON, its cookbook entry, the typed-JSON text in docs/guide/using-nish/typed-json.md, and regenerate docs/reference — see JSON views S3
         status: pending
   - id: s4-js-views
     title: JSON views S4 — A JsonTable crosses the loader as typed views with a .d.ts
@@ -86,7 +86,7 @@ stages:
         content: Add the generated view reader to docs/security/wasm-host.md with a row per S2 reader rule, each citing the S4 check that fails without it — see JSON views S4
         status: pending
       - id: s4-guide
-        content: Write docs/guide/using-nish/json-in-the-browser.md with its route in scalar.config.json, and point docs/guide/using-nish/interop.md at it — see JSON views S4
+        content: Add a page section on reading a JsonTable to docs/guide/using-nish/typed-json.md, with the exchange area limit under --memory, and point docs/guide/using-nish/interop.md at it — see JSON views S4
         status: pending
   - id: s5-updates
     title: JSON views S5 — Every property of a view can be updated
@@ -107,7 +107,7 @@ stages:
         content: Port the random edit check of bench/json-views/table/check.mjs to the generated views in tests/run.js interop, over every field kind, with a mutant per rule in the S5 table — see JSON views S5
         status: pending
       - id: s5-guide
-        content: Add updating, what an edit does and does not check, and sending an edited document back to docs/guide/using-nish/json-in-the-browser.md and the edit rows to docs/security/wasm-host.md — see JSON views S5
+        content: Add updating, what an edit does and does not check, and sending an edited document back to docs/guide/using-nish/typed-json.md and the edit rows to docs/security/wasm-host.md — see JSON views S5
         status: pending
   - id: s6-frameworks
     title: JSON views S6 — Views in Vue and React state
@@ -125,7 +125,7 @@ stages:
         content: Add tests/run.js interop checks that every generated prototype carries the flag and that each kind of edit notifies, with a mutant for each — see JSON views S6
         status: pending
       - id: s6-guide
-        content: Add the Vue (shallowRef with triggerRef) and React (useSyncExternalStore) patterns, checked against pinned Vue and React in a scratch folder, to docs/guide/using-nish/json-in-the-browser.md — see JSON views S6
+        content: Add the Vue (shallowRef with triggerRef) and React (useSyncExternalStore) patterns, checked against pinned Vue and React in a scratch folder, to docs/guide/using-nish/typed-json.md — see JSON views S6
         status: pending
   - id: s7-bench
     title: JSON views S7 — The json-views bench on the shipped code
@@ -266,6 +266,10 @@ No runtime C file changes, so no `.text` budget moves.
 
 ## JSON views S2 — The table format, written down and checked against the field kinds
 
+**Owns:** `docs/json-views.md`, `tests/suite/json-views.js`, `docs/README.md` (the first two new)
+
+**Depends on:** none
+
 `docs/json-views.md` (new) defines the format that S3 writes and S4 and S5 read. It starts from the prototype's layout ([`bench/json-views/table/openapi-table.ts`](../../bench/json-views/table/openapi-table.ts) writes it, [`views.mjs`](../../bench/json-views/table/views.mjs) reads it), which covers strings, booleans, nullable classes, lists of classes, string lists and maps of classes. The rest below is new design.
 
 The table is `i32` words. A **row** is a run of words, named by the index of its first one. Every row that wasm writes starts at an even index, and a record puts its two-word fields first, so every 8-byte value is at an even index. Row 0 means null, or an empty list. Row 1 is an empty map. Words 0, 1 and 2 are therefore always zero: read as a list, row 0 has a count of 0, and read as a map, row 1 has a count and an index size of 0. Rows, counts and string lengths are never negative, so a negative word always marks an edit or a default string (below).
@@ -335,6 +339,10 @@ The generator writes the same layout hash into the wasm and into the views, so a
 
 ## JSON views S3 — jsonDecodeTable, a decoder that writes the table instead of objects
 
+**Owns:** `std/json-typed.ts`, `std/README.md`, `src/features/json/**`, `src/checker/std-modules.ts`, `src/checker/program.ts`, `src/checker/generics.ts`, `src/checker/structs.ts`, `src/codegen/emit.ts`, `src/analysis/inline-arrays.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts`, `tests/suite/json-views.js`, `tests/link/json_table/**`, `tests/cases/json_table_*`, `tests/nish-cmp/json-table.js`, `tests/perf-baseline.json`, `tests/json-coerce-corpus.js`, `tests/wordings/**`, `docs/json-views.md`, `docs/security/json.md`, `docs/security/README.md`, `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/cookbook/json-*.ts`, `docs/guide/using-nish/typed-json.md`, `docs/guide/using-nish/standard-library.md`, `docs/wp48-layout-survey.txt`, `docs/wp61-json-typed-checks.md`, `docs/wp62-json-schema-classes.md`, `docs/wp69-json-schema-runtime.md`, `bench/instructions.json`
+
+**Depends on:** S2
+
 **The API,** in [`std/json-typed.ts`](../../std/json-typed.ts):
 
 ```ts
@@ -386,6 +394,10 @@ Option A (owner, 2026-12-29, on #3695).
 
 ## JSON views S4 — A JsonTable crosses the loader as typed views with a .d.ts
 
+**Owns:** `src/interop/wasm.ts`, `src/interop/dts.ts`, `tests/suite/interop-views.js`, `docs/json-views.md`, `docs/security/wasm-host.md`, `docs/security/README.md`, `docs/guide/using-nish/typed-json.md`, `tests/perf-baseline.json`, `src/interop/abi.ts`, `src/codegen/emit.ts`, `src/checker/program.ts`, `src/compile.ts`, `src/driver/compilation.ts`, `src/diagnostics/codes.ts`, `tests/fixtures/json-views/**`, `docs/LANGUAGE.md`, `docs/guide/using-nish/interop.md`, `scalar.config.json`
+
+**Depends on:** S3
+
 **Letting the result cross.** Today the loader skips a class result, and the `.d.ts` lists it as a comment. `wasmType` and `wasmSkipReason` in [`src/interop/wasm.ts`](../../src/interop/wasm.ts) will accept a `JsonTable<T>` result:
 
 1. The loader copies the used words out, as it copies an array result.
@@ -425,6 +437,10 @@ It needs what an array result needs: `runtime/runtime-wasm.c`, linked under `--p
 **The guide page** says what a view is in one paragraph and one example, that the page must keep its JSON bytes unchanged, the limits, when to re-encode instead, and that `JSON.stringify` of a view is slower than of an object.
 
 ## JSON views S5 — Every property of a view can be updated
+
+**Owns:** `src/interop/wasm.ts`, `src/interop/dts.ts`, `tests/suite/interop-views.js`, `docs/json-views.md`, `docs/security/wasm-host.md`, `docs/security/README.md`, `docs/guide/using-nish/typed-json.md`, `tests/perf-baseline.json`, `tests/fixtures/json-views/**`
+
+**Depends on:** S4
 
 A view's fields can be assigned, and its lists and maps changed, whatever the size of the new value. The table never has to move.
 
@@ -469,6 +485,10 @@ Option A (owner, 2026-12-29, on #3708).
 
 ## JSON views S6 — Views in Vue and React state
 
+**Owns:** `src/interop/wasm.ts`, `src/interop/dts.ts`, `tests/suite/interop-views.js`, `docs/json-views.md`, `docs/security/wasm-host.md`, `docs/security/README.md`, `docs/guide/using-nish/typed-json.md`, `tests/perf-baseline.json`, `tests/fixtures/json-views/**`
+
+**Depends on:** S5
+
 **The flag.** The document and view base classes define `__v_skip` on their prototypes as a non-enumerable `true`. Vue's `reactive()`, `ref()` and template state then leave a view and every nested view raw. `markRaw` on one instance could not do this, because it does not reach the views a getter makes. This was probed with Vue 3.5.48 and 3.6.0-rc.20 (see Approach). Other frameworks ignore the flag, and the repo takes no dependency on Vue or React.
 
 **The change signal.** An edit changes a view without changing its identity, so a framework has to be told. The document gets three members:
@@ -504,6 +524,10 @@ Option A (owner, 2026-12-29, on #3697).
 
 ## JSON views S7 — The json-views bench on the shipped code
 
+**Owns:** `bench/json-views/**`, `docs/BENCHMARKS.md`
+
+**Depends on:** S5
+
 **Sides:**
 
 - The table side calls `jsonDecodeTable` and reads and edits through the generated views, so the bench measures what ships.
@@ -520,6 +544,43 @@ One runner replaces `cli.mjs`, `browser.mjs` and `table/run.mjs`: `node build/js
 **Gate.** The gate is `node build/json-views/run.mjs --rounds 7` and the same with `--browser`, run unchanged on `main`. On both OpenAPI documents, "every field" and "a few fields" must beat `JSON.parse` by at least the ratios in the Context table, or be within the run's A-vs-A band of them. A miss names its cachegrind per-call cause; more rounds never turn a miss into a pass.
 
 **The record** is `bench/json-views/README.md` plus a `docs/BENCHMARKS.md` section. Each table gives the rounds (7), each side's median and spread, the A-vs-A band, the CPU model string, the Node and Chromium versions, and a commit `main` can reach.
+
+## Slicing
+
+**Shared (append-only):** `tests/run.js`, `tests/suite/sections.js`, `tests/suite/harness.js`, `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/long-paragraphs.txt`, `docs/BENCHMARKS.md`
+
+**Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/site/break/**`, `demos/manifest.json`
+
+- S2, S3, S4, S5 and S6 run one after another. S7 starts when S5 has merged and can run beside S6.
+- Checks for the table go in `tests/suite/json-views.js`, a section `node tests/run.js json` selects. Checks for the views go in `tests/suite/interop-views.js`, a section `node tests/run.js interop` selects. Neither goes in the body of `tests/run.js`.
+- The guide page is `docs/guide/using-nish/typed-json.md`. It exists, so no stage adds a page or a route for one.
+- S3's new refusal takes the next free NL29xx code when its PR opens. Codes are a registry every plan shares: rerun `node scripts/gen-diagnostic-codes.mjs --check` after any merge of `main`.
+- S3 measures its decoder against the prototype in a scratch copy, because the prototype under `bench/json-views/table` does not build on 0.77.0. It leaves `bench/json-views` to S7.
+- A stage does not edit this plan file. The lead tracks the todos.
+
+## Decisions
+
+**Approved:** by the owner on issue 3692, against `main` at 00ecda51.
+
+- Run: defaults. Merges approved in advance: none.
+- S3: `jsonDecodeTable`, and an export that returns `JsonTable<T>`.
+- S4: with two memories, the default, the page cannot read the returned table's fields, so they cross through an exported helper. The exchange area's limit under `--memory` is documented.
+- S5: a nested object keeps one view; a list or map item gets a new one at each read.
+- S6: an edit reruns whatever watches the document. It has the landed store's shape: `version()` is a method, and `subscribe` calls back at once. Where S6's text above says `doc.version`, this line wins.
+
+## Acceptance criteria
+
+Derived from the plan's goals.
+
+1. A program whose wasm export returns `JsonTable<T>`, built by the merged compiler, gives a page views whose every getter and `toObject()` equal what `jsonDecode` gives for the same input, strict and coerced, with one and with two memories.
+2. For a document the strict decoder refuses, `jsonDecodeTable` reports the same code and `errorAt` as `jsonDecode`, natively and in wasm.
+3. A page typed against the generated `.d.ts` passes `tsc --noEmit`, and the same page with a wrongly typed read or assignment fails it.
+4. After scalar, nested, list and map edits, `JSON.stringify(view)` equals `JSON.stringify` of a plain object given the same edits, and the page's original JSON bytes are unchanged.
+5. In Vue and in React, at pinned versions and in Chromium, the guide's pattern rerenders after an edit; `update` with many edits notifies once; and Vue does not proxy a view.
+6. A module with no `JsonTable` export produces the same loader and `.d.ts` bytes before and after S4 to S6.
+7. A field kind the table does not support is refused at compile time with a diagnostic whose code `docs/LANGUAGE.md` or the reference explains.
+8. `node build/json-views/run.mjs --rounds 7`, in Node and with `--browser`, shows "every field" and "a few fields" beating `JSON.parse` on both OpenAPI documents by at least the Context table's ratios, or within the A-against-A band.
+9. Someone who follows only `docs/guide/using-nish/typed-json.md` can build a page that decodes, reads, edits and sends back a document.
 
 ## Out of scope
 
