@@ -1,6 +1,6 @@
 const KIND_CALL: i32 = 4
 
-const classify = (kind: number): number => {
+const classify = (kind: i32): i32 => {
   switch (kind) {
     case 0:
       return 10

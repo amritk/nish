@@ -20,7 +20,7 @@ import { JSON_VALUE_MAX_VALUES, JsonDocument, JsonValue } from "nish/json-value"
 export const benchParse = (
   doc: JsonDocument,
   parse: (doc: JsonDocument, src: u8[], off: i32, len: i32) => JsonValue
-): number => {
+): i32 => {
   if (process.argv.length < 4) {
     console.error("usage: <program> <file> <iterations> <at>")
     return 2

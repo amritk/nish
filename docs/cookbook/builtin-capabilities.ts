@@ -11,7 +11,7 @@ export const lineCount = (path: string): i32 => {
   return lines
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(lineCount("settings.txt"))
   return 0
 }

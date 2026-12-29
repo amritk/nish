@@ -7,7 +7,7 @@
 // task that was waiting when it was written has run, so a level-triggered wait cannot miss it.
 //
 // Each trial ends the first reader another way. The last one leaves out the byte, and must strand the rest.
-import { awaitAll, cancel, readableWithin, sleep, spawn, taskId } from "nish:async"
+import { awaitAll, cancel, readableWithin, sleep, spawn, taskId, WaitOutcome } from "nish:async"
 import { NET_UNIX_STREAM, netClose, netRead, netWrite, unixSocketPair } from "nish:net"
 import { park, ring, TASKS, Wire } from "./wake.ts"
 
@@ -32,7 +32,8 @@ async function waiter(w: Wire, me: i32, ms: i32): Promise<boolean> {
       ok = await park(w, ms)
     } else {
       w.reading = true
-      ok = await readableWithin(w.near, ms)
+      const outcome: WaitOutcome = await readableWithin(w.near, ms)
+      ok = outcome === WaitOutcome.Ready
       if (ok && netRead(w.near, w.scratch, 0, 2) === 2) {
         w.got[toI32(w.scratch[0]) + toI32(w.scratch[1]) * 256] = 1
       }

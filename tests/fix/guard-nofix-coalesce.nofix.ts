@@ -10,7 +10,7 @@ const pick = (xs: i32[], idx: i32[], m: Map<i32, i32>): i32 => {
   return total
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const m = new Map<i32, i32>()
   m.set(9, 50)
   console.log(`${pick([1, 2], [9], m)}`)

@@ -1,4 +1,4 @@
-export const main = (): number => {
+export const main = (): i32 => {
   const out = "build/out"
   if (!isDirectorySync(out) && mkdirSync(out).isErr()) {
     panic(`cannot create ${out}`)

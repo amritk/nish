@@ -65,7 +65,7 @@
 // answering a Bind by the statement a Parse on that connection named; tfb_db's
 // batching and slot checks have no twin. Every request is counted in
 // `ANSWERED`, so `serveOn` stops once the client is done.
-import { awaitAll, readableWithin, sleep, spawn, writableWithin } from "nish:async"
+import { WaitOutcome, awaitAll, readableWithin, sleep, spawn, writableWithin } from "nish:async"
 import {
   NET_UNIX_STREAM,
   connectResult,
@@ -207,8 +207,8 @@ const moreBytes = async (c: Conn): Promise<boolean> => {
   while (true) {
     const n: i32 = netRead(c.fd, c.buf, c.end, toI32(c.buf.length) - c.end)
     if (n === -11) {
-      const ready: boolean = await readableWithin(c.fd, WAIT_MS)
-      if (!ready) {
+      const outcome: WaitOutcome = await readableWithin(c.fd, WAIT_MS)
+      if (outcome !== WaitOutcome.Ready) {
         c.closed = true
         return false
       }
@@ -241,8 +241,8 @@ const dialWithin = async (c: Conn, port: i32): Promise<boolean> => {
   if (fd < 0) {
     return false
   }
-  const ready: boolean = await writableWithin(fd, WAIT_MS)
-  if (!ready || connectResult(fd) !== 0) {
+  const outcome: WaitOutcome = await writableWithin(fd, WAIT_MS)
+  if (outcome !== WaitOutcome.Ready || connectResult(fd) !== 0) {
     netClose(fd)
     return false
   }
@@ -261,8 +261,8 @@ const ask = async (c: Conn, path: string): Promise<boolean> => {
   while (at < toI32(text.length)) {
     const n: i32 = netWrite(c.fd, bytes, at, toI32(text.length) - at)
     if (n === -11) {
-      const ready: boolean = await writableWithin(c.fd, WAIT_MS)
-      if (!ready) {
+      const outcome: WaitOutcome = await writableWithin(c.fd, WAIT_MS)
+      if (outcome !== WaitOutcome.Ready) {
         return false
       }
     } else if (n <= 0) {
@@ -928,9 +928,9 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
  * a broken entry would do.
  */
 const watch = async (fds: i32[], db: TfbAsyncDb): Promise<i32> => {
-  const ready: boolean = await readableWithin(fds[0], CLIENT_MS)
+  const outcome: WaitOutcome = await readableWithin(fds[0], CLIENT_MS)
   const got: u8[] = [0]
-  const n: i32 = ready ? netRead(fds[0], got, 0, 1) : -1
+  const n: i32 = outcome === WaitOutcome.Ready ? netRead(fds[0], got, 0, 1) : -1
   netClose(fds[0])
   netClose(fds[1])
   for (let waited: i32 = 0; waited < WAIT_MS && db.serving === 1; waited += 5) {

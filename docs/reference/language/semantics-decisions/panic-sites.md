@@ -381,8 +381,9 @@ There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
 (`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
-are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
-wait answers `false` when the system cannot make the poller or wait on it
+are there `async-poller` and `async-wait` kinds: when the system cannot make
+the poller or wait on the descriptor, a `nish:async` descriptor wait answers
+`false`, and a bounded one answers `WaitOutcome.Failed`
 (`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
 Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
 answers through `s.join()` (#2592), so the call that makes the scope is no

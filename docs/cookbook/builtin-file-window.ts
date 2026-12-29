@@ -1,4 +1,4 @@
-export const main = (): number => {
+export const main = (): i32 => {
   const opened = fileOpen("big.log")
   if (opened.isErr()) {
     return 1
