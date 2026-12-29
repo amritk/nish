@@ -123,6 +123,7 @@ export const KEYED_SECTIONS = [
   "syncMain",
   "ciCost",
   "codeReservations",
+  "suiteBudget",
 ]
 
 /**

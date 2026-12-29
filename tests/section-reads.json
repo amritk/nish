@@ -56508,6 +56508,14 @@
         "tests/cases"
       ]
     },
+    "suiteBudget": {
+      "files": [
+        "tests/shard-costs.json"
+      ],
+      "lists": [
+        "tests/link"
+      ]
+    },
     "syncMain": {
       "files": [
         "CLAUDE.md",
