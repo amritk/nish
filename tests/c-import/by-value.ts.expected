@@ -24,10 +24,23 @@ declare function pair_sum(p: ByValue<pair>, q: pair): f64
 declare function flip(p: ByValue<anon_pt>): ByValue<anon_pt>
 declare function wrap(p: ByValue<pair>): ByValue<outer>
 declare function pair_a_inline(p: ByValue<pair>): i32
+export declare function named_words(Function_: i32, globalThis_: i32): i32
 
 /* Not bound:
  *   struct ByValue: its name `ByValue` is a word or type Nish reserves
  *   use_reserved: parameter `v` is a struct passed by value that is not a declare class (its name `ByValue` is a word or type Nish reserves)
+ *   struct Result: its name `Result` is a word or type Nish reserves
+ *   struct Int32Array: its name `Int32Array` is a word or type Nish reserves
+ *   struct HostHandle: its name `HostHandle` is a word or type Nish reserves
+ *   struct Function: its name `Function` is a word or type Nish reserves
+ *   struct globalThis: its name `globalThis` is a word or type Nish reserves
+ *   struct nish_box: its name `nish_box` is a word or type Nish reserves
+ *   use_result: parameter `v` is a struct passed by value that is not a declare class (its name `Result` is a word or type Nish reserves)
+ *   make_ints: returns a struct passed by value that is not a declare class (its name `Int32Array` is a word or type Nish reserves)
+ *   use_host: parameter `v` is a struct passed by value that is not a declare class (its name `HostHandle` is a word or type Nish reserves)
+ *   use_function: parameter `v` is a struct passed by value that is not a declare class (its name `Function` is a word or type Nish reserves)
+ *   use_global: parameter `v` is a struct passed by value that is not a declare class (its name `globalThis` is a word or type Nish reserves)
+ *   use_box: parameter `v` is a struct passed by value that is not a declare class (its name `nish_box` is a word or type Nish reserves)
  *   union num: a union, which has no Nish type
  *   struct flags: field `a` is a bitfield
  *   struct tight: packed or aligned layout (PackedAttr), which a declare class does not follow
