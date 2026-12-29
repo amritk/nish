@@ -19,3 +19,12 @@ int width(void);
 /* A reserved parameter name renamed with `_` stays distinct from one already named so. */
 int two_in(int in, int in_);
 int two_in_rev(int in_, int in);
+
+/* Names Nish refuses as a field, and types every module has already. */
+struct evals { int eval; int fine; };
+struct global_fields { int globalThis; };
+struct argument_fields { int arguments; };
+int FailureCode(void);
+enum { FailureField = 5 };
+#define PublicFailure 6
+#define Error 7

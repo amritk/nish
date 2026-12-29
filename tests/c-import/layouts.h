@@ -56,6 +56,10 @@ struct clash_a { struct { int d; } b; };
 struct __attribute__((aligned(8192))) far { int x; };
 struct only_padding { int : 3; };
 
+/* The runtime's prefix, which no class takes: the names made from the struct's leave it. */
+struct nish_owned { struct { int q; } inner; union { int a; float b; } data; };
+struct holds_owned { struct nish_owned owned; };
+
 /* By value: what crosses whole does, what a class leaves out or cannot say does not. */
 union value value_twice(union value v);
 struct bits bits_flip(struct bits b);
@@ -66,4 +70,4 @@ struct field_aligned { int x __attribute__((aligned(16))); };
 int field_aligned_use(struct field_aligned f);
 int layouts_use(struct bits *, struct enum_bits *, struct packed_bits *, union value *, union mixed *, struct around *,
                 struct anonymous *, struct nameless *, struct clash *, struct clash_a *, struct far *,
-                struct only_padding *);
+                struct only_padding *, struct nish_owned *, struct holds_owned *);

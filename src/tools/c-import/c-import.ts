@@ -179,7 +179,7 @@ const isCReservedWord = (name: string): boolean =>
   name === "implements" ||
   name === "instanceof"
 
-/** The words Nish's parser refuses as a field name (checked against the compiler). */
+/** The words Nish refuses as a field name (checked against the compiler). */
 const isFieldReserved = (name: string): boolean =>
   name === "if" ||
   name === "do" ||
@@ -210,7 +210,10 @@ const isFieldReserved = (name: string): boolean =>
   name === "undefined" ||
   name === "interface" ||
   name === "prototype" ||
-  name === "implements"
+  name === "implements" ||
+  name === "eval" ||
+  name === "arguments" ||
+  name === "globalThis"
 
 /** The names a function, constant or parameter may not have. */
 const isNameReserved = (name: string): boolean =>
@@ -218,13 +221,10 @@ const isNameReserved = (name: string): boolean =>
   isFieldReserved(name) ||
   name === "var" ||
   name === "catch" ||
-  name === "eval" ||
   name === "Symbol" ||
   name === "Function" ||
   name === "Proxy" ||
-  name === "Reflect" ||
-  name === "globalThis" ||
-  name === "arguments"
+  name === "Reflect"
 
 /** The out classes a module may declare, whose names nothing else may take. */
 const isOutName = (name: string): boolean =>
@@ -238,6 +238,18 @@ const isOutName = (name: string): boolean =>
   name === "OutI16" ||
   name === "OutF32" ||
   name === "OutF64"
+
+/**
+ * The names a function, constant or variable may not have at the top of a
+ * module: every module already has Nish's failure types, and `Error`.
+ */
+const isTopReserved = (name: string): boolean =>
+  isNameReserved(name) ||
+  isOutName(name) ||
+  name === "Error" ||
+  name === "FailureCode" ||
+  name === "FailureField" ||
+  name === "PublicFailure"
 
 /** The names a `declare class` may not have: reserved words, Nish's own types and the runtime's prefix. */
 export const isClassReserved = (name: string): boolean =>
@@ -4715,7 +4727,7 @@ export class Importer {
     if (unbound.length > 0) {
       return unbound
     }
-    if (isNameReserved(f.name) || isOutName(f.name)) {
+    if (isTopReserved(f.name)) {
       return "its name is a word or type Nish reserves"
     }
     const decl = this.functionDecl(f, true)
@@ -5677,6 +5689,9 @@ export class Importer {
     if (isOutName(name)) {
       return "the name of an out class the module may declare"
     }
+    if (isTopReserved(name)) {
+      return "the name of a type every Nish module has"
+    }
     const owner = names.get(name, -1)
     if (owner >= 0 && owner < owners.length) {
       return `the module already gives \`${name}\` to ${owners[owner]}`
@@ -5712,7 +5727,7 @@ export class Importer {
     this.namesDecided = true
     const candidates = this.fnNames
     for (const f of this.funcs) {
-      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
+      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isTopReserved(f.name)) {
         candidates.add(f.symbol)
       }
     }
@@ -5767,11 +5782,8 @@ export class Importer {
       if (!r.nameless || !r.inHeader || r.className.length === 0) {
         continue
       }
-      while (isIdent(r.className) && (taken.has(r.className) || this.classNameWhy(r).length > 0)) {
-        r.className = `${r.className}_`
-      }
-      r.nameClash = this.classNameWhy(r)
-      this.classNames.add(r.className)
+      r.className = this.unusedClassName(r.className)
+      r.nameClash = isIdent(r.className) ? "" : this.classNameWhy(r)
     }
   }
 
@@ -5794,9 +5806,13 @@ export class Importer {
     return this.classNames.has(name) ? `the module already gives \`${name}\` to another struct` : ""
   }
 
-  /** `base`, made longer until nothing in the header or the module has it, and then claimed. */
+  /**
+   * `base`, made longer until nothing in the header or the module has it, and
+   * then claimed. Every name that starts with `nish_` is the runtime's, however
+   * long, so one made from a struct called that starts with `_` instead.
+   */
   unusedClassName(base: string): string {
-    let name = base
+    let name = base.startsWith("nish_") ? `_${base}` : base
     while (isIdent(name) && (this.takenNames.has(name) || this.nameWhy(name).length > 0)) {
       name = `${name}_`
     }
@@ -5839,7 +5855,7 @@ export class Importer {
       named.push(false)
     }
     for (const f of this.funcs) {
-      if (!this.isSelected(f) || isNameReserved(f.name) || isOutName(f.name)) {
+      if (!this.isSelected(f) || isTopReserved(f.name)) {
         continue
       }
       const decl = this.functionDecl(f, true)
@@ -5885,8 +5901,7 @@ export class Importer {
     for (const v of this.vars) {
       if (
         !this.selected(v.name, v.inHeader) ||
-        isNameReserved(v.name) ||
-        isOutName(v.name) ||
+        isTopReserved(v.name) ||
         this.variableDecl(v).startsWith("!")
       ) {
         continue
@@ -6498,7 +6513,7 @@ export class Importer {
         this.pendingLayout = false
         this.sawPlainChar = false
         let decl = this.functionDecl(f, true)
-        if (!decl.startsWith("!") && (isNameReserved(f.name) || isOutName(f.name))) {
+        if (!decl.startsWith("!") && isTopReserved(f.name)) {
           decl = "!its name is a word or type Nish reserves"
         }
         if (decl.startsWith("!")) {

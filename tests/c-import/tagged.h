@@ -57,6 +57,33 @@ struct tagged_narrow {
   } data;
 };
 
+/* The last value each integer type holds, and the first it does not. */
+enum tagged_bound {
+  AT_LOW_8 = -128, UNDER_8 = -129, AT_TOP_8 = 127, OVER_8 = 128,
+  AT_LOW_16 = -32768, UNDER_16 = -32769, AT_TOP_16 = 32767, OVER_16 = 32768,
+  AT_TOP_U8 = 255, OVER_U8 = 256, AT_TOP_U16 = 65535, OVER_U16 = 65536,
+  AT_ZERO = 0, UNDER_ZERO = -1, AT_TOP_32 = 2147483647
+};
+#define BOUNDS(name, type, low, under, top, over) \
+  struct name { \
+    type tag; \
+    union { int a NISH_TAG(tag, low); int b NISH_TAG(tag, under); int c NISH_TAG(tag, top); int d NISH_TAG(tag, over); } of; \
+  }
+BOUNDS(bounds_i8, signed char, AT_LOW_8, UNDER_8, AT_TOP_8, OVER_8);
+BOUNDS(bounds_i16, short, AT_LOW_16, UNDER_16, AT_TOP_16, OVER_16);
+BOUNDS(bounds_u8, unsigned char, AT_ZERO, UNDER_ZERO, AT_TOP_U8, OVER_U8);
+BOUNDS(bounds_u16, unsigned short, AT_ZERO, UNDER_ZERO, AT_TOP_U16, OVER_U16);
+BOUNDS(bounds_u32, unsigned, AT_ZERO, UNDER_ZERO, AT_TOP_32, OVER_U16);
+
+/* The runtime's prefix, which no class takes: the names made from the struct's leave it. */
+struct nish_event {
+  int kind;
+  union { int a NISH_TAG(kind, TAGGED_KEY); float b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+struct holds_event { struct nish_event event; };
+int bounds_use(struct bounds_i8 *, struct bounds_i16 *, struct bounds_u8 *, struct bounds_u16 *, struct bounds_u32 *,
+               struct nish_event *, struct holds_event *);
+
 /* No class holds these unions, and each struct goes without. */
 struct tagged_bit_tag {
   int kind : 8;

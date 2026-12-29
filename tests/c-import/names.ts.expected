@@ -27,4 +27,11 @@ export declare function two_in_rev(in_: i32, in_1: i32): i32
  *   OutI32: the name of an out class the module may declare
  *   let: a word Nish reserves
  *   ok_value: the module already gives `ok_value` to an earlier constant
+ *   struct evals: field `eval` is named with a word Nish reserves
+ *   struct global_fields: field `globalThis` is named with a word Nish reserves
+ *   struct argument_fields: field `arguments` is named with a word Nish reserves
+ *   FailureCode: its name is a word or type Nish reserves
+ *   FailureField: the name of a type every Nish module has
+ *   PublicFailure: the name of a type every Nish module has
+ *   Error: the name of a type every Nish module has
  */

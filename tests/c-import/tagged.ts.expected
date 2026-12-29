@@ -137,6 +137,112 @@ declare class tagged_narrow {
   data: tagged_narrow_TAGGED_KEY | tagged_narrow_TAGGED_PTR
 }
 
+enum bounds_i8_of_tag {
+  AT_LOW_8 = -128,
+  AT_TOP_8 = 127,
+}
+
+interface bounds_i8_AT_LOW_8 {
+  readonly tag: bounds_i8_of_tag.AT_LOW_8
+  a: i32
+}
+
+interface bounds_i8_AT_TOP_8 {
+  readonly tag: bounds_i8_of_tag.AT_TOP_8
+  c: i32
+}
+
+declare class bounds_i8 {
+  tag: i8
+  of: bounds_i8_AT_LOW_8 | bounds_i8_AT_TOP_8
+}
+
+enum bounds_i16_of_tag {
+  AT_LOW_16 = -32768,
+  AT_TOP_16 = 32767,
+}
+
+interface bounds_i16_AT_LOW_16 {
+  readonly tag: bounds_i16_of_tag.AT_LOW_16
+  a: i32
+}
+
+interface bounds_i16_AT_TOP_16 {
+  readonly tag: bounds_i16_of_tag.AT_TOP_16
+  c: i32
+}
+
+declare class bounds_i16 {
+  tag: i16
+  of: bounds_i16_AT_LOW_16 | bounds_i16_AT_TOP_16
+}
+
+enum bounds_u8_of_tag {
+  AT_ZERO = 0,
+  AT_TOP_U8 = 255,
+}
+
+interface bounds_u8_AT_ZERO {
+  readonly tag: bounds_u8_of_tag.AT_ZERO
+  a: i32
+}
+
+interface bounds_u8_AT_TOP_U8 {
+  readonly tag: bounds_u8_of_tag.AT_TOP_U8
+  c: i32
+}
+
+declare class bounds_u8 {
+  tag: u8
+  of: bounds_u8_AT_ZERO | bounds_u8_AT_TOP_U8
+}
+
+enum bounds_u16_of_tag {
+  AT_ZERO = 0,
+  AT_TOP_U16 = 65535,
+}
+
+interface bounds_u16_AT_ZERO {
+  readonly tag: bounds_u16_of_tag.AT_ZERO
+  a: i32
+}
+
+interface bounds_u16_AT_TOP_U16 {
+  readonly tag: bounds_u16_of_tag.AT_TOP_U16
+  c: i32
+}
+
+declare class bounds_u16 {
+  tag: u16
+  of: bounds_u16_AT_ZERO | bounds_u16_AT_TOP_U16
+}
+
+enum bounds_u32_of_tag {
+  AT_ZERO = 0,
+  AT_TOP_32 = 2147483647,
+  OVER_U16 = 65536,
+}
+
+interface bounds_u32_AT_ZERO {
+  readonly tag: bounds_u32_of_tag.AT_ZERO
+  a: i32
+}
+
+interface bounds_u32_AT_TOP_32 {
+  readonly tag: bounds_u32_of_tag.AT_TOP_32
+  c: i32
+}
+
+interface bounds_u32_OVER_U16 {
+  readonly tag: bounds_u32_of_tag.OVER_U16
+  d: i32
+}
+
+declare class bounds_u32 {
+  tag: u32
+  of: bounds_u32_AT_ZERO | bounds_u32_AT_TOP_32 | bounds_u32_OVER_U16
+}
+
 declare class tagged_bit_tag implements CSized<8> {
   kind: CBits<i32, 8, 0>
 }
@@ -221,7 +327,23 @@ export const TAGGED_PTR: i32 = 8
 export const TAGGED_BUF: i32 = 9
 export const TAGGED_KEY_AGAIN: i32 = 10
 export const TAGGED_SELF: i32 = 11
+export const AT_LOW_8: i32 = -128
+export const UNDER_8: i32 = -129
+export const AT_TOP_8: i32 = 127
+export const OVER_8: i32 = 128
+export const AT_LOW_16: i32 = -32768
+export const UNDER_16: i32 = -32769
+export const AT_TOP_16: i32 = 32767
+export const OVER_16: i32 = 32768
+export const AT_TOP_U8: i32 = 255
+export const OVER_U8: i32 = 256
+export const AT_TOP_U16: i32 = 65535
+export const OVER_U16: i32 = 65536
+export const AT_ZERO: i32 = 0
+export const UNDER_ZERO: i32 = -1
+export const AT_TOP_32: i32 = 2147483647
 
+declare function bounds_use(arg0: bounds_i8, arg1: bounds_i16, arg2: bounds_u8, arg3: bounds_u16, arg4: bounds_u32, arg5: CPtr, arg6: CPtr): i32
 declare function tagged_take(v: ByValue<tagged_holds_named>): i32
 declare function tagged_use(e: tagged_event, a: tagged_anonymous, n: tagged_holds_named, w: tagged_narrow, b: tagged_bit_tag, t: tagged_no_tag, l: tagged_wide_tag, o: tagged_one, i: tagged_inside, d: tagged_two, c: tagged_clash, ck: tagged_clash_TAGGED_KEY, ct: tagged_clash_data_tag): i32
 
@@ -229,6 +351,18 @@ declare function tagged_use(e: tagged_event, a: tagged_anonymous, n: tagged_hold
  *   NISH_TAG: a function-like macro
  *   struct tagged_event.data.unmarked: left out of the class: the header does not say which value of the tag means it
  *   struct tagged_narrow.data.c: left out of the class: its value 700 does not fit the tag, a `i8`
+ *   BOUNDS: a function-like macro
+ *   struct bounds_i8.of.b: left out of the class: its value -129 does not fit the tag, a `i8`
+ *   struct bounds_i8.of.d: left out of the class: its value 128 does not fit the tag, a `i8`
+ *   struct bounds_i16.of.b: left out of the class: its value -32769 does not fit the tag, a `i16`
+ *   struct bounds_i16.of.d: left out of the class: its value 32768 does not fit the tag, a `i16`
+ *   struct bounds_u8.of.b: left out of the class: its value -1 does not fit the tag, a `u8`
+ *   struct bounds_u8.of.d: left out of the class: its value 256 does not fit the tag, a `u8`
+ *   struct bounds_u16.of.b: left out of the class: its value -1 does not fit the tag, a `u16`
+ *   struct bounds_u16.of.d: left out of the class: its value 65536 does not fit the tag, a `u16`
+ *   struct bounds_u32.of.b: left out of the class: its value -1 does not fit the tag, a `u32`
+ *   struct nish_event: its name `nish_event` is a word or type Nish reserves
+ *   struct holds_event: field `event` is a struct that is not a declare class (`struct nish_event`)
  *   struct tagged_bit_tag.data: left out of the class: field `data` is a tagged union, and its tag `kind` is a bitfield
  *   struct tagged_no_tag.data: left out of the class: field `data` is a tagged union, and the struct has no field `type` to hold its tag
  *   struct tagged_wide_tag.data: left out of the class: field `data` is a tagged union, and its tag `kind` is a `i64`, not an integer of at most 32 bits

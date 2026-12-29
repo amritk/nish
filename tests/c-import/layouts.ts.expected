@@ -114,6 +114,15 @@ declare class clash_a {
   b: clash_a_b_
 }
 
+declare class _nish_owned_inner {
+  q: i32
+}
+
+declare class _nish_owned_data {
+  a: CAt<i32, 0>
+  b: CAt<f32, 0>
+}
+
 declare class outer_around {
   a: around
 }
@@ -132,7 +141,7 @@ export const clash_mac: i32 = 4
 
 declare function value_twice(v: ByValue<value>): ByValue<value>
 declare function bits_flip(b: ByValue<bits>): ByValue<bits>
-declare function layouts_use(arg0: bits, arg1: enum_bits, arg2: packed_bits, arg3: value, arg4: mixed, arg5: around, arg6: anonymous, arg7: nameless, arg8: clash, arg9: clash_a, arg10: CPtr, arg11: CPtr): i32
+declare function layouts_use(arg0: bits, arg1: enum_bits, arg2: packed_bits, arg3: value, arg4: mixed, arg5: around, arg6: anonymous, arg7: nameless, arg8: clash, arg9: clash_a, arg10: CPtr, arg11: CPtr, arg12: CPtr, arg13: CPtr): i32
 
 /* Not bound:
  *   union mixed.p: left out of the class: field `p` is a pointer in a union, which a write to another member would forge
@@ -143,6 +152,8 @@ declare function layouts_use(arg0: bits, arg1: enum_bits, arg2: packed_bits, arg
  *   union nameless.left: a union with no member a declare class can hold
  *   struct far: 8192 bytes aligned to 8192, more than a declare class can be
  *   struct only_padding: no field a declare class can hold
+ *   struct nish_owned: its name `nish_owned` is a word or type Nish reserves
+ *   struct holds_owned: field `owned` is a struct that is not a declare class (`struct nish_owned`)
  *   around_make: returns a struct passed by value, and its class leaves `u` out
  *   outer_around_use: parameter `o` is a struct passed by value, and in its field `a`, its class leaves `u` out
  *   field_aligned_use: parameter `f` is a struct passed by value, and a field of it has its own `aligned` attribute
