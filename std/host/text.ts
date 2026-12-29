@@ -2,10 +2,10 @@
  * `nish/host/text` — text in module storage, for a wasm module and the page
  * that drives it (`docs/wp50-wasm-host.md` §7).
  *
- * A string crosses out of a module as an export's result or a host import's
- * argument, but an export cannot take one: the page writes text into a `u8[]`
- * the module declares as module storage and passes the byte count. These are
- * the module's halves of both directions:
+ * An export takes and answers a `string` directly, for one allocation and one
+ * copy a call. A page that sends text every frame writes it into a `u8[]` the
+ * module declares as module storage instead, and passes the byte count. These
+ * are the module's halves of both directions:
  *
  *     import { textRead, textWrite, textWriteInt } from "nish/host/text";
  *

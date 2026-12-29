@@ -103,8 +103,9 @@ export const generateDts = (
   // WP50 S4: a module with no string in any signature keeps the header it had
   // before strings crossed, byte for byte (WASM_PLAIN_DIGESTS).
   if (namesString(fns)) {
-    lines.push("// A string result is decoded into a JS string; a function that takes a")
-    lines.push("// string, or answers what needs the full runtime, is listed below as a comment.")
+    lines.push("// A string argument is encoded as UTF-8 into the module's arena for the call and")
+    lines.push("// a string result is decoded into a JS string; a function that takes or answers")
+    lines.push("// what needs the full runtime is listed below as a comment.")
   } else {
     lines.push("// String functions are not callable from the freestanding wasm profile and")
     lines.push("// are listed below as comments.")
