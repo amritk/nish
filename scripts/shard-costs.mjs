@@ -20,7 +20,7 @@
  * the longest job of every run. One run is also not a measurement, since a
  * GitHub-hosted runner varies by minutes on the same shard; so this takes the
  * median of each piece over every run it is given (`docs/wp10-ci.md`,
- * "Regenerating the shard costs").
+ * "Shards and time limits").
  *
  * **What a piece's seconds are.** Each is read from the timestamps GitHub puts
  * on every log line, as the gap between two printed lines, the same way
