@@ -193,6 +193,7 @@ import {
 } from "./suite/selfhost.js"
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import { markStartUpOver } from "./suite/sections.js"
+import { outputKeySections } from "./suite/output-key.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -360,6 +361,7 @@ await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+await outputKeySections()
 await linkGroupsSections()
 syncMainSections()
 ciCostSections()

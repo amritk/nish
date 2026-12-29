@@ -243,10 +243,10 @@ own source until the seed compiles it, which is the next release.
    using `tests/driver.c`'s `test()` or an `export const main`), at least one
    `reject_*` case, and `.args` for flags. A new positive case moves the
    generated `tests/self/goldens/checked/<module>.txt` files, rewritten with
-   `node tests/self/goldens.js --update` and never by hand; a case the last
-   release compiles differently, or refuses, needs its `DECLARED` entry in
-   a file of its own under `tests/nish-cmp/`. A new builtin touches more files
-   than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
+   `node tests/self/goldens.js --update` and never by hand; a case the pull
+   request's base commit compiles differently, or refuses, needs its `DECLARED`
+   entry in a file of its own under `tests/nish-cmp/`. A new builtin touches more
+   files than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
    all, the capability row in `src/capabilities/capabilities.ts` included.
 10. **Docs.** Add the rule to [LANGUAGE.md](LANGUAGE.md) with the test-case
     citation, and a snippet to `docs/cookbook/` with a marker in
@@ -831,9 +831,11 @@ the skip count is the number to read, not only the exit code.
   `tests/parser-oracle.js` compare `src/`'s lexer and parser with the
   `typescript` package, which is a devDependency: the published package has
   no runtime dependency.
-  `tests/nish-cmp.js` compiles the corpus with the last *released* compiler
-  and with HEAD and compares the IR and the sidecars, so a change to codegen
-  is visible as a diff against what users have installed.
+  `tests/nish-cmp.js` compiles the corpus with a reference compiler and with
+  HEAD and compares the IR and the sidecars. In a pull request's CI run the
+  reference is its base commit, so the diff is that change's alone; on the
+  Release PR it is the last *released* compiler, so a change to codegen is
+  visible against what users have installed.
 - **Link tests** (`tests/link/<name>/`): whole programs built with `--link`,
   expected exit code and stdout, `declare`/`define` attribute agreement,
   `expected.ir` fragments (`--strict-exports`).

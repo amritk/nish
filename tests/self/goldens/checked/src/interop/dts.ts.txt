@@ -4364,6 +4364,8 @@ import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import withoutHandles from "./abi" -> function @withoutHandles
 import hostFunctions from "./wasm" -> function @hostFunctions
 import hostSpecifiers from "./wasm" -> function @hostSpecifiers
+import isFallibleText from "./wasm" -> function @isFallibleText
+import isNullableText from "./wasm" -> function @isNullableText
 import layoutTypes from "./wasm" -> function @layoutTypes
 import loaderGuarded from "./wasm" -> function @loaderGuarded
 import storageLayouts from "./wasm" -> function @storageLayouts
@@ -4401,7 +4403,7 @@ function generateDts(compilation: Compilation, external: ExternalFunction[], dts
   escaping: dtsFile
   calls: Compilation.rootSymbols banner bridgesHandle docComment hostSpecifiers importsType jsExportName layoutTypes loaderGuarded namesString nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat panicTypes pushAll storageLayouts structsHoldingVectors tsSignatureLine wasmBridged wasmSkipReason wasmType withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=structsHoldingVectors#0 Compilation.rootSymbols#0 banner#0 loaderGuarded#0 storageLayouts#0 hostSpecifiers#0 importsType#0
-  pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0 wasmBridged#1 namesString#0
+  pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0 wasmBridged#1 namesString#1
   stackSites=2 stackLocals=2
   local +0:9 fns: ExternalFunction[] (const)
   callee +0:15 withoutHandles -> @withoutHandles
@@ -4443,22 +4445,31 @@ function panicTypes(): string[] -> @panicTypes
   calls: nish_array_grow
   stackSites=0 stackLocals=0
   local +0:9 lines: string[] (const)
-function namesString(fns: ExternalFunction[]): boolean -> @namesString
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function namesString(table: TypeTable, fns: ExternalFunction[]): boolean -> @namesString
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isFallibleText isNullableText
+  pointer table: size=256 writesThrough=true captured=true passedTo=isNullableText#0 isFallibleText#0
   pointer fns: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 fn: ExternalFunction (const)
-  local +4:16 t: i32 (const)
+  local +1:11 result: i32 (const)
+  callee +2:32 isNullableText -> @isNullableText
+  callee +2:65 isFallibleText -> @isFallibleText
+  local +5:16 t: i32 (const)
 function bridgesHandle(table: TypeTable, bridged: ExternalFunction[]): boolean -> @bridgesHandle
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.isHostHandle
-  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isHostHandle#0 TypeTable.isHostHandle#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.errOf TypeTable.isHostHandle isFallibleText
+  pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.isHostHandle#0 isFallibleText#0 TypeTable.isHostHandle#0 TypeTable.errOf#0 TypeTable.isHostHandle#0
   pointer bridged: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 fn: ExternalFunction (const)
-  callee +1:9 TypeTable.isHostHandle -> @TypeTable.isHostHandle
-  local +4:16 t: i32 (const)
-  callee +5:11 TypeTable.isHostHandle -> @TypeTable.isHostHandle
+  local +1:11 result: i32 (const)
+  callee +3:7 TypeTable.isHostHandle -> @TypeTable.isHostHandle
+  callee +4:8 isFallibleText -> @isFallibleText
+  callee +4:41 TypeTable.isHostHandle -> @TypeTable.isHostHandle
+  callee +4:60 TypeTable.errOf -> @TypeTable.errOf
+  local +8:16 t: i32 (const)
+  callee +9:11 TypeTable.isHostHandle -> @TypeTable.isHostHandle
 function importsType(compilation: Compilation, specifiers: string[]): string[] -> @importsType
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: hostFunctions namesBigint nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat

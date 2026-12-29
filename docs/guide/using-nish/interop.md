@@ -853,6 +853,44 @@ passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µ
 Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
 ([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
 
+An export that may have no string to give returns `string | null`, or a
+`Result<string, E>` that says why:
+
+```ts
+// app.ts
+export const nameOf = (id: i32): string | null => {
+  return id === 0 ? "ada" : id === 1 ? "grace" : null;
+};
+export const greeting = (id: i32): Result<string, i32> => {
+  const name = nameOf(id);
+  return name === null ? Err(id) : Ok(`hello ${name}`);
+};
+```
+
+```js
+app.nameOf(0);   // "ada"
+app.nameOf(9);   // null
+app.greeting(1); // { ok: true, value: "hello grace" }
+app.greeting(9); // { ok: false, error: 9 }
+```
+
+An empty string arrives as `""`, never as `null`. The `.d.ts` declares each
+as a union, so `tsc` makes the page check `ok`, or for `null`, before it reads
+the text.
+
+The error can be a number of any width, a `boolean`, a `string`, a typed array
+or a host handle, and arrives as a result of that type does: an `i64` is a
+`bigint`. A `boolean` error is `true` or `false`. An error that is a class,
+another `Result` or a `T | null` does not cross.
+
+A `Result` whose value is not a string crosses only when each arm is a
+`boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
+lists any other function as a comment.
+
+With two memories, the default, an export that answers text or a typed array
+and calls itself can overflow the stack when the recursion is deep. Recurse in
+a function you do not export, and let the export call it.
+
 Text that crosses every frame can skip both. Declare a `u8[]`
 storage, have the page write into it with `TextEncoder.encodeInto`, and pass
 the byte count. `nish/host/text` is the module's half of both directions:
