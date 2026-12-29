@@ -88,7 +88,8 @@ runtime/            runtime.c, runtime-os.c, runtime-parallel.c, runtime-host.c,
 bin/                the npm command: hands over to the prebuilt native compiler
 tests/              run.js + cases/ (goldens), link/, ir/, layout/,
                     differential/, self/ (goldens, bootstrap, the surviving
-                    oracles), wordings/, nish-cmp.js (last release vs HEAD),
+                    oracles), wordings/, nish-cmp.js (a PR's base, or the
+                    last release, vs HEAD),
                     nish-cmp/ (the differences each change declares),
                     nish/run.ts (the golden runner, in Nish: npm run test:nish),
                     nish/cli.ts (the CLI contract, in Nish: npm run test:cli)

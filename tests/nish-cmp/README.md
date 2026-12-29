@@ -1,8 +1,10 @@
 # Declared `nish-cmp` differences
 
-`tests/nish-cmp.js` compiles the corpus with the last release and with this
+`tests/nish-cmp.js` compiles the corpus with a reference compiler and with this
 tree and fails on any byte that differs, unless a declaration says the change
-meant it. **Each change declares its differences in one file here**, named
+meant it. The reference is the commit a pull request starts from in that pull
+request's CI run, and the last release on the Release PR and in a plain local
+run. **Each change declares its differences in one file here**, named
 after the change (kebab-case, `.js`). Do not add to the `DECLARED` list in
 `tests/nish-cmp.js`: that is one place every pull request conflicts in, and it
 holds only entries written before this directory existed.
@@ -27,7 +29,7 @@ export const declared = [
 - `why` is printed beside every difference the entry covers.
 - A change that rewrites a line across the whole corpus can give an `undo`
   instead of a `program` and `file`: a function that turns this tree's text back
-  into the release's. It covers a file only when the result is equal.
+  into the reference's. It covers a file only when the result is equal.
 - `declared` is the file's only export. A file may compute its list, but it must
   not import `tests/nish-cmp.js`, which is waiting for it to load.
 
@@ -42,6 +44,17 @@ that, these files are read before `DECLARED`, in name order, and the first entry
 that names the difference covers it. Another entry here for the same place still
 has its `changelog` words checked.
 
+**A pull request declares what it moves, and nothing else.** Its CI run passes
+`--base`, which puts only the entries the base commit does not have in force:
+
+- A difference needs an entry in this pull request, even where the base already
+  declares that place. The Release PR reads the same files, so an entry left out
+  here would be missing there.
+- An added entry that no difference matches fails the run. Correcting the
+  `changelog` or `why` of an entry in the file that already holds it does not.
+- An entry the base has is not reported at all, so output an earlier merge moved
+  never makes a pull request red.
+
 **When a change has been released, delete its file.** The release is then the
-compiler being compared against, so its entries match nothing, and a full run
-prints `note: nothing differs at …` with the file's name for each.
+compiler the Release PR is compared with, so its entries match nothing there, and
+a full run against the release prints `note: nothing differs at …` with the file's name for each.

@@ -6,12 +6,16 @@
  *   node tests/nish-cmp.js --reference <released nish> --candidate build/self/compile
  *   NISH_BOOTSTRAP=/usr/local/bin/nish node tests/nish-cmp.js
  *   node tests/nish-cmp.js -r <ref> -c <cand> tests/cases/str_concat.ts
+ *   node tests/nish-cmp.js --reference <base>/build/nish --base <base>
  *   node tests/nish-cmp.js -r <ref> -c <cand> --verbose --lines 10
  *
  * This is Go's `toolstash -cmp`. Compile the whole corpus with the compiler
- * that is trusted — the last released `nish` — and with the compiler HEAD
- * builds, and require every byte of every file they write to be the same. It
- * is the successor to `tests/self/ir_oracle.js` and
+ * that is trusted and with the compiler HEAD builds, and require every byte of
+ * every file they write to be the same. The trusted one is the last released
+ * `nish`, or, in a pull request's CI run, the compiler of the commit the pull
+ * request starts from (`--base`), so that run answers for its own change alone
+ * and the Release PR's answers for the whole release. It is the successor to
+ * `tests/self/ir_oracle.js` and
  * `tests/self/interop_oracle.js`, which compared stage0 with stage1 and were
  * deleted with stage0 (`docs/wp19-stage0-retirement.md` §2B), so it compares
  * what the two of them compared together: the IR of every module of every program, and
@@ -98,9 +102,11 @@
  * the generator's pending section instead lets a pull request name its change
  * without touching the file. A difference no entry covers fails the run; an
  * entry whose words are in neither fails the run as well, so the release note
- * and the tool cannot drift apart. The intent is that the declarations stay
- * few: they are a record of intended output changes for one release, not an
- * allowlist to grow.
+ * and the tool cannot drift apart. Under `--base` only the entries the base
+ * does not have are in force, and one of them that no difference matches fails
+ * the run: it names a change this tree does not make. The intent is that the
+ * declarations stay few: they are a record of intended output changes for one
+ * release, not an allowlist to grow.
  */
 import fs from "node:fs"
 import os from "node:os"
@@ -108,7 +114,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
-import { declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
+import { addedSince, declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -37817,7 +37823,7 @@ const compare = (pair, work, file, options = {}) => {
   }
   const reference = compile(pair.reference, job.argv(job.referenceDir))
   const candidate = compile(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /**
@@ -37834,7 +37840,7 @@ const compareAsync = async (pair, work, file, options = {}) => {
   }
   const reference = await compileAsync(pair.reference, job.argv(job.referenceDir))
   const candidate = await compileAsync(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /** The output directories and the argv for one program, or `{ dump }` when it writes no artefact. */
@@ -37868,7 +37874,7 @@ const prepare = (work, file, options) => {
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
-const judge = (pair, job, reference, candidate, limit) => {
+const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = ALL_DECLARED }) => {
   const { referenceDir, candidateDir } = job
   if (reference.status !== 0 && candidate.status !== 0) {
     return { refused: firstLine(reference.stderr) || `exit ${reference.status}` }
@@ -37949,8 +37955,8 @@ const judge = (pair, job, reference, candidate, limit) => {
       }
       continue
     }
-    // The reference is the last release and the candidate is HEAD, which
-    // carries the next version from the commit that bumps it, so a `-g` build
+    // A reference that is the last release has an older version than HEAD, which
+    // carries the next one from the commit that bumps it, so a `-g` build
     // records a different `producer` on each side. Counted apart for the same
     // reason as the root.
     if (
@@ -37968,7 +37974,7 @@ const judge = (pair, job, reference, candidate, limit) => {
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back.
-    const undone = ALL_DECLARED.find(
+    const undone = entries.find(
       (entry) =>
         entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
     )
@@ -38019,13 +38025,11 @@ const corpus = () => [...programs(), ...linkPrograms().map((program) => program.
 /**
  * The compiler HEAD builds: `src/compile.ts` linked into `build/self/compile`
  * by the seed, which is the arrangement G3 puts in `scripts/bootstrap.sh`.
- * There is no second answer: this is only called with a reference in hand,
- * and the reference is the seed (R6 took out the stage0 fallback that used to
- * sit here, which nothing could reach). Always rebuilt rather than
- * reused: a stale binary from an earlier checkout would be compared against
- * the release and reported as agreement, which is the one answer this tool
- * must never give by accident. Pass `--candidate` to compare a binary you
- * built yourself and skip this.
+ * `main` passes the reference instead when `NISH_BOOTSTRAP` names no seed.
+ * Always rebuilt rather than reused: a stale binary from an earlier checkout
+ * would be compared against the reference and reported as agreement, which is
+ * the one answer this tool must never give by accident. Pass `--candidate` to
+ * compare a binary you built yourself and skip this.
  */
 const buildCandidate = (seedSpec) => {
   const out = path.join(root, "build", "self", "compile")
@@ -38046,10 +38050,18 @@ const HELP = `nish-cmp — compile the corpus with two compilers and compare eve
 usage: node tests/nish-cmp.js [options] [program.ts ...]
 
   -r, --reference <compiler>  the compiler that is trusted: the last released
-                              nish (default: $NISH_BOOTSTRAP; without one the
-                              run skips, because there is nothing to compare to)
+                              nish, or the compiler of the commit a pull
+                              request starts from (default: $NISH_BOOTSTRAP;
+                              without one the run skips, because there is
+                              nothing to compare to)
   -c, --candidate <compiler>  the compiler under test (default: src/ built into
-                              build/self/compile by the reference)
+                              build/self/compile by $NISH_BOOTSTRAP, or by the
+                              reference without one)
+      --base <tree>           the tree --reference was built from, when that is
+                              the commit a pull request starts from: only the
+                              declarations its tests/nish-cmp/ does not have
+                              are in force, and one that no difference matches
+                              fails the run
       --changelog <file>      where a released difference is named (default:
                               CHANGELOG.md); an unreleased one is named by the
                               section scripts/changelog-gen.mjs would render
@@ -38073,14 +38085,15 @@ the same rule scripts/bootstrap.sh applies to NISH_BOOTSTRAP.
 
 With no programs named, the whole corpus is compared (tests/self/corpus.js).
 
-exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
-2 usage or a compiler that would not build`
+exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference
+or a declaration that does not hold, 2 usage or a compiler that would not build`
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
   let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
+  let base = null
   let changelog = "CHANGELOG.md"
   let verbose = false
   let report = null
@@ -38095,6 +38108,8 @@ const main = async (argv) => {
       referenceSpec = argv[++i]
     } else if (arg === "-c" || arg === "--candidate") {
       candidateSpec = argv[++i]
+    } else if (arg === "--base") {
+      base = argv[++i]
     } else if (arg === "--changelog") {
       changelog = argv[++i]
     } else if (arg === "--no-sidecars") {
@@ -38117,6 +38132,7 @@ const main = async (argv) => {
   if (
     referenceSpec === undefined ||
     candidateSpec === undefined ||
+    base === undefined ||
     report === undefined ||
     Number.isNaN(options.lines) ||
     !Number.isInteger(jobs) ||
@@ -38169,6 +38185,21 @@ const main = async (argv) => {
     return 2
   }
 
+  // Against a pull request's base, what the base declares moved nothing here:
+  // it neither excuses a difference nor is reported. A base whose list cannot
+  // be read stops the run, because every entry would look added or none would.
+  let inForce = ALL_DECLARED
+  let reworded = new Set()
+  if (base !== null) {
+    const theirs = await loadDeclared(path.join(path.resolve(base), "tests", "nish-cmp"))
+    if (theirs.error !== undefined) {
+      process.stderr.write(`nish-cmp: --base ${base}: ${theirs.error}\n`)
+      return 2
+    }
+    ;({ entries: inForce, reworded } = addedSince(perChange, theirs))
+  }
+  options.entries = inForce
+
   // The corpus is settled before a compiler is built, so that a mistyped
   // program name costs a message rather than the link that precedes it.
   const inputs = named.length > 0 ? named.map((file) => path.resolve(file)) : corpus()
@@ -38181,11 +38212,11 @@ const main = async (argv) => {
   }
 
   if (candidateSpec === null) {
-    // The seed builds HEAD: that is the arrangement G3 wires into CI, and it
-    // is why the reference is what gets passed on here. A seed too old to
-    // compile HEAD's `src/` fails here, naming itself, which is the G4 policy
-    // being enforced rather than discovered halfway through a comparison.
-    const built = buildCandidate(referenceSpec)
+    // The seed builds HEAD, whatever the reference is: that is the arrangement
+    // G3 wires into CI. A seed too old to compile HEAD's `src/` fails here,
+    // naming itself, which is the G4 policy being enforced rather than
+    // discovered halfway through a comparison.
+    const built = buildCandidate(seedFromEnvironment() ?? referenceSpec)
     if (built.error !== undefined) {
       process.stderr.write(`nish-cmp: ${built.error}\n`)
       return 2
@@ -38230,7 +38261,7 @@ const main = async (argv) => {
           twoStds.push(program)
           continue
         }
-        const entry = difference.undone ?? declaredFor(program, difference.surface)
+        const entry = difference.undone ?? declaredFor(program, difference.surface, inForce)
         const row = { program, ...difference, declared: entry }
         ;(entry === null ? undeclared : declared).push(row)
       }
@@ -38279,7 +38310,7 @@ const main = async (argv) => {
   // per-change file is one of the two, the other is still live: its words are
   // checked like the first one's, and it is not called stale.
   const covered = new Map()
-  for (const entry of ALL_DECLARED) {
+  for (const entry of inForce) {
     if (byReason.has(entry) || entry.program === undefined || entry.file === undefined) {
       continue
     }
@@ -38314,18 +38345,43 @@ const main = async (argv) => {
   if (unnamed.length > 0 && pending?.error !== undefined) {
     process.stdout.write(`  FAIL the pending release notes could not be read: ${pending.error}\n`)
   }
-  // A declaration that covers nothing is not a failure — a single-program run
-  // is entitled to match none of them — but it is worth saying on a full run,
-  // because an allowlist nobody prunes is how the next real difference gets
-  // waved through.
+  // Against a release, a declaration that covers nothing is not a failure — a
+  // single-program run is entitled to match none of them — but it is worth
+  // saying on a full run, because an allowlist nobody prunes is how the next
+  // real difference gets waved through. Against a pull request's base it is
+  // one: the entry is this change's own, and claims a move it does not make.
+  const unmatched = inForce.filter((entry) => !byReason.has(entry) && !covered.has(entry))
+  const spelled = (entry) => {
+    const source = perChange.sources?.get(entry)
+    return {
+      where: `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim(),
+      from: source === undefined ? "" : ` in tests/${source}`,
+    }
+  }
+  // Whether this run could have matched the entry. A program both compilers
+  // refuse for its sidecars is compared by the IR-only pass over it, so its IR
+  // is that run's to answer for, and that run answers for nothing else.
+  const programsRun = new Set(inputs.map((file) => path.relative(root, file)))
+  const refusedHere = new Set(refusedPrograms)
+  const answersFor = (entry) => {
+    if (named.length > 0 && !programsRun.has(entry.program)) {
+      return false
+    }
+    const withoutSidecars = entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
+    return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
+  }
+  const baseless = base === null ? [] : unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
+  for (const entry of baseless) {
+    const { where, from } = spelled(entry)
+    process.stdout.write(
+      `  FAIL nothing differs from the base at ${where}: the declaration${from} for "${entry.changelog}" ` +
+        "names a change this tree does not make\n"
+    )
+  }
   if (named.length === 0) {
-    for (const entry of ALL_DECLARED) {
-      if (!byReason.has(entry) && !covered.has(entry)) {
-        const where = `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim()
-        const source = perChange.sources?.get(entry)
-        const from = source === undefined ? "" : ` in tests/${source}`
-        process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
-      }
+    for (const entry of base === null ? unmatched : []) {
+      const { where, from } = spelled(entry)
+      process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
     }
     for (const program of TWO_STDS) {
       if (!twoStds.includes(program)) {
@@ -38389,11 +38445,13 @@ const main = async (argv) => {
     }
     fs.writeFileSync(report, `${JSON.stringify(found, null, 2)}\n`)
   }
-  return undeclared.length === 0 && unnamed.length === 0 ? 0 : 1
+  return undeclared.length === 0 && unnamed.length === 0 && baseless.length === 0 ? 0 : 1
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(await main(process.argv.slice(2)))
+  // Not `process.exit`: a write to a pipe is asynchronous, and exiting drops
+  // whatever the reader has not taken yet, the summary line first (#3858).
+  process.exitCode = await main(process.argv.slice(2))
 }
 export {
   buildCandidate,

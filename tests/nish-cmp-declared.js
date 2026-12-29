@@ -157,4 +157,21 @@ const loadDeclared = async (directory, shared = []) => {
   return { entries, sources }
 }
 
-export { declaredDirectory, loadDeclared }
+/**
+ * The entries of `mine` that `base` does not have, both as `loadDeclared`
+ * answers them: `{ entries, reworded }`. An entry is the base's when the base
+ * has its place for the same note, whichever file holds it, so renaming a file
+ * adds nothing. `reworded` is the added ones whose own file already declares
+ * that place on the base: the note was corrected, no output need have moved.
+ */
+const addedSince = (mine, base) => {
+  const placed = (entry) => (entry.undo === undefined ? placeOf(entry) : String(entry.undo))
+  const noted = (entry) => JSON.stringify([placed(entry), entry.changelog])
+  const filed = (entry, { sources }) => JSON.stringify([placed(entry), sources.get(entry)])
+  const notes = new Set(base.entries.map(noted))
+  const files = new Set(base.entries.map((entry) => filed(entry, base)))
+  const entries = mine.entries.filter((entry) => !notes.has(noted(entry)))
+  return { entries, reworded: new Set(entries.filter((entry) => files.has(filed(entry, mine)))) }
+}
+
+export { addedSince, declaredDirectory, loadDeclared }

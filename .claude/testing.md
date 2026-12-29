@@ -93,7 +93,7 @@ test is **data, not code**: a source file next to the output it must produce.
   `docs/wp13-differential.md`) goes in `known-failures.txt`; anything else is a
   bug.
 - **An intended change to emitted IR is declared wherever HEAD is compared with
-  the released seed**, and there are two such places: a file of the change's
+  another compiler**, and there are two such places: a file of the change's
   own under [`tests/nish-cmp/`](../tests/nish-cmp/README.md) for the corpus
   (`tests/nish-cmp.js` reads it beside its older `DECLARED` list), and
   `DECLARED` in `tests/differential/fuzz.js` for generated programs, which
@@ -106,8 +106,10 @@ test is **data, not code**: a source file next to the output it must produce.
   a file or an `undo`: one naming none excuses every difference, and the tool
   refuses it before compiling. The PR that moves the IR declares it
   ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
-  comparison reaches. CI's `nish-cmp` job runs both against the seed, since the
-  `test` job has none.
+  comparison reaches: CI's `nish-cmp` job runs both against the pull request's
+  base commit, where a nish-cmp entry the pull request adds and nothing matches
+  is an error, and against the released seed on the Release PR
+  ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real
   binaries. Prefer a smaller golden to a stub.
@@ -203,7 +205,8 @@ PR adding a construct is not finished without all of them:
    same PR too, as [`CLAUDE.md`](../CLAUDE.md) states.
 6. One implementation, in `src/`. There is no second compiler to compare it
    with, so the golden and the native round trip are the proof, and
-   `tests/nish-cmp.js` — the last release against this tree — reports every
+   `tests/nish-cmp.js` — in CI the pull request's base commit, and on the
+   Release PR the last release, against this tree — reports every
    corpus program whose output the change moves, and fails unless a
    file under `tests/nish-cmp/` names the difference (its `README.md` says what
    an entry carries). `src/` may not use the construct in its own source until the
