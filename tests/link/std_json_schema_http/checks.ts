@@ -88,27 +88,29 @@ const switches = (t: Suite, port: i32): void => {
 
 /** The hosts a reference and a redirect may name. */
 const hosts = (t: Suite, port: i32): void => {
+  const at: string = `http://127.0.0.1:${port}`;
   const web: SchemaHttpLoader = local();
   const named: string = `http://localhost:${port}/string.json`;
   t.contains("a host that is not listed is refused", ofRef(web, named, "1"), ": blocked: ");
-  t.contains("and by a redirect too", ofRef(web, `http://127.0.0.1:${port}/to-name.json`, "1"), ": blocked: ");
+  t.contains("and by a redirect too", ofRef(web, `${at}/to-name.json`, "1"), ": blocked: ");
   web.allowedHosts = ["127.0.0.1", "localhost"];
-  t.eqStr("a redirect to a listed host is followed", ofRef(web, `http://127.0.0.1:${port}/to-name.json`, "1"), "invalid");
-  t.eqStr("a redirect on one host is followed", ofRef(web, `http://127.0.0.1:${port}/moved.json`, "1"), "invalid");
-  t.contains("a redirect without an end is not", ofRef(web, `http://127.0.0.1:${port}/round.json`, "1"), ": too many redirects: ");
+  t.eqStr("a redirect to a listed host is followed", ofRef(web, `${at}/to-name.json`, "1"), "invalid");
+  t.eqStr("a redirect on one host is followed", ofRef(web, `${at}/moved.json`, "1"), "invalid");
+  t.contains("a redirect without an end is not", ofRef(web, `${at}/round.json`, "1"), ": too many redirects: ");
 };
 
 /** The addresses refused, and what allowPrivateHosts lets through. */
 const addresses = (t: Suite, port: i32): void => {
+  const at: string = `http://127.0.0.1:${port}`;
   const web: SchemaHttpLoader = untouched();
   web.remote = true;
   for (const host of ["127.0.0.1", "localhost", "[::1]", "10.0.0.1", "192.168.0.1", "169.254.169.254", "[fe80::1]", "[fd00::1]"]) {
     t.contains(`${host} is refused`, ofRef(web, `http://${host}:${port}/string.json`, "1"), ": blocked: ");
   }
   web.allowedHosts = ["127.0.0.1"];
-  t.contains("a listed host at a loopback address is refused", ofRef(web, `http://127.0.0.1:${port}/string.json`, "1"), ": blocked: ");
+  t.contains("a listed host at a loopback address is refused", ofRef(web, `${at}/string.json`, "1"), ": blocked: ");
   web.allowPrivateHosts = true;
-  t.eqStr("and let through with allowPrivateHosts", ofRef(web, `http://127.0.0.1:${port}/string.json`, "1"), "invalid");
+  t.eqStr("and let through with allowPrivateHosts", ofRef(web, `${at}/string.json`, "1"), "invalid");
   for (const address of ["127.0.0.1", "10.0.0.1", "192.168.0.1", "169.254.169.254", "::1", "fe80::1", "fd00::1"]) {
     t.eqStr(`allowPrivateHosts lets ${address} through`, takes(web, address), "taken");
     t.eqStr(`and without it ${address} is refused`, takes(untouched(), address), "refused");
@@ -123,9 +125,9 @@ const addresses = (t: Suite, port: i32): void => {
     policy.permit("127.0.0.1/32");
   }
   const client: FetchSyncClient = new FetchSyncClient(options);
-  const first: HttpResponse | null = client.fetch(new HttpRequest("GET", `http://127.0.0.1:${port}/moved.json`));
+  const first: HttpResponse | null = client.fetch(new HttpRequest("GET", `${at}/moved.json`));
   t.ok("the first hop is let through", first !== null && first.status === 200);
-  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `http://127.0.0.1:${port}/to-other.json`));
+  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${at}/to-other.json`));
   t.ok("a redirect to a private address is refused", res === null);
   t.contains("and says which address", client.errorText, "127.0.0.2");
   client.close();
@@ -133,12 +135,13 @@ const addresses = (t: Suite, port: i32): void => {
 
 /** The environment names a proxy; the loader does not use it. */
 const proxies = (t: Suite, port: i32): void => {
+  const at: string = `http://127.0.0.1:${port}`;
   const web: SchemaHttpLoader = local();
-  t.eqStr("http is fetched past the environment's proxy", ofRef(web, `http://127.0.0.1:${port}/string.json`, "1"), "invalid");
+  t.eqStr("http is fetched past the environment's proxy", ofRef(web, `${at}/string.json`, "1"), "invalid");
   t.contains("https goes to the host itself, which speaks no TLS", ofRef(web, `https://127.0.0.1:${port}/string.json`, "1"), ": tls: ");
   t.eqStr("and the proxy saw no connection", ask(port, "/proxied"), "0");
   const client: FetchSyncClient = new FetchSyncClient(new HttpOptions());
-  client.fetch(new HttpRequest("GET", `http://127.0.0.1:${port}/string.json`));
+  client.fetch(new HttpRequest("GET", `${at}/string.json`));
   client.fetch(new HttpRequest("GET", `https://127.0.0.1:${port}/string.json`));
   client.close();
   t.eqStr("which a client of the same environment does use", ask(port, "/proxied"), "2");
@@ -204,13 +207,14 @@ const caps = (t: Suite, port: i32): void => {
 
 /** One fetch per URI, over the references of a schema and over compiles. */
 const once = (t: Suite, port: i32): void => {
+  const at: string = `http://127.0.0.1:${port}`;
   const web: SchemaHttpLoader = local();
-  t.eqStr("three references to one document hold", ofRef(web, `http://127.0.0.1:${port}/twice.json`, "1"), "invalid");
-  t.eqStr("and again in a second compile", ofRef(web, `http://127.0.0.1:${port}/twice.json`, '"a"'), "valid");
+  t.eqStr("three references to one document hold", ofRef(web, `${at}/twice.json`, "1"), "invalid");
+  t.eqStr("and again in a second compile", ofRef(web, `${at}/twice.json`, '"a"'), "valid");
   t.eqStr("the document that names it was fetched once", ask(port, "/count?/twice.json"), "1");
   t.eqStr("and so was the one it names", ask(port, "/count?/part.json"), "1");
   // `/dir/part.json` takes a number and `/part.json` does not.
-  t.eqStr("a redirected document's references start from the URL asked for", ofRef(local(), `http://127.0.0.1:${port}/moved-link.json`, "1"), "invalid");
+  t.eqStr("a redirected document's references start from the URL asked for", ofRef(local(), `${at}/moved-link.json`, "1"), "invalid");
 };
 
 /** What an answer may be. */

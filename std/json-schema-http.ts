@@ -191,20 +191,14 @@ export class SchemaHttpLoader {
     this.fetchesLeft = this.maxFetches
     this.began = monotonicNanos() / SCHEMA_HTTP_MS
     // One client, so the documents of one host come over one connection.
-    const options: HttpOptions = this.clientOptions()
-    const client: FetchSyncClient = new FetchSyncClient(options)
-    const compiled = this.complete(client, options, doc, value)
+    const client: FetchSyncClient = new FetchSyncClient(this.clientOptions())
+    const compiled = this.complete(client, doc, value)
     client.close()
     return compiled
   }
 
   /** Compiles until no document is missing, loading each that is. */
-  private complete(
-    client: FetchSyncClient,
-    options: HttpOptions,
-    doc: JsonDocument,
-    value: JsonValue
-  ): Result<Schema, string> {
+  private complete(client: FetchSyncClient, doc: JsonDocument, value: JsonValue): Result<Schema, string> {
     const builder = this.compiler.start(doc, value).orReturn()
     while (true) {
       const compiled = this.compiler.advance(builder)
@@ -214,11 +208,8 @@ export class SchemaHttpLoader {
       }
       for (const uri of missing) {
         const other: JsonDocument = new JsonDocument(this.limits())
-        const root = this.load(client, options, uri, other)
-        if (root.isErr()) {
-          return Err(root.error)
-        }
-        if (!this.compiler.addResource(uri, other, root.value)) {
+        const root: JsonValue = this.load(client, uri, other).orReturn()
+        if (!this.compiler.addResource(uri, other, root)) {
           return Err(`${uri}: the compiler does not take this URI`)
         }
       }
@@ -262,12 +253,7 @@ export class SchemaHttpLoader {
   }
 
   /** Loads the document at `uri` into `doc`. */
-  private load(
-    client: FetchSyncClient,
-    options: HttpOptions,
-    uri: string,
-    doc: JsonDocument
-  ): Result<JsonValue, string> {
+  private load(client: FetchSyncClient, uri: string, doc: JsonDocument): Result<JsonValue, string> {
     const url: Url | null = urlParse(uri)
     if (url === null || (url.scheme !== "http" && url.scheme !== "https")) {
       return Err(
@@ -277,12 +263,12 @@ export class SchemaHttpLoader {
     if (!this.remote && this.allowedHosts.length === 0) {
       return Err(`${uri}: not fetched: the loader is off until allowedHosts or remote is set`)
     }
-    const bytes: u8[] = this.fetch(client, options, uri).orReturn()
+    const bytes: u8[] = this.fetch(client, uri).orReturn()
     return schemaHttpParse(uri, url.path, bytes, doc)
   }
 
   /** The body at `uri`, within what is left of the fetches, the bytes and the time. */
-  private fetch(client: FetchSyncClient, options: HttpOptions, uri: string): Result<u8[], string> {
+  private fetch(client: FetchSyncClient, uri: string): Result<u8[], string> {
     const fetchesLeft: i32 = this.fetchesLeft
     if (fetchesLeft <= 0) {
       return Err(`${uri}: more documents than maxFetches allows (${this.maxFetches})`)
@@ -298,7 +284,7 @@ export class SchemaHttpLoader {
       return Err(`${uri}: not fetched within timeoutMs (${this.timeoutMs})`)
     }
     this.fetchesLeft = fetchesLeft - 1
-    options.totalTimeoutMs = toI32(msLeft)
+    client.options.totalTimeoutMs = toI32(msLeft)
     const res: HttpResponse | null = client.fetch(new HttpRequest("GET", uri))
     if (res === null) {
       return Err(`${uri}: ${client.errorText}`)

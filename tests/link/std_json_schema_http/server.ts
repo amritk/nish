@@ -105,6 +105,9 @@ export class Server {
     if (path === "/file.json") {
       return '{ "$ref": "file:///etc/hostname" }';
     }
+    if (path.startsWith("/count?")) {
+      return `${this.count(path.substring(7, path.length))}`;
+    }
     return path === "/proxied" ? `${this.proxied}` : "";
   }
 
@@ -166,10 +169,7 @@ export class Server {
       write(conn.fd, `HTTP/1.1 302 Found\r\nLocation: ${to}\r\nContent-Length: 0\r\n\r\n`);
       return;
     }
-    let body: string = this.body(target);
-    if (target.startsWith("/count?")) {
-      body = `${this.count(target.substring(7, target.length))}`;
-    }
+    const body: string = this.body(target);
     if (body === "") {
       // A schema all the same, so it is the status that is looked at.
       write(conn.fd, `HTTP/1.1 404 Not Found\r\nContent-Length: ${STRING.length}\r\n\r\n${STRING}`);
