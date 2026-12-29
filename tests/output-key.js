@@ -13,10 +13,9 @@
  * program, where this one moves only for the programs whose output moved.
  *
  * **`output`** is what the compiler answered: every file it wrote and its
- * diagnostics, once for each compile the harness makes. That
- * is the build that is linked, the listing `--emit-panics` writes, the `wasm32`
- * module where `args` names that target, and the portability warnings where the
- * program pins them.
+ * diagnostics, once for each compile the harness makes. That is the build that is
+ * linked, the listing `--emit-panics` writes, the `wasm32` module where `args`
+ * names that target, and the portability warnings where the program pins them.
  *
  * **`link`** is everything else:
  *
@@ -58,12 +57,15 @@ const TIMEOUT_MS = 300_000
  * Programs whose result changes from run to run on one tree, each with why. The
  * key cannot vouch for one, since the same key gave two results.
  */
-export const FLAKY = {
-  net_handler_bomb: "its arena is not always flat after forty requests on a loaded machine",
-  net_http1_server: "it compares the clock with a deadline that a stalled machine passes",
-  net_http1_server_f64: "it compares the clock with a deadline that a stalled machine passes",
-  net_tls_client_tcp: "it expects a port it closed to refuse, and another process can take the port first",
-}
+export const FLAKY = new Map([
+  ["net_handler_bomb", "its arena is not always flat after forty requests on a loaded machine"],
+  ["net_http1_server", "it compares the clock with a deadline that a stalled machine passes"],
+  ["net_http1_server_f64", "it compares the clock with a deadline that a stalled machine passes"],
+  [
+    "net_tls_client_tcp",
+    "it expects a port it closed to refuse, and another process can take the port first",
+  ],
+])
 
 /** The programs a later section reads the build of, so they are built whatever moved. */
 const READ_LATER = new Set(Object.values(SECTION_LINKS).flat())
@@ -162,7 +164,8 @@ export class Tree {
         return sha(`link ${fs.readlinkSync(file)} ${loops ? "" : this.hash(to)}`)
       }
       if (!stat.isDirectory()) {
-        return sha(fs.readFileSync(file))
+        // Git keeps the executable bit, and a program may run a file of its own.
+        return sha(`${stat.mode & 0o100} ${sha(fs.readFileSync(file))}`)
       }
       return sha(
         entriesUnder(file)
@@ -184,25 +187,33 @@ export class Tree {
   speedLinked() {
     return this.once("speed", () => {
       const lines = this.has("tests/speed-link.txt") ? this.read("tests/speed-link.txt").split("\n") : []
-      return new Set(lines.filter((l) => !l.startsWith("#")).map((l) => l.trim().split(/\s+/)[0]))
+      return new Set(
+        lines
+          .filter((l) => !l.startsWith("#"))
+          .map((l) => l.trim().split(/\s+/)[0])
+          .filter(Boolean)
+      )
     })
   }
 
   /** The `NISH_*` variables the checkout's link recipe reads, with what they hold here. */
   variables() {
-    const names = new Set(this.read("scripts/build.sh").match(/\bNISH_[A-Z0-9_]+/g))
-    return [...names].sort().map((n) => `${n}=${process.env[n] ?? ""}`)
+    return this.once("variables", () => {
+      const names = new Set(this.read("scripts/build.sh").match(/\bNISH_[A-Z0-9_]+/g))
+      return [...names].sort().map((n) => `${n}=${process.env[n] ?? ""}`)
+    })
   }
 
-  /** The checkout's first-level names, as one alternative of a pattern. */
-  roots() {
-    return this.once("roots", () =>
-      fs
+  /** Matches a path written from the checkout's root, or one of its first-level names in quotes. */
+  rooted() {
+    return this.once("rooted", () => {
+      const roots = fs
         .readdirSync(this.top)
         .filter((e) => ![".git", "build", "node_modules"].includes(e))
         .map((e) => e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
         .join("|")
-    )
+      return new RegExp(`(?<![\\w./-])(?:\\.{1,2}/)*((?:${roots})/[\\w./-]*)|["'\`]((?:${roots}))["'\`]`, "g")
+    })
   }
 }
 
@@ -215,10 +226,10 @@ export const withoutLists = (text) =>
 
 /**
  * Every path of the checkout the program names, in quotes or in a command line.
- * `namedOutsidePath` stops at the first name and passes
- * over what the link-results key holds whole (`std/`, `runtime/`, the harness),
- * so it is asked again with each answer until it has none, and the second pattern
- * finds the names it passes over.
+ * `namedOutsidePath` stops at the first name and passes over what the link-results
+ * key holds whole (`std/`, `runtime/`, the harness), so it is asked again with
+ * each answer until it has none, and the second pattern finds the names it
+ * passes over.
  *
  * @returns {{paths: string[], refusal: string | null}}
  */
@@ -236,10 +247,6 @@ const namedPaths = (tree, dirs) => {
       }
       found.add(next)
     }
-    const word = new RegExp(
-      `(?<![\\w./-])(?:\\.{1,2}/)*((?:${tree.roots()})/[\\w./-]*)|["'\`]((?:${tree.roots()}))["'\`]`,
-      "g"
-    )
     for (const f of entriesUnder(path.join(tree.top, dir))) {
       const file = path.join(tree.top, dir, f)
       if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
@@ -250,7 +257,7 @@ const namedPaths = (tree, dirs) => {
         .readFileSync(file, "latin1")
         .split("\n")
         .filter((l) => !/^\s*(?:\/\/|\/?\*)|\bfrom\s*["']|^\s*import\s*["']/.test(l))
-      for (const m of lines.join("\n").matchAll(word)) {
+      for (const m of lines.join("\n").matchAll(tree.rooted())) {
         const rel = (m[1] ?? m[2]).replace(/[/.]+$/, "")
         if (tree.has(rel)) {
           found.add(rel)
@@ -280,8 +287,8 @@ const readsOf = (tree, name) => {
   if (READ_LATER.has(name)) {
     return none("a later section reads its build")
   }
-  if (Object.hasOwn(FLAKY, name)) {
-    return none(`flaky: ${FLAKY[name]}`)
+  if (FLAKY.has(name)) {
+    return none(`flaky: ${FLAKY.get(name)}`)
   }
   const { dirs, refusal } = linkDirsOf(name, tree.top)
   if (refusal !== null) {
@@ -296,9 +303,11 @@ const readsOf = (tree, name) => {
     }
   }
   const named = namedPaths(tree, dirs)
+  if (named.refusal !== null) {
+    return none(named.refusal)
+  }
   // `build/` is scratch: a program reads there only what it, or its own compile, wrote.
-  const paths = named.paths.filter((p) => !p.startsWith("build/"))
-  return named.refusal === null ? { dirs, paths, refusal: null } : none(named.refusal)
+  return { dirs, paths: named.paths.filter((p) => !p.startsWith("build/")), refusal: null }
 }
 
 /**
@@ -317,13 +326,7 @@ export const refusalOf = (tree, name) => readsOf(tree, name).refusal
 const compilesOf = (tree, name, scratch) => {
   const own = `tests/link/${name}`
   const has = (f) => tree.has(`${own}/${f}`)
-  const args = has("args")
-    ? tree
-        .read(`${own}/args`)
-        .trim()
-        .split(/\s+/)
-        .filter((a) => a !== "")
-    : []
+  const args = has("args") ? tree.read(`${own}/args`).split(/\s+/).filter(Boolean) : []
   const targetAt = args.indexOf("--target")
   const wasm = targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32")
   // The harness links a wasm32 program for the host, and compiles it for its target besides.
@@ -474,8 +477,9 @@ export const outputKey = async (checkout, compiler, name) => {
           timeout: TIMEOUT_MS,
         })
         const files = fs.existsSync(at(dir)) ? entriesUnder(at(dir)) : []
+        // latin1 keeps every byte apart, where utf8 reads all bad ones as one character.
         const hashes = files
-          .map((f) => `${clean(f)} ${sha(clean(fs.readFileSync(at(dir, f), "utf8")))}`)
+          .map((f) => `${clean(f)} ${sha(clean(fs.readFileSync(at(dir, f), "latin1")))}`)
           .sort()
         return {
           status: r.status,
@@ -502,14 +506,8 @@ export const outputKey = async (checkout, compiler, name) => {
     if (lines.length === 0) {
       return { refusal: "no C compiler call was recorded, so what it links is unknown" }
     }
-    const pages = fs.readdirSync(path.join(tree.top, "runtime")).filter((f) => f.endsWith(".mjs"))
-    const read = [
-      ...dirs,
-      ...paths,
-      ...files,
-      "scripts/build.sh",
-      ...(wasm ? pages.map((f) => `runtime/${f}`) : []),
-    ]
+    const pages = wasm ? fs.readdirSync(path.join(tree.top, "runtime")).filter((f) => f.endsWith(".mjs")) : []
+    const read = [...dirs, ...paths, ...files, "scripts/build.sh", ...pages.map((f) => `runtime/${f}`)]
     const inputs = {
       "the link command": sha(lines.join("\n")),
       "the harness": tree.harness(),

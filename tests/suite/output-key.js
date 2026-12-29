@@ -8,9 +8,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { movedBy } from "../../scripts/output-moved.mjs"
 import { harnessFiles } from "../link-results.js"
-import { FLAKY, outputKey } from "../output-key.js"
+import { FLAKY, Tree, outputKey } from "../output-key.js"
 import { defaultJobs, pool } from "../pool.js"
-import { NISH, buildDir, check, picks, root, selects, shown } from "./harness.js"
+import { NISH, SPEED_LINK, buildDir, check, picks, root, selects, shown } from "./harness.js"
 import { SECTION_LINKS } from "./sections.js"
 
 const MAIN = "export const main = (): void => {\n  console.log(1)\n}\n"
@@ -51,7 +51,8 @@ const PROGRAMS = {
   "sent/inc/probe.h": "#define PROBE 1\n",
   // The recipe asks the compiler itself which C++ library to link.
   "cxx/main.ts": MAIN,
-  "cxx/package.json": '{ "name": "cxx", "private": true, "nish": { "link": { "sources": ["probe.cpp"] } } }\n',
+  "cxx/package.json":
+    '{ "name": "cxx", "private": true, "nish": { "link": { "sources": ["probe.cpp"] } } }\n',
   "cxx/probe.cpp": "int probe() { return 1; }\n",
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
@@ -75,17 +76,22 @@ const PROGRAMS = {
 }
 
 /**
- * The real compiler behind a script, which can answer something else on one of
- * the compiles a program gets and leave the others alone. It sits in the same `build/`,
- * so the compiler it starts finds the same `std/`.
+ * An edit that puts the real compiler behind a script, which runs `then` after a
+ * compile whose arguments match `when` and leaves the others alone. It sits in
+ * the same `build/`, so the compiler it starts finds the same `std/`.
  */
-const wrapped = (when, then) => `#!/bin/sh
+const compilerThat = (when, then) => (t) =>
+  t.write(
+    "build/moved",
+    `#!/bin/sh
 here=$(dirname "$0")
 "$here/nish" "$@"
 status=$?
 case " $* " in ${when}) ${then} ;; esac
 exit $status
-`
+`,
+    0o755
+  )
 
 /** Copy what a compile and a link read, and write the programs above. */
 const makeTree = (top) => {
@@ -153,73 +159,63 @@ const twinOf = (from, to) => {
  * would still be right, and would run programs for nothing.
  */
 const EDITS = [
-  [
-    "the compiler's answer to the build",
-    "prog",
-    "output",
-    (t) => t.write("build/moved", wrapped('*" --link "*', "echo moved >&2"), 0o755),
-  ],
+  ["the compiler's answer to the build", "prog", "output", compilerThat('*" --link "*', "echo moved >&2")],
   [
     "the compiler's answer to --emit-panics",
     "prog",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --emit-panics "*', "echo moved >&2"), 0o755),
+    compilerThat('*" --emit-panics "*', "echo moved >&2"),
   ],
   [
     "the compiler's answer for the wasm32 target",
     "wasm",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --target wasm32"*', "echo moved >&2"), 0o755),
+    compilerThat('*" --target wasm32"*', "echo moved >&2"),
   ],
   [
     "the compiler's answer for the host, for a wasm32 program",
     "wasm",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --target "*) ;; *" --link "*', "echo moved >&2"), 0o755),
+    compilerThat('*" --target "*) ;; *" --link "*', "echo moved >&2"),
   ],
   [
     "the compiler's portability warnings",
     "portable",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --warn-portability "*', "echo moved"), 0o755),
+    compilerThat('*" --warn-portability "*', "echo moved"),
   ],
   [
     "the compiler's answer to --emit-capabilities",
     "strict",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --emit-capabilities "*', "echo moved >&2"), 0o755),
+    compilerThat('*" --emit-capabilities "*', "echo moved >&2"),
   ],
   [
     "the compiler's answer to --emit-panics for a closed world",
     "strict",
     "output",
-    (t) => t.write("build/moved", wrapped('*" --link "*" --emit-panics "*', "echo moved >&2"), 0o755),
+    compilerThat('*" --link "*" --emit-panics "*', "echo moved >&2"),
   ],
   [
     "the compiler's answer to --allow-panics, for a program built without it",
     "strict",
     null,
-    (t) => t.write("build/moved", wrapped('*" --allow-panics "*', "echo moved >&2"), 0o755),
+    compilerThat('*" --allow-panics "*', "echo moved >&2"),
   ],
   [
     "a file the compiler writes",
     "prog",
     "output",
-    (t) =>
-      t.write(
-        "build/moved",
-        wrapped(
-          '*" --link "*',
-          'for a in "$@"; do case "$a" in */out/) echo ";" >> "$a/main.ll" ;; esac; done'
-        ),
-        0o755
-      ),
+    compilerThat(
+      '*" --link "*',
+      'for a in "$@"; do case "$a" in */out/) echo ";" >> "$a/main.ll" ;; esac; done'
+    ),
   ],
   [
     "a file `args` sends to build/",
     "sent",
     "output",
-    (t) => t.write("build/moved", wrapped("*", 'echo "// moved" >> build/test/link/sent/nish.h'), 0o755),
+    compilerThat("*", 'echo "// moved" >> build/test/link/sent/nish.h'),
   ],
   [
     "a std/ module's code",
@@ -255,6 +251,12 @@ const EDITS = [
     "prog",
     "link",
     (t) => t.append("tests/link/lib/twice.ts", "// moved\n"),
+  ],
+  [
+    "the executable bit of a file the program reads",
+    "prog",
+    "link",
+    (t) => t.write("tests/link/shelf/notes.txt", "notes\n", 0o755),
   ],
   [
     "a C source the program links",
@@ -389,6 +391,10 @@ export const outputKeySections = async () => {
     check(`output-key: ${what} moves nothing`, again === null, JSON.stringify(again))
   }
 
+  const speed = [...new Tree(root).speedLinked()].sort().join(",")
+  const linked = [...SPEED_LINK.keys()].sort().join(",")
+  check("output-key: reads tests/speed-link.txt as the harness does", speed === linked, `${speed}\n${linked}`)
+
   // Each edit is made in a checkout of its own, at a path of its own, so an
   // edit that must move nothing also shows that the path is in neither hash.
   await pool(EDITS, defaultJobs(), async ([what, name, half, edit], i) => {
@@ -452,10 +458,10 @@ export const outputKeySections = async () => {
   const refused = twinOf(base, path.join(scratch, "refused"))
   const later = Object.values(SECTION_LINKS).flat()[0]
   const reasons = { ...REFUSALS, [later]: /later section/ }
-  for (const name of Object.keys(FLAKY)) {
+  for (const name of FLAKY.keys()) {
     reasons[name] = /^flaky: /
   }
-  for (const name of [later, ...Object.keys(FLAKY)]) {
+  for (const name of [later, ...FLAKY.keys()]) {
     fs.mkdirSync(path.join(refused.top, "tests", "link", name), { recursive: true })
     refused.write(`tests/link/${name}/main.ts`, MAIN)
   }
@@ -488,23 +494,29 @@ export const outputKeySections = async () => {
   fs.mkdirSync(path.join(head.top, "tests/link/added"))
   head.write("tests/link/added/main.ts", MAIN)
   fs.rmSync(path.join(head.top, "tests/link/sqlite"), { recursive: true })
-  const moved = (...extra) =>
-    spawnSync(
-      process.execPath,
-      [
-        path.join(root, "scripts", "output-moved.mjs"),
-        ...["--base", base, "--base-compiler", nish(base), "--tree", head.top, "--compiler", nish(head.top)],
-        ...extra,
-      ],
-      { cwd: root, encoding: "utf8", timeout: 300_000 }
-    )
-  const list = moved()
+  const script = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "scripts", "output-moved.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300_000,
+    })
+  const trees = [
+    "--base",
+    base,
+    "--base-compiler",
+    nish(base),
+    "--tree",
+    head.top,
+    "--compiler",
+    nish(head.top),
+  ]
+  const list = script(...trees)
   check(
     "output-moved: lists the programs that moved, are new or have no key, for `--links`",
     list.status === 0 && list.stdout === "added,broken,cwd,outside,prog,reaches,refused\n",
     shown(list)
   )
-  const json = moved("--json", "--links", "prog,wasm,added")
+  const json = script(...trees, "--json", "--links", "prog,wasm,added")
   const answer = json.status === 0 ? JSON.parse(json.stdout) : null
   check(
     "output-moved: --json says which hash moved, and `--links` looks at those programs only",
@@ -519,10 +531,7 @@ export const outputKeySections = async () => {
       }),
     shown(json)
   )
-  const bare = spawnSync(process.execPath, [path.join(root, "scripts", "output-moved.mjs")], {
-    encoding: "utf8",
-    timeout: 60_000,
-  })
+  const bare = script()
   check(
     "output-moved: exits 2 without a base",
     bare.status === 2 && bare.stderr.includes("--base <tree>"),

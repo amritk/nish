@@ -75,7 +75,10 @@ export const outputMoved = async (base, head, { links, jobs = defaultJobs() } = 
   const moves = await pool(names, jobs, async (name) => {
     const key = await outputKey(now, head.compiler, name)
     // Without a key here it runs whatever the base says, so the base is not asked.
-    const move = movedBy(key.refusal === null ? await outputKey(was, base.compiler, name) : key, key)
+    if (key.refusal !== null) {
+      return { name, because: "no key", detail: key.refusal }
+    }
+    const move = movedBy(await outputKey(was, base.compiler, name), key)
     return move === null ? null : { name, ...move }
   })
   const moved = moves.filter((m) => m !== null)
