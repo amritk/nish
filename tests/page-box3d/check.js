@@ -33,8 +33,9 @@ const settled = ({ places, movedAt }) =>
 /** Runs the checks. `out` is the section's build directory, which is empty. */
 export const runPageBox3dChecks = ({ root, nish, out, env, check, shown }) => {
   const example = path.join(root, "examples/box3d-page")
-  const run = (command, ...args) =>
-    spawnSync(command, args, { cwd: root, encoding: "utf8", env, timeout: PATIENCE })
+  const within = (timeout, command, ...args) =>
+    spawnSync(command, args, { cwd: root, encoding: "utf8", env, timeout })
+  const run = (command, ...args) => within(PATIENCE, command, ...args)
 
   // ---- the download: only the archive that was pinned is ever unpacked --------
   const packed = path.join(out, "packed/box3d")
@@ -83,12 +84,7 @@ export const runPageBox3dChecks = ({ root, nish, out, env, check, shown }) => {
     shown(flag)
   )
   // It compiles the whole of Box3D twice, after a download.
-  const built = spawnSync(process.execPath, [path.join(example, "build.mjs"), "--nish", nish], {
-    cwd: root,
-    encoding: "utf8",
-    env,
-    timeout: 900000,
-  })
+  const built = within(900000, process.execPath, path.join(example, "build.mjs"), "--nish", nish)
   check("page-box3d: Box3D is fetched, bound and built, twice", built.status === 0, shown(built))
   if (built.status !== 0) {
     return

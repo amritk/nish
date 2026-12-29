@@ -90,7 +90,7 @@ const read = (): boolean => {
 
 /** Makes the world, or makes it again. False when not everything went in. */
 export const drop = (): boolean => {
-  if (names[0].worldGeneration !== 0 || names[0].worldIndex !== 0) {
+  if (names[0].worldIndex !== 0) {
     b3DestroyWorld(world())
   }
   const worldDef = b3DefaultWorldDef()
@@ -127,6 +127,7 @@ export const drop = (): boolean => {
   if (cube === null) {
     return false
   }
+  // The loop stops with `break`, not `return`, so the hull is given back on every path.
   let whole = true
   for (let i = 0; i < BOXES; i++) {
     const def = b3DefaultBodyDef()
@@ -146,6 +147,7 @@ export const drop = (): boolean => {
     shapeIndexes[i] = b3CreateHullShape(body, shape, cube).index1
     if (shapeIndexes[i] === 0) {
       whole = false
+      break
     }
   }
   b3DestroyHull(cube)
@@ -176,9 +178,12 @@ const boxAt = (ids: u8[], from: integer<0, 8>): i32 => {
 
 /** Keeps the first pair of shapes that Box3D reports as having begun to touch. */
 const readTouch = (at: i32): void => {
+  if (touchedAt[0] !== 0) {
+    return
+  }
   const events = b3World_GetContactEvents(world())
   const first = events.beginEvents
-  if (touchedAt[0] !== 0 || events.beginCount < 1 || first === null) {
+  if (events.beginCount < 1 || first === null) {
     return
   }
   // A `b3ContactBeginTouchEvent` opens with its two shape ids, of eight bytes each.

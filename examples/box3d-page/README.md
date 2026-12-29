@@ -75,8 +75,8 @@ struct can name it.
 
 | | |
 | --- | --- |
-| `page.wasm` | 541,253 bytes, 230,644 gzipped |
-| one step, averaged over the first 100 | 55 to 90 us |
+| `page.wasm` | 541,227 bytes, 230,620 gzipped |
+| one step, averaged over the first 100 | 45 to 60 us |
 
 Measured on 2026-12-29 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 2.10GHz`, clang 18.1.3, at the commit that added this page. There was no
@@ -84,21 +84,21 @@ Measured on 2026-12-29 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 the timed steps are the ones with work in them. A step with everything at rest
 costs far less.
 
-Each run below is 11 rounds, and a round plays the 100 steps 100 times. The two
+Each run below is 9 rounds, and a round plays the 100 steps 100 times. The two
 sides that take turns in a round are the same page, so the gap between their
 medians is what the machine cannot tell apart. The machine was shared and noisy,
-and moved by half from one run to the next, which is why the figure above is a
+and moved by a fifth from one run to the next, which is why the figure above is a
 range:
 
 | Run | A | Spread | B | Spread | A against B |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 68.30 us | 35.6% | 63.97 us | 40.5% | 6.3% |
-| 2 | 78.08 us | 35.5% | 71.10 us | 32.9% | 8.9% |
-| 3 | 66.26 us | 53.8% | 68.06 us | 52.1% | 2.7% |
-| 4 | 58.25 us | 48.8% | 59.51 us | 55.8% | 2.2% |
-| 5 | 87.36 us | 56.7% | 83.74 us | 67.5% | 4.1% |
+| 1 | 52.56 us | 24.9% | 53.15 us | 26.8% | 1.1% |
+| 2 | 57.36 us | 17.9% | 58.05 us | 14.1% | 1.2% |
+| 3 | 53.35 us | 25.2% | 55.79 us | 20.7% | 4.6% |
+| 4 | 47.62 us | 32.7% | 48.77 us | 30.3% | 2.4% |
+| 5 | 56.52 us | 3.8% | 56.72 us | 9.5% | 0.4% |
 
-`node examples/box3d-page/run.mjs --time 11` measures it on yours.
+`node examples/box3d-page/run.mjs --time` measures it on yours.
 
 ## The version
 
