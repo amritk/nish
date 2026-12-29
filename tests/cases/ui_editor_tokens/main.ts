@@ -148,7 +148,7 @@ const checkDivided = (t: Suite): void => {
   t.eqStr('a loop of brackets', alone('a of (b)'), 'name:a keyword:of ( name:b )')
   t.eqStr('and one after a keyword and a name', alone('static a of (b)'), 'keyword:static name:a keyword:of ( name:b )')
   t.eqStr('a cast', alone('readonly as i32'), 'keyword:readonly keyword:as type:i32')
-  t.eqStr('a loop of async', alone('for (const async of a)'), 'keyword:for ( keyword:const keyword:async keyword:of name:a )')
+  t.eqStr('a loop of async', alone('for (const async of a)'), 'keyword:for ( keyword:const name:async keyword:of name:a )')
   // The limits that the header names.
   t.eqStr('no operand starts with a stroke', alone('typeof /b/'), 'name:typeof / name:b /')
   const reader = new Reader()
@@ -188,6 +188,68 @@ const checkPlaces = (t: Suite, name: string, befores: string[], afters: string[]
   t.eqStr(name, wrong, '')
 }
 
+// A loop's variable can have any of these names, and the `of` after it is the operator.
+const checkLoops = (t: Suite): void => {
+  const names = [
+    'abstract', 'as', 'async', 'await', 'catch', 'declare', 'delete', 'enum', 'finally', 'from', 'in',
+    'instanceof', 'of', 'private', 'protected', 'public', 'readonly', 'static', 'try', 'type', 'typeof',
+    'using', 'var', 'yield', 'get', 'set', 'override', 'accessor',
+  ]
+  const reader = new Reader()
+  let wrong: string = ''
+  for (const start of ['const', 'let']) {
+    for (const name of names) {
+      for (const after of [' a', '(a)', ' (a)', '[a]', ' [a]']) {
+        reader.line('}')
+        const kinds = reader.line(`for (${start} ${name} of${after})`)
+        if (wrong === '' && !kinds.startsWith(`keyword:for ( keyword:${start} name:${name} keyword:of `)) {
+          wrong = `${start} ${name} of${after}`
+        }
+      }
+    }
+  }
+  t.eqStr('the of of a loop, and its variable', wrong, '')
+}
+
+// `of` and `as` beside a word, a comment or an operator that says what they are.
+const checkNearby = (t: Suite): void => {
+  t.eqStr('a cast of await', alone('await as i32'), 'keyword:await keyword:as type:i32')
+  t.eqStr('a cast that is awaited', alone('await as as i32'), 'keyword:await name:as keyword:as type:i32')
+  t.eqStr('the word typeof before of', alone('typeof of as i32'), 'keyword:typeof name:of keyword:as type:i32')
+  t.eqStr('a cast of type', alone('type as i32'), 'name:type keyword:as type:i32')
+  t.eqStr('a loop of using', alone('using of xs'), 'name:using keyword:of name:xs')
+  t.eqStr('a type named of', alone('type of = i32'), 'keyword:type name:of = type:i32')
+  t.eqStr('a generic type named T', alone('type T<A> = A'), 'keyword:type type:T < type:A > = type:A')
+  t.eqStr('a variable named using', alone('using { a }'), 'name:using { name:a }')
+  t.eqStr('a test of type', alone('type instanceof a'), 'name:type keyword:instanceof name:a')
+  t.eqBool('a check of type', alone('type satisfies A').startsWith('name:type '), true)
+  t.eqStr('an interface named of', alone('interface of {'), 'keyword:interface name:of {')
+  t.eqStr('a loop after a member const', alone('a.const of (b)'), 'name:a . keyword:const keyword:of ( name:b )')
+  t.eqStr('a loop after a member get', alone('a.get of (b)'), 'name:a . name:get keyword:of ( name:b )')
+  t.eqStr('a loop after a pattern', alone('{ get } of (b)'), '{ name:get } keyword:of ( name:b )')
+  t.eqStr('an object type', alone('type { a }'), 'keyword:type { name:a }')
+  const reader = new Reader()
+  for (const comment of ['override /* c */ of<T>(a: T)', 'get /* get */ of (a)']) {
+    reader.line('}')
+    t.eqBool(comment, reader.line(comment).includes('keyword:of'), false)
+  }
+  for (const word of ['of', 'as', 'in', 'instanceof']) {
+    reader.line('a = 1')
+    t.eqBool(`${word} /= 2 // by`, reader.line(`${word} /= 2 // by`).includes('regexp:'), false)
+    t.eqBool(`if (b) ${word} /= 2 // by`, reader.line(`if (b) ${word} /= 2 // by`).includes('regexp:'), false)
+  }
+  t.eqStr('one more of', alone('if (a) of++'), 'keyword:if ( name:a ) name:of ++')
+  t.eqStr('a generic type named of', alone('type of<A> = A'), 'keyword:type name:of < type:A > = type:A')
+  // More limits that the header names.
+  t.eqStr('a method of after a brace', alone('} of(a)'), '} keyword:of ( name:a )')
+  t.eqStr('a method as with a space', alone('get as (a)'), 'name:get keyword:as ( name:a )')
+  t.eqStr('a method static', alone('static(a)'), 'keyword:static ( name:a )')
+  t.eqStr('a class type', alone('class type {'), 'keyword:class keyword:type {')
+  reader.line('for (const')
+  t.eqStr('a loop on two lines', reader.line('await of a)'), 'keyword:await name:of name:a )')
+  t.eqStr('as that ends a line', alone('(static as'), '( keyword:static name:as')
+}
+
 const checkMembers = (t: Suite): void => {
   const modifiers: string[] = [
     'abstract ', 'async ', 'declare ', 'private ', 'protected ', 'public ', 'public static ', 'readonly ', 'static ',
@@ -203,7 +265,7 @@ const checkMembers = (t: Suite): void => {
   checkPlaces(t, 'one with the name that enum gives it', ['enum '], [' {'], 'name')
   const operands: string[] = [' a', ' [a]', ' "a"', " 'a'", ' `a`', ' {']
   checkPlaces(t, 'a word with its operand', ['readonly ', 'for (const async ', 'for (const get ', 'a '], operands, 'keyword')
-  checkPlaces(t, 'one before a bracket', ['get ', 'a '], [' (a)', ' <T>a'], 'keyword')
+  checkPlaces(t, 'one before a bracket', ['a '], [' (a)', ' <T>a'], 'keyword')
   checkPlaces(t, 'and one with no space', ['a ', '(a) ', 'a.get() '], ['(a)', '<T>a'], 'keyword')
   t.eqStr('and the cast of one', alone('typeof of as i32'), 'keyword:typeof name:of keyword:as type:i32')
   t.eqStr('a loop over a match', alone('a of /`/g'), 'name:a keyword:of regexp:/`/g')
@@ -363,6 +425,8 @@ export const main = (): i32 => {
   checkRegExps(t)
   checkDivided(t)
   checkMembers(t)
+  checkLoops(t)
+  checkNearby(t)
   checkStates(t)
   checkDepth(t)
   checkTokens(t)

@@ -224,7 +224,7 @@ const compare = (source: string, line: LineTokens): Outcome => {
   return out
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   let problems = 0
   let tokens = 0
   const line = new LineTokens()
