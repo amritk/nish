@@ -108,6 +108,7 @@ const theReferences = (t: Suite): void => {
   t.eqStr('a pointer to its own value', refusal(one('number', '{ "$ref": "#/t/$value" }')), `t: ${cycle}`)
   t.eqStr('a pointer to another file', refusal(one('number', '{ "$ref": "b.json#/t" }')), 't: has a $ref that is not a JSON Pointer into this file, as "#/color/blue": "b.json#/t"')
   t.eqStr('a pointer that is a number', refusal(one('number', '{ "$ref": 3 }')), 't: has a $ref that is not a JSON Pointer into this file, as "#/color/blue": ""')
+  t.eqStr('a pointer with a dot in a part', refusal('{ "$type": "number", "g": { "a": { "$value": 1 } }, "t": { "$value": { "$ref": "#/g.a" } } }'), 't: refers to "#/g.a", which is not the path of a token')
   t.eqStr('a pointer to no part', refusal('{ "$type": "number", "a": { "$value": 1 }, "t": { "$value": { "$ref": "#/a/$value/x" } } }'), 't: has a $ref to "x" of a value that has no such part')
   t.eqStr('an index out of range', refusal('{ "a": { "$type": "fontFamily", "$value": ["b"] }, "t": { "$type": "fontFamily", "$value": { "$ref": "#/a/$value/1" } } }'), 't: has a $ref to "1" of a value that has no such part')
   t.eqStr('sixty references', refusal(chained(60, '"Inter"')), 'read')

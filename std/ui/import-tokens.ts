@@ -52,37 +52,14 @@ const functionPrefix = (name: string): string => {
   return `${String.fromCharCode(first | 32)}${name.substring(1)}`
 }
 
-/** The hexadecimal digits, each a string of its own, so that one is taken without a copy. */
-const hexDigits = (): string[] => [
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "a",
-  "b",
-  "c",
-  "d",
-  "e",
-  "f",
-]
-
-/** Adds the hexadecimal digit of the low four bits of `n` to `parts`. */
-const pushDigit = (parts: string[], digits: string[], n: i32): void => {
-  const at: i32 = n & 15
-  if (at < toI32(digits.length)) {
-    parts.push(digits[at])
-  }
+/** The hexadecimal digit of the low four bits of `n`. */
+const hexDigit = (n: i32): string => {
+  const digit: i32 = n & 15
+  return String.fromCharCode(digit < 10 ? 48 + digit : 87 + digit)
 }
 
 /** `text` as a string literal: a quote, a backslash and a control character are escaped. */
 const quoted = (text: string): string => {
-  const digits = hexDigits()
   const parts: string[] = ['"']
   let from: i32 = 0
   const length: i32 = toI32(text.length)
@@ -95,8 +72,8 @@ const quoted = (text: string): string => {
       parts.push(text.slice(from, i))
     }
     parts.push("\\u00")
-    pushDigit(parts, digits, c >> 4)
-    pushDigit(parts, digits, c)
+    parts.push(hexDigit(c >> 4))
+    parts.push(hexDigit(c))
     from = i + 1
   }
   if (from >= 0 && from <= length) {
@@ -108,10 +85,9 @@ const quoted = (text: string): string => {
 
 /** `color` as the literal `0x2563eb`. */
 const hexColor = (color: i32): string => {
-  const digits = hexDigits()
   const parts: string[] = ["0x"]
   for (let shift: i32 = 20; shift >= 0; shift = shift - 4) {
-    pushDigit(parts, digits, color >> shift)
+    parts.push(hexDigit(color >> shift))
   }
   return parts.join("")
 }
@@ -144,30 +120,7 @@ const numberTypeName = (type: ThemeTokenType): string => {
   return type === ThemeTokenType.Duration ? "Duration" : "Number"
 }
 
-/** The expression that makes `token` again. */
-const tokenOf = (token: ThemeToken): string => {
-  const path = quoted(token.path)
-  const typography = token.typography
-  if (token.type === ThemeTokenType.Color) {
-    return `colorToken(${path}, ${hexColor(token.color)}, ${token.alpha})`
-  }
-  if (token.type === ThemeTokenType.FontFamily) {
-    return `fontFamilyToken(${path}, ${familyList(token.texts)})`
-  }
-  if (token.type === ThemeTokenType.Shadow) {
-    const layers: string[] = []
-    for (const shadow of token.shadows) {
-      layers.push(shadowOf(shadow))
-    }
-    return `shadowToken(${path}, [${layers.join(", ")}])`
-  }
-  if (typography !== null) {
-    return `typographyToken(${path}, ${styleOf(typography)})`
-  }
-  return `numberToken(${path}, ThemeTokenType.${numberTypeName(token.type)}, ${token.number})`
-}
-
-/** The name of the maker in `std/ui/theme` that `tokenOf` calls for a token of `type`. */
+/** The name of the function in `std/ui/theme` that makes a token of `type`. */
 const makerOf = (type: ThemeTokenType): string => {
   if (type === ThemeTokenType.Color) {
     return "colorToken"
@@ -180,6 +133,31 @@ const makerOf = (type: ThemeTokenType): string => {
   }
   return type === ThemeTokenType.Typography ? "typographyToken" : "numberToken"
 }
+
+/** What its maker takes after the path to make `token` again. */
+const valueOf = (token: ThemeToken): string => {
+  const typography = token.typography
+  if (token.type === ThemeTokenType.Color) {
+    return `${hexColor(token.color)}, ${token.alpha}`
+  }
+  if (token.type === ThemeTokenType.FontFamily) {
+    return familyList(token.texts)
+  }
+  if (token.type === ThemeTokenType.Shadow) {
+    const layers: string[] = []
+    for (const shadow of token.shadows) {
+      layers.push(shadowOf(shadow))
+    }
+    return `[${layers.join(", ")}]`
+  }
+  return typography === null
+    ? `ThemeTokenType.${numberTypeName(token.type)}, ${token.number}`
+    : styleOf(typography)
+}
+
+/** The expression that makes `token` again. */
+const tokenOf = (token: ThemeToken): string =>
+  `${makerOf(token.type)}(${quoted(token.path)}, ${valueOf(token)})`
 
 /** What the module imports to make `tokens`: a name it does not use would be a lint error for its reader. */
 const importsOf = (tokens: ThemeToken[]): string[] => {

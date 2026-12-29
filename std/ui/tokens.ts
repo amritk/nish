@@ -39,6 +39,7 @@
  * This module imports neither signals nor nodes, so a build step that reads
  * tokens links only the parser and the theme.
  */
+import { hexCodeValue } from "../atoms/hex"
 import { jsonPointerParse } from "../json-pointer"
 import { JsonLimits } from "../json-tokenizer"
 import {
@@ -152,20 +153,9 @@ export class TokenError implements Error {
   }
 }
 
-/** The number a hexadecimal digit stands for, or -1. */
-const hexDigit = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  return c >= 65 && c <= 70 ? c - 55 : -1
-}
-
 /** The value of the hexadecimal digit at `i`, or -1 when there is none. */
 const hexAt = (text: string, i: i32): i32 =>
-  i >= 0 && i < toI32(text.length) ? hexDigit(toI32(text.charCodeAt(i))) : -1
+  i >= 0 && i < toI32(text.length) ? hexCodeValue(toI32(text.charCodeAt(i))) : -1
 
 /** A part of a colour from 0 to 1, as a byte. The caller has checked the range. */
 const byteOf = (part: f64): i32 => toI32(Math.floor(part * 255.0 + 0.5))
@@ -428,12 +418,16 @@ class TokenReader {
    * token, and also when it names nothing, which is a problem by then.
    */
   target(v: JsonValue): TokenEntry | null {
-    if (this.doc.kind(v) === JSON_VALUE_STRING) {
-      const path = referenced(this.doc.string(v))
-      return path === "" ? null : this.find(path)
+    return this.named(this.doc.string(v), this.pointer(v))
+  }
+
+  /** `target` of a value whose text is `text` and whose pointer has `parts`. */
+  named(text: string, parts: string[] | null): TokenEntry | null {
+    if (parts !== null) {
+      return parts.indexOf("$value") >= 0 ? null : this.find(parts.join("."))
     }
-    const parts = this.pointer(v)
-    return parts === null || parts.indexOf("$value") >= 0 ? null : this.find(parts.join("."))
+    const path = referenced(text)
+    return path === "" ? null : this.find(path)
   }
 
   /** The parts of the JSON Pointer in `{ "$ref": … }`, or null when `v` is not one. */
@@ -449,6 +443,10 @@ class TokenReader {
       : null
     if (parts === null) {
       this.failShowing('has a $ref that is not a JSON Pointer into this file, as "#/color/blue":', text, "")
+    } else if (parts.join("").includes(".")) {
+      // No name in the file holds a dot, and one here would join into the path of another token.
+      this.failShowing("refers to", text, ", which is not the path of a token")
+      return null
     }
     return parts
   }
@@ -484,7 +482,7 @@ class TokenReader {
       return v
     }
     this.trail.push(v)
-    const entry = this.target(v)
+    const entry = this.named(text, parts)
     const held = entry === null ? v : entry.value
     const next = parts !== null && parts.indexOf("$value") >= 0 ? this.enter(parts) : held
     const end = this.settle(next)

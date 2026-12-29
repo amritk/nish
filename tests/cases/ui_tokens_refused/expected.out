@@ -30,6 +30,7 @@ PASS  a cycle through a part
 PASS  a pointer to its own value
 PASS  a pointer to another file
 PASS  a pointer that is a number
+PASS  a pointer with a dot in a part
 PASS  a pointer to no part
 PASS  an index out of range
 PASS  sixty references
@@ -83,4 +84,4 @@ PASS  a number for a duration
 PASS  an escape in a path
 PASS  an escape in a type
 PASS  a long name
-ui tokens refused: 85 passed, 0 failed, 0 skipped
+ui tokens refused: 86 passed, 0 failed, 0 skipped

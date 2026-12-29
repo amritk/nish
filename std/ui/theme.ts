@@ -427,74 +427,35 @@ export class Theme {
   }
 
   /**
-   * Gives the token's value to its field, or says why not.
-   *
-   * Each setter below answers whether the path names one of its fields. A
-   * token of the wrong type asks a theme made for the question, so the names
-   * are written once and this theme is not touched.
+   * Gives the token's value to its field, or says why not. A token that does
+   * not fit is tried on a theme made for the question, so this one is not
+   * touched, and the names of the fields are written once.
    */
   private take(token: ThemeToken): string {
-    const { path, type } = token
-    if (path.startsWith("color.")) {
-      if (type === ThemeTokenType.Color && token.alpha === 1.0) {
-        this.setColor(path, token.color)
-        return ""
-      }
-      if (type === ThemeTokenType.Color && new Theme().setColor(path, 0)) {
-        return "is a colour of the theme, which is opaque, and its alpha is below 1"
-      }
-      return new Theme().setColor(path, 0) ? mistyped(type, ThemeTokenType.Color) : ""
+    const wants = wantedType(token.path, token.type)
+    const wrong = token.type === wants ? outOfRange(token) : mistyped(token.type, wants)
+    if (wrong !== "") {
+      return new Theme().give(token) ? wrong : ""
     }
-    if (path.startsWith("space.") || path.startsWith("radius.") || path.startsWith("font.size.")) {
-      if (type !== ThemeTokenType.Dimension) {
-        return new Theme().setPixels(path, 0) ? mistyped(type, ThemeTokenType.Dimension) : ""
-      }
-      const value = token.number
-      if (value >= 0.0 && value <= THEME_PIXELS_MAX) {
-        this.setPixels(path, toI32(Math.floor(value + 0.5)))
-        return ""
-      }
-      return new Theme().setPixels(path, 0) ? "is a length of the theme, which is from 0 to 10000 pixels" : ""
-    }
-    if (path.startsWith("shadow.")) {
-      if (type !== ThemeTokenType.Shadow) {
-        return new Theme().setShadow(path, []) ? mistyped(type, ThemeTokenType.Shadow) : ""
-      }
-      this.setShadow(path, token.shadows)
-      return ""
-    }
-    if (path.startsWith("font.weight.")) {
-      if (type !== ThemeTokenType.FontWeight) {
-        return new Theme().setWeight(path, 0) ? mistyped(type, ThemeTokenType.FontWeight) : ""
-      }
-      const weight = token.number
-      if (weight >= 1.0 && weight <= 1000.0) {
-        this.setWeight(path, toI32(weight))
-        return ""
-      }
-      return new Theme().setWeight(path, 0) ? "is a font weight, which is from 1 to 1000" : ""
-    }
-    if (path.startsWith("font.line-height.")) {
-      if (type !== ThemeTokenType.Number) {
-        return new Theme().setLineHeight(path, 0.0) ? mistyped(type, ThemeTokenType.Number) : ""
-      }
-      this.setLineHeight(path, token.number)
-      return ""
-    }
-    if (path === "font.family") {
-      if (type !== ThemeTokenType.FontFamily) {
-        return mistyped(type, ThemeTokenType.FontFamily)
-      }
-      this.fontFamilies = token.texts
-      return ""
-    }
-    if (path.startsWith("duration.")) {
-      if (type !== ThemeTokenType.Duration) {
-        return new Theme().setDuration(path, 0.0) ? mistyped(type, ThemeTokenType.Duration) : ""
-      }
-      this.setDuration(path, token.number)
-    }
+    this.give(token)
     return ""
+  }
+
+  /** Whether the token's path names a field, which then has its value. A path names a field of one setter only. */
+  private give(token: ThemeToken): boolean {
+    const { path, number } = token
+    if (path === "font.family") {
+      this.fontFamilies = token.texts
+      return true
+    }
+    return (
+      this.setColor(path, token.color) ||
+      this.setPixels(path, toI32(Math.floor(number + 0.5))) ||
+      this.setShadow(path, token.shadows) ||
+      this.setWeight(path, toI32(number)) ||
+      this.setLineHeight(path, number) ||
+      this.setDuration(path, number)
+    )
   }
 
   /** Whether `path` names a colour, which is then `v`. */
@@ -549,7 +510,7 @@ export class Theme {
       this.fontSizeMd = v
     } else if (path === "font.size.lg") {
       this.fontSizeLg = v
-    } else {
+    } else if (path.startsWith("space.")) {
       const spaces = this.spaces
       for (let i: i32 = 0; i < toI32(spaces.length); i++) {
         if (path === `space.${i}`) {
@@ -557,6 +518,8 @@ export class Theme {
           return true
         }
       }
+      return false
+    } else {
       return false
     }
     return true
@@ -615,6 +578,44 @@ export class Theme {
     }
     return true
   }
+}
+
+/** The type of the fields whose paths start as `path` does, or `type` when no field's does. */
+const wantedType = (path: string, type: ThemeTokenType): ThemeTokenType => {
+  if (path.startsWith("color.")) {
+    return ThemeTokenType.Color
+  }
+  if (path.startsWith("space.") || path.startsWith("radius.") || path.startsWith("font.size.")) {
+    return ThemeTokenType.Dimension
+  }
+  if (path.startsWith("shadow.")) {
+    return ThemeTokenType.Shadow
+  }
+  if (path.startsWith("font.weight.")) {
+    return ThemeTokenType.FontWeight
+  }
+  if (path.startsWith("font.line-height.")) {
+    return ThemeTokenType.Number
+  }
+  if (path === "font.family") {
+    return ThemeTokenType.FontFamily
+  }
+  return path.startsWith("duration.") ? ThemeTokenType.Duration : type
+}
+
+/** What `put` says of a value that no field of the token's type takes, or `""`. */
+const outOfRange = (token: ThemeToken): string => {
+  const { type, number } = token
+  if (type === ThemeTokenType.Color && token.alpha !== 1.0) {
+    return "is a colour of the theme, which is opaque, and its alpha is below 1"
+  }
+  if (type === ThemeTokenType.Dimension && !(number >= 0.0 && number <= THEME_PIXELS_MAX)) {
+    return "is a length of the theme, which is from 0 to 10000 pixels"
+  }
+  if (type === ThemeTokenType.FontWeight && !(number >= 1.0 && number <= 1000.0)) {
+    return "is a font weight, which is from 1 to 1000"
+  }
+  return ""
 }
 
 /** What `put` says of a token whose type is not its field's. */
