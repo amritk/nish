@@ -4379,6 +4379,8 @@ import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import ImportBinding from "../checker/program" -> struct ImportBinding
 import Instantiation from "../checker/program" -> struct Instantiation
 import STRUCT_INTERFACE from "../checker/program" -> const STRUCT_INTERFACE
+import cancelsOnErr from "../features/async/check" -> function @cancelsOnErr
+import isAwaitAllShape from "../features/async/check" -> function @isAwaitAllShape
 import sourceOrder from "../checker/script" -> function @sourceOrder
 import FAILURE_SPECIFIER from "../checker/std-modules" -> const FAILURE_SPECIFIER
 import StringBuilder from "../support/strings" -> struct StringBuilder
@@ -4396,7 +4398,7 @@ const NARROW_TYPES: string = " i8 i16 "
 const HOST_HANDLE_ALIAS: string = "type HostHandle<K extends string> = (number & { readonly __nishHostKind: K }) | 0\n" [exported]
 const SIGNAL_REFUSAL: string = "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement" [exported]
 const WAIT_REFUSAL: string = "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native"
-const CANCEL_REFUSAL: string = "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native" [exported]
+const CANCEL_REFUSAL: string = "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native" [exported]
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
 const REGION_REFUSAL: string = "--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native" [exported]
 const INSTANCES_REFUSAL: string = "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types whose zeros, literals or arithmetic differ; write a function per element type"
@@ -4694,10 +4696,12 @@ function ambientCallee(walk: Walk, node: Node): string -> @ambientCallee
 function observe(walk: Walk, node: Node): string -> @observe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: StringSet.add StringSet.has Walk.failureType Walk.helperName Walk.refuse ambientCallee isExecutorCall isNetExport listedWord nish_panic_index nish_str_eq
-  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.failureType#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 ambientCallee#0 Walk.helperName#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 ambientCallee#1
+  calls: StringSet.add StringSet.has Walk.failureType Walk.helperName Walk.missType Walk.refuse ambientCallee cancelsOnErr isAwaitAllShape isExecutorCall isNetExport listedWord nish_panic_index nish_str_eq
+  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.missType#0 Walk.failureType#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 ambientCallee#0 Walk.helperName#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=isAwaitAllShape#0 Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 ambientCallee#1
   stackSites=0 stackLocals=0
+  callee -19:57 isAwaitAllShape -> @isAwaitAllShape
+  callee -16:5 Walk.missType -> @Walk.missType
   callee -13:41 listedWord -> @listedWord
   callee -12:5 StringSet.add -> @StringSet.add
   callee -9:41 listedWord -> @listedWord
@@ -4712,10 +4716,12 @@ function observe(walk: Walk, node: Node): string -> @observe
   callee +19:5 Walk.refuse -> @Walk.refuse
   callee +22:7 isExecutorCall -> @isExecutorCall
   callee +23:5 Walk.refuse -> @Walk.refuse
-  local +26:9 ambient: string (const)
-  callee +26:19 ambientCallee -> @ambientCallee
-  local +30:9 local: string (const)
-  callee +30:17 Walk.helperName -> @Walk.helperName
+  callee +26:36 cancelsOnErr -> @cancelsOnErr
+  callee +27:5 Walk.refuse -> @Walk.refuse
+  local +30:9 ambient: string (const)
+  callee +30:19 ambientCallee -> @ambientCallee
+  local +34:9 local: string (const)
+  callee +34:17 Walk.helperName -> @Walk.helperName
 function usesTemporalGlobal(program: CheckedProgram): boolean -> @usesTemporalGlobal [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_str_eq
