@@ -66,7 +66,7 @@ before it reads a body as events, and to wait between connections.
 
 SSE-1 to SSE-7 are shapes an attacker's stream can take. Each was checked and
 found to hold. They are recorded so an audit can see what was tried, and they
-are not counted in the index. SSE-8 to SSE-11 are decisions, accepted with
+are not counted as findings. SSE-8 to SSE-11 are decisions, accepted with
 their reasons, and are not counted. SSE-12 and SSE-13 are open.
 
 Every check named below is a line of the case's `expected.out`. A case passes
