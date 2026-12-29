@@ -28,7 +28,7 @@
 // `extern "C"` wrappers for them (WP99 S19).
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer it returns, a variadic, a union by value — is
+// say — a function pointer it returns, a variadic, a union's pointer — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
