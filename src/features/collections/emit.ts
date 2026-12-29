@@ -70,7 +70,7 @@ import { isMapOwner } from "../../checker/generics"
 import { Local, STORAGE_PARAM } from "../../checker/symbols"
 import { isUndefined } from "../../checker/validator"
 import { HASH_KEY_GLOBAL } from "../../codegen/runtime"
-import { isWasmBuild } from "../../checker/visibility"
+import { isFreestandingWasmBuild, isWasmBuild } from "../../checker/visibility"
 import {
   intBits,
   isFloat,
@@ -275,6 +275,13 @@ const INT_HASH_KEY_GLOBAL: string =
   "@nish_int_hash_key = linkonce_odr global [2 x i64] zeroinitializer, align 8"
 /** SipHash's key, `HASH_KEY_GLOBAL`, which only strings use; the runtime defines it. */
 const STRING_HASH_KEY: string = "@nish_hash_key"
+/**
+ * The same key in a freestanding wasm build, whose runtime
+ * (`runtime/runtime-wasm.c`) defines none: each module that hashes a string
+ * does, as `INT_HASH_KEY_GLOBAL` does for integers.
+ */
+const HASH_KEY_GLOBAL_FREESTANDING: string =
+  "@nish_hash_key = linkonce_odr global [2 x i64] zeroinitializer, align 8"
 
 /** One SipHash compression of the word `m`: `v3 ^= m`, `rounds` rounds, `v0 ^= m`. */
 const compress = (emitter: Emitter, slots: string[], m: string, rounds: i32): void => {
@@ -331,9 +338,14 @@ const rotl = (emitter: Emitter, x: string, by: i32): string => {
  * ordinary constructor may take, so a host's own constructor that fills a
  * table finds the key in place. There is no weaker source to fall back to when
  * `getentropy` fails, so it panics before `main` instead. `size_t` is 32 bits
- * on wasm32, which reaches `getentropy` through WASI's `random_get`.
+ * on wasm32, which reaches `getentropy` through WASI's `random_get`; a wasm
+ * build with no WASI under it asks its host instead (`seedFromHost`).
  */
 const seedHashKey = (emitter: Emitter, key: string): void => {
+  if (isFreestandingWasmBuild(emitter.opts)) {
+    seedFromHost(emitter, key)
+    return
+  }
   const integer = key === INT_HASH_KEY
   emitter.declareGlobal(integer ? INT_HASH_KEY_GLOBAL : HASH_KEY_GLOBAL)
   const size = isWasmBuild(emitter.opts) ? "i32" : "i64"
@@ -364,6 +376,54 @@ done:
   ret void
 }`)
 }
+
+/**
+ * `seedHashKey` for a page's module, which has no `getentropy`: the
+ * constructor asks the host for four random words through the import
+ * `nish.entropy`, which the generated loader answers from
+ * `crypto.getRandomValues` (`seedsHashKeys` in `src/interop/wasm.ts`). The
+ * import is declared here and not in `runtime/runtime-wasm.c`, so only a
+ * module that hashes a key asks for it, and it takes no pointer, because the
+ * page cannot write memory 0 of a two-memory module. A host that withholds it
+ * cannot instantiate the module, and one whose source throws unwinds the call
+ * before anything is stored, so the key is random or the module does not run.
+ * `scripts/build.sh` holds up the other half: every link runs the constructor.
+ */
+const seedFromHost = (emitter: Emitter, key: string): void => {
+  const integer = key === INT_HASH_KEY
+  emitter.declareGlobal(integer ? INT_HASH_KEY_GLOBAL : HASH_KEY_GLOBAL_FREESTANDING)
+  const group = emitter.module.attrGroupFor([`"wasm-import-module"="nish"`, `"wasm-import-name"="entropy"`])
+  emitter.declare(`declare i32 @nish_entropy() ${group}`)
+  const word0 = hashKeyWord(0, key)
+  const ctor = integer ? "@nish.int.hash.seed" : "@nish.hash.seed"
+  emitter.addConstructor(ctor)
+  emitter.module.addRawDefinition(`define internal void ${ctor}() nounwind {
+entry:
+  %k = load i64, i64* ${word0}, align 8
+  %filled = icmp ne i64 %k, 0
+  br i1 %filled, label %done, label %fill
+fill:
+  %e0 = call i32 @nish_entropy()
+  %e1 = call i32 @nish_entropy()
+  %e2 = call i32 @nish_entropy()
+  %e3 = call i32 @nish_entropy()
+${pairWords(0, "%e0", "%e1", key)}${pairWords(1, "%e2", "%e3", key)}${integer ? spreadIntKey(key) : ""}  %w = load i64, i64* ${word0}, align 8
+  %set = or i64 %w, 1
+  store i64 %set, i64* ${word0}, align 8
+  br label %done
+done:
+  ret void
+}`)
+}
+
+/** `seedFromHost`'s lines that store the 32-bit words `low` and `high` as word `i` of `key`. */
+const pairWords = (i: i32, low: string, high: string, key: string): string =>
+  `  %l${i} = zext i32 ${low} to i64
+  %h${i} = zext i32 ${high} to i64
+  %u${i} = shl i64 %h${i}, 32
+  %p${i} = or i64 %u${i}, %l${i}
+  store i64 %p${i}, i64* ${hashKeyWord(i, key)}, align 8
+`
 
 /**
  * The constructor lines that pass each word of the integer key through

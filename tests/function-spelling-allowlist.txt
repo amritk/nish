@@ -58,6 +58,7 @@ tests/parser/names-declarations.ts  # `function made(): keyof {`: arrowify reads
 
 # Host modules: src/features/module-storage/host.ts reads `export function` declarations.
 tests/host-import/bodies/host.ts  # host module; src/features/module-storage/host.ts reads export function
+tests/host-import/hash-seed/host.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/host-import/golden.ts  # host module golden; src/features/module-storage/host.ts reads export function
 tests/host-import/host.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/host-import/route/src/host.ts  # host module; src/features/module-storage/host.ts reads export function

@@ -16,6 +16,7 @@ export const UNLINKED = {
   // target, as `std/crypto` runs its own loop where it has no kernel. A `std/`
   // module whose wasm32 IR still names one of these fails the sweep.
   compiler: [
+    "getentropy",
     "nish_adler32_update",
     "nish_aes_block",
     "nish_aes_ctr",
@@ -63,6 +64,7 @@ export const UNLINKED = {
     "nish_euid",
     "nish_getenv",
     "nish_guard_keep",
+    "nish_hash_key",
     "nish_is_dir",
     "nish_is_executable",
     "nish_is_terminal",
@@ -179,8 +181,6 @@ export const UNLINKED = {
   // some, and only such a module's IR names.
   root: ["nish_runtime_root_keep", "nish_runtime_root_reset"],
 
-  // Only the linker's `undefined symbol`. A `Map` or a `Set` keyed by a string
-  // seeds its hash from the first two (issue 3693); `process.argv` read by an
-  // exported `main` needs the others.
-  linker: ["getentropy", "nish_hash_key", "nish_argv", "nish_argv_init"],
+  // Only the linker's `undefined symbol`: `process.argv` read by an exported `main`.
+  linker: ["nish_argv", "nish_argv_init"],
 }

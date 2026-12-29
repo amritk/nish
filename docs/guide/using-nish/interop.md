@@ -227,6 +227,30 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
 stats.wasm: 2230 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
 
+#### Maps and sets in a page
+
+A `Map` or `Set` keyed by a string, integer, `boolean` or enum hashes its keys
+with [a random secret](../language/maps-and-sets.md), which a page's module
+asks its host for. Compile with `--target wasm32` and load the module with the
+generated loader, and there is nothing to do: the loader answers from
+`crypto.getRandomValues`.
+
+- **A host of your own supplies the import.** A module that needs the secret
+  imports `entropy` from `nish`: a function that takes nothing and returns 32
+  random bits. Answer it from a cryptographic source, never a constant:
+
+  ```js
+  const nish = { entropy: () => crypto.getRandomValues(new Uint32Array(1))[0] };
+  const { exports } = new WebAssembly.Instance(module, { nish });
+  ```
+
+  Without it, `new WebAssembly.Instance` throws. A module that links C also
+  exports `_initialize`, which draws the secret: call it once, before any other
+  export, or the secret stays zero.
+- **A compile without `--target wasm32` does not link for a page.** Its IR reads
+  the operating system's entropy source, so `build.sh` stops with
+  `undefined symbol: getentropy`.
+
 #### The exchange area
 
 The strings and arrays a call passes and returns cross a two-memory module
