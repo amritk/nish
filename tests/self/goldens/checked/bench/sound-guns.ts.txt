@@ -20,16 +20,20 @@ const SOUND_SPEED: f64 = 343
 const TAKES: i32 = 4
 const NEAR_MISS: f64 = 5
 const WHIZ_PEAK: f64 = 0.08
+const LONGEST_FLIGHT: f64 = 10
 const USUAL_LEAD: f64 = 1200
-struct Layers (class) size=32 align=8
+const GRAIN: i32 = 512
+struct Layers (class) size=40 align=8
   field out: f32[] index=0 offset=0
   field hz: f64 index=1 offset=8
   field chance: Rng index=2 offset=16
   field rate: i32 index=3 offset=24
+  field grain: f32[] index=4 offset=32
   constructor -> @nish.Layers.constructor
   method roll -> @nish.Layers.roll
   method near -> @nish.Layers.near
   method blast -> @nish.Layers.blast
+  method shock -> @nish.Layers.shock
   method slide -> @nish.Layers.slide
   method ring -> @nish.Layers.ring
   method hiss -> @nish.Layers.hiss
@@ -80,27 +84,32 @@ function silence(frames: i32): f32[] -> @nish.___std_sound_guns$.silence
   escaping: frames
   stackSites=0 stackLocals=0
   local +0:9 xs: f32[] (const)
+function uncovered(lead: f64, metres: f64): f64 -> @nish.uncovered
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.maximum.f64
+  stackSites=0 stackLocals=0
 function Layers.constructor(this: Layers, rate: i32, seconds: f64, seed: i32): void -> @nish.Layers.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: rate seconds seed
   calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish.Rng.constructor nish.___std_sound_guns$.silence nish.___std_sound_guns$.within nish_alloc_struct nish_floor
-  pointer this: size=32 writesThrough=true captured=false
+  pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +0:16 silence -> @nish.___std_sound_guns$.silence
-  callee +0:41 within -> @nish.___std_sound_guns$.within
-  callee +1:19 new Rng -> @nish.Rng.constructor
+  callee +0:26 silence -> @nish.___std_sound_guns$.silence
+  callee +5:16 silence -> @nish.___std_sound_guns$.silence
+  callee +5:41 within -> @nish.___std_sound_guns$.within
+  callee +6:19 new Rng -> @nish.Rng.constructor
 function Layers.roll(this: Layers): f64 -> @nish.Layers.roll [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Rng.nextF64
   calls: nish.Rng.nextF64
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Rng.nextF64 -> @nish.Rng.nextF64
 function Layers.near(this: Layers, x: f64, share: f64): f64 -> @nish.Layers.near [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.roll
   calls: nish.Layers.roll
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.roll#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Layers.roll#0
   stackSites=0 stackLocals=0
   callee +0:38 Layers.roll -> @nish.Layers.roll
 function Layers.blast(this: Layers, seconds: f64, sharpness: f64, level: f64): void -> @nish.Layers.blast [method]
@@ -108,7 +117,7 @@ function Layers.blast(this: Layers, seconds: f64, sharpness: f64, level: f64): v
   sharedWrite: via nish.Blast.fill
   escaping: level seconds sharpness
   calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64 nish.Blast.constructor nish.Blast.fill nish.Blast.strike nish.___std_sound_guns$.silence nish.mixInto nish_arena_mark nish_arena_release
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 push: f32[] (const)
   callee +0:18 silence -> @nish.___std_sound_guns$.silence
@@ -117,12 +126,24 @@ function Layers.blast(this: Layers, seconds: f64, sharpness: f64, level: f64): v
   callee +2:5 Blast.strike -> @nish.Blast.strike
   callee +3:5 Blast.fill -> @nish.Blast.fill
   callee +4:5 mixInto -> @nish.mixInto
+function Layers.shock(this: Layers, seconds: f64, level: f64): void -> @nish.Layers.shock [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: level
+  calls: llvm.copysign.f64 llvm.maximum.f64 nish_floor
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 out: f32[] (const)
+  local -4:11 frames: f64 (const)
+  local -3:11 fall: f64 (const)
+  local -2:9 now: f64 (let)
+  local -1:14 i: i32 (let)
 function Layers.slide(this: Layers, at: f64, from: f64, to: f64, seconds: f64, level: f64): void -> @nish.Layers.slide [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: level
   calls: llvm.exp.f64 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 llvm.sin.f64
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -10:11 out: f32[] (const)
   local -9:11 frames: f64 (const)
@@ -139,44 +160,45 @@ function Layers.ring(this: Layers, at: f64, hz: f64, seconds: f64, level: f64): 
   sharedWrite: via nish.Layers.slide
   escaping: at hz level seconds
   calls: nish.Layers.slide
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.slide#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Layers.slide#0
   stackSites=0 stackLocals=0
   callee +0:7 Layers.slide -> @nish.Layers.slide
 function Layers.hiss(this: Layers, at: f64, rise: f64, fall: f64, low: f64, high: f64, level: f64): void -> @nish.Layers.hiss [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: llvm.exp.f64 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish.Noise.constructor nish.Noise.white nish.Rng.nextI32 nish.___std_sound_guns$.silence nish_arena_mark nish_arena_release
-  pointer this: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=0
-  local -29:11 out: f32[] (const)
-  local -28:11 start: f64 (const)
-  local -27:11 swell: f64 (const)
-  local -26:11 frames: f64 (const)
-  local -22:11 burst: f32[] (const)
-  callee -22:19 silence -> @nish.___std_sound_guns$.silence
-  callee -21:5 Noise.white -> @nish.Noise.white
-  callee -21:5 new Noise -> @nish.Noise.constructor
-  callee -21:26 Rng.nextI32 -> @nish.Rng.nextI32
-  local -18:11 floor: f32 (const)
-  local -17:11 ceiling: f32 (const)
-  local -16:9 below: f32 (let)
-  local -15:9 deeper: f32 (let)
-  local -14:9 soft: f32 (let)
-  local -13:9 softer: f32 (let)
-  local -12:11 keep: f32 (const)
-  local -11:11 top: f32 (const)
-  local -10:11 step: f32 (const)
-  local -9:9 gain: f32 (let)
-  local -8:9 rising: boolean (let)
-  local -7:9 to: i32 (let)
-  local -6:14 i: i32 (let)
-  local -2:13 cut: f32 (const)
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.exp.f64 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish.Noise.constructor nish.Noise.white nish.Rng.nextI32
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local -30:11 grain: f32[] (const)
+  local -30:20 out: f32[] (const)
+  local -29:11 start: f64 (const)
+  local -28:11 swell: f64 (const)
+  local -27:11 frames: f64 (const)
+  local -23:11 noise: Noise (const)
+  callee -23:19 new Noise -> @nish.Noise.constructor
+  callee -23:40 Rng.nextI32 -> @nish.Rng.nextI32
+  local -20:11 floor: f32 (const)
+  local -19:11 ceiling: f32 (const)
+  local -18:9 below: f32 (let)
+  local -17:9 deeper: f32 (let)
+  local -16:9 soft: f32 (let)
+  local -15:9 softer: f32 (let)
+  local -14:11 keep: f32 (const)
+  local -13:11 top: f32 (const)
+  local -12:11 step: f32 (const)
+  local -11:9 gain: f32 (let)
+  local -10:9 rising: boolean (let)
+  local -9:9 to: i32 (let)
+  local -8:14 left: i32 (let)
+  callee -7:7 Noise.white -> @nish.Noise.white
+  local -6:16 i: i32 (let)
+  local -2:15 cut: f32 (const)
 function Layers.clack(this: Layers, at: f64, hz: f64, seconds: f64, level: f64): void -> @nish.Layers.clack [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.hiss
   escaping: at hz seconds
   calls: nish.Layers.hiss nish.Layers.near nish.Layers.ring
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.hiss#0 nish.Layers.ring#0 nish.Layers.near#0 nish.Layers.ring#0 nish.Layers.near#0 nish.Layers.ring#0 nish.Layers.near#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Layers.hiss#0 nish.Layers.ring#0 nish.Layers.near#0 nish.Layers.ring#0 nish.Layers.near#0 nish.Layers.ring#0 nish.Layers.near#0
   stackSites=0 stackLocals=0
   callee +0:5 Layers.hiss -> @nish.Layers.hiss
   callee +1:5 Layers.ring -> @nish.Layers.ring
@@ -189,7 +211,7 @@ function Layers.debris(this: Layers, at: f64, spread: f64, count: i32, low: f64,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.roll
   calls: llvm.sqrt.f64 nish.Layers.near nish.Layers.ring nish.Layers.roll
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.roll#0 nish.Layers.ring#0 nish.Layers.roll#0 nish.Layers.near#0 nish.Layers.roll#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Layers.roll#0 nish.Layers.ring#0 nish.Layers.roll#0 nish.Layers.near#0 nish.Layers.roll#0
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 late: f64 (const)
@@ -204,7 +226,7 @@ function Layers.dull(this: Layers, hz: f64): void -> @nish.Layers.dull [method]
   sharedWrite: via nish.Filter.run
   escaping: hz
   calls: nish.Filter.constructor nish.Filter.lowPass nish.Filter.run
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:14 i: i32 (let)
   local +1:13 ceiling: Filter (const)
@@ -216,7 +238,7 @@ function Layers.smear(this: Layers, seconds: f64, copies: i32, level: f64): void
   sharedWrite: +0:9
   escaping: level
   calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64 nish.Layers.near nish.sliceAll$f32 nish_arena_mark nish_arena_release
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.near#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Layers.near#0
   stackSites=0 stackLocals=0
   local -10:11 out: f32[] (const)
   local -9:11 dry: f32[] (const)
@@ -233,7 +255,7 @@ function Layers.press(this: Layers, drive: f64): void -> @nish.Layers.press [met
   sharedWrite: via nish.normalise
   escaping: drive
   calls: nish.normalise nish.softClip
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 normalise -> @nish.normalise
   callee +1:5 softClip -> @nish.softClip
@@ -242,7 +264,7 @@ function Layers.finish(this: Layers, rise: f64, peak: f64): f32[] -> @nish.Layer
   sharedWrite: +0:7
   escaping: peak
   calls: llvm.maximum.f64 llvm.minimum.f64 nish.___std_sound_guns$.within nish.normalise
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 out: f32[] (const)
   local -4:11 n: i32 (const)
@@ -259,11 +281,11 @@ function GunSound.constructor(this: GunSound, gun: Gun): void -> @nish.GunSound.
   pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function openTail(s: Layers, level: f64, seconds: f64): void -> @nish.openTail
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.hiss
   escaping: level seconds
   calls: nish.Layers.hiss nish.Layers.near
-  pointer s: size=32 writesThrough=false captured=false passedTo=nish.Layers.hiss#0 nish.Layers.hiss#0 nish.Layers.near#0 nish.Layers.hiss#0
+  pointer s: size=40 writesThrough=false captured=false passedTo=nish.Layers.hiss#0 nish.Layers.hiss#0 nish.Layers.near#0 nish.Layers.hiss#0
   stackSites=0 stackLocals=0
   callee +0:3 Layers.hiss -> @nish.Layers.hiss
   callee +1:3 Layers.hiss -> @nish.Layers.hiss
@@ -273,10 +295,10 @@ function openTail(s: Layers, level: f64, seconds: f64): void -> @nish.openTail
   callee +5:11 Layers.near -> @nish.Layers.near
   callee +7:5 Layers.hiss -> @nish.Layers.hiss
 function roomTail(s: Layers, level: f64, seconds: f64): void -> @nish.roomTail
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.near
   calls: nish.Layers.hiss nish.Layers.near
-  pointer s: size=32 writesThrough=false captured=false passedTo=nish.Layers.near#0 nish.Layers.hiss#0 nish.Layers.hiss#0
+  pointer s: size=40 writesThrough=false captured=false passedTo=nish.Layers.near#0 nish.Layers.hiss#0 nish.Layers.hiss#0
   stackSites=0 stackLocals=0
   local +0:7 at: f64 (let)
   local +1:7 gain: f64 (let)
@@ -337,11 +359,11 @@ function handlingSeconds(what: Handling): f64 -> @nish.handlingSeconds [exported
   escaping: what
   stackSites=0 stackLocals=0
 function bounces(s: Layers, hz: f64, seconds: f64, first: f64): void -> @nish.bounces
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.clack
   escaping: first hz seconds
   calls: nish.Layers.clack nish.Layers.near
-  pointer s: size=32 writesThrough=false captured=false passedTo=nish.Layers.clack#0 nish.Layers.near#0 nish.Layers.near#0
+  pointer s: size=40 writesThrough=false captured=false passedTo=nish.Layers.clack#0 nish.Layers.near#0 nish.Layers.near#0
   stackSites=0 stackLocals=0
   local +0:7 at: f64 (let)
   local +1:7 gap: f64 (let)
@@ -428,7 +450,7 @@ function grenade(rate: i32, what: Grenade, seed: i32): f32[] -> @nish.grenade [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.blast
   escaping: rate seed what
-  calls: nish.Layers.blast nish.Layers.clack nish.Layers.constructor nish.Layers.debris nish.Layers.finish nish.Layers.hiss nish.Layers.near nish.Layers.press nish.Layers.ring nish.grenadeSeconds nish.openTail
+  calls: nish.Layers.blast nish.Layers.clack nish.Layers.constructor nish.Layers.debris nish.Layers.finish nish.Layers.hiss nish.Layers.near nish.Layers.press nish.Layers.ring nish.Layers.slide nish.grenadeSeconds nish.openTail
   stackSites=1 stackLocals=1
   local +0:9 s: Layers (const)
   callee +0:13 new Layers -> @nish.Layers.constructor
@@ -447,7 +469,7 @@ function grenade(rate: i32, what: Grenade, seed: i32): f32[] -> @nish.grenade [e
   callee +15:7 openTail -> @nish.openTail
   callee +16:7 Layers.press -> @nish.Layers.press
   callee +17:14 Layers.finish -> @nish.Layers.finish
-  callee +19:7 Layers.ring -> @nish.Layers.ring
+  callee +19:7 Layers.slide -> @nish.Layers.slide
   callee +20:7 Layers.ring -> @nish.Layers.ring
   callee +20:19 Layers.near -> @nish.Layers.near
   callee +21:14 Layers.finish -> @nish.Layers.finish
@@ -457,11 +479,11 @@ function grenade(rate: i32, what: Grenade, seed: i32): f32[] -> @nish.grenade [e
   callee +26:7 Layers.hiss -> @nish.Layers.hiss
   callee +27:14 Layers.finish -> @nish.Layers.finish
 function key(s: Layers, at: f64, hz: f64): void -> @nish.key
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.clack
   escaping: at hz
   calls: nish.Layers.clack nish.Layers.ring
-  pointer s: size=32 writesThrough=false captured=false passedTo=nish.Layers.clack#0 nish.Layers.ring#0
+  pointer s: size=40 writesThrough=false captured=false passedTo=nish.Layers.clack#0 nish.Layers.ring#0
   stackSites=0 stackLocals=0
   callee +0:3 Layers.clack -> @nish.Layers.clack
   callee +1:3 Layers.ring -> @nish.Layers.ring
@@ -471,14 +493,14 @@ function bombSeconds(what: Bomb): f64 -> @nish.bombSeconds [exported]
   stackSites=0 stackLocals=0
 function bomb(rate: i32, what: Bomb, seed: i32): f32[] -> @nish.bomb [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Layers.ring
+  sharedWrite: via nish.Layers.slide
   escaping: rate seed what
   calls: nish.Layers.blast nish.Layers.clack nish.Layers.constructor nish.Layers.debris nish.Layers.finish nish.Layers.hiss nish.Layers.near nish.Layers.press nish.Layers.ring nish.Layers.roll nish.Layers.slide nish.bombSeconds nish.key nish.openTail nish_floor
   stackSites=1 stackLocals=1
   local +0:9 s: Layers (const)
   callee +0:13 new Layers -> @nish.Layers.constructor
   callee +0:30 bombSeconds -> @nish.bombSeconds
-  callee +3:7 Layers.ring -> @nish.Layers.ring
+  callee +3:7 Layers.slide -> @nish.Layers.slide
   callee +4:7 Layers.ring -> @nish.Layers.ring
   callee +5:14 Layers.finish -> @nish.Layers.finish
   local +7:16 i: i32 (let)
@@ -510,16 +532,16 @@ function bombBeepGap(left: f64, fuse: f64): f64 -> @nish.bombBeepGap [exported]
   callee +0:15 within -> @nish.___std_sound_guns$.within
 function bulletCrack(rate: i32, seed: i32): f32[] -> @nish.bulletCrack [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Layers.blast
+  sharedWrite: via nish.Layers.shock
   escaping: rate seed
-  calls: nish.Layers.blast nish.Layers.constructor nish.Layers.finish nish.Layers.hiss
+  calls: nish.Layers.constructor nish.Layers.finish nish.Layers.hiss nish.Layers.shock
   stackSites=1 stackLocals=1
   local +0:9 s: Layers (const)
   callee +0:13 new Layers -> @nish.Layers.constructor
-  callee +2:3 Layers.blast -> @nish.Layers.blast
+  callee +1:3 Layers.shock -> @nish.Layers.shock
+  callee +2:3 Layers.hiss -> @nish.Layers.hiss
   callee +3:3 Layers.hiss -> @nish.Layers.hiss
-  callee +4:3 Layers.hiss -> @nish.Layers.hiss
-  callee +5:10 Layers.finish -> @nish.Layers.finish
+  callee +4:10 Layers.finish -> @nish.Layers.finish
 function bulletWhiz(rate: i32, seed: i32): f32[] -> @nish.bulletWhiz [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layers.hiss
@@ -594,7 +616,7 @@ function shotInWorld(world: SoundWorld, gun: WorldGun, x: f64, y: f64, z: f64, d
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SoundWorld.playAt
   escaping: startFrame x y z
-  calls: llvm.maximum.f64 llvm.sqrt.f64 nish.SoundWorld.now nish.SoundWorld.playAt nish.WorldGun.crackSound nish.WorldGun.nextShot nish.WorldGun.whizSound nish.___std_sound_guns$.within
+  calls: llvm.fabs.f64 llvm.maximum.f64 llvm.sqrt.f64 nish.SoundWorld.now nish.SoundWorld.playAt nish.WorldGun.crackSound nish.WorldGun.nextShot nish.WorldGun.whizSound nish.___std_sound_guns$.within nish.uncovered
   pointer world: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.now#0 nish.SoundWorld.playAt#0 nish.SoundWorld.playAt#0 nish.SoundWorld.playAt#0
   pointer gun: size=64 writesThrough=true captured=false passedTo=nish.WorldGun.crackSound#0 nish.WorldGun.whizSound#0 nish.WorldGun.nextShot#0
   stackSites=0 stackLocals=0
@@ -605,30 +627,36 @@ function shotInWorld(world: SoundWorld, gun: WorldGun, x: f64, y: f64, z: f64, d
   local +3:9 lead: f64 (const)
   callee +3:16 within -> @nish.___std_sound_guns$.within
   local +4:9 speed: f64 (const)
-  local +5:9 size: f64 (const)
-  local +6:9 ux: f64 (const)
-  local +7:9 uy: f64 (const)
-  local +8:9 uz: f64 (const)
-  local +9:9 lx: f64 (const)
-  local +10:9 ly: f64 (const)
-  local +11:9 lz: f64 (const)
-  local +13:9 along: f64 (const)
-  local +14:9 aside: f64 (const)
-  local +15:9 mach: f64 (const)
-  local +16:9 slant: f64 (const)
-  local +17:9 from: f64 (const)
-  local +20:11 flight: f64 (const)
-  local +21:11 travel: f64 (const)
-  local +24:11 missing: f64 (const)
-  callee +26:5 SoundWorld.playAt -> @nish.SoundWorld.playAt
-  callee +27:7 WorldGun.crackSound -> @nish.WorldGun.crackSound
-  local +36:11 missing: f64 (const)
-  local +37:11 passes: f64 (const)
-  callee +38:5 SoundWorld.playAt -> @nish.SoundWorld.playAt
-  callee +39:7 WorldGun.whizSound -> @nish.WorldGun.whizSound
-  local +47:9 near: f64 (const)
-  callee +48:10 SoundWorld.playAt -> @nish.SoundWorld.playAt
-  callee +48:23 WorldGun.nextShot -> @nish.WorldGun.nextShot
+  local +7:9 most: f64 (const)
+  local +8:9 px: f64 (const)
+  local +9:9 py: f64 (const)
+  local +10:9 pz: f64 (const)
+  local +11:9 size: f64 (const)
+  local +12:9 ux: f64 (const)
+  local +13:9 uy: f64 (const)
+  local +14:9 uz: f64 (const)
+  local +15:9 lx: f64 (const)
+  local +16:9 ly: f64 (const)
+  local +17:9 lz: f64 (const)
+  local +19:9 along: f64 (const)
+  local +20:9 aside: f64 (const)
+  local +21:9 mach: f64 (const)
+  local +22:9 slant: f64 (const)
+  local +23:9 from: f64 (const)
+  local +26:11 flight: f64 (const)
+  local +28:11 missing: f64 (const)
+  callee +28:21 uncovered -> @nish.uncovered
+  callee +30:5 SoundWorld.playAt -> @nish.SoundWorld.playAt
+  callee +31:7 WorldGun.crackSound -> @nish.WorldGun.crackSound
+  local +40:11 missing: f64 (const)
+  callee +40:21 uncovered -> @nish.uncovered
+  local +41:11 passes: f64 (const)
+  callee +42:5 SoundWorld.playAt -> @nish.SoundWorld.playAt
+  callee +43:7 WorldGun.whizSound -> @nish.WorldGun.whizSound
+  local +51:9 missing: f64 (const)
+  callee +51:19 uncovered -> @nish.uncovered
+  callee +52:10 SoundWorld.playAt -> @nish.SoundWorld.playAt
+  callee +52:23 WorldGun.nextShot -> @nish.WorldGun.nextShot
 module std/random.ts [package nish]
 const GOLDEN: f64 = 2654435769
 const MIX_1: i32 = -2048144789
