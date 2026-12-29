@@ -185,7 +185,7 @@ const execAll = (re: Regex, text: string, m: RegexMatch): i32 => {
 }
 
 /** `iterations` passes of compiling `patterns` under `flags`: the checksum, then ns per pass. */
-const compileBench = (patterns: string[], flags: string, iterations: i32): number => {
+const compileBench = (patterns: string[], flags: string, iterations: i32): i32 => {
   let checksum: i32 = 0
   const started: i64 = monotonicNanos()
   let r: i32 = 0
@@ -204,7 +204,7 @@ const compileBench = (patterns: string[], flags: string, iterations: i32): numbe
   return 0
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const name: string = process.argv.length > 1 ? process.argv[1] : ""
   const iterations: i32 = process.argv.length > 2 ? toI32(parseInt(process.argv[2])) : 200
   const patterns: string[] = compilePatterns(name)

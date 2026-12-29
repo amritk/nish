@@ -9,7 +9,7 @@ export const total = (xs: i32[]): i32 => {
   return sum;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(process.argv.length > 0);
   console.log(total([1, 2, 3]));
   console.log(toF64(7) / 2.0);

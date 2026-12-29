@@ -84,6 +84,7 @@ import {
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
 } from "./suite/link.js"
+import { linkGroupsSections } from "./suite/link-groups.js"
 import {
   termSections,
   spawnFdsSections,
@@ -357,6 +358,7 @@ tiersSections()
 pageCSections()
 await pageJoltSections()
 await outputKeySections()
+await linkGroupsSections()
 syncMainSections()
 ciCostSections()
 
