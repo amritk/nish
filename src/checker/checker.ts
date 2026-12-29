@@ -5040,7 +5040,7 @@ const scanCollectionNames = (
  * The type-parameter list a declaration binds for its own extent — a function
  * in either spelling, a method, a class or an interface — or `null`.
  */
-const boundTypeParameters = (node: Node): Node | null => {
+export const boundTypeParameters = (node: Node): Node | null => {
   let at = -1
   if (node.kind === NodeKind.FunctionDecl || node.kind === NodeKind.Method || node.kind === NodeKind.Class) {
     at = 4

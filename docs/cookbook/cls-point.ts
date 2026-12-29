@@ -1,18 +1,18 @@
 class Point {
-  x: number
-  y: number
+  x: i32
+  y: i32
 
-  constructor(x: number, y: number) {
+  constructor(x: i32, y: i32) {
     this.x = x
     this.y = y
   }
 
-  manhattan(): number {
+  manhattan(): i32 {
     return this.x + this.y
   }
 }
 
-const origin = (): number => {
+const origin = (): i32 => {
   const p = new Point(3, 4)
   p.x = 0
   return p.manhattan()

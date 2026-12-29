@@ -4381,8 +4381,8 @@ import T_VOID from "./types" -> const T_VOID
 import R_UNKNOWN from "./types" -> const R_UNKNOWN
 import TypeTable from "./types" -> struct TypeTable
 import Array.prototype.some from "nish/array" -> generic function some
-const SUPPORTED_REFERENCES: string = "(supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
-const SUPPORTED_TYPES: string = "(Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+const SUPPORTED_REFERENCES: string = "(supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+const SUPPORTED_TYPES: string = "(Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 const PROMISE_HERE_MESSAGE: string = "`Promise<T>` is only an `async` function's return type: a promise is never a value, so it cannot be held, passed or stored — `await` the call where it is made"
 const ASYNC_RETURN_MESSAGE: string = "An `async` function's return type is `Promise<T>`: write the answer `T` inside it, `Promise<void>` for none" [exported]
 const BOUND_REFUSED: i64 = 1099511627776

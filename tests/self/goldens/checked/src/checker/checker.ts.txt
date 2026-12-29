@@ -7047,7 +7047,7 @@ function scanCollectionNames(node: Node, names: CollectionNames, program: Checke
   callee +26:5 noteAnnotatedNew -> @noteAnnotatedNew
   local +28:14 child: Node (const)
   callee +29:5 scanCollectionNames -> @scanCollectionNames
-function boundTypeParameters(node: Node): Node | null -> @boundTypeParameters
+function boundTypeParameters(node: Node): Node | null -> @boundTypeParameters [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

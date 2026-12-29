@@ -38,7 +38,7 @@ import {
 import { tcpListenFlags } from "nish:net";
 import { preforkWorkers } from "nish/net/prefork";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const worker: i32 = preforkWorkers(process.argv);
   if (worker < 0) { return worker === -1 ? 0 : 1; } // the supervisor, done
   const listener = tcpListenFlags("0.0.0.0", 8080, 1024, 1); // SO_REUSEPORT

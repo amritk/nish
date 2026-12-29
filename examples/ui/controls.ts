@@ -155,7 +155,7 @@ const told = (): string => {
   return `clicks ${s.clicks.peek()} sound ${s.sound.peek()} dark ${s.dark.peek()} volume ${s.volume.peek()}`
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = makeApp()
   const status = runApp(app)
   console.log(`controls status ${status} frames ${app.framesDrawn} waits ${app.waits} ${told()}`)
