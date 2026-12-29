@@ -14,6 +14,7 @@ import {
   TAKEN_BACK,
   TIMES,
   enforced,
+  forget,
   overBudget,
   rowOf,
   rowsTotal,
@@ -643,6 +644,17 @@ export const suiteBudgetSections = () => {
   check(
     "suite-budget: only a run of whole sections in CI on Linux x64 is held to it",
     enforced(ci) && elsewhere.every((off) => !enforced({ ...ci, ...off }))
+  )
+
+  const keptFile = path.join(buildDir, "suite-budget-kept.json")
+  fs.rmSync(keptFile, { force: true })
+  forget(keptFile, ["one"])
+  const written = fs.existsSync(keptFile)
+  fs.writeFileSync(keptFile, "cut sh")
+  forget(keptFile, [])
+  check(
+    "suite-budget: results that were never saved, or that hold no program that was over, are left alone",
+    !written && fs.readFileSync(keptFile, "utf8") === "cut sh"
   )
 
   refitChecks()
