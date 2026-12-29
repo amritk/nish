@@ -220,6 +220,13 @@ const job = (lines, id) => {
 const NATIVE_ROW =
   "needs.scope.outputs.rows == 'native' && needs.seeds.outputs.cmp_native != '[]' && needs.seeds.outputs.cmp_native || "
 
+/**
+ * What ci.yml's nish-cmp adds to each pass to compare with a pull request's
+ * base commit. Off a pull request `REFERENCE` is the seed and `BASE` is empty,
+ * which `tests/suite/ci.js` holds.
+ */
+const BASE_ARGS = '--reference "$REFERENCE" ${BASE:+--base "$BASE"} '
+
 /** What a comparison job compares: its matrix with every row, its runner, its tools, its seed check and its nish-cmp runs. */
 const comparison = (text) => ({
   matrix: /seed: (\$\{\{.*\}\})/.exec(text)?.[1].replace(NATIVE_ROW, ""),
@@ -228,7 +235,10 @@ const comparison = (text) => ({
   packages: /packages: (.*)/.exec(text)?.[1],
   seed: /bash scripts\/fetch-seed\.sh.*/.exec(text)?.[0],
   passes: [...text.replace(/\\\n\s*/g, "").matchAll(/node tests\/nish-cmp\.js ([^|\n]*)/g)].map((m) =>
-    m[1].replace(/--(?:verbose|report "[^"]*") ?/g, "").trim()
+    m[1]
+      .replace(BASE_ARGS, "")
+      .replace(/--(?:verbose|report "[^"]*") ?/g, "")
+      .trim()
   ),
 })
 
