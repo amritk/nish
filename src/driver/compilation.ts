@@ -84,7 +84,7 @@ import {
 import { portabilityFindings } from "../portability/portability"
 import { liftScript } from "../checker/script"
 import { liftDefaults } from "../features/compat/defaults"
-import { Checker } from "../checker/checker"
+import { boundTypeParameters, Checker } from "../checker/checker"
 import { Diagnostic, DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
 import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
@@ -316,6 +316,31 @@ import { dataModelRefusal } from "../tools/c-import/model"
 import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
 
 const SLASH: i32 = 47
+
+/**
+ * Every `number` written as a type under `node`, into `sites` in tree order,
+ * which is not source order in a script: its statements become `main`, at the
+ * place of the first of them. A declaration with a type parameter named
+ * `number`, which `tsc` refuses, is left out: writing `i32` for its uses would
+ * leave a generic function's parameter with nothing to infer it from.
+ */
+const collectBareNumbers = (node: Node, sites: Node[]): void => {
+  if (node.kind === NodeKind.TypeRef && node.text === "number") {
+    sites.push(node)
+    return
+  }
+  const bound = boundTypeParameters(node)
+  if (bound !== null) {
+    for (const param of bound.children) {
+      if (param.kind === NodeKind.Ident && param.text === "number") {
+        return
+      }
+    }
+  }
+  for (const child of node.children) {
+    collectBareNumbers(child, sites)
+  }
+}
 
 /**
  * How many directories the `node_modules` walk visits before it gives up
@@ -2321,6 +2346,7 @@ export class Compilation {
     }
     this.table.viewer = ""
     this.warnUnsafeImports()
+    this.warnBareNumbers()
     // WP18 G7: `Box<i32>` in a signature annotation, where `Box` is imported.
     // Pass 1 could only write the request down — it runs before any import but
     // an enum or an alias is bound — and it is made here, once every module
@@ -4111,11 +4137,7 @@ export class Compilation {
   warnUnsafeImports(): void {
     for (const unit of this.modules) {
       const imports = unit.checker.program.unsafeImports
-      if (
-        imports.length === 0 ||
-        unit.packageName !== ROOT_PACKAGE ||
-        this.isLibraryFile(this.identityOf(unit.path))
-      ) {
+      if (imports.length === 0 || !this.isAuthorsModule(unit)) {
         continue
       }
       let warned: Node | null = null
@@ -4143,6 +4165,56 @@ export class Compilation {
     if (hazards.length > 0) {
       unit.checker.ctx.performance(decl, hazards.join("; "))
     }
+  }
+
+  /**
+   * NL7003: one warning in each module of the root package that writes the
+   * type `number` where it means `i32`, at the first one, with the count and
+   * an edit for every one.
+   *
+   * None where `number` is the right word: a build whose numbers are `f64`,
+   * and any `--compat` build, whichever features it names and whatever its
+   * number mode, since its source is TypeScript other tools read. `std/` and a
+   * dependency say nothing, as in `warnUnsafeImports`, and neither does a host
+   * module, which is the page's own TypeScript.
+   *
+   * It has to run before pass 2, which moves and copies nodes of the tree this
+   * counts in.
+   */
+  warnBareNumbers(): void {
+    if (this.opts.compat || this.opts.numberMode === NUMBER_MODE_F64) {
+      return
+    }
+    for (const unit of this.modules) {
+      if (unit.source.host || !this.isAuthorsModule(unit)) {
+        continue
+      }
+      const sites: Node[] = []
+      collectBareNumbers(unit.file, sites)
+      const edits: Edit[] = []
+      let first: Node | null = null
+      for (const site of sites) {
+        edits.push(new Edit(site.start, site.end, "i32"))
+        if (first === null || site.start < first.start) {
+          first = site
+        }
+      }
+      if (first !== null) {
+        unit.checker.ctx.deprecation(
+          first,
+          `\`number\` is \`i32\` here, not JavaScript's double (${edits.length} in this file); write \`i32\`, or \`f64\` for a fraction`,
+          edits
+        )
+      }
+    }
+  }
+
+  /**
+   * Whether `unit` is one the program's author can change: in the root package,
+   * and not a module of `std/` compiled as the entry.
+   */
+  isAuthorsModule(unit: ModuleUnit): boolean {
+    return unit.packageName === ROOT_PACKAGE && !this.isLibraryFile(this.identityOf(unit.path))
   }
 
   /** Whether `source` is a module of the root package, the program's own code. */

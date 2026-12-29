@@ -7,7 +7,7 @@
 // count as the exit code (0 without arguments).
 // smoke: argv 3 4 five
 // smoke: exit 3
-export const main = (): number => {
+export const main = (): i32 => {
   const args = process.argv
   // `args.length > 0` is a guard the compiler reads: the read of `args[0]`
   // after it is proven in range and keeps no bounds check.

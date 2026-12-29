@@ -125,6 +125,11 @@ const ratio: number = 0.5;
 const ratio: f64 = 0.5;
 ```
 
+Because the two readings differ, a file of yours that writes `number` compiles
+with one warning ([`NL7003`](../../reference/diagnostics/nl7xxx.md#nl7003)),
+and [`nish --fix`](../using-nish/cli.md#--fix) writes `i32` in its place in the
+files you name. Check for the values that need `f64` first.
+
 The widths are written in the type, and there is one for each machine type:
 `i32` and `i64` for signed integers, `u8`, `u16`, `u32` and `u64` for unsigned
 ones, and `f32` and `f64` for floating point. Two different types never mix in

@@ -8,7 +8,7 @@ const pick = (xs: i32[], idx: integer<0, 1000>[]): i32 => {
   return total
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const idx: integer<0, 1000>[] = [1, 2]
   console.log(`${pick([5, 6, 7], idx)}`)
   return 0

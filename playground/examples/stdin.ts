@@ -2,7 +2,7 @@
 // the input. `readStdin` from `nish:term` waits for the bytes under WASI.
 import { readStdin } from "nish:term"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const buf: u8[] = new Array<u8>(256)
   // A line's bytes, kept whole until its newline: a character of several
   // UTF-8 bytes may arrive split across two reads.

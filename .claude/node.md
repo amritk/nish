@@ -143,8 +143,8 @@ macOS jobs link through `build.sh` but never run the other two.
 tooling. It never influences compilation. **[`linting.md`](./linting.md) is the
 authority on the rule set**: what each rule is for, and the ones measured and
 left off. `npm run lint` runs `check-filenames.mjs` (every tracked path is
-kebab-case), `check-install-scripts.mjs`, `rfc-specs.mjs`, `wrap-casts.mjs` and
-`old-idioms.mjs` from `scripts/`, and then `biome check .` with the formatter
+kebab-case), `check-install-scripts.mjs`, `rfc-specs.mjs`, `wrap-casts.mjs`,
+`bare-number.mjs` and `old-idioms.mjs` from `scripts/`, and then `biome check .` with the formatter
 on, so an unformatted file fails CI the way a lint error does. So:
 
 - Run `npm run format` (or `npm run lint:fix`, which also applies the safe lint

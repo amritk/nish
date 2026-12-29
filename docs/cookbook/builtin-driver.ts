@@ -1,4 +1,4 @@
-export const main = (): number => {
+export const main = (): i32 => {
   const cases = readdirSync("tests/cases")
   if (cases.isErr()) {
     panic("cannot list tests/cases")

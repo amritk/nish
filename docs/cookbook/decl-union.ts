@@ -19,7 +19,7 @@ const pick = (round: boolean): Shape => (round ? new Circle() : new Square())
 
 const name = (s: Shape): string => (s.kind === Kind.Circle ? "circle" : "square")
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(name(pick(true)))
   return 0
 }

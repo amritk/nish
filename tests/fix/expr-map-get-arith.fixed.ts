@@ -2,7 +2,7 @@
 // the fix gives it the zero of the value type with `??`, parenthesised
 // because `??` binds looser than `+`; a `get` already in parentheses is
 // defaulted inside them.
-export const test = (): number => {
+export const test = (): i32 => {
   const counts = new Map<string, i32>()
   counts.set("a", 4)
   const one = (counts.get("a") ?? 0) + 1
