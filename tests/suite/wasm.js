@@ -15,6 +15,7 @@ import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import { runPageJoltChecks } from "../page-jolt/check.js"
+import { runWasmSymbolChecks } from "../wasm-symbols/check.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
@@ -36,6 +37,7 @@ import {
   shown,
   skip,
   spawnNish,
+  stdModuleFiles,
   stripHeader,
   wasmHostCompile,
   wasmHostLink,
@@ -8701,4 +8703,27 @@ export const pageJoltSections = async () => {
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const wasmSymbolsSections = async () => {
+  if (!picks("wasmSymbols")) {
+    return
+  }
+  // ---- wasm-symbols: what a page module links of the runtime -------------------
+  //
+  // The compiler can lower a program, or a `std/` module, to a runtime function no
+  // page profile links, and only the linker would say so. These hold the runtime
+  // table and the whole library to that. The checks are tests/wasm-symbols/check.js.
+  if (!selects("wasm-symbols")) {
+    return
+  }
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-symbols: ${why}`)
+    return
+  }
+  const out = path.join(buildDir, "wasm-symbols")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  await runWasmSymbolChecks({ root, nish: NISH, out, std: stdModuleFiles(), check, shown })
 }

@@ -120,9 +120,12 @@ the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 native build does, correctly rounded; `process.platform` and `process.arch`
 answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
 compiler-rt's `__multi3`, links too: `scripts/build.sh` links
-`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may take and return a
-`string`, which the loader encodes from and decodes into a JS string, and a host
-import may take one (see [Strings and the page](#strings-and-the-page) below).
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. The
+byte searches under `indexOfAny` and `nish/regex` are linked the same way.
+
+An export may take and return a `string`, which the loader encodes from and
+decodes into a JS string, and a host import may take one (see
+[Strings and the page](#strings-and-the-page) below).
 Functions that take a `string[]` or a `string | null`, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
 build that reaches a builtin the freestanding runtime has none of — a file
@@ -135,7 +138,10 @@ main.ts:6:32: error: `getenv` reaches the operating system, and a wasm32 build h
 ```
 
 What decides is what your exported functions reach, so importing a module
-that uses `getenv` somewhere you never call is fine. A whole program that does need them can be built for WASI instead,
+that uses `getenv` somewhere you never call is fine. `nish/sqlite`,
+`nish/sync/shm`, `nish/sync/ring`, and `Mutex` and `Channel` from
+`nish/threads` are refused at the import, because a page has nothing under
+them. A whole program that does need them can be built for WASI instead,
 with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.

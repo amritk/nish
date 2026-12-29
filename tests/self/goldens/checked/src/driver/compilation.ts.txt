@@ -4423,6 +4423,7 @@ import capabilityName from "../capabilities/capabilities" -> function @capabilit
 import capabilityNames from "../capabilities/capabilities" -> function @capabilityNames
 import deterministicReason from "../capabilities/capabilities" -> function @deterministicReason
 import deterministicRefusals from "../capabilities/capabilities" -> function @deterministicRefusals
+import freestandingWasmRefusal from "../capabilities/capabilities" -> function @freestandingWasmRefusal
 import hostlessOnFreestandingWasm from "../capabilities/capabilities" -> function @hostlessOnFreestandingWasm
 import everyCapabilityName from "../capabilities/capabilities" -> function @everyCapabilityName
 import optInCapabilities from "../capabilities/capabilities" -> function @optInCapabilities
@@ -4765,6 +4766,7 @@ struct Compilation (class) size=344 align=8 exported
   method refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
   method refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
   method hostEntries -> @Compilation.hostEntries
+  method refuseTargetlessModules -> @Compilation.refuseTargetlessModules
   method refuseWindowsBuiltins -> @Compilation.refuseWindowsBuiltins
   method reportWindows -> @Compilation.reportWindows
   method reportHostless -> @Compilation.reportHostless
@@ -6247,26 +6249,27 @@ function Compilation.refuseDependencyCapabilities(this: Compilation): void -> @C
   callee +26:13 Compilation.reportDependencyRefusal -> @Compilation.reportDependencyRefusal
 function Compilation.refuseHostlessBuiltins(this: Compilation): void -> @Compilation.refuseHostlessBuiltins [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.analyze
-  calls: Compilation.analyze Compilation.hostEntries Compilation.reportHostless functionIndex hostlessOnFreestandingWasm isFreestandingWasmBuild witnessChain
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportHostless#0
+  sharedWrite: via Compilation.refuseTargetlessModules
+  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportHostless functionIndex hostlessOnFreestandingWasm isFreestandingWasmBuild witnessChain
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.refuseTargetlessModules#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportHostless#0
   stackSites=0 stackLocals=0
   callee +0:10 isFreestandingWasmBuild -> @isFreestandingWasmBuild
-  local +3:11 facts: FactsTable (const)
-  callee +3:19 Compilation.analyze -> @Compilation.analyze
-  local +4:11 index: FunctionIndex (const)
-  callee +4:19 functionIndex -> @functionIndex
-  local +5:11 judged: FunctionSig[] (const)
-  callee +5:20 Compilation.hostEntries -> @Compilation.hostEntries
-  local +6:11 hostless: i32 (const)
-  callee +6:22 hostlessOnFreestandingWasm -> @hostlessOnFreestandingWasm
-  local +7:9 c: i32 (let)
-  local +10:20 sig: FunctionSig (const)
-  local +11:17 chain: WitnessHop[] (const)
-  callee +11:25 witnessChain -> @witnessChain
-  local +12:17 source: SourceFile | null (const)
-  local +13:17 site: Node | null (const)
-  callee +15:13 Compilation.reportHostless -> @Compilation.reportHostless
+  callee +3:5 Compilation.refuseTargetlessModules -> @Compilation.refuseTargetlessModules
+  local +4:11 facts: FactsTable (const)
+  callee +4:19 Compilation.analyze -> @Compilation.analyze
+  local +5:11 index: FunctionIndex (const)
+  callee +5:19 functionIndex -> @functionIndex
+  local +6:11 judged: FunctionSig[] (const)
+  callee +6:20 Compilation.hostEntries -> @Compilation.hostEntries
+  local +7:11 hostless: i32 (const)
+  callee +7:22 hostlessOnFreestandingWasm -> @hostlessOnFreestandingWasm
+  local +8:9 c: i32 (let)
+  local +11:20 sig: FunctionSig (const)
+  local +12:17 chain: WitnessHop[] (const)
+  callee +12:25 witnessChain -> @witnessChain
+  local +13:17 source: SourceFile | null (const)
+  local +14:17 site: Node | null (const)
+  callee +16:13 Compilation.reportHostless -> @Compilation.reportHostless
 function Compilation.hostEntries(this: Compilation): FunctionSig[] -> @Compilation.hostEntries [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.entry FunctionSig.definedIn nish_array_grow nish_str_eq
@@ -6280,12 +6283,12 @@ function Compilation.hostEntries(this: Compilation): FunctionSig[] -> @Compilati
   local +9:15 program: CheckedProgram (const)
   local +10:20 sig: FunctionSig (const)
   callee +11:56 FunctionSig.definedIn -> @FunctionSig.definedIn
-function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilation.refuseWindowsBuiltins [exported method]
+function Compilation.refuseTargetlessModules(this: Compilation, wasm: boolean): void -> @Compilation.refuseTargetlessModules [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: Compilation.analyze Compilation.hostEntries Compilation.libraryRoot Compilation.reportWindows DiagnosticSink.report FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isBuiltinSpecifier isStdModule nish_array_grow nish_panic_index nish_str_concat nish_str_eq windowsBuiltinName windowsCallSites windowsRefusal windowsRefusedModule
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
-  stackSites=6 stackLocals=6
+  calls: Compilation.libraryRoot DiagnosticSink.report StringMap.get freestandingWasmRefusal isBuiltinSpecifier isStdModule nish_panic_index nish_str_concat windowsRefusedModule
+  pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
+  stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   callee +1:11 isStdModule -> @isStdModule
   callee +1:23 Compilation.libraryRoot -> @Compilation.libraryRoot
@@ -6293,47 +6296,56 @@ function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilat
   local +5:15 at: i32 (const)
   callee +5:20 isBuiltinSpecifier -> @isBuiltinSpecifier
   callee +5:61 StringMap.get -> @StringMap.get
-  local +6:15 what: string (const)
-  callee +6:36 windowsRefusedModule -> @windowsRefusedModule
-  callee +8:11 DiagnosticSink.report -> @DiagnosticSink.report
-  local +17:11 facts: FactsTable (const)
-  callee +17:19 Compilation.analyze -> @Compilation.analyze
-  local +18:11 index: FunctionIndex (const)
-  callee +18:19 functionIndex -> @functionIndex
-  local +21:11 order: i32[] (const)
-  local +22:11 via: i32[] (const)
-  local +23:11 viaSite: Node[] (const)
-  local +24:11 seen: StringMap (const)
-  callee +24:18 new StringMap -> @StringMap.constructor
-  local +25:16 sig: FunctionSig (const)
-  callee +25:23 Compilation.hostEntries -> @Compilation.hostEntries
-  local +26:13 i: i32 (const)
-  callee +26:17 StringMap.get -> @StringMap.get
-  callee +27:21 StringMap.get -> @StringMap.get
-  callee +28:9 StringMap.set -> @StringMap.set
-  local +34:9 q: i32 (let)
-  local +36:13 f: FunctionFacts | null (const)
-  callee +36:17 FactsTable.get -> @FactsTable.get
-  local +38:13 e: i32 (let)
-  local +40:17 callee: string (const)
-  local +41:17 i: i32 (const)
-  callee +41:21 StringMap.get -> @StringMap.get
-  callee +42:25 StringMap.get -> @StringMap.get
-  callee +43:13 StringMap.set -> @StringMap.set
-  local +53:11 reported: StringMap (const)
-  callee +53:22 new StringMap -> @StringMap.constructor
-  local +56:13 sig: FunctionSig (const)
-  local +57:13 unit: ModuleUnit (const)
-  local +58:13 calls: Node[] (const)
-  callee +59:7 windowsCallSites -> @windowsCallSites
-  local +60:18 call: Node (const)
-  local +61:15 name: string (const)
-  callee +61:22 windowsBuiltinName -> @windowsBuiltinName
-  local +62:15 refused: string (const)
-  callee +62:25 windowsRefusal -> @windowsRefusal
-  callee +63:35 StringMap.get -> @StringMap.get
-  callee +64:11 StringMap.set -> @StringMap.set
-  callee +65:11 Compilation.reportWindows -> @Compilation.reportWindows
+  local +6:15 name: string (const)
+  local +7:15 what: string (const)
+  callee +7:29 freestandingWasmRefusal -> @freestandingWasmRefusal
+  callee +7:79 windowsRefusedModule -> @windowsRefusedModule
+  callee +9:11 DiagnosticSink.report -> @DiagnosticSink.report
+function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilation.refuseWindowsBuiltins [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.refuseTargetlessModules
+  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportWindows FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex nish_array_grow nish_panic_index nish_str_eq windowsBuiltinName windowsCallSites windowsRefusal
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.refuseTargetlessModules#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
+  stackSites=6 stackLocals=6
+  callee +0:5 Compilation.refuseTargetlessModules -> @Compilation.refuseTargetlessModules
+  local +1:11 facts: FactsTable (const)
+  callee +1:19 Compilation.analyze -> @Compilation.analyze
+  local +2:11 index: FunctionIndex (const)
+  callee +2:19 functionIndex -> @functionIndex
+  local +5:11 order: i32[] (const)
+  local +6:11 via: i32[] (const)
+  local +7:11 viaSite: Node[] (const)
+  local +8:11 seen: StringMap (const)
+  callee +8:18 new StringMap -> @StringMap.constructor
+  local +9:16 sig: FunctionSig (const)
+  callee +9:23 Compilation.hostEntries -> @Compilation.hostEntries
+  local +10:13 i: i32 (const)
+  callee +10:17 StringMap.get -> @StringMap.get
+  callee +11:21 StringMap.get -> @StringMap.get
+  callee +12:9 StringMap.set -> @StringMap.set
+  local +18:9 q: i32 (let)
+  local +20:13 f: FunctionFacts | null (const)
+  callee +20:17 FactsTable.get -> @FactsTable.get
+  local +22:13 e: i32 (let)
+  local +24:17 callee: string (const)
+  local +25:17 i: i32 (const)
+  callee +25:21 StringMap.get -> @StringMap.get
+  callee +26:25 StringMap.get -> @StringMap.get
+  callee +27:13 StringMap.set -> @StringMap.set
+  local +37:11 reported: StringMap (const)
+  callee +37:22 new StringMap -> @StringMap.constructor
+  local +40:13 sig: FunctionSig (const)
+  local +41:13 unit: ModuleUnit (const)
+  local +42:13 calls: Node[] (const)
+  callee +43:7 windowsCallSites -> @windowsCallSites
+  local +44:18 call: Node (const)
+  local +45:15 name: string (const)
+  callee +45:22 windowsBuiltinName -> @windowsBuiltinName
+  local +46:15 refused: string (const)
+  callee +46:25 windowsRefusal -> @windowsRefusal
+  callee +47:35 StringMap.get -> @StringMap.get
+  callee +48:11 StringMap.set -> @StringMap.set
+  callee +49:11 Compilation.reportWindows -> @Compilation.reportWindows
 function Compilation.reportWindows(this: Compilation, index: FunctionIndex, order: i32[], via: i32[], viaSite: Node[], q: i32, call: Node, name: string, refused: string): void -> @Compilation.reportWindows [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
