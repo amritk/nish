@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1178
+export const RULE_COUNT: i32 = 1184
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -377,6 +377,8 @@ const diagnosticRules = (): string[] => [
   "NL2703",
   "` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead",
   "NL2589",
+  "`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag",
+  "NL2978",
   ", and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls",
   "NL2882",
   ": a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one",
@@ -543,6 +545,8 @@ const diagnosticRules = (): string[] => [
   "NL1062",
   "a task shares with its spawner only objects and arrays whose every part outlives the spawner's call; pass the task what it needs of it instead",
   "NL2691",
+  "` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a `declare class`, an integer or a float",
+  "NL2975",
   "` is a buffer window with no `at: u32, n: u32` after it: a window is the buffer followed by the first element the page may touch and how many",
   "NL2682",
   "` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write ",
@@ -945,6 +949,8 @@ const diagnosticRules = (): string[] => [
   "NL2360",
   "` returns must be a declared type that holds no `Secret`: that type is the one thing that leaves",
   "NL2451",
+  "` with another union: a write to one union sets its tag, which would change what the other holds",
+  "NL2977",
   "`, and the push may move that storage first; copy the fields you need into locals before pushing",
   "NL2291",
   "`, which is not a range this compiler reads: the one it accepts is a floor, `>=X.Y.Z` or `>=X.Y`",
@@ -1153,6 +1159,8 @@ const diagnosticRules = (): string[] => [
   "NL2904",
   "` is not available: index it, and keep a count beside it for the slots in use",
   "NL2688",
+  "`, so writing one would overwrite the other: C keeps the tag beside the union",
+  "NL2980",
   "`: test a `CPtr | null` field through a `const` first, as in `const p = this.",
   "NL2571",
   "`ReadonlyArray` needs exactly one type argument, e.g. `ReadonlyArray<number>`",
@@ -1247,6 +1255,8 @@ const diagnosticRules = (): string[] => [
   "NL3014",
   "` cannot `extends` or `implements`: a C struct layout is its own fields",
   "NL2750",
+  "` is a C union, which a spread cannot copy, so assign the union by name",
+  "NL2979",
   "` takes an integer vector, a `u8x16`, `u16x8`, `i32x4` or `u32x4`, got ",
   "NL2625",
   "` values; compare each with `null` and then compare the narrowed values",
@@ -1371,6 +1381,8 @@ const diagnosticRules = (): string[] => [
   "NL2454",
   "` takes u32 or u64 operands (convert with toU32 or toU64), got ",
   "NL2399",
+  "` whose integer type, of at most 32 bits, holds every tag value",
+  "NL2976",
   "`, which is a place, not a value: loop over the index and use `",
   "NL2678",
   "`new Array<T>(n)` expects exactly 1 argument (the length), got ",

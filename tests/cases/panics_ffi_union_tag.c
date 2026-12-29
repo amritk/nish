@@ -15,27 +15,29 @@ struct event {
   } data;
 };
 
-int32_t present(struct event *e);
-int32_t absent(struct event *e);
+int32_t readTagged(int32_t tag);
+int32_t writeOne(int32_t a);
 
-static void expectPanic(const char *name, int32_t (*run)(struct event *), struct event *e) {
+void event_fill(struct event *e, int32_t tag) {
+  e->type = tag;
+  e->data.a = 7;
+}
+
+int32_t event_sum(const struct event *e) { return e->type * 100 + e->data.a; }
+
+int main(void) {
+  printf("%d\n", readTagged(1));
+  printf("%d\n", writeOne(5));
   fflush(stdout);
   pid_t pid = fork();
   if (pid == 0) {
     dup2(1, 2);
-    printf("%s returned %d\n", name, run(e));
+    printf("readTagged returned %d\n", readTagged(3));
     fflush(stdout);
     _exit(0);
   }
   int status = 0;
   waitpid(pid, &status, 0);
-  printf("%s exit %d\n", name, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
-}
-
-int main(void) {
-  struct event known = {1, {7}};
-  struct event unknown = {3, {7}};
-  printf("%d\n", present(&known));
-  expectPanic("absent", absent, &unknown);
+  printf("readTagged exit %d\n", WIFEXITED(status) ? WEXITSTATUS(status) : -1);
   return 0;
 }

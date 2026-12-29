@@ -53,6 +53,13 @@ declare class Late implements CPacked {
   kind: u8
 }
 
+// C's values of the two enums, which a `declare function` takes as numbers.
+const C_KEY: i32 = 3
+const C_NEG: i32 = -2
+const C_TXT: i32 = 700
+const C_A: i32 = 1
+const C_B: i32 = 200
+
 declare function ev_fill(e: Event, which: i32): void
 declare function ev_sum(e: Event): i32
 declare function late_fill(l: Late, which: i32): void
@@ -83,7 +90,7 @@ const showLate = (l: Late): string => {
 // Every pass reads a member, and no pass keeps one.
 const churn = (ev: Event, passes: i32): i32 => {
   let keys: i32 = 0
-  for (let i = 0; i < passes; i++) {
+  for (let i: i32 = 0; i < passes; i++) {
     const e = ev.data
     if (e.type === Tag.KEY && e.key.code === 33) {
       keys = i
@@ -94,16 +101,16 @@ const churn = (ev: Event, passes: i32): i32 => {
 
 export const main = (): i32 => {
   const ev = new Event()
-  ev_fill(ev, Tag.KEY)
+  ev_fill(ev, C_KEY)
   const kept = ev.data
   console.log(show(kept))
   console.log(`churned ${churn(ev, 1000)}`)
 
   // C writes another member over the first, and the copy keeps its values.
-  ev_fill(ev, Tag.NEG)
+  ev_fill(ev, C_NEG)
   console.log(show(kept))
   console.log(show(ev.data))
-  ev_fill(ev, Tag.TXT)
+  ev_fill(ev, C_TXT)
   console.log(`${show(ev.data)}, after ${ev.after}`)
 
   const info = new KeyInfo()
@@ -117,11 +124,12 @@ export const main = (): i32 => {
   console.log(`C reads ${ev_sum(ev)}, tag ${ev.type}`)
 
   const late = new Late()
-  late_fill(late, Small.A)
+  late_fill(late, C_A)
   console.log(showLate(late))
-  late_fill(late, Small.B)
+  late_fill(late, C_B)
   console.log(`${showLate(late)}, lead ${late.lead}`)
-  const a: SmallA = { kind: Small.A, a: 999 }
+  const wide: u16 = 999
+  const a: SmallA = { kind: Small.A, a: wide }
   putLate(late, a)
   console.log(`C reads ${late_sum(late)}, tag ${late.kind}`)
   // A union of plain numbers holds no pointer to forge, so its tag may be
