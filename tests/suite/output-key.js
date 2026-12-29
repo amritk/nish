@@ -156,6 +156,8 @@ const twinOf = (from, to) => {
   if (copied.status !== 0) {
     throw new Error(`output-key: could not copy the scratch checkout: ${shown(copied)}`)
   }
+  // A compiler writes over the file it finds, so what `args` sends to build/ is not shared.
+  fs.rmSync(path.join(to, "build", "test"), { recursive: true, force: true })
   const at = (rel) => path.join(to, rel)
   const write = (rel, text, mode) => {
     fs.rmSync(at(rel), { force: true })
@@ -356,7 +358,7 @@ const EDITS = [
     "the directory the C compiler runs in",
     "prog",
     "link",
-    (t) => t.write("build/moved", '#!/bin/sh\ncd "$(dirname "$0")" && exec ./nish "$@"\n', 0o755),
+    (t) => t.write("build/moved", '#!/bin/sh\ncd "$(dirname "$0")" && exec "$PWD/nish" "$@"\n', 0o755),
   ],
   ["scripts/build.sh", "prog", "link", (t) => t.append("scripts/build.sh", "# moved\n")],
   [
@@ -549,9 +551,10 @@ export const outputKeySections = async () => {
     JSON.stringify(bytes)
   )
 
-  // The recipe's questions go to the compiler the caller's `CC` names.
+  // The recipe's questions go to the compiler the caller's `CC` names. It is asked
+  // for `-###` through the stand-in alone; the lists of headers ask it the others.
   const asked = path.join(scratch, "asked")
-  fs.writeFileSync(path.join(scratch, "cc"), `#!/bin/sh\necho "$1" >> '${asked}'\nexec clang "$@"\n`, {
+  fs.writeFileSync(path.join(scratch, "cc"), `#!/bin/sh\necho "$*" >> '${asked}'\nexec clang "$@"\n`, {
     mode: 0o755,
   })
   const wasCc = process.env.CC
@@ -565,7 +568,12 @@ export const outputKeySections = async () => {
       process.env.CC = wasCc
     }
   }
-  check("output-key: a question about the C compiler goes to the one `CC` names", fs.existsSync(asked), asked)
+  const questions = fs.existsSync(asked) ? fs.readFileSync(asked, "utf8") : ""
+  check(
+    "output-key: a question about the C compiler goes to the one `CC` names",
+    questions.includes("-###"),
+    questions
+  )
 
   // A variable the link recipe reads is an input; one it does not read is not.
   const withEnv = async (name) => {
