@@ -5516,6 +5516,36 @@ export const arrayChecksSections = async () => {
       }
     }
 
+    // A lane's record lies in its caller's frame, which a task spawned inside the
+    // lane outlives: a wait that kept the lane would be read after that frame is freed.
+    if (!only || "async_lane_spawn asan".includes(only)) {
+      const dir = path.join(buildDir, "async-lane-spawn-asan")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const caseDir = path.join(root, "tests", "link", "async_lane_spawn")
+      const asan = await import("../differential/asan.js")
+      if (!asan.hasAsanRuntime()) {
+        skip("async_lane_spawn asan: clang has no AddressSanitizer runtime here")
+      } else {
+        const res = asan.runUnderAsan(path.join(caseDir, "main.ts"), {
+          compiler: { label: NISH, cmd: NISH, prefix: [] },
+          exe: path.join(dir, "asan"),
+        })
+        check(
+          "async_lane_spawn asan: a task spawned inside a lane outlives the join, clean under ASan",
+          res.kind === "clean" &&
+            res.stdout === fs.readFileSync(path.join(caseDir, "expected.out"), "utf8"),
+          JSON.stringify({
+            kind: res.kind,
+            detail: res.detail,
+            error: res.error,
+            stderr: res.stderr,
+            stdout: res.stdout,
+          })
+        )
+      }
+    }
+
     // ---- The io_uring ring layer (WP63 S1): runtime-uring.c from C -------------------------
     // tests/runtime/uring-test.c includes the layer and runs one mode a check:
     // an echo server forked over a listener holds the parent's clients in a set
