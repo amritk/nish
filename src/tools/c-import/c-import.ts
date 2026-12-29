@@ -78,6 +78,7 @@ import {
 import { cppPrefix, shimHead } from "./cpp"
 import { CppImporter } from "./cpp-import"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
+import { LaidField, LayoutForm, LayoutNode, layoutForm, layoutProbeName, readRecordLayouts } from "./layout"
 import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
@@ -255,7 +256,12 @@ export const isClassReserved = (name: string): boolean =>
   name === "Error" ||
   name === "Record" ||
   name === "CountedBy" ||
-  name === "ByValue"
+  name === "ByValue" ||
+  name === "CPacked" ||
+  name === "CAligned" ||
+  name === "CSized" ||
+  name === "CAt" ||
+  name === "CBits"
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
 export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
@@ -726,6 +732,8 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
+  /** For an enum, the scalar a bitfield of it reads as, which can differ from `scalar`. */
+  bitScalar: string = ""
   /** Every word of the spelling was understood, so a refused type is still known not to be `volatile`. */
   known: boolean = false
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
@@ -984,8 +992,51 @@ const bufferWhy = (t: CType): string => {
   return ""
 }
 
+/** The largest alignment and size the markers of a `declare class` take (`src/checker/c-layout.ts`). */
+const LAYOUT_ALIGN_MAX: i32 = 4096
+const LAYOUT_SIZE_MAX: i32 = 134217728
+
+/** The bytes of a value of the Nish scalar `type`, which are its alignment too, or 0 for a pointer. */
+const scalarBytes = (type: string): i32 => {
+  if (type === "i8" || type === "u8") {
+    return 1
+  }
+  if (type === "i16" || type === "u16") {
+    return 2
+  }
+  if (type === "i32" || type === "u32" || type === "f32") {
+    return 4
+  }
+  return type === "i64" || type === "u64" || type === "f64" ? 8 : 0
+}
+
 /** How the nullable refusal names a buffer: its own array type when it has one. */
 const nonNullBuffer = (element: string): string => (element.length > 0 ? `a \`${element}[]\`` : "an array")
+
+/**
+ * A member of a struct or union as C reaches it: one of a C11 anonymous member
+ * is the outer struct's own, at its offset from the start of that struct.
+ */
+class CMember {
+  name: string
+  /** Its C type's spelling, for `resolve`. */
+  type: string
+  offset: i32 = 0
+  /** For a bitfield, its first bit in the byte at `offset`. */
+  bit: i32 = 0
+  /** The bits of a bitfield, or -1. */
+  bits: i32 = -1
+  /** Whether it is in a union, so another member can write its bytes. */
+  shared: boolean
+  /** Why the class leaves it out, or empty. */
+  left: string = ""
+
+  constructor(name: string, type: string, shared: boolean) {
+    this.name = name
+    this.type = type
+    this.shared = shared
+  }
+}
 
 /** A struct or union declared in the header or one it includes. */
 class CRecord {
@@ -995,7 +1046,30 @@ class CRecord {
   fieldTypes: string[]
   /** The nameless structs and unions it holds by value, which no field's spelling can look up. */
   unnamed: i32[]
+  /** Per field, the nameless struct or union it holds by value, as an index into `Importer.records`, or -1. */
+  fieldRecords: i32[]
   fieldBitfields: boolean[]
+  /** A field of it carries its own `aligned` attribute. */
+  fieldAligned: boolean = false
+  /** The C expression `readLayouts` measures it by, or empty when it has none. */
+  lvalue: string = ""
+  /** What the header reaches it as, `outer.field` for a nameless one. */
+  scope: string = ""
+  /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
+  nameless: boolean = false
+  /** The members and the size and alignment below are clang's own layout of it. */
+  laid: boolean = false
+  size: i32 = 0
+  align: i32 = 0
+  members: CMember[]
+  /** How its class spells the layout, once `fit` is `FIT_YES`. */
+  form: LayoutForm | null = null
+  /** Its class holds a pointer, its own or one of a struct inside it. */
+  holdsPointer: boolean = false
+  /** A union none of whose members a class can hold: a struct leaves its field of one out. */
+  hollow: boolean = false
+  /** Why it does not cross by value though it has a class, or empty. */
+  byValueWhy: string = ""
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
   /** The attribute that gives it other than natural layout, or empty. */
@@ -1033,6 +1107,8 @@ class CRecord {
     this.fieldNames = []
     this.fieldTypes = []
     this.unnamed = []
+    this.fieldRecords = []
+    this.members = []
     this.fieldBitfields = []
     this.fit = FIT_UNKNOWN
   }
@@ -1457,6 +1533,8 @@ export class Importer {
   recordIds: StringMap
   enumIds: StringMap
   enumTags: StringMap
+  /** clang listed the layouts of the header's structs, as `readLayouts` asked. */
+  measured: boolean = false
   records: CRecord[]
   enums: CEnum[]
   funcs: CFunc[]
@@ -1966,6 +2044,8 @@ export class Importer {
     }
     this.endDump(ast, answer, this.headerAbs)
     this.readOwnership()
+    this.nameNameless()
+    this.readLayouts()
   }
 
   /**
@@ -2501,6 +2581,9 @@ export class Importer {
         const type = this.qualType(child)
         if (isUnnamed(type) && !isUnnamedEnum(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
           r.unnamed.push(nameless)
+          r.fieldRecords.push(nameless)
+        } else {
+          r.fieldRecords.push(-1)
         }
         r.fieldNames.push(this.text(child, "name"))
         r.fieldTypes.push(type)
@@ -2509,6 +2592,7 @@ export class Importer {
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
+          r.fieldAligned = r.fieldAligned || this.kindIs(at, "AlignedAttr")
           if (r.layout.length === 0 && (this.kindIs(at, "AlignedAttr") || this.kindIs(at, "PackedAttr"))) {
             r.layout = `${this.kindIs(at, "AlignedAttr") ? "AlignedAttr" : "PackedAttr"} on field \`${r.fieldNames[r.fieldNames.length - 1]}\``
           }
@@ -2982,7 +3066,10 @@ export class Importer {
     let t = new CType()
     if (refusedWord.length > 0) {
       t = refusedType(`\`${refusedWord}\`, which has no Nish type`)
-    } else if ((tagWord.length > 0 && !isIdent(tagName)) || (named.length > 0 && !isIdent(named))) {
+    } else if (
+      (tagWord.length > 0 && !isIdent(tagName) && !this.isNameless(`${tagWord} ${tagName}`)) ||
+      (named.length > 0 && !isIdent(named))
+    ) {
       t = refusedType("a type the generator cannot read")
     } else if (tagWord === "enum") {
       t = this.enumType(tagName)
@@ -3037,7 +3124,9 @@ export class Importer {
     } else {
       t = this.builtinType(isShort ? "short" : builtin, longs, isUnsigned, isSigned)
     }
-    t.known = named.length === 0 && (tagWord.length === 0 || isIdent(tagName))
+    t.known =
+      named.length === 0 &&
+      (tagWord.length === 0 || isIdent(tagName) || this.isNameless(`${tagWord} ${tagName}`))
     t.pointers = pointers
     t.constBase = constBase
     t.constPointee = pointers > 0 && pointeeConst
@@ -3089,6 +3178,10 @@ export class Importer {
       return refusedType("an enum whose values need more than 4 bytes, or cannot be read")
     }
     t.scalar = aboveInt ? "u32" : "i32"
+    // An enum of its own width is an `int` in an expression and `unsigned` in
+    // a bitfield when no value is negative, but for the Microsoft compiler's.
+    const microsoft = this.triple.indexOf("windows") >= 0 && this.triple.indexOf("windows-gnu") < 0
+    t.bitScalar = negative || microsoft ? t.scalar : "u32"
     return t
   }
 
@@ -3200,12 +3293,12 @@ export class Importer {
   /**
    * The Nish type of a parameter or result of type `t` (no pointer), or `!` and
    * the reason it has none. A struct crosses as `ByValue` of its class, so it
-   * needs the class: a union, or a struct whose layout or fields no class
-   * holds, has nothing to copy into.
+   * needs the class, and all of it: a class that leaves a member out would
+   * pass zeros in its place, and lose it from a result.
    */
   crossingType(t: CType): string {
     const passed = this.valueType(t)
-    if (t.base !== BASE_RECORD || t.tag.startsWith("union")) {
+    if (t.base !== BASE_RECORD) {
       return passed
     }
     if (t.aligned) {
@@ -3219,47 +3312,338 @@ export class Importer {
     if (!this.fits(index)) {
       return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
     }
+    if (r.byValueWhy.length > 0) {
+      return `${passed}, and ${r.byValueWhy}`
+    }
     this.pendingLayout = true
     return `ByValue<${this.word(r.className, WordKind.Ident)}>`
   }
 
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
   whyNotClass(r: CRecord): string {
-    if (r.isUnion) {
-      return "a union, which has no Nish type"
-    }
     if (!r.complete || !r.inHeader) {
       return "not defined in the header"
     }
     if (r.nameClash.length > 0) {
       return r.nameClash
     }
-    if (r.layout.length > 0) {
-      return `packed or aligned layout (${r.layout}), which a declare class does not follow`
+    if (!r.laid && (this.measured || this.needsLayout(r))) {
+      return "a layout clang did not list"
     }
     if (r.fieldNames.length === 0) {
       return "no fields"
     }
-    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length && i < r.fieldBitfields.length; i++) {
-      const field = `field \`${r.fieldNames[i]}\` is `
-      if (r.fieldNames[i].length === 0) {
-        return "an anonymous member"
-      }
-      if (!isIdent(r.fieldNames[i])) {
-        return `field ${i + 1}'s name is not an ASCII identifier`
-      }
-      if (r.fieldBitfields[i]) {
-        return `${field}a bitfield`
-      }
-      if (isFieldReserved(r.fieldNames[i])) {
-        return `${field}named with a word Nish reserves`
-      }
-      const type = this.fieldType(this.resolve(r.fieldTypes[i]))
+    if (!r.laid) {
+      this.plainMembers(r)
+    }
+    if (r.align > LAYOUT_ALIGN_MAX || r.size > LAYOUT_SIZE_MAX) {
+      return `${r.size} bytes aligned to ${r.align}, more than a declare class can be`
+    }
+    const laid: LaidField[] = []
+    let overlaid = false
+    let bitfields = false
+    for (let i = 0; i < r.members.length; i++) {
+      const m = r.members[i]
+      const type = this.memberType(m, i)
       if (type.startsWith("!")) {
-        return `${field}${type.slice(1)}`
+        m.left = type.slice(1)
+        if (!m.shared && !this.isHollow(m)) {
+          return m.left
+        }
+        overlaid = true
+        continue
+      }
+      overlaid = overlaid || m.shared
+      bitfields = bitfields || m.bits >= 0
+      r.holdsPointer = r.holdsPointer || this.carriesPointer(m)
+      this.noteByValue(r, m)
+      if (r.laid) {
+        laid.push(this.laidField(m, type))
       }
     }
+    if (laid.length === 0 && r.laid) {
+      r.hollow = r.isUnion
+      return r.isUnion
+        ? "a union with no member a declare class can hold"
+        : "no field a declare class can hold"
+    }
+    for (const m of r.members) {
+      if (m.left.length > 0 && r.byValueWhy.length === 0) {
+        r.byValueWhy = `its class leaves \`${m.name}\` out`
+      }
+    }
+    if (r.fieldAligned && r.align >= 16 && r.byValueWhy.length === 0) {
+      // AAPCS64 asks the attribute of the field, which the class does not say.
+      r.byValueWhy = "a field of it has its own `aligned` attribute"
+    }
+    if (r.laid) {
+      // Under `#pragma pack` the Microsoft rule packs bitfields as no marker
+      // says, so a class for Windows gives each one its place.
+      const windows = this.triple.indexOf("windows") >= 0
+      r.form = layoutForm(laid, r.size, r.align, overlaid || (windows && bitfields))
+    }
     return ""
+  }
+
+  /** The members of a struct no layout was read for: its fields, which the natural rule places. */
+  plainMembers(r: CRecord): void {
+    r.members = []
+    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length && i < r.fieldBitfields.length; i++) {
+      const m = new CMember(r.fieldNames[i], r.fieldTypes[i], false)
+      m.bits = r.fieldBitfields[i] ? 0 : -1
+      r.members.push(m)
+    }
+  }
+
+  /** Whether `m` is a union of which a class holds nothing, so the struct around it can do without. */
+  isHollow(m: CMember): boolean {
+    const t = this.resolve(m.type)
+    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+    return index >= 0 && index < this.records.length && this.records[index].hollow
+  }
+
+  /** Whether the class holds a `CPtr` in `m`, which has a Nish type. */
+  carriesPointer(m: CMember): boolean {
+    const t = this.resolve(m.type)
+    if (t.pointers > 0 || t.base === BASE_FNPTR) {
+      return true
+    }
+    const index = t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
+    return index >= 0 && index < this.records.length && this.records[index].holdsPointer
+  }
+
+  /** Keeps `r` from crossing by value when the class of its member `m` does not cross either. */
+  noteByValue(r: CRecord, m: CMember): void {
+    const t = this.resolve(m.type)
+    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+    if (index >= 0 && index < this.records.length && r.byValueWhy.length === 0) {
+      const inner = this.records[index].byValueWhy
+      r.byValueWhy = inner.length > 0 ? `in its field \`${m.name}\`, ${inner}` : ""
+    }
+  }
+
+  /** The Nish type of member `m`, the one at `index`, or `!` and why the class cannot hold it. */
+  memberType(m: CMember, index: i32): string {
+    if (m.name.length === 0) {
+      return "!an anonymous member"
+    }
+    if (!isIdent(m.name)) {
+      return `!field ${index + 1}'s name is not an ASCII identifier`
+    }
+    const field = `!field \`${m.name}\` is `
+    if (m.bits === 0) {
+      return `${field}a bitfield`
+    }
+    if (isFieldReserved(m.name)) {
+      return `${field}named with a word Nish reserves`
+    }
+    const t = this.resolve(m.type)
+    const type = m.bits > 0 ? this.bitfieldType(t) : this.fieldType(t)
+    if (type.startsWith("!")) {
+      return `${field}${type.slice(1)}`
+    }
+    if (m.shared && this.carriesPointer(m)) {
+      return `${field}a pointer in a union, which a write to another member would forge`
+    }
+    return type
+  }
+
+  /** The type a bitfield declared with `t` reads as, or `!` and the reason it has none. */
+  bitfieldType(t: CType): string {
+    if (t.aligned) {
+      return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.bitScalar.length > 0) {
+      return t.bitScalar
+    }
+    const value = this.valueType(t)
+    return value === "boolean" ? "u8" : value
+  }
+
+  /** Member `m` of Nish type `type` with the width and alignment Nish gives that type. */
+  laidField(m: CMember, type: string): LaidField {
+    const t = this.resolve(m.type)
+    if (t.base === BASE_ARRAY && t.pointers === 0) {
+      const width = this.bytesOf(this.valueType(this.resolve(t.element)))
+      return new LaidField(m.offset, m.bit, m.bits, width * t.length, width)
+    }
+    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+    if (index >= 0 && index < this.records.length) {
+      const inner = this.records[index]
+      return new LaidField(m.offset, m.bit, m.bits, inner.size, inner.align)
+    }
+    const bytes = this.bytesOf(type)
+    return new LaidField(m.offset, m.bit, m.bits, bytes, bytes)
+  }
+
+  /** The bytes of the scalar or pointer `type`, which are its alignment too. */
+  bytesOf(type: string): i32 {
+    const bytes = scalarBytes(type)
+    if (bytes > 0) {
+      return bytes
+    }
+    return this.triple.startsWith("wasm32") ? 4 : 8
+  }
+
+  /**
+   * Names each nameless struct and union after the field it is the type of,
+   * `outer.field` in the report and `outer_field` as a class, and gives the
+   * field that name to look it up by. A C11 anonymous one has no field, and
+   * its members are the outer struct's.
+   */
+  nameNameless(): void {
+    for (const r of this.records) {
+      if (!r.complete) {
+        continue
+      }
+      if (r.key.length > 0 && !r.nameless) {
+        r.scope = r.className
+        r.lvalue = r.nameClash.length > 0 ? "" : `(*(${r.typedefNamed ? r.className : r.key}*)0)`
+      }
+      if (r.lvalue.length === 0) {
+        continue
+      }
+      for (let i = 0; i < r.fieldRecords.length && i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
+        const index = r.fieldRecords[i]
+        if (index < 0 || index >= this.records.length || !r.fieldTypes[i].endsWith(")")) {
+          continue
+        }
+        const inner = this.records[index]
+        const name = r.fieldNames[i]
+        inner.nameless = true
+        inner.scope = name.length > 0 ? `${r.scope}.${name}` : r.scope
+        inner.lvalue = name.length > 0 ? `${r.lvalue}.${name}` : r.lvalue
+        if (name.length > 0) {
+          inner.key = `${inner.isUnion ? "union" : "struct"} ${inner.scope}`
+          inner.className = splitByte(inner.scope, 46).join("_")
+          this.tags.set(inner.key, index)
+          r.fieldTypes[i] = inner.key
+        }
+      }
+    }
+  }
+
+  /** Whether `key` is a name `nameNameless` made up, which no C source can spell. */
+  isNameless(key: string): boolean {
+    const index = this.recordOf(key)
+    return index >= 0 && index < this.records.length && this.records[index].nameless
+  }
+
+  /** Whether the natural rule may not place the fields of `r`, so clang has to say where they are. */
+  needsLayout(r: CRecord): boolean {
+    return (
+      r.inHeader &&
+      r.complete &&
+      (r.isUnion ||
+        r.layout.length > 0 ||
+        r.fieldBitfields.some((bitfield) => bitfield) ||
+        r.fieldRecords.some((index) => index >= 0))
+    )
+  }
+
+  /**
+   * Asks clang where it puts each member of the header's structs and unions,
+   * when any of them needs asking. All of them are then measured, since a
+   * struct's place in another needs its size. One that clang does not list
+   * stays without a class.
+   */
+  readLayouts(): void {
+    let needed = false
+    for (const r of this.records) {
+      needed = needed || this.needsLayout(r)
+    }
+    if (this.failure.length > 0 || !needed) {
+      return
+    }
+    const probe = new StringBuilder()
+    probe.add(`#include "${this.headerAbs}"\n`)
+    const undone = new StringSet()
+    const structs = new StringBuilder()
+    for (let i = 0; i < this.records.length; i++) {
+      const r = this.records[i]
+      if (!r.inHeader || !r.complete || r.key.length === 0 || r.lvalue.length === 0) {
+        continue
+      }
+      // A macro of the header may have the name of a tag or a field.
+      for (const name of splitByte(r.scope, 46)) {
+        if (isIdent(name) && !undone.has(name)) {
+          undone.add(name)
+          probe.add(`#undef ${name}\n`)
+        }
+      }
+      const wrapper = layoutProbeName(i)
+      structs.add(`struct ${wrapper} { __typeof__(${r.lvalue}) m; };\n`)
+      structs.add(`_Static_assert(sizeof(struct ${wrapper}) >= 0, "");\n`)
+    }
+    probe.add(structs.toText())
+    const argv = this.clangArgs()
+    argv.push("-fsyntax-only")
+    argv.push("-w")
+    argv.push("-fno-color-diagnostics")
+    argv.push("-Xclang")
+    argv.push("-fdump-record-layouts")
+    this.addSource(argv, this.probePath())
+    const run = this.clang(argv, probe.toText(), false)
+    if (run.status !== 0) {
+      return
+    }
+    this.measured = true
+    for (const layout of readRecordLayouts(clangText(run.out))) {
+      if (layout.id < 0 || layout.id >= this.records.length) {
+        continue
+      }
+      const r = this.records[layout.id]
+      const members: CMember[] = []
+      if (this.collectMembers(r, layout.root, r.isUnion, members)) {
+        r.members = members
+        r.size = layout.size
+        r.align = layout.align
+        r.laid = true
+      }
+    }
+  }
+
+  /**
+   * Adds the members of `r` that `node` lists to `out`, those of a C11
+   * anonymous struct or union in its place, and answers whether the two agree
+   * on every field.
+   */
+  collectMembers(r: CRecord, node: LayoutNode, shared: boolean, out: CMember[]): boolean {
+    if (node.children.length !== r.fieldNames.length) {
+      return false
+    }
+    for (let i = 0; i < r.fieldNames.length && i < node.children.length; i++) {
+      const child = node.children[i]
+      const name = r.fieldNames[i]
+      if (
+        !child.isNamed(name) ||
+        i >= r.fieldTypes.length ||
+        i >= r.fieldRecords.length ||
+        i >= r.fieldBitfields.length ||
+        r.fieldBitfields[i] !== child.bits >= 0
+      ) {
+        return false
+      }
+      const index = r.fieldRecords[i]
+      if (name.length === 0 && r.fieldBitfields[i]) {
+        // `unsigned : 3;` is padding, which no name reaches.
+        continue
+      }
+      if (name.length === 0 && index >= 0 && index < this.records.length) {
+        const inner = this.records[index]
+        if (!this.collectMembers(inner, child, shared || inner.isUnion, out)) {
+          return false
+        }
+        r.fieldAligned = r.fieldAligned || inner.fieldAligned
+        continue
+      }
+      const m = new CMember(name, r.fieldTypes[i], shared)
+      m.offset = child.offset
+      m.bit = child.bit
+      m.bits = child.bits
+      out.push(m)
+    }
+    return true
   }
 
   /** The Nish type of a struct field, or `!` and the reason it has none. */
@@ -4811,20 +5195,36 @@ export class Importer {
     }
     done.add(r.key)
     const fields: string[] = []
-    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
-      const t = this.resolve(r.fieldTypes[i])
+    const form = r.form
+    const placed = form !== null && form.placed
+    for (const m of r.members) {
+      if (m.left.length > 0) {
+        continue
+      }
+      const t = this.resolve(m.type)
       if (t.base === BASE_RECORD && t.pointers === 0) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
-      fields.push(`  ${this.word(r.fieldNames[i], WordKind.Ident)}: ${this.fieldType(t)}\n`)
+      fields.push(`  ${this.word(m.name, WordKind.Ident)}: ${this.placedType(m, t, placed)}\n`)
     }
+    const markers = form === null || form.markers.length === 0 ? "" : ` implements ${form.markers.join(", ")}`
     out.add(
-      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)} {\n`
+      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)}${markers} {\n`
     )
     for (const fieldsItem of fields) {
       out.add(fieldsItem)
     }
     out.add("}\n\n")
+  }
+
+  /** The type of member `m`, declared with `t`, with its bits and, when `placed`, its offset. */
+  placedType(m: CMember, t: CType, placed: boolean): string {
+    if (m.bits > 0) {
+      const bits = `CBits<${this.bitfieldType(t)}, ${this.word(`${m.bits}`, WordKind.Integer)}`
+      return placed ? `${bits}, ${this.word(`${m.offset * 8 + m.bit}`, WordKind.Integer)}>` : `${bits}>`
+    }
+    const type = this.fieldType(t)
+    return placed ? `CAt<${type}, ${this.word(`${m.offset}`, WordKind.Integer)}>` : type
   }
 
   /**
@@ -4879,7 +5279,7 @@ export class Importer {
       }
     }
     for (const r of this.records) {
-      if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
+      if (!r.inHeader || !r.complete || r.className.length === 0 || r.nameless || r.nameClash.length > 0) {
         continue
       }
       r.nameClash = this.classNameWhy(r)
@@ -4887,10 +5287,51 @@ export class Importer {
         this.classNames.add(r.className)
       }
     }
+    this.decideNameless()
     // A class decided before now saw the old names: decide it again.
     for (const recordsItem of this.records) {
       recordsItem.fit = FIT_UNKNOWN
       recordsItem.why = ""
+      recordsItem.byValueWhy = ""
+      recordsItem.holdsPointer = false
+      recordsItem.hollow = false
+      for (const m of recordsItem.members) {
+        m.left = ""
+      }
+    }
+  }
+
+  /**
+   * Gives each nameless struct a class name nothing else in the header has.
+   * The generator made the name up, so it is the one to change.
+   */
+  decideNameless(): void {
+    const taken = new StringSet()
+    for (const r of this.records) {
+      if (!r.nameless) {
+        taken.add(r.className)
+      }
+    }
+    for (const e of this.enums) {
+      for (const name of e.constNames) {
+        taken.add(name)
+      }
+    }
+    for (const m of this.macros) {
+      taken.add(m.name)
+    }
+    for (const v of this.vars) {
+      taken.add(v.name)
+    }
+    for (const r of this.records) {
+      if (!r.nameless || !r.inHeader || r.className.length === 0) {
+        continue
+      }
+      while (isIdent(r.className) && (taken.has(r.className) || this.classNameWhy(r).length > 0)) {
+        r.className = `${r.className}_`
+      }
+      r.nameClash = this.classNameWhy(r)
+      this.classNames.add(r.className)
     }
   }
 
@@ -5018,14 +5459,14 @@ export class Importer {
       if (!r.inHeader || !r.complete || !this.fits(i)) {
         continue
       }
-      for (let j = 0; j < r.fieldTypes.length && j < r.fieldNames.length; j++) {
-        const index = this.pointee(this.resolve(r.fieldTypes[j]))
+      for (const m of r.members) {
+        const index = m.left.length > 0 ? -1 : this.pointee(this.resolve(m.type))
         if (index >= 0 && index < named.length) {
           named[index] = true
         }
         this.keepCPtr(
           index,
-          `the field \`${r.fieldNames[j]}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
+          `the field \`${m.name}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
         )
       }
     }
@@ -5254,7 +5695,7 @@ export class Importer {
     if (r.nameClash.length > 0) {
       return r.nameClash
     }
-    if (r.inHeader && r.complete && !r.isUnion && r.className.length > 0) {
+    if (r.inHeader && r.complete && r.className.length > 0) {
       // `decideNames` gave it the name.
       return ""
     }
@@ -5679,6 +6120,12 @@ export class Importer {
           plainChar = plainChar || this.sawPlainChar
           names.set(r.className, owners.length)
           owners.push(`the struct \`${r.key}\``)
+          for (const m of r.members) {
+            if (m.left.length > 0) {
+              report.push(reportLine(`${r.key}.${m.name}`, `left out of the class: ${m.left}`))
+              reportLines.push(r.line)
+            }
+          }
         } else {
           report.push(reportLine(r.key, r.why))
           reportLines.push(r.line)
