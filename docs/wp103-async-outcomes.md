@@ -3,7 +3,7 @@
 **Status: S1 is this note, and S2 and S4 are built.** S2 is the outcome codes in
 the runtime, `WaitOutcome` in `nish:async` and the `std/` callers that read it.
 S4 is the lane record, the `awaitAll` of `Result`s that cancels, and the refusal
-of an `orReturn()` in a later call's arguments (NL2959). `raceAll` is design,
+of an `orReturn()` in a later call's arguments (NL2960). `raceAll` is design,
 compiled by nobody yet. What the note says of the code before S2 was checked
 against `main` at `0808d039`. The outputs in [The enum spike](#the-enum-spike)
 are what a throwaway compiler printed; its code is not merged, and where S2
@@ -453,7 +453,7 @@ join's, so a plain join, which writes none, is no safer.
 
 **S4 refuses it: `orReturn()` may not stand in the arguments of any call after a
 join's first.** This holds for every join: a plain `awaitAll`, an all-`Result`
-one, and S5's `raceAll`. It is NL2959, reported at the `orReturn()`,
+one, and S5's `raceAll`. It is NL2960, reported at the `orReturn()`,
 and its message says to bind the value on a line before the join.
 [The language](LANGUAGE.md) already refuses the same thing in a thread scope:
 the parent's `orReturn` before the join (NL2394).

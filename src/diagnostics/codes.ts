@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1163
+export const RULE_COUNT: i32 = 1164
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -254,7 +254,7 @@ const diagnosticRules = (): string[] => [
   "` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close",
   "NL2562",
   "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
-  "NL2959",
+  "NL2960",
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
   "NL2850",
   ": a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`",
@@ -1660,6 +1660,8 @@ const diagnosticRules = (): string[] => [
   "NL2233",
   "Regular expression literals are forbidden in ",
   "NL1050",
+  ", and a freestanding wasm32 build links none",
+  "NL2959",
   "` in i32 number mode (use --number-mode f64)",
   "NL2071",
   "` takes a call to an `async` function, and `",

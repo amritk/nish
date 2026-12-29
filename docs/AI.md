@@ -1344,7 +1344,7 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
   each, `NL2647`). When every call answers a `Result`, the first `Err` cancels
   the others (their waits answer at once, `cancelled()` is true) and every
-  answer is still bound; bind an `orReturn()` before the join (`NL2959`).
+  answer is still bound; bind an `orReturn()` before the join (`NL2960`).
   `spawn(f(x))` starts a task without waiting; `f` answers
   `void` or a `Result` (`NL2646`).
 - No recursion through `await`, direct or mutual (`NL2648`): write a loop.

@@ -182,11 +182,11 @@ This ends after a millisecond, not a minute.
 - To let the others run to their end, make one call answer something other
   than a `Result`: then nothing is cancelled.
 
-`orReturn()` is refused in the arguments of any call but the first (NL2959),
+`orReturn()` is refused in the arguments of any call but the first (NL2960),
 because it would return while the calls before it are still running. Bind the
 value on a line before the `awaitAll`:
 
-<!-- nish:err NL2959 -->
+<!-- nish:err NL2960 -->
 ```ts
 import { awaitAll } from "nish:async";
 

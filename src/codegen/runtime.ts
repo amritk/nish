@@ -1961,6 +1961,18 @@ export const inlineAllocator = (attrGroup: string, realign: boolean): string =>
   bumpAllocator("nish_alloc_struct", 8, realign, attrGroup)
 
 /**
+ * The runtime function `signature` declares, defined in the module as a trap:
+ * what a freestanding wasm32 build calls where the runtime has no body for it.
+ * No attribute group, because the table's says the call returns.
+ */
+export const hostlessTrap = (signature: string): string =>
+  `define internal ${signature.substring("declare ".length)} {
+entry:
+  call void @llvm.trap()
+  unreachable
+}`
+
+/**
  * The inline bump for a compact class (WP48, docs/wp48-ref32-classes.md §3.3):
  * 4-rounded and 4-aligned, so an instance of an `i32` and two links is 12
  * bytes. Every other block stays 8-aligned because `@nish_alloc_struct` and

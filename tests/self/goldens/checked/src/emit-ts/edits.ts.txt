@@ -537,6 +537,22 @@ function map<string, string, (suffix) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (suffix) => ... -> @manifestLinkFileProblem$arrow0
+function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.22.anySeedsHashKey$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: anySeedsHashKey$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (sig) => ... -> @anySeedsHashKey$arrow0
+function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void): boolean -> @nish.some$$ModuleUnit$fn.20.seedsHashKeys$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: seedsHashKeys$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (unit) => ... -> @seedsHashKeys$arrow0
 function map<string, string, (text) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.15.enumCall$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: enumCall$arrow0 nish_array_grow
@@ -4380,7 +4396,6 @@ import ImportBinding from "../checker/program" -> struct ImportBinding
 import Instantiation from "../checker/program" -> struct Instantiation
 import STRUCT_INTERFACE from "../checker/program" -> const STRUCT_INTERFACE
 import cancelsOnErr from "../features/async/check" -> function @cancelsOnErr
-import isAwaitAllShape from "../features/async/check" -> function @isAwaitAllShape
 import sourceOrder from "../checker/script" -> function @sourceOrder
 import FAILURE_SPECIFIER from "../checker/std-modules" -> const FAILURE_SPECIFIER
 import StringBuilder from "../support/strings" -> struct StringBuilder
@@ -4696,12 +4711,10 @@ function ambientCallee(walk: Walk, node: Node): string -> @ambientCallee
 function observe(walk: Walk, node: Node): string -> @observe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: StringSet.add StringSet.has Walk.failureType Walk.helperName Walk.missType Walk.refuse ambientCallee cancelsOnErr isAwaitAllShape isExecutorCall isNetExport listedWord nish_panic_index nish_str_eq
-  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.missType#0 Walk.failureType#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 ambientCallee#0 Walk.helperName#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=isAwaitAllShape#0 Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 ambientCallee#1
+  calls: StringSet.add StringSet.has Walk.failureType Walk.helperName Walk.refuse ambientCallee cancelsOnErr isExecutorCall isNetExport listedWord nish_panic_index nish_str_eq
+  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.failureType#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 Walk.refuse#0 ambientCallee#0 Walk.helperName#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 Walk.refuse#1 ambientCallee#1
   stackSites=0 stackLocals=0
-  callee -19:57 isAwaitAllShape -> @isAwaitAllShape
-  callee -16:5 Walk.missType -> @Walk.missType
   callee -13:41 listedWord -> @listedWord
   callee -12:5 StringSet.add -> @StringSet.add
   callee -9:41 listedWord -> @listedWord

@@ -18040,10 +18040,12 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="measure" }
 attributes #2 = { "wasm-import-module"="host" "wasm-import-name"="say" }
 ```
 
-A string is not an export's *parameter*: the page writes text into a `u8[]`
-of module storage with `encodeInto` and passes the byte count, and
-`nish/host/text`'s `textRead` makes the string. The `.d.ts` leaves such an
-export out and says so. The string functions are `runtime/runtime-text.c`,
+An export's `string` *parameter* is the same one pointer, `i8* noundef nonnull
+align 8`: the loader encodes the page's string into the arena under the call's
+mark, so the function reads it as it reads any other
+(`tests/link/wasm_string_param`). Text that crosses every frame goes through a
+`u8[]` of module storage instead, and `nish/host/text`'s `textRead` makes the
+string. The string functions are `runtime/runtime-text.c`,
 which `scripts/build.sh` links into a wasm module only when its IR names
 one, so a module with no string operation links byte for byte as before
 (`tests/cases/host_import_string`; `tests/run.js`, sections
