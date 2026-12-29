@@ -17,8 +17,12 @@ const startsNode = (dump: string, at: i32): boolean => {
   let i = at - 1
   while (i >= 0 && i < dump.length) {
     const c = dump.charCodeAt(i)
-    if (c === 10) return true
-    if (c !== 32 && c !== 124 && c !== 96 && c !== 45) return false
+    if (c === 10) {
+      return true
+    }
+    if (c !== 32 && c !== 124 && c !== 96 && c !== 45) {
+      return false
+    }
     i--
   }
   return true
@@ -28,7 +32,9 @@ const startsNode = (dump: string, at: i32): boolean => {
 const textStart = (line: string): i32 => {
   const plain = line.indexOf('> "')
   const inherited = line.indexOf('> Inherited "')
-  if (inherited >= 0 && (plain < 0 || inherited < plain)) return inherited + 13
+  if (inherited >= 0 && (plain < 0 || inherited < plain)) {
+    return inherited + 13
+  }
   return plain < 0 ? -1 : plain + 3
 }
 
@@ -41,7 +47,9 @@ export const annotationTexts = (dump: string): string[] | null => {
   let from = 0
   while (true) {
     const at = dump.indexOf(NODE, from)
-    if (at < 0) return texts
+    if (at < 0) {
+      return texts
+    }
     if (!startsNode(dump, at)) {
       from = at + 1
       continue
@@ -50,7 +58,9 @@ export const annotationTexts = (dump: string): string[] | null => {
     const end = newline < 0 ? dump.length : newline
     const line = dump.slice(at, end)
     const open = textStart(line)
-    if (open < 0 || !line.endsWith('"') || line.length - 1 < open) return null
+    if (open < 0 || !line.endsWith('"') || line.length - 1 < open) {
+      return null
+    }
     texts.push(line.slice(open, line.length - 1))
     from = end
   }
@@ -71,9 +81,13 @@ export class TagNote {
 
 /** The tag `text` names, or `null` when it is not a `nish:tag` this can read. */
 export const tagNote = (text: string): TagNote | null => {
-  if (!text.startsWith("nish:tag(") || !text.endsWith(")")) return null
+  if (!text.startsWith("nish:tag(") || !text.endsWith(")")) {
+    return null
+  }
   const parts = splitByte(text.slice(9, text.length - 1), 44)
-  if (parts.length !== 2) return null
+  if (parts.length !== 2) {
+    return null
+  }
   const field = trimSpaces(parts[0])
   const value = trimSpaces(parts[1])
   return isIdent(field) && isIdent(value) ? new TagNote(field, value) : null

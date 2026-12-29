@@ -197,7 +197,12 @@ export const readCBits = (ctx: CheckContext, field: FieldInfo, args: Node): bool
  * ones, so a program narrows, builds and keeps them as it does any other
  * union's; only the field's own bytes have C's layout.
  */
-export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: FieldInfo, at: Node): boolean => {
+export const collectTaggedField = (
+  ctx: CheckContext,
+  owner: StructInfo,
+  field: FieldInfo,
+  at: Node
+): boolean => {
   const what = `Field \`${field.name}\` of \`declare class ${owner.name}\``
   const tags = ctx.table.tagsOf(field.type)
   const variants = ctx.table.variantsOf(field.type)
@@ -207,7 +212,8 @@ export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: 
       return false
     }
     collectStructMembers(ctx, info)
-    const held: FieldInfo | null = info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
+    const held: FieldInfo | null =
+      info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
     const nested: StructInfo | null = held !== null ? layoutClass(ctx.program, ctx.table, held.type) : null
     if (held === null || (nested === null && !isLayoutScalar(held.type))) {
       ctx.error(
@@ -230,9 +236,7 @@ export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: 
     }
     field.tagged.push(payload)
   }
-  for (const tag of tags) {
-    field.tagValues.push(ctx.table.memberValue(tag))
-  }
+  field.tagValues = tags.map((tag) => ctx.table.memberValue(tag))
   return true
 }
 
@@ -299,7 +303,9 @@ export const resolveTagFields = (ctx: CheckContext, info: StructInfo): void => {
 const carriesCPtr = (table: TypeTable, field: FieldInfo): boolean => {
   const nested = field.nested
   if (nested === null) {
-    return table.stripNull(field.type) === T_CPTR || field.tagged.some((payload) => carriesCPtr(table, payload))
+    return (
+      table.stripNull(field.type) === T_CPTR || field.tagged.some((payload) => carriesCPtr(table, payload))
+    )
   }
   return nested.fields.some((inner) => carriesCPtr(table, inner))
 }
@@ -348,7 +354,12 @@ export const needsByteBody = (info: StructInfo): boolean => {
   }
   for (const field of info.fields) {
     const nested = field.nested
-    if (field.cOffset >= 0 || field.bitWidth >= 0 || field.tagged.length > 0 || (nested !== null && nested.byteBody)) {
+    if (
+      field.cOffset >= 0 ||
+      field.bitWidth >= 0 ||
+      field.tagged.length > 0 ||
+      (nested !== null && nested.byteBody)
+    ) {
       return true
     }
   }

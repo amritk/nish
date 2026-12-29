@@ -65,7 +65,7 @@ const memberOf = ({ name, members }, i) => {
   const [, type, length] = /^(\w+?)(?:\[(\d+)\])?$/.exec(members[i])
   const variant = `${name}_${name}_K${i}`
   if (type in PAYLOADS) {
-    const leaves = PAYLOADS[type].map((scalar, j) => ({ scalar, c: `.f${j}`, nish: `.f${j}` }))
+    const leaves = PAYLOADS[type].map((leaf, j) => ({ scalar: leaf, c: `.f${j}`, nish: `.f${j}` }))
     return { variant, c: `${type} m${i}`, nish: type, holder: null, leaves }
   }
   const scalar = SCALARS[type]
@@ -175,7 +175,7 @@ const cFunctions = (shape) => {
   ]
 }
 
-const c = [
+const cSource = [
   "double last_total;",
   "double lastTotal(void) { return last_total; }",
   "void *pointerAt(long long n) { return (void *)(__INTPTR_TYPE__)n; }",
@@ -315,7 +315,7 @@ const nishFunctions = (shape) => {
   ]
 }
 
-const nish = [
+const nishSource = [
   "declare function lastTotal(): f64",
   "declare function pointerAt(n: i64): CPtr",
   "declare function addressOf(p: CPtr): i64",
@@ -345,8 +345,8 @@ const expected = shapes
 
 /** The table `tests/suite/abi-conformance.js` holds to clang, of the form `shapes.js` gives its own. */
 export const tagged = () => ({
-  c,
-  nish,
+  c: cSource,
+  nish: nishSource,
   header: `${header}\n`,
   nishReads: [...nishClasses, importReads].join("\n"),
   importReads,

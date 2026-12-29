@@ -99,3 +99,34 @@ int tagged_use(struct tagged_event *e, struct tagged_anonymous *a, struct tagged
                struct tagged_bit_tag *b, struct tagged_no_tag *t, struct tagged_wide_tag *l, struct tagged_one *o,
                struct tagged_inside *i, struct tagged_two *d, struct tagged_clash *c,
                struct tagged_clash_TAGGED_KEY *ck, struct tagged_clash_data_tag *ct);
+
+/* What tagged.refusals.json defines, each an annotation the import stops at. */
+#ifdef BAD_NOTE
+#if BAD_NOTE == 1
+#define BAD_TEXT "nish:owns"
+#elif BAD_NOTE == 2
+#define BAD_TEXT "nish:tag(kind)"
+#elif BAD_NOTE == 3
+#define BAD_TEXT "nish:tag(kind, 3)"
+#elif BAD_NOTE == 4
+#define BAD_TEXT "nish:tag(kind, TAGGED_NONE)"
+#elif BAD_NOTE == 5
+#define BAD_TEXT "nish:tag(kind, TAGGED_TOO_WIDE)"
+#elif BAD_NOTE == 6
+#define BAD_TEXT "nish:tag(other, TAGGED_TXT)"
+#elif BAD_NOTE == 7
+#define BAD_TEXT "nish:tag(kind, TAGGED_KEY)"
+#endif
+enum tagged_wide_kind { TAGGED_TOO_WIDE = 3000000000u };
+struct tagged_bad {
+  int kind;
+  int other;
+  union { int a __attribute__((annotate(BAD_TEXT))); int b NISH_TAG(kind, TAGGED_KEY); } data;
+};
+#endif
+#ifdef BAD_FIELD
+struct tagged_bad { int kind; int a NISH_TAG(kind, TAGGED_KEY); };
+#endif
+#ifdef BAD_FUNCTION
+void tagged_bad(void) NISH_TAG(kind, TAGGED_KEY);
+#endif

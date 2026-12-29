@@ -1020,19 +1020,33 @@ const NOTE_COPY: i32 = -2
 
 /** Whether the integer type `type`, of at most 32 bits, holds `value`. */
 const holdsInteger = (type: string, value: i32): boolean => {
-  if (type === "i32") return true
-  if (type === "i8") return value >= -128 && value <= 127
-  if (type === "i16") return value >= -32768 && value <= 32767
-  if (value < 0) return false
-  if (type === "u8") return value <= 255
+  if (type === "i32") {
+    return true
+  }
+  if (type === "i8") {
+    return value >= -128 && value <= 127
+  }
+  if (type === "i16") {
+    return value >= -32768 && value <= 32767
+  }
+  if (value < 0) {
+    return false
+  }
+  if (type === "u8") {
+    return value <= 255
+  }
   return type === "u32" || value <= 65535
 }
 
 /** What `text`, an annotation the header wrote, is called in a message. */
 const shownNote = (text: string): string => {
-  if (text.length > 80) return "a `nish:` annotation"
+  if (text.length > 80) {
+    return "a `nish:` annotation"
+  }
   for (let i = 0; i < text.length; i++) {
-    if (!isPrintable(text.charCodeAt(i))) return "a `nish:` annotation"
+    if (!isPrintable(text.charCodeAt(i))) {
+      return "a `nish:` annotation"
+    }
   }
   return `the annotation \`${text}\``
 }
@@ -1086,13 +1100,16 @@ class CVariant {
   type: string
   /** A pointer or an array, which an interface cannot hold, so a class of one field holds it. */
   held: boolean
+  /** Whether the class holds a `CPtr` in the member. */
+  pointer: boolean
 
-  constructor(member: CMember, value: string, code: i32, type: string, held: boolean) {
+  constructor(member: CMember, value: string, code: i32, type: string, held: boolean, pointer: boolean) {
     this.member = member
     this.value = value
     this.code = code
     this.type = type
     this.held = held
+    this.pointer = pointer
   }
 }
 
@@ -3629,10 +3646,7 @@ export class Importer {
   carriesPointer(m: CMember): boolean {
     const tagged = m.tagged
     if (tagged !== null) {
-      for (const v of tagged.variants) {
-        if (this.carriesPointer(v.member)) return true
-      }
-      return false
+      return tagged.variants.some((v) => v.pointer)
     }
     const t = this.resolve(m.type)
     if (t.pointers > 0 || t.base === BASE_FNPTR) {
@@ -3695,7 +3709,10 @@ export class Importer {
     }
     const u = this.records[m.union]
     // The name made up for an anonymous union gives way to a member that has it.
-    while (m.type.length === 0 && r.members.filter((other: CMember): boolean => other.name === m.name).length > 1) {
+    while (
+      m.type.length === 0 &&
+      r.members.filter((other: CMember): boolean => other.name === m.name).length > 1
+    ) {
       m.name = `${m.name}_`
     }
     const field = `!field \`${m.name}\` is `
@@ -3726,7 +3743,8 @@ export class Importer {
       this.addVariant(tagged, u, m, u.tagMembers[i], u.tagValues[i], tag)
     }
     if (tagged.variants.length < 2) {
-      const lost = tagged.lostNames.length > 0 ? `: \`${tagged.lostNames[0]}\` has none, ${tagged.lostWhys[0]}` : ""
+      const lost =
+        tagged.lostNames.length > 0 ? `: \`${tagged.lostNames[0]}\` has none, ${tagged.lostWhys[0]}` : ""
       return `${field}a tagged union with fewer than two members a declare class can hold${lost}`
     }
     m.tagged = tagged
@@ -3768,7 +3786,12 @@ export class Importer {
    * tag of type `tag`, or notes why the module does without it.
    */
   addVariant(tagged: CTagged, u: CRecord, m: CMember, index: i32, name: string, tag: string): void {
-    if (index < 0 || index >= u.fieldNames.length || index >= u.fieldTypes.length || index >= u.fieldBitfields.length) {
+    if (
+      index < 0 ||
+      index >= u.fieldNames.length ||
+      index >= u.fieldTypes.length ||
+      index >= u.fieldBitfields.length
+    ) {
       return
     }
     const member = new CMember(u.fieldNames[index], u.fieldTypes[index], false)
@@ -3794,7 +3817,7 @@ export class Importer {
     }
     const t = this.resolve(member.type)
     const held = t.pointers > 0 || t.base === BASE_FNPTR || t.base === BASE_ARRAY
-    tagged.variants.push(new CVariant(member, name, code, type, held))
+    tagged.variants.push(new CVariant(member, name, code, type, held, this.carriesPointer(member)))
   }
 
   /** The type a bitfield declared with `t` reads as, or `!` and the reason it has none. */

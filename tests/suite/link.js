@@ -5603,6 +5603,111 @@ int main(void) { return run(); }
             "1 -33 1094624909430 1 200\n9 21 8000 -300\n1 131585 513 2 -7 8 99\n12 34 0.5\n1\n0 -5 1094624909431 0 200\n2.5\n",
         shown(layoutsRun)
       )
+
+      // WP99 S6: `tests/c-import/tagged.h` for this host. C sets a tag and
+      // writes the member it means, and Nish reads that member; Nish writes a
+      // member, which sets the tag C reads.
+      const taggedModule = path.join(cImportDir, "tagged.ts")
+      const taggedImport = cImport(["tagged.h", "-o", taggedModule])
+      fs.appendFileSync(
+        taggedModule,
+        `
+const shownMember = (e: tagged_event): string => {
+  const d = e.data
+  switch (d.type) {
+    case tagged_event_data_tag.TAGGED_KEY:
+      return \`key \${d.key.code} \${d.key.at}\`
+    case tagged_event_data_tag.TAGGED_KEY_AGAIN:
+      return \`again \${d.key.code}\`
+    case tagged_event_data_tag.TAGGED_NEG:
+      return \`neg \${d.neg === 1.5}\`
+    case tagged_event_data_tag.TAGGED_TXT:
+      return \`txt \${d.txt}\`
+    case tagged_event_data_tag.TAGGED_PTR:
+      return \`ptr \${d.name.value === null}\`
+    case tagged_event_data_tag.TAGGED_BUF:
+      return \`buf \${d.buf.value[0]}\`
+  }
+}
+declare function fill(e: tagged_event, which: i32): void
+declare function fill_anonymous(a: tagged_anonymous): void
+const put = (h: tagged_holds_named, v: tagged_holds_named_TAGGED_KEY | tagged_holds_named_TAGGED_BUF): void => {
+  h.u = v
+}
+export const run = (): i32 => {
+  const e: tagged_event = new tagged_event()
+  const tags: i32[] = [3, 10, -2, 700, 8, 9]
+  for (const tag of tags) {
+    fill(e, tag)
+    console.log(\`\${shownMember(e)} \${e.after}\`)
+  }
+  const a: tagged_anonymous = new tagged_anonymous()
+  fill_anonymous(a)
+  const u: tagged_anonymous_TAGGED_KEY | tagged_anonymous_TAGGED_TXT | tagged_anonymous_TAGGED_SELF = a.by_kind_
+  if (u.kind === tagged_anonymous_by_kind__tag.TAGGED_TXT) {
+    console.log(\`\${u.real === 0.25} \${a.by_kind}\`)
+  }
+  const h: tagged_holds_named = new tagged_holds_named()
+  const half: f64 = 2.5
+  const v: tagged_holds_named_TAGGED_BUF = { which: tagged_holds_named_u_tag.TAGGED_BUF, d: half }
+  put(h, v)
+  console.log(\`\${h.which} \${tagged_take(h)}\`)
+  return 0
+}
+`
+      )
+      const taggedC = path.join(cImportDir, "tagged-lib.c")
+      fs.writeFileSync(
+        taggedC,
+        `#include ${JSON.stringify(path.join(fixtures, "tagged.h"))}
+void fill(struct tagged_event *e, int which) {
+  e->type = which;
+  e->after = which + 1;
+  switch (which) {
+  case TAGGED_KEY: case TAGGED_KEY_AGAIN: e->data.key.code = 41; e->data.key.at = 200; break;
+  case TAGGED_NEG: e->data.neg = 1.5; break;
+  case TAGGED_TXT: e->data.txt = 1LL << 40; break;
+  case TAGGED_PTR: e->data.name = "x"; break;
+  case TAGGED_BUF: e->data.buf[0] = 65; break;
+  }
+}
+void fill_anonymous(struct tagged_anonymous *a) { a->kind = TAGGED_TXT; a->real = 0.25f; a->by_kind = 6; }
+int tagged_take(struct tagged_holds_named v) { return v.which == TAGGED_BUF ? (int)(v.u.d * 10) : -1; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const taggedLl = path.join(cImportDir, "tagged.ll")
+      const taggedBuilt =
+        taggedImport.status === 0
+          ? spawnNish([taggedModule, "-o", taggedLl], { encoding: "utf8" })
+          : taggedImport
+      const taggedExe = path.join(cImportDir, "tagged")
+      const taggedBuild = [path.join(root, "scripts", "build.sh"), taggedLl]
+      taggedBuild.push(path.join(root, "runtime", "runtime.c"), taggedC, "-o", taggedExe)
+      const taggedLinked =
+        taggedBuilt.status === 0 ? spawnSync("bash", taggedBuild, { encoding: "utf8" }) : taggedBuilt
+      const taggedRun =
+        taggedLinked.status === 0 ? spawnSync(taggedExe, [], { encoding: "utf8" }) : taggedLinked
+      check(
+        "c-import: each member of a tagged union C fills reads by its tag, and one Nish writes sets the tag C reads",
+        taggedRun.status === 0 &&
+          taggedRun.stdout ===
+            "key 41 200 4\nagain 41 11\nneg true -1\ntxt 1099511627776 701\nptr false 9\nbuf 65 10\ntrue 6\n9 25\n",
+        shown(taggedRun)
+      )
+      // c-import counts the annotations in clang's JSON dump and reads their
+      // words from its text dump, so the two must list the same ones.
+      const annotations = (form) => {
+        const args = ["-fsyntax-only", "-Xclang", form, path.join(fixtures, "tagged.h")]
+        const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26 })
+        return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|\bAnnotateAttr 0x/).length - 1
+      }
+      check(
+        "c-import: clang's JSON and text dumps of tagged.h list the same number of annotations",
+        annotations("-ast-dump=json") > 0 && annotations("-ast-dump=json") === annotations("-ast-dump"),
+        `json ${annotations("-ast-dump=json")}, text ${annotations("-ast-dump")}`
+      )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")
       const arm = ["--target", "aarch64-unknown-linux-gnu"]
@@ -6618,15 +6723,10 @@ export const main = (): i32 => {
         )
         fs.chmodSync(cc, 0o755)
         const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
-        const args = [
-          `${header}.h`,
-          "--overrides",
-          `${header}.overrides.json`,
-          "-D",
-          "WRAP_SCALE=3",
-          "-o",
-          spoiledTs,
-        ]
+        const overrides = fs.existsSync(path.join(fixtures, `${header}.overrides.json`))
+          ? ["--overrides", `${header}.overrides.json`]
+          : []
+        const args = [`${header}.h`, ...overrides, "-D", "WRAP_SCALE=3", "-o", spoiledTs]
         const run = cImport(args, { CC: cc })
         check(
           `c-import: a clang that spoils ${name} is refused with "${message}"`,
@@ -6636,7 +6736,7 @@ export const main = (): i32 => {
       }
       const textDump = '*" -ast-dump "*'
       // Each edits the first mark clang wrote, so no other line is at fault.
-      const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+      const badMark = (edit, attr = "OwnershipAttr") => `clang "$@" | sed -E '0,/${attr}/{/${attr}/${edit}}'`
       const unreadMarks = "cannot read the ownership attributes"
       spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
       spoiled(
@@ -6649,6 +6749,10 @@ export const main = (): i32 => {
       spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
       spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
       spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
+      const unreadNotes = "cannot read the annotations clang lists for"
+      spoiled("an annotation count", textDump, badMark("d", "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation line", textDump, badMark('s/"$/x/', "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation's quote", textDump, badMark('s/> "/> /', "AnnotateAttr"), "tagged", unreadNotes)
       spoiled(
         "the wrappers",
         '*" -emit-llvm "*',

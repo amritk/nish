@@ -30,6 +30,8 @@
  * A header may also have `<name>.refusals.json`: a list of
  * `{ "overrides": {...}, "message": "..." }`, each an override file the
  * import must refuse, exiting 1, writing nothing and printing the message.
+ * An entry's `"flags": ["-D", "BAD"]` are that import's own arguments, for a
+ * refusal of what the header itself says.
  *
  * Prints one line per header, `ok <name>` or `FAIL <name>` with the first
  * differing line, and exits 1 when any fails (2 when clang is missing).
@@ -145,11 +147,24 @@ for (const header of headers) {
   }
   const out = path.join(scratch, `${name}.ts`)
   const file = path.join(scratch, `${name}.overrides.json`)
-  for (const [at, { overrides, message }] of JSON.parse(fs.readFileSync(listed, "utf8")).entries()) {
+  for (const [at, { overrides, flags = [], message }] of JSON.parse(
+    fs.readFileSync(listed, "utf8")
+  ).entries()) {
     fs.writeFileSync(file, JSON.stringify(overrides))
     fs.rmSync(out, { force: true })
     const target = targetOf(name)
-    const args = ["c-import", header, "--overrides", file, ...flagsOf(name), "--target", target, "-o", out]
+    const args = [
+      "c-import",
+      header,
+      "--overrides",
+      file,
+      ...flagsOf(name),
+      ...flags,
+      "--target",
+      target,
+      "-o",
+      out,
+    ]
     const run = spawnSync(nish, args, { cwd: here, encoding: "utf8", timeout: 120_000 })
     const companion = takeCompanion(path.join(scratch, `${name}.c`))
     if (run.status === 1 && run.stderr.includes(message) && !fs.existsSync(out) && companion === null) {
