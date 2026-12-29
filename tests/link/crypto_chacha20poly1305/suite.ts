@@ -37,6 +37,7 @@ import {
 import {
   ctChacha20Poly1305TagMatch,
   ctPoly1305Block,
+  ctPoly1305Blocks26,
   ctPoly1305Blocks64,
   ctPoly1305Clamp,
   ctPoly1305Clamp64,
@@ -117,26 +118,29 @@ const counting = (n: i32, start: i32): u8[] => {
 };
 
 /**
- * Poly1305 on the fixture's copies of the module's cores, padding a short last
- * block as RFC 8439 §2.5.1 does (a 0x01 byte, then zeros, and no 2^128 bit).
+ * The short last block of `msg` from `at`, padded as RFC 8439 §2.5.1 does: a
+ * 0x01 byte, then zeros. Its caller adds no 2^128 bit.
  */
+const lastBlock = (msg: u8[], at: i32): u8[] => {
+  const last: u8[] = new Array<u8>(16);
+  const left: i32 = toI32(msg.length) - at;
+  for (let i: i32 = 0; i < left && i < 16; i++) {
+    last[i] = msg[at + i];
+  }
+  last[left] = toU8(1);
+  return last;
+};
+
+/** Poly1305 on the fixture's copies of the module's 26-bit cores. */
 const fixtureTag = (key: u8[], msg: u8[]): string => {
   const h: u64[] = new Array<u64>(5);
   const r: u64[] = new Array<u64>(5);
   ctPoly1305Clamp(key, r);
   const len: i32 = toI32(msg.length);
-  let at: i32 = 0;
-  while (len - at >= 16) {
-    ctPoly1305Block(h, r, msg, at, toU64(0x1000000));
-    at = at + 16;
-  }
-  if (at < len) {
-    const last: u8[] = new Array<u8>(16);
-    for (let i: i32 = 0; at + i < len && i < 16; i++) {
-      last[i] = msg[at + i];
-    }
-    last[len - at] = toU8(1);
-    ctPoly1305Block(h, r, last, 0, toU64(0));
+  const end: i32 = len - (len % 16);
+  ctPoly1305Blocks26(h, r, msg, end);
+  if (end < len) {
+    ctPoly1305Block(h, r, lastBlock(msg, end), 0, toU64(0));
   }
   const tag: u8[] = new Array<u8>(16);
   ctPoly1305Finish(h, key, tag);
@@ -156,12 +160,7 @@ const fixtureTag64 = (key: u8[], msg: u8[]): string => {
   const end: i32 = len - (len % 16);
   ctPoly1305Blocks64(h, r, msg, end, toU64(1));
   if (end < len) {
-    const last: u8[] = new Array<u8>(16);
-    for (let i: i32 = 0; end + i < len && i < 16; i++) {
-      last[i] = msg[end + i];
-    }
-    last[len - end] = toU8(1);
-    ctPoly1305Blocks64(h, r, last, 16, toU64(0));
+    ctPoly1305Blocks64(h, r, lastBlock(msg, end), 16, toU64(0));
   }
   const tag: u8[] = new Array<u8>(16);
   ctPoly1305Finish64(h, key, tag);

@@ -723,6 +723,13 @@ const poly1305Key = (key: u8[], r: u64[]): void => {
   }
 }
 
+/** Feeds the 16-byte blocks of `m` before `end` to the accumulator `h`, on 26-bit limbs. */
+const poly1305Blocks26 = (h: u64[], r: u64[], m: u8[], end: i32): void => {
+  for (let at: i32 = 0; at < end; at += 16) {
+    poly1305Block(h, r, m, at, toU64(POLY1305_HIGH_BIT))
+  }
+}
+
 /**
  * Feeds the whole 16-byte blocks of `m` before `end`, a multiple of 16 the
  * caller keeps inside `m`, to the accumulator `h`. `mulHighIsNative()` is a
@@ -733,9 +740,7 @@ const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
   if (mulHighIsNative()) {
     poly1305Blocks64(h, r, m, end, 1)
   } else {
-    for (let at: i32 = 0; at < end; at += 16) {
-      poly1305Block(h, r, m, at, toU64(POLY1305_HIGH_BIT))
-    }
+    poly1305Blocks26(h, r, m, end)
   }
 }
 
@@ -810,7 +815,7 @@ export const poly1305 = (key: u8[], msg: u8[]): u8[] | null => {
   poly1305Key(key, r)
   poly1305Absorb(h, r, msg, toI32(msg.length), false)
   // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
-  // `poly1305Finish`'s stores in range.
+  // the stores of both of `poly1305Tag`'s finishes in range.
   const tag: u8[] = new Array<u8>(16)
   poly1305Tag(h, key, tag)
   wipe(h)
@@ -862,7 +867,7 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
   }
   poly1305One(h, r, lengths, true)
   // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
-  // `poly1305Finish`'s stores in range.
+  // the stores of both of `poly1305Tag`'s finishes in range.
   const tag: u8[] = new Array<u8>(16)
   poly1305Tag(h, polyKey, tag)
   wipe(h)

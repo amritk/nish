@@ -10,7 +10,8 @@
 // chacha20Poly1305TagMatch in std/crypto/chacha20poly1305.ts.
 // tests/link/crypto_chacha20poly1305 imports this file and holds the copies to
 // the module: it computes RFC 8439's tags with them and compares both answers,
-// so a copy that drifts fails there. The key, the accumulator, the message and
+// so a copy that drifts fails there, on wasm32 for the 26-bit limbs, which the
+// module runs nowhere else but Node. The key, the accumulator, the message and
 // the tag are secret; the offsets and the high bit are public.
 //
 // The `loops` checks read the rest: ctChacha20Rotl, ctChacha20Core,
@@ -19,10 +20,11 @@
 // verbatim apart from the `ct` prefix and `export`: they keep the module's
 // checked indexing, since a bounds check's panic ends the program and the
 // reading follows only the path that goes on. So are the 64-bit-limb functions
-// ctPoly1305Clamp64, ctPoly1305Blocks64 and ctPoly1305Finish64, and
-// ctPoly1305Blocks, which picks a representation: it takes the 64-bit one on
-// both architectures the check reads, so its 26-bit loop is checked by itself,
-// as ctPoly1305Blocks26. The clamp and the finish keep no loop once
+// ctPoly1305Clamp64, ctPoly1305Blocks64 and ctPoly1305Finish64 (which load their
+// words through ctPoly1305Le64 above, unchecked where the module's is not), the
+// 26-bit loop ctPoly1305Blocks26, and ctPoly1305Blocks, which picks one of the
+// two: it takes the 64-bit limbs on both architectures the check reads, so the
+// 26-bit loop is checked by itself. The clamp and the finish keep no loop once
 // compiled, so theirs are `branches` checks. tests/run.js compares the text of
 // all of them with the module's, so an edit to one that misses the other fails
 // there.
@@ -431,9 +433,7 @@ export const ctPoly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void =>
   if (mulHighIsNative()) {
     ctPoly1305Blocks64(h, r, m, end, 1)
   } else {
-    for (let at: i32 = 0; at < end; at += 16) {
-      ctPoly1305Block(h, r, m, at, toU64(CT_POLY1305_HIGH_BIT))
-    }
+    ctPoly1305Blocks26(h, r, m, end)
   }
 }
 

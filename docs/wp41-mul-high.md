@@ -163,100 +163,28 @@ Two radixes were written. 44-bit limbs keep the carries out of the way, as S2's
 the base at the minimum on the two sizes the bar names, so they missed it and
 were deleted.
 
-Times are microseconds per operation on an
-`Intel(R) Xeon(R) Processor @ 2.10GHz` (4 CPUs, clang 18.1.3, Node 22.24.0): 12
-rounds, pinned to CPU 2, interleaved in rotated order with a byte-identical copy
-of the base (`b7bcd356`). A native run is built with `--profile speed`, a wasm32
-run with `--profile wasi` under Node's WASI. Each cell is the median and the
-spread; a ratio above 1 is faster than the base, and a ratio column divides
-medians unless it says otherwise.
+The two sizes the bar names, sealing, against the base (`b7bcd356`), with a
+byte-identical copy of it beside: 12 interleaved rounds a run on an Intel(R)
+Xeon(R) Processor @ 2.10GHz, pinned with `taskset -c 2`. A ratio above 1 is
+faster, and each is of medians, then of minimums. Every size, both directions, the wasm32 rows, the
+spreads and the commands are in
+[docs/BENCHMARKS.md](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3).
 
-| Run | Workload | Base | Copy | S3 | Copy, ratio | Copy, ratio of minimums | S3, ratio | S3, ratio of minimums |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | seal, 64 B | 0.568 (0.535–0.725) | 0.567 (0.535–0.749) | 0.540 (0.495–0.664) | 1.002x | 1.000x | 1.051x | 1.080x |
-| 1 | seal, 1,350 B | 4.154 (3.856–5.220) | 4.024 (3.786–4.677) | 3.692 (3.417–3.852) | 1.032x | 1.019x | 1.125x | 1.129x |
-| 1 | seal, 16 KiB | 40.89 (39.33–48.52) | 40.35 (39.34–45.84) | 35.56 (33.91–40.15) | 1.013x | 1.000x | 1.150x | 1.160x |
-| 1 | seal, 1 MiB | 2,547 (2,480–3,079) | 2,549 (2,505–2,641) | 2,231 (2,162–2,607) | 0.999x | 0.990x | 1.141x | 1.147x |
-| 1 | open, 64 B | 0.504 (0.480–0.697) | 0.510 (0.473–0.655) | 0.456 (0.442–0.580) | 0.988x | 1.015x | 1.105x | 1.086x |
-| 1 | open, 1,350 B | 3.828 (3.695–3.963) | 3.859 (3.809–4.034) | 3.383 (3.335–3.760) | 0.992x | 0.970x | 1.131x | 1.108x |
-| 1 | open, 16 KiB | 40.28 (38.49–46.93) | 39.62 (38.69–43.47) | 35.11 (34.44–38.43) | 1.017x | 0.995x | 1.147x | 1.118x |
-| 1 | open, 1 MiB | 2,598 (2,559–3,179) | 2,577 (2,541–2,619) | 2,290 (2,243–2,565) | 1.008x | 1.007x | 1.135x | 1.141x |
-| 2 | seal, 64 B | 0.549 (0.532–0.718) | 0.544 (0.531–0.573) | 0.502 (0.489–0.673) | 1.010x | 1.002x | 1.094x | 1.088x |
-| 2 | seal, 1,350 B | 3.904 (3.803–4.451) | 3.856 (3.756–5.096) | 3.379 (3.301–3.506) | 1.013x | 1.012x | 1.155x | 1.152x |
-| 2 | seal, 16 KiB | 39.82 (38.64–42.67) | 40.47 (39.37–47.65) | 34.87 (34.44–39.51) | 0.984x | 0.981x | 1.142x | 1.122x |
-| 2 | seal, 1 MiB | 2,543 (2,485–3,089) | 2,559 (2,488–3,096) | 2,218 (2,175–2,428) | 0.994x | 0.999x | 1.147x | 1.142x |
-| 2 | open, 64 B | 0.486 (0.472–0.544) | 0.492 (0.472–0.570) | 0.448 (0.431–0.613) | 0.988x | 1.000x | 1.085x | 1.094x |
-| 2 | open, 1,350 B | 4.021 (3.834–4.758) | 3.942 (3.785–4.646) | 3.458 (3.340–3.794) | 1.020x | 1.013x | 1.163x | 1.148x |
-| 2 | open, 16 KiB | 40.13 (39.57–51.22) | 39.64 (39.01–48.04) | 35.13 (33.63–36.45) | 1.012x | 1.014x | 1.142x | 1.177x |
-| 2 | open, 1 MiB | 2,588 (2,507–3,273) | 2,581 (2,470–2,654) | 2,279 (2,212–2,419) | 1.003x | 1.015x | 1.136x | 1.133x |
-
-On wasm32, where the 26-bit limbs still run:
-
-| Run | Workload | Base | Copy | S3 | Copy, ratio | Copy, ratio of minimums | S3, ratio | S3, ratio of minimums |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | seal, 64 B | 0.796 (0.756–0.861) | 0.792 (0.739–0.883) | 0.763 (0.734–0.815) | 1.005x | 1.023x | 1.043x | 1.030x |
-| 1 | seal, 1,350 B | 7.547 (7.186–11.69) | 7.479 (7.218–7.766) | 7.485 (7.183–7.697) | 1.009x | 0.996x | 1.008x | 1.000x |
-| 1 | seal, 16 KiB | 83.57 (81.59–87.10) | 82.69 (79.22–85.62) | 83.39 (78.39–96.29) | 1.011x | 1.030x | 1.002x | 1.041x |
-| 1 | seal, 1 MiB | 5,989 (5,813–6,411) | 5,973 (5,900–6,462) | 6,076 (5,880–6,445) | 1.003x | 0.985x | 0.986x | 0.989x |
-| 1 | open, 64 B | 0.756 (0.725–1.016) | 0.758 (0.724–0.772) | 0.757 (0.741–0.819) | 0.997x | 1.001x | 0.999x | 0.977x |
-| 1 | open, 1,350 B | 7.509 (7.161–7.796) | 7.534 (7.140–8.763) | 7.495 (7.314–8.463) | 0.997x | 1.003x | 1.002x | 0.979x |
-| 1 | open, 16 KiB | 78.58 (76.44–83.81) | 78.24 (76.57–126.68) | 78.45 (76.13–82.19) | 1.004x | 0.998x | 1.002x | 1.004x |
-| 1 | open, 1 MiB | 5,020 (4,759–6,255) | 5,019 (4,847–5,275) | 5,055 (4,834–5,218) | 1.000x | 0.982x | 0.993x | 0.984x |
-| 2 | seal, 64 B | 0.770 (0.740–0.791) | 0.784 (0.709–0.814) | 0.778 (0.750–0.839) | 0.983x | 1.043x | 0.990x | 0.986x |
-| 2 | seal, 1,350 B | 7.560 (7.234–8.493) | 7.483 (7.238–8.046) | 7.486 (7.261–7.808) | 1.010x | 0.999x | 1.010x | 0.996x |
-| 2 | seal, 16 KiB | 81.30 (79.66–86.13) | 80.54 (77.98–83.17) | 81.06 (77.64–86.71) | 1.009x | 1.022x | 1.003x | 1.026x |
-| 2 | seal, 1 MiB | 5,981 (5,778–6,171) | 5,900 (5,725–6,133) | 5,929 (5,652–6,087) | 1.014x | 1.009x | 1.009x | 1.022x |
-| 2 | open, 64 B | 0.753 (0.734–0.787) | 0.746 (0.702–0.803) | 0.762 (0.708–0.801) | 1.009x | 1.045x | 0.988x | 1.037x |
-| 2 | open, 1,350 B | 7.290 (6.963–7.792) | 7.351 (7.121–7.620) | 7.345 (6.795–7.588) | 0.992x | 0.978x | 0.992x | 1.025x |
-| 2 | open, 16 KiB | 75.74 (73.54–81.44) | 74.97 (73.33–80.91) | 76.56 (73.57–81.98) | 1.010x | 1.003x | 0.989x | 1.000x |
-| 2 | open, 1 MiB | 4,845 (4,693–5,572) | 4,911 (4,690–5,155) | 4,946 (4,652–5,173) | 0.987x | 1.001x | 0.980x | 1.009x |
-
-| A seal caller | Base | S3 | 44-bit limbs, not kept |
-| --- | ---: | ---: | ---: |
-| native `.text`, `--profile speed` | 15,216 B | 14,608 B | 14,912 B |
-| native `.text`, `--profile size` | 9,942 B | 9,236 B | 9,679 B |
-| wasm32 module, `--profile wasi` | 19,656 B | 19,649 B | 19,639 B |
-
-Every bar holds. At 16 KiB and 1 MiB the smallest native ratio for seal is
-1.122x at the minimum, over a bar of 1.1x and a copy that moved by at most 1.9%.
-On wasm32 the medians are 0.980x to 1.043x, against 0.983x to 1.014x for the
-copy, and the minimums 0.977x to 1.041x, against 0.978x to 1.045x. A longer run
-of the 64-byte messages, where a slower call would show first, reads 1.000x to
-1.004x at the median ([docs/BENCHMARKS.md](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3)).
-No caller is larger. The wasm32 module is not the same bytes: a message part of
-one block now calls the block function directly, not a loop over blocks.
-
-The 44-bit limbs, from the same native runs:
-
-| Run | Workload | 44-bit limbs | Ratio | Ratio of minimums |
+| Run | Native seal | Copy | S3 | 44-bit limbs, not kept |
 | --- | --- | ---: | ---: | ---: |
-| 1 | seal, 64 B | 0.561 (0.528–0.728) | 1.012x | 1.014x |
-| 1 | seal, 1,350 B | 4.031 (3.715–4.532) | 1.031x | 1.038x |
-| 1 | seal, 16 KiB | 39.89 (38.34–46.80) | 1.025x | 1.026x |
-| 1 | seal, 1 MiB | 2,520 (2,411–2,839) | 1.011x | 1.029x |
-| 1 | open, 64 B | 0.492 (0.468–0.660) | 1.024x | 1.026x |
-| 1 | open, 1,350 B | 3.784 (3.684–4.343) | 1.012x | 1.003x |
-| 1 | open, 16 KiB | 39.16 (38.26–42.75) | 1.028x | 1.006x |
-| 1 | open, 1 MiB | 2,543 (2,480–2,700) | 1.022x | 1.032x |
-| 2 | seal, 64 B | 0.534 (0.518–0.679) | 1.028x | 1.027x |
-| 2 | seal, 1,350 B | 3.799 (3.667–3.952) | 1.028x | 1.037x |
-| 2 | seal, 16 KiB | 39.32 (38.01–45.21) | 1.013x | 1.017x |
-| 2 | seal, 1 MiB | 2,508 (2,433–2,863) | 1.014x | 1.021x |
-| 2 | open, 64 B | 0.477 (0.464–0.671) | 1.019x | 1.017x |
-| 2 | open, 1,350 B | 3.801 (3.680–4.458) | 1.058x | 1.042x |
-| 2 | open, 16 KiB | 38.82 (37.72–43.48) | 1.034x | 1.049x |
-| 2 | open, 1 MiB | 2,512 (2,470–2,892) | 1.030x | 1.015x |
+| 1 | 16 KiB | 1.013x, 1.000x | 1.150x, 1.160x | 1.025x, 1.026x |
+| 1 | 1 MiB | 0.999x, 0.990x | 1.141x, 1.147x | 1.011x, 1.029x |
+| 2 | 16 KiB | 0.984x, 0.981x | 1.142x, 1.122x | 1.013x, 1.017x |
+| 2 | 1 MiB | 0.994x, 0.999x | 1.147x, 1.142x | 1.014x, 1.021x |
 
-Each side builds these from its own tree with its own `build/nish`, and the
-answers are checked to match:
-
-```
-export WASI_SYSROOT=/usr
-build/nish bench/crypto/aead/main.ts -o aead/ --link aead.app --profile speed --allow-panics
-build/nish bench/crypto/aead/main.ts -o aeadw/ --link aead.wasm --profile wasi --allow-panics
-taskset -c 2 ./aead.app chacha20poly1305-seal 16384 5000               # then chacha20poly1305-open, and the other sizes
-taskset -c 2 node examples/wasi-host.mjs aead.wasm chacha20poly1305-seal 16384 900
-```
+Every bar holds. The smallest native ratio is 1.122x at the minimum, over a bar
+of 1.1x and a copy that moved by at most 1.9%. On wasm32 the medians are 0.980x
+to 1.043x, against 0.983x to 1.014x for the copy, and the minimums 0.977x to
+1.041x, against 0.978x to 1.045x. A longer run of the 64-byte messages, where a
+slower call would show first, reads 1.000x to 1.004x at the median. A seal
+caller is no larger on either target. The wasm32 module is not the same bytes: a
+message part of one block now calls the block function directly, not a loop over
+blocks.
 
 ## S4: one cross product left unmasked
 
