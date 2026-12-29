@@ -642,10 +642,10 @@ const classesOf = (table: TypeTable, type: i32, into: i32[]): void => {
   }
 }
 
-/** Adds to `reached` every class a field of one in it names, and so on through theirs. */
-const closeOverFields = (contexts: CheckContext[], reached: i32[]): void => {
-  let k = 0
-  while (k < reached.length) {
+/** Adds to `reached` every class a field of one at `from` or later names, and so on through theirs. */
+const closeOverFields = (contexts: CheckContext[], reached: i32[], from: i32): void => {
+  let k = from
+  while (k >= 0 && k < reached.length) {
     const cls = reached[k]
     for (const ctx of contexts) {
       for (const info of ctx.program.structList) {
@@ -660,32 +660,37 @@ const closeOverFields = (contexts: CheckContext[], reached: i32[]): void => {
   }
 }
 
-/** The classes one signature with a `hostExportHint` hands a host, and that hint. */
+/** A signature with a `hostExportHint`, and the classes a host reaches first through it. */
 class HintedReach {
-  /** The classes the signature names, and once `closed`, those their fields reach too. */
   types: i32[]
   why: string
-  closed: boolean
 
   constructor(types: i32[], why: string) {
     this.types = types
     this.why = why
-    this.closed = false
   }
 }
 
-/** The hint of the first signature in `hinted` that reaches `type`, or null when none does. */
-const hintReaching = (contexts: CheckContext[], hinted: HintedReach[], type: i32): string | null => {
-  for (const reach of hinted) {
-    if (!reach.closed) {
-      closeOverFields(contexts, reach.types)
-      reach.closed = true
+/** Adds `types`, and the classes their fields reach, to `reached`: answers those it did not hold. */
+const reachMore = (contexts: CheckContext[], reached: i32[], types: i32[]): i32[] => {
+  const from = reached.length
+  for (const type of types) {
+    if (reached.indexOf(type) < 0) {
+      reached.push(type)
     }
+  }
+  closeOverFields(contexts, reached, from)
+  return reached.slice(from)
+}
+
+/** The hint of the signature a host reaches `type` through, empty when that signature has none. */
+const hintReaching = (hinted: HintedReach[], type: i32): string => {
+  for (const reach of hinted) {
     if (reach.types.indexOf(type) >= 0) {
       return reach.why
     }
   }
-  return null
+  return ""
 }
 
 /** The parameter list of a function, method, arrow or constructor declaration. */
@@ -730,9 +735,9 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
  * it also refuses a `c-import` module written for the other plain `char`.
  *
  * A field is refused where it is declared, which need not be where a host
- * reaches its class, so its hint is that of a signature that reaches it. A
- * class a signature without a hint reaches gets none: one the entry hands out
- * is the host's whatever another module's export does.
+ * reaches its class, so its hint is that of a signature that reaches it. The
+ * classes a signature without a hint reaches are settled first, and get none:
+ * one the entry hands out is the host's whatever another module's export does.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   refuseCharSign(contexts, mode)
@@ -803,21 +808,24 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       }
     }
   }
-  closeOverFields(contexts, reached)
+  // The classes those signatures reach, and the classes their fields reach.
+  closeOverFields(contexts, reached, 0)
+  for (const reach of hinted) {
+    reach.types = reachMore(contexts, reached, reach.types)
+  }
   for (const ctx of contexts) {
     for (const info of ctx.program.structList) {
-      if (info.origin !== ctx.program.source) {
+      if (info.origin !== ctx.program.source || reached.indexOf(info.type) < 0) {
         continue
       }
       for (const field of info.fields) {
-        if (!holdsFnRef(ctx.table, field.type)) {
-          continue
-        }
-        const why = reached.indexOf(info.type) >= 0 ? "" : hintReaching(contexts, hinted, info.type)
-        if (why !== null) {
+        if (holdsFnRef(ctx.table, field.type)) {
           ctx.error(
             fieldNode(info, field.name),
-            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``, why)
+            hostReferenceMessage(
+              `Field \`${field.name}\` of \`${info.name}\``,
+              hintReaching(hinted, info.type)
+            )
           )
         }
       }
