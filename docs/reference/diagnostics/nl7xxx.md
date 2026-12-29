@@ -2,7 +2,7 @@
 
 # NL7xxx\: deprecation warnings
 
-The 2 codes of band 7. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 3 codes of band 7. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL7001
 
@@ -23,3 +23,28 @@ The message of a warning contains:
 ```
 
 **Retired**: the deprecation of an index unchecked only by --unchecked-indexing, removed before 1.0 with the flag; `uncheckedGet` and `uncheckedSet` from `nish:unsafe` are the unchecked forms
+
+## NL7003
+
+The message of a warning contains:
+
+```log
+…` is `i32` here, not JavaScript's double (…
+```
+
+[`nl7003_bare_number.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl7003_bare_number.ts):
+
+```ts
+// NL7003: `number` is `i32` in this build, and the warning counts every one in the file.
+class Point {
+  x: number
+  constructor(x: number) {
+    this.x = x
+  }
+}
+export const main = (): number => new Point(0).x
+```
+
+```log
+`number` is `i32` here, not JavaScript's double (3 in this file); write `i32`, or `f64` for a fraction
+```

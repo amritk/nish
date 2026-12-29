@@ -6,4 +6,4 @@ const square = (x: integer<-1000, 1000>): i32 => x * x
 // through a local it was stored in, so the sum is written where it is returned.
 const polynomial = (x: integer<-1000, 1000>, k: integer<-1000, 1000>): i32 => x * x * 3 + k * 2 - 7
 
-const isPositive = (n: number): boolean => n > 0
+const isPositive = (n: i32): boolean => n > 0

@@ -53,7 +53,7 @@ const scan = (s: string): i32 => {
   return words * 7 + numbers * 3 + other
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.log("usage: cursor <file>")
     return 2

@@ -24,7 +24,7 @@ const size = (s: Shape): i32 => {
   return s.side
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(size(pick(true)))
   return 0
 }

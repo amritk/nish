@@ -2,4 +2,4 @@
 export class C {
   x: i32 = 0
 }
-export const main = (): number => new C().x
+export const main = (): i32 => new C().x

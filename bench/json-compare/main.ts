@@ -482,7 +482,7 @@ const runSerialize = (doc: u8[], iterations: i32): i64 => {
   return elapsed
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 5) {
     console.error(
       "usage: main <tokenize|typed|typed-reuse|typed-constrained|serialize|coerce> <file> <iterations> <at>"

@@ -433,8 +433,9 @@ const reportPortability = (compilation: Compilation, json: boolean, style: Warni
 /**
  * The deprecation warnings, printed the way the other two classes are and
  * ahead of both. There is no flag to silence them and `nish run` prints them
- * too: a deprecated call is one a later breaking release refuses, and the
- * program's author is the reader who has to hear it.
+ * too: each names a form a later release takes away, or one kept only for
+ * ported code (a bare `number`), and the program's author is the reader who
+ * has to hear it.
  */
 const reportDeprecations = (compilation: Compilation, json: boolean, style: WarningStyle): void => {
   reportWarnings(compilation.sink.deprecations, "deprecation", json, style)
@@ -817,7 +818,7 @@ const selfPath = (): string =>
  * `nish break`; anything with `--json`, whose stderr a tool reads; and a usage
  * error or a crash, whose stderr should say only what went wrong.
  */
-const noticeSuppressed = (status: number): boolean => {
+const noticeSuppressed = (status: i32): boolean => {
   if (status !== 0 && status !== 1) {
     return true
   }
@@ -838,7 +839,7 @@ const noticeSuppressed = (status: number): boolean => {
  * without the network, then builds the release helper and runs it from a
  * scratch directory beside it, removed afterwards.
  */
-const upgrade = (): number => {
+const upgrade = (): i32 => {
   const self = selfPath()
   const real = self.length === 0 ? "" : realPath(self)
   const plan = planUpgrade(process.argv, 2, real ?? self)
@@ -864,7 +865,7 @@ const upgrade = (): number => {
   return status
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const status = commandMain()
   if (updateNotice(noticeSuppressed(status))) {
     startNoticeCheck(selfPath())
@@ -872,7 +873,7 @@ export const main = (): number => {
   return status
 }
 
-const commandMain = (): number => {
+const commandMain = (): i32 => {
   if (process.argv.length < 2) {
     console.error(usageText(2))
     return 2
@@ -1936,7 +1937,7 @@ const commandMain = (): number => {
       asker = "--emit-ts"
     }
     console.error(
-      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): number => ...\` (or \`(): void\`)`
+      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): i32 => ...\` (or \`(): void\`)`
     )
     return 1
   }
@@ -3165,7 +3166,7 @@ const runProgram = (
   links: LinkSet,
   json: boolean,
   argsFrom: i32
-): number => {
+): i32 => {
   const cached = cachedBinary(
     emitted,
     pkg,
@@ -3454,7 +3455,7 @@ const cachedTool = (
  * Ctrl-C reaches both, but a hangup or a kill of this one alone has to stop
  * the program it started too.
  */
-const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): number => {
+const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): i32 => {
   const self = selfPath()
   if (self.length === 0) {
     reportToolchainFailure(`run: cannot find the compiler (${process.argv[0]}) to rebuild with`, json)
@@ -3607,7 +3608,7 @@ const buildIntoCache = (
   links: LinkSet,
   sqliteLines: string,
   json: boolean
-): number => {
+): i32 => {
   const problem = missingToolchain("run")
   if (problem.length > 0) {
     reportToolchainFailure(problem, json)
@@ -3708,7 +3709,7 @@ const linkProgram = (
   libExports: string,
   json: boolean,
   quiet: boolean
-): number => {
+): i32 => {
   const root = pkg.root
   if (root.length === 0) {
     reportToolchainFailure(

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 947 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 949 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -479,7 +479,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
+…` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 [`nl2038_keyof_type.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2038_keyof_type.ts):
@@ -498,7 +498,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
+Unsupported type `keyof Point` (Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 ## NL2039
@@ -506,7 +506,7 @@ Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, i8, i16, u8, 
 The message of an error contains:
 
 ```log
-` (supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
+` (supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
 ```
 
 ## NL2040
@@ -2843,7 +2843,7 @@ Duplicate parameter `a`
 The message of an error contains:
 
 ```log
-Empty array literal needs a type annotation, e.g. `const xs: number[] = []`
+Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`
 ```
 
 ## NL2200
@@ -12941,7 +12941,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false
+` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`
 ```
 
 ## NL2693
@@ -17632,4 +17632,20 @@ The message of an error contains:
 
 ```log
 `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
+```
+
+## NL2957
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2958
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
 ```
