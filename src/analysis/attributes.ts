@@ -52,6 +52,7 @@ import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
 import { isSortInstance } from "../checker/arrays"
+import { taggedMember } from "../checker/c-layout"
 import { layoutClass } from "../checker/structs"
 import {
   builtinCalleesNamed,
@@ -219,6 +220,7 @@ import {
   PANIC_FFI_LENGTH,
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
+  PANIC_FFI_TAG,
   PANIC_INDEX,
   PANIC_MAP_SEED,
   PANIC_OVERFLOW,
@@ -5281,6 +5283,22 @@ class FactCollector {
       const above = this.unit.parents.parentOf(node)
       if (above !== null && above.kind === NodeKind.Call && above.children[0] === node) {
         return // the call itself is reported through `nodeCallees`
+      }
+      if (taggedMember(program, table, node) !== null) {
+        // Both directions go by the tag, which a write reads from the object
+        // it copies out of.
+        this.facts.readsMemory = true
+        if (!isAssignmentTarget(above, node)) {
+          this.facts.effect = EFFECT_WRITE
+          this.facts.callees.add("nish_alloc_struct")
+          const tail: string[] = []
+          panicTailCallees(tail)
+          for (const callee of tail) {
+            this.facts.callees.add(callee)
+          }
+          this.noteSite(node, PANIC_FFI_TAG, false, "")
+          return
+        }
       }
       if (this.isStackOwned(receiver)) {
         return // own alloca (WP6)

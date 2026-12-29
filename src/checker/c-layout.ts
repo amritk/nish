@@ -302,6 +302,29 @@ const carriesCPtr = (table: TypeTable, field: FieldInfo): boolean => {
   return nested.fields.some((inner) => carriesCPtr(table, inner))
 }
 
+/**
+ * The C tagged union `node` names, or `null` for any other expression. Reading
+ * one copies the member its tag names into a new object, and writing one
+ * copies the object's fields out, so neither is the plain load or store of a
+ * reference that another field's is.
+ */
+export const taggedMember = (program: CheckedProgram, table: TypeTable, node: Node): FieldInfo | null => {
+  if (node.kind !== NodeKind.Member) {
+    return null
+  }
+  const type = program.nodeTypes[node.children[0].id]
+  const info = type < 0 ? null : program.structByType(table.stripNull(type))
+  if (info === null || !info.layout) {
+    return null
+  }
+  for (const field of info.fields) {
+    if (field.name === node.text && field.tagged.length > 0) {
+      return field
+    }
+  }
+  return null
+}
+
 /** Whether `field` is the tag of a C union of `info` one of whose members holds a pointer. */
 export const tagsPointer = (table: TypeTable, info: StructInfo, field: FieldInfo): boolean =>
   info.fields.some((other) => other.tagBy === field && carriesCPtr(table, other))
