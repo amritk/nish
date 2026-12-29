@@ -514,13 +514,15 @@ export const syncMainSections = () => {
   fs.rmSync(path.join(repo, "build", "fail"))
   const dirty = git("status", "--porcelain")
   git("restore", ".")
+  // A new file the failed run wrote, where the self goldens' row both reads and writes.
+  write({ "tests/self/goldens/checked/new.txt": "left\n" })
   const again = sync()
   check(
     "sync-main: a command that fails with no merge open says how to drop what was written, and that works",
     halfway.status === 1 &&
       !merging() &&
       dirty !== "" &&
-      halfway.said.includes("`git restore .` drops what was written") &&
+      halfway.said.includes("`git restore .` puts back the files it rewrote (a new one can stay)") &&
       again.status === 0 &&
       notFresh([SELF, REFERENCE, COOKBOOK, BREAK, DEMOS]).length === 0,
     `left:\n${dirty}\n${shown(halfway)}\nthen ${shown(again)}`
@@ -568,6 +570,22 @@ export const syncMainSections = () => {
     "an untracked file a generator reads",
     sync(),
     "commit or move them first:\n\n  std/new.ts\n",
+  ])
+  fork({ "README.md": "ours\n" }, { "docs/guide.md": "theirs\n" })
+  write({ "std/café.ts": "untracked\n" })
+  refused.push([
+    "an untracked file with a name git would quote",
+    sync(),
+    "commit or move them first:\n\n  std/café.ts\n",
+  ])
+  fork({ "README.md": "ours\n" }, { "README.md": "theirs\n" })
+  sync()
+  write({ "README.md": "both\n", "std/new.ts": "untracked\n" })
+  git("add", "README.md")
+  refused.push([
+    "an untracked file made while a conflict was resolved",
+    sync("--continue"),
+    "`git add` or move them first:\n\n  std/new.ts\n",
   ])
   for (const [what, r, why] of refused) {
     check(

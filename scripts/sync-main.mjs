@@ -166,9 +166,9 @@ const root = path.resolve(import.meta.dirname, "..")
 
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
 
-/** Run git, and stop the script when it fails. */
+/** Run git, with a path's non-ASCII letters as they are, and stop the script when it fails. */
 const git = (...args) => {
-  const r = run("git", args)
+  const r = run("git", ["-c", "core.quotePath=false", ...args])
   if (r.status !== 0) {
     fail(1, `git ${args.join(" ")} failed:\n${r.stderr}`)
   }
@@ -198,16 +198,30 @@ const generate = (command) => {
   if (r.status !== 0) {
     process.stdout.write(r.stdout)
     process.stderr.write(r.stderr)
-    // With no merge open the tree was clean, so all there is to drop is what
-    // the commands before this one wrote.
+    // With no merge open the tree had no changes, so all there is to put back
+    // is what the commands before this one wrote.
     const next = merging()
       ? "the merge is left open"
-      : "`git restore .` drops what was written, and then this can be run again"
+      : "`git restore .` puts back the files it rewrote (a new one can stay), and then this can be run again"
     fail(1, `\`${command}\` exited ${r.status ?? r.signal}; ${next}`)
   }
   const tail = lines(r.stdout).at(-1)
   if (tail !== undefined) {
     process.stdout.write(`  ${tail}\n`)
+  }
+}
+
+/**
+ * Stop on an untracked file a generator reads: what is made from it would be
+ * staged without it. One under a written path is a generator's own.
+ */
+const refuseUntracked = (remedy) => {
+  const untracked = lines(git("ls-files", "--others", "--exclude-standard")).filter((file) =>
+    ROWS.some((row) => matches(file, row.reads) && !matches(file, [...row.whole, ...row.partly]))
+  )
+  if (untracked.length > 0) {
+    const listed = untracked.map((file) => `  ${file}\n`).join("")
+    fail(2, `a generated file is made from these untracked files; ${remedy} or move them first:\n\n${listed}`)
   }
 }
 
@@ -219,17 +233,7 @@ const merge = () => {
   if (lines(git("status", "--porcelain", "--untracked-files=no")).length > 0) {
     fail(2, "the working tree has uncommitted changes; commit or stash them first")
   }
-  // A generator reads an untracked source too, and what it writes from one
-  // would be staged without it.
-  const untracked = lines(git("ls-files", "--others", "--exclude-standard")).filter((file) =>
-    ROWS.some((row) => matches(file, row.reads) && !matches(file, [...row.whole, ...row.partly]))
-  )
-  if (untracked.length > 0) {
-    fail(
-      2,
-      `a generated file is made from these untracked files; commit or move them first:\n\n${untracked.map((file) => `  ${file}\n`).join("")}`
-    )
-  }
+  refuseUntracked("commit")
   git("fetch", "origin", "main")
   // A conflict makes `git merge` exit 1, which `settleConflicts` handles, so
   // its status is not git()'s to judge.
@@ -296,6 +300,8 @@ const main = (argv) => {
     merge()
   } else if (!merging()) {
     fail(2, "--continue needs a merge in progress, and there is none")
+  } else {
+    refuseUntracked("`git add`")
   }
   settleConflicts()
 
