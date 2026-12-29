@@ -107,14 +107,14 @@ export const drop = (): boolean => {
   const shape = b3DefaultShapeDef()
   shape.enableContactEvents = 1
 
-  const slab = b3CreateHull(corners(20, 0.5, 20), 8, 8)
-  if (slab === null) {
-    return false
-  }
   const floorDef = b3DefaultBodyDef()
   floorDef.position.y = -0.5
   const floor = b3CreateBody(world(), floorDef)
   if (floor.index1 === 0) {
+    return false
+  }
+  const slab = b3CreateHull(corners(20, 0.5, 20), 8, 8)
+  if (slab === null) {
     return false
   }
   floorIndex[0] = b3CreateHullShape(floor, shape, slab).index1
@@ -127,6 +127,7 @@ export const drop = (): boolean => {
   if (cube === null) {
     return false
   }
+  let whole = true
   for (let i = 0; i < BOXES; i++) {
     const def = b3DefaultBodyDef()
     def.type = b3_dynamicBody
@@ -136,17 +137,21 @@ export const drop = (): boolean => {
     def.position.y = 0.6 + toF32(i) * 1.1
     const body = b3CreateBody(world(), def)
     if (body.index1 === 0) {
-      return false
+      whole = false
+      break
     }
     names[0].bodyWorld = body.world0
     bodyIndexes[i] = body.index1
     bodyGenerations[i] = body.generation
     shapeIndexes[i] = b3CreateHullShape(body, shape, cube).index1
     if (shapeIndexes[i] === 0) {
-      return false
+      whole = false
     }
   }
   b3DestroyHull(cube)
+  if (!whole) {
+    return false
+  }
   read()
   return true
 }

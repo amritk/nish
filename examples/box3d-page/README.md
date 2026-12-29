@@ -75,8 +75,8 @@ struct can name it.
 
 | | |
 | --- | --- |
-| `page.wasm` | 541,203 bytes, 230,607 gzipped |
-| one step, averaged over the first 100 | 60 to 90 us |
+| `page.wasm` | 541,253 bytes, 230,644 gzipped |
+| one step, averaged over the first 100 | 55 to 90 us |
 
 Measured on 2026-12-29 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 2.10GHz`, clang 18.1.3, at the commit that added this page. There was no

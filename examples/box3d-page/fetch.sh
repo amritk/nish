@@ -45,9 +45,11 @@ if [ -z "$archive" ] && [ -f "$into/.sha256" ] && [ "$(cat "$into/.sha256")" = "
   exit 0
 fi
 
-# The copy that is there is about to be replaced, so it has to be one this script made.
-if [ -e "$into" ] && [ ! -f "$into/.sha256" ] && [ -n "$(ls -A "$into")" ]; then
-  fail "$into holds something other than a fetched Box3D, so it was left alone"
+# What is there is about to be replaced, so it has to be empty, or to have a line
+# of `.sha256` that is a digest and nothing else, as the copies made here do.
+if [ -e "$into" ] && ! grep -Eqsx '[0-9a-f]{64}' "$into/.sha256"; then
+  held="$(ls -A "$into")"
+  [ -z "$held" ] || fail "$into holds something other than a fetched Box3D, so it was left alone"
 fi
 
 # Beside $into, so the last step is a rename and a run that is stopped halfway

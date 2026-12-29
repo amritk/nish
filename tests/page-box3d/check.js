@@ -55,19 +55,21 @@ export const runPageBox3dChecks = ({ root, nish, out, env, check, shown }) => {
   )
   fs.mkdirSync(into, { recursive: true })
   fs.writeFileSync(path.join(into, "LICENSE"), "the copy that was there\n")
+  fs.writeFileSync(path.join(into, ".sha256"), `${"0".repeat(64)}  LICENSE\n`)
   const spared = fetch()
   check(
     "page-box3d: a directory the script did not make is refused before the archive is looked at",
     spared.status === 1 &&
       spared.stderr.includes("so it was left alone") &&
-      fs.readdirSync(into).join() === "LICENSE",
+      fs.readdirSync(into).join() === ".sha256,LICENSE",
     shown(spared)
   )
-  fs.writeFileSync(path.join(into, ".sha256"), "an earlier pin\n")
+  fs.writeFileSync(path.join(into, ".sha256"), `${"0".repeat(64)}\n`)
   const kept = fetch()
   check(
     "page-box3d: a refused archive leaves the copy already there alone",
     kept.status === 1 &&
+      kept.stderr.includes("not the pinned") &&
       fs.readdirSync(path.dirname(into)).join() === "box3d" &&
       fs.readFileSync(path.join(into, "LICENSE"), "utf8") === "the copy that was there\n",
     shown(kept)
