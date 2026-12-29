@@ -55,10 +55,10 @@ stages:
     todos:
       - id: s3-spec
         content: "Write specs/rfc9000-quic-varint.md for quicVarintRead, quicVarintPut, quicVarintSize and quicPacketNumberDecode from Appendix A.1 and A.3, with the truncated-varint and out-of-range -1 rows and the range property — see VSPEC S3"
-        status: pending
+        status: completed
       - id: s3-generate
         content: "Generate the contract and test, copy rfcs/rfc9000.txt and drop the RFC9000 line — see VSPEC S3"
-        status: pending
+        status: completed
   - id: s4-json-pointer
     title: VSPEC S4 — RFC 6901 JSON Pointer syntax, escaping and resolution
     goal: "std/json-pointer.ts's RFC 6901 citation is covered by a contract on isJsonPointer, jsonPointerEscape and, if vector 0.8.x writes its JsonDocument argument, jsonPointerResolve against the §5 document."
@@ -67,13 +67,13 @@ stages:
     todos:
       - id: s4-spec
         content: "Write specs/rfc6901-json-pointer.md with the §5 pointers as isJsonPointer rows, the §3 and §4 escapes as jsonPointerEscape rows and an escape round-trip property — see VSPEC S4"
-        status: pending
+        status: completed
       - id: s4-resolve
         content: "Add jsonPointerResolve with a `/* make … */` JsonDocument built from the §5 document, or record it out of scope with the vector form it lacks — see VSPEC S4"
-        status: pending
+        status: completed
       - id: s4-generate
         content: "Generate the contract and test, copy rfcs/rfc6901.txt and drop the RFC6901 line — see VSPEC S4"
-        status: pending
+        status: completed
   - id: s5-percent-decode
     title: VSPEC S5 — RFC 3986 percent-decoding
     goal: "std/net/url.ts's RFC 3986 citation is covered by a contract on urlDecode, whose rows come from the RFC's §2.1 and §2.4 rules and python urllib command sources, UTF-8 included."
@@ -190,7 +190,7 @@ stages:
     todos:
       - id: s10a-specs
         content: "Write one spec per RFC for isDateTime/isDate/isTime (RFC 3339 §5.6, §5.8), the URI and URI-reference checkers (RFC 3986), the IRI checkers (RFC 3987), the UUID checker (RFC 4122) and the URI-template checker (RFC 6570), generate each, and drop the five json-format lines — see VSPEC S10a"
-        status: pending
+        status: completed
   - id: s10b-json-format-host-mail
     title: VSPEC S10b — std/json-format hostname, IPv4, IPv6 and email checkers
     goal: "std/json-format.ts's RFC 1123, 2673, 4291, 5321 and 5322 citations are covered by specs of its hostname, IPv4, IPv6 and email checkers."
@@ -208,7 +208,7 @@ stages:
     todos:
       - id: s12-specs
         content: "Write specs/rfc1950-zlib.md, rfc1951-deflate.md and rfc1952-gzip.md for the one-shot compress and decompress exports (window in, out buffer and index or negative code back), with python zlib/gzip command rows, a negative-code row per corrupt-stream kind and for the output limit, and a decompress-of-compress property, generate each, and drop the three lines — see VSPEC S12"
-        status: pending
+        status: completed
   - id: s13-tls-schedule
     title: VSPEC S13 — RFC 8448 TLS 1.3 key schedule in std/net/tls/schedule
     goal: "std/net/tls/schedule.ts's RFC 5869, RFC 8446 and RFC 8448 citations are covered by one spec whose rows are RFC 8448's Section 3 and Section 4 trace values."
@@ -229,10 +229,10 @@ stages:
     todos:
       - id: s14-spec
         content: "Write specs/rfc9110-http-fields.md with httpDateWrite rows as an out 29 buffer (the Section 5.6.7 date, the epoch, the last second and the null refusals) and httpFieldNameValid and httpFieldValueValid rows for the token grammar and the CR, LF and NUL refusals — see VSPEC S14"
-        status: pending
+        status: completed
       - id: s14-generate
         content: "Copy rfcs/rfc9110.txt, generate the contract and test, mutate it, and drop the http-fields.ts RFC9110 line — see VSPEC S14"
-        status: pending
+        status: completed
   - id: s15-websocket-utf8
     title: VSPEC S15 — RFC 3629 websocketIsUtf8 in std/net/websocket
     goal: "std/net/websocket.ts's RFC 3629 citation is covered by a spec of websocketIsUtf8 as a window, with RFC 3629's examples and every ill-formed sequence it names as rows."
@@ -241,10 +241,10 @@ stages:
     todos:
       - id: s15-spec
         content: "Write specs/rfc3629-websocket-utf8.md with websocketIsUtf8 window rows for the Section 7 examples, and false rows for an overlong form, a surrogate, a code point past U+10FFFF, a stray continuation byte and a sequence cut short, plus a python decode property — see VSPEC S15"
-        status: pending
+        status: completed
       - id: s15-generate
         content: "Copy rfcs/rfc3629.txt, generate the contract and test, mutate it, and drop the websocket.ts RFC3629 line — see VSPEC S15"
-        status: pending
+        status: completed
   - id: s16-temporal-ixdtf
     title: VSPEC S16 — RFC 9557 zoned date-times in std/temporal
     goal: "std/temporal.ts's RFC 9557 citation is covered by a spec of zonedDateTimeFromOrNull whose rows are RFC 9557's examples (sections 1.2, 3.3 and 4.2), read back through a string projection, and which updates the RFC 3339 spec's pointer to it."
@@ -316,6 +316,18 @@ S0, S1, S2, S5, S7 and S8b are done and S9 is deferred. The other seventeen stag
 - **Survivors.** Every contract is mutated with `vector spec mutate` before its pull request opens, with `--jobs 3`. `mutate` has no memory flag, and an uncapped run on a large contract used about 9 GB and was killed on a 14 GB machine: if memory climbs, lower `--jobs`, or run it under an outside limit (`ulimit -v`, a cgroup). Kill a survivor with an RFC-valid row first: the last run allow-listed many that such a row kills. What is left goes in the `contracts/<name>.survivors.json` sidecar with a reason that is true of that line, never into the generated contract.
 - **A row that fails is a finding.** Where a spec shows that a `std/` module breaks its RFC, the stage does not write around it, drop the row in silence or edit `std/`. The pull request opens with a `Blocked:` line. If the difference could matter for security, that line says only that a finding needs the lead, with no detail.
 - **CI.** `tests/section-reads.json` names none of the new files, so a stage's pull request selects the whole suite. Its first run is read for the `spec` section.
+
+## Run 3 — checked against `main` at b7bcd356 (2026-12-29)
+
+S3, S4, S10a, S12, S14 and S15 merged in run 2, and S9 stays deferred. Eleven stages are open: S10b, S16, S9a, S9b, S6, S8, S8a, S13, S17, S8d and S8c, merged in that order. Every export they name still exists under the same name, and the line references below are where the exports are now. vector is still pinned at 0.8.1. Where this section and Run 2's differ, this one holds; Run 2's rules on open pull requests, survivors, failing rows and CI still apply.
+
+- **The two holds are gone.** #4081 (`std/crypto/jwt.ts`) and #4076 (`std/net/hpack.ts`) merged, so S8c and S8d wait on no pull request.
+- **S10b specs today's hostname rules.** `isHostname` refuses the labels IDNA reserves since #4243. That is stricter than RFC 1123 §2.1, so the spec says so in prose and does not cite RFC 1123 for it.
+- **A spec claims only what its rows show.** Titles, prose and survivor reasons say no more than the rows prove, and every RFC section cited is opened and read first. Reviews of run 2 found this more often than anything else.
+- **Push early.** The branch is pushed and the pull request opened once the rows pass and before a long mutation run; the body says that the mutation run is still going, and is completed when it ends.
+- **The baseline moves with each merge.** Two open stages always conflict in `THIRD_PARTY_NOTICES.md` or in the generated baseline. The second one merges `main` and runs `node scripts/rfc-specs.mjs --update-baseline` again.
+- **Merging.** S10b and S16 may lower `PRE_RULE_LINES` and `PRE_RULE_SHA256` under the decision on #2677. The other nine spec a cryptographic module or one that reads the network, and wait for the owner's yes.
+- **Left out.** #4228, #4229, #4230 and #4231 are follow-ups of run 2 and are built on their own issues. Criterion 1 waits on #4228 and criterion 9 on #4229.
 
 ## VSPEC S1 — RFC 6455 websocketAcceptKey
 
@@ -407,8 +419,8 @@ vector 0.8.0 and 0.8.1 closed the class-type, computed-argument, long-repeat, UT
 | A projected class result that may be null (a `null` row on a reader returning `T \| null`; vector 0.8.x answers "returns string, not null") | S8b std/temporal `*FromOrNull` refusals (#3041), and every reader that answers null | amritk/vector#286 |
 | A class argument or result beside a `Secret<u8[]>` or a `/* window */` (vector 0.8.1's emitter answers "a class argument or result beside a Secret or a window is not emitted yet", amritk/vector's `tests/spec/emit/class_test.ts`) | S6 HmacKey, S8c jwtHmacKey and jwtEd25519SigningKey, `hmacKeyedVerify`'s window | amritk/vector#287 |
 | An input buffer read at `(buf, off)` with a fixed length the function knows (no `len`) | `outboundAddressPublic(addr, off)` and `outboundAddressText(addr, off)` (`std/net/outbound.ts:164`, `:289`) with RFC 6052 §2.4's table | amritk/vector#288 |
-| A fixed-length in-place read of a second buffer, `(tag, tagAt)`, beside a window | `hmacKeyedVerify(key, data, off, len, tag, tagAt)` (`std/crypto/hmac.ts:1653`) | amritk/vector#289 |
-| An `out` write whose result is `boolean`, not the end offset | `hmacKeyedInto` (`hmac.ts:1618`), `p256SignSha256Into` (`p256.ts:5128`), the `tls*Into` forms S13 leaves out | amritk/vector#290 |
+| A fixed-length in-place read of a second buffer, `(tag, tagAt)`, beside a window | `hmacKeyedVerify(key, data, off, len, tag, tagAt)` (`std/crypto/hmac.ts:1769`) | amritk/vector#289 |
+| An `out` write whose result is `boolean`, not the end offset | `hmacKeyedInto` (`hmac.ts:1732`), `p256SignSha256Into` (`p256.ts:5128`), the `tls*Into` forms S13 leaves out | amritk/vector#290 |
 | An exported constant as a row (`MLKEM768_EK_SIZE` is 1184) | the `*_SIZE` constants `specs/fips203-mlkem.md` and `specs/rfc6979-p256-ecdsa.md` list as out of scope | amritk/vector#291 |
 | A `u8[][]` argument | `httpFieldsCheckOutgoing(names, values)` (`std/net/http-fields.ts:423`), S14 | amritk/vector#292 |
 
@@ -438,15 +450,15 @@ Done (#3041, issue #3028 closed), with one gap: vector 0.8.x refuses a `null` ro
 
 [`std/crypto/jwt.ts`](../../std/crypto/jwt.ts): RFC 7515 Appendix A.1's HS256 JWS (the key from A.1.1, the signing input and the signature) and RFC 8037 Appendix A.4's Ed25519 signature over its JWS input, with the key built by a `/* make … */`. RFC 3629, 7518, 7519, 7797, 8259 and 8725 stay listed.
 
-`jwtSign` cannot reproduce either appendix: it writes its own protected header, `{"alg":"HS256","typ":"JWT"}` (`std/crypto/jwt.ts:1886`–`1892`), while A.1's is `{"typ":"JWT",\r\n "alg":"HS256"}` and A.4's is `{"alg":"EdDSA"}`, so the printed signatures are over other bytes. The appendix JWSs are therefore verify rows: `JwtVerifier.verify(key, src, off, len, now)` (`:1509`) with the verifier built by a `/* make … */`, `now` before A.1's `exp` of 1300819380, and the key from `jwtHmacKey(JWT_ALG_HS256, secret(...))` (`:342`) or `jwtEd25519Key(pub)` (`:479`). A JWS is attacker input, so each spec holds its refusals as rows on the verifier's error codes: the signature with one byte flipped, the header's `alg` changed to `none`, the HS256 token checked under an Ed25519 key, and the token cut at its last `.`. A `jwtSign` row signs its own header, with the expected token from a `python3 -c` HMAC or Ed25519 command over that header. If vector cannot write the verifier `make` or the `Secret` key, the form goes to S7 and the stage keeps the `jwtSign` command rows only.
+`jwtSign` cannot reproduce either appendix: it writes its own protected header, `{"alg":"HS256","typ":"JWT"}` (`std/crypto/jwt.ts:1935`–`1942`), while A.1's is `{"typ":"JWT",\r\n "alg":"HS256"}` and A.4's is `{"alg":"EdDSA"}`, so the printed signatures are over other bytes. The appendix JWSs are therefore verify rows: `JwtVerifier.verify(key, src, off, len, now)` (`:1559`) with the verifier built by a `/* make … */`, `now` before A.1's `exp` of 1300819380, and the key from `jwtHmacKey(JWT_ALG_HS256, secret(...))` (`:372`) or `jwtEd25519Key(pub)` (`:509`). A JWS is attacker input, so each spec holds its refusals as rows on the verifier's error codes: the signature with one byte flipped, the header's `alg` changed to `none`, the HS256 token checked under an Ed25519 key, and the token cut at its last `.`. A `jwtSign` row signs its own header, with the expected token from a `python3 -c` HMAC or Ed25519 command over that header. If vector cannot write the verifier `make` or the `Secret` key, the form goes to S7 and the stage keeps the `jwtSign` command rows only.
 
 ## VSPEC S8d — RFC 7541 HPACK integer and Huffman decoding
 
 **Owns:** `specs/rfc7541-hpack-decode.*`, `contracts/rfc7541-hpack-decode*.json`, `test/spec/rfc7541-hpack-decode.ts`, `rfcs/rfc7541.txt`, `.refcache/reference.RFC.7541.xml`
 
-`hpackDecodeInteger` and `hpackHuffmanDecode` in [`std/net/hpack.ts`](../../std/net/hpack.ts): C.1.1–C.1.3 (10 in a 5-bit prefix, 1337, 42) and the Huffman-coded strings of C.4. The `HpackCursor` (`new HpackCursor(buf, off, len)`, `:844`) and the `HpackHuffman` table (`new HpackHuffman()`, `:515`) go through `/* make … */`; a decode that needs the dynamic table (C.3, C.5) is out of scope until S7's call-sequence form exists.
+`hpackDecodeInteger` and `hpackHuffmanDecode` in [`std/net/hpack.ts`](../../std/net/hpack.ts): C.1.1–C.1.3 (10 in a 5-bit prefix, 1337, 42) and the Huffman-coded strings of C.4. The `HpackCursor` (`new HpackCursor(buf, off, len)`, `:858`) and the `HpackHuffman` table (`new HpackHuffman()`, `:529`) go through `/* make … */`; a decode that needs the dynamic table (C.3, C.5) is out of scope until S7's call-sequence form exists.
 
-`hpackHuffmanDecode` appends the decoded octets to `out` and answers only a status (`:748`), so C.4's decoded strings need S7's appended-output form; until then they stay out of scope with that refusal. Its status is the answer vector reads, and a header block is attacker input, so the spec holds RFC 7541's refusals as rows on the documented codes, never a panic: `hpackDecodeInteger` answers `HPACK_ERR_TRUNCATED` on `1f` alone and on `1f 9a` (a continuation byte with nothing after it) and `HPACK_ERR_INTEGER_OVERFLOW` on `1f ff ff ff ff 0f` (past 2^31 - 1) and on five continuation bytes all with the high bit set (`hpackDecodeInteger`, `:916`); `hpackHuffmanDecode` answers `HPACK_OK` on each C.4 string's bytes, `HPACK_ERR_HUFFMAN_PADDING` on padding longer than seven bits (`ff ff`, §5.2) and on padding that is not all ones, and `HPACK_ERR_HUFFMAN_EOS` on the 30-bit EOS code (`ff ff ff fc`, §5.2).
+`hpackHuffmanDecode` appends the decoded octets to `out` and answers only a status (`:762`), so C.4's decoded strings need S7's appended-output form; until then they stay out of scope with that refusal. Its status is the answer vector reads, and a header block is attacker input, so the spec holds RFC 7541's refusals as rows on the documented codes, never a panic: `hpackDecodeInteger` answers `HPACK_ERR_TRUNCATED` on `1f` alone and on `1f 9a` (a continuation byte with nothing after it) and `HPACK_ERR_INTEGER_OVERFLOW` on `1f ff ff ff ff 0f` (past 2^31 - 1) and on five continuation bytes all with the high bit set (`hpackDecodeInteger`, `:934`); `hpackHuffmanDecode` answers `HPACK_OK` on each C.4 string's bytes, `HPACK_ERR_HUFFMAN_PADDING` on padding longer than seven bits (`ff ff`, §5.2) and on padding that is not all ones, and `HPACK_ERR_HUFFMAN_EOS` on the 30-bit EOS code (`ff ff ff fc`, §5.2).
 
 ## VSPEC S9a — SHA test 3, one million a
 
@@ -505,7 +517,7 @@ Rows are RFC 8448's Section 3 trace ("Simple 1-RTT Handshake"). Only `tlsEarlySe
 | `tlsResumptionPsk(32, res_master, 00 00)` | Section 3's resumption master secret and NewSessionTicket nonce to the PSK Section 4 starts from, and `null` for a 256-byte nonce |
 | `tlsPskEarlySecret`, `tlsBinderKey` | the Section 4 resumption trace's PSK early secret and binder key |
 | `tlsExpandLabel(48, …)`, `tlsExtract(48, …)` | SHA-384 command rows, since RFC 8448 prints no TLS_AES_256_GCM_SHA384 trace |
-| `tlsExpandLabel` refusals | `null` for a length of -1, a length past 255 blocks, and a label too long for `HkdfLabel` (the doc comment at `schedule.ts:140`) |
+| `tlsExpandLabel` refusals | `null` for a length of -1, a length past 255 blocks, and a label too long for `HkdfLabel` (the doc comment at `schedule.ts:142`) |
 | `tlsTrafficKey` unknown suite | the empty answer for suite `0x1304` |
 | `tlsSuiteHashLength`, `tlsSuiteKeyLength` | 32 and 16 for `0x1301`, 48 and 32 for `0x1302`, 32 and 32 for `0x1303`, 0 and 0 for `0x1304` (RFC 8446 §B.4) |
 
@@ -539,7 +551,7 @@ RFC 9110 stays listed (`websocket.ts` cites it for the handshake). Drops `websoc
 
 **Owns:** `specs/rfc9557-temporal.*`, `contracts/rfc9557-temporal*.json`, `test/spec/rfc9557-temporal.ts`, `rfcs/rfc9557.txt`, `.refcache/reference.RFC.9557.xml`, and the `zonedDateTimeFromOrNull` line of `specs/rfc3339-temporal.md` with that spec's regenerated xml, contract and test
 
-`zonedDateTimeFromOrNull(text): ZonedDateTime | null` in [`std/temporal.ts`](../../std/temporal.ts) (`:7055`), read back through `/* project .toString(): string */`, as S8b's [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md) does for the Plain types. Value rows are RFC 9557's examples that name one zone and one consistent instant: `1996-12-19T16:39:57-08:00[America/Los_Angeles]` (§4.2, Figure 5), and the offset zone `2022-07-08T00:14:07+08:45[+08:45]` (§1.2). §3.3's `2022-07-08T00:14:07Z[Europe/Paris]`, which RFC 9557 gives as `2022-07-08T02:14:07+02:00[Europe/Paris]`, cannot be cited: both strings sit only in a `|` aside, and vector reads each as part of a longer value; it is a `python3 -c` `zoneinfo` command row instead. The reader refuses the rest of RFC 9557's examples, so each is a `null` row: Figure 6's `[u-ca=hebrew]` (it keeps only `iso8601`, `!r.isoCalendar` at `temporal.ts:7066`), §3.3's elective `2022-07-08T00:14:07+01:00[Europe/Paris]` (the offset is not one Paris has then, so `temporalResolveRead` answers `TEMPORAL_NO_INSTANT`, `:7025`) and `2022-07-08T00:14:07+01:00[knort=blargel]` (no bracketed zone, `r.zoneEnd === 0` at `:7066`; the unknown key alone would be kept, `:2793`). A named-zone row reads the zoneinfo directory (`std/temporal-tzdata.ts`, `$TZDIR` or `/usr/share/zoneinfo`): if `node tests/run.js spec` runs where it is missing, the stage keeps the offset-zone rows and says so.
+`zonedDateTimeFromOrNull(text): ZonedDateTime | null` in [`std/temporal.ts`](../../std/temporal.ts) (`:7073`), read back through `/* project .toString(): string */`, as S8b's [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md) does for the Plain types. Value rows are RFC 9557's examples that name one zone and one consistent instant: `1996-12-19T16:39:57-08:00[America/Los_Angeles]` (§4.2, Figure 5), and the offset zone `2022-07-08T00:14:07+08:45[+08:45]` (§1.2). §3.3's `2022-07-08T00:14:07Z[Europe/Paris]`, which RFC 9557 gives as `2022-07-08T02:14:07+02:00[Europe/Paris]`, cannot be cited: both strings sit only in a `|` aside, and vector reads each as part of a longer value; it is a `python3 -c` `zoneinfo` command row instead. The reader refuses the rest of RFC 9557's examples, so each is a `null` row: Figure 6's `[u-ca=hebrew]` (it keeps only `iso8601`, `!r.isoCalendar` at `temporal.ts:7066`), §3.3's elective `2022-07-08T00:14:07+01:00[Europe/Paris]` (the offset is not one Paris has then, so `temporalResolveRead` answers `TEMPORAL_NO_INSTANT`, `:7025`) and `2022-07-08T00:14:07+01:00[knort=blargel]` (no bracketed zone, `r.zoneEnd === 0` at `:7066`; the unknown key alone would be kept, `:2793`). A named-zone row reads the zoneinfo directory (`std/temporal-tzdata.ts`, `$TZDIR` or `/usr/share/zoneinfo`): if `node tests/run.js spec` runs where it is missing, the stage keeps the offset-zone rows and says so.
 
 With them go the refusals RFC 9557 requires: an offset that disagrees with a critical zone (`2022-07-08T00:14:07+01:00[!Europe/Paris]`), `Z[!u-ca=chinese][u-ca=japanese]`, `Z[u-ca=chinese][!u-ca=japanese]` and an unknown critical key `Z[!knort=blargel]`, all four of which §3.3 says a recipient MUST treat as erroneous. vector 0.8.x refuses a `null` row on a reader returning a class (S8b's gap, S7's nullable-class row), so all seven go in the spec's `Out of scope:` paragraph, naming that issue, until it ships. [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md)'s line 78 lists `zonedDateTimeFromOrNull` as out of scope because RFC 9557 is in `scripts/rfc-unspecified.txt`; this stage rewrites that line to point at `rfc9557-temporal` and regenerates that spec's xml, contract and test. Drops `temporal.ts RFC9557`.
 
