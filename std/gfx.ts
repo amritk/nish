@@ -14,7 +14,7 @@
  *       app.update = update
  *       return runApp(app)
  *     }
- *     export const main = (): number => start()
+ *     export const main = (): i32 => start()
  *
  * The same source builds for the browser: there `nish/gfx` is
  * `std/gfx.wasm32.ts`, whose `runApp` stores the settings for

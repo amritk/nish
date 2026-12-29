@@ -19,7 +19,7 @@ import { Options } from "../driver/options"
 
 const USAGE: string = "usage: dump_checked [--number-mode f64] <file>"
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error(USAGE)
     return 2

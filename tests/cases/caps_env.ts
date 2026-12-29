@@ -5,7 +5,7 @@ const setting = (name: string): string => {
   return value === null ? "<unset>" : value;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(setting("NISH_CAPS_SETTING"));
   return 0;
 };

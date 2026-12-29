@@ -31,5 +31,5 @@ function describe(sq: Square): i32 -> @describe
   calls: Square.area nish_panic_overflow originDistance
   pointer sq: size=12 writesThrough=false captured=false passedTo=originDistance#0 Square.area#0
   stackSites=0 stackLocals=0
-  callee +0:42 originDistance -> @originDistance
-  callee +0:63 Square.area -> @Square.area
+  callee +0:39 originDistance -> @originDistance
+  callee +0:60 Square.area -> @Square.area

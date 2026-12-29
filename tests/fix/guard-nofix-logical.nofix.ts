@@ -10,7 +10,7 @@ const countBig = (xs: i32[], idx: i32[], limit: i32): i32 => {
   return count
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${countBig([1, 2, 3], [0, 2, 9], 3)}`)
   return 0
 }

@@ -15,7 +15,7 @@ const weight = (k: Kind): i32 => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const k: Kind = Kind.While
   console.log(`weight = ${weight(k)}`)
   return 0

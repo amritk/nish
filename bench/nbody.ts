@@ -9,14 +9,14 @@
 // the same expressions in the same order, so the results agree bit for bit
 // (the runner compares them numerically anyway). Compile with --number-mode f64.
 class Body {
-  x: number
-  y: number
-  z: number
-  vx: number
-  vy: number
-  vz: number
-  mass: number
-  constructor(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number) {
+  x: f64
+  y: f64
+  z: f64
+  vx: f64
+  vy: f64
+  vz: f64
+  mass: f64
+  constructor(x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64, mass: f64) {
     this.x = x
     this.y = y
     this.z = z
@@ -27,7 +27,7 @@ class Body {
   }
 }
 
-const advance = (bodies: Body[], n: i32, dt: number): void => {
+const advance = (bodies: Body[], n: i32, dt: f64): void => {
   for (let i: i32 = 0; i < n; i++) {
     const bi = bodies[i]
     for (let j: i32 = i + 1; j < n; j++) {
@@ -53,7 +53,7 @@ const advance = (bodies: Body[], n: i32, dt: number): void => {
   }
 }
 
-const energy = (bodies: Body[], n: i32): number => {
+const energy = (bodies: Body[], n: i32): f64 => {
   let e = 0
   for (let i: i32 = 0; i < n; i++) {
     const bi = bodies[i]

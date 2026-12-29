@@ -2608,10 +2608,23 @@ jobs:
         with:
           node-version: 26.13.1
 
+      # The action keeps the archive zipped, and still fails on a digest that
+      # does not match. Its own unpacking opens every entry's file at once, and
+      # Node on Windows can hold 8,192: past that it stops with EMFILE, which it
+      # does not print (#4389).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-exe
-          path: ${{ runner.temp }}/windows-exe
+          path: ${{ runner.temp }}/windows-exe-zip
+          skip-decompress: true
+      # Windows' own tar writes one file at a time, and names the entry and the
+      # error it stops on.
+      - name: Unpack the programs
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir windows-exe
+          "$SYSTEMROOT/System32/tar.exe" -xf windows-exe-zip/windows-exe.zip -C windows-exe
 
       - name: Run every program natively
         shell: bash

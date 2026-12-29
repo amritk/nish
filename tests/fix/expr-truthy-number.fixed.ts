@@ -3,7 +3,7 @@
 // tighter than `!==` and stay as written; `&` binds looser and is
 // parenthesised. Each kind of condition takes the same fix.
 const count = (xs: i32[]): i32 => xs.length
-export const test = (): number => {
+export const test = (): i32 => {
   const xs: i32[] = [1, 2, 3]
   let n: i32 = 0
   if (xs.length !== 0) {

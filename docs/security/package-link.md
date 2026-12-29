@@ -455,6 +455,12 @@ Tests: `link/rust_static_library` (a Rust `.a` in a Nish program);
 
 ## Findings fixed
 
+| Id | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| PL-F1 | Low | [Non-ASCII escapes collapsed distinct entries](#pl-f1-low-non-ascii-escapes-collapsed-distinct-entries) | Fixed. |
+| PL-F2 | Low | [An included file that was not a package `.h` did not key the run cache](#pl-f2-low-an-included-file-that-was-not-a-package-h-did-not-key-the-run-cache) | Fixed. |
+| PL-F3 | Medium | [A link grant was matched by the package's name alone](#pl-f3-medium-a-link-grant-was-matched-by-the-packages-name-alone) | Fixed. |
+
 ### PL-F1 (Low): non-ASCII escapes collapsed distinct entries
 
 The manifest's string decoder turns every `\uXXXX` escape above 127 into
@@ -479,6 +485,8 @@ the three expected.err files fails against the before build.
 `link/pkg_link_source_nonascii_raw` writes the raw character, which the
 decoder keeps as it is and which never collided; it pins the refusal, not the
 finding.
+
+<a id="pl-f2-low-an-included-file-that-was-not-a-package-h-did-not-key-the-run-cache"></a>
 
 ### PL-F2 (Low): an included file that was not a package `.h` did not key the run cache
 

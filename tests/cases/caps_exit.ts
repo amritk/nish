@@ -7,7 +7,7 @@ const finish = (code: i32): void => {
   exit(code);
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log("finishing");
   finish(0);
   return 1;

@@ -4640,18 +4640,19 @@ function CheckContext.performance(this: CheckContext, node: Node, message: strin
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 DiagnosticSink.reportPerformance -> @DiagnosticSink.reportPerformance
-function CheckContext.deprecation(this: CheckContext, node: Node, message: string): void -> @CheckContext.deprecation [exported method]
+function CheckContext.deprecation(this: CheckContext, node: Node, message: string, edits: Edit[]): void -> @CheckContext.deprecation [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: message
-  calls: DiagnosticSink.reportDeprecation StringSet.add StringSet.has nish_str_concat nish_str_from_i32
+  calls: DiagnosticSink.reportDeprecationFix StringSet.add StringSet.has nish_str_concat nish_str_from_i32
   pointer this: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
+  pointer edits: size=0 writesThrough=true captured=true passedTo=DiagnosticSink.reportDeprecationFix#5
   stackSites=0 stackLocals=0
   local +0:11 key: string (const)
   callee +1:10 StringSet.has -> @StringSet.has
   callee +2:7 StringSet.add -> @StringSet.add
-  callee +3:7 DiagnosticSink.reportDeprecation -> @DiagnosticSink.reportDeprecation
+  callee +3:7 DiagnosticSink.reportDeprecationFix -> @DiagnosticSink.reportDeprecationFix
 function CheckContext.errorOnce(this: CheckContext, node: Node, start: i32, message: string): void -> @CheckContext.errorOnce [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

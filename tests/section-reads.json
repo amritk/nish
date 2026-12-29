@@ -7325,6 +7325,13 @@
     "caseReaders": {
       "files": []
     },
+    "ciCost": {
+      "files": [
+        "scripts/ci-cost.mjs",
+        "tests/ci-cost/recorded.jsonl",
+        "tests/ci-cost/recorded.txt"
+      ]
+    },
     "ciScope": {
       "files": [
         ".claude/hooks/**",
@@ -50233,6 +50240,94 @@
         "**"
       ]
     },
+    "securityCounts": {
+      "files": [
+        "docs/security/async.md",
+        "docs/security/bytes.md",
+        "docs/security/c-import.md",
+        "docs/security/capabilities.md",
+        "docs/security/cli.md",
+        "docs/security/codegen.md",
+        "docs/security/compress.md",
+        "docs/security/credential.md",
+        "docs/security/crypto-aead.md",
+        "docs/security/crypto-bcrypt.md",
+        "docs/security/crypto-chacha20-hw.md",
+        "docs/security/crypto-ecc.md",
+        "docs/security/crypto-jwt.md",
+        "docs/security/crypto-k1.md",
+        "docs/security/crypto-mldsa.md",
+        "docs/security/crypto-mlkem.md",
+        "docs/security/crypto-p384.md",
+        "docs/security/crypto-pki.md",
+        "docs/security/crypto-rsa.md",
+        "docs/security/crypto-sha256-hw.md",
+        "docs/security/crypto-sha3.md",
+        "docs/security/crypto-x509.md",
+        "docs/security/ct-memcheck.md",
+        "docs/security/ct-verification.md",
+        "docs/security/dns.md",
+        "docs/security/error-render.md",
+        "docs/security/fetch.md",
+        "docs/security/font.md",
+        "docs/security/gfx-picture.md",
+        "docs/security/gfx.md",
+        "docs/security/glob.md",
+        "docs/security/grpc.md",
+        "docs/security/handler.md",
+        "docs/security/host-datagram.md",
+        "docs/security/host-device.md",
+        "docs/security/host-fetch.md",
+        "docs/security/host-save.md",
+        "docs/security/host-socket.md",
+        "docs/security/http-server.md",
+        "docs/security/http1-client-codec.md",
+        "docs/security/http1-codec.md",
+        "docs/security/http2-cleartext.md",
+        "docs/security/http2-client.md",
+        "docs/security/http2.md",
+        "docs/security/http3.md",
+        "docs/security/json.md",
+        "docs/security/multipart.md",
+        "docs/security/net-uring.md",
+        "docs/security/oidc.md",
+        "docs/security/outbound.md",
+        "docs/security/package-link.md",
+        "docs/security/playground.md",
+        "docs/security/png.md",
+        "docs/security/postgres.md",
+        "docs/security/protobuf.md",
+        "docs/security/quic-multicore.md",
+        "docs/security/quic.md",
+        "docs/security/regex.md",
+        "docs/security/release.md",
+        "docs/security/router.md",
+        "docs/security/runtime-browser.md",
+        "docs/security/runtime.md",
+        "docs/security/sandbox.md",
+        "docs/security/schema.md",
+        "docs/security/secret.md",
+        "docs/security/serve.md",
+        "docs/security/shm.md",
+        "docs/security/sqlite.md",
+        "docs/security/sse.md",
+        "docs/security/static.md",
+        "docs/security/supply-chain.md",
+        "docs/security/temporal-tz.md",
+        "docs/security/term.md",
+        "docs/security/tls.md",
+        "docs/security/tls12.md",
+        "docs/security/upstream.md",
+        "docs/security/url.md",
+        "docs/security/wasm-host.md",
+        "docs/security/webtransport.md",
+        "docs/security/yaml.md",
+        "scripts/security-counts.mjs"
+      ],
+      "lists": [
+        "docs/security"
+      ]
+    },
     "selfHosting": {
       "everything": true
     },
@@ -53328,6 +53423,7 @@
         "runtime/runtime.c",
         "runtime/sqlite/*.c",
         "runtime/sqlite/sqlite3.h",
+        "scripts/bare-number.mjs",
         "scripts/build.sh",
         "scripts/wrap-casts.mjs",
         "src/**",
@@ -53632,6 +53728,31 @@
       ],
       "lists": [
         "tests/cases"
+      ]
+    },
+    "syncMain": {
+      "files": [
+        "CLAUDE.md",
+        "docs/IR_COOKBOOK.md",
+        "docs/LANGUAGE.md",
+        "docs/site/mark.svg",
+        "package.json",
+        "runtime/nish.d.ts",
+        "runtime/nish.h",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-wasm.c",
+        "runtime/wasm-memories.mjs",
+        "scalar.config.json",
+        "scripts/build.sh",
+        "scripts/codes-registry.js",
+        "scripts/flat-lists.mjs",
+        "scripts/gen-reference.mjs",
+        "scripts/language-pages.mjs",
+        "scripts/route-head.mjs",
+        "scripts/sync-main.mjs",
+        "scripts/typedoc-nish-widths.mjs",
+        "scripts/undocumented.txt"
       ]
     },
     "temporalTzdata": {

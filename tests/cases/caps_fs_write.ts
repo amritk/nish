@@ -4,7 +4,7 @@
 // lists them in the fixed order.
 const save = (path: string, text: string): boolean => writeFileSync(path, text).isOk();
 
-export const main = (): number => {
+export const main = (): i32 => {
   const path = "build/test/caps_fs_write.txt";
   if (!save(path, "written\n")) {
     return 1;

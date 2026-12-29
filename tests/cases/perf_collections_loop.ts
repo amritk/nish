@@ -50,7 +50,7 @@ const pairs = (m: Map<string, i32>, a: string[], b: string[]): i32 => {
   return n;
 };
 
-export const test = (): number => {
+export const test = (): i32 => {
   const xs: i32[] = [1, 2, 3, 4, 5];
   const m = new Map<string, i32>();
   m.set("a:b", 7);
