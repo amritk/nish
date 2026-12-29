@@ -5325,7 +5325,7 @@ export const main = (): i32 => {
       // hold a `CPtr`, and no function bound before it gained one.
       const INTEROP_PINS = {
         "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 32, typed: 24, untypedPositions: 10, atCost: 29 },
+        "tests/c-import/survey.h": { bound: 32, typed: 26, untypedPositions: 8, atCost: 29 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5516,6 +5516,92 @@ int main(void) { return run(); }
         "c-import: a struct a C function takes or returns by value crosses with its fields, through the header's functions and an inline one's companion",
         byValueRun.status === 0 && byValueRun.stdout === "7 2.5 7 19\n1.5 -0.25 8 5 9 200\n",
         shown(byValueRun)
+      )
+
+      // WP99 S6: `tests/c-import/layouts.h` for this host, linked with C that
+      // writes and reads the same objects. Bitfields, a union, the members of an
+      // anonymous one and a nameless struct each cross both ways.
+      const layoutsModule = path.join(cImportDir, "layouts.ts")
+      const layouts = cImport(["layouts.h", "-o", layoutsModule])
+      const layoutsText = layouts.status === 0 ? fs.readFileSync(layoutsModule, "utf8") : ""
+      fs.writeFileSync(
+        layoutsModule,
+        `${layoutsText}
+declare function fill(b: bits, p: packed_bits, a: anonymous, n: nameless): void
+declare function agree(b: bits, p: packed_bits, a: anonymous, n: nameless): i32
+export const run = (): i32 => {
+  const b = new bits()
+  const p = new packed_bits()
+  const a = new anonymous()
+  const n = new nameless()
+  fill(b, p, a, n)
+  console.log(\`\${b.ready} \${b.level} \${b.wide} \${b.on} \${b.raw}\`)
+  console.log(\`\${p.tag} \${p.a} \${p.b} \${p.s}\`)
+  console.log(\`\${a.kind} \${a.whole} \${a.low} \${a.high} \${a.x} \${a.y} \${a.last}\`)
+  console.log(\`\${n.start.line} \${n.start.column} \${n.data.f}\`)
+  b.level = 5
+  p.b = 77
+  a.high = -2
+  n.data.i = 9
+  console.log(\`\${agree(b, p, a, n)}\`)
+  const flipped = bits_flip(b)
+  console.log(\`\${flipped.ready} \${flipped.level} \${flipped.wide} \${flipped.on} \${flipped.raw}\`)
+  const v = new value()
+  v.d = 1.25
+  console.log(\`\${value_twice(v).d}\`)
+  return 0
+}
+`
+      )
+      const layoutsC = path.join(cImportDir, "layouts-lib.c")
+      fs.writeFileSync(
+        layoutsC,
+        `#include ${JSON.stringify(path.join(fixtures, "layouts.h"))}
+void fill(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  b->ready = 1; b->level = -33; b->wide = 0xFEDCBA9876; b->on = 1; b->raw = 200;
+  p->tag = 9; p->a = 21; p->b = 8000; p->s = -300;
+  a->kind = 1; a->low = 513; a->high = 2; a->x = -7; a->y = 8; a->last = 99;
+  n->start.line = 12; n->start.column = 34; n->data.f = 0.5f;
+}
+int agree(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  return b->ready == 1 && b->level == 5 && b->wide == 0xFEDCBA9876 && b->on && b->raw == 200 &&
+         p->tag == 9 && p->a == 21 && p->b == 77 && p->s == -300 &&
+         a->kind == 1 && a->low == 513 && a->high == -2 && a->x == -7 && a->last == 99 &&
+         n->start.column == 34 && n->data.i == 9;
+}
+struct bits bits_flip(struct bits b) { b.ready = !b.ready; b.level = -b.level; b.wide++; b.on = !b.on; return b; }
+union value value_twice(union value v) { v.d *= 2; return v; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const layoutsLl = path.join(cImportDir, "layouts.ll")
+      const layoutsBuilt =
+        layouts.status === 0 ? spawnNish([layoutsModule, "-o", layoutsLl], { encoding: "utf8" }) : layouts
+      const layoutsExe = path.join(cImportDir, "layouts")
+      const layoutsLinked =
+        layoutsBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                layoutsLl,
+                path.join(root, "runtime", "runtime.c"),
+                layoutsC,
+                "-o",
+                layoutsExe,
+              ],
+              { encoding: "utf8" }
+            )
+          : layoutsBuilt
+      const layoutsRun =
+        layoutsLinked.status === 0 ? spawnSync(layoutsExe, [], { encoding: "utf8" }) : layoutsLinked
+      check(
+        "c-import: bitfields, a packed struct, a union and anonymous and nameless members cross to C and back with their values",
+        layoutsRun.status === 0 &&
+          layoutsRun.stdout ===
+            "1 -33 1094624909430 1 200\n9 21 8000 -300\n1 131585 513 2 -7 8 99\n12 34 0.5\n1\n0 -5 1094624909431 0 200\n2.5\n",
+        shown(layoutsRun)
       )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")

@@ -9,9 +9,9 @@
  *
  * Each `<name>.h` is imported with `<name>.overrides.json` when there is one,
  * for `--target x86_64-unknown-linux-gnu` unless the header's name ends in
- * `-wasm32` or `-darwin`, from this directory with relative paths, so the module's
- * `Regenerate:` line and every answer clang gives are the same on any host
- * clang runs on. The golden is `<name>.ts.expected`: the module is written
+ * `-wasm32`, `-darwin` or `-windows`, from this directory with relative paths,
+ * so the module's `Regenerate:` line and every answer clang gives are the same
+ * on any host clang runs on. The golden is `<name>.ts.expected`: the module is written
  * as `<name>.ts`, so its `Regenerate:` line reads as a user's would, then
  * moved aside, since a `.ts` file here would be a module no program imports.
  *
@@ -66,6 +66,9 @@ const flagsOf = (name) => {
 const targetOf = (name) => {
   if (name.endsWith("-wasm32")) {
     return "wasm32-unknown-unknown"
+  }
+  if (name.endsWith("-windows")) {
+    return "x86_64-w64-windows-gnu"
   }
   return name.endsWith("-darwin") ? "aarch64-apple-darwin" : "x86_64-unknown-linux-gnu"
 }
