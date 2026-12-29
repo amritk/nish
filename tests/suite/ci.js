@@ -4943,10 +4943,14 @@ export const workflowPermissionsSections = async () => {
       (l) => l === "EVENT: ${{ github.event_name }}",
       (l) => l === "PR_BASE: ${{ github.event.pull_request.base.sha }}",
       (l) => l === "PR_HEAD: ${{ github.event.pull_request.head.sha }}",
+      // nish-cmp takes a pull request's base commit as its reference. A
+      // dispatched `release/next` run and the tag's run both skip the step and
+      // compare with the last release.
+      (l) => l === "if: github.event_name == 'pull_request' && github.head_ref != 'release/next'",
     ]
     const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
     check(
-      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
+      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore, the instruction-count base and nish-cmp's base commit read the ref or event",
       unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
       `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
     )
