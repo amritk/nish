@@ -828,7 +828,7 @@ const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, del
  * Whether the next token from `at` in `text`, past spaces and comments, is
  * the keyword `else`.
  */
-const followedByElse = (text: string, at: number): boolean => {
+const followedByElse = (text: string, at: i32): boolean => {
   let i = at
   while (i >= 0 && i < text.length) {
     const c = text.charCodeAt(i)

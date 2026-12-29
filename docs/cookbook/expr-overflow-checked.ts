@@ -1,1 +1,1 @@
-const area = (w: number, h: number): number => w * h + 1
+const area = (w: i32, h: i32): i32 => w * h + 1

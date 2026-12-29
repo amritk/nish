@@ -25,11 +25,11 @@ const total = (xs: f64[]): f64 => {
   return sum;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const n = 3;
   const weights = new Array<f64>(n);
   const seen = new Array<boolean>(n + 1);
-  const counts = new Array<number>(n);
+  const counts = new Array<i32>(n);
   const bytes = new Array<u8>(4);
   const grid = new Grid(2);
   const half: f64 = 0.5;

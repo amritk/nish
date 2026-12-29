@@ -8,7 +8,7 @@ const hashAt = (s: string, idx: i32[]): i32 => {
   return h
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${hashAt("nish", [3, 0, 1])}`)
   return 0
 }

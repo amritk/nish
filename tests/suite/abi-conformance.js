@@ -71,9 +71,10 @@ const compileFor = (dir, triple) => {
 }
 
 /**
- * libc's `div` and `toupper`, so that `--link` finds what the program calls: a
- * struct of eight bytes is one register natively and memory on wasm32, and a
- * narrow argument is extended by the caller on some targets only.
+ * libc's `div`, `toupper` and `tolower`, so that `--link` finds what the
+ * program calls: a struct of eight bytes is one register natively and memory
+ * on wasm32, and C extends a narrow result on wasm32 and x86-64 but not on
+ * AArch64 Linux.
  */
 const WHICH_C = `declare class Div {
   quot: i32
@@ -81,11 +82,12 @@ const WHICH_C = `declare class Div {
 }
 declare function div(a: i32, b: i32): ByValue<Div>
 declare function toupper(c: i8): i32
+declare function tolower(c: i32): i8
 export const leftOver = (a: i32, b: i32): i32 => {
   const d = div(a, b)
-  return d.rem + toupper(4)
+  return d.rem + toupper(4) + toI32(tolower(3))
 }
-export const main = (): i32 => leftOver(7, 2) - 5
+export const main = (): i32 => leftOver(7, 2) - 8
 `
 
 /**
@@ -107,6 +109,9 @@ const OUTPUTS = [
   [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--lib", "static", "--link", "a.a"], "native"],
 ]
 
+/** A target whose C leaves a narrow result unextended, which neither x86-64 nor wasm32 does. */
+const UNEXTENDED = "aarch64-unknown-linux-gnu"
+
 /** Whichever outputs a build writes, it calls C by the convention of the C it is linked with. */
 const checkOutputs = () => {
   const dir = path.join(buildDir, "abi-conformance", "outputs")
@@ -114,7 +119,7 @@ const checkOutputs = () => {
   fs.mkdirSync(dir, { recursive: true })
   const program = path.join(dir, "main.ts")
   fs.writeFileSync(program, WHICH_C)
-  /** The lines of the IR `flags` give that say how the two C functions are reached. */
+  /** The lines of the IR `flags` give that say how the C functions are reached. */
   const reached = (name, flags) => {
     const ll = path.join(dir, name, "main.ll")
     fs.mkdirSync(path.dirname(ll))
@@ -129,25 +134,41 @@ const checkOutputs = () => {
     return fs
       .readFileSync(ll, "utf8")
       .split("\n")
-      .filter((line) => /@(?:div|toupper)\(/.test(line))
+      .filter((line) => /@(?:div|toupper|tolower)\(/.test(line))
       .join("\n")
   }
   const expected = {
     native: reached("native", []),
     wasm32: reached("wasm32", ["--target", "wasm32-unknown-unknown"]),
   }
+  const unextended = { native: reached("unextended", ["--target", UNEXTENDED]), wasm32: expected.wasm32 }
   const { native, wasm32 } = expected
   check(
     "abi-conformance: libc's `div` returns its struct in a register here and through memory on wasm32",
     !native.includes("sret") &&
       wasm32.includes("sret") &&
-      [native, wasm32].every((ir) => ir.split("\n").length === 4),
+      [native, wasm32].every((ir) => ir.split("\n").length === 6),
     `native:\n${native}\nwasm32:\n${wasm32}`
+  )
+  check(
+    `abi-conformance: a narrow result of C is extended on wasm32 and not on ${UNEXTENDED}`,
+    unextended.native.includes("declare i8 @tolower(") && wasm32.includes("declare signext i8 @tolower("),
+    `${UNEXTENDED}:\n${unextended.native}\nwasm32:\n${wasm32}`
   )
   OUTPUTS.forEach(([flags, which], i) => {
     const got = reached(`outputs-${i}`, flags)
     const written = flags.filter((flag) => flag.startsWith("--")).join(" ")
     check(`abi-conformance: \`${written}\` calls ${which} C`, got === expected[which], got)
+    // A row that links needs this machine's C, and one that names a target has its own.
+    if (flags.includes("--link") || flags.includes("--target")) {
+      return
+    }
+    const cross = reached(`unextended-${i}`, [...flags, "--target", UNEXTENDED])
+    check(
+      `abi-conformance: \`${written}\` for ${UNEXTENDED} calls ${which} C`,
+      cross === unextended[which],
+      cross
+    )
   })
 }
 

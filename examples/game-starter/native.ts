@@ -68,7 +68,7 @@ const nativeDraw = (alpha: f64): void => {
   gfxPresentPixels(GAME_FRAME, gameWidth(), gameHeight())
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   init(1)
   const app = new App(nativeDraw)
   app.step = nativeStep

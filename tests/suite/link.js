@@ -5580,6 +5580,46 @@ int main(void) { return run(); }
           shortOnX86.status === 0,
         [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
       )
+      // WP99 S5: `--emit-dts` alone types a page's module, whose C is wasm32's
+      // and signs `char`. Beside `--emit-header` it types a native library, and
+      // C for aarch64 Linux does not sign it.
+      const letterHeader = path.join(cImportDir, "letter.h")
+      fs.writeFileSync(letterHeader, "char letter_of(int at);\n")
+      const letterFor = (target) => {
+        const file = path.join(cImportDir, `letter-${target}.ts`)
+        return { file, run: cImport([letterHeader, "--target", target, "-o", file]) }
+      }
+      const letters = [letterFor("wasm32-wasi"), letterFor(arm[1])]
+      const typed = (file, ...flags) =>
+        spawnNish(
+          [
+            file,
+            "--target",
+            arm[1],
+            "-o",
+            path.join(cImportDir, "typed.ll"),
+            "--emit-dts",
+            path.join(cImportDir, "typed.d.ts"),
+            ...flags,
+          ],
+          { encoding: "utf8" }
+        )
+      const nativeSidecar = ["--emit-header", path.join(cImportDir, "typed.h")]
+      const [signedPage, unsignedPage] = letters.map(({ file }) => typed(file))
+      const [signedNative, unsignedNative] = letters.map(({ file }) => typed(file, ...nativeSidecar))
+      check(
+        "c-import: --emit-dts takes a module of signed plain char for its page, and beside --emit-header one of the native target's unsigned char",
+        letters.every(({ run }) => run.status === 0) &&
+          signedPage.status === 0 &&
+          unsignedPage.status === 1 &&
+          unsignedPage.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+          signedNative.status === 1 &&
+          signedNative.stderr.includes("a target whose plain `char` is signed, and this build's is unsigned") &&
+          unsignedNative.status === 0,
+        [...letters.map(({ run }) => run), signedPage, unsignedPage, signedNative, unsignedNative]
+          .map(shown)
+          .join("\n")
+      )
       // C variables of the small signed types (S8): a plain `char` that only a
       // variable binds still records the sign, so the other target refuses it.
       const armGlobals = path.join(cImportDir, "globals-chars-arm.ts")

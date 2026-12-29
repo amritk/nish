@@ -70,9 +70,9 @@ import {
 } from "./types"
 
 const SUPPORTED_REFERENCES: string =
-  "(supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+  "(supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
 const SUPPORTED_TYPES: string =
-  "(Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+  "(Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 
 /** The element type of a typed-array alias, or -1 when `name` is not one. */
 export const typedArrayElement = (name: string): i32 => {
@@ -513,26 +513,22 @@ const BY_VALUE_FORM_MESSAGE: string =
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
 
 /**
- * The type argument list of `annotation` when it is the global `ByValue<…>`,
- * or `null`. A class, interface, alias or enum a program declares or imports
- * under the name keeps its meaning.
+ * Whether the program declares or imports a type `ByValue` of its own, which
+ * takes the global's place. `typeNames` holds every imported name.
  */
+const declaresByValue = (ctx: CheckContext): boolean =>
+  ctx.program.typeNames.has(BY_VALUE) ||
+  ctx.program.enumNamed(BY_VALUE) !== null ||
+  ctx.program.alias(BY_VALUE) !== null ||
+  ctx.program.structTemplate(BY_VALUE) !== null
+
+/** The type argument list of `annotation` when it is the global `ByValue<…>`, or `null`. */
 export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
   if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
     return null
   }
   const args = annotation.children[0]
-  if (
-    args.kind !== NodeKind.List ||
-    ctx.program.typeNames.has(BY_VALUE) ||
-    ctx.program.enumNamed(BY_VALUE) !== null ||
-    ctx.program.alias(BY_VALUE) !== null ||
-    ctx.program.structTemplate(BY_VALUE) !== null ||
-    ctx.program.importNamed(BY_VALUE) !== null
-  ) {
-    return null
-  }
-  return args
+  return args.kind !== NodeKind.List || declaresByValue(ctx) ? null : args
 }
 
 /**
@@ -670,7 +666,7 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === "Promise") {
       return ctx.errorType(node, PROMISE_HERE_MESSAGE)
     }
-    if (name === BY_VALUE) {
+    if (name === BY_VALUE && !declaresByValue(ctx)) {
       return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
     }
     return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)

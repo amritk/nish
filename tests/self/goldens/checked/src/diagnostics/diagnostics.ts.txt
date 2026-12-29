@@ -78,7 +78,6 @@ struct DiagnosticSink (class) size=48 align=8 exported
   method reportPerformance -> @DiagnosticSink.reportPerformance
   method reportPerformanceFix -> @DiagnosticSink.reportPerformanceFix
   method reportPortability -> @DiagnosticSink.reportPortability
-  method reportDeprecation -> @DiagnosticSink.reportDeprecation
   method reportDeprecationFix -> @DiagnosticSink.reportDeprecationFix
   method reportPortabilityFix -> @DiagnosticSink.reportPortabilityFix
   method reportPortabilityReview -> @DiagnosticSink.reportPortabilityReview
@@ -415,16 +414,6 @@ function DiagnosticSink.reportPortability(this: DiagnosticSink, source: SourceFi
   stackSites=0 stackLocals=0
   callee +0:5 DiagnosticSink.insertWarning -> @DiagnosticSink.insertWarning
   callee +0:42 new Diagnostic -> @Diagnostic.constructor
-function DiagnosticSink.reportDeprecation(this: DiagnosticSink, source: SourceFile, start: i32, end: i32, text: string): void -> @DiagnosticSink.reportDeprecation [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via DiagnosticSink.insertWarning
-  escaping: end start text
-  calls: Diagnostic.constructor DiagnosticSink.insertWarning nish_alloc_struct
-  pointer this: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.insertWarning#0
-  pointer source: size=56 writesThrough=true captured=true passedTo=Diagnostic.constructor#1
-  stackSites=0 stackLocals=0
-  callee +0:5 DiagnosticSink.insertWarning -> @DiagnosticSink.insertWarning
-  callee +0:43 new Diagnostic -> @Diagnostic.constructor
 function DiagnosticSink.reportDeprecationFix(this: DiagnosticSink, source: SourceFile, start: i32, end: i32, text: string, edits: Edit[]): void -> @DiagnosticSink.reportDeprecationFix [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.insertWarning

@@ -129,10 +129,10 @@ export const linksPageModule = (opts: Options): boolean =>
  * is signed. `buildsWasmModule` asks about the program's own memory; this asks
  * which C answers a `declare function`. The two differ for an `--emit-dts`
  * compile whose IR a native link takes: one beside a native sidecar, or one
- * that `--link` or `--lib` links here.
+ * that `--link` links here, as `--lib` does through it.
  */
 export const callsWasmC = (opts: Options): boolean =>
-  isWasmBuild(opts) || (linksPageModule(opts) && opts.link.length === 0 && opts.lib.length === 0)
+  isWasmBuild(opts) || (linksPageModule(opts) && opts.link.length === 0)
 
 /**
  * Whether the build describes its exports to a host, which then calls them by

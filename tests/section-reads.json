@@ -53406,6 +53406,7 @@
         "runtime/runtime.c",
         "runtime/sqlite/*.c",
         "runtime/sqlite/sqlite3.h",
+        "scripts/bare-number.mjs",
         "scripts/build.sh",
         "scripts/wrap-casts.mjs",
         "src/**",

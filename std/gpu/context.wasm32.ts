@@ -54,7 +54,7 @@ type GpuDeviceRef = GpuHostDevice
 type GpuSurfaceRef = GpuHostSurface
 
 /** The bytes an error message is drained into: the page cuts a message to 255 and a NUL. */
-const MESSAGE_CAP: number = 256
+const MESSAGE_CAP: i32 = 256
 
 /** An error a std/gpu call answers, or one the device queued. */
 export class GpuError {

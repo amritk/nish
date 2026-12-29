@@ -13,7 +13,7 @@ const firstLine = (path: string): string => {
   return end < 0 ? text : text.substring(0, end);
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(pick(21, double));
   console.log(pick("tests/cases/caps_generic.ts", firstLine).length > 0);
   return 0;

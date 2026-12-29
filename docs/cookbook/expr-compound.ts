@@ -1,4 +1,4 @@
-const step = (): number => {
+const step = (): i32 => {
   let x = 10
   x += 5
   x *= 2

@@ -914,7 +914,7 @@ export const termSections = async () => {
       // under Node's WASI would answer false.
       fs.writeFileSync(
         path.join(wasiDir, "term_wait0.ts"),
-        "export const main = (): number => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
+        "export const main = (): i32 => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
       )
       for (const [name, feed, want] of [
         ["term_calls", "printf abcd", "4\ntrue\nfalse\nfalse\n2 -25 0\n-25\n0\n"],
@@ -976,7 +976,7 @@ export const spawnFdsSections = () => {
     const fdsDir = path.join(buildDir, "spawn-fds-prelude")
     fs.mkdirSync(fdsDir, { recursive: true })
     const entry = path.join(fdsDir, "spawn-with-fds.ts")
-    fs.writeFileSync(entry, 'export const main = (): number => spawnWithFds(["true"], [0]);\n')
+    fs.writeFileSync(entry, 'export const main = (): i32 => spawnWithFds(["true"], [0]);\n')
     const loud = runUnderPrelude(entry, [])
     check(
       "spawn_fds: under the prelude spawnWithFds fails loudly rather than answering",
@@ -8108,15 +8108,9 @@ export const main = (): i32 => {
         // An edit is a new program: the IR changes, so the key does, and the old
         // entry is left where it is rather than overwritten under a running copy.
         const script = path.join(runDir, "script.ts")
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("one");\n  return 0;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("one");\n  return 0;\n};\n')
         const before = nishRun([script])
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("two");\n  return 5;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("two");\n  return 5;\n};\n')
         const after = nishRun([script])
         check(
           "nish run: an edited script is rebuilt, and the run answers the new program",
@@ -8128,7 +8122,7 @@ export const main = (): i32 => {
         const stdin = path.join(runDir, "stdin.ts")
         fs.writeFileSync(
           stdin,
-          'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
+          'export const main = (): i32 => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
         )
         const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
         const piped = spawnNish(["run", stdin], {
@@ -8146,7 +8140,7 @@ export const main = (): i32 => {
         )
 
         const panics = path.join(runDir, "panics.ts")
-        fs.writeFileSync(panics, 'export const main = (): number => {\n  panic("stopped");\n};\n')
+        fs.writeFileSync(panics, 'export const main = (): i32 => {\n  panic("stopped");\n};\n')
         const panicked = nishRun([panics])
         check(
           "nish run: a program that panics answers its own exit 1 and its own message",
@@ -9035,7 +9029,7 @@ export const runCacheSections = async () => {
         const writeMain = (n) =>
           fs.writeFileSync(
             main,
-            `import { square } from "./math"\n\nexport const main = (): number => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
+            `import { square } from "./math"\n\nexport const main = (): i32 => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
           )
         fs.writeFileSync(path.join(app, "math.ts"), "export const square = (n: number): number => n * n\n")
         const run = (flags = []) =>
@@ -9269,7 +9263,7 @@ export const runCacheSections = async () => {
           const writeLinkMain = (n) =>
             fs.writeFileSync(
               linkMain,
-              `import { scale } from "s4_pkg"\n\nexport const main = (): number => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
+              `import { scale } from "s4_pkg"\n\nexport const main = (): i32 => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
             )
           writeLinkMain(2)
           const linkWith = (out, xdg, flags = ["--profile", "debug"]) => {
@@ -9633,7 +9627,7 @@ export const runCacheSections = async () => {
             "  }\n" +
             "}\n" +
             "\n" +
-            "export const main = (): number => {\n" +
+            "export const main = (): i32 => {\n" +
             '  const listener: i32 = tcpListenFlags("127.0.0.1", parseInt(process.argv[1]), 128, 1)\n' +
             "  if (listener < 0) {\n" +
             "    console.error(`listen: ${listener}`)\n" +
@@ -10127,7 +10121,7 @@ export const runCacheSections = async () => {
           return keys
         }
 
-        export const main = (): number => {
+        export const main = (): i32 => {
           const t: Suite = new Suite("oidc")
           const o: OidcOptions = new OidcOptions()
           const loop: OidcOptions = new OidcOptions()
@@ -10603,7 +10597,7 @@ server.listen(0, "127.0.0.1", () =>
             const BASE: string = ${JSON.stringify(base)}
             const NOW: i64 = ${fx.NOW}
 
-            export const main = (): number => {
+            export const main = (): i32 => {
               const t: Suite = new Suite("oidc loopback")
               const o: OidcOptions = new OidcOptions()
               o.allowLoopbackHttp = true
@@ -10743,7 +10737,7 @@ server.listen(0, "127.0.0.1", () => console.log(server.address().port))
             probe,
             `import { releaseBaseAllowed, releaseCacheRead, releaseCompare, releaseIsNewer, releaseParseVersion, releaseTagFromLocation, releaseValidVersion } from "nish/release"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const b = "https://github.com/o/r"
   console.log(\`\${releaseValidVersion("0.40.0")} \${releaseValidVersion("1.0.0-rc.1+b.2")} \${releaseValidVersion("1.0.0/../x")} \${releaseValidVersion("0.40.0?x")} \${releaseValidVersion("1.0.0%2f")}\`)
   console.log(\`\${releaseCompare("1.0.0-rc.1", "1.0.0")} \${releaseCompare("0.10.0", "0.9.0")} \${releaseCompare("1.0.0+a", "1.0.0+b")}\`)
@@ -10837,7 +10831,7 @@ export const main = (): number => {
   const show = (c: ReleaseCache | null): string => (c === null ? "null" : \`\${c.checkedMs}/\${c.latest}\`)
   const orNull = (s: string | null): string => (s === null ? "null" : s)
 
-  export const main = (): number => {
+  export const main = (): i32 => {
     const d = ${q(cacheDir)}
     console.log(\`\${releaseCacheWrite(\`\${d}/w/c\`, "99.0.0", 1000)} \${show(releaseCacheRead(\`\${d}/w/c\`))} \${releaseCacheWrite(\`\${d}/s/c\`, "1.0.0", 3)} \${show(releaseCacheRead(\`\${d}/s/c\`))}\`)
     const c = releaseCacheParse("checked 1000\\nlatest 99.0.0\\n")
@@ -11149,10 +11143,7 @@ export const main = (): number => {
               return { status: r.status, out: (r.stdout || "").replace(/\r/g, "") }
             }
             const hello = path.join(upDir, "hello.ts")
-            fs.writeFileSync(
-              hello,
-              'export const main = (): number => {\n  console.log("hi")\n  return 0\n}\n'
-            )
+            fs.writeFileSync(hello, 'export const main = (): i32 => {\n  console.log("hi")\n  return 0\n}\n')
             const lines = (out) => out.split("\n").filter((l) => l === notice).length
             plant(Date.now())
             const quiet = tty("--version", { NISH_NO_UPDATE_CHECK: "1" })

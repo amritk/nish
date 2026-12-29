@@ -33,7 +33,7 @@ const viaBox = (): Kind => new Box<Shape>(new Circle()).value.kind
 
 const viaShapeBox = (): Kind => new ShapeBox(new Circle()).value.kind
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(viaBox() === viaShapeBox() ? "same" : "different")
   return 0
 }

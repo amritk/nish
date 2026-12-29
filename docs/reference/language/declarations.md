@@ -88,7 +88,7 @@ A function is declared as an arrow bound to a module-level `const`
 ([wp22-arrow-functions.md](https://github.com/amritk/nish/blob/main/docs/wp22-arrow-functions.md)):
 
 ```ts
-const add = (a: number, b: number): number => {
+const add = (a: i32, b: i32): i32 => {
   return a + b;
 };
 
@@ -209,8 +209,8 @@ A non-`void` function must return on every path
 ### Default and rest parameters
 
 ```ts
-const scale = (x: number, by: number = 2): number => { return x * by }
-const area = (w: number, h: number = w): number => { return w * h }
+const scale = (x: i32, by: i32 = 2): i32 => { return x * by }
+const area = (w: i32, h: i32 = w): i32 => { return w * h }
 const total = (...xs: i64[]): i64 => { let s: i64 = 0; for (const x of xs) { s = s + x } return s }
 
 scale(3)        // scale(3, 2)
@@ -1917,7 +1917,7 @@ rather than a link error. The design is
 ## `main`
 
 ```ts
-export const main = (): number => {   // or `: void`; `: i32` in f64 mode
+export const main = (): i32 => {      // or `: void`
   console.log("hello");
   return 0;                             // the process exit code
 };
@@ -1930,9 +1930,9 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 - It takes no parameters (`` `main` cannot take parameters ``,
   `tests/cases/reject_main_params`; the command line is
   [`process.argv`](builtins.md#process)) and
-  returns `void` (exit code 0, `tests/cases/entry_main_void`) or an
-  `i32`-lowered `number` (`tests/cases/entry_main`, `tests/link/two_file`).
-  In f64 mode declare `main(): i32`; `main(): number` is rejected with
+  returns `void` (exit code 0, `tests/cases/entry_main_void`) or `i32`
+  (`tests/cases/entry_main`, `tests/link/two_file`). `main(): number` is the
+  same where `number` is `i32`; in f64 mode it is rejected with
   `` `main` must return void or an i32 number ... under --number-mode f64 declare `main(): i32` ``
   *(CLI only)*.
 - The user's function is emitted as `@nish_main`; the compiler adds a C
@@ -1946,16 +1946,16 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 
 ```ts
 class Point {
-  x: number;
-  y: number;
+  x: i32;
+  y: i32;
   label: string = "p";          // literal initializer
 
-  constructor(x: number, y: number) {
+  constructor(x: i32, y: i32) {
     this.x = x;
     this.y = y;
   }
 
-  manhattan(): number {
+  manhattan(): i32 {
     return this.x + this.y;
   }
 }
@@ -5961,7 +5961,7 @@ tested natively and under `--profile wasi` (`tests/link/std_sqlite*`).
 ## Interfaces and object literals
 
 ```ts
-interface Pair { first: number; second: number; }
+interface Pair { first: i32; second: i32; }
 
 const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
 ```
@@ -7617,7 +7617,8 @@ lifetime crosses, so `ByValue` is a global type beside `CPtr` and
 to the program: the argument is a `Point`, and so is the value the call
 gives (`tests/cases/ffi_by_value`). A class, an interface, an alias or an
 enum of the program named `ByValue` keeps its own meaning, with type
-arguments or without (`tests/link/by_value_shadow`).
+arguments or without (`tests/link/by_value_shadow`). A module that imports
+any name `ByValue`, a value's included, has no global of that name.
 
 **The struct goes where clang puts it for the target**, because LLVM does
 not lower a struct argument by the C rules on its own:

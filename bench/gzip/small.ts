@@ -35,7 +35,7 @@ const check = (gunzip: GzipDecompressor, body: u8[], out: u8[], end: i32, what: 
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const calls: i32 = parseInt(process.argv[1])
   const fast = new GzipCompressor(DEFLATE_FAST)
   const fixed = new GzipFixedCompressor()

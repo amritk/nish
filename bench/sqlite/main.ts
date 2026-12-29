@@ -903,7 +903,7 @@ const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
   return n
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
