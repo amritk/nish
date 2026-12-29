@@ -1,5 +1,5 @@
 // The wake `main.ts` proves: one socket pair that every waiting task waits on.
-import { readableWithin } from "nish:async"
+import { readableWithin, WaitOutcome } from "nish:async"
 import { netRead, netWrite } from "nish:net"
 
 /** Tasks waiting on the one socket. */
@@ -48,7 +48,7 @@ export const ring = (w: Wire): void => {
 export async function park(w: Wire, ms: i32): Promise<boolean> {
   const rings: i32 = w.rings
   w.waiters += 1
-  const woken: boolean = await readableWithin(w.wakeRead, ms)
+  const woken: WaitOutcome = await readableWithin(w.wakeRead, ms)
   w.waiters -= 1
   if (w.rings !== rings) {
     w.unseen -= 1
@@ -57,5 +57,5 @@ export async function park(w: Wire, ms: i32): Promise<boolean> {
       netRead(w.wakeRead, w.scratch, 0, 8)
     }
   }
-  return woken
+  return woken === WaitOutcome.Ready
 }

@@ -5247,14 +5247,15 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](security/async.md),
 ASYNC-4).
 
-A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
-`false` when the system cannot make its poller or the poller's wait fails, as
-it does for a closed descriptor: every pending descriptor wait wakes with
-`false`, and the timers keep running. The errno does not reach the program. A
-failed create is tried again at the next wait. No such call is a
-[panic site](#panic-sites), so `--deny-panics` accepts it
+When the system cannot make its poller, the wait that asked for it fails at
+once; when the poller's wait fails, every pending descriptor wait does. Either
+way it answers as for a closed descriptor: `readable` and `writable` answer
+`false`, and `readableWithin` and `writableWithin`, below, answer
+`WaitOutcome.Failed`. The timers keep running. The errno does not reach the
+program. A failed create is tried again at the next wait. No such call is a [panic site](#panic-sites), so `--deny-panics` accepts it
 ([`docs/security/async.md`](security/async.md), ASYNC-21;
-`tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
+`tests/link/async_poller_fail`, `tests/link/async_wait_poller_fail`,
+`tests/link/deny_panics_async`).
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -5300,30 +5301,48 @@ calls:
 
 | Call | Answers |
 | --- | --- |
-| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | `true` once `fd` is ready; `false` when `ms` milliseconds passed first, when the wait could not be made, or when the task is cancelled. A negative `ms` waits without a limit |
+| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | a `WaitOutcome`, below: whether `fd` is ready, `ms` milliseconds passed first, the task was cancelled or the wait could not be made. A negative `ms` waits without a limit |
 | `taskId()` | the running task's handle, an `i64`; `main`'s is 0 |
 | `cancel(task)` | `true` when the task was still running, so it is now cancelled; `false` for a finished task or `main` |
 | `cancelled()` | whether the running task has been cancelled |
 | `cancelAfter(task, ms)` | as `cancel`, `ms` milliseconds from now unless the task finishes first; a later call replaces the deadline, a negative `ms` removes it |
 
 A cancel is cooperative: it never stops a task in the middle of its code.
-Every `sleep`, `readable`, `writable` or bounded wait the task has parked
-answers `false` at once, and every one it makes later answers `false`
-without parking, so the task runs on to its end, its `using` bindings
+Every wait the task has parked answers at once, and every one it makes later
+answers without parking: `sleep`, `readable` and `writable` answer `false`,
+and a bounded wait `WaitOutcome.Cancelled`. So the task runs on to its end, its `using` bindings
 dispose and its region is freed. A task that does not await is not reached
 until it does. A handle names its task and no later one: a handle kept past
 its task's end, once the executor reuses the task's slot, cancels nothing
 ([`docs/security/async.md`](security/async.md), ASYNC-18).
 
+`WaitOutcome` is an enum imported from `nish:async`, and a bounded wait
+answers one of its four members (`async_wait_outcome`,
+`tests/link/async_wait_poller_fail`):
+
+| Member | The wait ended because |
+| --- | --- |
+| `WaitOutcome.Ready` | `fd` is ready. Except on Windows, a regular file is ready at once, and on Linux so is every descriptor `epoll` does not take because it never blocks (a directory, `/dev/null`) |
+| `WaitOutcome.TimedOut` | `ms` milliseconds passed. A negative `ms` never answers it |
+| `WaitOutcome.Cancelled` | the task is cancelled |
+| `WaitOutcome.Failed` | the wait could not be made or did not last: `fd` is negative or closed, or the system refused something the wait needs (the poller, its wait, a duplicate of `fd`). On Windows, also when `fd` is not a socket |
+
+The first cause to end the wait is the answer, and it does not change after.
+A negative `fd` is `Failed` even in a cancelled task. `TimedOut` says that
+the limit passed, not that `fd` was idle: a descriptor that became ready as
+the limit passed can still answer it.
+
 ```ts
-import { cancelAfter, cancelled, readableWithin, taskId } from "nish:async"
+import { cancelAfter, readableWithin, taskId, WaitOutcome } from "nish:async"
 
 const serveOne = async (fd: i32): Promise<void> => {
   // The whole task gets two seconds; this one read gets half of one.
   cancelAfter(taskId(), 2000)
-  const ready = await readableWithin(fd, 500)
-  if (!ready) {
-    console.log(cancelled() ? "cancelled" : "timed out")
+  const outcome = await readableWithin(fd, 500)
+  if (outcome === WaitOutcome.TimedOut) {
+    console.log("timed out")
+  }
+  if (outcome !== WaitOutcome.Ready) {
     return
   }
 }
@@ -5332,8 +5351,16 @@ const serveOne = async (fd: i32): Promise<void> => {
 - **The bounded waits are waits.** Each is written only where it is
   awaited (NL2671, `reject_async_within_bare`) and takes two `i32`s:
   `` `readableWithin` takes two `i32`s: the descriptor it waits on, and the
-  milliseconds it waits at most before it answers false `` (NL2692,
-  `reject_async_within_argument`).
+  milliseconds it waits at most before it answers `WaitOutcome.TimedOut` ``
+  (NL2692, `reject_async_within_argument`).
+- **A bounded wait's answer is compared, not tested.** It is not a `boolean`,
+  so using it as a condition, under `!` or as an operand of `&&` or `||` is
+  `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
+  answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
+  (NL2957, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  `reject_async_outcome_and`).
+- **`WaitOutcome` comes from `nish:async`.** The library module that declares
+  it, `nish/async`, is not written in an import (NL2958, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -5377,8 +5404,9 @@ counterpart a task can await, so a program that calls either is
 `--emit-ts cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, since a Node promise is not a task the executor can cancel
-(NL4018, `tests/emit-ts/async/refused-cancel`). A program whose spawned tasks print in an
+`cancelAfter`, or imports `WaitOutcome`, since a Node promise is not a task
+the executor can cancel (NL4018, `tests/emit-ts/async/refused-cancel`,
+`tests/emit-ts/async/refused-outcome`). A program whose spawned tasks print in an
 interleaving prints the same lines in another order (`async_spawn`, the
 `order` row of `tests/differential/emit-ts-known.txt`).
 
@@ -11541,7 +11569,7 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:async`](reference/nish-async.md)** exports `spawn`, `awaitAll`,
 `sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled`, `cancelAfter`.
+`taskId`, `cancel`, `cancelled`, `cancelAfter`, `lend`, `WaitOutcome`.
 They are **reached only through the import**
 ([Async functions](#async-functions-async-and-await)).
 
@@ -20680,8 +20708,9 @@ There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
 (`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
-are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
-wait answers `false` when the system cannot make the poller or wait on it
+are there `async-poller` and `async-wait` kinds: when the system cannot make
+the poller or wait on the descriptor, a `nish:async` descriptor wait answers
+`false`, and a bounded one answers `WaitOutcome.Failed`
 (`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
 Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
 answers through `s.join()` (#2592), so the call that makes the scope is no

@@ -9,6 +9,7 @@
 # GPU and no network, and it must count the same on every run. Most lines below
 # are modules that need one of those; the rest are pure code no counted program
 # calls yet, and say so.
+std/async.ts: only the WaitOutcome enum and no function, so it has no instruction of its own to count
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
 std/crypto/pki-roots-host.darwin.ts: the macOS twin of std/crypto/pki-roots-host.ts, built only for an apple-darwin target and reading the Keychain's trust settings through Security.framework; no counted program builds for macOS
 std/crypto/pki-roots-host.windows.ts: the Windows twin of std/crypto/pki-roots-host.ts, built only for --target x86_64-w64-windows-gnu and reading the ROOT system store through Win32; no counted program builds for the Windows triple
