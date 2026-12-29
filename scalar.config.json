@@ -2659,8 +2659,8 @@
                             "title": "buffer",
                             "filepath": "docs/reference/gpu/buffer.md",
                             "head": {
-                              "title": "buffer · Nish",
-                              "meta": [{ "property": "og:title", "content": "buffer" }],
+                              "title": "buffer · gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer · gpu" }],
                               "links": [
                                 {
                                   "rel": "canonical",
@@ -2987,6 +2987,21 @@
                               ]
                             }
                           },
+                          "/controls": {
+                            "type": "page",
+                            "title": "controls",
+                            "filepath": "docs/reference/ui/controls.md",
+                            "head": {
+                              "title": "controls · Nish",
+                              "meta": [{ "property": "og:title", "content": "controls" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/controls"
+                                }
+                              ]
+                            }
+                          },
                           "/dirty": {
                             "type": "page",
                             "title": "dirty",
@@ -3013,6 +3028,87 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/display-list"
+                                }
+                              ]
+                            }
+                          },
+                          "/editor": {
+                            "type": "group",
+                            "title": "editor",
+                            "children": {
+                              "/buffer": {
+                                "type": "page",
+                                "title": "buffer",
+                                "filepath": "docs/reference/ui/editor/buffer.md",
+                                "head": {
+                                  "title": "buffer · editor · Nish",
+                                  "meta": [{ "property": "og:title", "content": "buffer · editor" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/buffer"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/commands": {
+                                "type": "page",
+                                "title": "commands",
+                                "filepath": "docs/reference/ui/editor/commands.md",
+                                "head": {
+                                  "title": "commands · Nish",
+                                  "meta": [{ "property": "og:title", "content": "commands" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/commands"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/moves": {
+                                "type": "page",
+                                "title": "moves",
+                                "filepath": "docs/reference/ui/editor/moves.md",
+                                "head": {
+                                  "title": "moves · Nish",
+                                  "meta": [{ "property": "og:title", "content": "moves" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/moves"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "/events": {
+                            "type": "page",
+                            "title": "events",
+                            "filepath": "docs/reference/ui/events.md",
+                            "head": {
+                              "title": "events · Nish",
+                              "meta": [{ "property": "og:title", "content": "events" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/events"
+                                }
+                              ]
+                            }
+                          },
+                          "/focus": {
+                            "type": "page",
+                            "title": "focus",
+                            "filepath": "docs/reference/ui/focus.md",
+                            "head": {
+                              "title": "focus · Nish",
+                              "meta": [{ "property": "og:title", "content": "focus" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/focus"
                                 }
                               ]
                             }

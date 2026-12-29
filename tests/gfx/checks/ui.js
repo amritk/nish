@@ -1,5 +1,5 @@
 // WP92 S4's checks: nish/ui/app, a nish/ui tree on nish/gfx's idle loop, by
-// its two examples. examples/ui/todos.ts waits for events: in a window under
+// its three examples. examples/ui/todos.ts waits for events: in a window under
 // Xvfb it is held to the bounds bench/gfx-idle is (tests/gfx/checks/bench.js),
 // by the same helper, tests/gfx/idle-x11.c. Offscreen, over a counted number
 // of turns, a key pressed before the first turn is drawn by that turn's frame,
@@ -9,7 +9,9 @@
 // in headless Chromium, and the todo list is driven through page-gfx.mjs's own
 // loop and input with a frame callback this file calls by hand. A third program,
 // written here, has no painter: what it lends the page is read over windows of
-// several sizes, one of them past what a runner takes.
+// several sizes, one of them past what a runner takes. examples/ui/controls.ts
+// has no painter either: its controls are used by key and by mouse, offscreen and
+// in a page, and read back off the picture.
 //
 // The offscreen runs are the examples' own text with `main` swapped for one
 // that sets an offscreen size and prints what it reached, beside a copy of
@@ -135,8 +137,71 @@ ${[
 }
 `
 
+// What a person does to the panel once its first frame is drawn. The keys click its
+// button, a press and a release turn the checkbox over, and a drag takes the slider,
+// which then has the keyboard, to its end.
+const CONTROLS_MAIN = `${PIXEL_AT}
+import { requestRedraw } from "nish/gfx/clock"
+import { gfxPushInput } from "nish/gfx/input"
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_SPACE, KEY_TAB, MOUSE_LEFT, MOUSE_NONE } from "nish/term"
+
+const LATE = new Int32Array(1)
+
+const key = (code: i32): void => {
+  gfxPushInput(EVENT_KEY, code, 0, 0, ACTION_PRESS, 0, 0)
+}
+
+const mouse = (button: i32, action: i32, x: i32, y: i32): void => {
+  gfxPushInput(EVENT_MOUSE, button, 0, 0, action, x, y)
+}
+
+const drawThenUse = (alpha: f64): void => {
+  draw(alpha)
+  if (LATE[0] === 0) {
+    LATE[0] = 1
+    key(KEY_TAB)
+    key(KEY_SPACE)
+    mouse(MOUSE_LEFT, ACTION_PRESS, 169, 114)
+    mouse(MOUSE_LEFT, ACTION_RELEASE, 169, 114)
+    mouse(MOUSE_LEFT, ACTION_PRESS, 200, 202)
+    mouse(MOUSE_NONE, ACTION_MOVE, 310, 202)
+    mouse(MOUSE_LEFT, ACTION_RELEASE, 310, 202)
+    requestRedraw()
+  }
+}
+
+export const main = (): number => {
+  const args = argv
+  const app = makeApp()
+  app.draw = drawThenUse
+  app.offscreen = true
+  app.frames = toI32(args.length) > 1 ? toI32(parseInt(args[1])) : toI32(1)
+  app.fakeFrameMs = 1000.0 / 60.0
+  const status = runApp(app)
+  console.log(\`controls frames \${app.framesDrawn} waits \${app.waits} \${told()}\`)
+${[
+  [157, 70],
+  [157, 202],
+  [163, 108],
+]
+  .map(([x, y]) => pixelLine(x, y, (y * 320 + x) * 4))
+  .join("\n")}
+  return status
+}
+`
+
 // The line that makes the todo list wait, which three mutants drop.
 const WAITS = "  app.mode = GFX_RUN_WAIT_EVENTS\n"
+
+// The two passes of a frame: a mutant that moves the first leaves the one for the ring.
+const RINGS = "    // The ring goes where this frame put the node"
+const FRAMES = `    dirty.frame()\n${RINGS}`
+
+// What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
+// Only the page part has a mutant of each: the native part has as many as the kit allows.
+const ROUTES = "        this.route(events, i)\n"
+const PAINTS = "    dirty.requestRedraw = ask\n"
+const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
 
 // Each mutant relinks one example's offscreen program over an edit and must change
 // what `turns` turns of it print. `fails` is the check it breaks.
@@ -174,7 +239,7 @@ const MUTANTS = [
     what: "the tree's frame runs before the events are taken",
     program: "todos",
     edits: [
-      ["    dirty.frame()\n", ""],
+      [FRAMES, RINGS],
       ["    const onEvent = this.onEvent\n", "    dirty.frame()\n    const onEvent = this.onEvent\n"],
     ],
     turns: 5,
@@ -186,7 +251,7 @@ const MUTANTS = [
     what: "the painter runs before the tree's frame",
     program: "todos",
     edits: [
-      ["    dirty.frame()\n", ""],
+      [FRAMES, RINGS],
       ["      painter(this.ui)\n", "      painter(this.ui)\n      dirty.frame()\n"],
     ],
     turns: 1,
@@ -197,7 +262,10 @@ const MUTANTS = [
     what: "the runner hands no event over",
     program: "todos",
     edits: [
-      ["        onEvent(event)\n", "        if (event.key < 0) {\n          onEvent(event)\n        }\n"],
+      [
+        "          onEvent(events[i])\n",
+        "          if (events[i].key < 0) {\n            onEvent(events[i])\n          }\n",
+      ],
     ],
     turns: 1,
     fails: "pressed",
@@ -282,6 +350,9 @@ const GREEN = "0,255,0"
 const BLUE = "0,0,255"
 const BLACK = "0,0,0"
 const DIM = "64,64,64"
+const WHITE = "255,255,255"
+// RING_COLOR in std/ui/focus.ts.
+const RING = "37,99,235"
 
 // One answer a rule, over what a program printed for the turns a rule names.
 const RULES = {
@@ -303,6 +374,10 @@ const RULES = {
   // The bar ends short of its last pixels once a point is gone.
   shorter: (out) => at(out, 36, 4) === BLACK,
   over: (out) => at(out, 1, 1) === BLACK && at(out, 4, 4) === GREEN && at(out, 8, 20) === BLUE,
+  // One frame takes all the input: the button, the checkbox and the slider each answered.
+  used: (out) => field(out, "frames") === 2 && out.includes(" clicks 1 sound false dark false volume 1\n"),
+  // The ring is round the slider, which was used last, and no longer round the button.
+  ringed: (out) => at(out, 157, 202) === RING && at(out, 157, 70) === WHITE,
 }
 const READS = 4
 
@@ -348,6 +423,7 @@ const writeOffscreen = (root, dir) => {
   for (const [name, main] of [
     ["todos", TODOS_MAIN],
     ["hud", HUD_MAIN],
+    ["controls", CONTROLS_MAIN],
   ]) {
     const text = fs.readFileSync(path.join(root, "examples", "ui", `${name}.ts`), "utf8")
     const program = text.slice(0, text.indexOf("export const main = ")).replace(APP_IMPORT, "")
@@ -358,7 +434,7 @@ const writeOffscreen = (root, dir) => {
 /** The runs with no window: what each turn draws, then the mutants. */
 const offscreenChecks = ({ check, skip, shown }, kit, dir, env) => {
   const built = {}
-  for (const name of ["todos", "hud"]) {
+  for (const name of ["todos", "hud", "controls"]) {
     const { exe, result } = kit.link(path.join(dir, `${name}-offscreen.ts`), env)
     check(`gfx: examples/ui/${name}.ts links natively`, exe !== null, shown(result))
     if (exe === null) {
@@ -405,6 +481,13 @@ const offscreenChecks = ({ check, skip, shown }, kit, dir, env) => {
     game.status === 0 && at(hud.stdout, 36, 4) === GREEN && RULES.shorter(game.stdout),
     `${shown(hud)}\n${shown(game)}`
   )
+  const panel = kit.run(built.controls, ["5"])
+  holds(
+    "examples/ui/controls.ts: the button, the checkbox and the slider answer keys, a click and a drag",
+    panel,
+    "used"
+  )
+  holds("examples/ui/controls.ts: one ring is drawn, round the control used last", panel, "ringed")
   for (const { name, what, program, edits, turns, key, fails } of MUTANTS) {
     const file = `${program}-offscreen.ts`
     const { exe, why } = kit.mutant(name, { from: dir, program: file, target: file, edits }, env)
@@ -526,14 +609,26 @@ const imports = { "nish/page/gfx": { nishPageGfxPresent: (...frame) => lent(...f
 const game = loadSync(fs.readFileSync(${JSON.stringify(path.join(dir, "main.wasm"))}), imports)
 `
 
+// `pageStart` and `input`, page-gfx.mjs's own input over a canvas of `width` by `height`
+// that calls `onEvent`, the source of a function.
+const pageInput = (root, dir, width, height, onEvent) => `${pageStart(dir)}
+import { createGfxInput, createGfxLoop, writeWindowSize } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
+import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
+
+const input = createGfxInput({
+  ring: ringOver(game.memory, game.layout.GFX_INPUT),
+  canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: ${width}, height: ${height} }) },
+  size: () => [${width}, ${height}],
+  onEvent: ${onEvent},
+})
+`
+
 // Drives the todo list's module as a page does, through page-gfx.mjs's own
 // loop and input, but calls the frame callback itself, so that "nothing is
 // scheduled" is a fact to read and not a time to wait. It prints one line a
 // moment: the frames drawn, whether a callback is owed, and the tint of the
 // picked row (GFX_INSTANCES holds 16 floats a sprite, the tint its last four).
-const pageDriver = (root, dir) => `${pageStart(dir)}
-import { createGfxInput, createGfxLoop } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
-import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
+const pageDriver = (root, dir) => `${pageInput(root, dir, 96, 72, "() => loop?.request()")}
 
 // The painter draws sprites, so a frame lent here would be the runner's mistake.
 const lent = () => {
@@ -544,12 +639,6 @@ let owed = null
 let clock = 0
 let tint = "none"
 let loop = null
-const input = createGfxInput({
-  ring: ringOver(game.memory, game.layout.GFX_INPUT),
-  canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 96, height: 72 }) },
-  size: () => [96, 72],
-  onEvent: () => loop?.request(),
-})
 game.start()
 loop = createGfxLoop({
   game,
@@ -685,6 +774,94 @@ for (const [width, height, scale] of ${JSON.stringify(LENT.map(({ canvas }) => c
 }
 `
 
+// Uses the panel in a page as its reader would, through page-gfx.mjs's own input. It
+// prints a line a moment: whether each of the button, the checkbox, the toggle and the
+// slider has the ring at its left, whether the checkbox and the toggle are blue, the
+// last column of the slider's track that is, and how many other texts the button's
+// label, which counts its clicks, has shown.
+const panelDriver = (root, dir) => `${pageInput(root, dir, 320, 320, "() => {}")}
+
+const BLUE = 0x2563eb
+const LABELS = []
+let said = "nothing"
+const lent = (ptr, at, n, width, height) => {
+  const pixels = new Int32Array(game.memory.buffer, ptr + at * 4, width * height)
+  const blue = (x, y) => (pixels[y * width + x] === BLUE ? 1 : 0)
+  const rings = [70, 114, 158, 202].map((y) => blue(157, y)).join("")
+  const track = pixels.subarray(202 * width + 160, 202 * width + 304).lastIndexOf(BLUE)
+  let label = ""
+  for (let y = 56; y < 84; y += 1) {
+    label += pixels.subarray(y * width + 16, y * width + 150).join()
+  }
+  if (!LABELS.includes(label)) {
+    LABELS.push(label)
+  }
+  const saved = LABELS.indexOf(label)
+  said = ["ring", rings, "check", blue(163, 108), "toggle", blue(166, 150), "track", track, "saved", saved].join(" ")
+  return 1
+}
+writeWindowSize(game.memory, game.layout.GFX_FRAMEBUFFER_WINDOW, 320, 320)
+game.start()
+const show = (what) => {
+  input.flush()
+  game.draw(1)
+  console.log(what + " " + said)
+}
+const press = (key, code = key, shiftKey = false) => {
+  const event = { key, code, shiftKey, preventDefault: () => {} }
+  input.keyDown(event)
+  input.keyUp(event)
+}
+const mouse = (clientX, clientY) => ({ button: 0, clientX, clientY, preventDefault: () => {} })
+show("first")
+press("Tab")
+show("tab")
+press("Enter")
+show("saved")
+press("Tab")
+press(" ", "Space")
+show("unchecked")
+press("Tab")
+press("Enter")
+show("switched")
+press("Tab")
+press("End")
+show("full")
+press("Tab", "Tab", true)
+show("back")
+const click = (x, y) => {
+  input.pointerDown(mouse(x, y))
+  input.pointerUp(mouse(x, y))
+}
+click(169, 114)
+show("clicked")
+click(170, 70)
+show("again")
+click(170, 158)
+show("flipped")
+input.pointerDown(mouse(200, 202))
+input.pointerMove(mouse(100, 20))
+show("dragged")
+input.pointerUp(mouse(100, 20))
+press("Escape")
+show("left")
+`
+
+const PANEL_LINES = [
+  "first ring 0000 check 1 toggle 0 track 79 saved 0",
+  "tab ring 1000 check 1 toggle 0 track 79 saved 0",
+  "saved ring 1000 check 1 toggle 0 track 79 saved 1",
+  "unchecked ring 0100 check 0 toggle 0 track 79 saved 1",
+  "switched ring 0010 check 0 toggle 1 track 79 saved 1",
+  "full ring 0001 check 0 toggle 1 track 143 saved 1",
+  "back ring 0010 check 0 toggle 1 track 143 saved 1",
+  "clicked ring 0100 check 1 toggle 1 track 143 saved 1",
+  "again ring 1000 check 1 toggle 1 track 143 saved 2",
+  "flipped ring 0010 check 1 toggle 0 track 143 saved 2",
+  "dragged ring 0001 check 1 toggle 0 track 15 saved 2",
+  "left ring 0000 check 1 toggle 0 track 15 saved 2",
+]
+
 // The factor a mutant drops so that a picture is as large as its window.
 const SHRINKS = " * shrink"
 
@@ -732,7 +909,7 @@ const drawInChromium = ({ shown, root }, dir, frames) => {
   }
 }
 
-/** Both examples in a page. */
+/** The examples in a page. */
 const browserChecks = (helpers) => {
   const { has, check, skip, shown, root, buildDir } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
@@ -740,7 +917,7 @@ const browserChecks = (helpers) => {
     return
   }
   const dirs = {}
-  for (const name of ["todos", "hud"]) {
+  for (const name of ["todos", "hud", "controls"]) {
     const dir = path.join(buildDir, `gfx-ui-web-${name}`)
     const built = buildWasm(helpers, path.join("examples", "ui", `${name}.ts`), dir)
     const ready = built.status === 0 && fs.existsSync(path.join(dir, "main.mjs"))
@@ -789,6 +966,26 @@ const browserChecks = (helpers) => {
     large.status === 0 && large.stdout.startsWith(`${LENT_LINES.slice(0, 3).join("\n")}\nnothing\nnothing\n`),
     shown(large)
   )
+  const used = drivePage(root, dirs.controls, panelDriver)
+  check(
+    "gfx: in a page, every control of examples/ui/controls.ts works by keyboard and by mouse, with one ring that follows",
+    used.status === 0 && used.stdout === `${PANEL_LINES.join("\n")}\n`,
+    shown(used)
+  )
+  const controls = fs.readFileSync(path.join(root, "examples", "ui", "controls.ts"), "utf8")
+  const still = PANEL_LINES.map((line) => `${line.split(" ")[0]} ${PANEL_LINES[0].slice("first ".length)}\n`)
+  const deaf = drivePageMutant(helpers, "unrouted", controls, panelDriver, ROUTES, "")
+  check(
+    "gfx: in a page, a mutant of nish/ui/app that brings no event to the nodes leaves every control as it was",
+    deaf.status === 0 && deaf.stdout === still.join(""),
+    shown(deaf)
+  )
+  const bare = drivePageMutant(helpers, "unringed", controls, panelDriver, PAINTS, HIDES)
+  check(
+    "gfx: in a page, a mutant of nish/ui/app that hides the ring draws none",
+    bare.status === 0 && bare.stdout === `${PANEL_LINES.join("\n").replace(/ring [01]+/g, "ring 0000")}\n`,
+    shown(bare)
+  )
   const list = drawInChromium(helpers, dirs.todos, 1)
   if (list.skip !== undefined || list.adapter === false) {
     skip(
@@ -813,6 +1010,12 @@ const browserChecks = (helpers) => {
     "gfx: in Chromium, examples/ui/hud.ts keeps drawing, its bar over the game",
     clean(hud) && hud.stats.frames >= 3 && pixel(hud, 1, 1) === BLACK && pixel(hud, 4, 4) === GREEN,
     told(hud)
+  )
+  const panel = drawInChromium(helpers, dirs.controls, 1)
+  check(
+    "gfx: in Chromium, examples/ui/controls.ts draws its panel, the checkbox blue",
+    clean(panel) && pixel(panel, 163, 108) === RING && pixel(panel, 157, 202) === WHITE,
+    told(panel)
   )
 }
 
