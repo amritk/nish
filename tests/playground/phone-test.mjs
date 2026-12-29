@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url"
 import { stageFor } from "../../playground/phone-test/keyboard.mjs"
 import { BOX_CAP, editBetween, windowAround } from "../../playground/phone-test/mirror.mjs"
 import { ANSWERS, browserIn, CHECKS, reportOf, startTally } from "../../playground/phone-test/report.mjs"
+import { watchBackspace, watchFrames } from "../../playground/phone-test/timing.mjs"
 import { WEBGPU_FLAGS } from "../gfx/chromium.js"
 
 const here = import.meta.dirname
@@ -33,6 +34,8 @@ const N = {
   page: "the page asks not to be indexed, prints its commit, and nothing links to it",
   quiet: "the box is never written while a word is being composed",
   ime: "a word composed by Chromium's own input method arrives once",
+  times: "the report's times are of the longest held Backspace and of the frames that moved the text",
+  repeat: "Backspace held over two lines deletes one at a time, the page leaves the box alone, and the report tells how it came",
   long: "Backspace held past what the box holds goes on deleting",
   joined: "Backspace at the start of a line joins it to one longer than the box",
   mark: "a byte order mark in the text moves no place in the box",
@@ -217,7 +220,7 @@ const pureChecks = (record) => {
     ["the events", tally.lines(), ["  blur: 1", "  input insertText: 2", "  input untyped: 1"]],
     [
       "a report with no answers",
-      reportOf(CHECKS.map(() => null), { ...about, tally: [] }).split("\n"),
+      reportOf(CHECKS.map(() => null), { ...about, tally: [], times: [["Times", ["  ms: 1"]]] }).split("\n"),
       [
         "nish phone test",
         "Commit: c0",
@@ -229,9 +232,75 @@ const pureChecks = (record) => {
         "Events:",
         "  none",
         "",
+        "Times:",
+        "  ms: 1",
+        "",
       ],
     ],
   ])
+}
+
+const timesCheck = (record) => {
+  const handlers = {}
+  const box = {
+    value: "x".repeat(200),
+    addEventListener: (kind, handler) => {
+      handlers[kind] = handler
+    },
+  }
+  const watch = watchBackspace(box)
+  // Times still to come, so that no event has waited.
+  let now = performance.now() + 1e6
+  const press = (after, characters, key = "Backspace") => {
+    now += after
+    handlers.keydown({ type: "keydown", key, timeStamp: now })
+    box.value = characters < 0 ? `${box.value}y` : box.value.slice(characters)
+    handlers.input({ timeStamp: now })
+  }
+  const lines = (...counts) =>
+    [
+      "deletions",
+      "characters taken",
+      "most characters at once",
+      "ms in all",
+      "ms between two at first",
+      "ms between two at last",
+      "with a key named Backspace",
+      "changes to the box by the page",
+      "longest wait for the page in ms",
+    ].map((what, i) => `  ${what}: ${counts[i]}`)
+  const seen = [["no hold", watch.lines(), lines(0, 0, 0, 0, 0, 0, 0, 0, 0)]]
+  for (const [after, characters, key] of [[0, 1], [400, 1], [100, 1], [100, 1, "Unidentified"], [40, 5], [40, 5], [40, 5]]) {
+    press(after, characters, key)
+  }
+  const first = lines(7, 19, 5, 720, 100, 40, 6, 0, 0)
+  seen.push(["a hold that speeds up", watch.lines(), first])
+  // The page's own write after a hold is no part of it, nor of the next.
+  box.value = "z".repeat(100)
+  press(1000, 1)
+  press(50, 1)
+  press(50, -1)
+  for (let i = 0; i < 6; i++) {
+    press(50, 1)
+  }
+  seen.push(["a pause and a letter each end one", watch.lines(), first])
+  box.value = "w".repeat(100)
+  press(50, 1)
+  press(50, 1)
+  seen.push(["the page wrote during one", watch.lines(), lines(8, 8, 1, 350, 50, 50, 8, 1, 0)])
+
+  const frames = watchFrames()
+  let time = 100
+  for (const [ms, at] of [[0, 0], [500, 0], ...Array.from({ length: 19 }, (_, i) => [16, i + 1]), [90, 20], [300, 20], [5000, 21]]) {
+    time += ms
+    frames.see(time, at)
+  }
+  seen.push([
+    "the frames",
+    frames.lines(3).map((line) => Number(/\d+$/.exec(line)[0])),
+    [21, 16, 90, 1000, 3],
+  ])
+  compare(record, N.times, seen)
 }
 
 // ---- What runs in the page ---------------------------------------------------------
@@ -1550,6 +1619,61 @@ const browserChecks = async (record, browser, url, head) => {
   // Past every check that needs the page's own text, since it puts in another.
   await movedPictureCheck(main)
 
+  // As the reports about Gboard have it: a key named Backspace for each. Before
+  // the sequences, so that this is the longest hold yet.
+  {
+    const got = await page.evaluate(async () => {
+      const { kit } = globalThis
+      const hold = async (box, change) => {
+        for (let i = 0; i < 18; i++) {
+          box.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }))
+          change()
+          await kit.rest(i === 0 ? 400 : 50)
+        }
+      }
+      await kit.open("keep\nfirst line\nsecond|")
+      const written = kit.writes.all
+      await hold(kit.box(), () => kit.input(1, "", "deleteContentBackward"))
+      const writes = kit.writes.all - written
+      const { text } = await kit.settled()
+      const plain = document.getElementById("plain")
+      plain.focus()
+      const stage = getComputedStyle(document.getElementById("stage")).position
+      await hold(plain, () => {
+        plain.setRangeText("", plain.value.length - 1, plain.value.length, "end")
+        plain.dispatchEvent(new InputEvent("input", { inputType: "deleteContentBackward", bubbles: true }))
+      })
+      const [ours, theirs] = [kit.box(), plain].map((box) =>
+        ["autocapitalize", "autocomplete", "autocorrect", "spellcheck"].map((name) => box.getAttribute(name))
+      )
+      document.getElementById("copy").click()
+      const report = document.getElementById("report")
+      report.hidden = true
+      return { text, writes, stage, ours, theirs, sections: report.textContent.split("\n\n").slice(3) }
+    })
+    const counts = got.sections.map((section) =>
+      section
+        .trim()
+        .split("\n")
+        .slice(1)
+        .map((line) => Number(/\d+$/.exec(line)[0]))
+    )
+    compare(record, N.repeat, [
+      ...["the drawn text", "the browser's box"].flatMap((what, i) => {
+        const [deletions, characters, most, all, first, last, named, changed] = counts[i]
+        return [
+          [`${what}: how it came`, [deletions, characters, most, named, changed], [18, 18, 1, 18, 0]],
+          [`${what}: the times`, first >= 45 && last >= 45 && all >= 16 * 45 + 400, true],
+        ]
+      }),
+      ["the text", got.text, "keep|"],
+      ["the page's writes to the box", got.writes, 0],
+      ["both boxes ask the keyboard for the same", got.theirs, got.ours],
+      ["the text is out of the way of the other box", got.stage, "relative"],
+      ["the frames of the scrolls before", counts[2][0] > 0, true],
+    ])
+  }
+
   // What the keyboard does, one sequence at a time.
   for (const sequence of sequences) {
     const got = await within(
@@ -1769,7 +1893,15 @@ const browserChecks = async (record, browser, url, head) => {
       ["the answers", lines.slice(5, 14), CHECKS.map((check, i) => `${i + 1}. ${check.name}: ${given[i]}`)],
       ["events were counted", /^ {2}input insertText: \d+$/m.test(copied), true],
       ["the button's pastes were counted", /^ {2}paste button: \d+$/m.test(copied), true],
-      ["only counts after them", lines.slice(16, -1).every((line) => /^ {2}[a-zA-Z ]+: \d+$/.test(line)), true],
+      [
+        "only counts after them",
+        lines.slice(16, -1).filter((line) => line !== "" && !/^ {2}[a-zA-Z ]+: \d+$/.test(line)),
+        [
+          "Longest held Backspace in the text above:",
+          "Longest held Backspace in the browser's own box:",
+          "Frames in which the text scrolled:",
+        ],
+      ],
       ["words that were typed", typed.filter((word) => copied.includes(word)), []],
       ["requests", requests, []],
     ])
@@ -1977,6 +2109,7 @@ const run = async (builder, dist) => {
   }, WATCHDOG_MS)
   try {
     pureChecks(record)
+    timesCheck(record)
     server = spawn(process.execPath, [builder, "--serve", "--port", "0", "--out", dist], {
       stdio: ["ignore", "pipe", "inherit"],
     })

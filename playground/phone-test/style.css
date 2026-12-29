@@ -71,6 +71,19 @@ body {
   pointer-events: none;
 }
 
+/* The browser's own box, to compare with. Its attributes are those of `#box`. */
+#plain {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: 16px / 22px "phone-test", monospace;
+}
+
+/* With the keyboard open, the text would cover the box. */
+body:has(#plain:focus) #stage {
+  position: relative;
+}
+
 #status {
   position: absolute;
   top: 0;

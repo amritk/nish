@@ -14,6 +14,7 @@ Nothing links to the page, and search engines are asked not to list it.
 | `mirror.mjs` | the hidden `<textarea>` that takes the phone keyboard's edits |
 | `keyboard.mjs` | where the text goes while the keyboard is open |
 | `report.mjs` | the checklist and the report |
+| `timing.mjs` | the report's times: the longest held Backspace, and the frames of a scroll |
 | `page.mjs`, `index.html`, `style.css` | the page that joins them |
 
 `playground/build.mjs` builds it into `dist/phone-test/`. The font is
@@ -39,3 +40,7 @@ line here, and that deploys it.
 - An open keyboard covers the end of the canvas and no longer changes its size.
   A canvas that takes a new size is empty until the next frame, and that was the
   flash when the box lost the focus and when it got it back.
+- The report says how the longest held Backspace came, in the drawn text and in
+  a box of the browser's own under the checklist, and how long the frames of a
+  scroll took. Why Backspace did not speed up is not known yet: if both boxes
+  show the same, it is the keyboard, and if not, it is this page.

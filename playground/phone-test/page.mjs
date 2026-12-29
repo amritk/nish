@@ -1,10 +1,12 @@
 // The phone test page: joins the drawn text (`main.ts`), the hidden box that
-// takes the keyboard (`mirror.mjs`) and the checklist (`report.mjs`).
+// takes the keyboard (`mirror.mjs`), the checklist (`report.mjs`) and the times
+// the report gives (`timing.mjs`).
 
 import { startGfx } from "../../runtime/page-gfx.mjs"
 import { stageFor } from "./keyboard.mjs"
 import { startMirror } from "./mirror.mjs"
 import { ANSWERS, CHECKS, reportOf, startTally } from "./report.mjs"
+import { watchBackspace, watchFrames } from "./timing.mjs"
 
 // Sizes in CSS pixels, as in main.ts.
 const ROW = 22
@@ -18,6 +20,11 @@ const box = byId("box")
 const status = byId("status")
 
 const tally = startTally()
+// Both before `startMirror`, which writes to the box when it is told of an input.
+const deletions = watchBackspace(box)
+const plainDeletions = watchBackspace(byId("plain"))
+const frames = watchFrames()
+let runnerStats = { waits: 0 }
 const answers = CHECKS.map(() => null)
 
 const drawChecklist = () => {
@@ -51,6 +58,11 @@ const copyReport = async () => {
     userAgent: navigator.userAgent,
     screen: { width: screen.width, height: screen.height, ratio: devicePixelRatio },
     tally: tally.lines(),
+    times: [
+      ["Longest held Backspace in the text above", deletions.lines()],
+      ["Longest held Backspace in the browser's own box", plainDeletions.lines()],
+      ["Frames in which the text scrolled", frames.lines(runnerStats.waits)],
+    ],
   })
   // Shown as well as copied, since a browser can refuse the clipboard.
   const shown = byId("report")
@@ -176,6 +188,7 @@ const run = async () => {
     document.fonts.load("16px phone-test"),
   ])
   const { module } = runner
+  runnerStats = runner.stats
   // The runner focuses its canvas on every touch, and that would close the
   // keyboard; a canvas with no tab index cannot take the focus.
   canvas.removeAttribute("tabindex")
@@ -196,7 +209,8 @@ const run = async () => {
   let version = -1
   let width = 0
   let height = 0
-  const frame = () => {
+  const frame = (now) => {
+    frames.see(now, module.scrolled())
     if (canvas.clientWidth > 0) {
       const scale = canvas.width / canvas.clientWidth
       module.setScale(scale)
@@ -218,7 +232,7 @@ const run = async () => {
     }
     requestAnimationFrame(frame)
   }
-  frame()
+  frame(performance.now())
   status.textContent = ""
   document.documentElement.dataset.ready = "true"
   byId("paste").addEventListener("click", () => {
