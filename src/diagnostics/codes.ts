@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1166
+export const RULE_COUNT: i32 = 1167
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -133,6 +133,8 @@ const diagnosticRules = (): string[] => [
   "NL2697",
   ": `nish.link` is an object whose `pkgConfig`, `libraries`, `libraryDirs`, `frameworks`, `rpath`, `sources`, `includeDirs`, `defines`, `staticLibraries` and `objects` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`",
   "NL3059",
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
+  "NL4018",
   "` is wiped outside its holder's `wipe()`: a `Secret` field ends only in that method, on every path, so a wipe anywhere else would leave the holder holding zeros that its other uses then read and its own `wipe()` wipes again; call the holder's `wipe()` instead",
   "NL2547",
   "` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close",
@@ -159,8 +161,6 @@ const diagnosticRules = (): string[] => [
   "NL2444",
   "` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined",
   "NL2469",
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
-  "NL4018",
   "` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined",
   "NL2468",
   ": a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned",
@@ -253,8 +253,6 @@ const diagnosticRules = (): string[] => [
   "NL2482",
   "` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close",
   "NL2562",
-  "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
-  "NL2962",
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
   "NL2850",
   ": a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`",
@@ -533,6 +531,8 @@ const diagnosticRules = (): string[] => [
   "NL2813",
   "` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name",
   "NL2739",
+  "`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls",
+  "NL2963",
   " mask is a value held only in a local, a parameter or a return of a function this module keeps; store the vectors it selects, or its `bitmask`",
   "NL2622",
   " that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line",
@@ -569,6 +569,8 @@ const diagnosticRules = (): string[] => [
   "NL2715",
   "` has no field whose type is one enum member: `tag` is the string a tagged union's variant writes its tag as, so only a variant gives one",
   "NL2724",
+  "` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
+  "NL2962",
   "`: which fields a spread copies depends on the variant it holds at run time, so narrow it to one variant first, or set the fields by name",
   "NL2704",
   " (it aborts rather than unwinding): return a `Result<T, E>` for a failure a caller should handle, or `panic(message)` to end the process",

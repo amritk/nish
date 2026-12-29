@@ -4365,7 +4365,8 @@ import isDigit from "../../syntax/lexer" -> function @isDigit
 import StringMap from "../../support/map" -> struct StringMap
 import Node from "../../syntax/nodes" -> struct Node
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import cancelsOnErr from "./check" -> function @cancelsOnErr
+import isAsyncJoin from "../../checker/nish-modules" -> function @isAsyncJoin
+import joinCancels from "./check" -> function @joinCancels
 import resultLayout from "../../checker/result" -> function @resultLayout
 import StringBuilder from "../../support/strings" -> struct StringBuilder
 import roundUpTo from "../../checker/structs" -> function @roundUpTo
@@ -4387,7 +4388,7 @@ const DRAIN_DECL: string = "declare hidden void @nish.async.drain()"
 const FLAG_WORDS: string = " nuw nsw exact disjoint nneg fast nnan ninf nsz arcp contract afn reassoc volatile atomic tail musttail notail fastcc ccc coldcc tailcc noalias nonnull noundef zeroext signext inreg "
 const BINARY_OPS: string = " add sub mul udiv sdiv urem srem shl lshr ashr and or xor fadd fsub fmul fdiv frem fneg "
 const CAST_OPS: string = " trunc zext sext fptrunc fpext fptoui fptosi uitofp sitofp ptrtoint inttoptr bitcast addrspacecast "
-struct AsyncRegistry (class) size=80 align=8 exported
+struct AsyncRegistry (class) size=88 align=8 exported
   field module: i32 index=0 offset=0
   field host: i32 index=1 offset=4
   field driverModule: i32 index=2 offset=8
@@ -4401,6 +4402,7 @@ struct AsyncRegistry (class) size=80 align=8 exported
   field spawnFrames: i32[] index=10 offset=56
   field laneRecords: string[] index=11 offset=64
   field laneCalls: i32[] index=12 offset=72
+  field raceWinner: string index=13 offset=80
   constructor -> @AsyncRegistry.constructor
   method idOf -> @AsyncRegistry.idOf
   method spawnKindOf -> @AsyncRegistry.spawnKindOf
@@ -4473,7 +4475,7 @@ function suspends(sig: FunctionSig | null): boolean -> @suspends [exported]
 function AsyncRegistry.constructor(this: AsyncRegistry): void -> @AsyncRegistry.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: StringMap.constructor nish_alloc_struct
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:16 new StringMap -> @StringMap.constructor
 function AsyncRegistry.idOf(this: AsyncRegistry, name: string): i32 -> @AsyncRegistry.idOf [exported method]
@@ -4481,7 +4483,7 @@ function AsyncRegistry.idOf(this: AsyncRegistry, name: string): i32 -> @AsyncReg
   sharedWrite: +0:7
   escaping: name
   calls: StringMap.get StringMap.set nish_array_grow
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:9 id: i32 (let)
   callee -4:14 StringMap.get -> @StringMap.get
@@ -4491,7 +4493,7 @@ function AsyncRegistry.spawnKindOf(this: AsyncRegistry, id: i32): i32 -> @AsyncR
   sharedWrite: +0:5
   escaping: id
   calls: nish_array_grow
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 kind: i32 (const)
 function AsyncRegistry.addGroup(this: AsyncRegistry, owner: i32, members: i32[]): i32 -> @AsyncRegistry.addGroup [exported method]
@@ -4499,7 +4501,7 @@ function AsyncRegistry.addGroup(this: AsyncRegistry, owner: i32, members: i32[])
   sharedWrite: +0:5
   escaping: members owner
   calls: nish_array_grow
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer members: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function failWith(json: boolean, message: string): void -> @failWith
@@ -4695,11 +4697,21 @@ function laneCallOf(emitter: Emitter, member: i32): i32 -> @laneCallOf
   pointer emitter: size=488 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 calls: i32[] (const)
-function emitLaneEnd(emitter: Emitter, index: i32, ok: string): void -> @emitLaneEnd
+function emitCancelOthers(emitter: Emitter, index: i32): void -> @emitCancelOthers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via IRFunction.newBlock
-  calls: IRFunction.emit IRFunction.newBlock IRFunction.placeBlock emitLaneCall nish_str_concat
+  sharedWrite: via emitLaneCall
+  calls: emitLaneCall
   pointer emitter: size=488 writesThrough=false captured=false passedTo=emitLaneCall#0
+  stackSites=0 stackLocals=0
+  local +0:9 count: i32 (const)
+  local +1:12 k: i32 (let)
+  callee +3:7 emitLaneCall -> @emitLaneCall
+function emitLaneEnd(emitter: Emitter, index: i32, ok: string): void -> @emitLaneEnd
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.newBlock
+  escaping: index
+  calls: IRFunction.emit IRFunction.newBlock IRFunction.placeBlock emitCancelOthers nish_str_concat
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=emitCancelOthers#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 err: IRBlock (const)
@@ -4708,28 +4720,50 @@ function emitLaneEnd(emitter: Emitter, index: i32, ok: string): void -> @emitLan
   callee +2:16 IRFunction.newBlock -> @IRFunction.newBlock
   callee +3:3 IRFunction.emit -> @IRFunction.emit
   callee +4:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +5:9 count: i32 (const)
-  local +6:12 k: i32 (let)
-  callee +8:7 emitLaneCall -> @emitLaneCall
-  callee +11:3 IRFunction.emit -> @IRFunction.emit
-  callee +12:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +5:3 emitCancelOthers -> @emitCancelOthers
+  callee +6:3 IRFunction.emit -> @IRFunction.emit
+  callee +7:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+function emitRaceEnd(emitter: Emitter, index: i32): void -> @emitRaceEnd
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: index
+  calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock emitCancelOthers nish_str_concat nish_str_from_i32
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=emitCancelOthers#0
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 winner: string (const)
+  local +2:9 held: string (const)
+  callee +2:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +3:9 open: string (const)
+  callee +3:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +4:9 won: IRBlock (const)
+  callee +4:15 IRFunction.newBlock -> @IRFunction.newBlock
+  local +5:9 kept: IRBlock (const)
+  callee +5:16 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +6:3 IRFunction.emit -> @IRFunction.emit
+  callee +7:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +8:3 IRFunction.emit -> @IRFunction.emit
+  callee +9:3 emitCancelOthers -> @emitCancelOthers
+  callee +10:3 IRFunction.emit -> @IRFunction.emit
+  callee +11:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function emitMemberEnd(emitter: Emitter, sig: FunctionSig, member: i32, base: string): void -> @emitMemberEnd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via answerOf
+  sharedWrite: via emitRaceEnd
   escaping: base member
-  calls: answerOf emitAnswerOk emitLaneEnd laneCallOf nish_panic_index
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=laneCallOf#0 answerOf#0 emitLaneEnd#0 emitAnswerOk#0
+  calls: answerOf emitAnswerOk emitLaneEnd emitRaceEnd laneCallOf nish_panic_index
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=laneCallOf#0 emitRaceEnd#0 answerOf#0 emitLaneEnd#0 emitAnswerOk#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=answerOf#1
   stackSites=0 stackLocals=0
   local +0:9 index: i32 (const)
   callee +0:17 laneCallOf -> @laneCallOf
-  local +9:9 head: string (const)
-  local +10:9 count: i32 (const)
-  local +11:9 abi: i32 (const)
-  local +12:9 answer: string (const)
-  callee +12:18 answerOf -> @answerOf
-  callee +13:3 emitLaneEnd -> @emitLaneEnd
-  callee +13:31 emitAnswerOk -> @emitAnswerOk
+  callee +5:5 emitRaceEnd -> @emitRaceEnd
+  local +15:9 head: string (const)
+  local +16:9 count: i32 (const)
+  local +17:9 abi: i32 (const)
+  local +18:9 answer: string (const)
+  callee +18:18 answerOf -> @answerOf
+  callee +19:3 emitLaneEnd -> @emitLaneEnd
+  callee +19:31 emitAnswerOk -> @emitAnswerOk
 function emitAnswerOk(emitter: Emitter, type: i32, answer: string, abi: i32): string -> @emitAnswerOk
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
@@ -4980,7 +5014,7 @@ function emitSpawn(emitter: Emitter, expr: Node): string -> @emitSpawn [exported
   callee +2:3 Emitter.emitExpression -> @Emitter.emitExpression
 function isAwaitAllDeclaration(emitter: Emitter, decl: Node): boolean -> @isAwaitAllDeclaration [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq unwrapParens
+  calls: isAsyncJoin nish_panic_index nish_str_eq unwrapParens
   pointer emitter: size=488 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4988,6 +5022,7 @@ function isAwaitAllDeclaration(emitter: Emitter, decl: Node): boolean -> @isAwai
   callee +0:16 unwrapParens -> @unwrapParens
   local +4:9 call: Node (const)
   callee +4:16 unwrapParens -> @unwrapParens
+  callee +5:10 isAsyncJoin -> @isAsyncJoin
 function emitLaneRecords(emitter: Emitter, count: i32): void -> @emitLaneRecords
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5031,18 +5066,19 @@ function enterPlainCall(emitter: Emitter, lane: string, callee: FunctionSig): vo
 function emitAwaitAll(emitter: Emitter, decl: Node): void -> @emitAwaitAll [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: AsyncRegistry.addGroup AsyncRegistry.idOf Emitter.emitExpression TypeTable.isMaybe asyncFail bindAwaitAllName cancelsOnErr castRecord emitLaneEnd emitLanePoll emitLaneRecords emitObjectOk enterPlainCall kidBase loadAnswer nish_array_grow nish_panic_index nish_panic_overflow suspends unwrapParens
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=asyncFail#0 emitLaneRecords#0 castRecord#0 Emitter.emitExpression#0 enterPlainCall#0 emitLaneEnd#0 emitObjectOk#0 emitLanePoll#0 kidBase#0 loadAnswer#0 asyncFail#0 bindAwaitAllName#0
+  calls: AsyncRegistry.addGroup AsyncRegistry.idOf Emitter.emitExpression IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue TypeTable.isMaybe asyncFail bindAwaitAllName castRecord emitLaneEnd emitLanePoll emitLaneRecords emitObjectOk emitRaceEnd enterPlainCall joinCancels kidBase loadAnswer nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq suspends unwrapParens
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=asyncFail#0 emitLaneRecords#0 castRecord#0 Emitter.emitExpression#0 enterPlainCall#0 emitRaceEnd#0 emitLaneEnd#0 emitObjectOk#0 emitLanePoll#0 asyncFail#0 bindAwaitAllName#0 kidBase#0 loadAnswer#0 asyncFail#0 bindAwaitAllName#0
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=3 stackLocals=3
-  local -22:9 registry: AsyncRegistry (const)
-  local -21:9 owner: FunctionSig | null (const)
-  callee -20:8 suspends -> @suspends
-  callee -19:5 asyncFail -> @asyncFail
-  local -16:9 init: Node (const)
-  callee -16:16 unwrapParens -> @unwrapParens
+  local -23:9 registry: AsyncRegistry (const)
+  local -22:9 owner: FunctionSig | null (const)
+  callee -21:8 suspends -> @suspends
+  callee -20:5 asyncFail -> @asyncFail
+  local -17:9 init: Node (const)
+  callee -17:16 unwrapParens -> @unwrapParens
+  local -16:9 joined: Node (const)
+  callee -16:18 unwrapParens -> @unwrapParens
   local -15:9 args: Node[] (const)
-  callee -15:16 unwrapParens -> @unwrapParens
   local -14:9 members: i32[] (const)
   local -13:9 callees: FunctionSig[] (const)
   local -12:9 calls: Node[] (const)
@@ -5056,37 +5092,48 @@ function emitAwaitAll(emitter: Emitter, decl: Node): void -> @emitAwaitAll [expo
   callee -2:17 AsyncRegistry.addGroup -> @AsyncRegistry.addGroup
   callee -2:35 AsyncRegistry.idOf -> @AsyncRegistry.idOf
   local -1:9 values: string[] (const)
-  local +6:9 cancels: boolean (const)
-  callee +6:19 cancelsOnErr -> @cancelsOnErr
-  callee +8:5 emitLaneRecords -> @emitLaneRecords
-  local +10:7 member: i32 (let)
-  local +11:14 call: Node (const)
-  local +12:11 callee: FunctionSig | null (const)
-  callee +13:9 suspends -> @suspends
-  local +22:11 plain: boolean (const)
-  callee +22:31 suspends -> @suspends
-  local +23:11 lane: string (const)
-  callee +23:26 castRecord -> @castRecord
-  local +24:11 value: string (const)
-  callee +24:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +26:7 enterPlainCall -> @enterPlainCall
-  callee +27:7 emitLaneEnd -> @emitLaneEnd
-  callee +27:43 emitObjectOk -> @emitObjectOk
-  callee +32:5 emitLanePoll -> @emitLanePoll
-  local +34:9 names: Node[] (const)
-  local +38:7 i: i32 (let)
-  local +40:11 call: Node (const)
-  local +41:11 name: Node (const)
-  local +42:9 value: string (let)
-  local +43:11 callee: FunctionSig | null (const)
-  callee +44:28 suspends -> @suspends
-  local +45:13 base: string (const)
-  callee +45:20 kidBase -> @kidBase
-  callee +46:15 loadAnswer -> @loadAnswer
-  local +57:11 local: Local | null (const)
-  callee +58:27 TypeTable.isMaybe -> @TypeTable.isMaybe
-  callee +59:7 asyncFail -> @asyncFail
-  callee +62:5 bindAwaitAllName -> @bindAwaitAllName
+  local +7:9 race: boolean (const)
+  local +9:11 winner: string (const)
+  callee +9:20 IRFunction.emitAlloca -> @IRFunction.emitAlloca
+  callee +10:5 IRFunction.emit -> @IRFunction.emit
+  local +13:9 cancels: boolean (const)
+  callee +13:19 joinCancels -> @joinCancels
+  callee +15:5 emitLaneRecords -> @emitLaneRecords
+  local +17:7 member: i32 (let)
+  local +18:14 call: Node (const)
+  local +19:11 callee: FunctionSig | null (const)
+  callee +20:9 suspends -> @suspends
+  local +29:11 plain: boolean (const)
+  callee +29:31 suspends -> @suspends
+  local +30:11 lane: string (const)
+  callee +30:26 castRecord -> @castRecord
+  local +31:11 value: string (const)
+  callee +31:19 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +33:7 enterPlainCall -> @enterPlainCall
+  callee +35:9 emitRaceEnd -> @emitRaceEnd
+  callee +37:9 emitLaneEnd -> @emitLaneEnd
+  callee +37:45 emitObjectOk -> @emitObjectOk
+  callee +43:5 emitLanePoll -> @emitLanePoll
+  local +45:9 names: Node[] (const)
+  local +46:7 named: i32 (let)
+  local +48:11 name: Node (const)
+  local +49:11 local: Local | null (const)
+  callee +51:7 asyncFail -> @asyncFail
+  callee +54:5 bindAwaitAllName -> @bindAwaitAllName
+  callee +54:38 IRFunction.emitValue -> @IRFunction.emitValue
+  local +60:7 i: i32 (let)
+  local +62:11 call: Node (const)
+  local +63:11 name: Node (const)
+  local +64:9 value: string (let)
+  local +65:11 callee: FunctionSig | null (const)
+  callee +66:28 suspends -> @suspends
+  local +67:13 base: string (const)
+  callee +67:20 kidBase -> @kidBase
+  callee +68:15 loadAnswer -> @loadAnswer
+  local +79:11 local: Local | null (const)
+  callee +80:27 TypeTable.isMaybe -> @TypeTable.isMaybe
+  callee +81:7 asyncFail -> @asyncFail
+  callee +84:5 bindAwaitAllName -> @bindAwaitAllName
 function bindAwaitAllName(emitter: Emitter, local: Local, value: string, name: Node): void -> @bindAwaitAllName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
@@ -5730,7 +5777,7 @@ function AsyncLayout.constructor(this: AsyncLayout, registry: AsyncRegistry, tex
   escaping: registry texts
   calls: StringMap.constructor nish_alloc_struct nish_array_grow
   pointer this: size=48 writesThrough=true captured=false
-  pointer registry: size=80 writesThrough=true captured=true
+  pointer registry: size=88 writesThrough=true captured=true
   pointer texts: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:16 _: string (const)
@@ -5820,7 +5867,7 @@ function removeLine(text: string, line: string): string -> @removeLine
 function driverText(registry: AsyncRegistry, text: string): string -> @driverText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new
-  pointer registry: size=80 writesThrough=false captured=false
+  pointer registry: size=88 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 attrs: string (const)
   local +1:9 out: StringBuilder (const)
@@ -5842,7 +5889,7 @@ function finalizeAsync(registry: AsyncRegistry, texts: string[]): string[] -> @f
   sharedWrite: via AsyncLayout.resolve
   escaping: texts
   calls: AsyncLayout.constructor AsyncLayout.resolve driverText nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat removeLine
-  pointer registry: size=80 writesThrough=true captured=true passedTo=AsyncLayout.constructor#1 driverText#0
+  pointer registry: size=88 writesThrough=true captured=true passedTo=AsyncLayout.constructor#1 driverText#0
   pointer texts: size=0 writesThrough=true captured=true passedTo=AsyncLayout.constructor#2
   stackSites=0 stackLocals=0
   local +0:9 layout: AsyncLayout (const)

@@ -311,6 +311,7 @@ const RECOGNIZERS = {
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
   stdFsm: /^std_fsm: /,
+  jsonViews: /^json-views: /,
   abiConformance: /^abi-conformance: /,
   securityCounts: /^security-counts: /,
   stdProperty: /^std_property: /,

@@ -4474,7 +4474,7 @@ function DynPlaces.constructor(this: DynPlaces, table: TypeTable, first: Checked
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=136 writesThrough=true captured=false
   pointer table: size=256 writesThrough=true captured=true
-  pointer first: size=1152 writesThrough=false captured=false
+  pointer first: size=1160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:19 new StringMap -> @StringMap.constructor
   callee +7:18 new StringMap -> @StringMap.constructor
@@ -4657,7 +4657,7 @@ function DynPlaces.enter(this: DynPlaces, program: CheckedProgram, module: i32, 
   escaping: module sig
   calls: DynPlaces.tableIndex copiedBody
   pointer this: size=136 writesThrough=true captured=false passedTo=DynPlaces.tableIndex#0
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer sig: size=352 writesThrough=true captured=true passedTo=copiedBody#0
   stackSites=0 stackLocals=0
   callee +2:23 copiedBody -> @copiedBody

@@ -242,7 +242,7 @@ export const main = (): i32 => {
 ```
 
 It is refused in one more place, the arguments of a later call of an
-`awaitAll`, where returning would leave the earlier calls running
+`awaitAll` or a `raceAll`, where returning would leave the earlier calls running
 ([When one call fails](async.md#when-one-call-fails)).
 
 ### Reporting it as your own error, with its cause

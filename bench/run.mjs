@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 118 programs, and the
+//     --instructions    count the instructions each of the 120 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -59,8 +59,8 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx` and `json`, which name the std/ programs,
-//                       the nish/gfx program and the JSON field-mix writer
+//                       `std`, `gfx`, `json` and `ui`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer and the token importer
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -1313,6 +1313,10 @@ const STD_COUNTED = [
     what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
   },
   {
+    name: "std-ui-tokens",
+    what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
+  },
+  {
     name: "std-font",
     what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
     fixture: fontFile,
@@ -1353,7 +1357,8 @@ const STD_COUNTED = [
  * `args` built from the `n` bench/instructions.json names. The count takes in
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
- * counted with nothing drawn, `json` the JSON field-mix writer.
+ * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
+ * design token importer.
  */
 const ENTRY_COUNTED = [
   {
@@ -1369,6 +1374,15 @@ const ENTRY_COUNTED = [
     entry: "bench/json-fields/main.ts",
     what: "n feeds of twenty posts, each body, timestamp and author through jsonPutString and each key through copyBytes",
     args: (n) => [String(n)],
+  },
+  {
+    // A program of the standard library, so no other program can import it.
+    name: "std-ui-import-tokens",
+    group: "ui",
+    entry: "std/ui/import-tokens.ts",
+    what: "one design token file of 8 groups written as a theme module",
+    fixture: "bench/std-ui-tokens.json",
+    args: () => ["std-ui-tokens.json"],
   },
 ]
 
@@ -1539,7 +1553,7 @@ const runInstructions = async () => {
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
   // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
-  // group (`gfx`, `json`) its rows, which only this mode counts.
+  // group (`gfx`, `json`, `ui`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -1683,6 +1697,9 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       ],
       what: `${b.name}/instructions`,
     })
+    if (b.fixture !== undefined) {
+      fs.copyFileSync(path.join(root, b.fixture), path.join(dir, path.basename(b.fixture)))
+    }
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
   if (wanted(SELF_COMPILE, "self")) {
