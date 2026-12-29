@@ -162,6 +162,54 @@ const checkDivided = (t: Suite): void => {
   t.eqStr('and so after a word', alone('async instanceof /b/'), 'keyword:async keyword:instanceof regexp:/b/')
 }
 
+// The kind of a word in a line that starts after a `}`, which ends an expression.
+const kindIn = (reader: Reader, before: string, word: string, after: string): string => {
+  reader.line('}')
+  const kinds = `${reader.line(`${before}${word}${after}`)} `
+  if (kinds.includes(`keyword:${word} `)) {
+    return 'keyword'
+  }
+  return kinds.includes(`function:${word} `) ? 'function' : 'name'
+}
+
+// Checks one kind for `of` and `as` in each place, and names the first place that differs.
+const checkPlaces = (t: Suite, name: string, befores: string[], afters: string[], kind: string): void => {
+  const reader = new Reader()
+  let wrong: string = ''
+  for (const before of befores) {
+    for (const after of afters) {
+      for (const word of ['of', 'as']) {
+        if (wrong === '' && kindIn(reader, before, word, after) !== kind) {
+          wrong = `${before}${word}${after}`
+        }
+      }
+    }
+  }
+  t.eqStr(name, wrong, '')
+}
+
+const checkMembers = (t: Suite): void => {
+  const modifiers: string[] = [
+    'abstract ', 'async ', 'declare ', 'private ', 'protected ', 'public ', 'public static ', 'readonly ', 'static ',
+  ]
+  const others: string[] = ['', 'accessor ', 'get ', 'override ', 'set ']
+  const fields: string[] = ['<T>(a: T): T {', '?: i32', '!: i32', ': i32', ' = 1']
+  checkPlaces(t, 'a method after a modifier', modifiers, ['(a: i32): i32 {'], 'function')
+  checkPlaces(t, 'a generic method or a field', modifiers, fields, 'name')
+  checkPlaces(t, 'a field that ends its line', modifiers, ['', ' // a', ' / 2'], 'name')
+  checkPlaces(t, 'a method after a word that is no keyword', others, ['(a: i32): i32 {'], 'function')
+  checkPlaces(t, 'a generic one or a field', others, fields, 'name')
+  checkPlaces(t, 'a variable after a word that takes one', ['typeof ', 'await ', 'delete ', 'a = yield '], [' in a', ' [a]', ' < 3'], 'name')
+  checkPlaces(t, 'one with the name that enum gives it', ['enum '], [' {'], 'name')
+  const operands: string[] = [' a', ' [a]', ' "a"', " 'a'", ' `a`', ' {']
+  checkPlaces(t, 'a word with its operand', ['readonly ', 'for (const async ', 'for (const get ', 'a '], operands, 'keyword')
+  checkPlaces(t, 'one before a bracket', ['get ', 'a '], [' (a)', ' <T>a'], 'keyword')
+  checkPlaces(t, 'and one with no space', ['a ', '(a) ', 'a.get() '], ['(a)', '<T>a'], 'keyword')
+  t.eqStr('and the cast of one', alone('typeof of as i32'), 'keyword:typeof name:of keyword:as type:i32')
+  t.eqStr('a loop over a match', alone('a of /`/g'), 'name:a keyword:of regexp:/`/g')
+  t.eqStr('and one after get', alone('for (const get of /`/g'), 'keyword:for ( keyword:const name:get keyword:of regexp:/`/g')
+}
+
 const checkRegExps = (t: Suite): void => {
   t.eqStr('a regular expression', alone('a = /[/]\\/b/gi'), 'name:a = regexp:/[/]\\/b/gi')
   t.eqStr('one after a word', alone('return /a/'), 'keyword:return regexp:/a/')
@@ -314,6 +362,7 @@ export const main = (): i32 => {
   checkWords(t)
   checkRegExps(t)
   checkDivided(t)
+  checkMembers(t)
   checkStates(t)
   checkDepth(t)
   checkTokens(t)

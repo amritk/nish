@@ -71,6 +71,19 @@ PASS  as that starts a line
 PASS  of after a line
 PASS  in keeps its operand
 PASS  and so after a word
+PASS  a method after a modifier
+PASS  a generic method or a field
+PASS  a field that ends its line
+PASS  a method after a word that is no keyword
+PASS  a generic one or a field
+PASS  a variable after a word that takes one
+PASS  one with the name that enum gives it
+PASS  a word with its operand
+PASS  one before a bracket
+PASS  and one with no space
+PASS  and the cast of one
+PASS  a loop over a match
+PASS  and one after get
 PASS  the first line
 PASS  only the first
 PASS  a comment opens
@@ -120,4 +133,4 @@ PASS  has no kind
 PASS  a part of the bytes
 PASS  is of its own kind
 PASS  a line out of the bytes is what they have
-ui editor tokens: 122 passed, 0 failed, 0 skipped
+ui editor tokens: 135 passed, 0 failed, 0 skipped

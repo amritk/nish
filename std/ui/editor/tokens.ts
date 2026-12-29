@@ -34,11 +34,11 @@
  * before does not end an expression.
  *
  * **It can take a `/` for the other one.** It reads a regular expression as a division after
- * the `)` of an `if`, after a `}`, and after a word that Nish takes as a name before a `/`,
- * such as `typeof` or `await`. It reads a division as a regular expression after a variable
- * named `in` or `instanceof` at the start of a statement, where the token before it ends an
- * expression. A backtick or a `/*` in such a place changes the kinds of all the
- * lines after it.
+ * the `)` of an `if`, after a `}`, after a word such as `typeof` or `await`, which can be a
+ * name, and after an `of` that starts a line or follows such a word. It reads a division as
+ * a regular expression after a variable named `in` or `instanceof` that follows such a word,
+ * or that starts a line where the line before ends an expression. A backtick or a `/*` in
+ * such a place changes the kinds of all the lines after it.
  *
  * **What the word has no room for is plain.** It holds 7 levels of `${` and 7 open braces
  * in each. When a line ends deeper than that, the text after it is `TokenKind.Unknown`
@@ -183,6 +183,10 @@ const isNameStart = (c: i32): boolean =>
 /** @internal Whether a byte is part of a name in the language: `$` is, unlike in a word. */
 export const isNameByte = (c: i32): boolean => isNameStart(c) || isDigit(c)
 
+// Whether a byte starts a type or a value, other than one in round or curly brackets.
+const startsOperand = (c: i32): boolean =>
+  isNameByte(c) || c === DOUBLE_QUOTE || c === SINGLE_QUOTE || c === BACKTICK || c === OPEN_BRACKET
+
 /** @internal The words of the language that start with a letter, with a space between. */
 export const keywordsFrom = (first: i32): string => {
   switch (first) {
@@ -252,6 +256,13 @@ export const typesFrom = (first: i32): string => {
       return ""
   }
 }
+
+// What stands before a word on its line: nothing, a keyword that can be a name, a keyword
+// that a value or a name always follows, or another token. A comment is not one.
+const BEFORE_NONE: i32 = 0
+const BEFORE_SOFT: i32 = 1
+const BEFORE_UNARY: i32 = 2
+const BEFORE_OTHER: i32 = 3
 
 // The keywords that a variable can have as its name.
 const SOFT: string =
@@ -441,8 +452,8 @@ export class LineLexer {
   private isEnded: boolean = false
   // Whether the last token is the dot before a member.
   private isMember: boolean = false
-  // Whether the last token is a keyword that can be a name too, on the same line.
-  private isSoft: boolean = false
+  // What the last token on the line is to an `of` or an `as` after it.
+  private before: i32 = BEFORE_NONE
 
   /** Goes to a line: its bytes from `start` to `end`, and the state it starts in. */
   begin(start: i32, end: i32, state: u32): void {
@@ -454,7 +465,7 @@ export class LineLexer {
     this.levels = (word >> 3) & 7
     this.isEnded = (word & 64) !== 0
     this.isMember = (word & MEMBER_BIT) !== 0
-    this.isSoft = false
+    this.before = BEFORE_NONE
     this.readTo = start
     this.noneTo = start
     let rest: i32 = word >> 7
@@ -528,7 +539,7 @@ export class LineLexer {
     // A comment can stand between a dot and its member.
     if (kind !== TokenKind.Comment) {
       this.isMember = false
-      this.isSoft = false
+      this.before = BEFORE_OTHER
     }
     return true
   }
@@ -717,7 +728,7 @@ export class LineLexer {
   }
 
   private name(bytes: u8[], at: i32): boolean {
-    const { lineEnd, isMember, isSoft } = this
+    const { lineEnd, isMember, before } = this
     const wasEnded = this.isEnded
     const end = skipName(bytes, at, lineEnd)
     const first = byteIn(bytes, at, lineEnd)
@@ -729,13 +740,15 @@ export class LineLexer {
       const second = byteIn(bytes, bufferPlus(next, 1), lineEnd)
       const isDivided = after === SLASH && second !== SLASH && second !== STAR
       const isOperator = wasEnded && isListed(bytes, at, end, "in instanceof of as")
-      if (!canBeName || this.isKeyword(bytes, at, end, after, isDivided, isOperator, isMember, isSoft)) {
+      if (!canBeName || this.isKeyword(bytes, at, end, after, isDivided, isOperator, isMember, before)) {
         // `options.default` ends an expression, as any other member does. A word that can be
         // a name does too: no expression of Nish starts with a `/`, so `await / 2` divides.
         this.isEnded =
           isMember || (canBeName ? !isOperator : isListed(bytes, at, end, "this true false null super"))
         this.token(TokenKind.Keyword, at, end)
-        this.isSoft = canBeName
+        if (canBeName) {
+          this.before = isListed(bytes, at, end, "await delete enum typeof yield") ? BEFORE_UNARY : BEFORE_SOFT
+        }
         return true
       }
     }
@@ -759,6 +772,11 @@ export class LineLexer {
     return false
   }
 
+  // Whether the last token is a word that stands before a member and is no keyword of Nish.
+  private isAfterModifier(bytes: u8[]): boolean {
+    return isListed(bytes, this.start, this.end, "accessor get override set")
+  }
+
   // Whether a word that can be a name too is a keyword where it stands: `from`, `of` and
   // `type` are names most of all.
   private isKeyword(
@@ -769,7 +787,7 @@ export class LineLexer {
     isDivided: boolean,
     isOperator: boolean,
     isMember: boolean,
-    isSoft: boolean
+    before: i32
   ): boolean {
     if (
       isMember ||
@@ -786,8 +804,31 @@ export class LineLexer {
       return after === DOUBLE_QUOTE || after === SINGLE_QUOTE
     }
     if (isListed(bytes, at, end, "of as")) {
-      // `static of(` declares a method, and `readonly as i32` casts a variable.
-      return after === OPEN_BRACE || (isOperator && !isDivided && !(isSoft && after === OPEN_PAREN))
+      // `typeof of` and `await as` read a variable, and `enum of` declares one.
+      if (before === BEFORE_UNARY) {
+        return false
+      }
+      if (after === OPEN_BRACE) {
+        return true
+      }
+      // `static of(` and `static of?: i32` declare a member, and `readonly as i32` casts a
+      // variable, so after such a word an operand has to follow.
+      if (before === BEFORE_SOFT) {
+        return isOperator && startsOperand(after)
+      }
+      if (!isOperator || (before !== BEFORE_NONE && !this.isAfterModifier(bytes))) {
+        return isOperator
+      }
+      // `of(` and `get of<T>(` declare a method, where `a of (b)` has a space. No operand
+      // starts with a `?`, and one with a `!` is nothing to loop over.
+      const touching = byteIn(bytes, end, this.lineEnd)
+      return (
+        touching !== OPEN_PAREN &&
+        touching !== LESS &&
+        after !== QUESTION &&
+        after !== BANG &&
+        !(isDivided && before === BEFORE_NONE)
+      )
     }
     if (isListed(bytes, at, end, "using")) {
       return isNameStart(after)
