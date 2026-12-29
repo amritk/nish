@@ -82,7 +82,8 @@ child is as wide as the view, unless you give it a `width`.
 
 </scalar-detail>
 
-Moving the child lays out nothing. The handlers belong to the scope or effect that made
+Moving the child lays out nothing, but each node in the child takes part in the step: give
+a long list to `nish/ui/virtual-list` instead. The handlers belong to the scope or effect that made
 the view, and when that ends the view stays where it is.
 
 ## Functions

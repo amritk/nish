@@ -9257,6 +9257,9 @@ function Sides.has(this: Sides, x: f64, y: f64): boolean -> @nish.Sides.has [exp
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function isChord(modifiers: i32): boolean -> @nish.isChord [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function isNode(a: UiNode | null, b: UiNode | null): boolean -> @nish.isNode [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer a: size=184 writesThrough=false captured=false
@@ -9356,7 +9359,7 @@ function Input.constructor(this: Input, ui: Ui): void -> @nish.Input.constructor
 function Input.hit(this: Input, px: f64, py: f64): UiNode | null -> @nish.Input.hit [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.drawnOrder
-  calls: nish.Sides.box nish.Sides.has nish.Sides.of nish.drawnOrder nish.isThrough
+  calls: nish.Sides.has nish.Sides.of nish.UiNode.h nish.UiNode.w nish.UiNode.x nish.UiNode.y nish.drawnOrder nish.isThrough
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ui: Ui (const)
@@ -9371,11 +9374,16 @@ function Input.hit(this: Input, px: f64, py: f64): UiNode | null -> @nish.Input.
   callee +8:5 drawnOrder -> @nish.drawnOrder
   local +9:14 i: i32 (let)
   local +11:15 n: UiNode (const)
-  callee +12:13 Sides.has -> @nish.Sides.has
-  callee +12:13 Sides.box -> @nish.Sides.box
-  callee +12:40 isThrough -> @nish.isThrough
-  callee +12:69 Sides.has -> @nish.Sides.has
-  callee +12:69 Sides.of -> @nish.Sides.of
+  local +12:15 left: f64 (const)
+  callee +12:22 UiNode.x -> @nish.UiNode.x
+  local +13:15 top: f64 (const)
+  callee +13:21 UiNode.y -> @nish.UiNode.y
+  local +14:15 isIn: boolean (const)
+  callee +14:58 UiNode.w -> @nish.UiNode.w
+  callee +14:77 UiNode.h -> @nish.UiNode.h
+  callee +15:22 isThrough -> @nish.isThrough
+  callee +15:51 Sides.has -> @nish.Sides.has
+  callee +15:51 Sides.of -> @nish.Sides.of
 function Input.take(this: Input, e: TermEvent): void -> @nish.Input.take [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.key
@@ -9439,8 +9447,8 @@ function Input.touch(this: Input, id: i32, px: f64, py: f64, action: i32, now: f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: id now px py
-  calls: nish.Input.drag nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Input.rest
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.rest#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.drag#0 nish.Input.dragTo#0 nish.Input.pointer#0 nish.Input.hover#0
+  calls: nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Input.rest
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.rest#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.dragTo#0 nish.Input.pointer#0 nish.Input.hover#0
   stackSites=0 stackLocals=0
   local -6:11 routing: Routing (const)
   callee -3:9 Input.leave -> @nish.Input.leave
@@ -9449,10 +9457,9 @@ function Input.touch(this: Input, id: i32, px: f64, py: f64, action: i32, now: f
   callee +7:11 Input.pointer -> @nish.Input.pointer
   callee +17:7 Input.pull -> @nish.Input.pull
   local +21:11 dragged: UiNode | null (const)
-  callee +24:7 Input.drag -> @nish.Input.drag
-  callee +25:7 Input.dragTo -> @nish.Input.dragTo
-  callee +27:7 Input.pointer -> @nish.Input.pointer
-  callee +30:5 Input.hover -> @nish.Input.hover
+  callee +24:7 Input.dragTo -> @nish.Input.dragTo
+  callee +26:7 Input.pointer -> @nish.Input.pointer
+  callee +29:5 Input.hover -> @nish.Input.hover
 function Input.tick(this: Input, now: f64): boolean -> @nish.Input.tick [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -9480,7 +9487,7 @@ function Input.key(this: Input, key: i32, code: i32, modifiers: i32, action: i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action code key modifiers
-  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.Input.rest nish.UiEvent.start nish.fire nish.isDrawn nish.isNode
+  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.Input.rest nish.UiEvent.start nish.fire nish.isChord nish.isDrawn nish.isNode
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.rest#0
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
@@ -9492,6 +9499,7 @@ function Input.key(this: Input, key: i32, code: i32, modifiers: i32, action: i32
   callee +5:29 isDrawn -> @nish.isDrawn
   callee +6:7 fire -> @nish.fire
   callee +7:12 isNode -> @nish.isNode
+  callee +11:9 isChord -> @nish.isChord
   callee +16:9 Focus.previous -> @nish.Focus.previous
   callee +18:9 Focus.next -> @nish.Focus.next
   callee +21:7 Focus.blur -> @nish.Focus.blur
@@ -9533,17 +9541,14 @@ function Input.pull(this: Input, px: f64, py: f64): void -> @nish.Input.pull [ex
   sharedWrite: +0:11
   escaping: px py
   calls: llvm.fabs.f64 nish.Input.drag nish.Input.dragTo nish.Input.hold nish.Input.hover nish.Input.pointer nish.keeps
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.drag#0 nish.Input.dragTo#0 nish.Input.drag#0 nish.Input.hold#0 nish.Input.hover#0 nish.Input.pointer#0
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.dragTo#0 nish.Input.drag#0 nish.Input.hold#0 nish.Input.hover#0 nish.Input.pointer#0
   stackSites=0 stackLocals=0
-  local -19:11 event: UiEvent (const)
-  local -19:20 ui: Ui (const)
-  local -18:11 routing: Routing (const)
-  local -17:11 dragged: UiNode | null (const)
-  callee -15:7 Input.drag -> @nish.Input.drag
-  callee -14:7 Input.dragTo -> @nish.Input.dragTo
-  local -11:11 slop: f64 (const)
-  local -9:13 fromX: f64 (const)
-  local -9:22 fromY: f64 (const)
+  local -17:11 event: UiEvent (const)
+  local -17:20 ui: Ui (const)
+  local -16:11 routing: Routing (const)
+  local -15:11 dragged: UiNode | null (const)
+  callee -13:7 Input.dragTo -> @nish.Input.dragTo
+  local -10:11 slop: f64 (const)
   callee -8:7 Input.drag -> @nish.Input.drag
   local -7:11 at: UiNode | null (let)
   local -5:15 input: NodeInput | null (const)
@@ -9555,23 +9560,25 @@ function Input.pull(this: Input, px: f64, py: f64): void -> @nish.Input.pull [ex
 function Input.drag(this: Input, px: f64, py: f64, action: i32): void -> @nish.Input.drag [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: action px py
+  escaping: action
   calls: nish.UiEvent.start
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
   local -2:20 ui: Ui (const)
   callee -1:5 UiEvent.start -> @nish.UiEvent.start
-function Input.dragTo(this: Input, n: UiNode): void -> @nish.Input.dragTo [exported method]
+function Input.dragTo(this: Input, n: UiNode, px: f64, py: f64, action: i32): void -> @nish.Input.dragTo [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Handler.fire
-  calls: nish.Handler.fire nish.handlerOf
-  pointer this: size=96 writesThrough=false captured=false
+  sharedWrite: +0:5
+  escaping: action px py
+  calls: nish.Handler.fire nish.Input.drag nish.handlerOf
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.drag#0
   pointer n: size=184 writesThrough=false captured=false passedTo=nish.handlerOf#0
   stackSites=0 stackLocals=0
-  local +0:11 h: Handler | null (const)
-  callee +0:15 handlerOf -> @nish.handlerOf
-  callee +2:7 Handler.fire -> @nish.Handler.fire
+  callee -1:5 Input.drag -> @nish.Input.drag
+  local +2:11 h: Handler | null (const)
+  callee +2:15 handlerOf -> @nish.handlerOf
+  callee +4:7 Handler.fire -> @nish.Handler.fire
 function Input.capture(this: Input, over: UiNode | null): void -> @nish.Input.capture [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.hold
@@ -9797,7 +9804,7 @@ function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
 function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Layout.isDone nish.Layout.isLaidOut nish.Layout.run nish.Layout.shift nish.empty nish.takeLast nish_array_grow
+  calls: nish.Layout.isDone nish.Layout.isLaidOut nish.Layout.run nish.Layout.shift nish.empty nish_array_grow
   pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 places: Layout (const)
@@ -9811,13 +9818,12 @@ function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   callee +12:9 Layout.run -> @nish.Layout.run
   callee +15:5 empty -> @nish.empty
   local +16:11 shifted: UiNode[] (const)
-  local +17:14 n: UiNode | null (let)
-  callee +17:18 takeLast -> @nish.takeLast
-  callee +17:53 takeLast -> @nish.takeLast
-  callee +20:11 Layout.isDone -> @nish.Layout.isDone
-  callee +21:9 Layout.shift -> @nish.Layout.shift
-  local +24:16 n: UiNode (const)
-  callee +25:36 Layout.isLaidOut -> @nish.Layout.isLaidOut
+  local +18:16 n: UiNode (const)
+  callee +21:11 Layout.isDone -> @nish.Layout.isDone
+  callee +22:9 Layout.shift -> @nish.Layout.shift
+  callee +25:5 empty -> @nish.empty
+  local +26:16 n: UiNode (const)
+  callee +27:36 Layout.isLaidOut -> @nish.Layout.isLaidOut
 function Dirty.repaint(this: Dirty): void -> @nish.Dirty.repaint [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -14528,9 +14534,7 @@ import KEY_PAGE_DOWN from "../term" -> const KEY_PAGE_DOWN
 import KEY_PAGE_UP from "../term" -> const KEY_PAGE_UP
 import KEY_RIGHT from "../term" -> const KEY_RIGHT
 import KEY_UP from "../term" -> const KEY_UP
-import MOD_ALT from "../term" -> const MOD_ALT
-import MOD_CTRL from "../term" -> const MOD_CTRL
-import MOD_SUPER from "../term" -> const MOD_SUPER
+import isChord from "./events" -> function @nish.isChord
 import isNode from "./events" -> function @nish.isNode
 import Ui from "./node" -> struct Ui
 import UiNode from "./node" -> struct UiNode
@@ -14842,8 +14846,9 @@ function reach(a: Axis, start: f64, size: f64): void -> @nish.reach
   local +1:9 last: f64 (const)
   local +2:9 now: f64 (const)
   callee +2:15 Axis.now -> @nish.Axis.now
-  callee +9:3 Signal<f64>.set -> @nish.Signal$f64.set
-  callee +9:12 Axis.near -> @nish.Axis.near
+  local +3:9 end: f64 (const)
+  callee +7:3 Signal<f64>.set -> @nish.Signal$f64.set
+  callee +7:12 Axis.near -> @nish.Axis.near
 function Views.constructor(this: Views, rt: Rt): void -> @nish.Views.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Store$$Scroll.constructor
@@ -14921,7 +14926,7 @@ function turn(s: Scroll): void -> @nish.turn
 function steer(s: Scroll): void -> @nish._________std_ui_scroll$.steer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Axis.go
-  calls: nish.Axis.go nish.UiEvent.pass
+  calls: nish.Axis.go nish.UiEvent.pass nish.isChord
   pointer s: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 across: Axis (const)
@@ -14929,6 +14934,7 @@ function steer(s: Scroll): void -> @nish._________std_ui_scroll$.steer
   local +1:9 event: UiEvent (const)
   local +2:9 main: Axis (const)
   local +3:7 isMoved: boolean (let)
+  callee +4:8 isChord -> @nish.isChord
   callee +7:19 Axis.go -> @nish.Axis.go
   callee +10:19 Axis.go -> @nish.Axis.go
   callee +13:19 Axis.go -> @nish.Axis.go
@@ -14982,24 +14988,28 @@ function reveal(s: Scroll): void -> @nish.reveal
   calls: nish.Axis.now nish.Scroll.show nish.UiNode.edge nish.UiNode.x nish.UiNode.y
   pointer s: size=64 writesThrough=false captured=false passedTo=nish.Scroll.show#0
   stackSites=0 stackLocals=0
-  local -8:9 across: Axis (const)
-  local -8:19 body: UiNode (const)
-  local -8:25 down: Axis (const)
-  local -8:31 view: UiNode (const)
-  local -7:9 shown: Sides (const)
-  local -6:9 x: f64 (const)
-  callee -6:26 UiNode.x -> @nish.UiNode.x
-  local -5:9 y: f64 (const)
-  callee -5:25 UiNode.y -> @nish.UiNode.y
+  local -7:9 across: Axis (const)
+  local -7:19 body: UiNode (const)
+  local -7:25 down: Axis (const)
+  local -7:31 view: UiNode (const)
+  local -6:9 shown: Sides (const)
+  local -5:9 bottom: f64 (const)
+  local -5:19 left: f64 (const)
+  local -5:25 right: f64 (const)
+  local -5:32 top: f64 (const)
   callee -4:3 Scroll.show -> @nish.Scroll.show
+  callee -4:17 UiNode.x -> @nish.UiNode.x
+  callee -4:33 UiNode.y -> @nish.UiNode.y
   local -2:9 toX: f64 (const)
   callee -2:15 UiNode.x -> @nish.UiNode.x
   callee -2:26 UiNode.edge -> @nish.UiNode.edge
-  callee -2:59 Axis.now -> @nish.Axis.now
+  callee -2:55 Axis.now -> @nish.Axis.now
+  callee -2:70 UiNode.x -> @nish.UiNode.x
   local -1:9 toY: f64 (const)
   callee -1:15 UiNode.y -> @nish.UiNode.y
   callee -1:26 UiNode.edge -> @nish.UiNode.edge
-  callee -1:57 Axis.now -> @nish.Axis.now
+  callee -1:53 Axis.now -> @nish.Axis.now
+  callee -1:66 UiNode.y -> @nish.UiNode.y
 function hold(s: Scroll): void -> @nish.hold
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Axis.grab
