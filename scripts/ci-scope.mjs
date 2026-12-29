@@ -1325,6 +1325,7 @@ export const RUNTIME_AREAS = [
   { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks", "wasmSymbols"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
   { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
+  { files: ["examples/box3d-page/*"], sections: ["pageBox3d"], links: [] },
   {
     files: ["runtime/sqlite/*"],
     sections: ["sqliteObjects", "sqliteWalFull"],

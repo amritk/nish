@@ -139,6 +139,7 @@ import {
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
+  pageBox3dSections,
   pageJoltSections,
   wasmSymbolsSections,
   pageSizesSections,
@@ -362,6 +363,7 @@ await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+pageBox3dSections()
 await outputKeySections()
 await linkGroupsSections()
 syncMainSections()

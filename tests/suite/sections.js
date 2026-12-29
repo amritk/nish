@@ -118,6 +118,7 @@ export const KEYED_SECTIONS = [
   "tiers",
   "pageC",
   "pageJolt",
+  "pageBox3d",
   "outputKey",
   "linkGroups",
   "syncMain",

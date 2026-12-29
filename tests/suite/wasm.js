@@ -14,6 +14,7 @@ import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
+import { runPageBox3dChecks } from "../page-box3d/check.js"
 import { runPageJoltChecks } from "../page-jolt/check.js"
 import { runWasmSymbolChecks } from "../wasm-symbols/check.js"
 import {
@@ -8995,6 +8996,28 @@ export const pageJoltSections = async () => {
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const pageBox3dSections = () => {
+  if (!picks("pageBox3d")) {
+    return
+  }
+  // ---- page-box3d: a page that runs a C library, with no C written for it ------
+  //
+  // examples/box3d-page runs Box3D through the bindings `nish c-import` writes,
+  // as a page and as a native program (WP115 S7). The checks are
+  // tests/page-box3d/check.js.
+  if (!selects("page-box3d")) {
+    return
+  }
+  if (!HAS_CLANG || !WASI_SYSROOT || !has("wasm-ld")) {
+    skip("skipped: page-box3d needs clang, wasm-ld and a WASI sysroot (set WASI_SYSROOT) to build Box3D")
+    return
+  }
+  const out = path.join(buildDir, "page-box3d")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  runPageBox3dChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
 }
 
 export const wasmSymbolsSections = async () => {
