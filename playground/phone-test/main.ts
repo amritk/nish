@@ -70,6 +70,9 @@ const SHORTEST_MS: f64 = 0.001
 const COAST: f64 = 0.9834
 // How much of a step's speed joins the running one: about 40 ms of memory.
 const SMOOTH: f64 = 0.2
+// The steps that memory holds when each frame is one, so that a finger's first
+// frames, which say little, start from standing still.
+const REMEMBERED: f64 = 1.0 / SMOOTH
 // Speeds in CSS pixels a step: slower than this is still.
 const STILL: f64 = 0.05
 const NONE: f64 = 0
@@ -124,6 +127,9 @@ class Editor {
   painted: i32 = 0
   stale: boolean = true
   speed: f64 = 0
+  // How far the finger went lately and in how many steps, which `speed` is told from.
+  way: f64 = 0
+  spent: f64 = REMEMBERED
   anchor: i32 = 0
   head: i32 = 0
   // Moves with everything the page would have to follow.
@@ -329,6 +335,8 @@ const grab = (e: Editor, x: f64, y: f64): boolean => {
 const begin = (e: Editor, x: f64, y: f64): void => {
   e.startX = x
   e.startY = y
+  e.way = 0
+  e.spent = REMEMBERED
   if (e.speed !== 0) {
     e.speed = 0
     e.gesture = Gesture.Stopped
@@ -384,7 +392,11 @@ const follow = (e: Editor, steps: f64): void => {
       // `steps` and the frame's own seconds cut short.
       const took = frameTimeMs() / STEP_MS
       const kept = Math.pow(1.0 - SMOOTH, took)
-      e.speed = e.speed * kept - (drag.dy / took) * (1.0 - kept)
+      // The way of a slow frame can arrive with the short one after it, so the
+      // two are kept apart: a speed for each frame would be many times too high.
+      e.way = e.way * kept - drag.dy
+      e.spent = e.spent * kept + took
+      e.speed = e.way / e.spent
     }
   } else if (e.gesture === Gesture.Cursor) {
     // Sideways means along the cursor's row; a finger never holds a level line.

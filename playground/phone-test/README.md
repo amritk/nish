@@ -38,8 +38,12 @@ line here, and that deploys it.
 - A finger that lands on coasting text stops it, and now also scrolls it when it
   goes on to drag. That whole drag did nothing before, so of two quick flicks the
   second was lost.
-- A slow frame just before a finger lifts no longer throws the text too far. The
-  finger's speed was told from at most eight steps of time, however long the frame.
+- A slow frame just before a finger lifts throws the text less far off. The speed
+  was told from at most eight steps of time, however long the frame, and from each
+  frame alone, while the way of a slow frame can arrive with the short one after
+  it. A page that is stuck right before the lift can still coast twice as far as
+  the finger's speed says, or hardly at all. The longest frame in the report says
+  whether a phone has frames that slow.
 - An open keyboard covers the end of the canvas and no longer changes its size.
   A canvas that takes a new size is empty until the next frame, and that was the
   flash when the box lost the focus and when it got it back.
@@ -54,4 +58,8 @@ line here, and that deploys it.
   longest wait is "not known" when no `keydown` came.
 - The report says how evenly a scroll moved the text, each move timed from the
   one before. A finger that rests or creeps for less than 150 ms counts as time
-  too; one that does so for longer counts as a stop.
+  too; one that does so for longer counts as a stop. A frame counts as at most
+  50 ms of a rest, so a page that is stuck for one frame is in the times and not
+  in the stops. The longest frame has a line of its own.
+- Turning the phone keeps the line at the top. For one frame the page was wider
+  and the canvas was not yet, and the text was laid out at a width between the two.

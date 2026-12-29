@@ -228,10 +228,16 @@ const run = async () => {
   let version = -1
   let width = 0
   let height = 0
+  let across = canvas.clientWidth
   const frame = (now) => {
     frames.see(now, module.scrolled(), module.scrolling())
-    if (canvas.clientWidth > 0) {
-      const scale = canvas.width / canvas.clientWidth
+    // The runner sizes the canvas after the frame that first finds the page wider
+    // or narrower. A scale from the new width and the old canvas would lay the
+    // text out at a third width, and the line at the top would be lost.
+    const settled = canvas.clientWidth === across
+    across = canvas.clientWidth
+    if (settled && across > 0) {
+      const scale = canvas.width / across
       module.setScale(scale)
       module.setSight(Math.round(stage.clientHeight * scale))
     }
