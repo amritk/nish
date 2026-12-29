@@ -185,10 +185,10 @@
  *  The statement orders its rows by ordinal, so a key's last events come as soon
  *  as a later key's row does; with `sorted` false it does not (no Sort node,
  *  when `orderBy` is ""), rows are answered in whatever order they come, and
- *  every last event waits for the execution's end. It reads no clock, and the
- *  batcher itself allocates only in its constructor (the connection's output
- *  buffer a take writes into may still grow, up to its `maxOutput`); when to
- *  take is the program's.
+ *  every last event waits for the execution's end. It reads no clock, and after
+ *  its constructor allocates only when a take binds more requests than its
+ *  arrays have held (the connection's output buffer a take writes into may also
+ *  grow, up to its `maxOutput`); when to take is the program's.
  *
  * **Batching writes.** `PgBatcher` is for reads only, and this module has no
  * counterpart that merges different requests' writes into one statement. A
@@ -5141,21 +5141,22 @@ export const PG_BATCH_MISSING: i32 = 3
 /** `PgBatcher.next(run)`: the request `tag`'s execution failed, and its rows so far may be incomplete. */
 export const PG_BATCH_FAILED: i32 = 4
 
-// The most requests one execution answers. The cost of a take does not grow
-// with it: each request probes at most `PG_BATCH_PROBES` slots, and the
-// arrays sized by it grow with the batches taken, not with the cap. It is
+// The most requests one execution answers. The cost of a request does not grow
+// with it: each probes at most `PG_BATCH_PROBES` slots, and the arrays that
+// hold a take grow with the requests it binds, not with the cap. It is
 // 65536 so that one full run's arrays stay at 512 KiB, and one execution's
 // int8 key array, which the server reads into memory whole, at about 1.4 MiB
 // (65536 keys of at most 20 digits and a comma); a text key array is bounded
 // by `maxBytes` instead.
 const PG_BATCH_MAX_REQUESTS: i32 = 65536
 // The most occupied slots one request's probe visits in `take` before its key
-// is bound again rather than found. A take of n requests holds at most n - 1
-// keys when it probes, so up to 1024 requests (the cap this replaced) no probe
-// stops; past that, keys chosen to collide cost each request this many probes
-// and key comparisons, not one per key before it.
-const PG_BATCH_PROBES: i32 = 1024
-// The fewest entries the arrays that grow with the batches taken start at.
+// is bound again rather than found. Keys chosen to collide reach it, and cost
+// each request this many probes and key comparisons, not one per key before
+// it. Other keys do not in practice: the probe's steps widen, so occupied slots
+// next to one another do not slow it, and the table is at most half full, so
+// each further probe is about half as likely as the last.
+const PG_BATCH_PROBES: i32 = 32
+// The fewest entries the arrays that grow with the requests taken start at.
 const PG_BATCH_MIN_GROWTH: i32 = 16
 const PG_BATCH_MAX_QUEUE: i32 = 1048576
 const PG_BATCH_MAX_RUNS: i32 = 1024
@@ -5174,8 +5175,8 @@ const PG_LOW32: i64 = 4294967295
  * 32 bits, so keys of one high half get distinct 32-bit hashes; the last
  * `>> 1` drops their lowest bit, so at most two such keys share a 31-bit hash.
  * The finalizer spreads a dense run of ids over the whole table: runs that
- * would land on one another's slots under a near-identity hash do not merge
- * into one cluster longer than `PG_BATCH_PROBES`. Keys of different high
+ * would land on one another's slots under a near-identity hash do not make a
+ * probe pass `PG_BATCH_PROBES` slots. Keys of different high
  * halves can be built to share one hash; each costs up to
  * `PG_BATCH_PROBES` probes.
  */
@@ -5224,7 +5225,7 @@ export class PgBatchConfig {
 /** One execution's requests, grouped by key, and how far its rows have been routed. */
 class PgBatchRun {
   /**
-   * Key `k`'s requests' tags are `tags[first[k], first[k + 1])`, in the order they were added; grown by `take` to the batch.
+   * Key `k`'s requests' tags are `tags[first[k], first[k + 1])`, in the order they were added; grown by `take` to the requests it binds.
    * @internal Used by `PgBatcher.take`, `PgBatcher.emit`, `PgBatcher.next` and `PgBatcher.nextUnsorted` in this module.
    */
   tags: i32[]
@@ -5296,8 +5297,8 @@ class PgBatchRun {
  * `tag`, queued by `addInt` or `addText`. When a connection is free,
  * `take(conn)` binds up to `maxRequests` of them, and up to `maxBytes` of keys,
  * as one execution of `sql`, each distinct key once (a key whose probe of the
- * batcher's table passes 1024 slots, which takes keys chosen to collide, is
- * bound again and answered the same), and answers the execution's run handle.
+ * batcher's table passes 32 occupied slots, which takes keys chosen to collide,
+ * is bound again and answered the same), and answers the execution's run handle.
  *
  * Each `PG_ROW` of that execution goes to `row(run, conn)`, its `PG_COMPLETE`
  * to `end(run)`, and an error or a lost connection to `fail(run)`; after each,
@@ -5344,7 +5345,7 @@ export class PgBatcher {
   private readonly store: u8[]
   // `take`'s open-addressed table of the keys it has bound, each a key number
   // plus one, 0 for an empty slot; and for each key, its slot (-1 when its
-  // probe stopped) and its first request. Grown by `take` to the batch.
+  // probe stopped) and its first request. Grown by `take` as it binds.
   private table: i32[]
   private keySlots: i32[]
   private keyEntries: i32[]
@@ -5746,21 +5747,29 @@ export class PgBatcher {
     const sizes: i32[] = this.qSizes
     const maxRequests: i32 = this.maxRequests
     const maxBytes: i32 = this.maxBytes
-    this.grow(count < maxRequests ? count : maxRequests)
-    const table: i32[] = this.table
-    const keySlots: i32[] = this.keySlots
-    const keyEntries: i32[] = this.keyEntries
-    const keyCounts: i32[] = this.keyCounts
-    const takenKeys: i32[] = this.takenKeys
-    // A power of two, at least 2, by `grow`.
-    const mask: i32 = toI32(table.length) - 1
+    let table: i32[] = this.table
+    let keySlots: i32[] = this.keySlots
+    let keyEntries: i32[] = this.keyEntries
+    let keyCounts: i32[] = this.keyCounts
+    let takenKeys: i32[] = this.takenKeys
+    // The table's length less one: a power of two, at least 2, by `grow`; -1 before the first.
+    let mask: i32 = toI32(table.length) - 1
     let keys: i32 = 0
     let taken: i32 = 0
     let bytes: i32 = 2
     // `q` walks the ring from `head`, one slot per request taken; the tests on it, and on the
     // key-table entries below, state for the prover the bounds the queue and `grow` keep.
     let q: i32 = this.head
-    while (taken < count && taken < maxRequests && taken < toI32(takenKeys.length)) {
+    while (taken < count && taken < maxRequests) {
+      if (taken >= toI32(takenKeys.length)) {
+        this.grow(keys)
+        table = this.table
+        keySlots = this.keySlots
+        keyEntries = this.keyEntries
+        keyCounts = this.keyCounts
+        takenKeys = this.takenKeys
+        mask = toI32(table.length) - 1
+      }
       if (q < 0 || q >= toI32(tags.length) || q >= toI32(hashes.length) || q >= toI32(sizes.length)) {
         break
       }
@@ -5791,7 +5800,8 @@ export class PgBatcher {
           break
         }
         probes += 1
-        slot = (slot + 1) & mask
+        // Steps of 1, 2, 3, ...: over a power of two they reach every slot once.
+        slot = (slot + probes) & mask
       }
       if (probes >= PG_BATCH_PROBES) {
         slot = -1
@@ -5856,12 +5866,12 @@ export class PgBatcher {
     }
     // The requests grouped by key, each key's in the order they were added.
     if (toI32(run.tags.length) < taken) {
-      // Grown together: `first` holds one more than `tags`, which bounds the keys too;
-      // `takenKeys` holds at most `PG_BATCH_MAX_REQUESTS` (65536).
-      run.tags = new Array<i32>(toI32(takenKeys.length))
-      run.first = new Array<i32>(toI32(toI64(takenKeys.length) + toI64(1)))
+      // Grown together: `first` holds one more than `tags`, which bounds the keys too.
+      const room: i32 = this.room(taken)
+      run.tags = new Array<i32>(room)
+      run.first = new Array<i32>(toI32(toI64(room) + toI64(1)))
       if (!this.sorted) {
-        run.had = new Array<boolean>(toI32(takenKeys.length))
+        run.had = new Array<boolean>(room)
       }
     }
     const first: i32[] = run.first
@@ -5930,33 +5940,83 @@ export class PgBatcher {
   }
 
   /**
-   * Grows `take`'s arrays, when they are smaller, to hold `need` requests:
+   * The entries the arrays of a take of `need` requests get: `need` rounded up
    * to a power of two, at least `PG_BATCH_MIN_GROWTH` and at most
-   * `maxRequests`, and the table to twice that, so it is at most half full.
-   * A batcher whose batches stay small never holds arrays the size of its cap.
+   * `maxRequests`, so a batcher grows few times and never holds arrays the
+   * size of its cap for small takes.
    */
-  private grow(need: i32): void {
-    if (toI32(this.takenKeys.length) >= need) {
-      return
-    }
-    // `need` is at most `maxRequests`, itself at most `PG_BATCH_MAX_REQUESTS` (65536).
+  private room(need: i32): i32 {
     let size: i32 = PG_BATCH_MIN_GROWTH
     while (size > 0 && size < need && size < 65536) {
       size *= 2
     }
-    if (size > this.maxRequests) {
-      size = this.maxRequests
-    }
+    return size > this.maxRequests ? this.maxRequests : size
+  }
+
+  /**
+   * Grows `take`'s arrays past the requests they hold, which fill them, with
+   * the take's first `keys` keys kept; the table to at least twice as many
+   * slots, so it is at most half full. Called for each request `take` finds no
+   * room for, not once for all that wait: `maxBytes` or the connection can stop
+   * a take after a few of a long queue.
+   */
+  private grow(keys: i32): void {
+    const oldEntries: i32[] = this.keyEntries
+    const oldCounts: i32[] = this.keyCounts
+    const oldTaken: i32[] = this.takenKeys
+    const size: i32 = this.room(toI32(toI64(oldTaken.length) + toI64(1)))
     // Twice `size`, rounded up to a power of two: at most 2^17.
     let tableSize: i32 = 2
     while (tableSize > 0 && tableSize / 2 < size && tableSize < 131072) {
       tableSize *= 2
     }
-    this.table = new Array<i32>(tableSize)
-    this.keySlots = new Array<i32>(size)
-    this.keyEntries = new Array<i32>(size)
-    this.keyCounts = new Array<i32>(size)
-    this.takenKeys = new Array<i32>(size)
+    const table: i32[] = new Array<i32>(tableSize)
+    const slots: i32[] = new Array<i32>(size)
+    const entries: i32[] = new Array<i32>(size)
+    const counts: i32[] = new Array<i32>(size)
+    const taken: i32[] = new Array<i32>(size)
+    for (let i: i32 = 0; i < toI32(oldTaken.length) && i < toI32(taken.length); i++) {
+      taken[i] = oldTaken[i]
+    }
+    const hashes: i32[] = this.qHashes
+    const mask: i32 = tableSize - 1
+    for (let k: i32 = 0; k < keys; k++) {
+      // `k` is one of the keys the old arrays hold; the tests state that for the prover.
+      if (
+        k >= toI32(oldEntries.length) ||
+        k >= toI32(oldCounts.length) ||
+        k >= toI32(entries.length) ||
+        k >= toI32(counts.length) ||
+        k >= toI32(slots.length)
+      ) {
+        break
+      }
+      const e: i32 = oldEntries[k]
+      entries[k] = e
+      counts[k] = oldCounts[k]
+      slots[k] = -1
+      if (e < 0 || e >= toI32(hashes.length)) {
+        continue
+      }
+      // The first empty slot of the key's probe, as `take` finds it, or none within the bound.
+      let slot: i32 = hashes[e] & mask
+      for (let probes: i32 = 1; probes <= PG_BATCH_PROBES; probes++) {
+        if (slot < 0 || slot >= toI32(table.length)) {
+          break
+        }
+        if (table[slot] === 0) {
+          table[slot] = k + 1
+          slots[k] = slot
+          break
+        }
+        slot = (slot + probes) & mask
+      }
+    }
+    this.table = table
+    this.keySlots = slots
+    this.keyEntries = entries
+    this.keyCounts = counts
+    this.takenKeys = taken
   }
 
   /** Writes the queued request `q`'s key as the open array's next element; false when `conn` has no room. */

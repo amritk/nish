@@ -1449,12 +1449,16 @@ const collidingKey = (j: i32): i64 => (toI64(j) << toI64(32)) + ((toI64(j) * GOL
 
 /**
  * One `batchscale` case: a batcher taking at most `n` requests, `n` of them
- * queued, request `t`'s key `keyOf(t)`, one take on one pooled connection.
+ * queued, request `t`'s key `keyOf(t)`, the first `distinct` of them different
+ * and the rest repeats, one take on one pooled connection.
  * Checks every request was answered as `rowsOf` says, each row naming the
  * request's own key, rows in order and `done` after them; or `failed`, when
- * `fails`. Prints a line of counts.
+ * `fails`. Checks too that one execution answered them all and none waits,
+ * and, by the rows the server sent, whether each key was bound once: it was
+ * unless the case `collides`, when repeats must have been bound again.
+ * Prints a line of counts.
  */
-const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fails: boolean, keyOf: (t: i32) => i64): i32 => {
+const scaleCase = (target: PgTarget, label: string, n: i32, distinct: i32, select: string, fails: boolean, collides: boolean, keyOf: (t: i32) => i64): i32 => {
   const config = new PgBatchConfig()
   config.name = "scale"
   config.keyType = PG_BATCH_INT
@@ -1480,6 +1484,9 @@ const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fail
   const outcome: i32[] = new Array<i32>(n)
   let wrong: i32 = 0
   let rows: i32 = 0
+  // Rows the server sent, and executions it ended, complete or failed.
+  let sent: i32 = 0
+  let executions: i32 = 0
   const d = new Driver(pool, target)
   pool.request()
   let r: i32 = -1
@@ -1498,6 +1505,11 @@ const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fail
     let event: i32 = d.next()
     while (event !== PG_NEED_MORE) {
       const conn = pool.connection(d.slot)
+      if (event === PG_ROW) {
+        sent += 1
+      } else if (event === PG_COMPLETE || event === PG_ERROR) {
+        executions += 1
+      }
       if (r >= 0 && event === PG_COMPLETE) {
         b.end(r)
       } else if (r >= 0 && event === PG_ERROR) {
@@ -1552,8 +1564,13 @@ const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fail
   let done: i32 = 0
   let missing: i32 = 0
   let failures: i32 = 0
+  // The rows of the distinct keys: what the server sends when each is bound once.
+  let once: i32 = 0
   for (let t: i32 = 0; t < n; t++) {
     const want: i32 = fails ? 0 : rowsOf(keys[t])
+    if (t < distinct) {
+      once += want
+    }
     if (outcome[t] === 1) {
       done += 1
     } else if (outcome[t] === 2) {
@@ -1566,7 +1583,15 @@ const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fail
       wrong += 1
     }
   }
-  console.log(`${label}: ${n} requests, ${b.waiting()} waiting; ${rows} rows, ${done} done, ${missing} missing, ${failures} failed, ${wrong} wrong`)
+  console.log(`${label}: ${n} requests, ${executions} execution, ${b.waiting()} waiting; ${sent} rows sent, ${once} with each key bound once; ${rows} rows, ${done} done, ${missing} missing, ${failures} failed, ${wrong} wrong`)
+  if (executions !== 1 || b.waiting() !== 0) {
+    console.log(`${label}: not one execution for every request`)
+    code = 1
+  }
+  if (collides ? sent <= once : sent !== once) {
+    console.log(`${label}: ${collides ? "no key was bound again, so its keys did not collide" : "a key was bound again"}`)
+    code = 1
+  }
   return wrong === 0 ? code : 1
 }
 
@@ -1576,7 +1601,8 @@ const scaleCase = (target: PgTarget, label: string, n: i32, select: string, fail
  * key), a third have no row and the rest one or two, which come in order;
  * and a batch of three requests, a key of two rows asked twice and a key
  * with none. At 4096 every key collides in the batcher's table, so past its probe bound
- * repeats go to the server as keys of their own and are answered the same.
+ * repeats go to the server as keys of their own, whose rows it sends again,
+ * and are answered the same.
  * Then a run the server fails, and one with no row for any key, at 65536.
  */
 const batchscale = (target: PgTarget): i32 => {
@@ -1585,13 +1611,13 @@ const batchscale = (target: PgTarget): i32 => {
   const sizes: i32[] = [toI32(1), toI32(1024), toI32(1025), toI32(4096), toI32(65536)]
   for (const n of sizes) {
     const distinct: i32 = n - n / toI32(4)
-    code += scaleCase(target, `batch of ${n}`, n, select, false, (t: i32): i64 => toI64((t % distinct) + toI32(1)))
+    code += scaleCase(target, `batch of ${n}`, n, distinct, select, false, false, (t: i32): i64 => toI64((t % distinct) + toI32(1)))
   }
   // Keys 2, 3 and 2: one key of two rows asked twice, and one with none.
-  code += scaleCase(target, "batch of 3", toI32(3), select, false, (t: i32): i64 => toI64(t === toI32(1) ? toI32(3) : toI32(2)))
-  code += scaleCase(target, "colliding batch of 4096", toI32(4096), select, false, (t: i32): i64 => collidingKey((t % toI32(3072)) + toI32(1)))
-  code += scaleCase(target, "failed batch of 65536", toI32(65536), "select 1 / (q.key - q.key) as g", true, (t: i32): i64 => toI64(t + toI32(1)))
-  code += scaleCase(target, "empty batch of 65536", toI32(65536), select, false, (t: i32): i64 => toI64((t + toI32(1)) * toI32(3)))
+  code += scaleCase(target, "batch of 3", toI32(3), toI32(2), select, false, false, (t: i32): i64 => toI64(t === toI32(1) ? toI32(3) : toI32(2)))
+  code += scaleCase(target, "colliding batch of 4096", toI32(4096), toI32(3072), select, false, true, (t: i32): i64 => collidingKey((t % toI32(3072)) + toI32(1)))
+  code += scaleCase(target, "failed batch of 65536", toI32(65536), toI32(65536), "select 1 / (q.key - q.key) as g", true, false, (t: i32): i64 => toI64(t + toI32(1)))
+  code += scaleCase(target, "empty batch of 65536", toI32(65536), toI32(65536), select, false, false, (t: i32): i64 => toI64((t + toI32(1)) * toI32(3)))
   return code === 0 ? 0 : 1
 }
 

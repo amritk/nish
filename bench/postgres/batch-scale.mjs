@@ -2,10 +2,14 @@
 // 65536: batch-scale.ts's cells against a throwaway PostgreSQL 18 cluster of
 // its own.
 //
-//   npm run build && node bench/postgres/batch-scale.mjs [--validate] [--runs N] [--compiler <nish>]
+//   npm run build && node bench/postgres/batch-scale.mjs [--validate] [--runs N] [--compiler <nish>] [--base <nish>]
 //     --validate  every cell once, one timed round: every request must be
 //                 answered as the statement says; nothing is reported
 //     --runs N    timed runs of every cell (default 7)
+//     --base <nish>  a second compiler, with its own std/, to compare against.
+//                 Every run of a cell then times three binaries one after the
+//                 other: the build, the base, and a byte-identical copy of
+//                 the base. Which goes first turns each run
 //
 // The cluster is made under $TMPDIR (/tmp without it) in $PG_BIN
 // (/usr/lib/postgresql/18/bin), on a free port on 127.0.0.1 with `trust`
@@ -14,8 +18,10 @@
 // 18; --validate prints the version and runs on any.
 //
 // The cells are every mode (spread keys, the same keys in two dense id
-// ranges, and keys that all collide in the batcher's table) at 1, 1024, 1025, 4096 and 65536 requests per take. A
-// run of a cell takes enough rounds to answer at least 262,144 requests.
+// ranges, and keys that all collide in the batcher's table) at 1, 1024, 1025,
+// 4096 and 65536 requests per take. A run of a cell takes enough rounds to
+// answer at least 262,144 requests, and fails unless the program counted an
+// answer for each.
 // Its figures:
 //
 // - wall: the timed rounds' wall time per request, from queueing it to its
@@ -29,14 +35,22 @@
 //
 // Each figure is the median over the runs, with its min and max. Under the
 // table, per mode, the flatness of the wall time: the median at 65536
-// requests over the median at 1024, and the noise band beside it, the widest
-// (max - min) / median of those two cells.
+// requests over the median at 1024, the noise band beside it, the widest
+// (max - min) / median of those two cells, and whether the ratio is inside
+// it: no more than 1 plus the band.
+//
+// With --base, a table of the build against the base follows, for the wall
+// and the CPU time of every cell: each side's median (min–max), the change of
+// the median, and the cell's own noise band, the median over the runs of how
+// far the base's copy was from the base in the same run. A cell is "slower"
+// or "faster" only outside that band.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import { createServer } from "node:net"
 import os from "node:os"
 import path from "node:path"
 
+import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
@@ -57,6 +71,7 @@ const fail = (msg) => {
 
 let runs = 7
 let validate = false
+let baseSpec = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--validate") {
@@ -66,6 +81,8 @@ for (let i = 2; i < argv.length; i++) {
     if (!Number.isInteger(runs) || runs < 1) {
       fail("--runs needs a positive integer")
     }
+  } else if (argv[i] === "--base" && argv[i + 1] !== undefined) {
+    baseSpec = path.resolve(argv[++i])
   } else {
     fail(`unknown argument ${argv[i]}`)
   }
@@ -96,19 +113,29 @@ if (!fs.existsSync(path.join(pgBin, "initdb"))) {
   fail(`no initdb in ${pgBin}: install PostgreSQL 18 or set $PG_BIN to its bin directory`)
 }
 fs.mkdirSync(outDir, { recursive: true })
-const exe = path.join(outDir, "batch-scale")
-fs.rmSync(exe, { force: true })
-run(
-  nishc.cmd,
-  compileArgv(nishc, [
-    path.join(here, "batch-scale.ts"),
-    "-o",
-    `${path.join(outDir, "batch-scale.ir")}${path.sep}`,
-    "--link",
-    exe,
-  ]),
-  "the Nish build"
-)
+/** Builds batch-scale.ts with `compiler` into `<outDir>/<name>`; answers the binary's path. */
+const build = (compiler, name, step) => {
+  const bin = path.join(outDir, name)
+  fs.rmSync(bin, { force: true })
+  const ir = `${path.join(outDir, `${name}.ir`)}${path.sep}`
+  run(
+    compiler.cmd,
+    compileArgv(compiler, [path.join(here, "batch-scale.ts"), "-o", ir, "--link", bin]),
+    step
+  )
+  return bin
+}
+const bins = [build(nishc, "batch-scale", "the Nish build")]
+if (baseSpec !== null) {
+  const baseCompiler = resolveSeed(baseSpec)
+  if (baseCompiler.error !== undefined) {
+    fail(`--base: ${baseCompiler.error}`)
+  }
+  const base = build(baseCompiler, "batch-scale-base", "the base build")
+  const copy = path.join(outDir, "batch-scale-base-copy")
+  fs.copyFileSync(base, copy)
+  bins.push(base, copy)
+}
 
 const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "nish-bench-batch-scale-"))
 const data = path.join(dir, "data")
@@ -155,8 +182,8 @@ if (!validate && Math.floor(major) !== 18) {
   fail(`the server is PostgreSQL ${version}; every figure must come from PostgreSQL 18 (set $PG_BIN)`)
 }
 
-/** One run of a cell: its parsed line. */
-const cell = (mode, n, rounds) => {
+/** One run of a cell by the binary `exe`: its parsed line. */
+const cell = (exe, mode, n, rounds) => {
   const args = [mode, String(port), "postgres", "unused", "postgres", String(n), String(rounds)]
   const r = spawnSync(exe, args, { encoding: "utf8" })
   const line = r.stdout.trim().split("\n").pop() ?? ""
@@ -181,7 +208,9 @@ console.log(
 if (validate) {
   for (const mode of MODES) {
     for (const n of SIZES) {
-      cell(mode, n, 1)
+      for (const bin of bins) {
+        cell(bin, mode, n, 1)
+      }
     }
   }
   console.log(`validate: ${MODES.length * SIZES.length} cells, every request answered as the statement says`)
@@ -193,15 +222,17 @@ const median = (xs) => {
   const m = s.length >> 1
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
-const results = new Map()
+/** `results[k]`: binary `bins[k]`'s runs, by cell. */
+const results = bins.map(() => new Map())
 for (let r = 0; r < runs; r++) {
   for (const mode of MODES) {
     for (const n of SIZES) {
       const rounds = Math.max(4, Math.ceil(REQUESTS / n))
-      const out = cell(mode, n, rounds)
-      const list = results.get(`${mode} ${n}`) ?? []
-      list.push(out)
-      results.set(`${mode} ${n}`, list)
+      for (const k of bins.map((_, j) => (j + r) % bins.length)) {
+        const list = results[k].get(`${mode} ${n}`) ?? []
+        list.push(cell(bins[k], mode, n, rounds))
+        results[k].set(`${mode} ${n}`, list)
+      }
     }
   }
   console.error(`run ${r + 1}/${runs} done`)
@@ -215,9 +246,9 @@ console.log(
 )
 console.log("| --- | ---: | ---: | ---: | ---: | ---: |")
 for (const mode of MODES) {
-  const base = median(results.get(`${mode} 1`).map((o) => o.peak))
+  const base = median(results[0].get(`${mode} 1`).map((o) => o.peak))
   for (const n of SIZES) {
-    const list = results.get(`${mode} ${n}`)
+    const list = results[0].get(`${mode} ${n}`)
     const wall = list.map((o) => o.ns / o.keys)
     const cpu = list.map((o) => (o.cpu * 1000) / o.keys)
     const built = list.map((o) => o.built)
@@ -236,11 +267,36 @@ for (const mode of MODES) {
 
 console.log("\nwall ns/request, 65536 over 1024 requests per take:\n")
 for (const mode of MODES) {
-  const at = (n) => results.get(`${mode} ${n}`).map((o) => o.ns / o.keys)
+  const at = (n) => results[0].get(`${mode} ${n}`).map((o) => o.ns / o.keys)
   const band = (xs) => (Math.max(...xs) - Math.min(...xs)) / median(xs)
   const ratio = median(at(65536)) / median(at(1024))
   const noise = Math.max(band(at(65536)), band(at(1024)))
+  const verdict = ratio <= 1 + noise ? "inside the band" : "OUTSIDE the band"
   console.log(
-    `- ${mode}: ${ratio.toFixed(2)}x, noise band ${(noise * 100).toFixed(0)}% (max - min over median)`
+    `- ${mode}: ${ratio.toFixed(2)}x, noise band ${(noise * 100).toFixed(0)}% (max - min over median): ${verdict}`
   )
+}
+
+if (baseSpec !== null) {
+  const FIGURES = [
+    ["wall", (o) => o.ns / o.keys],
+    ["client CPU", (o) => (o.cpu * 1000) / o.keys],
+  ]
+  console.log(`\nthe build against the base, ns/request, ${runs} interleaved runs; median (min–max)\n`)
+  console.log("| keys | requests per take | time | base | build | change | noise band | verdict |")
+  console.log("| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |")
+  for (const mode of MODES) {
+    for (const n of SIZES) {
+      for (const [name, of] of FIGURES) {
+        const [now, base, copy] = results.map((m) => m.get(`${mode} ${n}`).map(of))
+        const change = median(now) / median(base) - 1
+        const noise = median(copy.map((x, r) => Math.abs(x / base[r] - 1)))
+        const verdict = Math.abs(change) <= noise ? "within" : change > 0 ? "SLOWER" : "faster"
+        const percent = `${change > 0 ? "+" : ""}${(change * 100).toFixed(1)}%`
+        console.log(
+          `| ${mode} | ${n.toLocaleString("en")} | ${name} | ${show(base, 0)} | ${show(now, 0)} | ${percent} | ±${(noise * 100).toFixed(1)}% | ${verdict} |`
+        )
+      }
+    }
+  }
 }
