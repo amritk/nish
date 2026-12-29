@@ -44,8 +44,8 @@ bytes while it uses the document.
 | 0 to 2 | | Zero: rows 0 and 1 above. |
 | 3 | layout hash | Which build of the class wrote the table. |
 | 4 to 7 | map key | The 128-bit key of [every map's hash index](#a-maps-hash-index) in this table, lowest word first. |
-| 8 | root | The root record's row; 0 when a strict decode failed. |
-| 9 | `code` | What the decode answered: `JSON_DECODE_OK`, or why a strict decode failed. |
+| 8 | root | The root record's row; 0 when `code` is not `JSON_DECODE_OK`, and there is nothing to read. |
+| 9 | `code` | What the decode answered: `JSON_DECODE_OK`, or why a strict decode failed. Under `coerce` it is `JSON_DECODE_OK`, or `JSON_DECODE_TABLE_LIMIT` past [a limit](#limits). |
 | 10 | `errorAt` | The decoder's own `errorAt`. A strict decode's is the byte offset of its failure. Under `coerce` it is that of the first problem, a repair or a stop. -1 when there was none. |
 | 11 | `stopped` | Under `coerce`, the code that reading stopped at; `JSON_DECODE_OK` when it read the whole input. |
 | 12 | repair count | Under `coerce`, how many repairs were made, logged or not. |
@@ -67,11 +67,12 @@ takes in all that a reader's words rest on:
 - an enum's members and their values, and a union's variants and their tags,
   in the order their indexes count.
 
-The same follows for each class the field reaches. A class reached a second
-time adds only its number in the walk, which is what ends the walk of a
-recursive class. The compiler writes one value into the wasm and into the
-views, so a view refuses a table from another build, such as a stale cached
-`.wasm` beside a new `.mjs`.
+The walk takes a class's fields in declaration order, and goes into the classes
+a field reaches before it takes the next field: a union's variants in the order
+of their indexes. A class reached a second time adds only its number in the
+walk, which is what ends the walk of a recursive class. The compiler writes one
+value into the wasm and into the views, so a view refuses a table from another
+build, such as a stale cached `.wasm` beside a new `.mjs`.
 
 ## A record
 
@@ -98,7 +99,7 @@ none. "Items" are what follows a count.
 | `JSON_FIELD_SCALAR` | `f64`, `i64`, `u64` | 2 | The value's 8 bytes, lowest word first. |
 | `JSON_FIELD_SCALAR` | `string` | 2 | [A string slot](#a-string-slot). |
 | `JSON_FIELD_CLASS` | a class | 1 | Its record's row. |
-| `JSON_FIELD_CLASS` | `JsonRaw`, `JsonNumber` | 2 | A string slot over the raw text: the value's first byte to its last. |
+| `JSON_FIELD_CLASS` | `JsonRaw`, `JsonNumber` | 2 | A string slot over the raw text: the value's first byte to its last, or for a `JsonNumber` [coerced from a string](#options), the number inside the quotes. |
 | `JSON_FIELD_ARRAY` | an array of `i32`, `u32` or `boolean` | 1 | The row of a count, then one word per item; a `boolean` is 0 or 1. |
 | `JSON_FIELD_ARRAY` | an array of `f64`, `i64` or `u64` | 1 | The row of a count, one unused word, then two words per item. |
 | `JSON_FIELD_ARRAY` | an array of `string` | 1 | The row of a count, one unused word, then a string slot per item. |
@@ -109,7 +110,7 @@ none. "Items" are what follows a count.
 | `JSON_FIELD_MAP` | `Map<string, V>` | 1 | [A map's row](#a-map). |
 | `JSON_FIELD_UNION` | a tagged union | 1 | The row of two words: [the variant's index](#a-unions-variant-index), then that variant's record's row. |
 | `JSON_FIELD_UNION_ARRAY` | an array of a tagged union | 1 | The row of a count, then one word per item: the index of that item's own two-word row, as a tagged union's slot holds. |
-| `JSON_FIELD_TAG` | a variant's tag | 0 | Nothing: the variant's index says it. |
+| `JSON_FIELD_TAG` | a variant's tag | 0 | Nothing: the variant's index says it, and [the reader](#what-a-reader-must-do) writes the tag from that. |
 
 ### A union's variant index
 
@@ -153,8 +154,8 @@ the entry's number plus one, counted from the first entry, and 0 is empty.
 The hash is the one a `Map<string, V>` uses
 ([`src/features/collections/emit.ts`](../src/features/collections/emit.ts)):
 SipHash-1-3 under the program's own random key, its two halves XORed to 32
-bits and a result of 0 moved to 1, over the key's unescaped UTF-8 bytes. Two spellings of one key, one with
-an escape, therefore find the same entry. The views compute the hash in
+bits and a result of 0 moved to 1, over the key's unescaped UTF-8 bytes. Two
+spellings of one key, one with an escape, therefore find the same entry. The views compute the hash in
 JavaScript with pairs of 32-bit numbers, from the key in the header.
 
 The key is there because whoever wrote the document chose its map keys. Under
@@ -178,12 +179,15 @@ write it.
 | `rename`, `ref` | No word changes. The views use the field's name, and `toObject` and `toJSON` use the key on the wire. |
 | `unwrap` | The record is laid out as usual. `toObject` and `toJSON` write its one field's value, as `jsonEncode` does. |
 | `rest` | The field is a map of `JsonRaw`, laid out as any map. `toObject` and `toJSON` write its entries among the class's own keys, as `jsonEncode` does. |
-| `tag`, `unknown`, `constraints` | Nothing: they decide what the decode accepts. |
+| `tag` | No word changes. It is the string `toObject` and `toJSON` write for the variant's tag, in place of the enum member's own. |
+| `unknown`, `constraints` | Nothing: they decide what the decode accepts. |
 | `coerce` | No slot changes; words 11 to 13 of the header are set. |
 
 A coerced value needs no text of its own. A number or a `boolean` coerced to a
 `string` is the offset and length of its token in the JSON, which has no quote
-to step past. A string coerced to a number is that number, in its slot.
+to step past. A string coerced to a number is that number, in its slot. A string
+coerced to a `JsonNumber` is the text between its quotes, as `jsonDecode` keeps
+it.
 
 ## Defaults that are not in the JSON
 
@@ -195,7 +199,11 @@ slots. A string default, such as `"string"`, is nowhere in the page's bytes, so
 the compiler numbers every such text the root class reaches, from 0. The slot
 holds that number as an index into the document's side array, which starts as a
 copy of those texts. The `null` of a `new JsonRaw()` and the `0` of a
-`new JsonNumber()` are texts of this kind.
+`new JsonNumber()` are texts of this kind, for a field and for the items or
+values of one.
+
+The numbers follow the walk the [layout hash](#the-header) takes. Each field
+with such a text takes the next number, and equal texts in two fields take two.
 
 `""` needs no number in a field that is not nullable, where offset 0 with
 length 0 reads as `""`. In a nullable field those words mean `null`, so there
@@ -227,6 +235,10 @@ slot that held the row into the side array.
 - **`toObject()` gives a plain object with the keys `jsonEncode` writes,** with
   each `i64` and `u64` as a `bigint`. A map's keys and a `rest` field's are set
   as own properties, so a `__proto__` key changes no prototype.
+- **An enum is written as its member's own value, never its index:** a number
+  or a string, as `jsonEncode` writes it. A variant's tag comes first in its
+  object and is always a string: the class's `tag` option, or else the string
+  member's text, or else the numeric member's name.
 - **`toJSON()` gives the same object with `i64` and `u64` as numbers.** It
   throws a `RangeError` for one beyond 2^53 or below -2^53, so
   `JSON.stringify(view)` never silently loses the digits of either type.
@@ -248,10 +260,14 @@ slot that held the row into the side array.
 | What | At most |
 | --- | --- |
 | one string, key or raw text, as written in the JSON | 512 MiB, less one byte: the 29 bits of a length |
-| the JSON | 2 GiB, less one byte: an offset is an `i32` |
+| the end of the JSON in the decoder's array | byte 2147483583, 2 GiB less 65 bytes: the tokenizer's own limit |
 
-Past either, the decode answers `JSON_DECODE_TABLE_LIMIT`, a code that comes
-with the decoder that writes the table.
+Past the first, or when the table does not fit its words, the decode answers
+`JSON_DECODE_TABLE_LIMIT`, a code that comes with the decoder that writes the
+table. A `coerce` decode answers it too, since a table cut short is not a
+repaired document. Past the second, the tokenizer refuses the input before a
+byte is read, with `JSON_TOK_ERR_WINDOW`
+([`std/json-tokenizer.ts`](../std/json-tokenizer.ts)), as in any typed decode.
 
 ## Adding a kind
 
