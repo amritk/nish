@@ -16,7 +16,6 @@ export const UNLINKED = {
   // target, as `std/crypto` runs its own loop where it has no kernel. A `std/`
   // module whose wasm32 IR still names one of these fails the sweep.
   compiler: [
-    "getentropy",
     "nish_adler32_update",
     "nish_aes_block",
     "nish_aes_ctr",
@@ -64,7 +63,6 @@ export const UNLINKED = {
     "nish_euid",
     "nish_getenv",
     "nish_guard_keep",
-    "nish_hash_key",
     "nish_is_dir",
     "nish_is_executable",
     "nish_is_terminal",
