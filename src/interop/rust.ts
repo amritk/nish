@@ -1215,7 +1215,7 @@ export const generateRust = (
   const externs: string[] = []
   const free: string[] = []
   for (const fn of fns) {
-    symbols.declare(cFunctionName(fn.sig.name).ident)
+    symbols.declare(cIdent(fn.sig.name))
     const receiver = rustReceiver(file, fn)
     if (receiver === null) {
       functions.declare(functionName(fn))
@@ -1225,7 +1225,7 @@ export const generateRust = (
   }
   for (const type of file.wrapped) {
     if (type.info.handle) {
-      type.close = symbols.pick(cFunctionName(handleFreeSymbol(type.info)).ident)
+      type.close = symbols.pick(cIdent(handleFreeSymbol(type.info)))
     }
   }
   for (const fn of fns) {
@@ -1233,7 +1233,7 @@ export const generateRust = (
       free.push(unwrappedLine(table, fn, "not declared; C cannot spell one of its types."))
       continue
     }
-    const ffiName = symbols.pick(cFunctionName(fn.sig.name).ident)
+    const ffiName = symbols.pick(cIdent(fn.sig.name))
     pushAll(externs, externLine(file, fn, ffiName))
     if (fn.sig.decl.kind === NodeKind.Constructor) {
       free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; it fills memory the caller has.`))
@@ -1336,9 +1336,11 @@ const tokenLines = (compilation: Compilation, functions: string[]): string[] => 
   return lines
 }
 
+/** What the header calls the symbol `name`, before `ffi` makes room for it. */
+const cIdent = (name: string): string => cFunctionName(name).ident
+
 /** What a function is called on the `Nish`, before that makes room for it. */
-const functionName = (fn: ExternalFunction): string =>
-  rustIdent(fn.sig.name, cFunctionName(fn.sig.name).ident)
+const functionName = (fn: ExternalFunction): string => rustIdent(fn.sig.name, cIdent(fn.sig.name))
 
 const rustMethodName = (fn: ExternalFunction): string =>
-  rustIdent(ownName(fn.sig.sourceName), cFunctionName(fn.sig.name).ident)
+  rustIdent(ownName(fn.sig.sourceName), cIdent(fn.sig.name))

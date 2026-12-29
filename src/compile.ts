@@ -1640,9 +1640,7 @@ const commandMain = (): number => {
   // WP99 S16. The header is asked for because it alone says what `ffi` holds in C.
   if (opts.emitRust.length > 0) {
     if (opts.emitHeader.length === 0) {
-      console.error(
-        "compile: --emit-rust needs --emit-header <file.h>, the C header it declares in Rust"
-      )
+      console.error("compile: --emit-rust needs --emit-header <file.h>, the C header it declares in Rust")
       return 2
     }
     const flags: string[] = [
@@ -1672,10 +1670,10 @@ const commandMain = (): number => {
     const place = outputPlace(opts.emitRust)
     let at = 0
     while (at < flags.length && at < files.length) {
-      if (files[at].length > 0 && outputPlace(files[at]) === place) {
-        console.error(
-          `compile: --emit-rust and ${flags[at]} name one file; give the Rust file its own`
-        )
+      const flag = flags[at]
+      const file = files[at]
+      if (file.length > 0 && outputPlace(file) === place) {
+        console.error(`compile: --emit-rust and ${flag} name one file; give the Rust file its own`)
         return 2
       }
       at = at + 1
@@ -2631,15 +2629,14 @@ const rustOverOutput = (rust: string, files: string[]): boolean => {
     return false
   }
   const place = outputPlace(rust)
-  for (const file of files) {
-    if (outputPlace(file) === place) {
-      console.error(
-        `compile: --emit-rust would write over ${file}, which this command writes too; give the Rust file its own`
-      )
-      return true
-    }
+  const at = files.map(outputPlace).indexOf(place)
+  if (at < 0 || at >= files.length) {
+    return false
   }
-  return false
+  console.error(
+    `compile: --emit-rust would write over ${files[at]}, which this command writes too; give the Rust file its own`
+  )
+  return true
 }
 
 /**

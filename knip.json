@@ -43,6 +43,7 @@
     "tests/host-import/**",
     "tests/hpp/**",
     "tests/rust/cargo/**",
+    "tests/rust/directives.ts",
     "tests/rust/edges/**",
     "tests/rust/spelling/**",
     "tests/parser/**",

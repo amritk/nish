@@ -2157,7 +2157,7 @@ export const classPrivateSections = () => {
         "struct(bareTag(c))",
         "struct(cStructName(type.info.symbol))",
         "struct(cStructName(type.info.symbol))",
-        "struct(cStructName(info.symbol))",
+        "struct(cStructName(type.info.symbol))",
         "struct(cStructName(info.symbol))",
         "struct(c)",
       ],

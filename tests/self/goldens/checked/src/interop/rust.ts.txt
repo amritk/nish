@@ -5298,7 +5298,7 @@ function unwrappedLine(table: TypeTable, fn: ExternalFunction, why: string): str
 function generateRust(compilation: Compilation, fns: ExternalFunction[], directives: string[]): string -> @generateRust [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RustFile.constructor
-  calls: Names.constructor Names.declare Names.pick RustFile.constructor StringSet.has banner cEnumName cFunctionName cPrototype cStructName closeLines defineStructs externLine functionName handleFreeSymbol leavesPointer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines typeDefinition unwrappedLine
+  calls: Names.constructor Names.declare Names.pick RustFile.constructor StringSet.has banner cEnumName cIdent cPrototype cStructName closeLines defineStructs externLine functionName handleFreeSymbol leavesPointer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines typeDefinition unwrappedLine
   pointer compilation: size=344 writesThrough=true captured=true passedTo=RustFile.constructor#1 banner#0 tokenLines#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=RustFile.constructor#2 defineStructs#1
   pointer directives: size=0 writesThrough=false captured=false passedTo=pushAll#1
@@ -5314,7 +5314,7 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
   local +6:9 free: string[] (const)
   local +7:14 fn: ExternalFunction (const)
   callee +8:5 Names.declare -> @Names.declare
-  callee +8:21 cFunctionName -> @cFunctionName
+  callee +8:21 cIdent -> @cIdent
   local +9:11 receiver: RustType | null (const)
   callee +9:22 rustReceiver -> @rustReceiver
   callee +11:7 Names.declare -> @Names.declare
@@ -5323,14 +5323,14 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
   callee +13:30 rustMethodName -> @rustMethodName
   local +16:14 type: RustType (const)
   callee +18:20 Names.pick -> @Names.pick
-  callee +18:33 cFunctionName -> @cFunctionName
-  callee +18:47 handleFreeSymbol -> @handleFreeSymbol
+  callee +18:33 cIdent -> @cIdent
+  callee +18:40 handleFreeSymbol -> @handleFreeSymbol
   local +21:14 fn: ExternalFunction (const)
   callee +22:9 cPrototype -> @cPrototype
   callee +23:17 unwrappedLine -> @unwrappedLine
   local +26:11 ffiName: string (const)
   callee +26:21 Names.pick -> @Names.pick
-  callee +26:34 cFunctionName -> @cFunctionName
+  callee +26:34 cIdent -> @cIdent
   callee +27:5 pushAll -> @pushAll
   callee +27:22 externLine -> @externLine
   callee +29:17 unwrappedLine -> @unwrappedLine
@@ -5380,21 +5380,27 @@ function tokenLines(compilation: Compilation, functions: string[]): string[] -> 
   local +0:9 threads: i32 (const)
   local +1:9 lines: string[] (const)
   callee +26:3 pushAll -> @pushAll
+function cIdent(name: string): string -> @cIdent
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: cFunctionName
+  stackSites=0 stackLocals=0
+  callee +0:42 cFunctionName -> @cFunctionName
 function functionName(fn: ExternalFunction): string -> @functionName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cFunctionName rustIdent
+  calls: cIdent rustIdent
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 rustIdent -> @rustIdent
-  callee +0:26 cFunctionName -> @cFunctionName
+  callee +0:56 rustIdent -> @rustIdent
+  callee +0:79 cIdent -> @cIdent
 function rustMethodName(fn: ExternalFunction): string -> @rustMethodName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cFunctionName ownName rustIdent
+  calls: cIdent ownName rustIdent
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 rustIdent -> @rustIdent
   callee +0:13 ownName -> @ownName
-  callee +0:41 cFunctionName -> @cFunctionName
+  callee +0:41 cIdent -> @cIdent
 function (member) => ...(member: string, scope: Names): string -> @memberNames$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Names.pick
