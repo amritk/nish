@@ -9,7 +9,10 @@ import path from "node:path"
 import { buildDir, check, picks, root, selects, shown } from "./harness.js"
 
 export const codeReservationsSections = () => {
-  if (!picks("codeReservations") || !selects("code-reservations")) {
+  if (!picks("codeReservations")) {
+    return
+  }
+  if (!selects("code-reservations")) {
     return
   }
   const dir = path.join(buildDir, "code-reservations")
@@ -34,21 +37,20 @@ export const codeReservationsSections = () => {
   /** The codes a line of the script's output ends with, by band. */
   const codesOf = (line) =>
     Object.fromEntries((line?.match(/NL\d+/g) ?? []).map((code) => [code[2], Number(code.slice(3))]))
-  const codeOf = (band, number) => `NL${band}${String(number).padStart(3, "0")}`
 
   const none = script(plans({}))
   const [oldLine] = none.stdout.split("\n")
   const next = codesOf(oldLine)
-  const next2 = codeOf(2, next[2])
-  const after = (count) => codeOf(2, next[2] + count)
+  /** The code `plus` numbers after the next one of `band`. */
+  const free = (band, plus = 0) => `NL${band}${String(next[band] + plus).padStart(3, "0")}`
+  const next2 = free(2)
 
   // The next number is reserved, the one after it is free, and a later one is
   // reserved: the free one is next, because a warning band has no gaps.
-  const next9 = codeOf(9, next[9])
   const skipping = script(
     plans({
-      "a.plan.md": `# A\n\n${reserves(next2, after(1))}`,
-      "b.plan.md": `---\nstatus: done\n---\n${reserves(next9, codeOf(9, next[9] + 2))}`,
+      "a.plan.md": `# A\n\n${reserves(next2, free(2, 1))}`,
+      "b.plan.md": `---\nstatus: done\n---\n${reserves(free(9), free(9, 2))}`,
     })
   )
   const [sameLine, newLine] = skipping.stdout.split("\n")
@@ -72,7 +74,7 @@ export const codeReservationsSections = () => {
 
   const refused = {
     "two plans reserve one code": [
-      { "a.plan.md": reserves(next2), "b.plan.md": `# B\n\n${reserves(after(1), next2)}` },
+      { "a.plan.md": reserves(next2), "b.plan.md": `# B\n\n${reserves(free(2, 1), next2)}` },
       `error: ${next2} is reserved twice: a.plan.md:1 and b.plan.md:3\n`,
     ],
     "two stages of one plan reserve one code": [
@@ -86,7 +88,7 @@ export const codeReservationsSections = () => {
   }
   const misread = [
     `**Reserves codes:** ${next2}, (s1-stage)`,
-    `**Reserves codes:** ${next2}-${after(3)} (s1-stage)`,
+    `**Reserves codes:** ${next2}-${free(2, 3)} (s1-stage)`,
     `**Reserves codes:** ${next2}`,
     "**Reserves codes:**",
     `**Reserves codes** ${next2} (s1-stage)`,

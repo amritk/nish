@@ -19,8 +19,9 @@
  * was frozen with the table it last wrote and `src/diagnostics/codes.ts` became the
  * registry. A new diagnostic gets its code by hand: append a fragment and the
  * next number in its band that is neither used nor reserved (the second mode
- * above prints those on its last line), at the position the ordering rule below puts it. `tests/diagnostic-coverage.js`
- * is what notices a diagnostic that has no code, by counting `NL0000`.
+ * above prints those on its last line), at the position the ordering rule
+ * below puts it. `tests/diagnostic-coverage.js` is what notices a diagnostic
+ * that has no code, by counting `NL0000`.
  *
  * What `--check` still holds, because each is what makes a code worth keying
  * on:
@@ -80,14 +81,12 @@ import { fileURLToPath } from "node:url"
 import { parseCodesRegistry, STRING_LITERAL } from "./codes-registry.js"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const REGISTRY =
-  process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? path.join(ROOT, "src", "diagnostics/codes.ts")
+const ARGS = process.argv.slice(2)
+const REGISTRY = ARGS.find((arg) => !arg.startsWith("--")) ?? path.join(ROOT, "src", "diagnostics/codes.ts")
 
 const PLANS =
-  process.argv
-    .slice(2)
-    .find((arg) => arg.startsWith("--plans="))
-    ?.slice("--plans=".length) ?? path.join(ROOT, ".claude", "plans")
+  ARGS.find((arg) => arg.startsWith("--plans="))?.slice("--plans=".length) ??
+  path.join(ROOT, ".claude", "plans")
 
 /** The bands a table entry may use. Band 0 is constants, never a table row. */
 const BANDS = new Set(["1", "2", "3", "4", "7", "8", "9"])
@@ -246,10 +245,10 @@ const RESERVING = /^[\s>*+_\d.-]*reserves?\s+codes?\b.*(?:NL|:)/i
 /** The one form such a line takes: the codes, then the stage that will add them. */
 const RESERVATION = /^\*\*Reserves codes:\*\* (NL\d{4}(?:, NL\d{4})*) \([^()]+\)$/
 
-/** The codes the plans in `dir` reserve, each once, and every line that reserves one badly. */
+/** The codes the plans in `dir` reserve, each with its place, and every line that reserves one badly. */
 const reservations = (dir) => {
   const found = []
-  const places = new Map()
+  const reserved = new Map()
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith(".plan.md")) {
       continue
@@ -270,15 +269,15 @@ const reservations = (dir) => {
         if (!BANDS.has(code[2])) {
           found.push(`${place} reserves ${code}, which is not in a table band (1, 2, 3, 4, 7, 8 or 9)`)
         }
-        if (places.has(code)) {
-          found.push(`${code} is reserved twice: ${places.get(code)} and ${place}`)
+        if (reserved.has(code)) {
+          found.push(`${code} is reserved twice: ${reserved.get(code)} and ${place}`)
         } else {
-          places.set(code, place)
+          reserved.set(code, place)
         }
       }
     }
   }
-  return { found, reserved: new Set(places.keys()) }
+  return { found, reserved }
 }
 
 /**
@@ -286,7 +285,7 @@ const reservations = (dir) => {
  * what a hand-added rule takes. It fills a hole between two reservations,
  * because a warning band has to stay gap-free.
  */
-const nextFree = (pairs, taken = new Set()) => {
+const nextFree = (pairs, taken = new Map()) => {
   const highest = new Map()
   for (const { code } of pairs) {
     const band = code[2]
@@ -308,7 +307,7 @@ const found = [...broken, ...misreserved]
 for (const problem of found) {
   console.error(`error: ${problem}`)
 }
-if (found.length === 0 && !process.argv.includes("--check")) {
+if (found.length === 0 && !ARGS.includes("--check")) {
   console.log(
     `src/diagnostics/codes.ts: ${all.length} rules, well-formed; next free: ${nextFree(all).join(" ")}`
   )
