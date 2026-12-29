@@ -39,37 +39,44 @@ PASS  shotgun: suppressed loses the highs most
 PASS  shotgun: the highs fall with the distance
 PASS  shotgun: the onset spreads with the distance
 PASS  shotgun: a room is another sound, and a clean one
+PASS  shotgun: a room rings for less time than the open does
 PASS  shotgun: suppressed and far are clean
 PASS  sniper: suppressed is 15 dB quieter
 PASS  sniper: suppressed loses the highs most
 PASS  sniper: the highs fall with the distance
 PASS  sniper: the onset spreads with the distance
 PASS  sniper: a room is another sound, and a clean one
+PASS  sniper: a room rings for less time than the open does
 PASS  sniper: suppressed and far are clean
 PASS  machine gun: suppressed is 15 dB quieter
 PASS  machine gun: suppressed loses the highs most
 PASS  machine gun: the highs fall with the distance
 PASS  machine gun: the onset spreads with the distance
 PASS  machine gun: a room is another sound, and a clean one
+PASS  machine gun: a room rings for less time than the open does
 PASS  machine gun: suppressed and far are clean
 PASS  rifle: suppressed is 15 dB quieter
 PASS  rifle: suppressed loses the highs most
 PASS  rifle: the highs fall with the distance
 PASS  rifle: the onset spreads with the distance
 PASS  rifle: a room is another sound, and a clean one
+PASS  rifle: a room rings for less time than the open does
 PASS  rifle: suppressed and far are clean
 PASS  smg: suppressed is 15 dB quieter
 PASS  smg: suppressed loses the highs most
 PASS  smg: the highs fall with the distance
 PASS  smg: the onset spreads with the distance
 PASS  smg: a room is another sound, and a clean one
+PASS  smg: a room rings for less time than the open does
 PASS  smg: suppressed and far are clean
 PASS  pistol: suppressed is 15 dB quieter
 PASS  pistol: suppressed loses the highs most
 PASS  pistol: the highs fall with the distance
 PASS  pistol: the onset spreads with the distance
 PASS  pistol: a room is another sound, and a clean one
+PASS  pistol: a room rings for less time than the open does
 PASS  pistol: suppressed and far are clean
+PASS  the shortest shot is 0.15 s
 PASS  handling 0: its documented length
 PASS  handling 0: every take is that long
 PASS  handling 0: no click at either end
@@ -209,9 +216,17 @@ PASS  a direction that is not a number is a blast alone
 PASS  beside the muzzle the shock does not pass
 PASS  the shooter hears the blast alone
 PASS  a start that is not a number is now
+PASS  a bullet that does not fly is a blast alone
+PASS  at 342 m/s there is no crack
+PASS  at 344 m/s there is
+PASS  a start of NaN is now
+PASS  a start of -Infinity is now
+PASS  a start of -48000 is now
+PASS  a gun told of no lead cracks later
 PASS  a lead that is not a number is the usual one
+PASS  a lead under 0 is 0
 PASS  a burst is four takes
 PASS  and then the first again
 PASS  the crack and the whiz are two more
 PASS  a world with no room
-sound_guns: 216 passed, 0 failed, 0 skipped
+sound_guns: 231 passed, 0 failed, 0 skipped

@@ -283,6 +283,7 @@ const testForms = (t: Suite): void => {
     inside.indoors = true
     const room = gunShot(RATE, inside, 1)
     t.ok(`${name}: a room is another sound, and a clean one`, isSound(room) && alike(near, room) < 0.98)
+    t.ok(`${name}: a room rings for less time than the open does`, room.length < near.length)
     t.ok(`${name}: suppressed and far are clean`, isSound(quiet) && isSound(far))
   }
 }
@@ -304,6 +305,11 @@ const spread = (xs: readonly f32[]): f64 => {
 }
 
 const testLengths = (t: Suite): void => {
+  const short = new GunSound(Gun.Pistol)
+  short.indoors = true
+  short.tailSeconds = 0.1
+  short.actionSeconds = 0.01
+  within(t, "the shortest shot is 0.15 s", toF64(gunShot(RATE, short, 1).length), 7199.0, 7201.0)
   let i: i32 = 0
   for (const what of handlings()) {
     const seconds = handlingLength(what)
@@ -459,6 +465,10 @@ class Range {
   ey: f64 = 0.0
   ez: f64 = 0.0
   lead: f64 = 1200.0
+  /** What the gun is told of the lead, when it is not what the world has. */
+  told: f64 = -1.0
+  /** How fast the bullet flies, when it is not what the gun is made with. */
+  bulletSpeed: f64 = -1.0
   start: f64 = 4800.0
   /** Which of the three sounds has its volume: the others are turned down. */
   blast: boolean = true
@@ -472,8 +482,10 @@ class Range {
     world.headphones(false)
     world.setLead(this.lead)
     world.listen(this.ex, this.ey, this.ez, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
-    const gun = new WorldGun(world, new GunSound(this.gun), 7)
-    gun.lead = this.lead
+    const sound = new GunSound(this.gun)
+    sound.bulletSpeed = this.bulletSpeed === -1.0 ? sound.bulletSpeed : this.bulletSpeed
+    const gun = new WorldGun(world, sound, 7)
+    gun.lead = this.told === -1.0 ? this.lead : this.told
     gun.volume = this.blast ? gun.volume : 0.0
     gun.crackVolume = this.crack ? gun.crackVolume : 0.0
     gun.whizVolume = this.whiz ? gun.whizVolume : 0.0
@@ -654,8 +666,41 @@ const testCounts = (t: Suite): void => {
   a.ez = -200.0
   a.start = NAN
   t.eqI32("a start that is not a number is now", voices(a), 3)
-  a.lead = NAN
-  t.eqI32("a lead that is not a number is the usual one", voices(a), 3)
+  a.start = 4800.0
+  a.bulletSpeed = 0.0
+  t.eqI32("a bullet that does not fly is a blast alone", voices(a), 1)
+  a.bulletSpeed = 342.0
+  a.reach = INFINITE
+  t.eqI32("at 342 m/s there is no crack", voices(a), 2)
+  // This near the speed of sound, the shock leaves the path 13 m back for each metre aside.
+  a.bulletSpeed = 344.0
+  t.eqI32("at 344 m/s there is", voices(a), 3)
+}
+
+/** Starts and leads that make no sense: the shot is heard as one with the usual ones is. */
+const testBadTimes = (t: Suite): void => {
+  const a = new Range()
+  a.ex = 2.0
+  a.ez = -200.0
+  a.start = SOUND_NOW
+  const crack = a.arrival(1)
+  const blast = a.arrival(0)
+  const starts: f64[] = [NAN, -INFINITE, -48000.0]
+  for (const start of starts) {
+    a.start = start
+    t.ok(`a start of ${start} is now`, a.arrival(1) === crack && a.arrival(0) === blast)
+  }
+  // A crack this near is moved by what the gun is told of the lead.
+  a.start = 4800.0
+  a.told = 1200.0
+  const usual = a.arrival(1)
+  a.told = 0.0
+  const none = a.arrival(1)
+  t.ok("a gun told of no lead cracks later", none > usual + MILLISECOND)
+  a.told = NAN
+  t.eqF64("a lead that is not a number is the usual one", a.arrival(1), usual)
+  a.told = -1200.0
+  t.eqF64("a lead under 0 is 0", a.arrival(1), none)
 }
 
 const testTakes = (t: Suite): void => {
@@ -686,6 +731,7 @@ export const main = (): i32 => {
   testWorld(t)
   testWhiz(t)
   testCounts(t)
+  testBadTimes(t)
   testTakes(t)
   return t.done()
 }

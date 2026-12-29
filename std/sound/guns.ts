@@ -525,7 +525,7 @@ export const gunShot = (rate: i32, sound: GunSound, seed: i32): f32[] => {
     // The can holds the gas back and lets it out slowly, so the jump is gone.
     s.dull(1400.0)
   }
-  // The can does nothing for the action, so beside a suppressed blast it stands out.
+  // The can does nothing for the action, so it stands out. All of it would drown the blast.
   const action = within(sound.action, 0.0, 1.0, 0.0) * (sound.suppressed ? 0.6 : 1.0)
   const actionHz = within(sound.actionHz, 200.0, 6000.0, 200.0)
   s.clack(s.near(actionAt * 0.5, 0.1), actionHz, 0.05, action * 0.7)
