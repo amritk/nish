@@ -65419,10 +65419,12 @@ import signalFd from "nish:process" -> builtin signalFd
 import HttpServer from "nish/net/http-server" -> struct HttpServer
 import HttpServerLimits from "nish/net/http-server" -> struct HttpServerLimits
 import HttpServerRequest from "nish/net/http-server" -> struct HttpServerRequest
+import openHttpServer from "nish/net/http-server" -> function @nish.openHttpServer
 import H1_AGAIN from "nish/net/http1-server" -> const H1_AGAIN
 import Http1Config from "nish/net/http1-server" -> struct Http1Config
 import Router from "nish/net/router" -> struct Router
 import RouterLimits from "nish/net/router" -> struct RouterLimits
+import routerChecked from "nish/net/router" -> function @nish.routerChecked
 import STATIC_NOT_FOUND from "nish/net/static" -> const STATIC_NOT_FOUND
 import StaticFiles from "nish/net/static" -> struct StaticFiles
 import StaticLimits from "nish/net/static" -> struct StaticLimits
@@ -65444,9 +65446,8 @@ function portOf(text: string): i32 -> @portOf
   local +1:12 k: i32 (let)
   local +2:11 c: i32 (const)
 function forget(players: HttpServerRequest[], r: HttpServerRequest): void -> @forget
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish_panic_index
   pointer players: size=0 writesThrough=true captured=false
   pointer r: size=216 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -65502,30 +65503,33 @@ function answer(server: HttpServer, files: StaticFiles, players: HttpServerReque
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: answer nish.HttpServer.constructor nish.HttpServer.fired nish.HttpServer.listenHttp1 nish.HttpServer.ready nish.HttpServer.take nish.HttpServer.wait nish.HttpServer.watch nish.Router.add nish.Router.constructor nish.StaticFiles.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_net_close nish_net_local_port nish_panic_index nish_print nish_read_signal nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen nish_write portOf serve
-  stackSites=7 stackLocals=4
+  calls: answer nish.HttpServer.fired nish.HttpServer.listenHttp1 nish.HttpServer.ready nish.HttpServer.take nish.HttpServer.wait nish.HttpServer.watch nish.Router.add nish.StaticFiles.constructor nish.openHttpServer nish.routerChecked nish_arena_mark nish_arena_release nish_net_close nish_net_local_port nish_print nish_read_signal nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen nish_write portOf serve
+  stackSites=6 stackLocals=3
   local +0:9 args: string[] (const)
   local +1:9 port: i32 (const)
   callee +1:41 portOf -> @portOf
-  local +9:9 router: Router (const)
-  callee +9:18 new Router -> @nish.Router.constructor
-  callee +10:3 Router.add -> @nish.Router.add
-  callee +11:3 Router.add -> @nish.Router.add
-  local +12:9 server: HttpServer (const)
-  callee +12:18 new HttpServer -> @nish.HttpServer.constructor
-  local +13:9 files: StaticFiles (const)
-  callee +13:17 new StaticFiles -> @nish.StaticFiles.constructor
-  local +14:9 listener: i32 (const)
-  local +20:9 signals: i32 (const)
-  local +26:9 config: Http1Config (const)
-  callee +28:3 HttpServer.listenHttp1 -> @nish.HttpServer.listenHttp1
-  callee +29:3 HttpServer.watch -> @nish.HttpServer.watch
-  local +32:9 players: HttpServerRequest[] (const)
-  local +33:7 running: boolean (let)
-  callee +35:5 HttpServer.wait -> @nish.HttpServer.wait
-  callee +36:12 HttpServer.ready -> @nish.HttpServer.ready
-  local +37:13 r: HttpServerRequest (const)
-  callee +37:36 HttpServer.take -> @nish.HttpServer.take
-  callee +39:9 serve -> @serve
-  callee +41:9 answer -> @answer
-  callee +44:9 HttpServer.fired -> @nish.HttpServer.fired
+  local +2:9 page: string (const)
+  local +10:9 routed: Result<Router, string> (const)
+  callee +10:42 routerChecked -> @nish.routerChecked
+  local +15:9 router: Router (const)
+  callee +16:3 Router.add -> @nish.Router.add
+  callee +17:3 Router.add -> @nish.Router.add
+  local +18:9 opened: Result<HttpServer, string> (const)
+  callee +18:46 openHttpServer -> @nish.openHttpServer
+  local +23:9 server: HttpServer (const)
+  local +24:9 files: StaticFiles (const)
+  callee +24:17 new StaticFiles -> @nish.StaticFiles.constructor
+  local +25:9 listener: i32 (const)
+  local +31:9 signals: i32 (const)
+  local +37:9 config: Http1Config (const)
+  callee +39:3 HttpServer.listenHttp1 -> @nish.HttpServer.listenHttp1
+  callee +40:3 HttpServer.watch -> @nish.HttpServer.watch
+  local +43:9 players: HttpServerRequest[] (const)
+  local +44:7 running: boolean (let)
+  callee +46:5 HttpServer.wait -> @nish.HttpServer.wait
+  callee +47:12 HttpServer.ready -> @nish.HttpServer.ready
+  local +48:13 r: HttpServerRequest (const)
+  callee +48:36 HttpServer.take -> @nish.HttpServer.take
+  callee +50:9 serve -> @serve
+  callee +52:9 answer -> @answer
+  callee +55:9 HttpServer.fired -> @nish.HttpServer.fired
