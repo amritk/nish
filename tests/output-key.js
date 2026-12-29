@@ -1,0 +1,518 @@
+/**
+ * What a link program's result depends on, as two hashes.
+ *
+ *   import { outputKey } from "./output-key.js"
+ *   const key = await outputKey(tree, `${tree}/build/nish-test`, "std_map")
+ *
+ * `outputKey` compiles one program of `tests/link` in one checkout, the way
+ * `runLinkProgram` in `tests/suite/harness.js` does, and hashes everything the
+ * program's checks could see. Two checkouts that give a program the same key
+ * build and run it the same, so a run in one answers for the other. That is a
+ * finer question than `tests/link-results.js` asks: its key holds the compiler
+ * and all of `std/` byte for byte, so any `src/` change is a new key for every
+ * program, where this one moves only for the programs whose output moved.
+ *
+ * **`output`** is what the compiler answered: every file it wrote, its
+ * diagnostics and its exit status, once for each compile the harness makes. That
+ * is the build that is linked, the listing `--emit-panics` writes, the `wasm32`
+ * module where `args` names that target, and the portability warnings where the
+ * program pins them.
+ *
+ * **`link`** is everything else:
+ *
+ *   - the program's directory, and every `tests/link` directory it imports;
+ *   - the C compiler's own command lines. `CC` is a stand-in that records what
+ *     it was asked and writes an empty file, so the sources are the ones the link
+ *     really names, and no time goes on compiling them;
+ *   - each C source of the checkout on those lines, with the headers
+ *     `scripts/build.sh --link-depends` lists for it, or all of `runtime/` when
+ *     a source or its headers cannot be found;
+ *   - `runtime/*.mjs` for a program that is built for `wasm32`;
+ *   - `scripts/build.sh`, and the `NISH_*` variables it reads;
+ *   - any other path of the checkout the program names, with its contents;
+ *   - the harness that judges the program, less its lists of other sections.
+ *
+ * **No key** is the answer for a program this cannot vouch for, with the reason,
+ * and a program without a key always runs. `refusalOf` holds the reasons that
+ * need no compile; a compile or a link that fails is the last one.
+ *
+ * **What it cannot see** is the machine: the toolchain, the kernel, the clock.
+ * Both sides of a comparison are made on one machine, so a new clang moves
+ * nothing here, and a caller has to treat a toolchain change as moving
+ * everything. A path the program puts together from pieces at run time is seen
+ * only where it starts from the working directory (`FROM_CWD`).
+ */
+import crypto from "node:crypto"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { withAllowPanics } from "./allow-panics.js"
+import { harnessFiles, linkDirsOf, namedOutsidePath } from "./link-results.js"
+import { run } from "./pool.js"
+import { SECTION_LINKS } from "./suite/sections.js"
+
+/** Long enough for the largest compile here on a loaded machine; a compile that hangs has no key. */
+const TIMEOUT_MS = 300_000
+
+/**
+ * Programs whose result changes from run to run on one tree, each with why. The
+ * key cannot vouch for one, since the same key gave two results.
+ */
+export const FLAKY = {}
+
+/** The programs a later section reads the build of, so they are built whatever moved. */
+const READ_LATER = new Set(Object.values(SECTION_LINKS).flat())
+
+/**
+ * A read that starts from the working directory, which is the checkout: the
+ * program can reach any file of it, and no string of its own says which.
+ */
+const FROM_CWD =
+  /\b\w+Sync\(\s*["'`]\.{1,2}\/?["'`]|\bglobExpand\([^)]*["'`]\.{1,2}\/?["'`]|\bprocess\.cwd\(|\/proc\/self\/cwd/
+
+/**
+ * A stand-in for the C compiler. It writes down its working directory and
+ * arguments in `$CC_LOG`, and leaves an empty file where the output belongs, so the
+ * link recipe carries on. A question about the compiler itself (its version,
+ * where its tools are) goes to the real one, because the recipe branches on it.
+ */
+const RECORDING_CC = `#!/bin/sh
+for a in "$@"; do
+  case "$a" in --version|-dumpmachine|-print-*|"-###"|-E) exec "$REAL_CC" "$@" ;; esac
+done
+{ pwd; printf '%s\\n' "$@"; } > "$CC_LOG/$$.args"
+out=
+for a in "$@"; do
+  if [ "$out" = 1 ]; then : > "$a"; exit 0; fi
+  if [ "$a" = -o ]; then out=1; fi
+done
+exit 0
+`
+
+const sha = (data) => crypto.createHash("sha256").update(data).digest("hex")
+
+const posix = (p) => p.split(path.sep).join("/")
+
+/** Every file and symbolic link under `dir`, sorted, relative to it. */
+const entriesUnder = (dir) =>
+  fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => !e.isDirectory())
+    .map((e) => posix(path.relative(dir, path.join(e.parentPath, e.name))))
+    .sort()
+
+/**
+ * One checkout, with what its programs share worked out once: a run over the
+ * whole corpus would otherwise hash `runtime/` two thousand times. It is read
+ * as it was when the first program asked, so a caller that edits the tree
+ * makes a new one.
+ */
+export class Tree {
+  /** @param {string} top the checkout's root */
+  constructor(top) {
+    this.top = fs.realpathSync(top)
+    this.memo = new Map()
+  }
+
+  once(key, make) {
+    if (!this.memo.has(key)) {
+      this.memo.set(key, make())
+    }
+    return this.memo.get(key)
+  }
+
+  read(rel) {
+    return fs.readFileSync(path.join(this.top, rel), "utf8")
+  }
+
+  has(rel) {
+    return fs.existsSync(path.join(this.top, rel))
+  }
+
+  /** `file` relative to the checkout, or null when it is outside it. */
+  within(file) {
+    const rel = posix(path.relative(this.top, file))
+    return rel.startsWith("..") || path.isAbsolute(rel) ? null : rel
+  }
+
+  /**
+   * One hash over a file, or over a directory's paths and contents. A symbolic
+   * link counts as where it points and what is there: a fixture's linked
+   * package is a link into its neighbour.
+   */
+  hash(rel) {
+    return this.once(`hash ${rel}`, () => {
+      const file = path.join(this.top, rel)
+      const stat = fs.lstatSync(file, { throwIfNoEntry: false })
+      if (stat === undefined) {
+        return "absent"
+      }
+      if (stat.isSymbolicLink()) {
+        const to = this.within(path.resolve(path.dirname(file), fs.readlinkSync(file)))
+        // A link to a directory that holds it would never end.
+        const loops = to === null || to === "" || rel.startsWith(`${to}/`)
+        return sha(`link ${fs.readlinkSync(file)} ${loops ? "" : this.hash(to)}`)
+      }
+      if (!stat.isDirectory()) {
+        return sha(fs.readFileSync(file))
+      }
+      return sha(
+        entriesUnder(file)
+          .map((f) => `${f} ${this.hash(`${rel}/${f}`)}\n`)
+          .join("")
+      )
+    })
+  }
+
+  /** What judges a link program: the harness and every file it imports. */
+  harness() {
+    return this.once("harness", () => {
+      const files = [...harnessFiles("tests/suite/harness.js", new Set(), this.top)].sort()
+      return sha(files.map((f) => `${f} ${sha(withoutLists(this.read(f)))}\n`).join(""))
+    })
+  }
+
+  /** The programs linked with the speed profile, as `SPEED_LINK` in the harness reads them. */
+  speedLinked() {
+    return this.once("speed", () => {
+      const lines = this.has("tests/speed-link.txt") ? this.read("tests/speed-link.txt").split("\n") : []
+      return new Set(lines.filter((l) => !l.startsWith("#")).map((l) => l.trim().split(/\s+/)[0]))
+    })
+  }
+
+  /** The `NISH_*` variables the checkout's link recipe reads, with what they hold here. */
+  variables() {
+    const names = new Set(this.read("scripts/build.sh").match(/\bNISH_[A-Z0-9_]+/g))
+    return [...names].sort().map((n) => `${n}=${process.env[n] ?? ""}`)
+  }
+
+  /** The checkout's first-level names, as one alternative of a pattern. */
+  roots() {
+    return this.once("roots", () =>
+      fs
+        .readdirSync(this.top)
+        .filter((e) => ![".git", "build", "node_modules"].includes(e))
+        .map((e) => e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|")
+    )
+  }
+}
+
+/**
+ * The harness's text without its two lists of sections. Every pull request that
+ * adds a section appends to them, and neither says anything about a program.
+ */
+export const withoutLists = (text) =>
+  text.replace(/^export const (DEALT_SECTIONS|KEYED_SECTIONS) = ([{[])\n[\s\S]*?^[}\]]$/gm, "$1 $2")
+
+/**
+ * Every path of the checkout the program names, in quotes or in a command line,
+ * other than its own directories. `namedOutsidePath` stops at the first name and passes
+ * over what the link-results key holds whole (`std/`, `runtime/`, the harness),
+ * so it is asked again with each answer until it has none, and the second pattern
+ * finds the names it passes over.
+ *
+ * @returns {{paths: string[], refusal: string | null}}
+ */
+const namedPaths = (tree, dirs) => {
+  const found = new Set()
+  for (const dir of dirs) {
+    const name = path.basename(dir)
+    for (;;) {
+      const next = namedOutsidePath(name, [...dirs, ...found], tree.top)
+      if (next === null) {
+        break
+      }
+      if (!tree.has(next)) {
+        return { paths: [], refusal: next }
+      }
+      found.add(next)
+    }
+    const word = new RegExp(
+      `(?<![\\w./-])(?:\\.{1,2}/)*((?:${tree.roots()})/[\\w./-]*)|["'\`]((?:${tree.roots()}))["'\`]`,
+      "g"
+    )
+    for (const f of entriesUnder(path.join(tree.top, dir))) {
+      const file = path.join(tree.top, dir, f)
+      if (f.split("/").includes("node_modules") || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        continue
+      }
+      // An import is the compile's to follow, and a comment reads nothing.
+      const lines = fs
+        .readFileSync(file, "latin1")
+        .split("\n")
+        .filter((l) => !/^\s*(?:\/\/|\/?\*)|\bfrom\s*["']|^\s*import\s*["']/.test(l))
+      for (const m of lines.join("\n").matchAll(word)) {
+        const rel = (m[1] ?? m[2]).replace(/[/.]+$/, "")
+        if (!dirs.some((d) => rel === d || rel.startsWith(`${d}/`)) && tree.has(rel)) {
+          found.add(rel)
+        }
+      }
+    }
+  }
+  return { paths: [...found].sort(), refusal: null }
+}
+
+/**
+ * What the program reads that a compile does not name, or why it has no key.
+ *
+ * @param {Tree} tree
+ * @param {string} name a directory of tests/link
+ * @returns {{dirs: string[], paths: string[], refusal: string | null}}
+ */
+const readsOf = (tree, name) => {
+  const none = (why) => ({ dirs: [], paths: [], refusal: why })
+  const own = `tests/link/${name}`
+  if (!tree.has(`${own}/main.ts`)) {
+    return none("no such program")
+  }
+  if (tree.has(`${own}/expected.err`)) {
+    return none("the compile is refused, which costs no more to run than to key")
+  }
+  if (READ_LATER.has(name)) {
+    return none("a later section reads its build")
+  }
+  if (Object.hasOwn(FLAKY, name)) {
+    return none(`flaky: ${FLAKY[name]}`)
+  }
+  const { dirs, refusal } = linkDirsOf(name, tree.top)
+  if (refusal !== null) {
+    return none(refusal)
+  }
+  for (const dir of dirs) {
+    for (const f of entriesUnder(path.join(tree.top, dir)).filter((x) => x.endsWith(".ts"))) {
+      const file = path.join(tree.top, dir, f)
+      if (fs.existsSync(file) && FROM_CWD.test(fs.readFileSync(file, "utf8"))) {
+        return none(`${dir}/${f} reads from the working directory`)
+      }
+    }
+  }
+  const named = namedPaths(tree, dirs)
+  return named.refusal === null ? { dirs, paths: named.paths, refusal: null } : none(named.refusal)
+}
+
+/**
+ * Why a program has no key, as far as its files say, or null.
+ *
+ * @param {Tree} tree
+ * @param {string} name a directory of tests/link
+ * @returns {string | null}
+ */
+export const refusalOf = (tree, name) => readsOf(tree, name).refusal
+
+/**
+ * The compiles `runLinkProgram` makes for a program, each a directory name under
+ * the scratch directory and what follows `main.ts -o <directory>/`.
+ */
+const compilesOf = (tree, name, scratch) => {
+  const own = `tests/link/${name}`
+  const has = (f) => tree.has(`${own}/${f}`)
+  const args = has("args")
+    ? tree
+        .read(`${own}/args`)
+        .trim()
+        .split(/\s+/)
+        .filter((a) => a !== "")
+    : []
+  const targetAt = args.indexOf("--target")
+  const wasm = targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32")
+  // The harness links a wasm32 program for the host, and compiles it for its target besides.
+  const native = wasm ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
+  const profile = native.includes("--profile") || tree.speedLinked().has(name) ? [] : ["--profile", "debug"]
+  const at = (...parts) => path.join(scratch, ...parts)
+  const compiles = {
+    out: [
+      "--link",
+      at("out", "app"),
+      ...native,
+      ...profile,
+      ...(has("expected.caps.json") ? ["--emit-capabilities", at("out", "capabilities.json")] : []),
+    ],
+    panics: [
+      ...(has("closed-world") ? ["--link", at("panics", "exe")] : []),
+      ...native,
+      "--emit-panics",
+      at("panics", "panics.json"),
+    ],
+  }
+  if (wasm) {
+    compiles.wasm = args
+  }
+  if (has("expected.portability")) {
+    compiles.portability = [...native, "--warn-portability", "--json"]
+  }
+  return { compiles, wasm, strict: has("strict") }
+}
+
+/**
+ * The C sources on the recorded command lines, hashed with their headers, and
+ * the lines themselves. `clean` takes the scratch and checkout paths out.
+ */
+const linkedSources = async (tree, log, clean) => {
+  const parts = []
+  const lines = []
+  for (const f of fs.readdirSync(log)) {
+    const [cwd, ...argv] = fs.readFileSync(path.join(log, f), "utf8").trimEnd().split("\n")
+    lines.push(clean(`${cwd} ${argv.join(" ")}`))
+    const flags = argv.flatMap((a) => {
+      if (a.startsWith("-I")) {
+        return ["--link-include", path.resolve(cwd, a.slice(2))]
+      }
+      return a.startsWith("-D") ? ["--link-define", a.slice(2)] : []
+    })
+    for (const source of argv.filter((a) => /\.(?:c|cc|cpp)$/.test(a) && !a.startsWith("-"))) {
+      const file = path.resolve(cwd, source)
+      const reads = await tree.once(`depends ${file} ${flags.join(" ")}`, () => dependsOn(tree, file, flags))
+      parts.push(...(reads ?? ["runtime"]))
+    }
+  }
+  return { lines: lines.sort(), files: [...new Set(parts)].sort() }
+}
+
+/** The files of the checkout a C source's compile reads, itself included, or null. */
+const dependsOn = async (tree, file, flags) => {
+  const r = await run(
+    "bash",
+    [path.join(tree.top, "scripts", "build.sh"), "--link-depends", file, ...flags],
+    {
+      cwd: path.dirname(file),
+      encoding: "utf8",
+      timeout: TIMEOUT_MS,
+    }
+  )
+  if (r.status !== 0 || tree.within(file) === null) {
+    return null
+  }
+  // A make rule: `<object>: <file> <file> \`, one long line continued.
+  const listed = r.stdout.replace(/\\\n/g, " ").split(/\s+/).slice(1)
+  return (
+    listed
+      .filter((f) => f !== "")
+      .map((f) => tree.within(path.resolve(path.dirname(file), f)))
+      // What is under `build/` a compile wrote, so `output` holds it.
+      .filter((f) => f !== null && !f.startsWith("build/"))
+  )
+}
+
+/** Where a command is on `PATH`, or the command itself. */
+const which = (cmd) =>
+  cmd.includes("/")
+    ? cmd
+    : ((process.env.PATH ?? "")
+        .split(":")
+        .map((d) => path.join(d, cmd))
+        .find((f) => fs.existsSync(f)) ?? cmd)
+
+/**
+ * The key of `tests/link/<name>` in a checkout. `inputs` names the parts `link` is
+ * made of, so a caller can say what moved.
+ *
+ * @param {string | Tree} checkout the checkout's root, or a `Tree` shared by many calls
+ * @param {string} compiler a compiler in the checkout's `build/`, which is how it finds `std/`
+ * @param {string} name a directory of tests/link
+ * @returns {Promise<{output: string, link: string, inputs: Record<string, string>, refusal: null}
+ *   | {refusal: string}>}
+ */
+export const outputKey = async (checkout, compiler, name) => {
+  const tree = checkout instanceof Tree ? checkout : new Tree(checkout)
+  if (path.dirname(path.dirname(fs.realpathSync(compiler))) !== tree.top) {
+    // The compiler reads the std/ and links the runtime/ beside its own directory.
+    throw new Error(`output-key: ${compiler} is not in ${tree.top}/build, so it would read another std/`)
+  }
+  const { dirs, paths, refusal } = readsOf(tree, name)
+  if (refusal !== null) {
+    return { refusal }
+  }
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-output-key-")))
+  const at = (...parts) => path.join(scratch, ...parts)
+  // The compiler spells a `std/` module's symbols with one `../` for each level
+  // of the entry's directory, each character a `_`, so the run's length says how
+  // deep the checkout is and nothing about the program.
+  const depth = path.join(tree.top, "tests", "link", name).split(path.sep).length - 1
+  const climb = new RegExp(`(?<!_)_{${3 * depth}}(?!_)`, "g")
+  const clean = (text) =>
+    text
+      .replaceAll(scratch, "<scratch>")
+      .replaceAll(tree.top, "<tree>")
+      .replace(/<scratch>\/tmp\/[^/\s"]+/g, "<tmp>")
+      .replace(climb, "<up>")
+  try {
+    for (const dir of ["log", "tmp"]) {
+      fs.mkdirSync(at(dir))
+    }
+    fs.writeFileSync(at("cc"), RECORDING_CC, { mode: 0o755 })
+    const env = {
+      ...process.env,
+      CC: at("cc"),
+      REAL_CC: which(process.env.CC || "clang"),
+      CC_LOG: at("log"),
+      TMPDIR: at("tmp"),
+      // No runtime cache: a cached object would hide the sources behind it, and
+      // an empty one written by the stand-in would break the next real link.
+      HOME: "",
+      XDG_CACHE_HOME: "",
+      NO_COLOR: "1",
+    }
+    const { compiles, wasm, strict } = compilesOf(tree, name, scratch)
+    const answers = await Promise.all(
+      Object.entries(compiles).map(async ([dir, args]) => {
+        const all = [path.join(tree.top, "tests", "link", name, "main.ts"), "-o", at(dir) + path.sep, ...args]
+        const r = await run(compiler, strict ? all : withAllowPanics(compiler, all), {
+          cwd: tree.top,
+          encoding: "utf8",
+          env,
+          timeout: TIMEOUT_MS,
+        })
+        const files = fs.existsSync(at(dir)) ? entriesUnder(at(dir)) : []
+        const hashes = files
+          .map((f) => `${clean(f)} ${sha(clean(fs.readFileSync(at(dir, f), "utf8")))}`)
+          .sort()
+        return {
+          status: r.status,
+          stderr: r.stderr,
+          text: [`${dir} ${r.status}`, clean(r.stdout), clean(r.stderr), ...hashes].join("\n"),
+        }
+      })
+    )
+    const failed = answers.find((a) => a.status !== 0)
+    if (failed !== undefined) {
+      return {
+        refusal: `the build failed, exit ${failed.status}: ${clean(failed.stderr).trim().slice(0, 300)}`,
+      }
+    }
+    // `args` may send a header or a sidecar to `build/`, outside the scratch directory.
+    const sent = Object.values(compiles)
+      .flat()
+      .filter(
+        (a) =>
+          a.startsWith("build/") && fs.statSync(path.join(tree.top, a), { throwIfNoEntry: false })?.isFile()
+      )
+      .map((a) => `${a} ${sha(clean(tree.read(a)))}`)
+    const { lines, files } = await linkedSources(tree, at("log"), clean)
+    if (lines.length === 0) {
+      return { refusal: "no C compiler call was recorded, so what it links is unknown" }
+    }
+    const pages = fs.readdirSync(path.join(tree.top, "runtime")).filter((f) => f.endsWith(".mjs"))
+    const read = [
+      ...dirs,
+      ...paths,
+      ...files,
+      "scripts/build.sh",
+      ...(wasm ? pages.map((f) => `runtime/${f}`) : []),
+    ]
+    const inputs = {
+      "the link command": sha(lines.join("\n")),
+      "the harness": tree.harness(),
+      "the NISH_ variables": sha(tree.variables().join("\n")),
+      ...Object.fromEntries([...new Set(read)].sort().map((f) => [f, tree.hash(f)])),
+    }
+    return {
+      output: sha([...answers.map((a) => a.text), ...new Set(sent)].join("\0")),
+      link: sha(JSON.stringify(inputs)),
+      inputs,
+      refusal: null,
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
+}
