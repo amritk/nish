@@ -18,6 +18,10 @@
 // A severity of `None` or `Informational`, and a conditional one ("High if it
 // failed"), is a property or a note and not a finding, so it is not counted. An
 // id listed in two tables of one record is one finding.
+//
+// A finding written as a section or a list item (`- **X-1 (Low, open): …**`)
+// needs a row too, and one with a severity and no id is refused. What no check
+// sees is an open item that states no severity.
 import fs from "node:fs"
 import path from "node:path"
 
@@ -49,7 +53,15 @@ const cells = (line) =>
     .slice(1, -1)
     .map((cell) => cell.trim())
 
+// The opening of a section, a list item or a bold paragraph that names a finding:
+// "ID (Severity", or a severity in the id's place.
+const OPENING = /^ *(?:#+ +|(?:[-*+]|\d+[.)]) +(?:\*\*)?|\*\*)/
+const NAMED = /^([A-Z][A-Z0-9]*-[A-Z]?\d+)(?:\*\*)?:? \((?:Critical|High|Medium|Low)\b/
+const NAMELESS = /^(?:Critical|High|Medium|Low)(?: \([^)]*\))?(?:\*\*)?[:.,]/
+
 const problems = []
+
+const isFindings = (header) => header[0] === "id" && header[1] === "severity"
 
 /** The findings of one record: each id's severity, and whether it is fixed, open or neither. */
 const readRecord = (name) => {
@@ -59,21 +71,30 @@ const readRecord = (name) => {
   const lines = fs.readFileSync(path.join(securityDir, name), "utf8").split("\n")
   for (const [index, line] of lines.entries()) {
     const where = `docs/security/${name}:${index + 1}`
-    // Only the table is counted, so a finding written as a section needs a row too.
-    const section = /^#+ ([A-Z][A-Z0-9]*-[A-Z]?\d+) \((?:Critical|High|Medium|Low)\b/.exec(line)
-    if (section) {
-      headed.set(section[1], where)
+    // Only the table is counted, so a finding written outside one needs a row too.
+    const opening = OPENING.exec(line)
+    if (opening) {
+      const title = line.slice(opening[0].length)
+      const named = NAMED.exec(title)
+      if (named) {
+        headed.set(named[1], where)
+      } else if (NAMELESS.test(title)) {
+        problems.push(`${where}: a finding with a severity and no id: give it one, and a row`)
+      }
     }
-    if (!line.startsWith("|")) {
+    if (!/^ {0,3}\|/.test(line)) {
       header = null
       continue
     }
     const row = cells(line)
     if (header === null) {
-      header = row
+      header = row.map((cell) => cell.replaceAll("*", "").toLowerCase())
+      if (header.includes("severity") && !isFindings(header)) {
+        problems.push(`${where}: a table with a \`Severity\` opens with \`Id\` and \`Severity\``)
+      }
       continue
     }
-    if (!/^id,severity,/i.test(header.join()) || /^:?-+:?$/.test(row[0])) {
+    if (!isFindings(header) || /^:?-+:?$/.test(row[0])) {
       continue
     }
     const id = row[0]

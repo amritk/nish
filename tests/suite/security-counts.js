@@ -62,14 +62,15 @@ export const securityCountsSections = () => {
           ["B-1", "Low", "Fixed."],
           ["B-2", "Low", "Open."],
         ],
-        HEADER.replace("Id | Severity", "ID | severity")
-      )}\n${table([["B-1", "Low", "Fixed, as above."]])}\n### B-1 (Low): it has a row\n`,
+        HEADER.replace("Id | Severity", "**ID** | severity")
+      )}\n${table([["B-1", "Low", "Fixed, as above."]]).replaceAll("| B-1", "   | B-1")}| B-3 | Low | after an indented row | Open. |
+\n### B-1 (Low): it has a row\n\n- **B-2 (Low, open):** so has it\n- **High s is accepted.** Not a severity.\n`,
     }
     const counted = run(good)
     for (const [label, expected] of [
       ["a.md", "a.md  1 / 0 / 1 / 1 (3)  0 / 1 / 1 / 1 (3)"],
-      ["b.md", "b.md  0 / 0 / 0 / 1 (1)  0 / 0 / 0 / 1 (1)"],
-      ["Total", "Total  1 / 0 / 1 / 2 (4)  0 / 1 / 1 / 2 (4)"],
+      ["b.md", "b.md  0 / 0 / 0 / 1 (1)  0 / 0 / 0 / 2 (2)"],
+      ["Total", "Total  1 / 0 / 1 / 2 (4)  0 / 1 / 1 / 3 (5)"],
     ]) {
       check(
         `security-counts: counts ${label} by state and severity`,
@@ -121,6 +122,36 @@ export const securityCountsSections = () => {
         "a finding written as a section with no row",
         "### X-R1 (Low, fixed): a title\n",
         "r.md:1: X-R1 is a finding with no row",
+      ],
+      [
+        "a finding written as a bullet with no row",
+        "- **X-W1 (Low, open, untested): a title.**\n",
+        "r.md:1: X-W1 is a finding with no row",
+      ],
+      [
+        "a finding written as a numbered item with no row",
+        "1. X-1 (Low): a title\n",
+        "r.md:1: X-1 is a finding with no row",
+      ],
+      [
+        "a finding written as a bold paragraph with no row",
+        "**X-1** (Low) was found in review.\n",
+        "r.md:1: X-1 is a finding with no row",
+      ],
+      [
+        "a bullet with a severity and no id",
+        "- **Low: a title.** Still open.\n",
+        "r.md:1: a finding with a severity and no id",
+      ],
+      [
+        "a findings table whose first heading is not `Id`",
+        table([["X-1", "Low", "Open."]], HEADER.replace("Id", "Finding")),
+        "r.md:1: a table with a `Severity`",
+      ],
+      [
+        "a findings table whose second heading is not `Severity`",
+        HEADER.replace("Severity | Where", "Where | Severity"),
+        "r.md:1: a table with a `Severity`",
       ],
     ]) {
       const refused = run({ "r.md": text }, "--check")

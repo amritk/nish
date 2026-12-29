@@ -19,8 +19,9 @@ allocation) on attacker input. Low: hardening and documentation drift.
 ## Areas
 
 The rows carry no counts, so two pull requests that each add a record do not
-edit one line. A new row goes beside the rows of its area, not at the end, where
-two of them would conflict. `node scripts/security-counts.mjs` counts the
+edit one count. A new row goes beside the rows of its area, or among the others
+for a new area, not at the end, where every new row would meet. Two rows added at
+one place still conflict: keep both. `node scripts/security-counts.mjs` counts the
 findings fixed and open, by severity, from the records themselves.
 
 | Area | Record | Scope |
@@ -268,6 +269,14 @@ not list.
   `Superseded`. `node scripts/security-counts.mjs --check` refuses any other.
   `Decided and fixed` counts as fixed, and `Recorded open` and `Fixed in part`
   count as open.
+- **A severity opens with `Critical`, `High`, `Medium`, `Low`, `None` or
+  `Informational`.** The last two are not counted, nor is a conditional one
+  ("High if it failed"). A finding listed in two records counts in each.
+- **Every finding has an id and a row.** `--check` refuses a section, a list
+  item or a bold paragraph that opens with `ID (Severity` and has no row in its
+  record, a list item that opens with a severity and no id, one id listed twice
+  with two answers, and a `|` in a cell that is not written `\|`. It cannot see
+  an open item that states no severity, so give one.
 - **A record states the commit its `file:line` anchors are at.** A row
   rewritten after that commit names the commit its own anchors are at, rather
   than moving them silently (CG-5).
