@@ -86,11 +86,11 @@ before does not end an expression.
 <scalar-detail title="It can take a `/` for the other one">
 
 It reads a regular expression as a division after
-the `)` of an `if`, after a `}`, and after a word that Nish takes as a name before a `/`,
-such as `typeof` or `await`. It reads a division as a regular expression after a variable
-named `in` or `instanceof` at the start of a statement, where the token before it ends an
-expression. A backtick or a `/*` in such a place changes the kinds of all the
-lines after it.
+the `)` of an `if`, after a `}`, after a word such as `typeof` or `await`, which can be a
+name, and after an `of` that starts a line or follows such a word. It reads a division as
+a regular expression after a variable named `in` or `instanceof` that follows such a word,
+or that starts a line where the line before ends an expression. A backtick or a `/*` in
+such a place changes the kinds of all the lines after it.
 
 </scalar-detail>
 

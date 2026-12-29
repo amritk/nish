@@ -747,7 +747,9 @@ export class LineLexer {
           isMember || (canBeName ? !isOperator : isListed(bytes, at, end, "this true false null super"))
         this.token(TokenKind.Keyword, at, end)
         if (canBeName) {
-          this.before = isListed(bytes, at, end, "await delete enum typeof yield") ? BEFORE_UNARY : BEFORE_SOFT
+          this.before = isListed(bytes, at, end, "await delete enum typeof yield")
+            ? BEFORE_UNARY
+            : BEFORE_SOFT
         }
         return true
       }

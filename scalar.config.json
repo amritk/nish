@@ -2987,6 +2987,21 @@
                               ]
                             }
                           },
+                          "/controls": {
+                            "type": "page",
+                            "title": "controls",
+                            "filepath": "docs/reference/ui/controls.md",
+                            "head": {
+                              "title": "controls · Nish",
+                              "meta": [{ "property": "og:title", "content": "controls" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/controls"
+                                }
+                              ]
+                            }
+                          },
                           "/dirty": {
                             "type": "page",
                             "title": "dirty",
@@ -3111,6 +3126,36 @@
                                   ]
                                 }
                               }
+                            }
+                          },
+                          "/events": {
+                            "type": "page",
+                            "title": "events",
+                            "filepath": "docs/reference/ui/events.md",
+                            "head": {
+                              "title": "events · Nish",
+                              "meta": [{ "property": "og:title", "content": "events" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/events"
+                                }
+                              ]
+                            }
+                          },
+                          "/focus": {
+                            "type": "page",
+                            "title": "focus",
+                            "filepath": "docs/reference/ui/focus.md",
+                            "head": {
+                              "title": "focus · Nish",
+                              "meta": [{ "property": "og:title", "content": "focus" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/focus"
+                                }
+                              ]
                             }
                           },
                           "/layout": {

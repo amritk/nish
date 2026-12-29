@@ -20,6 +20,7 @@ const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
 const IMAGE = "page-gfx-image.mjs"
 const PICTURE = "page-gfx-picture.mjs"
+const SCREEN = "page-gfx-screen.mjs"
 const SOCKET = "page-socket.mjs"
 /** Where picture-files.mjs says its page is, which a picture's path is read against. */
 const BASE = "http://page.test/game/"
@@ -323,8 +324,8 @@ const MUTANTS = [
   },
   {
     guard: "blames the image file for the picture file's failure",
-    was: "page-gfx-picture.mjs did not load",
-    to: "page-gfx-image.mjs did not load",
+    was: 'notLoaded("picture"',
+    to: 'notLoaded("image"',
     script: PICTURES,
     scenario: "pictures",
     missing: PICTURE,
@@ -355,6 +356,13 @@ const MUTANTS = [
     guard: "imports the socket file for every game",
     was: 'import { loadError, loadParts } from "./page-parts.mjs";\n',
     to: 'import { loadError, loadParts } from "./page-parts.mjs";\nimport "./page-socket.mjs";\n',
+    scenario: "plain",
+    moves: "files",
+  },
+  {
+    guard: "fetches the screen file for every game",
+    was: "if (!keepAwake && !fullscreen && game.layout?.GFX_SAFE_EDGES === undefined) {",
+    to: "if (false) {",
     scenario: "plain",
     moves: "files",
   },
@@ -453,8 +461,8 @@ const MUTANTS = [
   },
   {
     guard: "blames the audio file for the stream file's failure",
-    was: 'refused("page-gfx-stream.mjs")',
-    to: 'refused("page-gfx-audio.mjs")',
+    was: 'notLoaded("stream"',
+    to: 'notLoaded("audio"',
     script: STREAMS,
     scenario: "both",
     missing: STREAM,
@@ -473,7 +481,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, PICTURE, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(
@@ -533,7 +541,7 @@ const flagCheck = (helpers) => {
 /** The names a page imports the files it may call itself by. */
 const exportChecks = ({ check, root }) => {
   const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
-  for (const name of ["gfx-audio", "gfx-stream", "gfx-advice", "parts"]) {
+  for (const name of ["gfx-audio", "gfx-stream", "gfx-advice", "gfx-help", "parts"]) {
     const entry = exports[`./page/${name}`]
     check(
       `gfx page files: package.json exports ./page/${name} with its types`,
