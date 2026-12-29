@@ -24,7 +24,7 @@ import {
 /**
  * The clang level of the ten test programs below that each compile all of
  * SQLite: `-O0`, because they check what the code does, not how fast it is, and
- * at `-O1` the optimiser was most of this section's CPU time. The SQLite that
+ * at `-O1` the optimiser was about half of this section's CPU time. The SQLite that
  * ships is still compiled by `scripts/build.sh` at its own level.
  */
 const SQLITE_TEST_LEVEL = "-O0"
