@@ -1,8 +1,9 @@
 // nish/page/gfx's support check: gfxSupport, startGfx's no-adapter rejection
 // and the advice a page shows for each reason and browser; and its start: the
 // adapter asked for beside the module, the pipelines beside one another, and a
-// device that arrives after a failed load.
-// tests/gfx/support-run.mjs and tests/gfx/start-asked.mjs each run their
+// device that arrives after a failed load; and the screen nish/page/gfx-help
+// words for each reason and browser.
+// tests/gfx/support-run.mjs, start-asked.mjs and help-run.mjs each run their
 // checks over a page-gfx.mjs in a process of its own: once over the real page,
 // where every check answers true, then once per entry of their mutants over a
 // copy of the page files with that edit, in page-gfx.mjs unless the entry
@@ -155,9 +156,83 @@ const START_MUTANTS = [
 ]
 
 /** Each run: its script, what its checks' names begin with, how many it makes, and its mutants. */
+const HELP_MUTANTS = [
+  {
+    guard: "the Windows 7 and 8 test",
+    was: '/Windows NT [1-6]\\./.test(ua) ? "other" : "windows"',
+    to: '"windows"',
+    fails:
+      "screen: Firefox for Android, Chrome on Windows 7 and an unknown browser are unsupported, with no steps",
+  },
+  {
+    guard: "Firefox for Android's own answer",
+    was: ' || family === "firefox-android"',
+    to: "",
+    fails:
+      "screen: Firefox for Android, Chrome on Windows 7 and an unknown browser are unsupported, with no steps",
+  },
+  {
+    guard: "the iPad test",
+    was: " || (/Macintosh/.test(ua) && touchPoints > 1)",
+    to: "",
+    fails: "screen: a Mac's user agent with a touch screen is an iPad, and without one a Mac",
+  },
+  {
+    guard: "every iOS browser being WebKit",
+    was: 'system === "ios" ? "apple" : gfxBrowserOf(ua)',
+    to: "gfxBrowserOf(ua)",
+    fails: "screen: an iPhone is told version 26 and Lockdown Mode, in Safari, in Chrome and in an app",
+  },
+  {
+    guard: "Safari's own version",
+    was: 'versionOf(ua, "Version") < 26',
+    to: "true",
+    fails: "screen: Safari 26 on an iPhone is not told to update",
+  },
+  {
+    guard: "Android's later first version",
+    was: "(phone ? 121 : 113)",
+    to: "113",
+    fails: "screen: a Chrome from before WebGPU is told to update first, by its system's version",
+  },
+  {
+    guard: "Edge's own addresses",
+    was: "if (/Edg(A)?\\//.test(ua)) {",
+    to: "if (false) {",
+    fails: "screen: Edge and Opera are named, with addresses of their own",
+  },
+  {
+    guard: "the desktop-site Samsung Internet test",
+    was: 'system === "linux" && scheme !== ""',
+    to: 'system === "linux"',
+    fails: "screen: Samsung Internet on a desktop site is given no address without a scheme",
+  },
+  {
+    guard: "Firefox's steps for a GPU that did not answer",
+    was: 'if (reason === "no-webgpu") {',
+    to: "if (true) {",
+    fails: "screen: with WebGPU but no adapter, the steps are the graphics card's",
+  },
+  {
+    guard: "the insecure page's own screen",
+    was: 'if (reason === "insecure") {',
+    to: "if (false) {",
+    fails: "screen: an insecure page is told https, not a browser setting",
+  },
+  {
+    guard: "the viewer's own browsers first",
+    was: "Number(b.here) - Number(a.here)",
+    to: "0",
+    fails:
+      "screen: the browsers for the viewer's own system come first and are marked, and Windows 7 has none",
+  },
+].map((mutant) => ({ ...mutant, source: "page-gfx-help.mjs" }))
+
+/** Each script, how many checks it answers, and its mutants. */
 const RUNS = [
   { script: "support-run.mjs", area: "support", checks: 16, mutants: PAGE_MUTANTS },
   { script: "start-asked.mjs", area: "start", checks: 8, mutants: START_MUTANTS },
+  { script: "help-run.mjs", area: "help", checks: 13, mutants: HELP_MUTANTS },
 ]
 
 /** `script`'s JSON line over the page `file`, or null with why. */

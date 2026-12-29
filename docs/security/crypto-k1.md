@@ -94,6 +94,8 @@ process. The goals considered are:
 | K1-8 | Low | `docs/security/ct-verification.md` ("Functions still held by discipline only"); `std/crypto/hmac.ts:1200`–`:1317`, lines read at WP83 S7 (#2781) | That list says it names every secret-handling function no constant-time fixture reads, but its `hmac.ts` entry left out PBKDF2 (`pbkdf2HmacSha256`, `pbkdf2HmacSha256Exposed`, `pbkdf2Finish`), the key and pad helpers PBKDF2 reaches, the `*Secret` and SHA-512 forms, and the scratch classes. Reading the code finds no password-dependent branch, index or latency; the gap is that the list claimed more than it held. Found by the PBKDF2 audit (#871). | Fixed: the list names them. They stay held by review: a loop is a branch to the assembly check, so a fixture could only read copies of PBKDF2's XOR step and a SHA-256 round, which pins the copies and not `hmac.ts` |
 | K1-9 | Low | PBKDF2 addendum | The addendum anchored to `66dc885`, a commit not in `main`'s history (the code came in at `8be6b8b`, #871); two of its lines were off by three (`:784`, `:791` for `:787`, `:794`); and it said the `std/net/postgres` client would cap the iteration count, a module that does not exist. Nothing calls `pbkdf2HmacSha256` at `804120e`, so the cap is a promise no code keeps. Found by the PBKDF2 audit (#871). | Fixed: anchors at `8be6b8b`, the lines corrected, and the cap stated as the first caller's obligation, pinned by that caller's record |
 | K1-10 | Low | `std/crypto/hkdf.ts:444` (`hkdfLabelOrNull`), `:830` (`hkdfLabelInto`), lines read with the fix | HKDF-Expand-Label wrote the label one UTF-16 code unit at a time through `toU8`, which keeps the low byte. A code unit above 0xFF lost its high byte, so `"\u0161"` and `"a"` built one `HkdfLabel` and derived one key with no error, a silent key collision between two distinct labels; 0x80 to 0xFF were written as Latin-1 bytes, not the UTF-8 a caller passing a JS string would expect; and the 249 bound counted code units where RFC 8446 §7.1 counts bytes. Misuse rather than a break, K1-4 and K1-5's class: every caller in `std/net/tls` and `std/net/quic*` passes an ASCII literal, so no peer reaches it; a user program passing a non-ASCII label does. Measured on base: `"\u0161"` derives the 16 bytes `"a"` does. Found by #2520. | Fixed: every Expand-Label form (the one-shot, `Secret`, `Held`, `HeldInto` and `Into` forms and their `try` aliases) refuses a label holding a code unit above 0x7F, answering `null` or `false` and writing nothing: it refuses before deriving (`hkdfLabelAscii`, `std/crypto/hkdf.ts:427`, called by `hkdfLabelOrNull` at `:451` and `hkdfExpandLabelInto` at `:908`). An accepted label holds only code units at or below 0x7F. Tests, each failing with the check removed: `crypto_hkdf_expand_label_ascii` (U+0161, U+0080 and a U+0161 after ASCII refused, U+007F derives), `crypto_hkdf_expand_label_secret_ascii`, `crypto_hkdf_held_ascii` (`dst` and `out` untouched), `crypto_hkdf_scratch_label_ascii` (`out` untouched) |
+| K1-11 | Low | `std/crypto/hkdf.ts` (`hkdfExtractInto`, `hkdfExpandWindow`) | Under `--number-mode f64` a salt or PRK longer than 2^31 − 1 bytes is keyed as its first 2^31 − 1 bytes: K1-4's truncation, on the key side. | Open, untested: no `tests/link` case provokes it. Described under [WP83 S1's addendum](#addendum-panic-sites-wp83-s1-2147). |
+| K1-12 | Low | `std/crypto/hmac.ts` (`hmacWipeSha256`) | A `digest` of a wiped `Sha256` answers 32 bytes of zero state where it used to panic. They are not a MAC of anything and hold no key material. | Open: described under [WP83 S1's addendum](#addendum-panic-sites-wp83-s1-2147). |
 
 No finding was made in the length counters, the padding, HMAC's key handling,
 the digest-ends-computation rule, the window checks, HKDF's L bound, or the
@@ -457,13 +459,13 @@ before. `crypto_ct_k1_copies` and `crypto_base64url_k1_copies` pass.
 
 Open, recorded and not fixed by this stage:
 
-- **Low: HKDF's salt and PRK lengths saturate under `--number-mode f64`.**
+- **K1-11 (Low, open): HKDF's salt and PRK lengths saturate under `--number-mode f64`.**
   `hkdfExtractInto` begins its MAC with `toI32(salt.length)`, and the expand
   side with `toI32(prk.length)` (`std/crypto/hkdf.ts`, in `hkdfExtractInto`
   and `hkdfExpandWindow`, under `hkdfExpandInto`). A salt or PRK longer than 2^31 − 1 bytes is keyed
   as its first 2^31 − 1 bytes: K1-4's truncation shape, on the key side. It
   predates this stage. Untested: no `tests/link` case provokes it.
-- **Low: a wiped `Sha256` answers a zero digest.** `hmacWipeSha256` zeroes a
+- **K1-12 (Low, open): a wiped `Sha256` answers a zero digest.** `hmacWipeSha256` zeroes a
   hasher's state and marks it finished, and a `digest` of it now answers 32
   bytes of that zero state where it used to panic. `HmacSha256` reaches it
   only on a second digest, which answers an empty tag since the

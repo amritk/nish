@@ -1252,6 +1252,7 @@ export const DEALT_SECTIONS = {
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   stdFsm: { name: "the std_fsm section", selected: selects("std_fsm") },
   abiConformance: { name: "the abi-conformance section", selected: selects("abi-conformance") },
+  securityCounts: { name: "the security-counts section", selected: selects("security-counts") },
   stdProperty: { name: "the std_property section", selected: selects("std_property") },
   recordJson: { name: "the record_json section", selected: selects("record_json") },
   sqliteObjects: { name: "the SQLite link section", selected: selects("sqlite-link") },

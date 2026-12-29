@@ -27,6 +27,7 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `build-worker.js` | `worker/build.mjs` bundled: builds the editor's program on Run |
 | `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
 | `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run; the two large ones are gzipped (`*.gz`) and the worker inflates them |
+| `phone-test/**` | a page nothing links to, for trying text we draw ourselves on a phone ([its README](phone-test/README.md)) |
 | `licenses/**` | the licence text of everything the site ships, listed in its `index.html`; a package with no text fails the build |
 | `cloudflare.sh`, `wrangler.jsonc` | the command Cloudflare builds the site with, and the Worker it deploys `dist/` to |
 | `_headers`, `404.html` | what Cloudflare reads: every path's headers, and the answer to a path with no file |

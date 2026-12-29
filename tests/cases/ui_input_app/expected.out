@@ -1,0 +1,32 @@
+PASS  an onEvent alone brings nothing to the nodes
+PASS  a tree with no input leaves the events for the program
+PASS  and so does one that only lets the pointer through
+PASS  a node with a handler has the click with no onEvent, once
+PASS  the wheel turns over it, in the units of the tree
+PASS  what the click changed is laid out in the same frame
+PASS  the ring is where that frame put the node
+PASS  and nothing waits for another frame
+PASS  nothing is left to read
+PASS  a key reaches the node with the focus
+PASS  and turns no wheel
+PASS  a click with an onEvent as well fires once
+PASS  onEvent has each event before the nodes do
+PASS  a window that loses the focus with a button down clicks nothing
+PASS  and holds nothing
+PASS  nor does another button come up
+PASS  one that gains it takes no click away
+PASS  nor does one that loses it after another event
+PASS  a window that changes its size keeps the press
+PASS  a wheel that only turns sideways is one too
+PASS  the ring follows the focused node
+PASS  and only what moved is drawn again
+PASS  a painter is told of the node and of the ring
+PASS  a click handler alone makes an app read its input
+PASS  and so does any other handler
+PASS  the first pixel of a node on a stretched picture is its own
+PASS  and a handler reads the pixels of the layout
+PASS  the pixel before it is not
+PASS  the last pixel of the window is the last of the picture
+PASS  the wheel turns as far as the picture moves
+PASS  a painter draws on the window, where nothing is stretched
+ui_input_app: 31 passed, 0 failed, 0 skipped

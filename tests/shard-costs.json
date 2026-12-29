@@ -32,6 +32,7 @@
   "runtimeCache": 50,
   "stdFsm": 1,
   "abiConformance": 8,
+  "securityCounts": 1,
   "stdProperty": 2,
   "sqliteObjects": 372,
   "crossLink": 40,
