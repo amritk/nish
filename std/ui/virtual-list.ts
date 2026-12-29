@@ -277,7 +277,10 @@ export class VirtualList {
       return heights.find(place, n)
     }
     const i = place / each
-    return i > 0 ? (i < toF64(n) ? toI32(i) : n - 1) : 0
+    if (i >= toF64(n)) {
+      return n - 1
+    }
+    return i > 0 ? toI32(i) : 0
   }
 
   /** Points the rows at what is in view, and puts them there. @internal */
