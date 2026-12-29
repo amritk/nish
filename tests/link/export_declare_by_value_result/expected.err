@@ -1,0 +1,1 @@
+`declare class Point` cannot be the return type of an exported function: only the module that declares a C struct can name it, so declare the function there and export one that calls it

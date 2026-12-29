@@ -160,6 +160,7 @@ import {
   tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
+import { abiConformanceSections } from "./suite/abi-conformance.js"
 import { stdPropertySections } from "./suite/property.js"
 import { securityCountsSections } from "./suite/security-counts.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
@@ -245,6 +246,7 @@ nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
 stdFsmSections()
+abiConformanceSections()
 stdPropertySections()
 sqliteObjectsSections()
 await crossLinkSections()

@@ -19806,6 +19806,248 @@ Tests: `tests/cases/ffi_array_field` (golden `.ll`, native round trip
 against a C `SHA_CTX` shape), `tests/ffi-struct.js` (offsets and size
 against clang, natively and under `--profile wasi`).
 
+### `ByValue`: a C struct, passed and returned by value
+
+`ByValue<T>` (WP99 S5) copies the struct across the call, in the registers or
+the memory the target's C ABI gives it (`src/codegen/c-abi.ts`). On x86-64
+Linux and macOS `Mixed` is one integer eightbyte and one SSE one, so it is an
+`i64` and a `double` both ways; `Wide` is over 16 bytes, so it goes on the
+stack, `byval`. Every struct crosses through a 16-aligned `[k x i64]` copy in
+the entry block, which is what the registers are loaded from, and a result is
+stored to one and then copied into a new object. The call is never a `tail`
+call.
+
+<!-- cookbook:begin decl-ffi-by-value -->
+```ts
+declare class Mixed {
+  id: i64
+  x: f64
+}
+declare class Wide {
+  a: i64
+  b: i64
+  c: f64
+}
+declare function mixedScale(m: ByValue<Mixed>, by: f64): ByValue<Mixed>
+declare function wideTotal(w: ByValue<Wide>): f64
+
+export const scaled = (m: Mixed): f64 => mixedScale(m, 2).x
+export const total = (w: Wide): f64 => wideTotal(w)
+```
+
+```llvm
+%struct.Mixed = type { i64, double }
+%struct.Wide = type { i64, i64, double }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare { i64, double } @mixedScale(i64, double, double)
+declare double @wideTotal(%struct.Wide* byval(%struct.Wide) align 8)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef double @scaled(%struct.Mixed* noundef nonnull readonly align 8 dereferenceable(16) nocapture %m) #0 {
+entry:
+  %Mixed.copy = alloca [2 x i64], align 16
+  %Mixed.copy.1 = alloca [2 x i64], align 16
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = bitcast [2 x i64]* %Mixed.copy to i8*
+  %1 = bitcast [2 x i64]* %Mixed.copy.1 to i8*
+  %2 = bitcast %struct.Mixed* %m to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %1, i8* align 1 %2, i64 16, i1 false)
+  %3 = bitcast i8* %1 to i64*
+  %4 = load i64, i64* %3, align 8
+  %5 = getelementptr inbounds i8, i8* %1, i64 8
+  %6 = bitcast i8* %5 to double*
+  %7 = load double, double* %6, align 8
+  %8 = call { i64, double } @mixedScale(i64 %4, double %7, double 0x4000000000000000)
+  %9 = extractvalue { i64, double } %8, 0
+  %10 = bitcast i8* %0 to i64*
+  store i64 %9, i64* %10, align 8
+  %11 = extractvalue { i64, double } %8, 1
+  %12 = getelementptr inbounds i8, i8* %0, i64 8
+  %13 = bitcast i8* %12 to double*
+  store double %11, double* %13, align 8
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %14, i8* align 16 %0, i64 16, i1 false)
+  %15 = bitcast i8* %14 to %struct.Mixed*
+  %16 = getelementptr inbounds %struct.Mixed, %struct.Mixed* %15, i32 0, i32 1
+  %17 = load double, double* %16, align 8
+  call void @nish_arena_release(i64 %arena.mark)
+  ret double %17
+}
+
+define noundef double @total(%struct.Wide* noundef nonnull readonly align 8 dereferenceable(24) nocapture %w) #0 {
+entry:
+  %Wide.copy = alloca [3 x i64], align 16
+  %0 = bitcast [3 x i64]* %Wide.copy to i8*
+  %1 = bitcast %struct.Wide* %w to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %0, i8* align 1 %1, i64 24, i1 false)
+  %2 = bitcast i8* %0 to %struct.Wide*
+  %3 = call double @wideTotal(%struct.Wide* byval(%struct.Wide) align 8 %2)
+  ret double %3
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-by-value -->
+
+On aarch64 the four floats of `Quad` travel in four vector registers, and
+`Wide` is a pointer to the copy, with no attribute:
+
+<!-- cookbook:begin decl-ffi-by-value-aarch64 -->
+Compiled with `--target aarch64-unknown-linux-gnu`.
+
+```ts
+declare class Quad {
+  x: f32
+  y: f32
+  z: f32
+  w: f32
+}
+declare class Wide {
+  a: i64
+  b: i64
+  c: f64
+}
+declare function quadEcho(q: ByValue<Quad>): ByValue<Quad>
+declare function wideTotal(w: ByValue<Wide>): f64
+
+export const first = (q: Quad): f32 => quadEcho(q).x
+export const total = (w: Wide): f64 => wideTotal(w)
+```
+
+```llvm
+target datalayout = "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+target triple = "aarch64-unknown-linux-gnu"
+
+%struct.Quad = type { float, float, float, float }
+%struct.Wide = type { i64, i64, double }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare %struct.Quad @quadEcho([4 x float] alignstack(8))
+declare double @wideTotal(%struct.Wide*)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef float @first(%struct.Quad* noundef nonnull readonly align 8 dereferenceable(16) nocapture %q) #0 {
+entry:
+  %Quad.copy = alloca [2 x i64], align 16
+  %Quad.copy.1 = alloca [2 x i64], align 16
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = bitcast [2 x i64]* %Quad.copy to i8*
+  %1 = bitcast [2 x i64]* %Quad.copy.1 to i8*
+  %2 = bitcast %struct.Quad* %q to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %1, i8* align 1 %2, i64 16, i1 false)
+  %3 = bitcast i8* %1 to [4 x float]*
+  %4 = load [4 x float], [4 x float]* %3, align 8
+  %5 = call %struct.Quad @quadEcho([4 x float] alignstack(8) %4)
+  %6 = bitcast i8* %0 to %struct.Quad*
+  store %struct.Quad %5, %struct.Quad* %6, align 8
+  %7 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %7, i8* align 16 %0, i64 16, i1 false)
+  %8 = bitcast i8* %7 to %struct.Quad*
+  %9 = getelementptr inbounds %struct.Quad, %struct.Quad* %8, i32 0, i32 0
+  %10 = load float, float* %9, align 4
+  call void @nish_arena_release(i64 %arena.mark)
+  ret float %10
+}
+
+define noundef double @total(%struct.Wide* noundef nonnull readonly align 8 dereferenceable(24) nocapture %w) #0 {
+entry:
+  %Wide.copy = alloca [3 x i64], align 16
+  %0 = bitcast [3 x i64]* %Wide.copy to i8*
+  %1 = bitcast %struct.Wide* %w to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %0, i8* align 1 %1, i64 24, i1 false)
+  %2 = bitcast i8* %0 to %struct.Wide*
+  %3 = call double @wideTotal(%struct.Wide* %2)
+  ret double %3
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-by-value-aarch64 -->
+
+Tests: `tests/cases/ffi_by_value` (golden `.ll`, native round trip against C),
+`ffi_by_value_aarch64`, `ffi_by_value_windows` and `ffi_by_value_wasm`
+(goldens), and `node tests/run.js abi-conformance`, which compares every
+target's signatures with clang's.
+
 ### An opaque `declare class`: a C pointer type
 
 A `declare class` with no fields (WP66 S3) is the pointer type a C library

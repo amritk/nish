@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 950 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 952 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -14129,7 +14129,7 @@ A generic `declare class` is not supported: a C struct layout has no type parame
 The message of an error contains:
 
 ```log
-…, and a C struct is only lent to C by pointer: take a `
+…, and C keeps the memory behind a pointer it returns: write `
 ```
 
 ## NL2743
@@ -17656,4 +17656,20 @@ The message of an error contains:
 
 ```log
 …, and a freestanding wasm32 build links none
+```
+
+## NL2960
+
+The message of an error contains:
+
+```log
+`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines
+```
+
+## NL2961
+
+The message of an error contains:
+
+```log
+`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
 ```

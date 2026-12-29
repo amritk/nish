@@ -1533,7 +1533,9 @@ export const main = (): i32 => {
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
   with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
-  a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
+  a `string` or an opaque `declare class`. A C struct passed or returned itself,
+  not by pointer, is `ByValue<T>` of its `declare class`, only on a
+  `declare function` (NL2960); a bare struct result is NL2742. Any other array, a Nish class and an interface are refused.
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
   of one type (else NL2824), is followed by one `u64`, the count in elements

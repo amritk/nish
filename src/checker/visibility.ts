@@ -124,6 +124,17 @@ export const linksPageModule = (opts: Options): boolean =>
     (opts.emitHeader.length === 0 && opts.emitNapi.length === 0 && opts.emitNapiAsync.length === 0))
 
 /**
+ * Whether the C the build calls is compiled for wasm32, which decides how a
+ * struct crosses by value, who extends a narrow integer and how a plain `char`
+ * is signed. `buildsWasmModule` asks about the program's own memory; this asks
+ * which C answers a `declare function`. The two differ for an `--emit-dts`
+ * compile whose IR a native link takes: one beside a native sidecar, or one
+ * that `--link` links here, as `--lib` does through it.
+ */
+export const callsWasmC = (opts: Options): boolean =>
+  isWasmBuild(opts) || (linksPageModule(opts) && opts.link.length === 0)
+
+/**
  * Whether the build describes its exports to a host, which then calls them by
  * that description: a sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`)
  * or a wasm module. An exported function there keeps the `Result` ABI the
@@ -149,7 +160,7 @@ const declaresForeign = (programs: CheckedProgram[]): boolean => {
 
 /** How C reads a plain `char` on the build's target, which is the host when none is named. */
 const charSignOfBuild = (opts: Options): string => {
-  if (buildsWasmModule(opts)) {
+  if (callsWasmC(opts)) {
     return charSignOf("wasm32-wasi")
   }
   const target = resolveTarget(opts.target.length > 0 ? opts.target : "host")

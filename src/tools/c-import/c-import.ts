@@ -28,7 +28,7 @@
 // `extern "C"` wrappers for them (WP99 S19).
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer it returns, a variadic, a struct by value — is
+// say — a function pointer it returns, a variadic, a union by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
@@ -37,6 +37,7 @@
 // the signedness it took it for the same way.
 // The security record is `docs/security/c-import.md`.
 
+import { builtinTypeName } from "../../checker/annotations"
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
@@ -217,6 +218,10 @@ const isNameReserved = (name: string): boolean =>
   name === "catch" ||
   name === "eval" ||
   name === "Symbol" ||
+  name === "Function" ||
+  name === "Proxy" ||
+  name === "Reflect" ||
+  name === "globalThis" ||
   name === "arguments"
 
 /** The out classes a module may declare, whose names nothing else may take. */
@@ -232,39 +237,25 @@ const isOutName = (name: string): boolean =>
   name === "OutF32" ||
   name === "OutF64"
 
-/** The names a `declare class` may not have: reserved words and Nish's own types. */
+/** The names a `declare class` may not have: reserved words, Nish's own types and the runtime's prefix. */
 export const isClassReserved = (name: string): boolean =>
   isNameReserved(name) ||
   isOutName(name) ||
-  name === "any" ||
-  name === "unknown" ||
-  name === "never" ||
+  builtinTypeName(name) ||
+  name.startsWith("nish_") ||
   name === "object" ||
   name === "symbol" ||
   name === "bigint" ||
   name === "readonly" ||
-  name === "i8" ||
-  name === "i16" ||
-  name === "i32" ||
-  name === "i64" ||
-  name === "u8" ||
-  name === "u16" ||
-  name === "u32" ||
-  name === "u64" ||
-  name === "f32" ||
-  name === "f64" ||
   name === "isize" ||
   name === "usize" ||
-  name === "CPtr" ||
-  name === "CAddress" ||
-  name === "Array" ||
   name === "Map" ||
   name === "Set" ||
   name === "Promise" ||
   name === "Error" ||
   name === "Record" ||
-  name === "integer" ||
-  name === "CountedBy"
+  name === "CountedBy" ||
+  name === "ByValue"
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
 export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
@@ -3206,6 +3197,32 @@ export class Importer {
     return r.fit === FIT_YES
   }
 
+  /**
+   * The Nish type of a parameter or result of type `t` (no pointer), or `!` and
+   * the reason it has none. A struct crosses as `ByValue` of its class, so it
+   * needs the class: a union, or a struct whose layout or fields no class
+   * holds, has nothing to copy into.
+   */
+  crossingType(t: CType): string {
+    const passed = this.valueType(t)
+    if (t.base !== BASE_RECORD || t.tag.startsWith("union")) {
+      return passed
+    }
+    if (t.aligned) {
+      return `${passed}, through a typedef with its own \`aligned\` attribute`
+    }
+    const index = this.recordOf(t.tag)
+    if (index < 0 || index >= this.records.length) {
+      return passed
+    }
+    const r = this.records[index]
+    if (!this.fits(index)) {
+      return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
+    }
+    this.pendingLayout = true
+    return `ByValue<${this.word(r.className, WordKind.Ident)}>`
+  }
+
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
   whyNotClass(r: CRecord): string {
     if (r.isUnion) {
@@ -3388,7 +3405,7 @@ export class Importer {
       if (t.base === BASE_VOID) {
         return "!`void`"
       }
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
@@ -3447,7 +3464,7 @@ export class Importer {
   /** The Nish type of a result of type `t`, or `!` and the reason it has none. */
   returnType(t: CType, mode: i32, headerNonNull: boolean): string {
     if (t.pointers === 0) {
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`

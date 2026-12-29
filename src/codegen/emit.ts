@@ -80,6 +80,7 @@ import {
   hostFunction,
 } from "../analysis/attributes"
 import { capabilityIndex, isHostlessSymbol } from "../capabilities/capabilities"
+import { ByValueCall, byValueCall, byValueDeclaration, emitByValueResult } from "./by-value"
 import { CheckedString, closeCheckedStrings, openCheckedStrings } from "./checked-strings"
 import { DebugInfo } from "./debug"
 import { marksTailCall, reclaimsReturnedString } from "../analysis/escape"
@@ -316,6 +317,7 @@ import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
 import {
   buildsPageModule,
   buildsWasmModule,
+  callsWasmC,
   isFreestandingWasmBuild,
   isWasmBuild,
 } from "../checker/visibility"
@@ -639,7 +641,7 @@ export class Emitter {
     this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
-    this.cExtends = buildsWasmModule(opts) || cExtendsNarrow(opts.target)
+    this.cExtends = callsWasmC(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -1093,6 +1095,11 @@ export class Emitter {
     if (callee.foreign() && this.program.capturesErrno) {
       return false
     }
+    // WP99 S5: C may read a struct argument out of this frame, and a struct
+    // result is copied after the call.
+    if (callee.crossesByValue()) {
+      return false
+    }
     const argTypes: i32[] = []
     for (const arg of inner.children[1].children) {
       argTypes.push(this.typeOf(arg))
@@ -1452,6 +1459,9 @@ export class Emitter {
       i = i + 1
     }
     const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
+    if (sig.crossesByValue()) {
+      return byValueDeclaration(this, sig, params, result)
+    }
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -2825,8 +2835,24 @@ export class Emitter {
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
     const callResult = sig.foreign() ? this.foreignResult(returnAbi, sig.returnType) : returnAbi
-    const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
+    // WP99 S5: a struct crosses in the registers or the memory C has it in.
+    const crossing: ByValueCall | null = sig.crossesByValue()
+      ? byValueCall(this, sig, operands, operandValues, callResult)
+      : null
+    const call =
+      crossing !== null ? crossing.text : `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
+    if (crossing !== null && sig.byValueResult) {
+      let registers = ""
+      if (crossing.answersInMemory()) {
+        this.fn.emit(call)
+      } else {
+        registers = this.fn.emitValue(call)
+      }
+      countCallbacks(this, callbacks, -1)
+      this.saveErrno(errno)
+      return this.endReclaim(mark, emitByValueResult(this, sig, crossing, registers))
+    }
     if (sig.returnType === T_VOID) {
       this.fn.emit(call)
       countCallbacks(this, callbacks, -1)

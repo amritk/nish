@@ -1,1 +1,1 @@
-returns the `declare class` Point
+write `ByValue<Point>` for a C function that returns the struct itself
