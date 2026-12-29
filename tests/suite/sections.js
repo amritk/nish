@@ -228,6 +228,42 @@ export const SECTION_LINKS = {
 }
 
 /**
+ * The link programs that run alone, one at a time, after the pool of
+ * `tests/suite/link.js` has drained, each with why. A program belongs here when
+ * other programs beside it change what it measures (a wall-clock bound, a
+ * resident size), not when it shares a file or a port: no program does (see
+ * `runLinkProgram`).
+ *
+ * Every other program stays in the pool, including the ones that look serial:
+ * fixed ports (the literal ports in tests/link are a server's argument or
+ * trace bytes; sockets bind port 0), timing (their bounds are not tighter than
+ * a loaded machine meets), panic-once programs (they write only under their
+ * own name) and the `thread_` and `par_` programs (each runs its own thread
+ * counts inside one program, `NISH_NUM_THREADS` handed to that spawn alone).
+ * A program that stops holding for one of these is added here with its
+ * reason, not made to retry.
+ */
+export const LINK_SERIAL = new Map([
+  [
+    "net_relay_soak",
+    "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
+  ],
+])
+
+/** The programs `tests/speed-link.txt` links under the speed profile, each with why. */
+export const speedLinks = (root) =>
+  new Map(
+    fs
+      .readFileSync(path.join(root, "tests", "speed-link.txt"), "utf8")
+      .split("\n")
+      .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+      .map((line) => {
+        const [name, ...reason] = line.trim().split(/\s+/)
+        return [name, reason.join(" ")]
+      })
+  )
+
+/**
  * Seconds a `tests/link` program is dealt at: its measured cost, and at the
  * least what a link takes, or a refusal, which never links. `linkShard` in
  * `tests/suite/harness.js` has the measurement.
@@ -304,4 +340,51 @@ export const exactLists = (argv, known, filter) => {
     return { error: "the exact lists are empty, so the run would check nothing" }
   }
   return { exact }
+}
+
+/** The flag that names the link programs a run may build several to a program. */
+const SHARE_FLAG = "--share"
+
+/** The place in `argv` of `--share`, whose value is not the one-word filter; -1 without it. */
+export const shareFlagAt = (argv) => argv.indexOf(SHARE_FLAG)
+
+/** `argv` without `--share` and its value, which decide how a program is built and not what it answers. */
+export const withoutShare = (argv) => {
+  const at = shareFlagAt(argv)
+  return at < 0 ? argv : argv.toSpliced(at, 2)
+}
+
+/**
+ * The link programs `--share` in `argv` names, as a set: empty without the
+ * flag, or the `error` the run stops with. Names are read as the exact lists
+ * are (`exactLists`), except that an empty list is a run that shares nothing,
+ * and that a name the run does not link is no mistake: the flag says what may
+ * share, never what runs.
+ *
+ * @param {string[]} argv the suite's arguments
+ * @param {string[]} known every link program there is
+ */
+export const shareList = (argv, known) => {
+  if (argv.some((arg) => arg.startsWith(`${SHARE_FLAG}=`))) {
+    return { error: `${SHARE_FLAG} wants its names after a space, as \`${SHARE_FLAG} a,b\`` }
+  }
+  const at = shareFlagAt(argv)
+  if (at < 0) {
+    return { share: new Set() }
+  }
+  const given = argv[at + 1]
+  if (given === undefined || given.startsWith("-")) {
+    return { error: `${SHARE_FLAG} wants a list of names after it, as \`${SHARE_FLAG} a,b\`` }
+  }
+  if (argv.lastIndexOf(SHARE_FLAG) !== at) {
+    return { error: `${SHARE_FLAG} is given twice; name everything in one list` }
+  }
+  if (given === "*") {
+    return { share: new Set(known) }
+  }
+  const names = given === "" ? [] : given.split(",")
+  const unknown = names.filter((name) => !known.includes(name))
+  return unknown.length > 0
+    ? { error: `${SHARE_FLAG}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
+    : { share: new Set(names) }
 }

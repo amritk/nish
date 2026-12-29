@@ -14,7 +14,17 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { creditedList, exactFlagsAt, exactLists, linkCost, SECTION_LINKS, sectionKeys } from "./sections.js"
+import {
+  creditedList,
+  exactFlagsAt,
+  exactLists,
+  linkCost,
+  SECTION_LINKS,
+  sectionKeys,
+  shareFlagAt,
+  shareList,
+  speedLinks,
+} from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -618,7 +628,7 @@ export const only = withoutSeed(
     .slice(2)
     .filter(
       (_, i) =>
-        ![shardAt, jobsAt, linkResultsAt, ...exactFlagsAt(process.argv)].some(
+        ![shardAt, jobsAt, linkResultsAt, shareFlagAt(process.argv), ...exactFlagsAt(process.argv)].some(
           (at) => at >= 0 && (i + 2 === at || i + 1 === at)
         )
     )
@@ -662,6 +672,18 @@ export const EXACT = (() => {
     process.exit(2)
   }
   return exact
+})()
+/**
+ * What `--share` names: the link programs this run may build several to a
+ * program (tests/link-groups.js), none without the flag.
+ */
+export const SHARE = (() => {
+  const { share, error } = shareList(process.argv.slice(2), linkTests)
+  if (error !== undefined) {
+    console.error(`tests/run.js: ${error}`)
+    process.exit(2)
+  }
+  return share
 })()
 /** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
 export const picks = (key) => EXACT === null || EXACT.sections.has(key)
@@ -1437,16 +1459,7 @@ export const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sect
 // name a profile of its own. The list, the measurement that made debug the default
 // and the reason each program keeps the speed profile are in tests/speed-link.txt,
 // which tests/nish/run.ts reads too, so the two harnesses link every program alike.
-export const SPEED_LINK = new Map(
-  fs
-    .readFileSync(path.join(root, "tests", "speed-link.txt"), "utf8")
-    .split("\n")
-    .filter((line) => line.trim() !== "" && !line.startsWith("#"))
-    .map((line) => {
-      const [name, ...reason] = line.trim().split(/\s+/)
-      return [name, reason.join(" ")]
-    })
-)
+export const SPEED_LINK = speedLinks(root)
 /**
  * The `--profile` flags a link of `tests/link/<name>` adds: none when its `args` name a
  * profile or it is on `SPEED_LINK` (build.sh's default, speed), and `debug` otherwise.
@@ -1576,6 +1589,155 @@ const MODULE_JOBS = Math.max(1, Math.floor(defaultJobs() / LINK_JOBS))
 
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
+
+/** Cross-module attribute agreement: each importer's `declare` is the exporter's `define`. */
+const expectAgreement = (expect, name, modules) => {
+  const defines = new Map()
+  for (const m of modules) {
+    for (const [sym, h] of functionHeaders(m.ir)) {
+      if (h.kind === "define") {
+        defines.set(sym, { ...h, file: m.file })
+      }
+    }
+  }
+  let declares = 0
+  const mismatches = []
+  for (const m of modules) {
+    for (const [sym, h] of functionHeaders(m.ir)) {
+      if (h.kind !== "declare" || !defines.has(sym)) {
+        continue // runtime declares have no define here
+      }
+      declares++
+      const d = defines.get(sym)
+      if (h.sig !== d.sig || h.attrs !== d.attrs) {
+        mismatches.push(
+          `${m.file}: declare ${h.sig} { ${h.attrs} }\n${d.file}: define  ${d.sig} { ${d.attrs} }`
+        )
+      }
+    }
+  }
+  expect(
+    `link/${name}: ${declares} imported declare(s) match their define(s) attribute for attribute`,
+    declares > 0 && mismatches.length === 0,
+    mismatches.join("\n") || "(no cross-module declares found)"
+  )
+}
+
+/**
+ * Start the `--emit-panics` compile of `args` into `dir`, which is the caller's
+ * own: its list and its IR come from one compile, which is all `panicOracle`
+ * needs, so no program is linked twice.
+ */
+const startPanicListing = (dir, args) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  const file = path.join(dir, "panics.json")
+  return {
+    dir,
+    file,
+    done: spawnAsync(NISH, [...args, "-o", dir, "--emit-panics", file], { cwd: root, encoding: "utf8" }),
+  }
+}
+
+/** Hold the list `listing` writes against the IR beside it: the list's text, or `null` when there is none. */
+const expectPanicListing = async (expect, name, listing, entry) => {
+  const listed = await listing.done
+  if (listed.status !== 0 || !fs.existsSync(listing.file)) {
+    expect(`link/${name}: --emit-panics writes the sites`, false, `exit ${listed.status}\n${listed.stderr}`)
+    return null
+  }
+  const listText = fs.readFileSync(listing.file, "utf8")
+  const ir = llFilesIn(listing.dir)
+    .map((f) => fs.readFileSync(path.join(listing.dir, f), "utf8"))
+    .join("\n")
+  // The entry is named by the path it was given, and its `.ll` is among those
+  // joined above, so its own functions are held to the drift check too; a
+  // module of a library that writes no `.ll` of its own stays skipped
+  // (`panicOracle`'s `module`).
+  const oracle = panicOracle(ir, JSON.parse(listText), entry)
+  expect(
+    `link/${name}: --emit-panics agrees with the IR of every module, the entry's functions all defined`,
+    oracle.failures.length === 0 && oracle.own > 0,
+    oracle.own > 0 ? oracle.failures.join("\n") : `no listed function names ${entry} as its module`
+  )
+  return listText
+}
+
+/**
+ * The runs of one built link program, against what its directory `dir` says
+ * they print and exit with. `args` is empty for a program built alone and the
+ * test's name for a shared one, which runs that test and no other.
+ */
+const expectRuns = async (expect, { name, dir, exe, args }) => {
+  const side = (f) => path.join(dir, f)
+  const read = (f) => fs.readFileSync(side(f), "utf8")
+  // The programs in flight share the repository root as their working
+  // directory, and nothing in it: each writes only a directory of its own and
+  // binds port 0 (see above, with net_prefork's one rebind).
+  const limits = fs.existsSync(side("ulimit")) ? read("ulimit").trim() : ""
+  const run =
+    limits === ""
+      ? await runNative(`link/${name}`, exe, args)
+      : await runNative(`link/${name} (ulimit ${limits})`, "bash", [
+          "-c",
+          `ulimit ${limits} && exec "$0"`,
+          exe,
+        ])
+  if (run.death !== null) {
+    expect(run.death, false, `stdout so far:\n${run.stdout}${run.stderr}`)
+    return
+  }
+  const wantCode = Number(read("expected.code").trim())
+  const wantOut = fs.existsSync(side("expected.out")) ? read("expected.out").trim() : ""
+  expect(
+    `link/${name}: exits with ${wantCode} and stdout matches expected.out`,
+    run.status === wantCode && String(run.stdout).trim() === wantOut,
+    `--- expected exit ${wantCode}, stdout:\n${wantOut}\n--- actual exit ${run.status}, stdout:\n${run.stdout}${run.stderr}`
+  )
+  // The worker pool (docs/wp20-threads.md §8e) at the two sizes a default run on a
+  // big machine never sees: no workers, where the caller runs every task in spawn
+  // order, and one; and at eight, more threads than a small runner has cores.
+  // wp29 C6's no-deadlock argument for channels rests on the pool's queue order
+  // at every size, so a threads program prints the same at each.
+  if (/^(thread|par)_/.test(name)) {
+    for (const threads of ["1", "2", "8"]) {
+      const sized = await runNative(`link/${name} (NISH_NUM_THREADS=${threads})`, exe, args, {
+        env: envWithThreads(threads),
+      })
+      expect(
+        sized.death ?? `link/${name}: the same exit and stdout under NISH_NUM_THREADS=${threads}`,
+        sized.death === null && sized.status === wantCode && String(sized.stdout).trim() === wantOut,
+        `--- actual exit ${sized.status}, stdout:\n${sized.stdout}${sized.stderr}`
+      )
+    }
+  }
+  // A program whose threads all panic prints exactly one whole message: the
+  // first panic claims the process, prints and `_exit`s, and every later one
+  // parks (`nish_panic_claim`, runtime/runtime.c). Each thread's message is the
+  // same, so a second print, or two interleaved, is a stderr that differs from
+  // expected.stderr. Run often, at two pool sizes: a race shows as some runs
+  // differing, never as a slow one.
+  if (fs.existsSync(side("expected.stderr"))) {
+    const wantErr = read("expected.stderr")
+    const bad = []
+    for (let i = 0; i < PANIC_ONCE_RUNS && bad.length === 0; i++) {
+      for (const threads of ["2", "8"]) {
+        const once = await runNative(`link/${name} (run ${i}, NISH_NUM_THREADS=${threads})`, exe, args, {
+          env: envWithThreads(threads),
+        })
+        if (once.death !== null || once.status !== wantCode || String(once.stderr) !== wantErr) {
+          bad.push(
+            `run ${i}, NISH_NUM_THREADS=${threads}: exit ${once.status}, stderr ${JSON.stringify(String(once.stderr))}`
+          )
+        }
+      }
+    }
+    expect(
+      `link/${name}: every one of ${PANIC_ONCE_RUNS} runs at 2 and 8 threads prints expected.stderr once and exits ${wantCode}`,
+      bad.length === 0,
+      `--- expected stderr ${JSON.stringify(wantErr)}\n${bad.join("\n")}`
+    )
+  }
+}
 
 /**
  * One link program from its compile to its last native run, with what it found
@@ -1760,29 +1922,11 @@ export const runLinkProgram = async (name) => {
     // runs while the modules are checked rather than after them. Nothing between
     // here and its `await` leaves the iteration, so no compile outlives its program.
     const panicsDir = path.join(buildDir, "link-panics", name) + path.sep
-    // Named after the program, like `outDir`.
-    fs.rmSync(panicsDir, { recursive: true, force: true })
-    const panicsFile = path.join(panicsDir, "panics.json")
     // A program with a `closed-world` file is one only a `--link` build may
     // compile (a function reference crosses an exported signature, which an
     // open build hands a host: WP51 §5.2), so its listing links too.
     const closedWorld = fs.existsSync(side("closed-world")) ? ["--link", path.join(panicsDir, "exe")] : []
-    const listing = spawnAsync(
-      NISH,
-      panicScope([
-        side("main.ts"),
-        "-o",
-        panicsDir,
-        ...closedWorld,
-        ...linkArgs,
-        "--emit-panics",
-        panicsFile,
-      ]),
-      {
-        cwd: root,
-        encoding: "utf8",
-      }
-    )
+    const listing = startPanicListing(panicsDir, panicScope([side("main.ts"), ...closedWorld, ...linkArgs]))
 
     const modules = fs
       .readdirSync(outDir)
@@ -1850,36 +1994,7 @@ export const runLinkProgram = async (name) => {
       )
     }
 
-    // Cross-module attribute agreement: importer `declare` == exporter `define`.
-    const defines = new Map()
-    for (const m of modules) {
-      for (const [sym, h] of functionHeaders(m.ir)) {
-        if (h.kind === "define") {
-          defines.set(sym, { ...h, file: m.file })
-        }
-      }
-    }
-    let declares = 0
-    const mismatches = []
-    for (const m of modules) {
-      for (const [sym, h] of functionHeaders(m.ir)) {
-        if (h.kind !== "declare" || !defines.has(sym)) {
-          continue // runtime declares have no define here
-        }
-        declares++
-        const d = defines.get(sym)
-        if (h.sig !== d.sig || h.attrs !== d.attrs) {
-          mismatches.push(
-            `${m.file}: declare ${h.sig} { ${h.attrs} }\n${d.file}: define  ${d.sig} { ${d.attrs} }`
-          )
-        }
-      }
-    }
-    expect(
-      `link/${name}: ${declares} imported declare(s) match their define(s) attribute for attribute`,
-      declares > 0 && mismatches.length === 0,
-      mismatches.join("\n") || "(no cross-module declares found)"
-    )
+    expectAgreement(expect, name, modules)
 
     if (fs.existsSync(side("expected.ir"))) {
       const all = modules.map((m) => m.ir).join("\n")
@@ -1951,28 +2066,8 @@ export const runLinkProgram = async (name) => {
     // program has one. Without `--link`, so the program is not linked twice:
     // the list and the IR come from one compile, which is all the oracle needs.
     // That compile was started beside the module checks above (`listing`).
-    const listed = await listing
-    if (listed.status !== 0 || !fs.existsSync(panicsFile)) {
-      expect(`link/${name}: --emit-panics writes the sites`, false, `exit ${listed.status}\n${listed.stderr}`)
-    } else {
-      const listText = fs.readFileSync(panicsFile, "utf8")
-      const ir = fs
-        .readdirSync(panicsDir)
-        .filter((f) => f.endsWith(".ll"))
-        .map((f) => fs.readFileSync(path.join(panicsDir, f), "utf8"))
-        .join("\n")
-      // The entry is named by the path it was given, `side("main.ts")`, and its
-      // `.ll` is among those joined above, so its own functions are held to the
-      // drift check too; a module of a library that writes no `.ll` of its own
-      // stays skipped (`panicOracle`'s `module`).
-      const oracle = panicOracle(ir, JSON.parse(listText), side("main.ts"))
-      expect(
-        `link/${name}: --emit-panics agrees with the IR of every module, the entry's functions all defined`,
-        oracle.failures.length === 0 && oracle.own > 0,
-        oracle.own > 0
-          ? oracle.failures.join("\n")
-          : `no listed function names ${side("main.ts")} as its module`
-      )
+    const listText = await expectPanicListing(expect, name, listing, side("main.ts"))
+    if (listText !== null) {
       if (fs.existsSync(side("expected.panics"))) {
         let want = read("expected.panics").trim()
         const got = listText.split(`${root}/`).join("").trim()
@@ -2005,74 +2100,62 @@ export const runLinkProgram = async (name) => {
     }
   }
 
-  // The programs in flight share the repository root as their working
-  // directory, and nothing in it: each writes only a directory of its own and
-  // binds port 0 (see above, with net_prefork's one rebind).
-  const limits = fs.existsSync(side("ulimit")) ? read("ulimit").trim() : ""
-  const run =
-    limits === ""
-      ? await runNative(`link/${name}`, exe, [])
-      : await runNative(`link/${name} (ulimit ${limits})`, "bash", [
-          "-c",
-          `ulimit ${limits} && exec "$0"`,
-          exe,
-        ])
-  if (run.death !== null) {
-    expect(run.death, false, `stdout so far:\n${run.stdout}${run.stderr}`)
-    return record
+  await expectRuns(expect, { name, dir, exe, args: [] })
+  return record
+}
+
+/**
+ * Build the shared program of `members`, whose source is `entry`
+ * (tests/link-groups.js), as a single link program is built, with the checks
+ * of its modules made once for all of them: `{ steps, exe }`, with a null `exe`
+ * when it does not build. It writes only in directories named after `entry`'s.
+ */
+export const buildSharedProgram = async (label, entry) => {
+  const steps = []
+  const expect = (what, ok, detail) => {
+    steps.push({ kind: "check", label: what, ok, detail: ok ? undefined : detail })
   }
-  const wantCode = Number(read("expected.code").trim())
-  const wantOut = fs.existsSync(side("expected.out")) ? read("expected.out").trim() : ""
-  expect(
-    `link/${name}: exits with ${wantCode} and stdout matches expected.out`,
-    run.status === wantCode && String(run.stdout).trim() === wantOut,
-    `--- expected exit ${wantCode}, stdout:\n${wantOut}\n--- actual exit ${run.status}, stdout:\n${run.stdout}${run.stderr}`
+  const outDir = `${path.dirname(entry)}.out${path.sep}`
+  const exe = path.join(outDir, "app")
+  fs.rmSync(outDir, { recursive: true, force: true })
+  const built = await spawnAsync(
+    NISH,
+    withAllowPanics(NISH, [entry, "-o", outDir, "--link", exe, "--profile", "debug"]),
+    { cwd: root, encoding: "utf8" }
   )
-  // The worker pool (docs/wp20-threads.md §8e) at the two sizes a default run on a
-  // big machine never sees: no workers, where the caller runs every task in spawn
-  // order, and one; and at eight, more threads than a small runner has cores.
-  // wp29 C6's no-deadlock argument for channels rests on the pool's queue order
-  // at every size, so a threads program prints the same at each.
-  if (/^(thread|par)_/.test(name)) {
-    for (const threads of ["1", "2", "8"]) {
-      const sized = await runNative(`link/${name} (NISH_NUM_THREADS=${threads})`, exe, [], {
-        env: envWithThreads(threads),
-      })
-      expect(
-        sized.death ?? `link/${name}: the same exit and stdout under NISH_NUM_THREADS=${threads}`,
-        sized.death === null && sized.status === wantCode && String(sized.stdout).trim() === wantOut,
-        `--- actual exit ${sized.status}, stdout:\n${sized.stdout}${sized.stderr}`
-      )
-    }
+  expect(`link/${label}: compiles and links`, built.status === 0, built.stderr)
+  if (built.status !== 0) {
+    return { steps, exe: null }
   }
-  // A program whose threads all panic prints exactly one whole message: the
-  // first panic claims the process, prints and `_exit`s, and every later one
-  // parks (`nish_panic_claim`, runtime/runtime.c). Each thread's message is the
-  // same, so a second print, or two interleaved, is a stderr that differs from
-  // expected.stderr. Run often, at two pool sizes: a race shows as some runs
-  // differing, never as a slow one.
-  if (fs.existsSync(side("expected.stderr"))) {
-    const wantErr = read("expected.stderr")
-    const bad = []
-    for (let i = 0; i < PANIC_ONCE_RUNS && bad.length === 0; i++) {
-      for (const threads of ["2", "8"]) {
-        const once = await runNative(`link/${name} (run ${i}, NISH_NUM_THREADS=${threads})`, exe, [], {
-          env: envWithThreads(threads),
-        })
-        if (once.death !== null || once.status !== wantCode || String(once.stderr) !== wantErr) {
-          bad.push(
-            `run ${i}, NISH_NUM_THREADS=${threads}: exit ${once.status}, stderr ${JSON.stringify(String(once.stderr))}`
-          )
-        }
+  if (!DELEGATE_IR_CHECKS) {
+    const listing = startPanicListing(
+      `${path.dirname(entry)}.panics${path.sep}`,
+      withAllowPanics(NISH, [entry])
+    )
+    const modules = llFilesIn(outDir).map((file) => ({
+      file,
+      ir: fs.readFileSync(path.join(outDir, file), "utf8"),
+    }))
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
+    for (const [i, { file }] of modules.entries()) {
+      for (const [what, ok, detail] of moduleChecks(label, file, verified[i])) {
+        expect(what, ok, detail)
       }
     }
-    expect(
-      `link/${name}: every one of ${PANIC_ONCE_RUNS} runs at 2 and 8 threads prints expected.stderr once and exits ${wantCode}`,
-      bad.length === 0,
-      `--- expected stderr ${JSON.stringify(wantErr)}\n${bad.join("\n")}`
-    )
+    expectAgreement(expect, label, modules)
+    await expectPanicListing(expect, label, listing, entry)
   }
-  return record
+  return { steps, exe }
+}
+
+/** The run of the test `name`, whose directory is `dir`, in the shared program `exe`: a record like `runLinkProgram`'s. */
+export const runInSharedProgram = async (name, dir, exe) => {
+  const steps = []
+  const expect = (label, ok, detail) => {
+    steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
+  }
+  await expectRuns(expect, { name, dir, exe, args: [name] })
+  return { steps, irDelegated: DELEGATE_IR_CHECKS }
 }
 export let linkReported = 0
 export let irDelegated = 0
