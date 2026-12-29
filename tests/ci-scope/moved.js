@@ -41,6 +41,8 @@ export const compareFailures = (ciScope, tree) => {
     ["a runtime unit", ["runtime/runtime-text.c"], {}, true],
     ["a link program", [`tests/link/${[...tree.links][0]}/main.ts`], {}, true],
     ["a deleted module nothing imports", ["std/no_such_module.ts"], {}, true],
+    ["a file no program is compiled from that runs everything", ["tests/pool.js"], {}, true],
+    ["an example a program imports", ["examples/relay/frame.ts"], {}, true],
     ["a page", ["docs/unread.md"], {}, false],
     ["the ci:full label", ["src/compile.ts"], { labels: ["ci:full"] }, false],
     ["the Release PR", ["src/compile.ts"], { head: "release/next" }, false],
