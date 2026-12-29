@@ -284,7 +284,7 @@ Parallel runs also collide on files. 46% of pairs of pull requests open together
 - **Prove it before relying on it.** o3 replays real past failures and is not finished while one would have been missed.
 - **Capacity comes last.** The target is about 2 machine-hours per merge. Ten times the merges at that cost is still about 900 hours a day, so more machines may be needed as well. That is the owner's decision in o14.
 
-Order, with at most four stages at once:
+Order. A stage starts as soon as the ones before it have merged:
 
 ```mermaid
 flowchart LR
@@ -504,8 +504,6 @@ Measure on the suite as it is after o6 and o7, with three runs of each kind. Bui
 
 Read page by page, because `--paginate` can stop early, and say so when a page is missing instead of printing a low number. The section runs it over a small recorded set in `tests/ci-cost/` and needs no network.
 
-**When to add agents.** Double the number of runs only after a full day in which the 90th percentile of queue wait stayed under 10 minutes. Hold or step back when it passes 10. The report prints that verdict as its last line.
-
 ## A security index without running totals
 
 **Depends on:** nothing.
@@ -566,8 +564,8 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 - **CI edits merged without a further yes:** only those on the `**Pre-approved:**` lines, and only after a separate reviewer confirms the diff holds nothing else.
 - **Time budget:** fails unless the same pull request raises it. No approval needed.
 - **Assumed:** nothing is paid for machines before o14.
-- **Assumed:** the owner starts runs and raises their number by the rule in o10.
-- **Run:** at most 4 stages at once · deadline 24h
+- **Assumed:** the owner starts runs, as many at once as they choose. The report in o10 shows queue wait and limits nothing.
+- **Run:** no limit on stages at once · deadline 24h
 
 ## Acceptance
 

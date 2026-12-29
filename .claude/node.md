@@ -53,7 +53,7 @@ npm test                 # tests/run.js: goldens, llvm-as, native round trips, r
 node tests/run.js <sub>  # only cases whose name contains <sub>
 npm run test:update      # write missing .ll goldens, rewrite the goldens that
                          # rule 3 of .claude/selfhost.md lists
-npm run sync-main        # merge origin/main, regenerate the goldens, stage them
+npm run sync-main        # merge origin/main, regenerate every generated file it staled, stage them
 npm run test:diff        # the full differential set, against the frozen rewrites under Node
 npm run lint             # file names, install scripts, RFC specs, cast wraps, old idioms,
                          # biome check (.claude/linting.md)

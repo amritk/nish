@@ -113,6 +113,10 @@ export interface GfxSettings {
   readonly mode: 0 | 1;
   /** Whether the canvas asks to fill the screen on its first press. */
   readonly fullscreen: boolean;
+  /** The app's `keepAwake`: whether the page holds a screen wake lock while it shows. */
+  readonly keepAwake: boolean;
+  /** Whether the canvas is held in landscape while it fills the screen: the app's `landscape`, false without `fullscreen`. */
+  readonly landscape: boolean;
   /** The canvas's backing width in pixels. */
   readonly width: number;
   /** The canvas's backing height in pixels. */
@@ -123,6 +127,8 @@ export interface GfxSettings {
   readonly minScale: number;
   /** The largest scale dynamic resolution draws at. */
   readonly maxScale: number;
+  /** The app's render divisor: the game draws at 1 / `divisor` of each side, 1 for every pixel. */
+  readonly divisor: number;
   /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
   readonly maxPixelRatio: number;
   /** The app's `windowSamples`: the samples a pass into the window draws with, any other count read as 1. */

@@ -40,6 +40,7 @@ import {
   NISHGFX_EVENT_QUIT,
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
+  NISHGFX_EVENT_SAFE_AREA_CHANGED,
   NISHGFX_EVENT_TOUCH_DOWN,
   NISHGFX_EVENT_TOUCH_MOVE,
   NISHGFX_EVENT_TOUCH_UP,
@@ -186,7 +187,9 @@ import {
   nishgfx_texture_release,
   nishgfx_texture_write,
   nishgfx_window_create,
+  nishgfx_window_keep_awake,
   nishgfx_window_release,
+  nishgfx_window_safe_area,
   nishgfx_window_set_fullscreen,
   nishgfx_window_target_create,
   nishgfx_window_target_release,
@@ -826,9 +829,21 @@ An SDL3 window of width x height pixels.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​window_​keep_​awake" icon="phosphor/regular/function" href="#nishgfx_window_keep_awake">
+
+Hold the machine's screen saver off until the video system closes with the last window.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​window_​release" icon="phosphor/regular/function" href="#nishgfx_window_release">
 
 Release a window.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​window_​safe_​area" icon="phosphor/regular/function" href="#nishgfx_window_safe_area">
+
+How much of each edge of the window a notch, rounded corners or system bars cover, in device pixels.
 
 </scalar-card>
 
@@ -4781,6 +4796,31 @@ when SDL refuses the window; SDL_GetError() says why for the SDL failures
 
 </scalar-field>
 
+<a id="nishgfx_window_keep_awake" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_keep_awake
+
+Hold the machine's screen saver off until the video system closes with the
+last window.
+
+```ts
+const nishgfx_window_keep_awake: (
+  window: NishGfxWindow,
+) => i32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window the screen stays on for
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 when SDL refuses it or the window is null
+
+</scalar-field>
+
 <a id="nishgfx_window_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_window_release
@@ -4797,6 +4837,46 @@ const nishgfx_window_release: (
 <scalar-field name="window" type="NishGfxWindow" required>
 
 the window to release
+
+</scalar-field>
+
+<a id="nishgfx_window_safe_area" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_safe_area
+
+How much of each edge of the window a notch, rounded corners or system bars
+cover, in device pixels.
+
+```ts
+const nishgfx_window_safe_area: (
+  window: NishGfxWindow,
+  out: i32[],
+  n: u64,
+) => i32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window
+
+</scalar-field>
+
+<scalar-field name="out" type="i32[]" required>
+
+where the left, top, right and bottom edge are written
+
+</scalar-field>
+
+<scalar-field name="n" type="u64" required>
+
+the words `out` holds, 4 or more
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 with `out` as it was when SDL does not say, an argument is
+null or `n` is too small
 
 </scalar-field>
 
@@ -5518,6 +5598,14 @@ The window's pixel size changed.
 `NISHGFX_EVENT_RING: i32`
 
 The event ring's size, per window.
+
+</scalar-card>
+
+<scalar-card title="25" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
+
+What covers the window's edges changed: nishgfx_window_safe_area() reads it.
 
 </scalar-card>
 

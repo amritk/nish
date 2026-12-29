@@ -373,6 +373,8 @@ class App
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `keepAwake: boolean` | Whether the screen stays on while the game runs: false by default, set before the app starts. A page holds a wake lock while it shows; a browser with none, or that refuses it, changes nothing. SDL keeps a window's screen on at `false` too, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1` is set. |
+| `landscape: boolean` | Whether a page holds the screen in landscape while the canvas fills it: false by default, set before the app starts. It needs `fullscreen`, and a browser that cannot turn the screen, as an iPhone's cannot, changes nothing. A window ignores it. |
 | `maxPixelRatio: f64` | The highest device pixel ratio a browser canvas is backed at, or 0, the default, for no cap. Stored and unused here: a native window's size is already in pixels. |
 | `maxScale: f64` | The highest scale dynamic resolution draws at, and the first: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |

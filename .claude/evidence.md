@@ -117,8 +117,10 @@ The citation rules above bind rows of `docs/security/*.md`. A limit a
 names a `tests/link` case and the `expected.out` line holding the value
 already names its check.
 
-**A record's counts and citations move together.** A PR that changes a
-count, a `file:line` or a claim in a `docs/security/*.md` record greps the
+**A record's claims and citations move together.** A PR that changes a
+figure, a `file:line` or a claim in a `docs/security/*.md` record greps the
 same record, its `docs/security/README.md` row and the `tests/run.js`
-comments that cite it for the old figure, and rereads the sentences on
-either side of each edit for one the edit now contradicts.
+comments that cite it for the old text, and rereads the sentences on
+either side of each edit for one the edit now contradicts. The index holds
+no count of findings to update: `node scripts/security-counts.mjs` counts
+them from the records.

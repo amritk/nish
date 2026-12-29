@@ -63,7 +63,7 @@ limits are the program's: out of range, they fail closed.
 
 STATIC-1 to STATIC-8 are the shapes an attacker's request can take, each
 checked and found to hold; they are recorded so that the audit can see what
-was tried, and are not counted in the index. STATIC-9 to STATIC-12
+was tried, and are not counted as findings. STATIC-9 to STATIC-12
 are open; STATIC-13 to STATIC-17 are fixed.
 
 | Id | Severity | Where | Description | Disposition |

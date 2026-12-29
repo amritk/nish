@@ -140,7 +140,7 @@ each checked and found to hold; they are recorded so that an audit can see
 what was tried. COMP-8, COMP-9 and COMP-17 are accepted. COMP-11, COMP-12 and COMP-13 were
 found by a review of the first version and fixed, and COMP-19 by WP84's sweep
 of the panic sites in `checksum.ts`, `zlib.ts` and `gzip.ts`; they are four of
-the six counted as fixed in the index. COMP-21, by WP84's work on deflate's sums, and
+the six fixed. COMP-21, by WP84's work on deflate's sums, and
 COMP-27, by a later audit, are fixed too. COMP-20 is open, and so is COMP-24: the guards behind COMP-14
 and COMP-23 that no check pins one at a time, and the bounds on what they
 read and write that no check pins at all. COMP-26, open too, is the same kind

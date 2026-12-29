@@ -137,6 +137,7 @@ which the page links to, lists them. The last column is where each one is in
 | `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
+| The phone test page's font: `phone-test/mono-subset.ttf`, cut from JetBrains Mono Regular 2.304 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Copyright 2020 The JetBrains Mono Project Authors | OFL-1.1 | `fonts/LICENSE-jetbrains-mono.txt` |
 | `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
 | The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
 
@@ -859,6 +860,20 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
+### `playground/fonts/LICENSE-jetbrains-mono`
+
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) Regular, version
+2.304, Copyright 2020 The JetBrains Mono Project Authors, under the SIL Open Font
+License, Version 1.1. The licence text is that tag's `OFL.txt`, verbatim, and it
+declares no Reserved Font Name. The file here is modified: it is cut to 375
+glyphs, its hinting and its layout features are removed, and its name table says
+so. [`playground/fonts/README.md`](playground/fonts/README.md) has the steps. The
+playground's site serves it to the phone test page, and it ships in no package.
+
+```notice
+JetBrains Mono Regular 2.304 (https://github.com/JetBrains/JetBrainsMono). Copyright 2020 The JetBrains Mono Project Authors. Modified: cut to 375 glyphs, with the hinting and layout features removed. Used under the SIL Open Font License, Version 1.1; see playground/fonts/LICENSE-jetbrains-mono.
+```
+
 ### `playground/llvm/LICENSE-yowasp-clang.txt`
 
 [YoWASP/clang](https://github.com/YoWASP/clang)'s `build.sh`, under the Apache
@@ -992,6 +1007,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
+| `playground/fonts/mono-subset.ttf` | JetBrains Mono Regular 2.304, `JetBrainsMono-Regular`: cut to 375 glyphs, with the hinting and layout features removed | OFL-1.1 | `playground/fonts/LICENSE-jetbrains-mono` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs

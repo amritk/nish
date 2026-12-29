@@ -11,8 +11,8 @@ expected answer, at 2048, 3072, 4096 and 8192 bits. Every refusal rule was
 removed in turn, and a test failed each time, except for 24 guards that
 other rules or the callers make unreachable (see "Mutation check" below). Seven findings are
 recorded. Each is a property of the module's design, kept on purpose and
-accepted, or a change made after the audit, so none is counted in the README's
-Areas table. One of them is that a key with the ROCA weakness
+accepted, or a change made after the audit, so none is an
+open finding. One of them is that a key with the ROCA weakness
 (CVE-2017-15361) is accepted; `rsaIsRoca` tells a caller which key has it
 (RSA-7).
 
@@ -528,7 +528,7 @@ Out of scope:
 | RSA-S5 | Low | `rsaSignPrivateOp`, `rsaSignPrecompute`, `rsaSignKeySound`, `RsaSignScratch`, `rsaParsePrivateKey`, `x509ParseRsaPrivateKey` | What a wipe cannot reach. The key's DER is the caller's, and so is the PEM string, which the language cannot zero ([crypto-x509.md](crypto-x509.md), X509-7). | **Recorded.** The `Secret` holds n, d, e, p, q, dP, dQ, qInv and the four per-prime Montgomery constants. In the private operation, the limbs of p, q, dP, dQ and qInv, the four constants, the two halves, the table, the scratch and the signature's limbs are wiped (seventeen arrays); a signature that fails its check is never turned into bytes. Also wiped: the four arrays of `rsaSignPrecompute`, the eight of `rsaSignCrtSound` and the seven of `rsaSignFullOpens`, the three of the salt hasher, the exponent copy (in `rsaSignPssSha256` and in `rsaSignPssSha256Into`, the servers' path), a key that fails its trial, and the PKCS#1 and PKCS#8 blocks `x509ParseRsaPrivateKey` decoded. Each is pinned by the opt -O2 wipe check above. `TlsKeySigner.sign` and `TlsRsaSigner.sign` borrow the key and copy none of it: the exponent copy is the signing path's only one. That they copy nothing is read from the code; the check pins the wipes, not the absence of other copies. |
 | RSA-S6 | None (a test gap, closed) | `rsaSignPssEncode` | A modulus whose bit length is one more than a multiple of 8, such as 2049 bits, where the encoded message is one byte shorter than the modulus, had no test: every test key was 2048, 3072 or 4096 bits. The check after signing, once untested here, is now pinned (RSA-S1). | **Closed.** Go's 2049-bit key signs all five of its cases to Go's and pyca's bytes, in `crypto_rsa_sign_interop`: "rsaSignPssSha256 gives each of the 20 derived-salt signatures byte for byte, each signed by Go where Go loads the key and verified by OpenSSL, pyca and, where it loads the key, Go" and "rsaSignPssSha256Salted gives each of the 30 signatures under a 32-byte salt, the longest salt the key takes or an empty salt byte for byte, Go signing the salted ones where it loads the key and OpenSSL and pyca the empty-salt ones". With emLen set to k, the five 2049-bit signatures differ and both fail. The other odd sizes (2050, 2054, 3071 and 4094 bits) are covered by the same checks. |
 
-None of these is counted in the README's Areas table: RSA-S4 is fixed by
+None of these is an open finding: RSA-S4 is fixed by
 design, RSA-S6 is a closed test gap, and the others are properties or
 recorded.
 
