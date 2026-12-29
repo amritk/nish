@@ -1897,7 +1897,8 @@ export class ListSignal<T> {
    * Keeps the items that `keep` answers `true` for, in their order, and drops
    * the others. While it runs, `keep` can read the list, which still holds every
    * item, and cannot write it. The call is one batch: an effect that a write in
-   * `keep` makes due runs after the drop, when the list takes writes again.
+   * `keep` makes due runs after the drop, and can write the list. An effect that
+   * `keep` makes runs at once, and cannot.
    *
    * @param ctx - what `keep` is given beside the item.
    * @param keep - called once for each item, from the first to the last.

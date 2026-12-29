@@ -299,6 +299,7 @@ dropped 1
   object to say that it changed.
 - `insert` and `remove` move every item after the index. To take out many, call
   `retain` with a function that says which to keep: it goes over the list once.
+  That function can read the list and cannot write it.
 - An index out of range is no error: `at` answers `null`, `stamp` answers 0, and
   a write answers `false`.
 

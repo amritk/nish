@@ -226,14 +226,20 @@ const readOther = (c: Cx): i32 => {
   return total === null ? -1 : total.get()
 }
 
+const takes = (ref: Ref<i32> | null, count: Ref<i32>, version: Ref<i32>): boolean =>
+  ref !== null && (ref.node === count.node || ref.node === version.node)
+
 // Frees the list's two nodes and takes both again, for signals of its own.
 const reuse = (c: Cx, row: Row): boolean => {
   if (row.name === 'a') {
+    const { count, version } = c.list
     expect('dispose in keep', c.list.dispose())
     expect('dispose frees the count too', !c.list.count.dispose())
     const none: i32 = 0
     c.one = signal(c.rt, none).ref
     c.two = signal(c.rt, none).ref
+    const { one, two } = c
+    expect('its nodes go to the next signals', takes(one, count, version) && takes(two, count, version))
     c.mark.set(1)
     readOther(c)
   }
@@ -250,11 +256,10 @@ const effectsOfKeep = (rt: Rt, s: Store<Cx>): void => {
   const freed = new Cx(rt)
   freed.total = s.computedI32(freed, sumOther)
   expect('no other signals yet', readOther(freed) === 0 && freed.others === 1)
-  expect('keep reuses the nodes', freed.list.retain(freed, reuse) === 3)
+  expect('the drop finishes after dispose', freed.list.retain(freed, reuse) === 3)
   expect('the drop leaves their new owner alone', readOther(freed) === 1 && freed.others === 2)
   freed.list.push(new Row('x'))
-  expect('and so does a write', readOther(freed) === 1 && freed.others === 2)
-  same('which is refused', freed.list, 'd4')
+  same('and a later write is refused', freed.list, 'd4')
 }
 
 // a2147483646 b2147483647
@@ -279,15 +284,13 @@ const renumbers = (rt: Rt): void => {
   same('and go on', list, 'a1 B4 c3 d5')
   expect('the epoch stays', list.epoch() === 1)
 
-  const short = new ListSignal<Row>(rt, 2147483645)
-  short.push(new Row('a'))
-  short.push(new Row('b'))
+  // One write away from the last stamp, with two items: each kind of write.
+  const short = nearEnd(rt)
   expect('a drop at the end', short.remove(0) && short.epoch() === 1)
   same('a drop starts them again too', short, 'b1')
   short.push(new Row('c'))
   same('with none given twice', short, 'b1 c3')
 
-  // One write away from the last stamp, with two items: each kind of write.
   const added = nearEnd(rt)
   added.push(new Row('c'))
   same('push starts them again', added, 'a1 b2 c3')

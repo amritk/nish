@@ -1629,14 +1629,13 @@ entry:
   %list.addr = alloca %struct.ListSignal$$Row*, align 8
   %ListSignal$$Row.obj = alloca %struct.ListSignal$$Row, align 8
   %short.addr = alloca %struct.ListSignal$$Row*, align 8
-  %ListSignal$$Row.obj.1 = alloca %struct.ListSignal$$Row, align 8
   %added.addr = alloca %struct.ListSignal$$Row*, align 8
   %put.addr = alloca %struct.ListSignal$$Row*, align 8
   %kept.addr = alloca %struct.ListSignal$$Row*, align 8
   %Drop.obj = alloca %struct.Drop, align 8
   %none.addr = alloca %struct.ListSignal$$Row*, align 8
   %odd.addr = alloca %struct.ListSignal$$Row*, align 8
-  %ListSignal$$Row.obj.2 = alloca %struct.ListSignal$$Row, align 8
+  %ListSignal$$Row.obj.1 = alloca %struct.ListSignal$$Row, align 8
   call void @nish.ListSignal$$Row.constructor(%struct.ListSignal$$Row* %ListSignal$$Row.obj, %struct.Rt* %rt, i32 2147483644)
   store %struct.ListSignal$$Row* %ListSignal$$Row.obj, %struct.ListSignal$$Row** %list.addr, align 8
   %0 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %list.addr, align 8
@@ -1683,116 +1682,106 @@ entry:
   %26 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %25)
   %27 = icmp eq i32 %26, 1
   call void @expect(i8* bitcast ({ i64, [16 x i8] }* @.str.108 to i8*), i1 %27)
-  call void @nish.ListSignal$$Row.constructor(%struct.ListSignal$$Row* %ListSignal$$Row.obj.1, %struct.Rt* %rt, i32 2147483645)
-  store %struct.ListSignal$$Row* %ListSignal$$Row.obj.1, %struct.ListSignal$$Row** %short.addr, align 8
-  %28 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  %29 = call i8* @nish_alloc_struct(i64 8)
-  %30 = bitcast i8* %29 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %30, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %28, %struct.Row* %30)
-  %31 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  %32 = call i8* @nish_alloc_struct(i64 8)
-  %33 = bitcast i8* %32 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %33, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %31, %struct.Row* %33)
-  %34 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  %35 = call i1 @nish.ListSignal$$Row.remove(%struct.ListSignal$$Row* %34, i32 0)
-  br i1 %35, label %land.rhs, label %land.end
+  %28 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
+  store %struct.ListSignal$$Row* %28, %struct.ListSignal$$Row** %short.addr, align 8
+  %29 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  %30 = call i1 @nish.ListSignal$$Row.remove(%struct.ListSignal$$Row* %29, i32 0)
+  br i1 %30, label %land.rhs, label %land.end
 
 land.rhs:
-  %36 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  %37 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %36)
-  %38 = icmp eq i32 %37, 1
+  %31 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  %32 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %31)
+  %33 = icmp eq i32 %32, 1
   br label %land.end
 
 land.end:
-  %39 = phi i1 [ false, %entry ], [ %38, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [18 x i8] }* @.str.109 to i8*), i1 %39)
-  %40 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  call void @same(i8* bitcast ({ i64, [29 x i8] }* @.str.110 to i8*), %struct.ListSignal$$Row* %40, i8* bitcast ({ i64, [3 x i8] }* @.str.111 to i8*))
-  %41 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  %34 = phi i1 [ false, %entry ], [ %33, %land.rhs ]
+  call void @expect(i8* bitcast ({ i64, [18 x i8] }* @.str.109 to i8*), i1 %34)
+  %35 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  call void @same(i8* bitcast ({ i64, [29 x i8] }* @.str.110 to i8*), %struct.ListSignal$$Row* %35, i8* bitcast ({ i64, [3 x i8] }* @.str.111 to i8*))
+  %36 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  %37 = call i8* @nish_alloc_struct(i64 8)
+  %38 = bitcast i8* %37 to %struct.Row*
+  call void @Row.constructor(%struct.Row* %38, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %36, %struct.Row* %38)
+  %39 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
+  call void @same(i8* bitcast ({ i64, [22 x i8] }* @.str.112 to i8*), %struct.ListSignal$$Row* %39, i8* bitcast ({ i64, [6 x i8] }* @.str.113 to i8*))
+  %40 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
+  store %struct.ListSignal$$Row* %40, %struct.ListSignal$$Row** %added.addr, align 8
+  %41 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
   %42 = call i8* @nish_alloc_struct(i64 8)
   %43 = bitcast i8* %42 to %struct.Row*
   call void @Row.constructor(%struct.Row* %43, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
   call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %41, %struct.Row* %43)
-  %44 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %short.addr, align 8
-  call void @same(i8* bitcast ({ i64, [22 x i8] }* @.str.112 to i8*), %struct.ListSignal$$Row* %44, i8* bitcast ({ i64, [6 x i8] }* @.str.113 to i8*))
-  %45 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
-  store %struct.ListSignal$$Row* %45, %struct.ListSignal$$Row** %added.addr, align 8
-  %46 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
-  %47 = call i8* @nish_alloc_struct(i64 8)
-  %48 = bitcast i8* %47 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %48, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
-  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %46, %struct.Row* %48)
-  %49 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
-  call void @same(i8* bitcast ({ i64, [23 x i8] }* @.str.114 to i8*), %struct.ListSignal$$Row* %49, i8* bitcast ({ i64, [9 x i8] }* @.str.115 to i8*))
-  %50 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
-  %51 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %50)
-  %52 = icmp eq i32 %51, 1
-  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.116 to i8*), i1 %52)
-  %53 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
-  store %struct.ListSignal$$Row* %53, %struct.ListSignal$$Row** %put.addr, align 8
-  %54 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
-  %55 = call i8* @nish_alloc_struct(i64 8)
-  %56 = bitcast i8* %55 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %56, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
-  %57 = call i1 @nish.ListSignal$$Row.insert(%struct.ListSignal$$Row* %54, i32 0, %struct.Row* %56)
-  br i1 %57, label %land.rhs.1, label %land.end.1
+  %44 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
+  call void @same(i8* bitcast ({ i64, [23 x i8] }* @.str.114 to i8*), %struct.ListSignal$$Row* %44, i8* bitcast ({ i64, [9 x i8] }* @.str.115 to i8*))
+  %45 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %added.addr, align 8
+  %46 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %45)
+  %47 = icmp eq i32 %46, 1
+  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.116 to i8*), i1 %47)
+  %48 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
+  store %struct.ListSignal$$Row* %48, %struct.ListSignal$$Row** %put.addr, align 8
+  %49 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
+  %50 = call i8* @nish_alloc_struct(i64 8)
+  %51 = bitcast i8* %50 to %struct.Row*
+  call void @Row.constructor(%struct.Row* %51, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %52 = call i1 @nish.ListSignal$$Row.insert(%struct.ListSignal$$Row* %49, i32 0, %struct.Row* %51)
+  br i1 %52, label %land.rhs.1, label %land.end.1
 
 land.rhs.1:
-  %58 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
-  %59 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %58)
-  %60 = icmp eq i32 %59, 1
+  %53 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
+  %54 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %53)
+  %55 = icmp eq i32 %54, 1
   br label %land.end.1
 
 land.end.1:
-  %61 = phi i1 [ false, %land.end ], [ %60, %land.rhs.1 ]
-  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.117 to i8*), i1 %61)
-  %62 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
-  call void @same(i8* bitcast ({ i64, [25 x i8] }* @.str.118 to i8*), %struct.ListSignal$$Row* %62, i8* bitcast ({ i64, [9 x i8] }* @.str.119 to i8*))
-  %63 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
-  store %struct.ListSignal$$Row* %63, %struct.ListSignal$$Row** %kept.addr, align 8
-  %64 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
+  %56 = phi i1 [ false, %land.end ], [ %55, %land.rhs.1 ]
+  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.117 to i8*), i1 %56)
+  %57 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %put.addr, align 8
+  call void @same(i8* bitcast ({ i64, [25 x i8] }* @.str.118 to i8*), %struct.ListSignal$$Row* %57, i8* bitcast ({ i64, [9 x i8] }* @.str.119 to i8*))
+  %58 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
+  store %struct.ListSignal$$Row* %58, %struct.ListSignal$$Row** %kept.addr, align 8
+  %59 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
   call void @Drop.constructor(%struct.Drop* %Drop.obj, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  %65 = call i32 @nish.ListSignal$$Row.retain$$Drop(%struct.ListSignal$$Row* %64, %struct.Drop* %Drop.obj, i32 1)
-  %66 = icmp eq i32 %65, 1
-  br i1 %66, label %land.rhs.2, label %land.end.2
+  %60 = call i32 @nish.ListSignal$$Row.retain$$Drop(%struct.ListSignal$$Row* %59, %struct.Drop* %Drop.obj, i32 1)
+  %61 = icmp eq i32 %60, 1
+  br i1 %61, label %land.rhs.2, label %land.end.2
 
 land.rhs.2:
-  %67 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
-  %68 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %67)
-  %69 = icmp eq i32 %68, 1
+  %62 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
+  %63 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %62)
+  %64 = icmp eq i32 %63, 1
   br label %land.end.2
 
 land.end.2:
-  %70 = phi i1 [ false, %land.end.1 ], [ %69, %land.rhs.2 ]
-  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.120 to i8*), i1 %70)
-  %71 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
-  call void @same(i8* bitcast ({ i64, [25 x i8] }* @.str.121 to i8*), %struct.ListSignal$$Row* %71, i8* bitcast ({ i64, [3 x i8] }* @.str.111 to i8*))
-  %72 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
-  store %struct.ListSignal$$Row* %72, %struct.ListSignal$$Row** %none.addr, align 8
-  %73 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
-  call void @nish.ListSignal$$Row.clear(%struct.ListSignal$$Row* %73)
-  %74 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
-  %75 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %74)
-  %76 = icmp eq i32 %75, 1
-  call void @expect(i8* bitcast ({ i64, [22 x i8] }* @.str.122 to i8*), i1 %76)
-  %77 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
-  %78 = call i8* @nish_alloc_struct(i64 8)
-  %79 = bitcast i8* %78 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %79, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
-  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %77, %struct.Row* %79)
-  %80 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
-  call void @same(i8* bitcast ({ i64, [24 x i8] }* @.str.123 to i8*), %struct.ListSignal$$Row* %80, i8* bitcast ({ i64, [3 x i8] }* @.str.124 to i8*))
-  call void @nish.ListSignal$$Row.constructor(%struct.ListSignal$$Row* %ListSignal$$Row.obj.2, %struct.Rt* %rt, i32 -5)
-  store %struct.ListSignal$$Row* %ListSignal$$Row.obj.2, %struct.ListSignal$$Row** %odd.addr, align 8
-  %81 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %odd.addr, align 8
-  %82 = call i8* @nish_alloc_struct(i64 8)
-  %83 = bitcast i8* %82 to %struct.Row*
-  call void @Row.constructor(%struct.Row* %83, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %81, %struct.Row* %83)
-  %84 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %odd.addr, align 8
-  call void @same(i8* bitcast ({ i64, [21 x i8] }* @.str.125 to i8*), %struct.ListSignal$$Row* %84, i8* bitcast ({ i64, [3 x i8] }* @.str.126 to i8*))
+  %65 = phi i1 [ false, %land.end.1 ], [ %64, %land.rhs.2 ]
+  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.120 to i8*), i1 %65)
+  %66 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %kept.addr, align 8
+  call void @same(i8* bitcast ({ i64, [25 x i8] }* @.str.121 to i8*), %struct.ListSignal$$Row* %66, i8* bitcast ({ i64, [3 x i8] }* @.str.111 to i8*))
+  %67 = call %struct.ListSignal$$Row* @nearEnd(%struct.Rt* %rt)
+  store %struct.ListSignal$$Row* %67, %struct.ListSignal$$Row** %none.addr, align 8
+  %68 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
+  call void @nish.ListSignal$$Row.clear(%struct.ListSignal$$Row* %68)
+  %69 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
+  %70 = call i32 @nish.ListSignal$$Row.epoch(%struct.ListSignal$$Row* %69)
+  %71 = icmp eq i32 %70, 1
+  call void @expect(i8* bitcast ({ i64, [22 x i8] }* @.str.122 to i8*), i1 %71)
+  %72 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
+  %73 = call i8* @nish_alloc_struct(i64 8)
+  %74 = bitcast i8* %73 to %struct.Row*
+  call void @Row.constructor(%struct.Row* %74, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %72, %struct.Row* %74)
+  %75 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %none.addr, align 8
+  call void @same(i8* bitcast ({ i64, [24 x i8] }* @.str.123 to i8*), %struct.ListSignal$$Row* %75, i8* bitcast ({ i64, [3 x i8] }* @.str.124 to i8*))
+  call void @nish.ListSignal$$Row.constructor(%struct.ListSignal$$Row* %ListSignal$$Row.obj.1, %struct.Rt* %rt, i32 -5)
+  store %struct.ListSignal$$Row* %ListSignal$$Row.obj.1, %struct.ListSignal$$Row** %odd.addr, align 8
+  %76 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %odd.addr, align 8
+  %77 = call i8* @nish_alloc_struct(i64 8)
+  %78 = bitcast i8* %77 to %struct.Row*
+  call void @Row.constructor(%struct.Row* %78, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  call void @nish.ListSignal$$Row.push(%struct.ListSignal$$Row* %76, %struct.Row* %78)
+  %79 = load %struct.ListSignal$$Row*, %struct.ListSignal$$Row** %odd.addr, align 8
+  call void @same(i8* bitcast ({ i64, [21 x i8] }* @.str.125 to i8*), %struct.ListSignal$$Row* %79, i8* bitcast ({ i64, [3 x i8] }* @.str.126 to i8*))
   ret void
 }
 
