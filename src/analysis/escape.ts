@@ -89,7 +89,7 @@ import {
 import { isFindCall } from "../checker/arrays"
 import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
-import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
+import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
 const STACK_ARRAY_BYTES: i32 = 4096
@@ -1800,6 +1800,41 @@ class EscapeAnalysis {
     return false
   }
 
+  /**
+   * `site` is the initializer of a local whose every use reads a scalar through
+   * it (`e.type`, `e.key.code`, `e.buf.value[0]`), so nothing keeps the address
+   * of the member a C tagged union's read copied. Any other use of the local or
+   * of the member answers false.
+   */
+  readsOnlyScalars(site: Node): boolean {
+    const holder = this.unit.parents.parentOf(site)
+    if (holder === null || holder.kind !== NodeKind.VarDecl || holder.children[2] !== site) {
+      return false
+    }
+    const local = this.unit.program.nodeLocals[holder.id]
+    if (local === null || this.isCaptured(local)) {
+      return false
+    }
+    for (const ref of this.refsOf(local)) {
+      let node = ref
+      let parent = this.unit.parents.parentOf(node)
+      while (
+        parent !== null &&
+        (parent.kind === NodeKind.Member || parent.kind === NodeKind.Index) &&
+        parent.children[0] === node
+      ) {
+        node = parent
+        parent = this.unit.parents.parentOf(node)
+      }
+      const type = this.table.stripNull(this.unit.program.nodeTypes[node.id])
+      const enumerated = this.table.isEnum(type) || this.table.isEnumMemberType(type)
+      if (!enumerated && !isNumeric(type) && type !== T_CPTR) {
+        return false
+      }
+    }
+    return true
+  }
+
   decide(): void {
     for (const site of this.sites) {
       const fresh: Local[] = []
@@ -1860,7 +1895,11 @@ class EscapeAnalysis {
       // that points at it, and the walk follows only the object: a member read
       // out of it (`return event.data.scalar`) is not seen to leave.
       const union = taggedMember(this.unit.program, this.table, site.node)
-      if (union !== null && union.tagged.some((member) => member.nested !== null)) {
+      if (
+        union !== null &&
+        union.tagged.some((member) => member.nested !== null) &&
+        !this.readsOnlyScalars(site.node)
+      ) {
         flow = FLOW_LEAKS
         escapes = true
       }

@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1184
+export const RULE_COUNT: i32 = 1185
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -229,6 +229,8 @@ const diagnosticRules = (): string[] => [
   "NL2323",
   "` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array",
   "NL2334",
+  ": a C header describes a struct by its fields alone, and this layout holds a C union or is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs",
+  "NL2974",
   "` cannot hold a `Secret`: an element, a `Result` payload or a type argument outlives the function that made the secret, which then can neither return nor wipe it; hold a `Secret` in a local or a parameter",
   "NL2429",
   " and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it",
@@ -291,8 +293,6 @@ const diagnosticRules = (): string[] => [
   "NL2947",
   "`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`",
   "NL2723",
-  ": a C header describes a struct by its fields alone, and this layout is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs",
-  "NL2974",
   ": a presence field is a `boolean` that is not `readonly` and records whether one other field's key was given; it is off the wire, so no option renames it, makes it optional or records it",
   "NL2592",
   "`sort` takes one comparator: write `xs.sort((a, b) => a - b)`, a function answering a negative number, zero or a positive number (without one JavaScript compares the elements as strings)",
@@ -733,6 +733,8 @@ const diagnosticRules = (): string[] => [
   "NL2565",
   "` runs it on several threads at once: a parallel body may read what its caller owns and write nothing but its result",
   "NL2345",
+  "`, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`",
+  "NL2981",
   "`): an awaited call's frame is nested in its caller's, so recursion through `await` has no size — write it as a loop",
   "NL2648",
   "`, and may move that element or put another in its slot before the store; compute the right side into a local first",

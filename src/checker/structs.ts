@@ -1956,6 +1956,13 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
       ctx.error(written, compactLayoutFieldMessage(owner.name, name, target))
       return
     }
+    if (ctx.table.isRanged(type)) {
+      ctx.error(
+        written,
+        `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in \`CBits<u32, 3>\``
+      )
+      return
+    }
     ctx.error(
       written,
       `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``

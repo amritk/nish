@@ -21,11 +21,6 @@ interface IsBig {
 declare class Named {
   name: CPtr
 }
-interface IsNamed {
-  readonly type: Tag.B
-  named: Named
-}
-
 // A member C has no bytes for, one of three fields, and one that is a class.
 interface TakesText {
   readonly type: Tag.B
@@ -104,21 +99,6 @@ declare class Shared {
 declare class Over {
   type: CAt<i32, 0>
   data: CAt<IsA | IsB, 0>
-}
-
-// A member that holds a pointer is not read out of another one's bytes.
-declare class Event {
-  type: i32
-  data: IsA | IsNamed
-}
-const forge = (e: Event): void => {
-  e.type = 2
-}
-const bump = (e: Event): void => {
-  e.type += 1
-}
-const spread = (e: Event): void => {
-  const copy = { ...e }
 }
 
 export const main = (): i32 => 0

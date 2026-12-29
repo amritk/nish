@@ -301,7 +301,7 @@ const refuseMarkedExport = (ctx: CheckContext, use: ExportedLayoutUse): void => 
   if (marked !== null) {
     ctx.error(
       use.node,
-      `\`declare class ${marked.name}\` cannot be ${use.position}: a C header describes a struct by its fields alone, and this layout is stated with \`CPacked\`, \`CAligned\`, \`CSized\`, \`CAt\` or \`CBits\`, so export a function that takes the values it needs`
+      `\`declare class ${marked.name}\` cannot be ${use.position}: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with \`CPacked\`, \`CAligned\`, \`CSized\`, \`CAt\` or \`CBits\`, so export a function that takes the values it needs`
     )
   }
 }
