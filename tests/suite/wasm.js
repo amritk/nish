@@ -286,6 +286,7 @@ const hashSeedChecks = async () => {
     fs.mkdirSync(at(as), { recursive: true })
     const triple = target === null ? [] : ["--target", target]
     const types = ["--emit-dts", at(`${as}/main.d.ts`)]
+    // strict: a page's library with a keyed Map or Set builds under the default, as #3693's did.
     return spawnAsync(NISH, [file, ...triple, ...flags, ...types, "-o", `${at(as)}${path.sep}`], {
       cwd: root,
       encoding: "utf8",
