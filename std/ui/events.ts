@@ -100,6 +100,17 @@ export class UiEvent {
   x: f64 = 0
   /** How far the pointer is from the top edge of the picture. */
   y: f64 = 0
+  /** How far the wheel moved to the right, in the pixels of `UiNode.x`. 0 for other events. */
+  wheelX: f64 = 0
+  /** How far the wheel moved down. */
+  wheelY: f64 = 0
+  /**
+   * How far the finger moved to the right since the last event of a drag, in the pixels of
+   * `UiNode.x`. The first event of a drag has all of it since the press. 0 for other events.
+   */
+  dragX: f64 = 0
+  /** How far the finger moved down since then. */
+  dragY: f64 = 0
   /**
    * The `MOUSE_` button of `nish/term` that went down or came up. For a move it is
    * `MOUSE_LEFT` while a node holds the pointer, and otherwise `MOUSE_NONE`.
@@ -116,17 +127,6 @@ export class UiEvent {
   code: i32 = 0
   /** An `ACTION_` constant of `nish/term`, or 0 for the wheel. */
   action: i32 = 0
-  /** How far the wheel moved to the right, in the pixels of `UiNode.x`. 0 for other events. */
-  wheelX: f64 = 0
-  /** How far the wheel moved down. */
-  wheelY: f64 = 0
-  /**
-   * How far the finger moved to the right since the last event of a drag, in the pixels of
-   * `UiNode.x`. The first event of a drag has all of it since the press. 0 for other events.
-   */
-  dragX: f64 = 0
-  /** How far the finger moved down since then. */
-  dragY: f64 = 0
   /** Whether the handler asked for the next one up. @internal */
   isPassed: boolean = false
 
@@ -417,17 +417,19 @@ export class Input {
   readonly focus: Focus
   private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
-  // Where the pointer was last, unless it has left.
+  // Where the pointer was last, when `isIn`.
   private lastX: f64 = 0
   private lastY: f64 = 0
-  private isIn: boolean = false
   private readonly sides: Sides = new Sides()
-  // The finger that is followed, or -1, and where it was when it last did something.
-  private finger: i32 = -1
+  // Where the finger that is followed was when it last did something.
   private fromX: f64 = 0
   private fromY: f64 = 0
   // What the finger landed on.
   private touched: UiNode | null = null
+  // The finger that is followed, or -1.
+  private finger: i32 = -1
+  // Whether the pointer is over the picture.
+  private isIn: boolean = false
   // Whether the finger stopped something that was gliding, so that it clicks nothing.
   private isCatch: boolean = false
 

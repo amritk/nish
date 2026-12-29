@@ -199,15 +199,16 @@ export class VirtualList {
   readonly rows: Row[] = []
   private readonly ui: Ui
   private readonly body: UiNode
-  private readonly build: BuildRow
   private readonly scope: Scope
   private readonly each: f64
   private readonly heights: Heights | null
+  // Where `scrollToIndex` left the list.
+  private aimed: f64 = 0
+  private readonly build: BuildRow
   private firstSeen: i32 = -1
   private lastSeen: i32 = -1
-  // The item `scrollToIndex` was asked for, and where that left the list.
+  // The item `scrollToIndex` was asked for.
   private wanted: i32 = -1
-  private aimed: f64 = 0
 
   /** @internal */
   constructor(ui: Ui, count: Signal<i32>, height: i32, isMeasured: boolean, build: BuildRow) {
