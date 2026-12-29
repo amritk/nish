@@ -54,7 +54,7 @@ export const gfxDemosSections = () => {
     // left-out links (a lock's wait, a channel), the _headers rules and their
     // two twins, the service worker's and the
     // reload guard's after them, never need one.
-    const GFX_DEMOS_CHECKS = 65
+    const GFX_DEMOS_CHECKS = 69
     const GFX_DEMOS_CHECKS_NO_BROWSER = 28
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
@@ -191,8 +191,8 @@ const uiPixelChecks = () => {
 }
 
 export const uiProgramsSections = () => {
-  // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, std/font and std/png ---
-  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_layout_*/`,
+  // --- WP92 S3, S4 and S6 to S9: std/ui/node, dirty, app, layout, paint, atlas, text, events, focus and controls, std/font and std/png ---
+  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_input_*/`, `ui_layout_*/`,
   // `ui_paint_*/`, `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
   // because it imports `nish/ui/node`, `nish/font/ttf` or `nish/png`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
@@ -204,13 +204,13 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|editor|layout|paint|scenario|text)|font|png)_/.test(name) &&
+          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|text)|font|png)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
         only
       )
     ) {
@@ -526,6 +526,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-help.mjs",
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",

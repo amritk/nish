@@ -1140,6 +1140,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-help.mjs",
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
@@ -3538,6 +3539,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-help.mjs",
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
@@ -3595,12 +3597,13 @@ export const workflowPermissionsSections = async () => {
           "bench/gfx-sprites/main.ts",
           "bench/gfx-idle/main.ts",
           "tests/gfx/idle-x11.c",
-          // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+          // tests/gfx/checks/ui.js builds all of examples/ui on both backends,
           // and mutants of the runner's own text.
           "tests/gfx/checks/ui.js",
           "std/ui/app.ts",
           "examples/ui/todos.ts",
           "examples/ui/hud.ts",
+          "examples/ui/controls.ts",
         ],
       }, // The same three commands on the Metal row.
       gfxMacos: {
@@ -3633,6 +3636,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-help.mjs",
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
@@ -3690,12 +3694,13 @@ export const workflowPermissionsSections = async () => {
           "bench/gfx-sprites/main.ts",
           "bench/gfx-idle/main.ts",
           "tests/gfx/idle-x11.c",
-          // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+          // tests/gfx/checks/ui.js builds all of examples/ui on both backends,
           // and mutants of the runner's own text.
           "tests/gfx/checks/ui.js",
           "std/ui/app.ts",
           "examples/ui/todos.ts",
           "examples/ui/hud.ts",
+          "examples/ui/controls.ts",
         ],
       },
       // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
