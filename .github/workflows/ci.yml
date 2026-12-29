@@ -2601,7 +2601,9 @@ jobs:
     # DIAGNOSIS ONLY (#4389), replaced before this merges: it reads two archives
     # of earlier runs, so it answers without waiting for the `test` shards.
     needs: [scope]
-    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' }}
+    # An edit to this job alone leaves the lane off (docs/wp10-ci.md), so the
+    # diagnosis runs whatever the lane says, and ci-gate is red until it goes.
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
