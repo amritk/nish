@@ -49,6 +49,7 @@ import {
   summarise,
 } from "./suite/harness.js"
 import { ciCostSections } from "./suite/ci-cost.js"
+import { codeReservationsSections } from "./suite/code-reservations.js"
 import {
   fileSections,
   fnrefWasiSections,
@@ -363,5 +364,6 @@ await outputKeySections()
 await linkGroupsSections()
 syncMainSections()
 ciCostSections()
+codeReservationsSections()
 
 summarise()

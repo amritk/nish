@@ -122,6 +122,7 @@ export const KEYED_SECTIONS = [
   "linkGroups",
   "syncMain",
   "ciCost",
+  "codeReservations",
 ]
 
 /**

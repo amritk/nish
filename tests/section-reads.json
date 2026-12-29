@@ -11394,6 +11394,18 @@
         "docs/wp92-signals"
       ]
     },
+    "codeReservations": {
+      "files": [
+        ".claude/plans/*.plan.md",
+        "package.json",
+        "scripts/codes-registry.js",
+        "scripts/gen-diagnostic-codes.mjs",
+        "src/diagnostics/codes.ts"
+      ],
+      "lists": [
+        ".claude/plans"
+      ]
+    },
     "computedSkip": {
       "files": [
         "docs/AI.md",
@@ -11996,6 +12008,7 @@
     },
     "diagnostics": {
       "files": [
+        ".claude/plans/*.plan.md",
         "docs/AI.md",
         "docs/reference/diagnostics/**",
         "docs/security/**",
@@ -21616,6 +21629,7 @@
         "tests/wordings/wordings_lib.ts"
       ],
       "lists": [
+        ".claude/plans",
         "runtime",
         "runtime/gfx",
         "std",
