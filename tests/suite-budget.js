@@ -15,11 +15,10 @@ import fs from "node:fs"
 
 /**
  * A piece fails when it takes more than `TIMES` its row and more than `OVER`
- * seconds past it. The two are set from seventeen whole green runs, each piece
- * held to the median of the others: at twice the row and 30 s, six pieces would
- * have failed in runs where nothing was wrong, the furthest at 2.7 times its
- * row or 34 s past it, and at these none would have. Runners differ by nearly a
- * factor of two (docs/wp10-ci.md).
+ * seconds past it. The two are set from eighteen whole green runs, cut into pieces
+ * as the harness cuts them: the furthest any piece went was 2.7 times its row,
+ * two thirds of the way to its limit, and the next 61% of the way. That leaves
+ * half as much again for a slower runner; 3 times and 45 s would leave a tenth.
  */
 export const TIMES = 4
 export const OVER = 90
@@ -33,19 +32,32 @@ export const OVER = 90
  * to size a shard, and `shardOne` there already counts these.
  */
 export const OWN_ROWS = {
-  playground: 300,
-  ctAsmConstantTime: 106,
+  playground: 298,
   realtimeBench: 93,
-  cImport: 44,
+  ctAsmConstantTime: 82,
+  suiteBudget: 61,
+  cImport: 60,
+  netRelayF64: 45,
   hostDatagramE2e: 44,
-  sandbox: 41,
-  suiteBudget: 40,
-  ciScope: 34,
+  sandbox: 42,
+  ciScope: 39,
+  stdTextIndexOf: 37,
+  netHttp2TlsClock: 35,
+  linkSpecimensSize0: 27,
   gameInstall: 26,
-  netHttp2TlsClock: 26,
-  cpuLevel: 23,
-  netRelayF64: 21,
+  nishSimd: 26,
+  cpuLevel: 24,
+  fileFixtures: 21,
+  threadChannelStringMany: 18,
+  interopLib: 17,
+  netHttpServerFlush: 15,
   syncMain: 15,
+  runFfiStringChecks: 14,
+  signals: 12,
+  temporalTzdata: 12,
+  arenaUsingExitPaths: 11,
+  cryptoDit: 11,
+  tlsRecordSizeLimit: 11,
 }
 
 /**
@@ -154,10 +166,10 @@ export const stopwatch = (now) => {
       close(printed)
       report()
     },
-    /** A check or a skip was printed: `true` passed, `false` failed, `null` skipped. */
+    /** A check was printed, which passed if `ok`. A skip is no line of a piece. */
     line: (ok) => {
       printed = now()
-      if (open !== null && ok !== null) {
+      if (open !== null) {
         open.piece[ok ? "passed" : "failed"]++
       }
     },

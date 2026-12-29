@@ -296,7 +296,6 @@ delete process.env.NISH_SKIP_REPORT
 export const skip = (reason) => {
   console.log(`SKIP  ${reason}`)
   skipped.push(reason)
-  watch?.line(null)
   if (SKIP_REPORT) {
     fs.appendFileSync(SKIP_REPORT, `${JSON.stringify({ reason })}\n`)
   }

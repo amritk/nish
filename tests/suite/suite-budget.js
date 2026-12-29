@@ -29,7 +29,7 @@ import { KEYED_SECTIONS } from "./sections.js"
  * last measured, plus 5%. It is here and not in `tests/shard-costs.json`,
  * because `scripts/ci-scope.mjs` takes every number there for a section's.
  */
-const TOTAL = 11035
+const TOTAL = 11333
 
 /** What is wrong with the rows' sum, or null. */
 const totalProblem = (costs, total) => {
@@ -569,7 +569,6 @@ export const suiteBudgetSections = () => {
   })
   clocked.at(30)
   clocked.section("b")
-  clocked.line(null)
   clocked.at(33)
   clocked.section("a")
   clocked.at(40)
@@ -606,7 +605,12 @@ export const suiteBudgetSections = () => {
     other.at(13)
     other.line(true)
   })
-  const timed = [...clocked.end(), ...other.end()].map((p) => [
+  const unprinted = made()
+  unprinted.section("to the end")
+  unprinted.at(3)
+  unprinted.line(true)
+  unprinted.at(9)
+  const timed = [...clocked.end(), ...other.end(), ...unprinted.end()].map((p) => [
     p.key,
     p.link,
     p.seconds,
@@ -627,6 +631,7 @@ export const suiteBudgetSections = () => {
       ["c", false, 60 - 58, 1, 0, true],
       ["last", false, 4, 1, 0, true],
       ["serial", true, 13 - 9, 1, 0, true],
+      ["to the end", false, 9, 1, 0, true],
     ]),
     JSON.stringify(timed)
   )
