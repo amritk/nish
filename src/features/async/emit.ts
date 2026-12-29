@@ -353,13 +353,15 @@ const emitLaneEnd = (emitter: Emitter, index: i32, ok: string): void => {
 /** Suspending member `member`, a call of `sig` with its frame at `base`, has finished: read its answer's arm. */
 const emitMemberEnd = (emitter: Emitter, sig: FunctionSig, member: i32, base: string): void => {
   const index = laneCallOf(emitter, member)
-  if (index < 0 || member >= emitter.asyncHeads.length) {
+  if (
+    index < 0 ||
+    member >= emitter.asyncHeads.length ||
+    member >= emitter.asyncCounts.length ||
+    member >= emitter.asyncAbis.length
+  ) {
     return
   }
   const head = emitter.asyncHeads[member]
-  if (member >= emitter.asyncCounts.length || member >= emitter.asyncAbis.length) {
-    return
-  }
   const count = emitter.asyncCounts[member]
   const abi = emitter.asyncAbis[member]
   const answer = answerOf(emitter, sig, base, head, count, abi)
@@ -681,6 +683,19 @@ const emitLaneRecords = (emitter: Emitter, count: i32): void => {
   }
 }
 
+/** Where in `block` the last instruction that calls `name` is, or -1. */
+const lastCallIn = (block: IRBlock, name: string): i32 => {
+  const named = ` @${name}(`
+  let at = block.instructions.length - 1
+  while (at >= 0 && at < block.instructions.length) {
+    if (block.instructions[at].indexOf(named) >= 0) {
+      return at
+    }
+    at = at - 1
+  }
+  return -1
+}
+
 /**
  * Put the call of `callee`, which never suspends and was just emitted as a
  * plain call, inside the lane whose cast record is `lane`: its arguments,
@@ -690,37 +705,33 @@ const emitLaneRecords = (emitter: Emitter, count: i32): void => {
  */
 const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): void => {
   const fn = emitter.fn
-  const named = ` @${callee.name}(`
   let b = fn.blocks.length - 1
   while (b >= 0) {
     const block = fn.blocks[b]
-    let at = block.instructions.length - 1
-    while (at >= 0 && at < block.instructions.length) {
-      if (block.instructions[at].indexOf(named) >= 0) {
-        const rest: string[] = []
-        for (let k = at; k < block.instructions.length; k = k + 1) {
-          rest.push(block.instructions[k])
-        }
-        while (block.instructions.length > at) {
-          block.instructions.pop()
-        }
-        const resumed = fn.current
-        fn.current = block
-        fn.emit(laneCall(emitter, "nish_async_lane_enter", lane))
-        if (rest.length > 0) {
-          block.instructions.push(rest[0])
-        }
-        fn.emit(laneCall(emitter, "nish_async_lane_leave", lane))
-        for (let k = 1; k < rest.length; k = k + 1) {
-          block.instructions.push(rest[k])
-        }
-        fn.current = resumed
-        return
+    const at = lastCallIn(block, callee.name)
+    if (at >= 0) {
+      const rest: string[] = []
+      for (let k = at; k < block.instructions.length; k = k + 1) {
+        rest.push(block.instructions[k])
       }
-      at = at - 1
+      while (block.instructions.length > at) {
+        block.instructions.pop()
+      }
+      const resumed = fn.current
+      fn.current = block
+      fn.emit(laneCall(emitter, "nish_async_lane_enter", lane))
+      for (let k = 0; k < rest.length; k = k + 1) {
+        block.instructions.push(rest[k])
+        if (k === 0) {
+          fn.emit(laneCall(emitter, "nish_async_lane_leave", lane))
+        }
+      }
+      fn.current = resumed
+      return
     }
     b = b - 1
   }
+  asyncFail(emitter, "an `awaitAll` call that was not lowered to a call of its function")
 }
 
 /**
