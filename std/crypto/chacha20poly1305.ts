@@ -61,7 +61,7 @@
  *  with no secret branch and no secret-addressed load. The fixture holds copies
  *  of those functions, because the check reads one compiled module;
  *  `tests/link/crypto_chacha20poly1305` holds the copies to these originals, and
- *  runs both representations on every target.
+ *  runs both representations natively and on wasm32.
  *
  * Private names carry the `chacha20` / `poly1305` prefix because a `std/`
  * module's private functions share the importing program's flat symbol
@@ -742,7 +742,7 @@ const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
 /**
  * Feeds the one block in the 16 bytes of `m` to `h`, with its bit at 2^128
  * when `whole`. Apart from `poly1305Blocks` so that the 26-bit limbs take it
- * without a loop: one costs wasm32 1% to 2% of a 64-byte `open`.
+ * without a loop: one costs wasm32 about 1% of a 64-byte `open`.
  */
 const poly1305One = (h: u64[], r: u64[], m: u8[], whole: boolean): void => {
   if (mulHighIsNative()) {

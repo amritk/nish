@@ -158,7 +158,7 @@ the addition of `s`, each for both representations, and the tag compare,
 with no secret branch and no secret-addressed load. The fixture holds copies
 of those functions, because the check reads one compiled module;
 `tests/link/crypto_chacha20poly1305` holds the copies to these originals, and
-runs both representations on every target.
+runs both representations natively and on wasm32.
 
 </scalar-detail>
 

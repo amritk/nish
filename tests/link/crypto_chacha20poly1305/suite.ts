@@ -11,7 +11,8 @@
 // chacha20_counter_test.json, which run the counter to its last value and past
 // it. Last, tests/cases/ct_asm_chacha20poly1305's copies of the Poly1305 cores
 // are held to the module: they must compute the same tags. The 64-bit limbs
-// and the 26-bit ones both run here on every target, whichever the module took.
+// and the 26-bit ones both run here, whichever the module took: natively it is
+// the first, and in the `--profile wasi` build the second.
 //
 // The suite is a function rather than `main` so that `crypto_chacha20poly1305_f64` can run
 // the same checks with `--number-mode f64`.
@@ -144,8 +145,8 @@ const fixtureTag = (key: u8[], msg: u8[]): string => {
 
 /**
  * The same on the copies of the 64-bit-limb functions, which the module takes
- * only where the wide multiply is native: here they run on every target, on
- * the software `mulHigh` where there is no other.
+ * only where the wide multiply is native: here they run wherever the suite
+ * does, on the software `mulHigh` where there is no other.
  */
 const fixtureTag64 = (key: u8[], msg: u8[]): string => {
   const h: u64[] = new Array<u64>(5);
@@ -554,6 +555,55 @@ export const runSuite = (): i32 => {
     "e33594d7505e43b900000000000000003394d7505e4379cd0100000000000000" +
     "00000000000000000000000000000000",
     "13000000000000000000000000000000"
+  );
+
+  // --- Poly1305 at the 64-bit words' carries ------------------------------------
+  // No RFC 8439 vector tells these carries from ones that are off by one. The
+  // tags are those of the Python cryptography package 50.0.1 (OpenSSL).
+  tagBoth(
+    t,
+    "word carries: a carry out of a full middle word is one, not two",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000",
+    "feffffffffffffff0000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the fold's carry runs through a full middle word",
+    "0500000000000000000000000000000000000000000000000000000000000000",
+    "00000000000000000000000000000000faffffffffffffffffffffffffffffff",
+    "0a000000000000000000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the low word is 0 and the high word all ones, below 2^130 - 5",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000ffffffffffffffff00000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "0000000000000000ffffffffffffffff"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 2^130 - 1",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff00000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "04000000000000000000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 3 * 2^128 - 1",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff00000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 3 * 2^128",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000"
   );
 
   // --- The two representations against each other ------------------------------

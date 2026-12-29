@@ -63,6 +63,24 @@ PASS  A.3 test vector #10: 5*H+L reduction makes a 131-bit intermediate, on the 
 PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result
 PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result, on the ct_asm fixture's copies
 PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result, on the fixture's 64-bit limbs
+PASS  word carries: a carry out of a full middle word is one, not two
+PASS  word carries: a carry out of a full middle word is one, not two, on the ct_asm fixture's copies
+PASS  word carries: a carry out of a full middle word is one, not two, on the fixture's 64-bit limbs
+PASS  word carries: the fold's carry runs through a full middle word
+PASS  word carries: the fold's carry runs through a full middle word, on the ct_asm fixture's copies
+PASS  word carries: the fold's carry runs through a full middle word, on the fixture's 64-bit limbs
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5, on the ct_asm fixture's copies
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 2^130 - 1
+PASS  word carries: the polynomial part is exactly 2^130 - 1, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 2^130 - 1, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 3 * 2^128
+PASS  word carries: the polynomial part is exactly 3 * 2^128, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 3 * 2^128, on the fixture's 64-bit limbs
 PASS  the 26-bit and the 64-bit limbs differ on none of 324 messages
 PASS  A.4 test vector #1
 PASS  A.4 test vector #2
@@ -109,4 +127,4 @@ PASS  Wycheproof chacha20_poly1305_test.json: 325 of 325 cases ran (256 valid, 6
 PASS  Wycheproof chacha20_counter_test.json: 14 of 42 cases ran (11 valid, 3 invalid refused), 0 failed, 28 skipped as XChaCha20, which std does not have
 PASS  the fixture's tag compare matches the §2.8.2 tag in place
 PASS  the fixture's tag compare refuses a flipped bit in each of the sixteen bytes
-chacha20poly1305: 111 passed, 0 failed, 0 skipped
+chacha20poly1305: 129 passed, 0 failed, 0 skipped
