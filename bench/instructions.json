@@ -28,7 +28,7 @@
     "Mandelbrot": { "inner": 500, "instructions": 153310669 },
     "Storage": { "inner": 1000, "instructions": 426040781, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "crypto-aes128gcm-seal": { "size": 16384, "iterations": 40, "instructions": 95973205, "commit": "7a8009233", "valgrind": "valgrind-3.26.0" },
-    "crypto-chacha20poly1305-seal": { "size": 16384, "iterations": 120, "instructions": 83910158, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
+    "crypto-chacha20poly1305-seal": { "size": 16384, "iterations": 120, "instructions": 70130783, "commit": "705404b4", "valgrind": "valgrind-3.22.0" },
     "crypto-sha256": { "size": 1048576, "iterations": 2, "instructions": 123979154 },
     "crypto-sha512": { "size": 1048576, "iterations": 2, "instructions": 87346948 },
     "crypto-sha3-256": { "size": 1048576, "iterations": 2, "instructions": 113753483, "commit": "7903a8aa7", "valgrind": "valgrind-3.22.0" },
