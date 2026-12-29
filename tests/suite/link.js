@@ -9,6 +9,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { openLinkGroups, readGroups } from "../link-groups.js"
 import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
+import { Tree, outputKey } from "../output-key.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
@@ -281,20 +282,21 @@ export const poolLinkSelectedSections = async () => {
   // after it are reported then, in order, with it.
   const linkSelected = pickedLinkTests.filter((name) => linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
-  // `--link-results`: a program whose every input matches a run in which all
-  // its checks passed replays that run's record (tests/link-results.js). An
+  // `--link-results`: a program whose output key matches a run in which all its
+  // checks passed replays that run's record (tests/link-results.js). An
   // `--update-link-goldens` run writes goldens, so it neither reads nor keeps.
+  const linkTree = new Tree(root)
   const linkResults = openLinkResults({
     file: UPDATE_LINK_GOLDENS ? null : LINK_RESULTS_FILE,
     base:
       LINK_RESULTS_FILE === null
         ? ""
-        : linkResultsBase({ nish: NISH, argv: withoutShare(withoutExact(process.argv.slice(2))) }),
+        : linkResultsBase({ argv: withoutShare(withoutExact(process.argv.slice(2))) }),
+    keyOf: (name) => outputKey(linkTree, NISH, name),
     never: LINK_READ_LATER,
   })
   // `--share`: a program that replays is not built at all, so what is left is
-  // what shares. A shared run keeps no record, because a record says that the
-  // program built alone passes.
+  // what shares, and every answer has to be in before the programs are grouped.
   const replays = new Map()
   const replayOf = (name) => {
     if (!replays.has(name)) {
@@ -302,13 +304,21 @@ export const poolLinkSelectedSections = async () => {
     }
     return replays.get(name)
   }
+  const mayShare = linkSelected.filter((name) => SHARE.has(name))
+  await pool(mayShare, LINK_JOBS, replayOf)
+  const toShare = []
+  for (const name of mayShare) {
+    if ((await replayOf(name)) === null) {
+      toShare.push(name)
+    }
+  }
   const sharing =
     SHARE.size === 0
       ? null
       : await openSharing({
           rules: openLinkGroups(),
           groups: readGroups(),
-          names: new Set(linkSelected.filter((name) => SHARE.has(name) && replayOf(name) === null)),
+          names: new Set(toShare),
           outDir: path.join(buildDir, "link-groups"),
           alone: runLinkProgram,
         })
@@ -319,15 +329,12 @@ export const poolLinkSelectedSections = async () => {
     }
   }
   const runOrReplay = async (name) => {
-    const kept = replayOf(name)
+    const kept = await replayOf(name)
     if (kept !== null) {
       return { ...kept, name }
     }
-    if (sharing?.has(name)) {
-      return sharing.run(name)
-    }
-    const record = await runLinkProgram(name)
-    linkResults.keep(name, record, path.join(buildDir, "link", name))
+    const record = await (sharing?.has(name) ? sharing.run(name) : runLinkProgram(name))
+    await linkResults.keep(name, record)
     return record
   }
   await pool(linkSelected, LINK_JOBS, async (name, at) => {
@@ -346,14 +353,18 @@ export const poolLinkSelectedSections = async () => {
   }
   if (LINK_RESULTS_FILE !== null && !UPDATE_LINK_GOLDENS) {
     linkResults.save()
-    const refusedWhy = new Map()
-    for (const why of linkResults.refused.values()) {
-      refusedWhy.set(why, (refusedWhy.get(why) ?? 0) + 1)
+    const reasons = (whys) => {
+      const counts = new Map()
+      for (const why of whys.values()) {
+        counts.set(why, (counts.get(why) ?? 0) + 1)
+      }
+      return counts.size > 0 ? ` (${[...counts].map(([why, n]) => `${n}: ${why}`).join("; ")})` : ""
     }
     console.log(
       `link results: ${linkResults.replayed.length} of ${linkSelected.length} program(s) replayed, ` +
-        `${linkResults.kept.length} built and kept, ${linkResults.refused.size} not kept` +
-        (refusedWhy.size > 0 ? ` (${[...refusedWhy].map(([why, n]) => `${n}: ${why}`).join("; ")})` : "") +
+        `${linkResults.kept.length} built and kept, ` +
+        `${linkResults.refused.size} not kept${reasons(linkResults.refused)}, ` +
+        `${linkResults.unkeyed.size} given no key${reasons(linkResults.unkeyed)}` +
         ` -> ${path.relative(root, LINK_RESULTS_FILE)}`
     )
   }

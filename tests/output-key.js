@@ -7,10 +7,9 @@
  * `outputKey` compiles one program of `tests/link` in one checkout, the way
  * `runLinkProgram` in `tests/suite/harness.js` does, and hashes everything the
  * program's checks could see. Two checkouts that give a program the same key
- * build and run it the same, so a run in one answers for the other. That is a
- * finer question than `tests/link-results.js` asks: its key holds the compiler
- * and all of `std/` byte for byte, so any `src/` change is a new key for every
- * program, where this one moves only for the programs whose output moved.
+ * build and run it the same, so a run in one answers for the other: a change to
+ * `src/` moves only the programs whose output it moved. `scripts/output-moved.mjs`
+ * asks it of two checkouts, and `tests/link-results.js` of two runs.
  *
  * **`output`** is what the compiler answered: every file it wrote and its
  * diagnostics, once for each compile the harness makes. That is the build that is
@@ -301,8 +300,8 @@ const relativeReads = (tree, dirs, rel, text) => {
 
 /**
  * Every path of the checkout the program names, in quotes or in a command line.
- * `namedOutsidePath` stops at the first name and passes over what the link-results
- * key holds whole (`std/`, `runtime/`, the harness), so it is asked again with
+ * `namedOutsidePath` stops at the first name and passes over `std/`, `runtime/`
+ * and the harness, so it is asked again with
  * each answer until it has none, and `rooted` finds the names it passes over.
  *
  * @returns {{paths: string[], refusal: string | null}}

@@ -5,44 +5,37 @@
  *   node tests/run.js --link-results build/cache/link-results/shard-3.json --shard 3/9
  *
  * A link program is a compile, a link, a run and the checks on what they
- * wrote; it reads the compiler under test, std/, the runtime and the link
- * recipe, its own directory and the tests/link directories it imports, the
- * toolchain, and the harness that runs it. When none of those changed since a
- * run in which every one of its checks passed, the same checks pass again, so
- * a pull request's second push replays the first one's record instead of
- * building the program again. The `test` job keeps the file in the Actions cache, per
- * shard (`docs/wp10-ci.md`, "Link-program results across runs"); the
- * Release PR's run and the release never read it.
+ * wrote. Its output key (`outputKey` in tests/output-key.js) hashes what the
+ * compiler answers for it and everything its link and its run read, so when the
+ * key is the one of a run in which every check passed, the same checks pass
+ * again, and a pull request's second push replays the first one's record instead
+ * of building the program again. A change to the compiler, `std/` or `runtime/`
+ * that leaves a program's output alone leaves its record good. The `test` job
+ * keeps the file in the Actions cache, per shard (`docs/wp10-ci.md`,
+ * "Link-program results across runs"); the Release PR's run and the release
+ * never read it.
  *
- * **What the key covers** (`baseKey`, then each program's own):
+ * **What the key covers** is the program's output key, and what that key says it
+ * cannot see (`baseKey`):
  *
- *   - the compiler under test, byte for byte, and the suite's flags other
- *     than the ones that only place work (`--shard`, `--jobs`, `--seed`,
- *     `--link-results`): the seed is in the binary already;
- *   - the harness: tests/run.js and every file it imports, followed through
- *     relative imports, so any edit to the suite's code is a new key;
- *   - every file under std/ and runtime/, scripts/build.sh, package.json and
- *     nish-capabilities.lock.json. All of std/, not the modules a compile
- *     writes: a library of generics writes no `.ll` of its own
- *     (`std/collections.ts`), so no output names it;
+ *   - the suite's flags other than the ones that only place work
+ *     (`PLACING_FLAGS`);
+ *   - the files that decide how a program is run and when a record is kept
+ *     (`JUDGES`), package.json, package-lock.json and nish-capabilities.lock.json;
  *   - the toolchain and the tools a run drives, by `--version`; Node's version,
  *     the platform, the architecture, the kernel release, glibc, the CPU's
  *     model and feature flags (a kernel path the runtime picks at run time),
  *     the core count; and the variables a build or a run reads (`ENV_KEYS`,
- *     and every `NISH_*`);
- *   - the program's directory and every tests/link directory it imports by a
- *     relative path, followed transitively, each whole by content.
+ *     and every `NISH_*`).
  *
  * **What is never kept**, so always run: a record with a failed check, or no
  * check, or a log line (an `--update` run writes goldens); a program a later
- * section reads the output of (`never`, `LINK_READ_LATER` in tests/run.js);
- * a program that wrote no module (a rejection); a program whose compile names
- * a source outside std/ and its directories, or whose relative imports leave
- * them; and a program any file of whose directory names a path of the
- * checkout outside them in a string (`"tests/json-suite/..."`,
- * `` `runtime/${f}` ``, `"../../README.md"`) or a word of `args`: such a
- * program can read that file at run time, which no compile names. A path
- * built at run time from pieces is the one read this cannot find.
+ * section reads the output of (`never`, `LINK_READ_LATER` in
+ * tests/suite/harness.js); and a program with no output key.
+ *
+ * **A test that passed in a shared program is kept too** (`--share`): the entry
+ * needs no build directory, and a pass there is a pass built alone
+ * (tests/suite/link-groups.js).
  *
  * **Age.** A record replays for `MAX_AGE_MS` after the run that built it,
  * and a replay carries that time forward unchanged, so the clock (a
@@ -59,7 +52,7 @@ import { fileURLToPath } from "node:url"
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 /** Bumped when what the key covers changes, so an older file is never read as this one. */
-export const FORMAT = "link-results 2"
+export const FORMAT = "link-results 3"
 
 /** The suite's flags that only place work, each with the value after it. */
 export const PLACING_FLAGS = ["--shard", "--jobs", "--seed", "--link-results"]
@@ -110,12 +103,24 @@ export const TOOLS = [
 /** The root-level entries no program names as an input: generated, or not the project's. */
 const NOT_INPUTS = new Set(["node_modules", "build", ".git"])
 
-/** What the base key holds whole, so a program may name it. */
-export const BASE_INPUTS = [
-  "std",
-  "runtime",
-  "scripts/build.sh",
+/**
+ * What `namedOutsidePath` passes over with the harness. tests/output-key.js reads
+ * these names itself, with a rule that finds one anywhere in a line.
+ */
+const BASE_INPUTS = ["std", "runtime", "scripts/build.sh", "package.json", "nish-capabilities.lock.json"]
+
+/**
+ * The files that decide how a program is run and when a record is kept, and that
+ * an output key does not hold: it has tests/suite/harness.js and its imports.
+ */
+export const JUDGES = [
+  "tests/suite/link.js",
+  "tests/suite/link-groups.js",
+  "tests/link-results.js",
+  "tests/link-groups.js",
+  "tests/output-key.js",
   "package.json",
+  "package-lock.json",
   "nish-capabilities.lock.json",
 ]
 
@@ -130,17 +135,6 @@ const filesUnder = (dir) =>
         .map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/"))
         .sort()
     : []
-
-/** One hash over a tree's paths and contents. */
-const treeHash = (dir) => {
-  const h = crypto.createHash("sha256")
-  for (const f of filesUnder(dir)) {
-    h.update(`${f}\0`)
-    h.update(fs.readFileSync(path.join(dir, f)))
-    h.update("\0")
-  }
-  return h.digest("hex")
-}
 
 /** A file's hash, or `absent`. */
 const fileHash = (file) => (fs.existsSync(file) ? sha(fs.readFileSync(file)) : "absent")
@@ -206,18 +200,17 @@ export const machineIdentity = () => {
 }
 
 /**
- * What every program of this run shares: the compiler, the harness, std/,
- * the link's own inputs, the machine, the environment and the flags.
+ * What every program of this run shares and no output key holds: the files that
+ * judge it, the machine, the environment and the flags.
  *
  * @param {object} run the run
- * @param {string} run.nish the compiler under test
  * @param {string[]} run.argv the suite's arguments after `node tests/run.js`
  * @param {NodeJS.ProcessEnv} [run.env] the environment the programs inherit
  * @param {string} [run.machine] `machineIdentity()`, which a check replaces
  * @param {string} [run.top] the checkout, which a check replaces
  * @returns {string} the key, hex
  */
-export const baseKey = ({ nish, argv, env = process.env, machine, top = repoRoot }) => {
+export const baseKey = ({ argv, env = process.env, machine, top = repoRoot }) => {
   const flags = []
   for (let i = 0; i < argv.length; i++) {
     if (PLACING_FLAGS.includes(argv[i])) {
@@ -226,21 +219,14 @@ export const baseKey = ({ nish, argv, env = process.env, machine, top = repoRoot
       flags.push(argv[i])
     }
   }
-  const harness = [...harnessFiles("tests/run.js", new Set(), top)].sort()
   const vars = Object.keys(env)
     .filter((k) => k.startsWith("NISH_") || ENV_KEYS.includes(k))
     .sort()
     .map((k) => `${k}=${env[k]}`)
   const parts = [
     FORMAT,
-    `compiler ${fileHash(nish)}`,
     `flags ${JSON.stringify(flags)}`,
-    ...harness.map((f) => `harness ${f} ${fileHash(path.join(top, f))}`),
-    `std ${treeHash(path.join(top, "std"))}`,
-    `runtime ${treeHash(path.join(top, "runtime"))}`,
-    ...["scripts/build.sh", "package.json", "nish-capabilities.lock.json"].map(
-      (f) => `${f} ${fileHash(path.join(top, f))}`
-    ),
+    ...JUDGES.map((f) => `${f} ${fileHash(path.join(top, f))}`),
     machine ?? machineIdentity(),
     `env ${JSON.stringify(vars)}`,
   ]
@@ -254,7 +240,7 @@ const ownFiles = (top, dir) =>
 /**
  * The tests/link directories a program is built from: its own, and each one
  * a relative import reaches from it, transitively. A relative import that
- * leaves tests/link for anywhere but std/ (which the base key holds whole) is
+ * leaves tests/link for anywhere but std/ (which the compile reads) is
  * a refusal: the file it reaches is in no key.
  *
  * @param {string} name the program, a directory under tests/link
@@ -340,36 +326,6 @@ export const namedOutsidePath = (name, dirs = [`tests/link/${name}`], top = repo
   return null
 }
 
-/**
- * The source files a compile wrote into `outDir` came from, relative to the
- * checkout and sorted, or null when it wrote none or one names a file that is
- * not inside the checkout.
- *
- * @param {string} outDir the compile's output directory
- * @param {string} [top] the checkout
- * @returns {string[] | null} the sources, or null
- */
-export const sourcesIn = (outDir, top = repoRoot) => {
-  const modules = fs.existsSync(outDir) ? fs.readdirSync(outDir).filter((f) => f.endsWith(".ll")) : []
-  const files = new Set()
-  for (const module of modules) {
-    const head = Buffer.alloc(4096)
-    const fd = fs.openSync(path.join(outDir, module), "r")
-    const read = fs.readSync(fd, head, 0, head.length, 0)
-    fs.closeSync(fd)
-    const named = /^source_filename = "([^"]+)"$/m.exec(head.subarray(0, read).toString("utf8"))
-    if (named === null) {
-      return null
-    }
-    const rel = within(top, path.resolve(top, named[1]))
-    if (rel === null || !fs.existsSync(path.join(top, rel))) {
-      return null
-    }
-    files.add(rel)
-  }
-  return files.size > 0 ? [...files].sort() : null
-}
-
 /** Whether a record is one to keep: some check, every check passed, nothing logged. */
 export const keepable = (record) =>
   Array.isArray(record?.steps) &&
@@ -379,23 +335,28 @@ export const keepable = (record) =>
 /**
  * The results file of one run, read and written by the link-program loop.
  *
+ * The keys come from the caller, because tests/output-key.js imports this file.
+ *
  * @param {object} options the run
  * @param {string | null} options.file the results file (`--link-results`), or null for none
  * @param {string} options.base `baseKey` of this run
+ * @param {(name: string) => Promise<{output: string, link: string, refusal: null} | {refusal: string}>} options.keyOf
+ *   a program's `outputKey`, asked once for each program and only with a results file
  * @param {Iterable<string>} [options.never] programs that always run
  * @param {() => number} [options.now] the clock, which a check replaces
- * @param {string} [options.top] the checkout, which a check replaces
  * @returns {{
- *   lookup: (name: string) => object | null,
- *   keep: (name: string, record: object, outDir: string) => string | null,
+ *   lookup: (name: string) => Promise<object | null>,
+ *   keep: (name: string, record: object) => Promise<string | null>,
  *   save: () => void,
  *   replayed: string[],
  *   kept: string[],
  *   refused: Map<string, string>,
+ *   unkeyed: Map<string, string>,
  * }} the cache: `lookup` gives a kept record or null, `keep` stores a fresh one
- *   (or says why not), and `save` writes every entry of this run
+ *   (or says why not), and `save` writes every entry of this run. `unkeyed` is
+ *   the programs with no key, each with why, and `refused` the others not kept.
  */
-export const openLinkResults = ({ file, base, never = [], now = Date.now, top = repoRoot }) => {
+export const openLinkResults = ({ file, base, keyOf, never = [], now = Date.now }) => {
   const nevers = new Set(never)
   let old = {}
   if (file !== null && fs.existsSync(file)) {
@@ -413,24 +374,35 @@ export const openLinkResults = ({ file, base, never = [], now = Date.now, top = 
   const replayed = []
   const kept = []
   const refused = new Map()
-  /** The program's key, or null when its directories cannot be told. */
+  const unkeyed = new Map()
+  const keys = new Map()
+  /** The program's key, or null when it has none: a key that cannot be made only costs the run. */
+  const makeKey = async (name) => {
+    const { output, link, refusal } = await keyOf(name).catch((e) => ({ refusal: `no key: ${e.message}` }))
+    if (refusal !== null) {
+      unkeyed.set(name, refusal)
+      return null
+    }
+    return sha([base, output, link].join("\n"))
+  }
   const programKey = (name) => {
-    const { dirs, refusal } = linkDirsOf(name, top)
-    return refusal !== null
-      ? null
-      : sha([base, ...dirs.map((d) => `${d} ${treeHash(path.join(top, d))}`)].join("\n"))
+    if (!keys.has(name)) {
+      keys.set(name, makeKey(name))
+    }
+    return keys.get(name)
   }
   return {
-    lookup: (name) => {
+    lookup: async (name) => {
       if (file === null || nevers.has(name)) {
         return null
       }
+      // Before the program runs, so the key says what the run was given.
+      const key = await programKey(name)
       const entry = old[name]
       const age = now() - Number(entry?.built)
       if (!entry || !(age >= 0 && age <= MAX_AGE_MS) || !keepable(entry.record)) {
         return null
       }
-      const key = programKey(name)
       if (key === null || entry.key !== key) {
         return null
       }
@@ -438,7 +410,7 @@ export const openLinkResults = ({ file, base, never = [], now = Date.now, top = 
       replayed.push(name)
       return { ...entry.record, replayed: entry.key.slice(0, 12) }
     },
-    keep: (name, record, outDir) => {
+    keep: async (name, record) => {
       if (file === null) {
         return "no results file"
       }
@@ -449,27 +421,15 @@ export const openLinkResults = ({ file, base, never = [], now = Date.now, top = 
       if (nevers.has(name)) {
         return refuse("a later section reads its output")
       }
+      const key = await programKey(name)
+      if (key === null) {
+        return unkeyed.get(name)
+      }
       if (!keepable(record)) {
         return refuse("not every check passed")
       }
-      const { dirs, refusal } = linkDirsOf(name, top)
-      if (refusal !== null) {
-        return refuse(refusal)
-      }
-      const named = namedOutsidePath(name, dirs, top)
-      if (named !== null) {
-        return refuse(`it names ${named}, which it may read at run time`)
-      }
-      const sources = sourcesIn(outDir, top)
-      if (sources === null) {
-        return refuse("its compile names no source file inside the checkout")
-      }
-      const unkeyed = sources.find((f) => !f.startsWith("std/") && !dirs.some((d) => f.startsWith(`${d}/`)))
-      if (unkeyed !== undefined) {
-        return refuse(`its compile reads ${unkeyed}, which no key holds`)
-      }
       fresh[name] = {
-        key: programKey(name),
+        key,
         built: now(),
         record: { steps: record.steps, irDelegated: record.irDelegated === true },
       }
@@ -488,5 +448,6 @@ export const openLinkResults = ({ file, base, never = [], now = Date.now, top = 
     replayed,
     kept,
     refused,
+    unkeyed,
   }
 }
