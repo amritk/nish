@@ -15877,10 +15877,10 @@ function Paint.build(this: Paint, n: UiNode): void -> @nish.Paint.build [exporte
   local +10:13 bottom: f64 (const)
   callee +10:22 UiNode.edge -> @nish.UiNode.edge
   callee +11:7 DisplayList.pushClip -> @nish.DisplayList.pushClip
-  callee +11:26 Shape.place -> @nish.Shape.place
-  callee +11:55 larger -> @nish._________std_ui_paint$.larger
-  callee +11:90 larger -> @nish._________std_ui_paint$.larger
-  callee +13:7 Paint.reach -> @nish.Paint.reach
+  callee +12:9 Shape.place -> @nish.Shape.place
+  callee +12:38 larger -> @nish._________std_ui_paint$.larger
+  callee +12:73 larger -> @nish._________std_ui_paint$.larger
+  callee +15:7 Paint.reach -> @nish.Paint.reach
 function Paint.draw(this: Paint, n: UiNode): void -> @nish.Paint.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

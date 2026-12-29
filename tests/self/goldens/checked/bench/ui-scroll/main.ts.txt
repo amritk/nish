@@ -14794,10 +14794,10 @@ function Paint.build(this: Paint, n: UiNode): void -> @nish.Paint.build [exporte
   local +10:13 bottom: f64 (const)
   callee +10:22 UiNode.edge -> @nish.UiNode.edge
   callee +11:7 DisplayList.pushClip -> @nish.DisplayList.pushClip
-  callee +11:26 Shape.place -> @nish.Shape.place
-  callee +11:55 larger -> @nish.______std_ui_paint$.larger
-  callee +11:90 larger -> @nish.______std_ui_paint$.larger
-  callee +13:7 Paint.reach -> @nish.Paint.reach
+  callee +12:9 Shape.place -> @nish.Shape.place
+  callee +12:38 larger -> @nish.______std_ui_paint$.larger
+  callee +12:73 larger -> @nish.______std_ui_paint$.larger
+  callee +15:7 Paint.reach -> @nish.Paint.reach
 function Paint.draw(this: Paint, n: UiNode): void -> @nish.Paint.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -17151,7 +17151,6 @@ function base64Encode(bytes: u8[]): string | null -> @nish.base64Encode [exporte
   local +6:9 out: u8[] (const)
   callee +9:3 base64EncodeInto -> @nish.base64EncodeInto
 module std/ui/virtual-list.ts [package nish]
-import Handler from "../signals" -> struct Handler
 import Rt from "../signals" -> struct Rt
 import Scope from "../signals" -> struct Scope
 import Signal from "../signals" -> generic class Signal
@@ -17445,17 +17444,17 @@ function VirtualList.measure(this: VirtualList): void -> @nish.VirtualList.measu
   local +7:18 row: Row (const)
   local +8:15 i: i32 (const)
   callee +8:19 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +10:54 Heights.put -> @nish.Heights.put
-  callee +10:85 Dirty.tall -> @nish.Dirty.tall
-  callee +15:9 Scroll.tall -> @nish.Scroll.tall
-  callee +15:26 Heights.at -> @nish.Heights.at
-  callee +15:37 VirtualList.items -> @nish.VirtualList.items
-  callee +15:48 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +17:11 VirtualList.aim -> @nish.VirtualList.aim
-  callee +19:11 Signal<f64>.set -> @nish.Signal$f64.set
-  callee +19:44 Axis.near -> @nish.Axis.near
-  callee +19:54 Heights.at -> @nish.Heights.at
-  callee +23:5 VirtualList.place -> @nish.VirtualList.place
+  callee +13:11 Heights.put -> @nish.Heights.put
+  callee +13:42 Dirty.tall -> @nish.Dirty.tall
+  callee +19:9 Scroll.tall -> @nish.Scroll.tall
+  callee +19:26 Heights.at -> @nish.Heights.at
+  callee +19:37 VirtualList.items -> @nish.VirtualList.items
+  callee +19:48 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +21:11 VirtualList.aim -> @nish.VirtualList.aim
+  callee +23:11 Signal<f64>.set -> @nish.Signal$f64.set
+  callee +23:44 Axis.near -> @nish.Axis.near
+  callee +23:54 Heights.at -> @nish.Heights.at
+  callee +27:5 VirtualList.place -> @nish.VirtualList.place
 function Lists.constructor(this: Lists, rt: Rt): void -> @nish.Lists.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Store$$VirtualList.constructor
