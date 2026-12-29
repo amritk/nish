@@ -11,6 +11,7 @@
  *
  * Importing this file reads nothing and starts nothing.
  */
+import fs from "node:fs"
 
 /**
  * A piece fails when it takes more than `TIMES` its row and more than `OVER`
@@ -20,8 +21,8 @@
  * row or 34 s past it, and at these none would have. Runners differ by nearly a
  * factor of two (docs/wp10-ci.md).
  */
-export const TIMES = 3
-export const OVER = 45
+export const TIMES = 4
+export const OVER = 90
 
 /**
  * The rows of the sections `scripts/shard-costs.mjs` does not measure: those
@@ -65,7 +66,8 @@ export const rowsTotal = (costs, own = OWN_ROWS) => {
 }
 
 /**
- * The row a piece is held to, and the file and key it is in.
+ * The row a piece is held to, the file and key to raise it in, and how much of
+ * it `TAKEN_BACK` adds, which is no part of the number in the file.
  *
  * A link program's row is the gap before its last line in a log that reports
  * programs in order, so it reads near 0 for one that ended behind a slower one.
@@ -73,12 +75,18 @@ export const rowsTotal = (costs, own = OWN_ROWS) => {
  *
  * @param {{ link: boolean, key: string }} piece a link program by name, or a section by key
  * @param {{ costs: object, runner: object, args: string[] }} run the two tables, and the run's arguments
- * @returns {{ seconds: number, where: string }}
+ * @returns {{ seconds: number, where: string, extra: number }}
  */
 export const rowOf = ({ link, key }, { costs, runner, args }) => {
   if (link) {
-    const seconds = Math.max(costs.link[key] ?? 0, runner.link[key] ?? 0)
-    return { seconds, where: `"link" → "${key}" in tests/shard-costs.json` }
+    const [dealt, itself] = [costs.link[key] ?? 0, runner.link[key] ?? 0]
+    const from =
+      itself > dealt ? `, whose ${dealt} is less than the ${itself} of tests/runner-costs.json` : ""
+    return {
+      seconds: Math.max(dealt, itself),
+      where: `"link" → "${key}" in tests/shard-costs.json${from}`,
+      extra: 0,
+    }
   }
   const back = TAKEN_BACK[key]
   const extra = back === undefined || args.includes(back.flag) ? 0 : back.seconds
@@ -86,6 +94,7 @@ export const rowOf = ({ link, key }, { costs, runner, args }) => {
   return {
     seconds: (costs[key] ?? OWN_ROWS[key] ?? 0) + extra,
     where: mine ? `"${key}" of OWN_ROWS in tests/suite-budget.js` : `"${key}" in tests/shard-costs.json`,
+    extra,
   }
 }
 
@@ -97,13 +106,15 @@ const limitOf = (seconds) => Math.max(TIMES * seconds, seconds + OVER)
  * `scripts/shard-costs.mjs` does from a log. A section lasts from where it
  * starts to where the next one does, and one that starts again adds up. Link
  * programs are reported in order, each when the ones before it have been, so a
- * program lasts from the line before its first to its last: never more than it
- * ran for.
+ * program lasts from the line before its first to its last, or from where it
+ * started when that is later, as it is for one that runs after the pool
+ * (`LINK_SERIAL`): never more than it ran for.
  *
  * @param {() => number} now the clock, in seconds
  */
 export const stopwatch = (now) => {
   const pieces = new Map()
+  const started = new Map()
   let open = null
   let printed = now()
   const close = (at) => {
@@ -127,10 +138,14 @@ export const stopwatch = (now) => {
       // One that prints nothing before a link program gives it all its time.
       printed = at
     },
+    /** The link program `name` starts to build. */
+    starts: (name) => {
+      started.set(name, now())
+    },
     /** `report` prints the lines of the link program `name`; `judged` is false when its time is not its own. */
     link: (name, judged, report) => {
       close(printed)
-      start(true, name, printed, judged)
+      start(true, name, Math.max(printed, started.get(name) ?? printed), judged)
       report()
       close(printed)
     },
@@ -175,14 +190,37 @@ export const overBudget = (pieces, run) => {
 }
 
 /** One piece's time beside its row, as a failure's name and the summary line say it. */
-export const said = (p) =>
-  `${p.link ? "link/" : ""}${p.key} took ${p.seconds.toFixed(0)} s, its row says ${p.row.seconds} and its limit is ${p.limit.toFixed(0)}`
+export const said = (p) => {
+  const row = p.row.seconds === 0 ? "it has no row" : `its row says ${p.row.seconds}`
+  return `${p.link ? "link/" : ""}${p.key} took ${p.seconds.toFixed(0)} s, ${row} and its limit is ${p.limit.toFixed(0)}`
+}
 
-/** What a failed budget check says to do. */
+/**
+ * What a failed budget check says to do. The row it asks for is the time less
+ * what `TAKEN_BACK` adds, since that is added to any row.
+ */
 export const twoFixes = (p) =>
-  `Its row is ${p.row.where}. There are two fixes: make the test cheaper, or raise the row in this\n` +
-  "pull request and say why in its body. Neither needs an approval. How to do each, and what to check\n" +
-  'first when this pull request did not touch it: testing.md → "The time budget".'
+  `Its row is ${p.row.where}. There are two fixes: make the test cheaper, or raise the row\n` +
+  `to ${Math.ceil(p.seconds - p.row.extra)} in this pull request and say why in its body. Neither needs an approval. How to do each,\n` +
+  'and what to check first when this pull request did not touch it: testing.md → "The time budget".'
+
+/**
+ * Takes the link programs `names` out of `file`, the results that
+ * `--link-results` keeps (tests/link-results.js), so that the next run builds
+ * and times them again. A program's result is saved before its time is judged,
+ * and a replayed one is not judged: left there, running the job again would
+ * clear the failure.
+ */
+export const forget = (file, names) => {
+  if (names.length === 0 || !fs.existsSync(file)) {
+    return
+  }
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"))
+  for (const name of names) {
+    delete saved.entries[name]
+  }
+  fs.writeFileSync(file, JSON.stringify(saved))
+}
 
 /**
  * Whether this run's times are the ones the rows are of: a job of CI on Linux

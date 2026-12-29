@@ -74,8 +74,8 @@
  * **`--write` also sets `TOTAL`** in `tests/suite/suite-budget.js`, the most the
  * rows may add up to, to their new sum plus 5% (testing.md → "The time
  * budget"); without it the figure is printed. The rows are of runs that handed
- * the bootstrap's fixed point to another job, so a run that did not is measured
- * with `--drop` and the name of that check.
+ * the bootstrap's fixed point to another job, so a run that did not is refused
+ * unless a `--drop` matches the name of that check.
  *
  *   node scripts/shard-costs.mjs --check-runner <nish-runner> <slices> <parts>
  *
@@ -482,6 +482,9 @@ const parse = (log) => {
   })
 }
 
+/** The check the rows leave out: `TAKEN_BACK` in tests/suite-budget.js adds it to the runs that make it. */
+const FIXED_POINT = "the bootstrap reaches a fixed point"
+
 const LINK = /^link\/([^:]+)[: ]/
 
 /** The name each section `lines` leaves to another shard is delegated by. */
@@ -724,6 +727,12 @@ const measureRun = (dir) => {
   }
   console.error(`${dir}:`)
   const logs = files.map((x) => parse(fs.readFileSync(x.file, "utf8")))
+  const heldIt = logs.some((lines) =>
+    lines.some((l) => l.check?.includes(FIXED_POINT) && !drops.some((d) => d.re.test(l.check)))
+  )
+  if (heldIt) {
+    fail(`${dir}: a shard ran the bootstrap's fixed point, which no row counts: add --drop '${FIXED_POINT}'`)
+  }
   // Shard 1 names how many link programs it dealt each other shard.
   const counts = new Map()
   for (const l of logs[0]) {

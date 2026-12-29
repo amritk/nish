@@ -174,8 +174,20 @@ const refitChecks = () => {
       fs.readFileSync(file("tests", "shard-costs.json"), "utf8") === JSON.stringify(was),
     lost.stderr
   )
+  const fixedPoint = "src/ compiles src/: the bootstrap reaches a fixed point"
+  const held = path.join(runs[0], "1_test (ubuntu-latest, shard 1_1).txt")
+  const [log, last] = [fs.readFileSync(held, "utf8"), logOf([[50, "9 passed, 0 failed."]])]
+  fs.writeFileSync(held, log.replace(last, logOf([[49, `PASS  ${fixedPoint}`]]) + last))
+  const [undropped, dropped] = [refit(), refit("--drop", `^${fixedPoint}$`)]
+  check(
+    "shard-costs: a run whose shard ran the bootstrap's fixed point is refused without a --drop of that check",
+    undropped.status !== 0 &&
+      undropped.stderr.includes("add --drop 'the bootstrap reaches a fixed point'") &&
+      dropped.status === 0,
+    `${undropped.stderr}\n${dropped.stderr}`
+  )
   fs.rmSync(path.join(runs[0], "2_quick.txt"))
-  const partial = refit()
+  const partial = refit("--drop", fixedPoint)
   check(
     "shard-costs: a section the shards left to a quick job whose log is missing fails the run",
     partial.status !== 0 && partial.stderr.includes("there is no quick job's log"),
@@ -188,13 +200,15 @@ const LATE = 1000
 
 /**
  * A run of the suite in CI, on a clock that jumps by `LATE` just before it prints
- * each of `late`, the starts of lines. `bin` holds commands that stand before
- * the real ones, and `env` is added to the environment.
+ * each of `late`, the starts of lines, and before it reads the file `lateRead`.
+ * `bin` holds commands that stand before the real ones, and `env` is added to
+ * the environment.
  */
-const suiteRun = (args, late, { bin, seed, env = {} }) => {
+const suiteRun = (args, late, { bin, seed, lateRead = "", env = {} }) => {
   const clock = `
+    import fs from "node:fs"
     const late = new Set(${JSON.stringify(late)})
-    const [now, log] = [performance.now.bind(performance), console.log]
+    const [now, log, read] = [performance.now.bind(performance), console.log, fs.readFileSync]
     let jumped = 0
     performance.now = () => now() + jumped
     console.log = (...said) => {
@@ -205,6 +219,10 @@ const suiteRun = (args, late, { bin, seed, env = {} }) => {
         }
       }
       log(...said)
+    }
+    fs.readFileSync = (file, ...how) => {
+      jumped += file === ${JSON.stringify(lateRead)} ? ${LATE * 1000} : 0
+      return read(file, ...how)
     }`
   const inherited = { ...process.env }
   delete inherited.NISH_SKIP_REPORT
@@ -238,7 +256,7 @@ const suiteRun = (args, late, { bin, seed, env = {} }) => {
 }
 
 /** Whole runs of the suite, each of a few cheap pieces, held to the budget as CI's jobs are. */
-const wiredChecks = (costs) => {
+const wiredChecks = (costs, runner) => {
   if (process.platform !== "linux" || process.arch !== "x64" || !HAS_OPT) {
     skip("suite-budget: a run of the suite is held to it: it wants Linux x64 and opt")
     return
@@ -247,7 +265,7 @@ const wiredChecks = (costs) => {
   const bin = path.join(dir, "bin")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(bin, { recursive: true })
-  const [quick, late, shared, broken] = [
+  const [late, quick, shared, broken] = [
     "alias_export_nullable",
     "alias_export_result",
     "arr_bounds_returned_import",
@@ -266,7 +284,8 @@ const wiredChecks = (costs) => {
   const seed = path.join(dir, "seed.mjs")
   fs.writeFileSync(seed, "")
 
-  const kept = ["--link-results", path.join(dir, "kept.json")]
+  const keptFile = path.join(dir, "kept.json")
+  const kept = ["--link-results", keptFile]
   const lates = [
     "PASS  reject_any_param: ",
     "PASS  cases: clearing a case's state",
@@ -306,14 +325,23 @@ const wiredChecks = (costs) => {
     run.shown
   )
 
+  // The clock jumps before `late` starts to build, too: that wait is no time of its own.
   const again = suiteRun(
-    ["--sections", "securityCounts", "--links", late, ...kept],
-    [`PASS  link/${late}: `, "PASS  security-counts: every"],
-    { bin, seed }
+    ["--sections", "securityCounts", "--links", [late, quick].join(), ...kept],
+    [`PASS  link/${quick}: `, "PASS  security-counts: every"],
+    { bin, seed, lateRead: keptFile }
+  )
+  check(
+    "suite-budget: the next run builds a program that was over again, and holds it to its own time",
+    run.over.includes(`link/${late}`) &&
+      !again.stdout.includes(`REPLAY link/${late}: `) &&
+      again.stdout.includes(`\nPASS  link/${late}: `) &&
+      !again.over.includes(`link/${late}`),
+    again.shown
   )
   check(
     "suite-budget: a replayed program is not held to it, and a section of the same run is",
-    again.stdout.includes(`REPLAY link/${late}: `) && isDeepStrictEqual(again.over, ["securityCounts"]),
+    again.stdout.includes(`REPLAY link/${quick}: `) && isDeepStrictEqual(again.over, ["securityCounts"]),
     again.shown
   )
 
@@ -334,16 +362,29 @@ const wiredChecks = (costs) => {
     inside.shown
   )
 
-  const here = suiteRun(["--sections", "securityCounts"], ["PASS  security-counts: every"], {
-    bin,
-    seed,
-    env: { GITHUB_ACTIONS: "" },
-  })
+  // One whose own seconds are more than the table's, which reads 0 for it.
+  const itself = "crypto_x25519"
+  const alone = suiteRun(["--sections", "", "--links", itself], [], { bin, seed })
   check(
-    "suite-budget: a run outside CI is not held to it",
-    here.status === 0 && here.over.length === 0,
-    here.shown
+    "suite-budget: a run of the suite holds a link program to its own seconds when they are the most",
+    runner.link[itself] > costs.link[itself] &&
+      alone.stdout.includes(` The nearest: link/${itself} took `) &&
+      alone.stdout.includes(`, its row says ${runner.link[itself]} `),
+    `rows ${costs.link[itself]} and ${runner.link[itself]}: when the first is the most, name another program here\n${alone.shown}`
   )
+
+  const counted = "PASS  security-counts: every"
+  for (const [what, args, env] of [
+    ["outside CI", ["--sections", "securityCounts"], { GITHUB_ACTIONS: "" }],
+    ["with a one-word filter", ["security-counts"], {}],
+  ]) {
+    const off = suiteRun(args, [counted], { bin, seed, env })
+    check(
+      `suite-budget: a run ${what} is not held to it`,
+      off.status === 0 && off.stdout.includes(`\n${counted}`) && off.over.length === 0,
+      off.shown
+    )
+  }
 }
 
 export const suiteBudgetSections = () => {
@@ -365,6 +406,12 @@ export const suiteBudgetSections = () => {
   )
   const sum = rowsTotal({ shardOne: 1, bench: 2, link: { one: 4 } }, { playground: 8 })
   check("suite-budget: the sum is of every row of both tables", sum === 15, String(sum))
+  const ownSum = Object.values(OWN_ROWS).reduce((a, b) => a + b, 0)
+  const ownTotal = (total) => totalProblem({ link: {} }, total)
+  check(
+    "suite-budget: the total holds the rows of OWN_ROWS too",
+    ownTotal(ownSum) === null && ownTotal(ownSum - 1) !== null
+  )
   const names = { sections: [...Object.keys(DEALT_SECTIONS), ...KEYED_SECTIONS], links: [...linkTests] }
   const stale = staleRows(costs, names)
   check(
@@ -442,16 +489,61 @@ export const suiteBudgetSections = () => {
     )
   }
 
-  const slow = overBudget([piece("big", 400), piece("small", 10), piece("playground", 5000)], tables)
-  const text = slow.over.map((p) => `${said(p)}\n${twoFixes(p)}`).join("\n")
-  check(
-    "suite-budget: a failure names the piece, its row, the file the row is in and the two fixes",
-    text.includes("big took 400 s, its row says 100 and its limit is 300") &&
-      text.includes('"big" in tests/shard-costs.json') &&
-      text.includes('"playground" of OWN_ROWS in tests/suite-budget.js') &&
-      /two fixes: make the test cheaper, or raise the row/.test(text),
-    text
-  )
+  const failure = (p, args = tables.args) => {
+    const [slow] = overBudget([p], { ...tables, args }).over
+    return `${said(slow)}\n${twoFixes(slow)}`
+  }
+  const isLink = { link: true }
+  /** [what a failure says, the failure, the parts of it] */
+  const texts = [
+    [
+      "the piece, its row, the file the row is in and the two fixes",
+      failure(piece("big", 1000)),
+      [
+        `big took 1000 s, its row says 100 and its limit is ${100 * TIMES}`,
+        'Its row is "big" in tests/shard-costs.json. ',
+        "two fixes: make the test cheaper, or raise the row\nto 1000 in this pull request",
+      ],
+    ],
+    [
+      "a row of OWN_ROWS is there",
+      failure(piece("playground", 5000)),
+      ['"playground" of OWN_ROWS in tests/suite-budget.js'],
+    ],
+    [
+      "that a piece has no row",
+      failure(piece("none", 1000)),
+      ["none took 1000 s, it has no row and its limit", '"none" in tests/shard-costs.json. '],
+    ],
+    [
+      "a link program's row",
+      failure(piece("shown", 1000, isLink)),
+      ["its row says 100 ", '"link" → "shown" in tests/shard-costs.json. '],
+    ],
+    [
+      "when a link program's own seconds are the most",
+      failure(piece("hidden", 1000, isLink)),
+      [
+        "its row says 60 ",
+        '"hidden" in tests/shard-costs.json, whose 0 is less than the 60 of tests/runner-costs.json. ',
+      ],
+    ],
+    [
+      "a row without what a run that hands nothing over adds to it",
+      failure(piece("selfHosting", 5000), []),
+      [
+        `its row says ${100 + TAKEN_BACK.selfHosting.seconds} `,
+        `to ${5000 - TAKEN_BACK.selfHosting.seconds} in`,
+      ],
+    ],
+  ]
+  for (const [what, text, parts] of texts) {
+    check(
+      `suite-budget: a failure names ${what}`,
+      parts.every((part) => text.includes(part)),
+      text
+    )
+  }
   check(
     "suite-budget: the piece nearest its limit is the one that used most of it",
     overBudget([piece("small", 20), piece("big", 200), piece("none", 5)], tables).nearest.key === "big"
@@ -461,6 +553,8 @@ export const suiteBudgetSections = () => {
   clocked.line(true)
   clocked.at(10)
   clocked.section("a")
+  clocked.starts("one")
+  clocked.starts("two")
   clocked.at(14)
   clocked.line(true)
   clocked.at(16)
@@ -504,6 +598,14 @@ export const suiteBudgetSections = () => {
   const other = made()
   other.section("last")
   other.at(4)
+  other.line(true)
+  other.at(9)
+  other.starts("serial")
+  other.at(12)
+  other.link("serial", true, () => {
+    other.at(13)
+    other.line(true)
+  })
   const timed = [...clocked.end(), ...other.end()].map((p) => [
     p.key,
     p.link,
@@ -513,7 +615,7 @@ export const suiteBudgetSections = () => {
     p.judged,
   ])
   check(
-    "suite-budget: a section lasts to the next one and adds up, a program from the line before its first to its last, and what follows either is not its",
+    "suite-budget: a section lasts to the next one and adds up, a program from the line before its first, or its start if that is later, to its last, and what follows either is not its",
     isDeepStrictEqual(timed, [
       ["a", false, 4 + 7, 2, 0, true],
       ["one", true, 20 - 14, 1, 0, true],
@@ -523,7 +625,8 @@ export const suiteBudgetSections = () => {
       ["silent", false, 0, 0, 0, true],
       ["four", true, 56 - 50, 1, 0, true],
       ["c", false, 60 - 58, 1, 0, true],
-      ["last", false, 4, 0, 0, true],
+      ["last", false, 4, 1, 0, true],
+      ["serial", true, 13 - 9, 1, 0, true],
     ]),
     JSON.stringify(timed)
   )
@@ -536,5 +639,5 @@ export const suiteBudgetSections = () => {
   )
 
   refitChecks()
-  wiredChecks(costs)
+  wiredChecks(costs, read("runner-costs.json"))
 }

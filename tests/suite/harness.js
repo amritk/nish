@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { enforced, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
+import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
   exactFlagsAt,
@@ -416,6 +416,12 @@ const checkBudget = () => {
   const { over, nearest } = overBudget(watch.end(), run)
   for (const p of over) {
     fail(`time budget: ${said(p)}`, twoFixes(p))
+  }
+  if (linkResultsAt >= 0) {
+    forget(
+      path.resolve(process.argv[linkResultsAt + 1]),
+      over.filter((p) => p.link).map((p) => p.key)
+    )
   }
   if (nearest !== undefined && over.length === 0) {
     console.log(
@@ -1897,6 +1903,7 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
+  watch.starts(name)
   const { steps, expect } = openSteps()
   const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
