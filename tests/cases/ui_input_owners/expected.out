@@ -1,0 +1,52 @@
+PASS  the tree is the one made first
+PASS  a tree made by a scope that is gone and asked first by a scope that is gone
+PASS  a tree made by a scope that is gone and asked first by a scope that is gone keeps its states
+PASS  a tree made by a scope that is gone and asked first by a scope that is gone has controls that work
+PASS  and its signals end with the graph
+PASS  the tree is the one made first
+PASS  the effect ran twice
+PASS  a tree made by a scope that is gone and asked first by an effect that ran again
+PASS  a tree made by a scope that is gone and asked first by an effect that ran again keeps its states
+PASS  a tree made by a scope that is gone and asked first by an effect that ran again has controls that work
+PASS  and its signals end with the graph
+PASS  the tree is the one made first
+PASS  a tree made by a scope that is gone and asked first by a computed
+PASS  a tree made by a scope that is gone and asked first by a computed keeps its states
+PASS  a tree made by a scope that is gone and asked first by a computed has controls that work
+PASS  and its signals end with the graph
+PASS  the effect ran twice
+PASS  the tree is the one made first
+PASS  a tree made by an effect that ran again and asked first by a scope that is gone
+PASS  a tree made by an effect that ran again and asked first by a scope that is gone keeps its states
+PASS  a tree made by an effect that ran again and asked first by a scope that is gone has controls that work
+PASS  and its signals end with the graph
+PASS  the effect ran twice
+PASS  the tree is the one made first
+PASS  the effect ran twice
+PASS  a tree made by an effect that ran again and asked first by an effect that ran again
+PASS  a tree made by an effect that ran again and asked first by an effect that ran again keeps its states
+PASS  a tree made by an effect that ran again and asked first by an effect that ran again has controls that work
+PASS  and its signals end with the graph
+PASS  the effect ran twice
+PASS  the tree is the one made first
+PASS  a tree made by an effect that ran again and asked first by a computed
+PASS  a tree made by an effect that ran again and asked first by a computed keeps its states
+PASS  a tree made by an effect that ran again and asked first by a computed has controls that work
+PASS  and its signals end with the graph
+PASS  the tree is the one made first
+PASS  a tree made by a computed and asked first by a scope that is gone
+PASS  a tree made by a computed and asked first by a scope that is gone keeps its states
+PASS  a tree made by a computed and asked first by a scope that is gone has controls that work
+PASS  and its signals end with the graph
+PASS  the tree is the one made first
+PASS  the effect ran twice
+PASS  a tree made by a computed and asked first by an effect that ran again
+PASS  a tree made by a computed and asked first by an effect that ran again keeps its states
+PASS  a tree made by a computed and asked first by an effect that ran again has controls that work
+PASS  and its signals end with the graph
+PASS  the tree is the one made first
+PASS  a tree made by a computed and asked first by a computed
+PASS  a tree made by a computed and asked first by a computed keeps its states
+PASS  a tree made by a computed and asked first by a computed has controls that work
+PASS  and its signals end with the graph
+ui input owners: 51 passed, 0 failed, 0 skipped
