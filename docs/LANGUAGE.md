@@ -9111,20 +9111,24 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
     `` is written element by element `` (NL2816, `ffi_array_field_assign`),
     and a spread of its object is `` which a spread cannot copy `` (NL2815,
     `ffi_array_field_spread`).
-  - **It opens no other C shape.** A union field and a bitfield stay refused:
+  - **It opens no other C shape.** A union of two scalars stays refused,
     `` Union types other than `T | null` are forbidden `` (NL1053,
-    `ffi_array_field_union`) and `` has type `integer<0, 7>`, which has no C
-    layout `` (NL2752, `ffi_array_field_bitfield`).
+    `ffi_array_field_union`), and a C union and a bitfield are written as
+    [C struct layouts](#c-struct-layouts) says. A ranged integer is not a
+    bitfield: `` a C bitfield is written with its integer type and its width
+    in bits, as in `CBits<u32, 3>` `` (NL2981, `ffi_array_field_bitfield`).
   - Under `-g` a debugger sees C's array type, with the element count
     (`tests/ffi-struct.js`).
 - **A field is plain and has no initializer, and a class with fields has
   nothing else**: no `readonly`, `static` or optional field (NL2747), no initializer,
   because `new` zero-fills (NL2748), no constructor, method, accessor or other
-  member such as an index signature (NL2751, `reject_ffi_struct_index_signature`), no type parameter (NL2741, `reject_generic_declare_class`), no `extends` or `implements` (NL2750),
+  member such as an index signature (NL2751, `reject_ffi_struct_index_signature`), no type parameter (NL2741, `reject_generic_declare_class`), no `extends`, and no `implements` but the markers of
+  [C struct layouts](#c-struct-layouts) (NL2750),
   and no `export` (NL2746; an opaque one may be exported, see
   [A binding exported from one module](#a-binding-exported-from-one-module)) —
   each pinned by a `reject_ffi_struct_*` case.
-- **It crosses an export of a native build.** An exported function, a
+- **It crosses an export of a native build**, unless its layout is
+  [stated](#c-struct-layouts) (NL2974). An exported function, a
   method of an exported class or a field of one may name it, or a type that
   holds it, and `--emit-header` writes the struct's definition with a static
   assertion on its size and on the offset of every field, so a host compiled
@@ -9212,6 +9216,138 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
 - **`--emit-ts` refuses a module that declares one**, with the same message as
   for a `declare function` (NL4010): it is C's layout, and JavaScript has none.
 
+#### C struct layouts
+
+**A `declare class` states the layouts C reaches with attributes, bitfields
+and unions through five global types.** `implements` takes the ones about the
+whole struct, and a field's type takes the ones about that field:
+
+| Written | C | Meaning |
+| --- | --- | --- |
+| `implements CPacked` | `__attribute__((packed))` | every field at the next byte, and alignment 1 |
+| `implements CAligned<N>` | `__attribute__((aligned(N)))` | alignment raised to `N`, a power of two up to 4096, and the size rounded up to it |
+| `implements CSized<N>` | a struct larger than the fields listed | the size is `N` bytes |
+| `f: CBits<T, N>` | `T f : N;` | a bitfield of `N` bits, packed as the target's C compiler packs it |
+| `f: CBits<T, N, At>` | the same | a bitfield whose first bit is bit `At` of the struct |
+| `f: CAt<T, Offset>` | a union member, or any field | a `T` at byte `Offset` |
+
+```ts
+declare class Header implements CPacked {
+  tag: u8
+  length: u32
+}
+
+declare class Flags {
+  ready: CBits<u32, 1>
+  mode: CBits<u32, 3>
+}
+
+export const describe = (h: Header, f: Flags): u32 => {
+  f.mode = f.mode + 1
+  return f.ready === 1 ? h.length : f.mode
+}
+```
+
+`nish c-import` writes them from a header, with clang's numbers. All five are
+types only: a field is a plain `T` to `tsc` and to the program, and an access
+is a load or a store, except that a bitfield's masks and shifts too
+(`tests/cases/ffi_c_layout`, `tests/cases/ffi_c_layout_windows`).
+
+- **A bitfield keeps its low `N` bits.** A read is sign-extended for a signed
+  `T`, and a write leaves the neighbouring bits alone. As an expression,
+  `f.mode = v` is `v`, not the bits that were kept, where C gives the bits.
+  `T` is an integer type from `i8` to `u64` (NL2969), and `N` is at most its
+  width (NL2964, `tests/link/ffi_c_layout_form`).
+- **The bitfield rule is the target's.** Linux, macOS and wasm32 follow the
+  Itanium C++ ABI, and Windows follows Microsoft's: there a bitfield never
+  shares a unit with one whose type has another size. `CPacked` is the attribute on each
+  of them; `#pragma pack` places Microsoft's bitfields differently, so state
+  `At` for a header that uses it.
+- **A stated offset holds for one target.** `CAt`, `CSized` and the third
+  argument of `CBits` are numbers of the header as one target reads it. A
+  struct with a pointer or a `long` before the field has others elsewhere, so
+  import the header once per target, as for `long`.
+- **Fields may overlap only without a pointer.** The members of a plain C
+  union each stand at the same `CAt` offset, and a read takes the bytes that
+  are there as its own type. A pointer read out of an integer's bytes would be
+  one the program made up: `` only the pointer-free members of a C union may
+  overlap, since nothing in the struct says which one was written last ``
+  (NL2970).
+- **The size must fit.** `CSized` is a multiple of the alignment and holds
+  every field (NL2971), and a class that lists no field takes no marker
+  (NL2972).
+- **An under-aligned nested struct is not passed to C.** C reads a `struct
+  pair` at an address its alignment divides, and one inside a packed struct may
+  not be at such an address: `` sits at an address that is only a multiple of
+  1 `` (NL2973, `tests/link/ffi_c_layout_misaligned`). Its fields read and
+  write as any do.
+- **By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
+  one, and `node tests/run.js abi-conformance` compares the size, the
+  alignment, every field and the call of each shape with clang on every target
+  of the table under [Structs by value](#structs-by-value).
+- **It does not cross an export.** The C header `--emit-header` writes
+  describes a struct by its fields alone, so an exported function may not name
+  a marked class, one with a C union, or one that holds either: `` export a function that takes the
+  values it needs `` (NL2974, `tests/link/ffi_c_layout_export`). The refusal
+  does not wait for the flag.
+- **Refused anywhere else.** The first three are written only after
+  `implements` on a `declare class` (NL2963), and the other two only as the
+  whole type of a field of one (NL2962, `tests/link/ffi_c_layout_place`). A
+  module that declares or imports a type of one of these names means its own
+  (`tests/link/ffi_c_layout_shadow`).
+
+**A C union with a tag beside it is a field whose type is a [discriminated
+union](#discriminated-unions).** Each variant is an interface of two fields,
+the tag's value and then the union's member, and the class holds the tag under
+the same name:
+
+```ts
+enum Tag { KEY = 3, TXT = 700 }
+
+declare class KeyInfo {
+  code: i32
+  at: CPtr | null
+}
+interface EvKey { readonly type: Tag.KEY; key: KeyInfo }
+interface EvTxt { readonly type: Tag.TXT; t: i64 }
+
+declare class Event {
+  type: i32 // struct event { int type; union { struct key_info key; int64_t t; } data; };
+  data: EvKey | EvTxt
+}
+
+export const code = (e: Event): i32 => {
+  const data = e.data
+  return data.type === Tag.KEY ? data.key.code : 0
+}
+```
+
+- **A read copies the member the tag names** into a new object of this
+  program, so what C writes there later is not seen through it, and a pointer
+  inside is only ever read out of the member that holds it
+  (`tests/cases/ffi_c_union`). A loop that reads only numbers through a local
+  frees each pass's copy; otherwise the copy lives as long as the function's
+  other objects.
+- **A tag no variant has is a panic**, never a guess: `ffi-tag` in
+  [the list of panic sites](#panic-sites)
+  (`tests/cases/panics_ffi_union_tag`). So a module that reads one needs
+  `--allow-panics`, as `readStruct` does.
+- **A write copies the member in and sets the tag.** The value is one of the
+  whole union's type, so it goes through a parameter or a function's result:
+  `const put = (e: Event, d: EvKey | EvTxt): void => { e.data = d }`. Bytes of
+  the union past the member stay as they were.
+- **The tag is not written alone** where a member holds a pointer, since the
+  next read would take a pointer out of another member's bytes: `` assign the
+  whole union, which sets the tag `` (NL2978, `tests/link/ffi_c_union_use`).
+  Where every member is plain data it may be. A spread does not copy a union
+  either (NL2979).
+- **The member is a `declare class`, an integer or a float** (NL2975,
+  `tests/link/ffi_c_union_form`). A member that is a pointer or an array goes
+  in a `declare class` of one field, which has the same bytes.
+- **The tag is a plain integer field of the same class**, of at most 32 bits
+  and wide enough for every variant's value (NL2976). Two unions do not share
+  one (NL2977), and it does not lie inside the union (NL2980).
+
 #### Structs by value
 
 **`ByValue<T>` passes the `declare class` `T` itself, not a pointer to it.**
@@ -9237,9 +9373,9 @@ export const flip = (p: Point): f64 => mirrored(p).x
   `CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
   to the program: the argument is a `Point`, and so is the value the call
   gives (`tests/cases/ffi_by_value`).
-- **A name of the program wins.** A class, an interface, an alias or an enum
-  of the program named `ByValue` keeps its own meaning, with type arguments or
-  without (`tests/link/by_value_shadow`). A module that imports any name
+- **A name of the module wins.** A class, an interface, an alias or an enum
+  named `ByValue` that the module declares or imports keeps its own meaning
+  there, with type arguments or without (`tests/link/by_value_shadow`). A module that imports any name
   `ByValue`, a value's included, has no global of that name.
 - **The struct goes where clang puts it for the target**, because LLVM does
   not lower a struct argument by the C rules on its own:
@@ -20586,6 +20722,7 @@ checker disagree):
 | `contract` | no | a caller contract that can fail |
 | `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
 | `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-tag` | no | a check that a C union's tag names a member, which can fail |
 | `ffi-length` | no | a length check that can fail |
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
@@ -21172,6 +21309,15 @@ or the pointer of a
   `readStruct` and `readCString` tests stay at every call
   (`tests/cases/panics_ffi_read_struct_null`,
   `tests/cases/panics_ffi_read_cstring_null`)
+
+##### `ffi-tag`: a tag no member of a C union has
+
+**`ffi-tag`**: a read of a [C tagged union](#c-struct-layouts) whose tag holds
+a value no variant lists: `` `Event.data` was read while `type` names no
+member of the union ``
+
+- *What proves it away:* nothing: C writes the tag, so the test stays at every
+  read (`tests/cases/panics_ffi_union_tag`)
 
 ##### `ffi-length`: a count larger than its buffer
 

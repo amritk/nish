@@ -6752,7 +6752,7 @@ export const main = (): i32 => {
       const unreadNotes = "cannot read the annotations clang lists for"
       spoiled("an annotation count", textDump, badMark("d", "AnnotateAttr"), "tagged", unreadNotes)
       spoiled("an annotation line", textDump, badMark('s/"$/x/', "AnnotateAttr"), "tagged", unreadNotes)
-      spoiled("an annotation's quote", textDump, badMark('s/> "/> /', "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation quote", textDump, badMark('s/> "/> /', "AnnotateAttr"), "tagged", unreadNotes)
       spoiled(
         "the wrappers",
         '*" -emit-llvm "*',

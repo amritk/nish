@@ -55,7 +55,7 @@ export const loadCUnion = (
   const unknown = fn.newBlock("union.unknown")
   const done = fn.newBlock("union.read")
   const arms = field.tagged.map((_payload) => fn.newBlock("union.member"))
-  const table = arms.map((arm, at) => `    i32 ${tagValueAt(field, at)}, label %${arm.label}`)
+  const table = arms.map((arm, n) => `    i32 ${tagValueAt(field, n)}, label %${arm.label}`)
   fn.emit(`switch i32 ${value}, label %${unknown.label} [\n${table.join("\n")}\n  ]`)
   fn.placeBlock(unknown)
   emitPanicTail(
@@ -139,7 +139,7 @@ export const storeCUnion = (
   const none = fn.newBlock("union.none")
   const done = fn.newBlock("union.written")
   const arms = field.tagged.map((_payload) => fn.newBlock("union.store"))
-  const table = arms.map((arm, at) => `    i32 ${tagValueAt(field, at)}, label %${arm.label}`)
+  const table = arms.map((arm, n) => `    i32 ${tagValueAt(field, n)}, label %${arm.label}`)
   fn.emit(`switch i32 ${chosen}, label %${none.label} [\n${table.join("\n")}\n  ]`)
   // A union's value always has one of its variants' tags.
   fn.placeBlock(none)
