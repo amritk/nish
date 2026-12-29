@@ -87,7 +87,7 @@ const walkChecksum = (text: string, sum: i64): i64 => {
   return folded
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const base = haystack()
   let kernelSum: i64 = 0
   let walkSum: i64 = 0

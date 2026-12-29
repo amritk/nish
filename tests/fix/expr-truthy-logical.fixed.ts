@@ -10,7 +10,7 @@ class Node {
     this.value = value
   }
 }
-export const test = (s: string, t: string, p: Node | null, n: i32): number => {
+export const test = (s: string, t: string, p: Node | null, n: i32): i32 => {
   let k: i32 = 0
   if (s.length !== 0 && n > 0) {
     k = k + 1

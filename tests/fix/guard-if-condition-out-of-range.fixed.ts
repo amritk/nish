@@ -13,7 +13,7 @@ const countPositive = (xs: i32[], idx: i32[]): i32 => {
   return count
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${countPositive([3, -1, 4], [0, 5, 2])}`)
   return 0
 }

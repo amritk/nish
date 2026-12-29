@@ -1,4 +1,4 @@
-export const main = (): number => {
+export const main = (): i32 => {
   const secret: u8[] = []
   const word = "hunter2"
   for (let i = 0; i < word.length; i++) {

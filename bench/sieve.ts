@@ -3,7 +3,7 @@
 // to time. The marking loop is the hot path: one bounds-checked byte store per
 // composite. The outer loop stops at i*i <= n, so i*i never overflows an i32.
 // Prints the summed prime count.
-const sieve = (composite: boolean[], n: number): number => {
+const sieve = (composite: boolean[], n: i32): i32 => {
   for (let i = 0; i <= n; i++) {
     composite[i] = false
   }
@@ -23,7 +23,7 @@ const sieve = (composite: boolean[], n: number): number => {
   return count
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const N = 10000000 // bench:n
   const PASSES = 20
   const composite = new Array<boolean>(N + 1)

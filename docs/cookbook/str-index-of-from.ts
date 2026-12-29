@@ -1,6 +1,6 @@
-const next = (s: string, sub: string, from: number): number => s.indexOf(sub, from)
+const next = (s: string, sub: string, from: i32): i32 => s.indexOf(sub, from)
 
-const count = (s: string, sub: string): number => {
+const count = (s: string, sub: string): i32 => {
   let n = 0
   let at = s.indexOf(sub, 0)
   while (at >= 0) {

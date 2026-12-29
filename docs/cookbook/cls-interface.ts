@@ -1,13 +1,13 @@
 interface Pair {
-  first: number
-  second: number
+  first: i32
+  second: i32
 }
 
 class Ordered implements Pair {
-  first: number
-  second: number
+  first: i32
+  second: i32
 
-  constructor(a: number, b: number) {
+  constructor(a: i32, b: i32) {
     this.first = a
     this.second = b
   }

@@ -91,7 +91,7 @@ const makePage = (): Page => {
 /** `h * 31 + v`, wrapping. */
 const fold = (h: u64, v: u64): u64 => h * toU64(31) + v
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error("usage: main <count> [print]")
     return 2

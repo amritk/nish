@@ -23,7 +23,7 @@
 const SIZE: i32 = 4096
 
 /** The special input at every sixteenth slot, in turn. */
-const special = (k: i32): number => {
+const special = (k: i32): f64 => {
   const z = 0
   if (k === 0) {
     return z / z
@@ -78,12 +78,12 @@ const mix = (h: i32, b: i32): i32 => Math.imul(h ^ b, 16777619)
 
 /** A float result as an i32: the bits of its f32 rounding, one value for every NaN. */
 // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
-const bits = (r: number): i32 => (r !== r ? 2143289344 : f32ToBits(toF32(r)))
+const bits = (r: f64): i32 => (r !== r ? 2143289344 : f32ToBits(toF32(r)))
 
 export const main = (): i32 => {
   const N: i32 = 20000000 // bench:n
   const only = process.argv.length > 1 ? process.argv[1] : ""
-  const xs: number[] = []
+  const xs: f64[] = []
   const is: i32[] = []
   let s: i32 = 1013904223
   for (let j: i32 = 0; j < SIZE; j++) {

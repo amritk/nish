@@ -4,7 +4,7 @@ const report = (problem: string): void => {
   writeError(problem)
 }
 
-const load = (path: string): number => {
+const load = (path: string): i32 => {
   const text = readFileSync(path)
   if (text.isErr()) {
     panic(`cannot read ${path}`)

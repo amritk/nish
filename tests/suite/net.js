@@ -257,7 +257,7 @@ export const netTcpSections = async () => {
       const quietTs = path.join(netDir, "net_quiet.ts")
       fs.writeFileSync(
         quietTs,
-        'export const main = (): number => {\n  console.log("no sockets");\n  return 0;\n};\n'
+        'export const main = (): i32 => {\n  console.log("no sockets");\n  return 0;\n};\n'
       )
       const compiled = spawnNish([quietTs, "-o", quietLl], { cwd: root, encoding: "utf8" })
       const none =
@@ -320,7 +320,7 @@ export const netTcpSections = async () => {
     const flagsDir = path.join(buildDir, "net-prelude")
     fs.mkdirSync(flagsDir, { recursive: true })
     const flagsEntry = path.join(flagsDir, "listen-flags.ts")
-    fs.writeFileSync(flagsEntry, 'export const main = (): number => tcpListenFlags("127.0.0.1", 0, 4, 1);\n')
+    fs.writeFileSync(flagsEntry, 'export const main = (): i32 => tcpListenFlags("127.0.0.1", 0, 4, 1);\n')
     const loudFlags = runUnderPrelude(flagsEntry, [])
     check(
       "net_tcp_reuseport: under the prelude tcpListenFlags fails loudly rather than answering",
@@ -340,7 +340,7 @@ export const netTcpSections = async () => {
     const idsEntry = path.join(optionDir, "option-ids.ts")
     fs.writeFileSync(
       idsEntry,
-      "export const main = (): number => " +
+      "export const main = (): i32 => " +
         "NET_TCP_NODELAY * 100000 + NET_TCP_QUICKACK * 10000 + NET_SO_KEEPALIVE * 1000 + NET_SO_SNDBUF * 100 + NET_SO_RCVBUF * 10 + NET_RING_RESERVE === 123456 ? 0 : 1;\n"
     )
     const ids = runUnderPrelude(idsEntry, [])
@@ -350,7 +350,7 @@ export const netTcpSections = async () => {
       shown(ids)
     )
     const setEntry = path.join(optionDir, "set-option.ts")
-    fs.writeFileSync(setEntry, "export const main = (): number => netSetOption(3, NET_TCP_NODELAY, 1);\n")
+    fs.writeFileSync(setEntry, "export const main = (): i32 => netSetOption(3, NET_TCP_NODELAY, 1);\n")
     const loudSet = runUnderPrelude(setEntry, [])
     check(
       "net_set_option: under the prelude netSetOption fails loudly rather than answering",
@@ -369,7 +369,7 @@ export const netTcpSections = async () => {
     const kindsEntry = path.join(unixDir, "unix-kinds.ts")
     fs.writeFileSync(
       kindsEntry,
-      "export const main = (): number => {\n" +
+      "export const main = (): i32 => {\n" +
         "  console.log(`${NET_UNIX_UNLINK_STALE} ${NET_UNIX_STREAM} ${NET_UNIX_SEQPACKET}`);\n" +
         "  return 0;\n};\n"
     )
@@ -391,7 +391,7 @@ export const netTcpSections = async () => {
     ]
     for (const [name, call] of calls) {
       const entry = path.join(unixDir, `${name}.ts`)
-      fs.writeFileSync(entry, `export const main = (): number => ${call};\n`)
+      fs.writeFileSync(entry, `export const main = (): i32 => ${call};\n`)
       const loud = runUnderPrelude(entry, [])
       check(
         `net_unix: under the prelude ${name} fails loudly rather than answering`,
@@ -561,7 +561,7 @@ export const netMssSections = () => {
     fs.rmSync(mssDir, { recursive: true, force: true })
     fs.mkdirSync(mssDir, { recursive: true })
     const preludeEntry = path.join(mssDir, "prelude.ts")
-    fs.writeFileSync(preludeEntry, "export const main = (): number => netMss(3);\n")
+    fs.writeFileSync(preludeEntry, "export const main = (): i32 => netMss(3);\n")
     const loud = runUnderPrelude(preludeEntry, [])
     check(
       "net_mss: under the prelude netMss fails loudly rather than answering -1",
@@ -572,7 +572,7 @@ export const netMssSections = () => {
     fs.writeFileSync(
       entry,
       'import { netMss } from "nish:net";\n\n' +
-        "export const main = (): number => {\n  console.log(netMss(0));\n  return 0;\n};\n"
+        "export const main = (): i32 => {\n  console.log(netMss(0));\n  return 0;\n};\n"
     )
     const ll = path.join(mssDir, "net_mss_wasm.ll")
     const wasm32 = spawnNish([entry, "-o", ll, "--target", "wasm32"], { cwd: root, encoding: "utf8" })
@@ -3507,7 +3507,7 @@ export const netTlsTcpSections = async () => {
           `  ${between}`,
           "  return netRead(fd, buf, off, len);",
           "};",
-          "export const main = (): number => {",
+          "export const main = (): i32 => {",
           "  const b: u8[] = [1, 2, 3];",
           "  touch(b);",
           "  console.log(read(-1, b, b, 0, 1));",
