@@ -53683,6 +53683,31 @@
         "tests/cases"
       ]
     },
+    "syncMain": {
+      "files": [
+        "CLAUDE.md",
+        "docs/IR_COOKBOOK.md",
+        "docs/LANGUAGE.md",
+        "docs/site/mark.svg",
+        "package.json",
+        "runtime/nish.d.ts",
+        "runtime/nish.h",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-wasm.c",
+        "runtime/wasm-memories.mjs",
+        "scalar.config.json",
+        "scripts/build.sh",
+        "scripts/codes-registry.js",
+        "scripts/flat-lists.mjs",
+        "scripts/gen-reference.mjs",
+        "scripts/language-pages.mjs",
+        "scripts/route-head.mjs",
+        "scripts/sync-main.mjs",
+        "scripts/typedoc-nish-widths.mjs",
+        "scripts/undocumented.txt"
+      ]
+    },
     "temporalTzdata": {
       "files": [
         "docs/AI.md",
