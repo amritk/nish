@@ -10,7 +10,7 @@
     {
       "id": "rfc9557-temporal",
       "path": "../specs/rfc9557-temporal.xml",
-      "sha256": "03844836bbac36b4f2eab994c47658691adb9436754af5989379ba0d3266a6de"
+      "sha256": "4ba80d7a3984010b6a208b42ec96ab7d2b093f1f5b39861db1af91b0fe2147b6"
     },
     {
       "id": "rfc9557",
@@ -1122,6 +1122,326 @@
       ],
       "expect": {
         "str": "9999-12-31T23:59:59.999999999+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FRACTION-ONE",
+      "title": "a fraction of one digit, on the last day of February 2000",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2000-02-29T00:14:07.1Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2000-02-29T00:14:07.1Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2000-02-29T00:14:07.1+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FRACTION-FIVE",
+      "title": "a fraction of five digits, three of them zero, on the last day of August",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2002-08-31T00:14:07.10001Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2002-08-31T00:14:07.10001Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2002-08-31T00:14:07.10001+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FRACTION-SEVEN",
+      "title": "a fraction of seven digits, on the first day of March 2100",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2100-03-01T00:14:07.1234567Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2100-03-01T00:14:07.1234567Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2100-03-01T00:14:07.1234567+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FRACTION-EIGHT",
+      "title": "a fraction of eight digits, on the first day of December",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2021-12-01T00:14:07.12345678Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2021-12-01T00:14:07.12345678Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2021-12-01T00:14:07.12345678+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-01",
+      "title": "the last day of January",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-01-31T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-01-31T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-01-31T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-02",
+      "title": "the last day of February in a common year",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2023-02-28T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2023-02-28T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2023-02-28T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-03",
+      "title": "the last day of March",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-03-31T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-03-31T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-03-31T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-04",
+      "title": "the last day of April",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-04-30T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-04-30T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-04-30T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-05",
+      "title": "the last day of May",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-05-31T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-05-31T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-05-31T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-07",
+      "title": "the last day of July",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-31T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-31T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-31T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "END-10",
+      "title": "the last day of October",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-10-31T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-10-31T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2022-10-31T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-1980",
+      "title": "29 February 1980",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '1980-02-29T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1980-02-29T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "1980-02-29T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-2020",
+      "title": "29 February 2020",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2020-02-29T00:14:07Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2020-02-29T00:14:07Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "2020-02-29T00:14:07+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SPACE",
+      "title": "a space for the T",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08 00:14:07Z[Europe/Paris]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08 00:14:07Z[Europe/Paris]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-LIKE-CALENDAR",
+      "title": "an unknown elective key that differs from u-ca in its first letter only",
+      "covers": ["R-IGNORE", "R-SUFFIX-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OFFSET-WEST-ONES",
+      "title": "Z with an offset time zone one hour and one minute west of UTC",
+      "covers": ["R-Z", "R-TIME-ZONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[-01:01]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[-01:01]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-07T23:13:07-01:01[-01:01]"
       }
     }
   ],

@@ -217,8 +217,9 @@ zone name and of a tag, the critical flag on what the reader can process,
 the choice of the first calendar, both sides of a clock change, years the
 zone's rules reach only by its repeating rule, zone offsets that are not
 whole minutes, the largest and smallest offset time zone, the first and last
-year RFC 3339 writes, and a date the offset carries over a day, a month and
-a year. Two alternatives of the grammar have no row: a key that starts with
+year RFC 3339 writes, fractions of a second of up to nine digits, the
+last day of most months, and a date the offset carries over a day, a month
+and a year. Two alternatives of the grammar have no row: a key that starts with
 an underscore, which Section 3.2 has a recipient reject, and a part of a
 time zone name that starts with "." or "\_", since the Time Zone Database
 has no such name.
@@ -281,6 +282,22 @@ to the recipient, it restates this profile's.
 | SUB-MINUTE-HALF | `zonedDateTimeFromOrNull("1900-01-01T12:00:00Z[Asia/Omsk]")` | `"1900-01-01T16:53:30+04:54[Asia/Omsk]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1900-01-01T12:00:00Z[Asia/Omsk]'` | an offset east of UTC that ends in half a minute |
 | YEAR-FIRST | `zonedDateTimeFromOrNull("0000-01-01T00:00:00Z[UTC]")` | `"0000-01-01T00:00:00+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '0000-01-01T00:00:00Z[UTC]'` | the first year of RFC 3339's grammar |
 | YEAR-LAST | `zonedDateTimeFromOrNull("9999-12-31T23:59:59.999999999Z[UTC]")` | `"9999-12-31T23:59:59.999999999+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '9999-12-31T23:59:59.999999999Z[UTC]'` | the last nanosecond of RFC 3339's grammar |
+| FRACTION-ONE | `zonedDateTimeFromOrNull("2000-02-29T00:14:07.1Z[UTC]")` | `"2000-02-29T00:14:07.1+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2000-02-29T00:14:07.1Z[UTC]'` | a fraction of one digit, on the last day of February 2000 |
+| FRACTION-FIVE | `zonedDateTimeFromOrNull("2002-08-31T00:14:07.10001Z[UTC]")` | `"2002-08-31T00:14:07.10001+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2002-08-31T00:14:07.10001Z[UTC]'` | a fraction of five digits, three of them zero, on the last day of August |
+| FRACTION-SEVEN | `zonedDateTimeFromOrNull("2100-03-01T00:14:07.1234567Z[UTC]")` | `"2100-03-01T00:14:07.1234567+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2100-03-01T00:14:07.1234567Z[UTC]'` | a fraction of seven digits, on the first day of March 2100 |
+| FRACTION-EIGHT | `zonedDateTimeFromOrNull("2021-12-01T00:14:07.12345678Z[UTC]")` | `"2021-12-01T00:14:07.12345678+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2021-12-01T00:14:07.12345678Z[UTC]'` | a fraction of eight digits, on the first day of December |
+| END-01 | `zonedDateTimeFromOrNull("2022-01-31T00:14:07Z[UTC]")` | `"2022-01-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-01-31T00:14:07Z[UTC]'` | the last day of January |
+| END-02 | `zonedDateTimeFromOrNull("2023-02-28T00:14:07Z[UTC]")` | `"2023-02-28T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2023-02-28T00:14:07Z[UTC]'` | the last day of February in a common year |
+| END-03 | `zonedDateTimeFromOrNull("2022-03-31T00:14:07Z[UTC]")` | `"2022-03-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-03-31T00:14:07Z[UTC]'` | the last day of March |
+| END-04 | `zonedDateTimeFromOrNull("2022-04-30T00:14:07Z[UTC]")` | `"2022-04-30T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-04-30T00:14:07Z[UTC]'` | the last day of April |
+| END-05 | `zonedDateTimeFromOrNull("2022-05-31T00:14:07Z[UTC]")` | `"2022-05-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-05-31T00:14:07Z[UTC]'` | the last day of May |
+| END-07 | `zonedDateTimeFromOrNull("2022-07-31T00:14:07Z[UTC]")` | `"2022-07-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-31T00:14:07Z[UTC]'` | the last day of July |
+| END-10 | `zonedDateTimeFromOrNull("2022-10-31T00:14:07Z[UTC]")` | `"2022-10-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-10-31T00:14:07Z[UTC]'` | the last day of October |
+| LEAP-1980 | `zonedDateTimeFromOrNull("1980-02-29T00:14:07Z[UTC]")` | `"1980-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1980-02-29T00:14:07Z[UTC]'` | 29 February 1980 |
+| LEAP-2020 | `zonedDateTimeFromOrNull("2020-02-29T00:14:07Z[UTC]")` | `"2020-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2020-02-29T00:14:07Z[UTC]'` | 29 February 2020 |
+| SPACE | `zonedDateTimeFromOrNull("2022-07-08 00:14:07Z[Europe/Paris]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08 00:14:07Z[Europe/Paris]'` | a space for the T |
+| KEY-LIKE-CALENDAR | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-IGNORE, R-SUFFIX-KEY | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]'` | an unknown elective key that differs from u-ca in its first letter only |
+| OFFSET-WEST-ONES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[-01:01]")` | `"2022-07-07T23:13:07-01:01[-01:01]"` | R-Z, R-TIME-ZONE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[-01:01]'` | Z with an offset time zone one hour and one minute west of UTC |
 
 # Out of Scope
 

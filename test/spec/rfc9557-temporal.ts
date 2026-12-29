@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 93238d5eae0cb061574ba44710240d20834eba7300021499ae5e4dd3708136cd
+// vector-contract-sha256: 10c8639dfe25bc68d190b637ded109327ecc21a522ecb5eba32fa0a43f44e4c6
 
 import { Suite } from "nish/testing";
 import { ZonedDateTime, zonedDateTimeFromOrNull } from "nish/temporal";
@@ -807,6 +807,251 @@ const clause_YEAR_LAST = (t: Suite): boolean => {
   return t.eqStr("[YEAR-LAST] the last nanosecond of RFC 3339's grammar (R-Z)", proj_r.toString(), "9999-12-31T23:59:59.999999999+00:00[UTC]");
 };
 
+/**
+ * a fraction of one digit, on the last day of February 2000
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_FRACTION_ONE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2000-02-29T00:14:07.1Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[FRACTION-ONE] a fraction of one digit, on the last day of February 2000 (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[FRACTION-ONE] a fraction of one digit, on the last day of February 2000 (R-Z)", proj_r.toString(), "2000-02-29T00:14:07.1+00:00[UTC]");
+};
+
+/**
+ * a fraction of five digits, three of them zero, on the last day of August
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_FRACTION_FIVE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2002-08-31T00:14:07.10001Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[FRACTION-FIVE] a fraction of five digits, three of them zero, on the last day of August (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[FRACTION-FIVE] a fraction of five digits, three of them zero, on the last day of August (R-Z)", proj_r.toString(), "2002-08-31T00:14:07.10001+00:00[UTC]");
+};
+
+/**
+ * a fraction of seven digits, on the first day of March 2100
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_FRACTION_SEVEN = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2100-03-01T00:14:07.1234567Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[FRACTION-SEVEN] a fraction of seven digits, on the first day of March 2100 (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[FRACTION-SEVEN] a fraction of seven digits, on the first day of March 2100 (R-Z)", proj_r.toString(), "2100-03-01T00:14:07.1234567+00:00[UTC]");
+};
+
+/**
+ * a fraction of eight digits, on the first day of December
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_FRACTION_EIGHT = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2021-12-01T00:14:07.12345678Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[FRACTION-EIGHT] a fraction of eight digits, on the first day of December (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[FRACTION-EIGHT] a fraction of eight digits, on the first day of December (R-Z)", proj_r.toString(), "2021-12-01T00:14:07.12345678+00:00[UTC]");
+};
+
+/**
+ * the last day of January
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_01 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-01-31T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-01] the last day of January (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-01] the last day of January (R-Z)", proj_r.toString(), "2022-01-31T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of February in a common year
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_02 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2023-02-28T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-02] the last day of February in a common year (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-02] the last day of February in a common year (R-Z)", proj_r.toString(), "2023-02-28T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of March
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_03 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-03-31T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-03] the last day of March (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-03] the last day of March (R-Z)", proj_r.toString(), "2022-03-31T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of April
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_04 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-04-30T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-04] the last day of April (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-04] the last day of April (R-Z)", proj_r.toString(), "2022-04-30T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of May
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_05 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-05-31T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-05] the last day of May (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-05] the last day of May (R-Z)", proj_r.toString(), "2022-05-31T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of July
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_07 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-31T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-07] the last day of July (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-07] the last day of July (R-Z)", proj_r.toString(), "2022-07-31T00:14:07+00:00[UTC]");
+};
+
+/**
+ * the last day of October
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_END_10 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-10-31T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[END-10] the last day of October (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[END-10] the last day of October (R-Z)", proj_r.toString(), "2022-10-31T00:14:07+00:00[UTC]");
+};
+
+/**
+ * 29 February 1980
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_LEAP_1980 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1980-02-29T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[LEAP-1980] 29 February 1980 (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[LEAP-1980] 29 February 1980 (R-Z)", proj_r.toString(), "1980-02-29T00:14:07+00:00[UTC]");
+};
+
+/**
+ * 29 February 2020
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_LEAP_2020 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2020-02-29T00:14:07Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[LEAP-2020] 29 February 2020 (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[LEAP-2020] 29 February 2020 (R-Z)", proj_r.toString(), "2020-02-29T00:14:07+00:00[UTC]");
+};
+
+/**
+ * a space for the T
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_SPACE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08 00:14:07Z[Europe/Paris]");
+  if (proj_r === null) {
+    return t.fail("[SPACE] a space for the T (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[SPACE] a space for the T (R-Z)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * an unknown elective key that differs from u-ca in its first letter only
+ *
+ * R-IGNORE — RFC 9557 §3.3, DEFINITION:
+ *   Similarly, an unknown suffix may be entirely ignored
+ *
+ * R-SUFFIX-KEY — RFC 9557 §4.1, DEFINITION:
+ *   suffix-key = key-initial *key-char
+ */
+const clause_KEY_LIKE_CALENDAR = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]");
+  if (proj_r === null) {
+    return t.fail("[KEY-LIKE-CALENDAR] an unknown elective key that differs from u-ca in its first letter only (R-IGNORE, R-SUFFIX-KEY)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[KEY-LIKE-CALENDAR] an unknown elective key that differs from u-ca in its first letter only (R-IGNORE, R-SUFFIX-KEY)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * Z with an offset time zone one hour and one minute west of UTC
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ *
+ * R-TIME-ZONE — RFC 9557 §4.1, DEFINITION:
+ *   time-zone = "[" critical-flag time-zone-name / time-numoffset "]"
+ */
+const clause_OFFSET_WEST_ONES = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[-01:01]");
+  if (proj_r === null) {
+    return t.fail("[OFFSET-WEST-ONES] Z with an offset time zone one hour and one minute west of UTC (R-Z, R-TIME-ZONE)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[OFFSET-WEST-ONES] Z with an offset time zone one hour and one minute west of UTC (R-Z, R-TIME-ZONE)", proj_r.toString(), "2022-07-07T23:13:07-01:01[-01:01]");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc9557-temporal");
   let ran: string = "";
@@ -856,6 +1101,22 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SUB_MINUTE_HALF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_YEAR_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_YEAR_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FRACTION_ONE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FRACTION_FIVE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FRACTION_SEVEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FRACTION_EIGHT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_01(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_02(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_03(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_04(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_05(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_07(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_END_10(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_1980(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_2020(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SPACE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_LIKE_CALENDAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_OFFSET_WEST_ONES(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";
