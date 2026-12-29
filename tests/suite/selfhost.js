@@ -3628,6 +3628,12 @@ export const main = (): i32 => {
       ["NL4017", "async/refused-readable", 8],
       ["NL4018", "async/refused-cancel", 7],
       ["NL4018", "async/refused-outcome", 4],
+      ["NL4018", "async/refused-await-all", 24],
+      ["NL4018", "async/refused-race-all", 12],
+      ["NL4018", "async/refused-generic-await-all", 12],
+      ["NL4018", "async/refused-generic-await-all-swapped", 12],
+      ["NL4012", "refused/generic-compound", 16],
+      ["NL4012", "refused/generic-compound-swapped", 16],
     ]) {
       // A `refused/` or `async/` name is a program under tests/emit-ts, which
       // has no `.out` and so is no fixture.
@@ -4635,6 +4641,46 @@ export const selfHostingSections = async () => {
         "src/syntax/lexer.ts stops at a lexical error with its message and position",
         run.stdout === want && run.status === 1,
         `exit ${run.status}\n${run.stdout}`
+      )
+    }
+
+    // The editor's lexer (`std/ui/editor/tokens.ts`) against the compiler's, over every
+    // program that is in this repository, the refused ones too. The files with what the
+    // comparison lets through are pinned, because a division that the editor coloured as a
+    // regular expression would be let through as one.
+    const differ = path.join(buildDir, "self", "editor_lexer_diff")
+    const linked = spawnNish(
+      [path.join(root, "tests", "self", "editor-lexer-diff.ts"), "--link", differ, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (check("tests/self/editor-lexer-diff.ts links", linked.status === 0, linked.stderr)) {
+      const programs = ["tests/cases", "std", "src"].flatMap((dir) =>
+        fs
+          .readdirSync(path.join(root, dir), { recursive: true })
+          .filter((name) => name.endsWith(".ts"))
+          .map((name) => `${dir}/${name}`)
+      )
+      const run = spawnSync(differ, programs, { cwd: root, encoding: "utf8" })
+      const [regExps = "", mistakes = "", total = ""] = run.stdout.trim().split("\n").slice(-3)
+      check(
+        `std/ui/editor/tokens.ts agrees with src/syntax/lexer.ts (${total})`,
+        run.status === 0 && programs.length > 5000,
+        `${run.stdout}${run.stderr}`
+      )
+      const refused = regExps.split(" ").slice(2)
+      check(
+        "std/ui/editor/tokens.ts reads a regular expression only in the cases that are refused for one",
+        refused.sort().join(" ") === "tests/cases/reject_regex.ts tests/cases/reject_regex_class.ts",
+        regExps
+      )
+      const others = mistakes
+        .split(" ")
+        .slice(1)
+        .filter((name) => !/^tests\/cases\/reject_(leading_zero|separator|surrogate_escape)_/.test(name))
+      check(
+        "a literal the compiler splits is in a case that is refused for it",
+        others.length === 0,
+        others.join("\n")
       )
     }
 

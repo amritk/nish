@@ -252,7 +252,7 @@ export async function main(): Promise<i32> {
 The message of an error contains:
 
 ```log
---emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 [`nl4018_task_cancel.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4018_task_cancel.ts) (compiled with `--emit-ts build/test/wordings/nl4018_task_cancel`):
@@ -269,7 +269,7 @@ export async function main(): Promise<i32> {
 ```
 
 ```log
---emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 ## NL4019

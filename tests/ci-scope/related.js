@@ -48,7 +48,7 @@ const PLAIN = {
 }
 
 /** A small checkout, whose every reader is known. */
-const small = {
+export const small = {
   files: new Set([
     ...["docs/guide/a.md", "docs/guide/b.md", "bench/fast.ts", "examples/show.ts", "scripts/tool.mjs"],
     ...["std/leaf.ts", "std/middle.ts", "std/compiler.ts", "std/math.ts", "std/orphan.ts", "src/cli.ts"],
@@ -355,7 +355,7 @@ const summary = (s) => {
 }
 
 /** The names each `--sections`, `--links` and `--cases` of some arguments has. */
-const listsOf = (args, tree) => {
+export const listsOf = (args, tree) => {
   const lists = { sections: [], links: [], cases: [] }
   for (const [, flag, names] of args.matchAll(/--(sections|links|cases) (\S+)/g)) {
     lists[flag].push(...(names === "*" ? tree[flag] : names.split(",")))
@@ -363,14 +363,41 @@ const listsOf = (args, tree) => {
   return lists
 }
 
-/** What is wrong with a selection's shards: each name has to run once, a section's own link programs with it. */
+/**
+ * What is wrong with the order a selection is dealt in. A run that compares has
+ * its sections on machines of their own number, ahead of those only the link
+ * programs need, which the `moved` job can then leave out. A run that compares
+ * nothing is dealt as one list, the dearest item first, whatever it is.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const orderFailures = ({ planTests }) => {
+  const tree = { ...small, costs: { ...small.costs, link: { pair: 100, solo: 100 }, alpha: 60 } }
+  const suite = {
+    ...{ everything: null, closed: false, examples: false, why: [] },
+    ...{ sections: ["alpha"], links: ["pair", "solo"], cases: [], words: [] },
+  }
+  const dealt = (...compare) => {
+    const { shards, plan } = planTests(suite, {}, tree, ...compare)
+    return shards.map((n) => plan[`s${n}`].args).join(" | ")
+  }
+  const plain = "--links pair | --links solo | --sections alpha"
+  const wants = { "nothing said": [[], plain], "no comparison": [[false], plain] }
+  wants["a comparison"] = [[true], "--sections alpha | --links pair | --links solo"]
+  return Object.entries(wants)
+    .filter(([, [compare, want]]) => dealt(...compare) !== want)
+    .map(([name, [compare, want]]) => `${name}: got ${dealt(...compare)}, want ${want}`)
+}
+
+/** What is wrong with a selection's shards: each name has to run once, in a shard or in the quick job, a section's own link programs with it. */
 const dealtWrong = (suite, lanes, tree, planTests) => {
-  const { shards, plan } = planTests(suite, lanes, tree)
+  const { shards, plan, quick } = planTests(suite, lanes, tree)
   const runs = shards.map((n) => plan[`s${n}`])
   const dealt = runs.map((r) => listsOf(r.args, tree))
   const wrong = []
   for (const list of ["sections", "links", "cases"]) {
-    const got = dealt.flatMap((d) => d[list]).sort()
+    const got = [...dealt.flatMap((d) => d[list]), ...(list === "sections" ? quick : [])].sort()
     if (got.join() !== [...suite[list]].sort().join()) {
       wrong.push(`${list}: ran ${got.length}, chose ${suite[list].length}`)
     }
@@ -846,9 +873,12 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
   const cases = Array.from({ length: 9000 }, (_, i) => `a_long_name_of_a_golden_case_${i}`)
   const wide = { ...small, cases: new Set([...cases, "one"]) }
   const { suite, lanes } = ciScope.decide({ ...page, files: asFiles(["tests/cases/one.out"]), tree: wide })
-  const { shards, plan } = ciScope.planTests({ ...suite, cases }, lanes, wide)
+  const { shards, plan, quick } = ciScope.planTests({ ...suite, cases }, lanes, wide)
   if (shards.length !== 9 || !shards.every((n) => plan[`s${n}`].args === `--shard ${n}/9`)) {
     wrong.push(`a plan too long for a job output runs ${shards.length} shards of lists`)
+  }
+  if (quick.join() !== ciScope.QUICK.join()) {
+    wrong.push(`a plan too long for a job output has the quick job run ${quick.join() || "nothing"}`)
   }
   return wrong
 }

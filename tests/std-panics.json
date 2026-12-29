@@ -904,6 +904,10 @@
       {
         "module": "std/secret.ts",
         "reason": "the builtin module nish:secret; nish/secret is refused as an import"
+      },
+      {
+        "module": "std/ui/import-tokens.ts",
+        "reason": "a program with a main of its own, run as nish run nish/ui/import-tokens, and only the entry module may declare one, so no program can import it; tests/suite/gfx.js builds and runs it"
       }
     ]
   }

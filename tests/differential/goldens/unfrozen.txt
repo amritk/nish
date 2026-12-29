@@ -196,6 +196,8 @@ cases/async_attributes added after R6: no rewriter to freeze it with
 cases/async_await_all added after R6: no rewriter to freeze it with
 cases/async_await_all_arrays added after R6: no rewriter to freeze it with
 cases/async_await_all_lanes_large added after R6: no rewriter to freeze it with
+cases/async_await_all_or_return added after R6: no rewriter to freeze it with
+cases/async_await_all_results added after R6: no rewriter to freeze it with
 cases/async_await_chain added after R6: no rewriter to freeze it with
 cases/async_await_single added after R6: no rewriter to freeze it with
 cases/async_cancel added after R6: no rewriter to freeze it with
@@ -203,6 +205,7 @@ cases/async_lend added after R6: no rewriter to freeze it with
 cases/async_lowered added after R6: no rewriter to freeze it with
 cases/async_main added after R6: no rewriter to freeze it with
 cases/async_mark_text added after R6: no rewriter to freeze it with
+cases/async_race_all added after R6: no rewriter to freeze it with
 cases/async_result added after R6: no rewriter to freeze it with
 cases/async_sleep added after R6: no rewriter to freeze it with
 cases/async_sleep_spawn_string added after R6: no rewriter to freeze it with

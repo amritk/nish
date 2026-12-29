@@ -49,6 +49,7 @@ import {
   summarise,
 } from "./suite/harness.js"
 import { ciCostSections } from "./suite/ci-cost.js"
+import { codeReservationsSections } from "./suite/code-reservations.js"
 import {
   fileSections,
   fnrefWasiSections,
@@ -139,6 +140,7 @@ import {
   closureSignalsWasiSections,
   signalsSections,
   pageJoltSections,
+  wasmSymbolsSections,
   pageSizesSections,
 } from "./suite/wasm.js"
 import {
@@ -158,6 +160,7 @@ import {
   tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
+import { abiConformanceSections } from "./suite/abi-conformance.js"
 import { stdPropertySections } from "./suite/property.js"
 import { securityCountsSections } from "./suite/security-counts.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
@@ -191,6 +194,7 @@ import {
 } from "./suite/selfhost.js"
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import { markStartUpOver } from "./suite/sections.js"
+import { outputKeySections } from "./suite/output-key.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -242,6 +246,7 @@ nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
 stdFsmSections()
+abiConformanceSections()
 stdPropertySections()
 sqliteObjectsSections()
 await crossLinkSections()
@@ -353,11 +358,14 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+await outputKeySections()
 await linkGroupsSections()
 syncMainSections()
 ciCostSections()
+codeReservationsSections()
 
 summarise()

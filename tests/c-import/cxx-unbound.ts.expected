@@ -25,8 +25,8 @@ declare function cxx_cxx_unbound_newLeveled(): void
 declare function cxx_cxx_unbound_Tree_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_Tree_grow(self: CPtr | null, by: i32): void
 declare function cxx_cxx_unbound_newTree(): void
-declare function cxx_cxx_unbound_ByValue_delete(self: CPtr | null): void
-declare function cxx_cxx_unbound_newByValue(): void
+declare function cxx_cxx_unbound_ByValue__delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_newByValue_(): void
 declare function cxx_cxx_unbound_Moved_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_newMoved(): void
 declare function cxx_cxx_unbound_FriendByValue_delete(self: CPtr | null): void
@@ -175,10 +175,10 @@ export class Tree {
   }
 }
 
-export class ByValue {
+export class ByValue_ {
   readonly ptr: CPtr | null
 
-  /** Takes the object a `newByValue` function just made; anywhere else it is an empty handle. */
+  /** Takes the object a `newByValue_` function just made; anywhere else it is an empty handle. */
   constructor() {
     this.ptr = cxx_cxx_unbound_made()
   }
@@ -187,7 +187,7 @@ export class ByValue {
   [Symbol.dispose](): void {
     const self = this.ptr
     if (self !== null) {
-      cxx_cxx_unbound_ByValue_delete(self)
+      cxx_cxx_unbound_ByValue__delete(self)
     }
   }
 }
@@ -497,13 +497,13 @@ export const newTree = (): Result<Tree, string> => {
   return Ok(new Tree())
 }
 
-export const newByValue = (): Result<ByValue, string> => {
-  cxx_cxx_unbound_newByValue()
+export const newByValue_ = (): Result<ByValue_, string> => {
+  cxx_cxx_unbound_newByValue_()
   const error = cxx_cxx_unbound_error()
   if (error !== null) {
     return Err(error)
   }
-  return Ok(new ByValue())
+  return Ok(new ByValue_())
 }
 
 export const newMoved = (): Result<Moved, string> => {

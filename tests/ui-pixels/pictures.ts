@@ -3,12 +3,15 @@
 // as a line `picture <name> <width> <height>` and then a line for each row, six
 // hex digits to a pixel. The section `ui_paint` (tests/suite/gfx.js) compares
 // them with the PNG of the same name, and UPDATE_GOLDENS=1 writes the PNGs.
-import { Rt } from 'nish/signals'
+import { Rt, signal } from 'nish/signals'
+import { makeControls } from 'nish/ui/controls'
 import { DisplayList, opaque, Picture, Shape } from 'nish/ui/display-list'
+import { Input } from 'nish/ui/events'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 import { Paint } from 'nish/ui/paint'
 import { CpuPainter } from 'nish/ui/paint-cpu'
 import { Face, TextLines } from 'nish/ui/text'
+import { darkTheme } from 'nish/ui/theme'
 import { fixture } from '../cases/ui_text_lines/spell'
 
 const WIDE: i32 = 48
@@ -183,36 +186,42 @@ class Screen {
   ui: Ui
   paint: Paint
   painter: CpuPainter = new CpuPainter()
+  wide: i32
+  high: i32
 
-  constructor(ui: Ui) {
+  constructor(ui: Ui, wide: i32, high: i32) {
     this.ui = ui
+    this.wide = wide
+    this.high = high
     this.paint = new Paint(ui)
   }
 
   frame(): void {
     const { ui, paint, painter } = this
     ui.dirty.frame()
-    paint.update(WIDE, HIGH)
+    paint.update(this.wide, this.high)
     painter.repaint(paint)
   }
 
   /** Draws a frame, but over `KEPT` in place of the last one. What stays that colour was not drawn again. */
   over(): void {
-    if (this.painter.resize(WIDE, HIGH)) {
+    if (this.painter.resize(this.wide, this.high)) {
       this.painter.clear(KEPT)
     }
     this.frame()
   }
 
   print(name: string): void {
-    print(name, this.painter, WIDE, HIGH)
+    print(name, this.painter, this.wide, this.high)
   }
 }
 
-const makeScreen = (): Screen | null => {
-  const screen = new Screen(makeUi(new Rt()))
-  return screen.painter.resize(WIDE, HIGH) ? screen : null
+const screenOf = (wide: i32, high: i32): Screen | null => {
+  const screen = new Screen(makeUi(new Rt()), wide, high)
+  return screen.painter.resize(wide, high) ? screen : null
 }
+
+const makeScreen = (): Screen | null => screenOf(WIDE, HIGH)
 
 const square = (ui: Ui, left: i32, top: i32, rgb: i32): UiNode =>
   ui.row().absolute().left(left).top(top).width(8).height(8).background(rgb)
@@ -256,6 +265,60 @@ const tree = (): void => {
   ui.row().width(24).height(16).padding(1).gap(1).background(0xf0f0d0).child(label).child(faint)
   screen.frame()
   screen.print('tree')
+}
+
+// Corners of the fill, of the border and of the image in it, then of the same boxes once
+// nothing but their corners changed.
+const corners = (): void => {
+  const screen = makeScreen()
+  if (screen === null) {
+    return
+  }
+  const { ui } = screen
+  const rgba: u8[] = []
+  for (let i: i32 = 0; i < 16; i++) {
+    rgba.push(208)
+    rgba.push(toU8(i * 16))
+    rgba.push(48)
+    rgba.push(255)
+  }
+  const filled = ui.row().width(18).height(24).background(0x2050c0).rounded(4)
+  const framed = makeControls(ui).image(rgba, 4, 4).width(18).height(24).border(2).color(0x20a040).rounded(6)
+  ui.row().width(WIDE).height(HIGH).padding(4).gap(4).background(0xe0e0e0).child(filled).child(framed)
+  screen.frame()
+  screen.print('corners')
+  filled.rounded(9)
+  framed.rounded(0)
+  screen.over()
+  screen.print('corners-changed')
+}
+
+// Every control in each theme, with the ring of the focus round the toggle. The dark frame
+// is drawn over `KEPT`, so a control that did not follow the theme shows.
+const themes = (): void => {
+  const screen = screenOf(136, 88)
+  if (screen === null) {
+    return
+  }
+  const { ui } = screen
+  const make = makeControls(ui)
+  const input = new Input(ui)
+  const on = signal(ui.rt, true)
+  const half: f64 = 0.5
+  const volume = signal(ui.rt, half)
+  const toggle = make.toggle(on)
+  const page = ui.column().width(136).height(88).padding(8).gap(8).background(ui.theme().peek().surface)
+  page.child(ui.row().gap(8).itemsCenter().child(make.button('Go')).child(make.text('Hi')))
+  page.child(ui.row().gap(8).itemsCenter().child(make.checkbox(on)).child(toggle))
+  page.child(make.slider(volume, 0, 1, 0.1).width(120))
+  ui.dirty.frame()
+  input.focus.focus(toggle)
+  screen.frame()
+  screen.print('theme-light')
+  ui.theme().set(darkTheme())
+  page.background(ui.theme().peek().surface)
+  screen.over()
+  screen.print('theme-dark')
 }
 
 // Text in a font of its own: broken and cut, at quarters of a pixel, too large for an
@@ -348,6 +411,8 @@ export const main = (): i32 => {
   opacities(list)
   show('opacity', list)
   tree()
+  corners()
+  themes()
   damage()
   fonts()
   return 0

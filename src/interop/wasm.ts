@@ -22,8 +22,10 @@
 //      (WP55 §4).
 // `memory.buffer` is re-read after every module call because `memory.grow`
 // detaches the previous ArrayBuffer. A string result is decoded out of the
-// arena (`stringOut`) before step 5, and a string argument is encoded into a
-// fresh string of the arena (`stringIn`) before step 3 (WP97 S10).
+// arena (`stringOut`) before step 5, and so is a `string | null`
+// (`nullableOut`) and the live arm of a `Result<string, E>` (`armsOut`); a
+// string argument is encoded into a fresh string of the arena (`stringIn`)
+// before step 3 (WP97 S10).
 //
 // A scalar-only export is passed through untouched unless one of its types is
 // narrower or wider than the wasm value type carrying it. The wasm ABI has
@@ -53,9 +55,11 @@ import {
   withoutHandles,
 } from "./abi"
 import { crossesMemories } from "../codegen/emit"
+import { seedsHashKey } from "../features/collections/emit"
 import { takesRange } from "../codegen/builtins"
 import { StringSet } from "../support/map"
 import { HOST_IMPORT_MODULE } from "../features/module-storage/page"
+import { isFreestandingWasmBuild } from "../checker/visibility"
 import { unwrapParens } from "../codegen/util"
 import { basename, dirname, relativePath, resolvePath } from "../support/paths"
 import { elementStride, FunctionSig, inlineElementStruct } from "../checker/program"
@@ -63,6 +67,7 @@ import {
   K_ARRAY,
   isHostWindow,
   isNarrowSigned,
+  K_NULLABLE,
   K_RESULT,
   T_BOOL,
   T_F32,
@@ -167,14 +172,54 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
       const view = typedView(table, t)
       return view === null ? "" : view.ctor
     }
+    // `null` is the pointer 0, which no string has, the empty one included.
+    case K_NULLABLE:
+      return position === POS_RETURN && table.refOf(t) === T_STRING ? "string | null" : ""
     // WP17: the packed shape, in either direction. The loader is what turns
     // the bigint the export answers into this object, and an argument back.
+    // A `Result<string, E>` is held by pointer and crosses as a result alone,
+    // read out of the arena where a bare string is.
     case K_RESULT:
-      return table.resultByValue(t) ? wasmResultType(table, t) : ""
+      if (table.resultByValue(t)) {
+        return wasmResultType(table, t)
+      }
+      return position === POS_RETURN ? wasmFallibleType(table, t) : ""
     default:
       return ""
   }
 }
+
+/**
+ * The JS type of the error of a `Result<string, E>`, or `""` when it cannot
+ * cross: what `E` is as an export's own result, so the arm takes every type a
+ * result does. A boolean is the exception, a real one here because the loader
+ * builds the object. A `Result` or a nullable error does not cross: its arm
+ * would hold a second pointer to follow.
+ */
+const wasmErrorType = (table: TypeTable, t: i32): string => {
+  const kind = table.kindOf(t)
+  if (kind === K_RESULT || kind === K_NULLABLE || kind === T_VOID) {
+    return ""
+  }
+  return kind === T_BOOL ? "boolean" : wasmType(table, t, POS_RETURN)
+}
+
+/** `{ ok: true; value: string } | { ok: false; error: E }`, or `""` for any other `Result`. */
+const wasmFallibleType = (table: TypeTable, t: i32): string => {
+  if (table.okOf(t) !== T_STRING) {
+    return ""
+  }
+  const error = wasmErrorType(table, table.errOf(t))
+  return error.length === 0 ? "" : `{ ok: true; value: string } | { ok: false; error: ${error} }`
+}
+
+/** Whether `t` is `string | null`, which crosses as an export's result (`nullableOut`). */
+export const isNullableText = (table: TypeTable, t: i32): boolean =>
+  table.kindOf(t) === K_NULLABLE && table.refOf(t) === T_STRING
+
+/** Whether `t` is a `Result<string, E>` whose arms cross as an export's result (`armsOut`). */
+export const isFallibleText = (table: TypeTable, t: i32): boolean =>
+  table.kindOf(t) === K_RESULT && wasmFallibleType(table, t).length > 0
 
 const wasmCrosses = (table: TypeTable, t: i32, position: i32): boolean =>
   wasmType(table, t, position).length > 0
@@ -452,7 +497,7 @@ const wasmNeedsF32 = (table: TypeTable, fns: ExternalFunction[]): boolean => {
 }
 
 const wasmCarriesF32 = (table: TypeTable, t: i32): boolean => {
-  if (table.kindOf(t) !== K_RESULT) {
+  if (!table.resultByValue(t)) {
     return false
   }
   return table.kindOf(table.okOf(t)) === T_F32 || table.kindOf(table.errOf(t)) === T_F32
@@ -485,14 +530,97 @@ const wasmTakesPacked = (table: TypeTable, sig: FunctionSig): boolean => {
 /** Whether an export takes a string. */
 const takesText = (sig: FunctionSig): boolean => sig.paramTypes.indexOf(T_STRING) >= 0
 
-/** Whether a bridged export returns a string, so the loader carries `stringOut`. */
-const returnsText = (bridged: ExternalFunction[]): boolean => {
+/** Whether a result of type `t` is, or can hold, a string the loader decodes. */
+const holdsText = (table: TypeTable, t: i32): boolean =>
+  t === T_STRING || isNullableText(table, t) || isFallibleText(table, t)
+
+/** Whether a bridged export returns a string, bare or in a nullable or an arm, so the loader carries `stringOut`. */
+const returnsText = (table: TypeTable, bridged: ExternalFunction[]): boolean => {
   for (const fn of bridged) {
-    if (fn.sig.returnType === T_STRING) {
+    if (holdsText(table, fn.sig.returnType)) {
       return true
     }
   }
   return false
+}
+
+/**
+ * How the loader reads the error of a `Result<string, E>`: `view` is a
+ * `DataView` of the page's memory and `at` the error's address in it. A width
+ * is read as itself, so nothing is masked, and a string or an array is the
+ * pointer a bare result of that type is.
+ */
+const wasmErrorReader = (table: TypeTable, t: i32): string => {
+  const array = typedView(table, t)
+  if (array !== null) {
+    return `(view, at) => arrayOut(view.getUint32(at, true), ${array.ctor})`
+  }
+  switch (table.kindOf(t)) {
+    case T_STRING:
+      return "(view, at) => stringOut(view.getUint32(at, true))"
+    case T_BOOL:
+      return "(view, at) => view.getUint8(at) === 1"
+    case T_I8:
+      return "(view, at) => view.getInt8(at)"
+    case T_U8:
+      return "(view, at) => view.getUint8(at)"
+    case T_I16:
+      return "(view, at) => view.getInt16(at, true)"
+    case T_U16:
+      return "(view, at) => view.getUint16(at, true)"
+    case T_U32:
+      return "(view, at) => view.getUint32(at, true)"
+    case T_I64:
+      return "(view, at) => view.getBigInt64(at, true)"
+    case T_U64:
+      return "(view, at) => view.getBigUint64(at, true)"
+    case T_F32:
+      return "(view, at) => view.getFloat32(at, true)"
+    case T_F64:
+      return "(view, at) => view.getFloat64(at, true)"
+    // An `i32`, and what crosses as one: a ranged integer and a host handle.
+    default:
+      return "(view, at) => view.getInt32(at, true)"
+  }
+}
+
+/**
+ * The loader's reader of a `string | null` and of a `Result<string, E>`, each
+ * only where some export answers one, so any other module keeps its loader.
+ * Both run where `stringOut` does, before the call's arena mark is released.
+ *
+ * On wasm32 a `Result<string, E>` is `{ i1 ok, i8* value, E error }`: the tag
+ * at 0, the string's pointer at 4 and the error at 8 whatever its width
+ * (`resultLayout`). Over two memories `nish_arms_out` answers a copy of the
+ * live arm in the same places (runtime/runtime-wasm.c).
+ */
+const wasmTextHelpers = (table: TypeTable, bridged: ExternalFunction[], cross: boolean): string[] => {
+  const lines: string[] = []
+  let nullable = false
+  let fallible = false
+  for (const fn of bridged) {
+    nullable = nullable || isNullableText(table, fn.sig.returnType)
+    fallible = fallible || isFallibleText(table, fn.sig.returnType)
+  }
+  if (nullable) {
+    lines.push("  /** A `string | null` result: the pointer 0 is null, and the empty string is not it. */")
+    lines.push("  const nullableOut = (p) => (p === 0 ? null : stringOut(p));")
+  }
+  if (fallible) {
+    lines.push(
+      "  /** A Result<string, E>: the tag at 0, the string at 4, the error at 8. Only the live arm is read. */"
+    )
+    lines.push("  const armsOut = (p, readError) => {")
+    lines.push(
+      cross ? "    const at = (crossing ? raw.nish_arms_out(p) : p) >>> 0;" : "    const at = p >>> 0;"
+    )
+    lines.push("    const view = new DataView(memory.buffer);")
+    lines.push("    return view.getUint8(at) === 1")
+    lines.push("      ? { ok: true, value: stringOut(view.getUint32(at + 4, true)) }")
+    lines.push("      : { ok: false, error: readError(view, at + 8) };")
+    lines.push("  };")
+  }
+  return lines
 }
 
 export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoots: boolean): WasmBridge => {
@@ -519,7 +647,7 @@ export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoot
       needsRuntime = true
       textIn = true
     }
-    if (typedView(table, fn.sig.returnType) !== null || fn.sig.returnType === T_STRING) {
+    if (typedView(table, fn.sig.returnType) !== null || holdsText(table, fn.sig.returnType)) {
       needsRuntime = true
     }
     let i = 0
@@ -565,6 +693,9 @@ const wasmIsLoaderLocal = (name: string, guard: boolean): boolean =>
 
 const wasmJsParam = (name: string, guard: boolean): string =>
   wasmIsLoaderLocal(name, guard) ? `${name}_` : name
+
+/** The names only the wrapper of a `string | null` or a `Result<string, E>` calls, so only its parameters avoid them. */
+const wasmIsTextLocal = (name: string): boolean => name === "nullableOut" || name === "armsOut"
 
 /** An error the loader throws for a bad argument: tagged by `refuse` in a guarded loader, so the module stays alive. */
 const refused = (guard: boolean, error: string): string => (guard ? `refuse(${error})` : error)
@@ -636,13 +767,19 @@ const wasmOperand = (
   return mask.length > 0 ? `${param}${mask}` : param
 }
 
-/** The call's value as JS should see it. The three cases are mutually exclusive. */
+/** The call's value as JS should see it. The cases are mutually exclusive. */
 const wasmReturned = (table: TypeTable, sig: FunctionSig, ret: TypedView | null, call: string): string => {
   if (ret !== null) {
     return `arrayOut(${call}, ${ret.ctor})`
   }
   if (sig.returnType === T_STRING) {
     return `stringOut(${call})`
+  }
+  if (isNullableText(table, sig.returnType)) {
+    return `nullableOut(${call})`
+  }
+  if (isFallibleText(table, sig.returnType)) {
+    return `armsOut(${call}, ${wasmErrorReader(table, table.errOf(sig.returnType))})`
   }
   if (table.resultByValue(sig.returnType)) {
     return wasmResultUnpack(table, call, sig.returnType)
@@ -692,14 +829,17 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   }
   const lines: string[] = []
   const params: string[] = []
+  const text = holdsText(table, sig.returnType)
+  const wide = text && sig.returnType !== T_STRING
   i = 0
   while (i < sig.paramNames.length) {
-    params.push(wasmJsParam(sig.paramNames[i], guard))
+    const param = sig.paramNames[i]
+    params.push(wide && wasmIsTextLocal(param) ? `${param}_` : wasmJsParam(param, guard))
     i = i + 1
   }
 
   // A string lives in the arena for the call, so it runs where an array does.
-  let anyView = ret !== null || sig.returnType === T_STRING || takesText(sig)
+  let anyView = ret !== null || text || takesText(sig)
   for (const view of views) {
     if (view !== null) {
       anyView = true
@@ -901,11 +1041,11 @@ const sharedCopy = (compilation: Compilation): string => (compilation.opts.threa
  * frames instead of the trap. `linkOf` is the import object of a program
  * with no host module; `importsOf` adds the import beside `host`.
  *
- * A module built with `--profile wasm` imports nothing, so the extra entry
+ * A module built with `--profile wasm` never imports `nish.panic`, so the extra entry
  * in its import object is never read and its panics stay traps, which
  * `guarded` turns into a dead module all the same.
  */
-const panicLoader = (hosts: boolean, shared: string): string[] => {
+const panicLoader = (hosts: boolean, seeded: boolean, shared: string): string[] => {
   const lines: string[] = []
   lines.push(
     "/** A panic inside the module: `kind` names it, `site` indexes `<module>.wasm.sites.json`, or is -1. */"
@@ -1018,7 +1158,7 @@ const panicLoader = (hosts: boolean, shared: string): string[] => {
   lines.push("")
   if (!hosts) {
     lines.push("/** The import object the module links against: the page's own, and the panic import. */")
-    lines.push("const linkOf = (imports, state) => ({ ...imports, nish: { panic: panicOf(state) } });")
+    lines.push(`const linkOf = (imports, state) => ({ ...imports, nish: ${guardedNamespace(seeded)} });`)
     lines.push("")
   }
   return lines
@@ -1178,6 +1318,33 @@ const stringInLoader = (guard: boolean, cross: boolean, shared: boolean): string
  */
 export const loaderGuarded = (compilation: Compilation): boolean => compilation.guardsPanics()
 
+/** Whether a function of `functions` hashes a `Map` or `Set` key under a random key. */
+const anySeedsHashKey = (table: TypeTable, functions: FunctionSig[]): boolean =>
+  functions.some((sig) => seedsHashKey(table, sig))
+
+/**
+ * Whether the program has a `Map` or `Set` whose keys are hashed under a
+ * random key, which the module asks its host for (`seedFromHost` in
+ * `src/features/collections/emit.ts`). A program whose only such table is in
+ * code the emitter leaves out has a loader that answers an import the module
+ * does not have. The loader of any other program, or of a compile for the host
+ * or for WASI, does not mention it.
+ */
+const seedsHashKeys = (compilation: Compilation): boolean =>
+  isFreestandingWasmBuild(compilation.opts) &&
+  compilation.modules.some((unit) => anySeedsHashKey(compilation.table, unit.checker.program.functions))
+
+/** `entropy`, the loader's answer to `nish.entropy`: one random 32-bit word, or a throw. */
+const entropyLoader = (): string[] => [
+  "/** The `nish.entropy` import: one random word of the key the module hashes its map keys under. */",
+  "const entropy = () => crypto.getRandomValues(new Uint32Array(1))[0];",
+  "",
+]
+
+/** The `nish` namespace a guarded loader links: the panic import, and the entropy one where `seeded`. */
+const guardedNamespace = (seeded: boolean): string =>
+  seeded ? "{ panic: panicOf(state), entropy }" : "{ panic: panicOf(state) }"
+
 export const generateWasmLoader = (
   compilation: Compilation,
   external: ExternalFunction[],
@@ -1210,10 +1377,13 @@ export const generateWasmLoader = (
   // the guard around each export and the re-entry flag share (`panicLoader`).
   const hosts = hostFunctions(compilation)
   const guard = loaderGuarded(compilation)
+  const seeded = seedsHashKeys(compilation)
   const params = hosts.length > 0 ? "source, imports" : "source, imports = {}"
   let linked = "imports"
   if (guard) {
     linked = hosts.length > 0 ? "importsOf(imports, state)" : "linkOf(imports, state)"
+  } else if (seeded) {
+    linked = "linkOf(imports)"
   }
   const bound = guard ? ", state" : ""
   lines.push(`export async function load(${params}) {`)
@@ -1242,11 +1412,18 @@ export const generateWasmLoader = (
   lines.push(`  return exportsOf(new WebAssembly.Instance(module, ${linked})${bound});`)
   lines.push("}")
   lines.push("")
+  if (seeded) {
+    pushAll(lines, entropyLoader())
+  }
   if (guard) {
-    pushAll(lines, panicLoader(hosts.length > 0, sharedCopy(compilation)))
+    pushAll(lines, panicLoader(hosts.length > 0, seeded, sharedCopy(compilation)))
+  } else if (seeded) {
+    lines.push("/** The import object the module links against: the page's own, and the entropy import. */")
+    lines.push("const linkOf = (imports) => ({ ...imports, nish: { entropy } });")
+    lines.push("")
   }
   if (hosts.length > 0) {
-    pushAll(lines, hostImportsOf(table, hosts, sharedCopy(compilation)))
+    pushAll(lines, hostImportsOf(table, hosts, seeded, sharedCopy(compilation)))
   }
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
@@ -1262,8 +1439,10 @@ export const generateWasmLoader = (
   if (guard) {
     lines.push("  state.memory = raw.memory;")
   }
-  if (compilation.opts.linksC) {
-    // Only a module whose C has constructors exports it (`scripts/build.sh`).
+  if (compilation.opts.linksC || seeded) {
+    // Only a module linked with C that has a constructor, the hash key's
+    // included, exports it (`scripts/build.sh`); in any other the linker runs
+    // them before each export.
     lines.push("  raw._initialize?.();")
   }
   if (guard) {
@@ -1351,7 +1530,7 @@ export const generateWasmLoader = (
     if (bridge.textIn) {
       pushAll(lines, stringInLoader(guard, cross, compilation.opts.threads))
     }
-    if (returnsText(bridge.bridged)) {
+    if (returnsText(table, bridge.bridged)) {
       // WP50 S4: `{ i64 len, data[] }`; read before `guarded` or `scoped`
       // releases the mark the bytes were allocated under. `ignoreBOM` keeps a
       // leading U+FEFF, which a default decoder strips as a byte-order mark.
@@ -1366,6 +1545,7 @@ export const generateWasmLoader = (
         `    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n)${sharedCopy(compilation)});`
       )
       lines.push("  };")
+      pushAll(lines, wasmTextHelpers(table, bridge.bridged, cross))
     }
     lines.push("  /** After a call that writes through an array parameter: bring the arena bytes back. */")
     if (!cross) {
@@ -1534,7 +1714,7 @@ const hostResult = (table: TypeTable, sig: FunctionSig, call: string): string =>
  * A missing or non-function export is a `TypeError` at load, before the
  * module runs, rather than a call that fails later.
  */
-const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], shared: string): string[] => {
+const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], seeded: boolean, shared: string): string[] => {
   const lines: string[] = []
   lines.push("/**")
   lines.push(" * The import object the module links against: the page's host functions under")
@@ -1609,7 +1789,7 @@ const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], shared: string): 
   }
   lines.push("  return {")
   lines.push("    ...imports,")
-  lines.push("    nish: { panic: panicOf(state) },")
+  lines.push(`    nish: ${guardedNamespace(seeded)},`)
   lines.push("    host: {")
   pushAll(lines, entries)
   lines.push("    },")

@@ -572,7 +572,7 @@ nish: { panic(kind: number, site: number, msg: number, len: number, a: number, b
 - **Cost:** none to a program without module storage or a host module. To
   one with them, an `i32` argument per panic call, in wasm builds only. The
   import exists only under `--profile wasm-host`. A module built with
-  `--profile wasm` imports nothing, as hand-written hosts that pass `{}`
+  `--profile wasm` does not import it, as hand-written hosts that pass `{}`
   expect: each panic is a bare trap with no message or site. For a program
   with module storage or a host module the generated loader still marks the
   module dead on that trap; any other program's loader is unchanged.
@@ -590,6 +590,10 @@ promises (a `fetch`, a datagram read, `requestAdapter`) and calls an export
 with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 
 ## 7. W3. Strings out and in
+
+> Since this was written an export also answers `string | null` and
+> `Result<string, E>`: [LANGUAGE.md](LANGUAGE.md) has the rule and
+> [wp59](wp59-wasm-arena-memory.md) how a second memory carries the arms.
 
 - **Out, to an import.** A `string` parameter of a host import crosses as the
   pointer to its bytes and its length, `(i32, i32)`. The adapter decodes them
