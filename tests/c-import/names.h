@@ -28,3 +28,12 @@ int FailureCode(void);
 enum { FailureField = 5 };
 #define PublicFailure 6
 #define Error 7
+
+/* The words of a class, and the names a layout is said with. */
+struct words { int implements; int fine; };
+int Reflect(void);
+struct CPacked { int a; };
+struct CAligned { int a; };
+struct CSized { int a; };
+struct CAt { int a; };
+struct CBits { int a; };

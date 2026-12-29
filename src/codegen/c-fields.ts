@@ -144,18 +144,24 @@ export const storeBits = (
  */
 export const structBytes = (emitter: Emitter, info: StructInfo): string => {
   const alloc = emitter.useRuntime("nish_alloc_struct")
-  if (info.align <= ARENA_ALIGN) {
+  const align = objectAlign(info)
+  if (align <= ARENA_ALIGN) {
     return emitter.fn.emitValue(`call i8* ${alloc}(i64 ${info.size})`)
   }
-  const raw = emitter.fn.emitValue(`call i8* ${alloc}(i64 ${info.size + info.align - ARENA_ALIGN})`)
+  const raw = emitter.fn.emitValue(`call i8* ${alloc}(i64 ${info.size + align - ARENA_ALIGN})`)
   const address = emitter.fn.emitValue(`ptrtoint i8* ${raw} to i64`)
   const below = emitter.fn.emitValue(`sub i64 0, ${address}`)
-  const skip = emitter.fn.emitValue(`and i64 ${below}, ${info.align - 1}`)
+  const skip = emitter.fn.emitValue(`and i64 ${below}, ${align - 1}`)
   return emitter.fn.emitValue(`getelementptr inbounds i8, i8* ${raw}, i64 ${skip}`)
 }
 
-/** The alignment `structBytes` and a stack slot give an object of `info`. */
-export const objectAlign = (info: StructInfo): i32 => (info.align > ARENA_ALIGN ? info.align : ARENA_ALIGN)
+/**
+ * The alignment `structBytes` and a stack slot give an object of `info`. Only a
+ * marked C layout asks for more than the arena's: C may rely on it. A class of
+ * Nish's own with a vector field stays at 8, which is what its loads state.
+ */
+export const objectAlign = (info: StructInfo): i32 =>
+  info.byteBody && info.align > ARENA_ALIGN ? info.align : ARENA_ALIGN
 
 /**
  * Lays the marked structs among `infos` out again for Windows, whose compilers

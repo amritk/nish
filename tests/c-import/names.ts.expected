@@ -34,4 +34,11 @@ export declare function two_in_rev(in_: i32, in_1: i32): i32
  *   FailureField: the name of a type every Nish module has
  *   PublicFailure: the name of a type every Nish module has
  *   Error: the name of a type every Nish module has
+ *   struct words: field `implements` is named with a word Nish reserves
+ *   Reflect: its name is a word or type Nish reserves
+ *   struct CPacked: its name `CPacked` is a word or type Nish reserves
+ *   struct CAligned: its name `CAligned` is a word or type Nish reserves
+ *   struct CSized: its name `CSized` is a word or type Nish reserves
+ *   struct CAt: its name `CAt` is a word or type Nish reserves
+ *   struct CBits: its name `CBits` is a word or type Nish reserves
  */

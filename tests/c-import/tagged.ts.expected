@@ -320,6 +320,26 @@ declare class tagged_clash {
   data: tagged_clash_TAGGED_KEY_ | tagged_clash_TAGGED_PTR
 }
 
+enum tagged_foreign_data_tag {
+  TAGGED_KEY = 3,
+  TAGGED_PTR = 8,
+}
+
+interface tagged_foreign_TAGGED_KEY {
+  readonly kind: tagged_foreign_data_tag.TAGGED_KEY
+  a: i32
+}
+
+interface tagged_foreign_TAGGED_PTR {
+  readonly kind: tagged_foreign_data_tag.TAGGED_PTR
+  b: i32
+}
+
+declare class tagged_foreign {
+  kind: i32
+  data: tagged_foreign_TAGGED_KEY | tagged_foreign_TAGGED_PTR
+}
+
 export const TAGGED_KEY: i32 = 3
 export const TAGGED_NEG: i32 = -2
 export const TAGGED_TXT: i32 = 700
@@ -344,6 +364,7 @@ export const UNDER_ZERO: i32 = -1
 export const AT_TOP_32: i32 = 2147483647
 
 declare function bounds_use(arg0: bounds_i8, arg1: bounds_i16, arg2: bounds_u8, arg3: bounds_u16, arg4: bounds_u32, arg5: CPtr, arg6: CPtr): i32
+declare function tagged_again(f: tagged_foreign): i32
 declare function tagged_take(v: ByValue<tagged_holds_named>): i32
 declare function tagged_use(e: tagged_event, a: tagged_anonymous, n: tagged_holds_named, w: tagged_narrow, b: tagged_bit_tag, t: tagged_no_tag, l: tagged_wide_tag, o: tagged_one, i: tagged_inside, d: tagged_two, c: tagged_clash, ck: tagged_clash_TAGGED_KEY, ct: tagged_clash_data_tag): i32
 

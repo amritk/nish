@@ -4567,22 +4567,24 @@ function storeBits(emitter: Emitter, info: StructInfo, receiver: string, field: 
 function structBytes(emitter: Emitter, info: StructInfo): string -> @structBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.useRuntime
-  calls: Emitter.useRuntime IRFunction.emitValue nish_panic_overflow nish_str_concat nish_str_from_i32
+  calls: Emitter.useRuntime IRFunction.emitValue nish_panic_overflow nish_str_concat nish_str_from_i32 objectAlign
   pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=232 writesThrough=false captured=false passedTo=objectAlign#0
   stackSites=0 stackLocals=0
   local +0:9 alloc: string (const)
   callee +0:17 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +2:12 IRFunction.emitValue -> @IRFunction.emitValue
-  local +4:9 raw: string (const)
-  callee +4:15 IRFunction.emitValue -> @IRFunction.emitValue
-  local +5:9 address: string (const)
-  callee +5:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +6:9 below: string (const)
-  callee +6:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +7:9 skip: string (const)
-  callee +7:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +8:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +1:9 align: i32 (const)
+  callee +1:17 objectAlign -> @objectAlign
+  callee +3:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +5:9 raw: string (const)
+  callee +5:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +6:9 address: string (const)
+  callee +6:19 IRFunction.emitValue -> @IRFunction.emitValue
+  local +7:9 below: string (const)
+  callee +7:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +8:9 skip: string (const)
+  callee +8:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:10 IRFunction.emitValue -> @IRFunction.emitValue
 function objectAlign(info: StructInfo): i32 -> @objectAlign [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=232 writesThrough=false captured=false

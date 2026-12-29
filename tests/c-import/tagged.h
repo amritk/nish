@@ -120,6 +120,17 @@ struct tagged_clash {
   union { int type_ NISH_TAG(type, TAGGED_KEY); const char *value NISH_TAG(type, TAGGED_PTR); } data;
 };
 
+/* Another tool's annotations are not this import's, whatever they say. */
+struct tagged_foreign {
+  int kind;
+  union {
+    int a __attribute__((annotate("AnnotateAttr 0x1"))) NISH_TAG(kind, TAGGED_KEY);
+    int b NISH_TAG(kind, TAGGED_PTR);
+  } data;
+};
+int tagged_again(struct tagged_foreign *f) __attribute__((annotate("other")));
+int tagged_again(struct tagged_foreign *f);
+
 struct tagged_event tagged_give(void);
 int tagged_take(struct tagged_holds_named v);
 int tagged_use(struct tagged_event *e, struct tagged_anonymous *a, struct tagged_holds_named *n, struct tagged_narrow *w,
@@ -143,8 +154,21 @@ int tagged_use(struct tagged_event *e, struct tagged_anonymous *a, struct tagged
 #define BAD_TEXT "nish:tag(other, TAGGED_TXT)"
 #elif BAD_NOTE == 7
 #define BAD_TEXT "nish:tag(kind, TAGGED_KEY)"
+#elif BAD_NOTE == 8
+#define BAD_TEXT "nish:gat(kind, TAGGED_TXT)"
+#elif BAD_NOTE == 9
+#define BAD_TEXT "nish:tag(kind, TAGGED_TXT;"
+#elif BAD_NOTE == 10
+#define BAD_TEXT "nish:tag(3, TAGGED_TXT)"
+#elif BAD_NOTE == 11
+#define BAD_TEXT "nish:tag(kind, TAGGED_TOO_LOW)"
+#elif BAD_NOTE == 12
+#define BAD_TEXT "nish:owns, and so many words after it that the message would be longer than anyone reads"
+#elif BAD_NOTE == 13
+#define BAD_TEXT "nish:\a[2J"
 #endif
 enum tagged_wide_kind { TAGGED_TOO_WIDE = 3000000000u };
+enum tagged_low_kind { TAGGED_TOO_LOW = -3000000000 };
 struct tagged_bad {
   int kind;
   int other;
