@@ -180,7 +180,13 @@ const orAuto = (v: i32): f64 => (v < 0 ? AUTO : toF64(v))
 const amount = (v: f64): f64 => (v > 0 ? Math.min(v, HUGE) : 0)
 
 // How far a node is moved. Further than this, no box is.
-const far = (v: f64): f64 => (v >= -1e12 ? Math.min(v, 1e12) : v < 0 ? -1e12 : NONE)
+const far = (v: f64): f64 => {
+  if (v >= -1e12) {
+    return Math.min(v, 1e12)
+  }
+  // Not a number is no move.
+  return v < 0 ? -1e12 : NONE
+}
 
 // The highest number of each choice.
 const lastOf = (what: i32): i32 => {
