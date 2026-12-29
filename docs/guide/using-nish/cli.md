@@ -13,6 +13,7 @@ page, generated from the same source.
 ```
 usage: nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
        nish run [flags] <file.ts> [args ...]  build, cache and run it
+       nish run nish/<module> [args ...]      run a standard library program
        nish run --watch <file.ts> [args ...]  rebuild and rerun it on each edit
        nish upgrade [<version>] [--check]     install a newer release
        nish c-import <header> -o <file.ts>    write declarations from a C header
@@ -48,6 +49,13 @@ argument 3: --help
 **Flags before the file are the compiler's, everything after it is the
 program's**, `--help` included. `nish run --number-mode f64 tool.ts x`
 compiles in f64 mode and hands the program `x`.
+
+**`nish run nish/<module>` runs a program that comes with Nish**, by the name an
+import gives its module. [`nish run nish/ui/import-tokens`](ui-theming.md#turn-a-token-file-into-a-module)
+is one. A file of yours at that path is run instead, and a name that ends in `.ts` is
+always a file. A name the standard library does not have is a usage error
+that lists the ones it has, and a module with no `main` is refused as a library to
+import.
 
 **The program owns the terminal.** Its stdin, stdout and stderr are the
 program's, and so is the exit status once it starts. Performance warnings
@@ -540,7 +548,7 @@ app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
 app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
-app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -583,8 +591,8 @@ The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
 The seventh (NL4017) is a program that awaits `readable` or `writable` from
 `nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
-`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, or imports
-`WaitOutcome`: Node has no
+`writableWithin`, `taskId`, `cancel`, `cancelled`, `cancelAfter` or `raceAll`,
+imports `WaitOutcome`, or has an `awaitAll` whose every call answers a `Result`: Node has no
 wait on a descriptor and a Node promise is not a task the executor can cancel,
 so keep that program native. An `async` function that only awaits other
 `async` functions and `sleep` is written as Node async/await.
@@ -941,8 +949,8 @@ command line moved since the module was written.
 | Code | Meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
-| 2 | usage error: an unknown flag, a missing argument, no input files |
+| 1 | the program was rejected: a compile error, an input file that does not exist, or under `nish run` a standard library module with no `main`; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
+| 2 | usage error: an unknown flag, a missing argument, no input files, or `nish run nish/<module>` with a name the standard library does not have |
 | 3 | toolchain error: no usable `clang`, or the link failed (the `.ll` files are still written); for `nish upgrade`, no answer from the release server, or the installer failed; for `nish c-import`, `clang` cannot run |
 | 70 | internal compiler error: a bug in `nish`, not in your program — please [report it](https://github.com/amritk/nish/issues) with the input, the command line and the message it printed |
 

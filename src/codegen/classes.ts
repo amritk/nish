@@ -75,7 +75,7 @@ export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
 }
 
 /** `%struct.<symbol>` without the trailing `*`. */
-const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
+export const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
 
 /** Address of `field` inside the object `receiver` (a `%struct.X*` value). */
 export const structFieldPointer = (
@@ -485,6 +485,23 @@ export const emitNewWithoutArguments = (emitter: Emitter, info: StructInfo, site
   return obj
 }
 
+/** Copies `size` bytes between two `i8*`s that do not overlap, each with the alignment it is known to have. */
+export const copyStruct = (
+  emitter: Emitter,
+  to: string,
+  toAlign: i32,
+  from: string,
+  fromAlign: i32,
+  size: i32
+): void => {
+  emitter.declare(
+    "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
+  )
+  emitter.fn.emit(
+    `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align ${toAlign} ${to}, i8* align ${fromAlign} ${from}, i64 ${size}, i1 false)`
+  )
+}
+
 /**
  * `readStruct(p)` (WP27 S4.2): a fresh arena instance of the layout `info`,
  * holding a copy of the `info.size` bytes at the C address `from`, which is
@@ -497,12 +514,7 @@ export const emitNewWithoutArguments = (emitter: Emitter, info: StructInfo, site
 export const emitStructCopy = (emitter: Emitter, info: StructInfo, from: string): string => {
   emitFfiNullTest(emitter, from, `\`readStruct\` read a NULL pointer into a \`${info.name}\``)
   const bytes = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${info.size})`)
-  emitter.declare(
-    "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
-  )
-  emitter.fn.emit(
-    `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 ${bytes}, i8* align 1 ${from}, i64 ${info.size}, i1 false)`
-  )
+  copyStruct(emitter, bytes, 8, from, 1, info.size)
   return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
 }
 
@@ -761,6 +773,12 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const info of rootClosureStructs(emitter)) {
     infos.push(info)
   }
+  // WP99 S5: a struct a C function takes or returns by value is named by its
+  // body. Only the module that declares the function calls it: an exported one
+  // that names a C struct is refused.
+  for (const sig of emitter.program.functions) {
+    noteByValue(emitter, infos, sig)
+  }
   let at = 0
   while (at < infos.length) {
     const info = infos[at]
@@ -826,6 +844,20 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
     lines.push("%union.tagged = type { i32 }")
   }
   return lines
+}
+
+/** Adds the classes `sig` passes or returns by value to `infos`. */
+const noteByValue = (emitter: Emitter, infos: StructInfo[], sig: FunctionSig): void => {
+  let i = 0
+  for (const type of sig.paramTypes) {
+    if (sig.passesByValue(i)) {
+      infos.push(structInfoOf(emitter, type))
+    }
+    i = i + 1
+  }
+  if (sig.byValueResult) {
+    infos.push(structInfoOf(emitter, sig.returnType))
+  }
 }
 
 /**

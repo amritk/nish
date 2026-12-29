@@ -19,7 +19,6 @@
 // The security record is `docs/security/c-import.md`.
 
 import { isCReservedSymbol } from "../../capabilities/c-symbols"
-import { builtinTypeName } from "../../checker/annotations"
 import { StringMap, StringSet } from "../../support/map"
 import { StringBuilder, splitByte } from "../../support/strings"
 import { AST_ITEM, AstStream } from "./ast-stream"
@@ -264,15 +263,9 @@ const joinedWords = (qualified: string): string => {
  */
 const isTakenName = (name: string): boolean =>
   isClassReserved(name) ||
-  builtinTypeName(name) ||
   isCReservedSymbol(name) ||
-  name.startsWith("nish_") ||
   name === "Ok" ||
   name === "Err" ||
-  name === "Function" ||
-  name === "Proxy" ||
-  name === "Reflect" ||
-  name === "globalThis" ||
   name === "main" ||
   name === "memory" ||
   name === "layout" ||

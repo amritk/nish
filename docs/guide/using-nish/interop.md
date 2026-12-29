@@ -121,9 +121,12 @@ the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 native build does, correctly rounded; `process.platform` and `process.arch`
 answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
 compiler-rt's `__multi3`, links too: `scripts/build.sh` links
-`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may take and return a
-`string`, which the loader encodes from and decodes into a JS string, and a host
-import may take one (see [Strings and the page](#strings-and-the-page) below).
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. The
+byte searches under `indexOfAny` and `nish/regex` are linked the same way.
+
+An export may take and return a `string`, which the loader encodes from and
+decodes into a JS string, and a host import may take one (see
+[Strings and the page](#strings-and-the-page) below).
 Functions that take a `string[]` or a `string | null`, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
 build that reaches a builtin the freestanding runtime has none of — a file
@@ -136,7 +139,10 @@ main.ts:6:32: error: `getenv` reaches the operating system, and a wasm32 build h
 ```
 
 What decides is what your exported functions reach, so importing a module
-that uses `getenv` somewhere you never call is fine. A whole program that does need them can be built for WASI instead,
+that uses `getenv` somewhere you never call is fine. `nish/sqlite`,
+`nish/sync/shm`, `nish/sync/ring`, and `Mutex` and `Channel` from
+`nish/threads` are refused at the import, because a page has nothing under
+them. A whole program that does need them can be built for WASI instead,
 with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.
@@ -847,6 +853,44 @@ take 2.8 µs a call in Node 22 on a 2.3 GHz Xeon. Encoding both in the page and
 passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µs.
 Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
 ([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
+
+An export that may have no string to give returns `string | null`, or a
+`Result<string, E>` that says why:
+
+```ts
+// app.ts
+export const nameOf = (id: i32): string | null => {
+  return id === 0 ? "ada" : id === 1 ? "grace" : null;
+};
+export const greeting = (id: i32): Result<string, i32> => {
+  const name = nameOf(id);
+  return name === null ? Err(id) : Ok(`hello ${name}`);
+};
+```
+
+```js
+app.nameOf(0);   // "ada"
+app.nameOf(9);   // null
+app.greeting(1); // { ok: true, value: "hello grace" }
+app.greeting(9); // { ok: false, error: 9 }
+```
+
+An empty string arrives as `""`, never as `null`. The `.d.ts` declares each
+as a union, so `tsc` makes the page check `ok`, or for `null`, before it reads
+the text.
+
+The error can be a number of any width, a `boolean`, a `string`, a typed array
+or a host handle, and arrives as a result of that type does: an `i64` is a
+`bigint`. A `boolean` error is `true` or `false`. An error that is a class,
+another `Result` or a `T | null` does not cross.
+
+A `Result` whose value is not a string crosses only when each arm is a
+`boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
+lists any other function as a comment.
+
+With two memories, the default, an export that answers text or a typed array
+and calls itself can overflow the stack when the recursion is deep. Recurse in
+a function you do not export, and let the export call it.
 
 Text that crosses every frame can skip both. Declare a `u8[]`
 storage, have the page write into it with `TextEncoder.encodeInto`, and pass
@@ -2049,12 +2093,38 @@ still have no spelling, so a struct with one stays out of reach. The rules
 are in [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 C borrows the struct for the call, as it borrows a string: it reads and
-writes the fields until it returns, and may not keep the address. A
-`declare function` cannot return one (unless it has no fields, below), and
-it cannot be an array element or built from an object literal. A parameter
+writes the fields until it returns, and may not keep the address. It
+cannot be an array element or built from an object literal. A parameter
 typed `Rlimit | null` passes `NULL` for `null`, under the same rule as a
 `CPtr | null`. The rules are in
 [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
+
+Some C functions take or return the struct itself, not a pointer to it, as
+`div_t div(int, int)` does. Write `ByValue<T>` there, on the parameter or on
+the result:
+
+<!-- nish:ok -->
+```ts
+declare class DivT {
+  quot: i32;
+  rem: i32;
+}
+declare function div(numer: i32, denom: i32): ByValue<DivT>;
+
+export const main = (): i32 => {
+  const d = div(17, 5);
+  console.log(`${d.quot} ${d.rem}`); // 3 2
+  return 0;
+};
+```
+
+The struct is copied in each direction. What C writes to its parameter does not
+change yours, and a result is a new object your program owns. A result
+written `DivT` alone is refused, because it would read as a pointer into
+memory C owns (NL2742); `ByValue` anywhere but on a `declare function` is
+refused too (NL2960), and so is `ByValue` of anything but a `declare class`
+with fields (NL2961). The rules, and where each target puts the struct, are in
+[Structs by value](../../reference/language/declarations.md#structs-by-value).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`
 or `gmtime`, often answers the same static buffer every call. `readStruct`

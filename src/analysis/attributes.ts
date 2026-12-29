@@ -65,7 +65,7 @@ import {
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { isExecutorCall, netOption } from "../checker/nish-modules"
+import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
@@ -5036,8 +5036,11 @@ class FactCollector {
       // WP27 S4.1: C fills a `declare class` it is lent, and `o.inner` is
       // `o`'s own memory, so the write is to the argument and to every
       // object that embeds it.
+      // A `ByValue<T>` argument (WP99 S5) is copied, so C has no address to
+      // write the caller's object through.
       if (
         !host &&
+        !callee.passesByValue(b) &&
         layoutClass(this.unit.program, this.table, this.table.stripNull(callee.paramTypes[b])) !== null
       ) {
         let held = unwrapParens(buffer)
@@ -5084,6 +5087,8 @@ class FactCollector {
       if (!nullable) {
         this.noteSite(call, PANIC_FFI_NULL, false, "")
       }
+    } else if (callee.byValueResult) {
+      this.addCallees(["nish_alloc_struct"])
     } else if (this.table.isOpaque(callee.returnType)) {
       // WP66 S3: a non-null opaque class result is tested for `NULL` too.
       const tail: string[] = []
@@ -5764,7 +5769,7 @@ class FactCollector {
     // looking like no call at all, and the function would keep a `willreturn`
     // it has not earned.
     const imported = this.unit.program.nodeBuiltins[node.id]
-    // WP49: `spawn` and `awaitAll` are operators on the direct call they are
+    // WP49: `spawn`, `awaitAll` and `raceAll` are operators on the direct call they are
     // given, whose facts are that call's; they carry no capability row
     // (tests/capabilities.js). `spawn` allocates its task's frame and files
     // it on the driver's queue, a write no caller may drop, and a task that
@@ -5777,7 +5782,7 @@ class FactCollector {
       }
       return
     }
-    if (imported === "async.awaitAll") {
+    if (isAsyncJoin(imported)) {
       return
     }
     // WP49 stage 6: `lend(x)` is `x`. The argument is walked like any other
@@ -6082,7 +6087,8 @@ const collectStatedFacts = (
     // allocated, as a body that returns `s.substring(...)` does. Every caller
     // that asks whether a call's result is fresh, a loop pass or a `using a =
     // arena()` block deciding what it may release, reads it here.
-    if (table.stripNull(sig.returnType) === T_STRING) {
+    // A `ByValue<T>` result (WP99 S5) is copied into a fresh object the same way.
+    if (sig.byValueResult || table.stripNull(sig.returnType) === T_STRING) {
       facts.allocates = true
       facts.allocatesItself = true
       facts.returnsAllocation = true
@@ -9598,10 +9604,14 @@ const pageModuleFunction = (sig: FunctionSig): boolean => {
 export const lentBuffer = (table: TypeTable, sig: FunctionSig, i: i32): boolean =>
   hostFunction(sig) ? isHostWindow(table, sig.paramTypes[i]) : isForeignBuffer(table, sig.paramTypes[i])
 
-/** Whether C writes through pointer parameter `i` of the foreign `sig`: a `u8[]` buffer, or a `declare class` it fills (WP27 S4.1). */
+/**
+ * Whether C writes through pointer parameter `i` of the foreign `sig`: a `u8[]`
+ * buffer, or a `declare class` it fills (WP27 S4.1), which a `ByValue<T>` one
+ * is not (WP99 S5): C has a copy.
+ */
 const filledByC = (program: CheckedProgram, table: TypeTable, sig: FunctionSig, i: i32): boolean =>
   (lentBuffer(table, sig, i) && !table.isReadonlyArray(sig.paramTypes[i])) ||
-  layoutClass(program, table, table.stripNull(sig.paramTypes[i])) !== null
+  (!sig.passesByValue(i) && layoutClass(program, table, table.stripNull(sig.paramTypes[i])) !== null)
 
 /**
  * Whether the window check of buffer argument `index` of the host call `call`

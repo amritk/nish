@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1162
+export const RULE_COUNT: i32 = 1167
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -133,6 +133,8 @@ const diagnosticRules = (): string[] => [
   "NL2697",
   ": `nish.link` is an object whose `pkgConfig`, `libraries`, `libraryDirs`, `frameworks`, `rpath`, `sources`, `includeDirs`, `defines`, `staticLibraries` and `objects` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`",
   "NL3059",
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
+  "NL4018",
   "` is wiped outside its holder's `wipe()`: a `Secret` field ends only in that method, on every path, so a wipe anywhere else would leave the holder holding zeros that its other uses then read and its own `wipe()` wipes again; call the holder's `wipe()` instead",
   "NL2547",
   "` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close",
@@ -233,8 +235,6 @@ const diagnosticRules = (): string[] => [
   "NL2429",
   " and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it",
   "NL2367",
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
-  "NL4018",
   "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there",
   "NL2352",
   "`, and only its `[Symbol.dispose]` may call it on the pointer the object owns: the `using` block closes it at every exit, so a close written here would be followed by a use after close and a second close",
@@ -425,6 +425,8 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines",
+  "NL2960",
   "; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes",
   "NL3022",
   ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
@@ -529,6 +531,8 @@ const diagnosticRules = (): string[] => [
   "NL2813",
   "` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name",
   "NL2739",
+  "`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls",
+  "NL2963",
   " mask is a value held only in a local, a parameter or a return of a function this module keeps; store the vectors it selects, or its `bitmask`",
   "NL2622",
   " that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line",
@@ -565,6 +569,8 @@ const diagnosticRules = (): string[] => [
   "NL2715",
   "` has no field whose type is one enum member: `tag` is the string a tagged union's variant writes its tag as, so only a variant gives one",
   "NL2724",
+  "` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
+  "NL2962",
   "`: which fields a spread copies depends on the variant it holds at run time, so narrow it to one variant first, or set the fields by name",
   "NL2704",
   " (it aborts rather than unwinding): return a `Result<T, E>` for a failure a caller should handle, or `panic(message)` to end the process",
@@ -711,6 +717,8 @@ const diagnosticRules = (): string[] => [
   "NL2010",
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`",
+  "NL2961",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
   "NL2369",
   "` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns",
@@ -1377,6 +1385,8 @@ const diagnosticRules = (): string[] => [
   "NL2611",
   "Template literal hole must be string, number, or boolean, got ",
   "NL2238",
+  ", and C keeps the memory behind a pointer it returns: write `",
+  "NL2742",
   "` is a built-in type name and cannot be used for a type alias",
   "NL2275",
   "`; a function argument must have exactly its parameter's type",
@@ -1465,8 +1475,6 @@ const diagnosticRules = (): string[] => [
   "NL2292",
   " links with lld, and ld.lld is not on PATH; install lld",
   "NL3067",
-  ", and a C struct is only lent to C by pointer: take a `",
-  "NL2742",
   "` is a generic function, and a generic function cannot ",
   "NL2298",
   "` is a place, not a value: read and write its fields (`",
@@ -1658,6 +1666,8 @@ const diagnosticRules = (): string[] => [
   "NL2233",
   "Regular expression literals are forbidden in ",
   "NL1050",
+  ", and a freestanding wasm32 build links none",
+  "NL2959",
   "` in i32 number mode (use --number-mode f64)",
   "NL2071",
   "` takes a call to an `async` function, and `",

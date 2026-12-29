@@ -27,7 +27,7 @@ in each of four places.
 - **The C boundary refuses common shapes.** A struct passed by value, an
   `int16_t`, a `signed char`, a union, a bitfield, a variadic call, a C global
   and a stored callback are all refused. §3 counts how many functions each
-  refusal costs in real headers.
+  refusal costs in real headers. (S5 lifted the first of these, §6.3.)
 - **c-import cannot reach a whole library.** It passes clang no `-I` or `-D`,
   so `pcre2.h` fails outright. It binds only the named file, so the umbrella
   header `lzma.h` binds 0 functions. A function-like macro such as zlib's
@@ -304,6 +304,23 @@ What the sections before this one count under callbacks and arrays describes
 the compiler before S25, §3's 95 callback entries among them. A callback C
 keeps and a function-pointer field are still S10's.
 
+#### After S5
+
+The survey with S25's compiler and with S5's, on the same machine type and
+clang 18.1.3. A function that takes or returns a struct by value binds, with
+the struct written `ByValue<T>`. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `expat.h` | 67 → 68 | 32 → 33 | 41 | 36 | 8 → 7 |
+| `tests/c-import/survey.h` (fixture) | 30 → 32 | 22 → 24 | 10 | 28 → 29 | 11 → 9 |
+
+- **A struct argument is at C's cost.** Its fields are loaded into the
+  registers C reads, or copied to the memory it reads, as clang does.
+- **A struct result is not.** `XML_ExpatVersionInfo` and the fixture's
+  function copy the result into an object the caller owns, which is one
+  allocation in the caller's arena.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -393,7 +410,7 @@ other.
 
 ### 6.3 Structs by value, unions, bitfields, packed and aligned
 
-- **By value.** A `declare class` parameter is a pointer today. A by-value
+- **By value (built, S5).** A `declare class` parameter is a pointer. A by-value
   one is spelled `ByValue<T>` (D2, decided), a global type in
   `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`. A
   by-value crossing is a copy of the fields, with no pointer, alias or

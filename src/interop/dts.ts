@@ -21,17 +21,17 @@
 //   integer<Lo, Hi> -> number, as an i32 is (WP31 §9). The comment above the
 //                     declaration gives the range, and the loader throws a
 //                     RangeError for an argument outside it, before the call.
-//   string         -> not available: strings need a WASI runtime, and the wasm
-//                     profile is freestanding. Those functions are listed as
-//                     comments so the reader knows what is missing.
+//   string         -> string: the loader encodes an argument into the call's
+//                     arena and decodes a result before it releases it.
+//   string | null  -> string | null, as a result alone.
 //   Result<T, E>   -> `{ ok: true, value: T } | { ok: false, error: E }`, when
 //                     it is one the ABI packs into a register (WP17), taken or
 //                     returned. The raw export speaks the packed `i64` as a
 //                     bigint; the loader packs and unpacks it, so `ok` is a
 //                     real boolean here and a payload `boolean` is a real
-//                     boolean too, unlike a bare `bool` return. A `Result`
-//                     held by pointer does not cross, for the same reason a
-//                     string does not.
+//                     boolean too, unlike a bare `bool` return. Of those held
+//                     by pointer, a `Result<string, E>` crosses as a result,
+//                     for each `E` that is itself a result the loader carries.
 
 import { Compilation } from "../driver/compilation"
 import {
@@ -48,6 +48,8 @@ import {
 import {
   hostFunctions,
   hostSpecifiers,
+  isFallibleText,
+  isNullableText,
   layoutTypes,
   loaderGuarded,
   storageLayouts,
@@ -102,7 +104,7 @@ export const generateDts = (
   lines.push("// an array result is copied out, so the typed arrays you see are your own.")
   // WP50 S4: a module with no string in any signature keeps the header it had
   // before strings crossed, byte for byte (WASM_PLAIN_DIGESTS).
-  if (namesString(fns)) {
+  if (namesString(table, fns)) {
     lines.push("// A string argument is encoded as UTF-8 into the module's arena for the call and")
     lines.push("// a string result is decoded into a JS string; a function that takes or answers")
     lines.push("// what needs the full runtime is listed below as a comment.")
@@ -266,10 +268,11 @@ const panicTypes = (): string[] => {
   return lines
 }
 
-/** Whether any external function takes or answers a string. */
-const namesString = (fns: ExternalFunction[]): boolean => {
+/** Whether any external function takes a string, or answers one bare, as `string | null` or in a `Result` that crosses. */
+const namesString = (table: TypeTable, fns: ExternalFunction[]): boolean => {
   for (const fn of fns) {
-    if (fn.sig.returnType === T_STRING) {
+    const result = fn.sig.returnType
+    if (result === T_STRING || isNullableText(table, result) || isFallibleText(table, result)) {
       return true
     }
     for (const t of fn.sig.paramTypes) {
@@ -284,7 +287,11 @@ const namesString = (fns: ExternalFunction[]): boolean => {
 /** Whether some export on the bridge takes or answers a `HostHandle`. */
 const bridgesHandle = (table: TypeTable, bridged: ExternalFunction[]): boolean => {
   for (const fn of bridged) {
-    if (table.isHostHandle(fn.sig.returnType)) {
+    const result = fn.sig.returnType
+    if (
+      table.isHostHandle(result) ||
+      (isFallibleText(table, result) && table.isHostHandle(table.errOf(result)))
+    ) {
       return true
     }
     for (const t of fn.sig.paramTypes) {

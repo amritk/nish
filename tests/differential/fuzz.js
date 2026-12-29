@@ -37,7 +37,13 @@
  * about what changed. A difference an entry covers is reported and passes;
  * anything else still fails; and an entry that covers nothing in a run fails
  * as stale, so that the reseed after the release that ships the change is
- * what retires it. `explainDifference` decides, and `selfCheckDeclarations`
+ * what retires it. With `--base <tree>`, `--reference` is the compiler of the
+ * commit a pull request starts from and `<tree>` is that commit's checkout:
+ * the entries its copy of this file has moved nothing here, so only the ones
+ * the pull request adds are in force. An added entry no program differs at is
+ * looked for in the last release's output (`NISH_BOOTSTRAP`) before it is
+ * stale, because it may declare what an earlier pull request moved.
+ * `explainDifference` decides, and `selfCheckDeclarations`
  * drives it over fabricated modules on every `npm test`. A change that
  * removes instructions rather than attributes, such as a check a new proof
  * leaves out, is a `DECLARED_CHECKS` entry instead, which states its
@@ -60,6 +66,7 @@
  *
  * Usage: node tests/differential/fuzz.js [--stage1] [--count N] [--seed S] [--depth D]
  *                                        [--reference <compiler>] [--candidate <compiler>]
+ *                                        [--base <tree>]
  *        node tests/differential/fuzz.js --emit-ts [--count N] [--seed S] [--depth D]
  *                                        [--candidate <compiler>] [--jobs N]
  *        node tests/differential/fuzz.js --print --seed S
@@ -597,6 +604,10 @@ const generateProgram = (seed, opts = {}) => {
  * would render for the commits not yet released, where a subject appears with
  * its scope dropped and its first letter raised. An entry whose words are in
  * neither fails the run.
+ *
+ * An entry names no architecture, as one in `tests/nish-cmp/` may: what a
+ * generated program compiles to differs between the two rows of CI's job in its
+ * `target` lines alone.
  *
  * The list is for one release: once the seed is a release that carries the
  * change, the entry covers nothing and the run fails until it is deleted.
@@ -1541,16 +1552,13 @@ const explainDifference = (reference, candidate, declarations) => {
   for (let i = 0; i < a.body.length; i++) {
     const want = a.body[i]
     const got = b.body[i]
-    if (want === got) {
-      continue
-    }
     if (want.replace(GROUP_REFERENCE, " #") !== got.replace(GROUP_REFERENCE, " #")) {
       return { covered, undeclared: `line ${i + 1} differs in more than its attribute group` }
     }
     const seed = resolve(want, a.groups)
     const head = resolve(got, b.groups)
     if (seed === head) {
-      continue // renumbered: the same group under another number
+      continue // the same line, or the same group under another number
     }
     const fn = FUNCTION_LINE.exec(want)?.[1]
     const groupOf = (line, groups) => groups.get([...line.matchAll(GROUP_REFERENCE)].pop()?.[1] ?? "")
@@ -1596,7 +1604,12 @@ const selfCheckDeclarations = () => {
   const declared = explainDifference(seed, head, [entry])
   const extra = explainDifference(seed, head.replace("ret i32 0", "ret i32 1"), [entry])
   const orphan = explainDifference(seed, `${head}attributes #2 = { cold }\n`, [entry])
+  // `@nish_print` keeps `#1` in its line, and that group's text is another's.
+  const inPlace = explainDifference(seed, module(0, ["{ nounwind }", "{ cold }"]), [entry])
   const stale = staleDeclarations([entry, other], declared.covered)
+  const texts = { seedText: seed, headText: head }
+  const check = (answer) => ({ explains: () => answer })
+  const shown = [entry, other, check(true), check(false)].map((d) => shows(texts, d)).join()
   const notes = { text: "### Fixed\n\n- codegen: Close CG-8 ([#427])\n" }
   const unnamed = unnamedDeclarations(
     [
@@ -1606,6 +1619,26 @@ const selfCheckDeclarations = () => {
     "## [Unreleased]\n",
     notes
   )
+  // A copy of this file as a pull request and its base hold it: `kept` is in both.
+  const copy = (...entries) => `const DECLARED = [${entries.join(", ")}]\nconst DECLARED_CHECKS = []\n`
+  const [kept, reworded, added] = [
+    { function: "a", changelog: "one" },
+    { function: "b", changelog: "two, corrected" },
+    { function: "c", changelog: "three" },
+  ]
+  const text = (d, why = "w") => `{ function: "${d.function}", changelog: "${d.changelog}", why: "${why}" }`
+  const mine = copy(text(kept, "reworded"), text(reworded), text(added))
+  const lists = { DECLARED: [kept, reworded, added], DECLARED_CHECKS: [] }
+  const since = addedSince(mine, copy(text(kept), text({ ...reworded, changelog: "two" })), lists)
+  const unread = addedSince(mine, "const DECLARED = [...others]\nconst DECLARED_CHECKS = []\n", lists)
+  let sinceFailure = null
+  if (since.error !== undefined || since.inForce.DECLARED.map((d) => d.function).join() !== "b,c") {
+    sinceFailure = `in force: ${JSON.stringify(since)}`
+  } else if (!since.reworded.has(reworded) || since.reworded.has(added)) {
+    sinceFailure = "a corrected changelog was not told from a new entry"
+  } else if (unread.error === undefined || unread.own) {
+    sinceFailure = "a base list that cannot be read was read as empty, or named as this copy's"
+  }
   let declaredFailure = null
   if (declared.undeclared !== null || !declared.covered.has(entry)) {
     declaredFailure = `it was not explained: ${declared.undeclared}`
@@ -1613,6 +1646,8 @@ const selfCheckDeclarations = () => {
     declaredFailure = "a module that also differs in an instruction was explained"
   } else if (orphan.undeclared === null) {
     declaredFailure = "a module that also defines a group nothing refers to was explained"
+  } else if (inPlace.undeclared === null) {
+    declaredFailure = "a module that also changes a group under the number it had was explained"
   }
   return [
     [
@@ -1624,6 +1659,11 @@ const selfCheckDeclarations = () => {
       "a declaration that matches nothing fails as stale",
       stale.length === 1 && stale[0] === other ? null : `stale: ${JSON.stringify(stale)}`,
     ],
+    [
+      "a late declaration is matched by the entry's own rule, of either list",
+      shown === "true,false,true,false" ? null : `shown: ${shown}`,
+    ],
+    ["only the declarations a pull request's base lacks are in force", sinceFailure],
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
     ["an added arena scope is explained, and only that", arenaScopesFailure()],
@@ -2436,6 +2476,112 @@ const unnamedDeclarations = (declarations, changelogText, pending) =>
   declarations.filter((d) => !cmp.isNamed(d.changelog, changelogText, pending))
 
 /**
+ * What the text of a copy of this file declares: `{ lists }`, the entries of
+ * `DECLARED` and `DECLARED_CHECKS` as `{ place, changelog }` source texts, or
+ * `{ error }`. A pull request's base is read rather than imported, because its
+ * checkout has no `node_modules`; anything but a plain list of object literals
+ * is an error, since an entry that cannot be read would look added.
+ */
+const declaredIn = (text) => {
+  const source = ts.createSourceFile("fuzz.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS)
+  const lists = {}
+  for (const name of ["DECLARED", "DECLARED_CHECKS"]) {
+    const list = source.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((statement) => [...statement.declarationList.declarations])
+      .find((declaration) => declaration.name.getText(source) === name)?.initializer
+    if (list === undefined || !ts.isArrayLiteralExpression(list)) {
+      return { error: `it has no \`const ${name} = [...]\`` }
+    }
+    lists[name] = []
+    for (const element of list.elements) {
+      if (!ts.isObjectLiteralExpression(element) || !element.properties.every(ts.isPropertyAssignment)) {
+        return { error: `${name} holds an entry that is not an object of plain properties` }
+      }
+      const texts = new Map(
+        element.properties.map((property) => [
+          property.name.getText(source),
+          property.initializer.getText(source).replace(/\s+/g, " "),
+        ])
+      )
+      const changelog = texts.get("changelog")
+      texts.delete("why")
+      texts.delete("changelog")
+      const place = [...texts].map(([key, value]) => `${key}: ${value}`).sort()
+      lists[name].push({ place: place.join(", "), changelog })
+    }
+  }
+  return { lists }
+}
+
+/**
+ * The entries of `declared` (both lists, as this file holds them) that the
+ * base does not have, by the two copies' texts: `{ inForce, reworded }`, or
+ * `{ error, own }`, `own` when it is this copy that cannot be read. `reworded`
+ * holds the added entries that only correct the `changelog` of one the base
+ * has. They are in force like any added entry, so they also explain a change of
+ * the same shape made here, and matching nothing does not make them stale.
+ * An entry added beside the base's own corrects nothing.
+ */
+const addedSince = (mineText, baseText, declared) => {
+  const mine = declaredIn(mineText)
+  const theirs = declaredIn(baseText)
+  const error = mine.error ?? theirs.error
+  if (error !== undefined) {
+    return { error, own: mine.error !== undefined }
+  }
+  const inForce = {}
+  const reworded = new Set()
+  for (const [name, entries] of Object.entries(declared)) {
+    inForce[name] = entries.filter((entry, at) => {
+      const { place, changelog } = mine.lists[name][at]
+      const same = theirs.lists[name].filter((other) => other.place === place)
+      if (same.some((other) => other.changelog === changelog)) {
+        return false
+      }
+      const kept = (other) =>
+        mine.lists[name].some((own) => own.place === place && own.changelog === other.changelog)
+      if (same.some((other) => !kept(other))) {
+        reworded.add(entry)
+      }
+      return true
+    })
+  }
+  return { inForce, reworded }
+}
+
+/**
+ * The entries of `entries` some module of `programs` shows between the last
+ * release and the candidate: declared late, after the pull request that moved
+ * the output. An entry here names no program, so each one is compared, until
+ * every entry is found.
+ */
+const matchedByRelease = (entries, programs, release, work) => {
+  const missing = new Set(entries)
+  for (const file of programs) {
+    if (missing.size === 0) {
+      break
+    }
+    const result = cmp.compare(release, work, file, { sidecars: false, lines: 0 })
+    for (const difference of result.differences ?? []) {
+      const texts = textsOf(release, work, difference.surface)
+      for (const entry of texts === null ? [] : missing) {
+        if (shows(texts, entry)) {
+          missing.delete(entry)
+        }
+      }
+    }
+  }
+  return entries.filter((entry) => !missing.has(entry))
+}
+
+/** Whether one module's two texts show the change `entry`, of either list, declares. */
+const shows = ({ seedText, headText }, entry) =>
+  entry.explains === undefined
+    ? groupTransitions(seedText, headText, [entry]).length > 0
+    : entry.explains(seedText, headText)
+
+/**
  * The reference and the candidate this mode compares, resolved the way
  * `tests/nish-cmp.js` resolves them — a native binary or a `.js` entry point,
  * `NISH_BOOTSTRAP` naming the seed. With no seed there is nothing to compare
@@ -2451,7 +2597,8 @@ const stage1Pair = ({ reference = null, candidate = null } = {}) => {
   }
   let candidateSpec = candidate
   if (candidateSpec === null) {
-    const built = cmp.buildCandidate(referenceSpec)
+    // The seed builds HEAD, whatever the reference is, as in `tests/nish-cmp.js`.
+    const built = cmp.buildCandidate(cmp.seedFromEnvironment() ?? referenceSpec)
     if (built.error !== undefined) {
       return { error: built.error }
     }
@@ -2461,48 +2608,67 @@ const stage1Pair = ({ reference = null, candidate = null } = {}) => {
 }
 
 /**
+ * The two texts of one module `compare` reported, or null when it is not IR
+ * both compilers wrote. `compare` leaves their output in `<work>/reference`
+ * and `<work>/candidate` until its next call, so the texts are read from
+ * there, with each side's own root and version removed as `compare` removes
+ * them.
+ */
+const textsOf = (pair, work, surface) => {
+  if (!surface.endsWith(".ll")) {
+    return null
+  }
+  const read = (side, compiler) => {
+    const file = path.join(work, side, surface)
+    return fs.existsSync(file)
+      ? cmp.withoutOwnVersion(
+          cmp.withoutOwnRoot(fs.readFileSync(file, "utf8"), compiler.packageRoot),
+          compiler.version
+        )
+      : null
+  }
+  const seedText = read("reference", pair.reference)
+  const headText = read("candidate", pair.candidate)
+  return seedText !== null && headText !== null ? { seedText, headText } : null
+}
+
+/**
  * Whether every difference `compare` reported for one program is a declared
- * one. `compare` leaves the two compilers' output in `<work>/reference` and
- * `<work>/candidate` until its next call, so the texts are read from there,
- * with each side's own root and version removed as `compare` removes them. A
- * refusal, a missing module or a file that is not IR is never declared.
+ * one, by the entries `inForce` holds. A refusal, a missing module or a file
+ * that is not IR is never declared.
  *
  * Returns `{ covered, undeclared }`, as `explainDifference` does, over all of
- * the program's modules.
+ * the program's modules. `undeclared` is the first module's reason, and
+ * `covered` still holds each entry an unexplained module shows: what else moved
+ * there does not make that entry stale.
  */
-const explainAll = (pair, work, differences) => {
+const explainAll = (pair, work, differences, inForce) => {
   const covered = new Set()
+  let undeclared = null
   for (const difference of differences) {
-    const read = (side) => {
-      const file = path.join(work, side, difference.surface)
-      return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null
-    }
-    const reference = read("reference")
-    const candidate = read("candidate")
-    if (!difference.surface.endsWith(".ll") || reference === null || candidate === null) {
-      return { covered, undeclared: `${difference.surface}: only IR both compilers wrote can be declared` }
-    }
-    const normal = (text, compiler) =>
-      cmp.withoutOwnVersion(cmp.withoutOwnRoot(text, compiler.packageRoot), compiler.version)
-    const seedText = normal(reference, pair.reference)
-    const headText = normal(candidate, pair.candidate)
-    const one = explainDifference(seedText, headText, DECLARED)
-    if (one.undeclared === null) {
-      for (const d of one.covered) {
-        covered.add(d)
-      }
+    const texts = textsOf(pair, work, difference.surface)
+    if (texts === null) {
+      undeclared ??= `${difference.surface}: only IR both compilers wrote can be declared`
       continue
     }
-    const change = DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
-    if (change === undefined) {
-      return { covered, undeclared: `${difference.surface}: ${one.undeclared}` }
+    const { seedText, headText } = texts
+    const one = explainDifference(seedText, headText, inForce.DECLARED)
+    const change =
+      one.undeclared === null
+        ? undefined
+        : inForce.DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
+    if (change !== undefined) {
+      covered.add(change)
+    } else if (one.undeclared !== null) {
+      undeclared ??= `${difference.surface}: ${one.undeclared}`
     }
-    covered.add(change)
-    for (const d of groupTransitions(seedText, headText, DECLARED)) {
+    const shown =
+      one.undeclared === null ? one.covered : groupTransitions(seedText, headText, inForce.DECLARED)
+    for (const d of shown) {
       covered.add(d)
     }
   }
-  return { covered, undeclared: null }
+  return { covered, undeclared }
 }
 
 /**
@@ -2521,7 +2687,10 @@ const explainAll = (pair, work, differences) => {
  *
  * Returns `{ seed, count, pair, agreed, declared, stale, files, lines,
  * disagreements }`, where `declared` counts the programs whose only
- * differences `DECLARED` names, `stale` lists the entries none of them used,
+ * differences the entries in force name (all of them, or with `base` the ones
+ * that tree lacks), `matched` is the entries that did (one shown beside an
+ * undeclared change included), `late` the ones only the
+ * comparison with `release` matched, `stale` the others,
  * `unnamed` the entries whose words the release notes do not carry (with
  * `pending`, the notes they were looked for in),
  * and a disagreement is `{ seed, verdict, detail, file }` with `file` the
@@ -2534,27 +2703,53 @@ const stage1Run = ({
   depth = 3,
   reference = null,
   candidate = null,
+  base = null,
   log = () => undefined,
 } = {}) => {
+  const nothing = (error) => ({
+    seed,
+    count,
+    pair: null,
+    error,
+    agreed: 0,
+    declared: 0,
+    matched: [],
+    late: [],
+    release: null,
+    stale: [],
+    unnamed: [],
+    pending: null,
+    files: 0,
+    lines: 0,
+    disagreements: [],
+  })
+  let inForce = { DECLARED, DECLARED_CHECKS }
+  let reworded = new Set()
+  if (base !== null) {
+    const theirs = path.join(path.resolve(base), "tests", "differential", "fuzz.js")
+    if (!fs.existsSync(theirs)) {
+      return nothing(`--base ${base}: it has no tests/differential/fuzz.js`)
+    }
+    const mine = fs.readFileSync(fileURLToPath(import.meta.url), "utf8")
+    const added = addedSince(mine, fs.readFileSync(theirs, "utf8"), inForce)
+    if (added.error !== undefined) {
+      return nothing(`${added.own ? "tests/differential/fuzz.js" : `--base ${base}`}: ${added.error}`)
+    }
+    ;({ inForce, reworded } = added)
+  }
   const pair = stage1Pair({ reference, candidate })
   if (pair.error !== undefined) {
-    return {
-      seed,
-      count,
-      pair: null,
-      error: pair.error,
-      agreed: 0,
-      declared: 0,
-      stale: [],
-      unnamed: [],
-      pending: null,
-      files: 0,
-      lines: 0,
-      disagreements: [],
-    }
+    return nothing(pair.error)
+  }
+  // Resolved before the programs run, so a release that is not there costs no answer of theirs.
+  const released = base === null ? null : cmp.seedFromEnvironment()
+  const release = released === null ? null : cmp.resolvePair(released, pair.candidate.label)
+  if (release?.error !== undefined) {
+    return nothing(`the last release: ${release.error}`)
   }
   const dir = path.join(lib.buildDir, "fuzz")
   fs.mkdirSync(dir, { recursive: true })
+  const programs = []
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fuzz-ir-"))
   const disagreements = []
   const used = new Set()
@@ -2566,21 +2761,23 @@ const stage1Run = ({
     const s = (seed + i) >>> 0
     const file = path.join(dir, `fuzz-${s}.ts`)
     fs.writeFileSync(file, generateProgram(s, { depth }))
+    programs.push(file)
     const t0 = Date.now()
     const result = cmp.compare(pair, work, file, { sidecars: false, lines: 3 })
     // A generated program carries no `.args` and stays inside the language, so
     // none of the outcomes below can happen for a benign reason: every verdict
     // other than an agreement is a failure worth saving.
     const entry = { seed: s, name: `fuzz/${s}`, verdict: "agree", detail: "", ms: Date.now() - t0, file }
-    const explained = result.differences === undefined ? null : explainAll(pair, work, result.differences)
+    const explained =
+      result.differences === undefined ? null : explainAll(pair, work, result.differences, inForce)
+    for (const d of explained?.covered ?? []) {
+      used.add(d)
+    }
     if (explained?.undeclared === null) {
       entry.verdict = "declared"
       entry.detail = [...explained.covered]
         .map((d) => (d.function === undefined ? d.why : `@${d.function} ${d.seed} -> ${d.head}`))
         .join(", ")
-      for (const d of explained.covered) {
-        used.add(d)
-      }
       declared++
     } else if (result.differences !== undefined) {
       const first = result.differences[0]
@@ -2602,14 +2799,30 @@ const stage1Run = ({
     }
     log(entry)
   }
+  const every = [...inForce.DECLARED, ...inForce.DECLARED_CHECKS]
+  const unmatched = staleDeclarations(every, used).filter((entry) => !reworded.has(entry))
+  const late = release === null ? [] : matchedByRelease(unmatched, programs, release, work)
   fs.rmSync(work, { recursive: true, force: true })
-  const every = [...DECLARED, ...DECLARED_CHECKS]
-  const stale = staleDeclarations(every, used)
   const changelogFile = path.join(root, "CHANGELOG.md")
   const changelogText = fs.existsSync(changelogFile) ? fs.readFileSync(changelogFile, "utf8") : ""
   const pending = every.some((d) => !changelogText.includes(d.changelog)) ? cmp.pendingNotes() : null
   const unnamed = unnamedDeclarations(every, changelogText, pending)
-  return { seed, count, pair, agreed, declared, stale, unnamed, pending, files, lines, disagreements }
+  return {
+    seed,
+    count,
+    pair,
+    agreed,
+    declared,
+    matched: every.filter((entry) => used.has(entry)),
+    late,
+    release: release?.reference ?? null,
+    stale: unmatched.filter((entry) => !late.includes(entry)),
+    unnamed,
+    pending,
+    files,
+    lines,
+    disagreements,
+  }
 }
 
 /**
@@ -2658,6 +2871,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let printOnly = false
   let reference = null
   let candidate = null
+  let base = null
   let emitTs = false
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--count") {
@@ -2674,6 +2888,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       reference = argv[++i]
     } else if (argv[i] === "--candidate") {
       candidate = argv[++i]
+    } else if (argv[i] === "--base") {
+      base = argv[++i]
+      if (base === undefined) {
+        console.error("--base is missing its value")
+        process.exit(2)
+      }
     } else if (argv[i] === "--emit-ts") {
       emitTs = true
     } else if (argv[i] === "--jobs") {
@@ -2730,6 +2950,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     depth,
     reference,
     candidate,
+    base,
     log: (e) => {
       const tag = { agree: "ok  ", declared: "decl" }[e.verdict] ?? e.verdict.toUpperCase()
       // The detail is a bounded diff excerpt and therefore several lines;
@@ -2749,26 +2970,36 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // failure against one seed release says nothing about another, and the
   // seed a run used is the first thing somebody reading the saved program
   // will want back.
-  const pairArgs = `${reference === null ? "" : ` --reference ${reference}`}${candidate === null ? "" : ` --candidate ${candidate}`}`
+  const pairArgs = `${reference === null ? "" : ` --reference ${reference}`}${candidate === null ? "" : ` --candidate ${candidate}`}${base === null ? "" : ` --base ${base}`}`
   for (const d of res.disagreements) {
     console.log(`  ${d.verdict}: seed ${d.seed} saved to ${d.file}`)
     console.log(`      ${d.detail.replace(/\n/g, "\n      ")}`)
     console.log(`      reproduce: node tests/differential/fuzz.js --seed ${d.seed} --count 1${pairArgs}`)
   }
-  for (const d of DECLARED) {
-    if (!res.stale.includes(d)) {
+  for (const d of res.matched) {
+    if (d.function !== undefined) {
       console.log(`  declared: @${d.function} ${d.seed} -> ${d.head} (${d.changelog}): ${d.why}`)
     }
   }
+  // A `DECLARED_CHECKS` entry has no function or groups, only its changelog words.
+  const whereOf = (d) =>
+    d.function === undefined ? `"${d.changelog}"` : `@${d.function} ${d.seed} -> ${d.head}`
+  for (const d of res.late) {
+    console.log(
+      `  declared late: ${whereOf(d)}: ${d.why} (differs from the last release, ${res.release.version}, and not from the base)`
+    )
+  }
   // A stale entry fails even a one-program reproduction that does not reach
   // it; the line says which, so it does not read as the program's own fault.
+  let staleWhy = "the seed carries the change or the generator no longer reaches it"
+  if (base !== null) {
+    staleWhy =
+      res.release === null
+        ? "nothing differs from the base there, and NISH_BOOTSTRAP names no last release to look in"
+        : `nothing differs there from the base or from the last release (${res.release.version})`
+  }
   for (const d of res.stale) {
-    // A `DECLARED_CHECKS` entry has no function or groups, only its changelog words.
-    const where = d.function === undefined ? `"${d.changelog}"` : `@${d.function} ${d.seed} -> ${d.head}`
-    console.log(
-      `  STALE: no program differs at ${where}; the seed carries the change ` +
-        "or the generator no longer reaches it, so the declaration goes"
-    )
+    console.log(`  STALE: no program differs at ${whereOf(d)}; ${staleWhy}, so the declaration goes`)
   }
   for (const d of res.unnamed) {
     console.log(

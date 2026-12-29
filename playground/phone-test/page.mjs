@@ -1,10 +1,12 @@
 // The phone test page: joins the drawn text (`main.ts`), the hidden box that
-// takes the keyboard (`mirror.mjs`) and the checklist (`report.mjs`).
+// takes the keyboard (`mirror.mjs`), the checklist (`report.mjs`) and the times
+// the report gives (`timing.mjs`).
 
 import { startGfx } from "../../runtime/page-gfx.mjs"
 import { stageFor } from "./keyboard.mjs"
 import { startMirror } from "./mirror.mjs"
 import { ANSWERS, CHECKS, reportOf, startTally } from "./report.mjs"
+import { watchBackspace, watchFrames } from "./timing.mjs"
 
 // Sizes in CSS pixels, as in main.ts.
 const ROW = 22
@@ -18,6 +20,12 @@ const box = byId("box")
 const status = byId("status")
 
 const tally = startTally()
+// Both before `startMirror`, which writes to the box when it is told of an input.
+const deletions = watchBackspace(box)
+const plain = byId("plain")
+const plainDeletions = watchBackspace(plain)
+const frames = watchFrames()
+let runnerStats = { waits: 0 }
 const answers = CHECKS.map(() => null)
 
 const drawChecklist = () => {
@@ -51,6 +59,11 @@ const copyReport = async () => {
     userAgent: navigator.userAgent,
     screen: { width: screen.width, height: screen.height, ratio: devicePixelRatio },
     tally: tally.lines(),
+    times: [
+      ["Longest held Backspace in the text above", deletions.lines()],
+      ["Longest held Backspace in the browser's own box", plainDeletions.lines()],
+      ["Scrolling the text by touch", frames.lines(runnerStats.waits)],
+    ],
   })
   // Shown as well as copied, since a browser can refuse the clipboard.
   const shown = byId("report")
@@ -157,6 +170,23 @@ const keepAboveKeyboard = () => {
   box.addEventListener("blur", place)
 }
 
+/**
+ * Lets the text scroll away with the page while the browser's own box is used,
+ * which it would cover. It sticks to the top again once the text is used, or once
+ * it is at its own place: any sooner, it would drop onto what a finger is tapping.
+ */
+const makeRoom = () => {
+  const back = () => {
+    if (document.activeElement !== plain && stage.getBoundingClientRect().top >= 0) {
+      stage.classList.remove("aside")
+    }
+  }
+  plain.addEventListener("focus", () => stage.classList.add("aside"))
+  plain.addEventListener("blur", back)
+  window.addEventListener("scroll", back, { passive: true })
+  box.addEventListener("focus", () => stage.classList.remove("aside"))
+}
+
 const run = async () => {
   const [runner, font] = await Promise.all([
     startGfx(canvas, "./main.wasm", {
@@ -176,6 +206,7 @@ const run = async () => {
     document.fonts.load("16px phone-test"),
   ])
   const { module } = runner
+  runnerStats = runner.stats
   // The runner focuses its canvas on every touch, and that would close the
   // keyboard; a canvas with no tab index cannot take the focus.
   canvas.removeAttribute("tabindex")
@@ -189,27 +220,46 @@ const run = async () => {
     throw new Error("the font did not load")
   }
 
-  const mirror = startMirror(box, documentOf(module))
+  const mirror = startMirror(box, documentOf(module), deletions.pointed)
   openOnTap(module)
   keepAboveKeyboard()
+  makeRoom()
 
   let version = -1
   let width = 0
-  const frame = () => {
-    if (canvas.clientWidth > 0) {
-      module.setScale(canvas.width / canvas.clientWidth)
+  let height = 0
+  let across = canvas.clientWidth
+  const frame = (now) => {
+    frames.see(now, module.scrolled(), module.scrolling())
+    // The runner sizes the canvas after the frame that first finds the page wider
+    // or narrower. A scale from the new width and the old canvas would lay the
+    // text out at a third width, and the line at the top would be lost.
+    const settled = canvas.clientWidth === across
+    across = canvas.clientWidth
+    if (settled && across > 0) {
+      const scale = canvas.width / across
+      module.setScale(scale)
+      module.setSight(Math.round(stage.clientHeight * scale))
     }
-    if (module.version() !== version || canvas.width !== width) {
-      version = module.version()
+    if (canvas.width !== width || canvas.height !== height) {
+      // Each one empties the canvas for a frame. The first is only its start.
+      if (width > 0) {
+        tally.add({ type: "canvas resize" })
+      }
+      version = -1
       width = canvas.width
+      height = canvas.height
+    }
+    if (module.version() !== version) {
+      version = module.version()
       const top = module.cursorY() * (canvas.clientWidth / Math.max(1, canvas.width))
-      box.style.top = `${Math.max(0, Math.min(top, canvas.clientHeight - ROW))}px`
+      box.style.top = `${Math.max(0, Math.min(top, stage.clientHeight - ROW))}px`
       mirror.follow()
       runner.request()
     }
     requestAnimationFrame(frame)
   }
-  frame()
+  frame(performance.now())
   status.textContent = ""
   document.documentElement.dataset.ready = "true"
   byId("paste").addEventListener("click", () => {
@@ -234,6 +284,7 @@ const count = () => {
       tally.add(event)
     }
   })
+  document.addEventListener("visibilitychange", () => tally.add({ type: `page ${document.visibilityState}` }))
   window.visualViewport?.addEventListener("resize", (event) => tally.add({ type: `viewport ${event.type}` }))
 }
 

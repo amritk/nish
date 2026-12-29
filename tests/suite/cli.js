@@ -9575,6 +9575,35 @@ export const runCacheSections = async () => {
           greet.out + greet.err
         )
 
+        // A module of the standard library is watched like a file of the program's own.
+        const importer = startWatch(["nish/ui/import-tokens", "--help"])
+        const importerRan = await importer.until((s) => s.err.includes("exited with status 0"))
+        await importer.interrupt()
+        await groupGone(importer.pgid)
+        check(
+          "nish run --watch: a program of the standard library runs by the name of its module",
+          importerRan && importer.out.includes("usage: import-tokens"),
+          importer.out + importer.err
+        )
+        const library = startWatch(["nish/ui/theme"])
+        const libraryRefused = await library.until((s) => s.err.includes("watch: the build failed"))
+        await library.interrupt()
+        await groupGone(library.pgid)
+        check(
+          "nish run --watch: a module of the standard library with no main is refused",
+          libraryRefused && library.err.includes("main"),
+          library.out + library.err
+        )
+        const unknown = startWatch(["nish/ui/import-token"])
+        await unknown.until(() => false, 20000)
+        await groupGone(unknown.pgid)
+        check(
+          "nish run --watch: a name the standard library does not have is a usage error",
+          unknown.status === 2 &&
+            unknown.err.includes("`nish/ui/import-token` is not a file here or a module of the standard"),
+          `${unknown.status}: ${unknown.err}`
+        )
+
         // `--json` reaches each build, so a failed one prints its diagnostics as JSON lines.
         fs.writeFileSync(path.join(watchDir, "bad.ts"), 'export const main = (): i32 => "x"\n')
         const json = startWatch(["--json", "bad.ts"])

@@ -1,0 +1,1 @@
+`nish/threads` reaches a `Channel`'s wait, and a freestanding wasm32 build links none
