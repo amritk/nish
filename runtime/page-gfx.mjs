@@ -18,7 +18,8 @@
 // by position and the orientation), page-gfx-screen.mjs for a game that sets
 // keepAwake or fullscreen or whose module holds GFX_SAFE_EDGES,
 // page-gfx-advice.mjs for a browser that
-// cannot run the game, and what page-parts.mjs's table lists.
+// cannot run the game, and what page-parts.mjs's table lists. The page itself
+// imports page-gfx-help.mjs to show such a browser's viewer what to do.
 // Plain ECMAScript importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,

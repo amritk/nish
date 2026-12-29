@@ -165,6 +165,7 @@ const GFX_PATHS = [
   "runtime/page-gfx.mjs",
   "runtime/page-gfx-advice.mjs",
   "runtime/page-gfx-audio.mjs",
+  "runtime/page-gfx-help.mjs",
   "runtime/page-gfx-image.mjs",
   "runtime/page-gfx-input.mjs",
   "runtime/page-gfx-mesh.mjs",
@@ -549,80 +550,48 @@ export const DEFERRED =
   "this pull request changes none of their own paths, so they are left to the Release PR and the release (add ci:full to run them here)"
 
 /**
- * Paths the whole suite never reads. A pull request every one of whose
- * changed files is here creates no `test` shard and no `examples` job; `lint`
- * still runs, since docs/check-links.mjs reads every Markdown file.
- * `node tests/run.js ci-scope` proves each entry: no code file names a path
- * under `.claude/plans/`, none but lint's own names a guide of `.claude/*.md`
- * or a page of `docs/reference/` outside {@link SUITE_READ_DIRS}, and none
- * names a note of `docs/*.md` that {@link SUITE_READ} does not list, or lists
- * `docs/` itself.
+ * The documents: prose the suite may open and mostly does not. Whether it
+ * opens one is not listed here but asked of `tests/section-reads.json`
+ * ({@link documentReaders}), so a section that starts to open a note is chosen
+ * for it by its row alone. A document no row names runs no section.
  */
-export const SUITE_UNREAD = [".claude/plans/**", ".claude/*.md", "docs/reference/**", "docs/*.md"]
-
-/** The directories under {@link SUITE_UNREAD} some section does read. */
-export const SUITE_READ_DIRS = ["docs/reference/diagnostics/**"]
+export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/reference/**"]
 
 /**
- * The globs of {@link SUITE_UNREAD} proven name by name rather than as a
- * whole directory. A file added, copied or renamed under one runs the suite,
- * so the proof sees the new name before a change to that file alone can skip.
+ * The directories of {@link DOCUMENTS} whose new, renamed and deleted files
+ * are as unread as their old ones: no code file names one of them or lists
+ * the directory but for a row that says so, which `node tests/run.js ci-scope`
+ * proves. One that a row does name, as `diagnostics` does its pages of
+ * `docs/reference/`, is no such file. A document new anywhere else runs
+ * {@link SCANNERS}, so the proof sees its name before a change to that
+ * document alone can skip.
  */
-export const SUITE_UNREAD_BY_NAME = ["docs/*.md"]
+export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
 
 /**
- * The notes of `docs/*.md` that some code file names, so a change to one
- * runs the suite. `node tests/run.js ci-scope` fails when this misses a
- * named note or keeps one no code names any more.
+ * Files kept to be compared with: other implementations' sources, the text of
+ * standards, their vectors. One no row names runs the sections that read its
+ * directory, which is none for `.refcache/` and `rfcs/`.
  */
-export const SUITE_READ = [
-  "docs/AI.md",
-  "docs/BENCHMARKS.md",
-  "docs/FAQ.md",
-  "docs/INSTALL.md",
-  "docs/IR_COOKBOOK.md",
-  "docs/LANGUAGE.md",
-  "docs/LEADERBOARDS.md",
-  "docs/MASTER_PLAN.md",
-  "docs/RUN_UNDER_NODE.md",
-  "docs/crypto-performance.md",
-  "docs/h3-multicore.md",
-  "docs/perf-gaps.md",
-  "docs/wp10-ci.md",
-  "docs/wp12-release.md",
-  "docs/wp13-differential.md",
-  "docs/wp15-performance.md",
-  "docs/wp19-stage0-retirement.md",
-  "docs/wp20-threads.md",
-  "docs/wp30-bytes-interop.md",
-  "docs/wp32-map.md",
-  "docs/wp33-round-trip.md",
-  "docs/wp38-simd.md",
-  "docs/wp49-async-server.md",
-  "docs/wp50-wasm-host.md",
-  "docs/wp64-temporal.md",
-  "docs/wp67-error-causes.md",
-  "docs/wp7-runtime.md",
-  "docs/wp79-windows-target.md",
-  "docs/wp9-optimisation.md",
-  "docs/wp95-adoption.md",
-]
-
-/** {@link SUITE_UNREAD} in words, for the job summary and the decision's reason. */
-const unreadWords = () =>
-  `${SUITE_UNREAD.join(", ")}, less ${SUITE_READ_DIRS.join(", ")} and the ${SUITE_READ.length} notes SUITE_READ lists`
+const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schema-suite/**"]
 
 /**
- * Whether the suite never reads a changed file, before or after the change.
- *
- * @param {{path: string, status?: string, previous?: string}} f the changed file
- * @returns {boolean} true when its change alone may skip the suite
+ * The sections that check the text of every test file: `arrowCorpus` for a
+ * function no arrow spells, in the `.ts` files and in the programs the
+ * harnesses hold, and `licences` for a copied notice. A test file chosen by a
+ * rule of its own runs them too.
  */
-const suiteUnread = (f) =>
-  [f.path, f.previous]
-    .filter(Boolean)
-    .every((p) => matches(p, SUITE_UNREAD) && !matches(p, [...SUITE_READ, ...SUITE_READ_DIRS])) &&
-  !(matches(f.path, SUITE_UNREAD_BY_NAME) && ["added", "copied", "renamed"].includes(f.status ?? ""))
+const TEXT_CHECKS = ["arrowCorpus", "licences"]
+
+/** The differences from the last release that `nish-cmp` allows, one file to a pull request. */
+const DECLARATIONS = ["tests/nish-cmp/*.js"]
+
+/**
+ * What a declaration runs beside the `nish-cmp` job: the section that checks
+ * them, the one that looks in every code file for the name of a document, and
+ * {@link TEXT_CHECKS}.
+ */
+const DECLARATION_CHECKS = ["selfHosting", "ciScope", ...TEXT_CHECKS]
 
 /** The lanes a pull request leaves to the Release PR and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
@@ -1174,6 +1143,26 @@ const COMPILER_SOURCE = "src/**/*.ts"
 const RUNTIME_SOURCE = ["runtime/**/*.c", "runtime/**/*.h"]
 
 /**
+ * The sections whose row says they open a document. A row nobody traced, and
+ * the one that names everything, are too wide to say so.
+ *
+ * @param {string} file the document
+ * @param {ReturnType<typeof readTree>} tree the checkout
+ * @returns {string[]} their keys, or `startup` alone when the suite opens it before any
+ */
+export const documentReaders = (file, tree) =>
+  readsFile(tree.startup, file)
+    ? ["startup"]
+    : tree.sections.filter((key) => {
+        const row = tree.rows[key]
+        return row.traced !== false && row.everything !== true && readsFile(row, file)
+      })
+
+/** Whether a file is a document no section opens; one inside a program is that program's. */
+const unreadDocument = (file, tree) =>
+  matches(file, DOCUMENTS) && programOf(file, tree) === null && documentReaders(file, tree).length === 0
+
+/**
  * What a change to the compiler runs: every golden case, and the sections that
  * hold its output, its diagnostics, its own build and its costs. Nearly every
  * section and link program compiles something, so "whatever reads it" is the
@@ -1488,6 +1477,37 @@ const readersOf = (file, tree) => {
   return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(near(tree.rows[key]), file))
 }
 
+/**
+ * The sections whose row names a file of the {@link REFERENCE_DIRS} directory
+ * `file` is in; none for a file in none. `known` keeps each directory's answer,
+ * since a change often adds many files to one.
+ */
+const referenceReaders = (file, tree, known) => {
+  const dir = REFERENCE_DIRS.find((glob) => matches(file, [glob]))
+  if (dir !== undefined && !known.has(dir)) {
+    const kept = [...tree.files].filter((f) => matches(f, [dir]))
+    known.set(dir, new Set(kept.flatMap((f) => readersOf(f, tree))))
+  }
+  return known.get(dir) ?? []
+}
+
+/**
+ * The sections a new file runs for the listing it changes. Every section that
+ * lists the whole checkout is among them, except for a file no row names
+ * (`unnamed`: a document or a reference file, since any other runs the whole
+ * suite): of those sections only {@link SCANNERS} look at names that are not a
+ * module's, and for {@link DOCUMENT_DIRS} not even they do.
+ */
+const listersOf = (file, old, tree, unnamed) => {
+  const dirs = changedListings(file, old)
+  const scanned = !matches(file, DOCUMENT_DIRS)
+  return tree.sections.filter((key) => {
+    const row = tree.rows[key]
+    const byGlob = !unnamed || (scanned && SCANNERS.includes(key))
+    return dirs.some((dir) => (byGlob ? listsDirectory(row, dir) : (row.lists ?? []).includes(dir)))
+  })
+}
+
 /** Every directory that holds one of `files`, at any depth. */
 const directoriesOf = (files) => {
   const dirs = new Set()
@@ -1531,6 +1551,9 @@ const wholeSuite = (reason, closed = false) => ({
   why: [],
 })
 
+/** Whether a selection names nothing. */
+const selectsNothing = (own) => Object.values(own).every((names) => names.length === 0)
+
 /**
  * What the suite runs for a change: the sections, link programs and golden
  * cases that read one of its files, by the reads `scripts/section-reads.mjs`
@@ -1539,6 +1562,8 @@ const wholeSuite = (reason, closed = false) => ({
  * A file nothing is known to read, a deleted one and a renamed one run
  * everything. A section that only lists a directory runs for a file added to
  * it and not for one edited there, and such a listing alone is not a reader.
+ * Four kinds of file never reach that: a document no section opens, a
+ * reference file, a declared difference and a file of a new link program.
  *
  * @typedef {object} Selection
  * @property {string | null} everything why the whole suite runs, or null
@@ -1558,28 +1583,51 @@ const relatedChecks = (files, tree) => {
   const picked = { sections: new Set(), links: new Set(), cases: new Set() }
   const added = new Set(files.filter((f) => NEW.includes(f.status ?? "")).map((f) => f.path))
   const old = directoriesOf(added.size === 0 ? [] : [...tree.files].filter((f) => !added.has(f)))
+  const references = new Map()
   const why = []
   let words = []
   let examples = false
+  const pick = (p, own) => {
+    for (const [list, names] of Object.entries(own)) {
+      for (const name of names) {
+        picked[list].add(name)
+      }
+    }
+    if (!selectsNothing(own)) {
+      why.push(`${p}: ${related(own)}`)
+    }
+  }
   for (const file of files) {
     const p = file.path
-    if (suiteUnread(file)) {
-      continue
-    }
-    if ([p, file.previous].filter(Boolean).every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
+    const both = [p, file.previous].filter(Boolean)
+    if (both.every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
       words = FOCUS
       why.push(`${p}: ${FOCUS.join(", ")}`)
       continue
     }
-    if (file.status === "removed" || file.status === "renamed" || file.previous) {
+    const moved = file.status === "removed" || file.status === "renamed" || both.length > 1
+    if (both.every((f) => unreadDocument(f, tree) && (!moved || matches(f, DOCUMENT_DIRS)))) {
+      examples ||= matches(p, EXAMPLES_READS)
+      pick(p, { sections: added.has(p) ? listersOf(p, old, tree, true) : [] })
+      continue
+    }
+    if (moved) {
       return wholeSuite(`${p} is ${file.status === "removed" ? "deleted" : "renamed"}`, true)
     }
     const calls = p === "tests/run.js" && callsSection(files)
     if (!calls && (matches(p, SUITE_WIDE) || tree.harness.has(p))) {
       return wholeSuite(`${p} is read by the whole suite`)
     }
-    const own = coreOf(p, tree)
     const program = programOf(p, tree)
+    if (matches(p, DECLARATIONS)) {
+      pick(p, { sections: DECLARATION_CHECKS })
+      continue
+    }
+    if (program?.[0] === "links" && !old.has(`tests/link/${program[1]}`) && added.has(p)) {
+      pick(p, { sections: TEXT_CHECKS, links: [program[1]] })
+      continue
+    }
+    const own = coreOf(p, tree)
     if (calls) {
       own.sections.push(CALLS_CHECKED)
     }
@@ -1609,7 +1657,11 @@ const relatedChecks = (files, tree) => {
     if (early && own.links.length === 0 && own.sections.every((key) => SCANNERS.includes(key))) {
       return wholeSuite(`${p} is read before the first section`)
     }
-    if (Object.values(own).every((names) => names.length === 0)) {
+    const unnamed = selectsNothing(own)
+    if (unnamed) {
+      own.sections.push(...referenceReaders(p, tree, references))
+    }
+    if (selectsNothing(own) && !matches(p, REFERENCE_DIRS)) {
       return wholeSuite(`no row of tests/section-reads.json names ${p}`, true)
     }
     // Read by their whole directories, so this names no file.
@@ -1618,16 +1670,10 @@ const relatedChecks = (files, tree) => {
       own.sections.push(SELF_HOSTING)
     }
     if (added.has(p)) {
-      const dirs = changedListings(p, old)
-      own.sections.push(...tree.sections.filter((key) => dirs.some((d) => listsDirectory(tree.rows[key], d))))
+      own.sections.push(...listersOf(p, old, tree, unnamed))
     }
     examples ||= matches(p, EXAMPLES_READS) || tree.implicit.has(p)
-    for (const [list, names] of Object.entries(own)) {
-      for (const name of names) {
-        picked[list].add(name)
-      }
-    }
-    why.push(`${p}: ${related(own)}`)
+    pick(p, own)
   }
   return {
     everything: null,
@@ -1644,7 +1690,7 @@ const relatedChecks = (files, tree) => {
 /** The lists of a selection in words: a few names each, then how many. */
 const related = (lists) =>
   Object.entries({ sections: "sections", links: "link programs", cases: "golden cases" })
-    .map(([list, name]) => [name, [...new Set(lists[list])].sort()])
+    .map(([list, name]) => [name, [...new Set(lists[list] ?? [])].sort()])
     .filter(([, names]) => names.length > 0)
     .map(([name, names]) => (names.length > 6 ? `${names.length} ${name}` : `${name} ${names.join(", ")}`))
     .join("; ")
@@ -2228,7 +2274,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
   } else if (focused(suite)) {
     parts.push(`the test shards skip but for ${focusWords}`)
   } else if (!runsSuite(suite)) {
-    parts.push(`the test shards skip: every changed path is one the suite never reads (${unreadWords()})`)
+    parts.push("the test shards skip: no row of tests/section-reads.json names a changed path")
   } else if (suite.everything === null) {
     parts.push(`the test shards run only what reads a changed path: ${related(suite)}`)
   }
