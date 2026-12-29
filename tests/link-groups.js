@@ -394,9 +394,7 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
       const to = path.join(dir, inside)
       const { text, imports, mains } = factsOf(file)
       const edits = imports.flatMap(({ spec, start, end }) => {
-        if (!spec.startsWith(".")) {
-          return []
-        }
+        // A name such as `nish/text` resolves inside the test, so it is kept.
         const target = path.resolve(path.dirname(file), spec)
         return path.relative(linkDir, target).startsWith("..")
           ? [{ start, end, text: path.relative(path.dirname(to), target) }]

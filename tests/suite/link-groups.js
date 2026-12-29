@@ -263,6 +263,17 @@ export const main = (): i32 => {
       "OWN/reads_itself_in_a_template/main.ts names /proc/self/exe",
     ],
   ],
+  [
+    "reads_itself_at_the_head",
+    [
+      `export const main = (): i32 => {
+  const n = 1
+  return \`/proc/self/exe\${n}\`.length
+}
+`,
+      "OWN/reads_itself_at_the_head/main.ts names /proc/self/exe",
+    ],
+  ],
   // The rule holds for every file the test compiles, not only for its entry.
   [
     "exits_in_another",
@@ -325,6 +336,7 @@ const EXPORTERS = [
   ["uses_text", `import { trim } from "nish/text"\n${RETURNS_0}`],
   ["own_text", `export const trim = (): i32 => 0\n${RETURNS_0}`],
   ["lists_pick", `const pick = (): i32 => 0\nexport { pick }\n${RETURNS_0}`],
+  ["lists_suite", `class Suite {\n  n: i32 = 0\n}\nexport { Suite }\n${RETURNS_0}`],
   // What a program does not hold once by its name.
   ["one_kind", `export type Kind = i32\nexport const LIMIT = 1\nexport enum Way {\n  Up,\n}\n${RETURNS_0}`],
   ["two_kind", `export type Kind = u8\nexport const LIMIT = 2\nexport enum Way {\n  Down,\n}\n${RETURNS_0}`],
@@ -382,6 +394,11 @@ const checkRules = (rules) => {
       "a type std/ exports",
       rules.problems({ g: ["uses_suite", "own_suite"] }),
       clash("own_suite", "type Suite"),
+    ],
+    [
+      "one type, listed",
+      rules.problems({ g: ["own_suite", "lists_suite"] }),
+      clash("lists_suite", "type Suite"),
     ],
     ["a function std/ exports", rules.problems({ g: ["uses_text", "own_text"] }), []],
     ["constants, aliases and enums", rules.problems({ g: ["one_kind", "two_kind"] }), []],
@@ -489,6 +506,11 @@ const checkSharing = async (rules) => {
     ["the tests in it", sharing.tests, good.length],
     ...runs.map((record, at) => [good[at], [record.steps.length > 0, failed(record)], [true, []]]),
     ["no test that passes is built alone", askedAlone, []],
+    [
+      "a file beside the tests is copied",
+      fs.existsSync(path.join(OWN, "out", "programs", "shared", "half.ts")),
+      false,
+    ],
   ])
   checkCases("link groups: a program that does not build fails once, and its tests are built alone", [
     ["the build", failed(badBuild).map(({ label }) => label), ["link/shared-bad: compiles and links"]],
