@@ -57245,6 +57245,8 @@
         "tests/host-import/text/**",
         "tests/host-import/unimported/**",
         "tests/host-import/wasm-memories/crossings.ts",
+        "tests/host-import/wasm-memories/fallible-page/**",
+        "tests/host-import/wasm-memories/fallible.ts",
         "tests/host-import/wasm-memories/hosted/**",
         "tests/host-window/**",
         "tests/link/std_collate/fixtures.ts",
