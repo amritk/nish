@@ -605,16 +605,6 @@ const poly1305Finish = (h: u64[], key: u8[], tag: u8[]): void => {
 }
 
 /**
- * The 26-bit-limb path of `poly1305Blocks`: `poly1305Block` over the 16-byte
- * blocks of `m` before `end`, a multiple of 16 the caller keeps inside `m`.
- */
-const poly1305Blocks26 = (h: u64[], r: u64[], m: u8[], end: i32, high: u64): void => {
-  for (let at: i32 = 0; at < end; at += 16) {
-    poly1305Block(h, r, m, at, high)
-  }
-}
-
-/**
  * `poly1305Clamp` for the 64-bit limbs: `r[0]` and `r[1]` are the two halves
  * of the clamped `r`, and `r[2]` is `r[1] * 5 / 4`, which is what `r[1]` times
  * 2^128 comes back as (mod p). It is exact because the clamp clears the
@@ -734,15 +724,31 @@ const poly1305Key = (key: u8[], r: u64[]): void => {
 }
 
 /**
- * Feeds the 16-byte blocks of `m` before `end` to the accumulator `h`, each
- * with its bit at 2^128 when `whole`. `mulHighIsNative()` is a constant, so a
- * target keeps one representation of `h` and `r` and the other is deleted.
+ * Feeds the whole 16-byte blocks of `m` before `end`, a multiple of 16 the
+ * caller keeps inside `m`, to the accumulator `h`. `mulHighIsNative()` is a
+ * constant, so a target keeps one representation of `h` and `r` and the other
+ * is deleted.
  */
-const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32, whole: boolean): void => {
+const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
   if (mulHighIsNative()) {
-    poly1305Blocks64(h, r, m, end, whole ? 1 : 0)
+    poly1305Blocks64(h, r, m, end, 1)
   } else {
-    poly1305Blocks26(h, r, m, end, whole ? toU64(POLY1305_HIGH_BIT) : 0)
+    for (let at: i32 = 0; at < end; at += 16) {
+      poly1305Block(h, r, m, at, toU64(POLY1305_HIGH_BIT))
+    }
+  }
+}
+
+/**
+ * Feeds the one block in the 16 bytes of `m` to `h`, with its bit at 2^128
+ * when `whole`. Apart from `poly1305Blocks` so that the 26-bit limbs take it
+ * without a loop: one costs wasm32 1% to 2% of a 64-byte `open`.
+ */
+const poly1305One = (h: u64[], r: u64[], m: u8[], whole: boolean): void => {
+  if (mulHighIsNative()) {
+    poly1305Blocks64(h, r, m, 16, whole ? 1 : 0)
+  } else {
+    poly1305Block(h, r, m, 0, whole ? toU64(POLY1305_HIGH_BIT) : 0)
   }
 }
 
@@ -765,7 +771,7 @@ const poly1305Tag = (h: u64[], key: u8[], tag: u8[]): void => {
 const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolean): void => {
   const whole: i32 = (len >> 4) & 0x7ffffff
   const end: i32 = 16 * whole
-  poly1305Blocks(h, r, buf, end, true)
+  poly1305Blocks(h, r, buf, end)
   const tail: i32 = len & 15
   if (tail > 0) {
     const last: u8[] = new Array<u8>(16)
@@ -774,10 +780,12 @@ const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolea
       last[i] = buf[k]
       k = k + 1
     }
-    if (!zeroPad) {
+    if (zeroPad) {
+      poly1305One(h, r, last, true)
+    } else {
       last[tail] = 1
+      poly1305One(h, r, last, false)
     }
-    poly1305Blocks(h, r, last, 16, zeroPad)
   }
 }
 
@@ -852,7 +860,7 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
     lengths[i] = toU8(aadLen >>> (8 * i))
     lengths[8 + i] = toU8(len >>> (8 * i))
   }
-  poly1305Blocks(h, r, lengths, 16, true)
+  poly1305One(h, r, lengths, true)
   // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
   // `poly1305Finish`'s stores in range.
   const tag: u8[] = new Array<u8>(16)

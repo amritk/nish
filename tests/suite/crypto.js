@@ -1875,7 +1875,6 @@ export const cryptoChecksSections = () => {
           "chacha20Rotl",
           "chacha20Core",
           "chacha20XorInto",
-          "poly1305Blocks26",
           "poly1305Clamp64",
           "poly1305Blocks64",
           "poly1305Finish64",
@@ -1885,6 +1884,13 @@ export const cryptoChecksSections = () => {
           if (copy === undefined || copy !== bodyOf(chachaSource, name)) {
             drifted.push(name)
           }
+        }
+        // The module writes its 26-bit loop inside poly1305Blocks, one level deeper.
+        const loop26 = bodyOf(chachaFixture, "poly1305Blocks26")
+          ?.match(/\n( {2}for [\s\S]*?\n {2}\}\n)/)?.[1]
+          .replace(/^(?=.)/gm, "  ")
+        if (loop26 === undefined || !bodyOf(chachaSource, "poly1305Blocks")?.includes(loop26)) {
+          drifted.push("poly1305Blocks's 26-bit loop")
         }
         const absorbHead = bodyOf(chachaFixture, "poly1305AbsorbWhole")
           ?.replace("poly1305AbsorbWhole", "poly1305Absorb")

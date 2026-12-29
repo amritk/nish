@@ -126,12 +126,12 @@ unsafe call 184:56 wrappingAdd (node 1885)
 unsafe call 185:11 uncheckedGet (node 1897)
 unsafe call 185:35 uncheckedGet (node 1903)
 unsafe call 185:56 wrappingAdd (node 1908)
-unsafe call 452:34 uncheckedGet (node 4213)
-unsafe call 453:5 uncheckedSet (node 4226)
-unsafe call 453:31 uncheckedGet (node 4236)
-unsafe call 460:5 uncheckedSet (node 4286)
-unsafe call 461:13 uncheckedGet (node 4296)
-unsafe call 461:39 uncheckedGet (node 4305)
+unsafe call 454:34 uncheckedGet (node 4217)
+unsafe call 455:5 uncheckedSet (node 4230)
+unsafe call 455:31 uncheckedGet (node 4240)
+unsafe call 462:5 uncheckedSet (node 4290)
+unsafe call 463:13 uncheckedGet (node 4300)
+unsafe call 463:39 uncheckedGet (node 4309)
 const CT_POLY1305_HIGH_BIT: i32 = 16777216
 function ctChacha20Word(buf: u8[], at: i32): u32 -> @ctChacha20Word
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -293,10 +293,9 @@ function ctChacha20XorInto(state: u32[], src: u8[], srcAt: i32, len: i32, dst: u
   local +3:13 word: u32 (const)
   local +22:15 k: i32 (let)
   callee +34:3 wipe<u32[]> -> @nish.wipe$arr.u32
-function ctPoly1305Blocks26(h: u64[], r: u64[], m: u8[], end: i32, high: u64): void -> @ctPoly1305Blocks26 [exported]
+function ctPoly1305Blocks26(h: u64[], r: u64[], m: u8[], end: i32): void -> @ctPoly1305Blocks26 [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ctPoly1305Block
-  escaping: high
   calls: ctPoly1305Block nish_panic_overflow
   pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Block#0
   pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Block#1
@@ -372,17 +371,18 @@ function ctPoly1305Finish64(h: u64[], key: u8[], tag: u8[]): void -> @ctPoly1305
   local -2:9 f1: u64 (const)
   callee -2:44 ctPoly1305Le64 -> @ctPoly1305Le64
   local -1:12 i: i32 (let)
-function ctPoly1305Blocks(h: u64[], r: u64[], m: u8[], end: i32, whole: boolean): void -> @ctPoly1305Blocks [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function ctPoly1305Blocks(h: u64[], r: u64[], m: u8[], end: i32): void -> @ctPoly1305Blocks [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ctPoly1305Blocks64
   escaping: end
-  calls: ctPoly1305Blocks26 ctPoly1305Blocks64
-  pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Blocks64#0 ctPoly1305Blocks26#0
-  pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#1 ctPoly1305Blocks26#1
-  pointer m: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#2 ctPoly1305Blocks26#2
+  calls: ctPoly1305Block ctPoly1305Blocks64 nish_panic_overflow
+  pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Blocks64#0 ctPoly1305Block#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#1 ctPoly1305Block#1
+  pointer m: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#2 ctPoly1305Block#2
   stackSites=0 stackLocals=0
   callee +0:5 ctPoly1305Blocks64 -> @ctPoly1305Blocks64
-  callee +2:5 ctPoly1305Blocks26 -> @ctPoly1305Blocks26
+  local +2:14 at: i32 (let)
+  callee +3:7 ctPoly1305Block -> @ctPoly1305Block
 function ctPoly1305AbsorbWhole(h: u64[], r: u64[], buf: u8[], len: i32): void -> @ctPoly1305AbsorbWhole [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ctPoly1305Blocks

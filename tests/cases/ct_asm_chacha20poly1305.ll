@@ -2130,7 +2130,7 @@ while.end:
   ret void
 }
 
-define void @ctPoly1305Blocks26(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end, i64 noundef %high) #3 {
+define void @ctPoly1305Blocks26(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end) #3 {
 entry:
   %at.addr = alloca i32, align 4
   store i32 0, i32* %at.addr, align 4
@@ -2143,18 +2143,19 @@ for.cond:
 
 for.body:
   %2 = load i32, i32* %at.addr, align 4
-  call void @ctPoly1305Block(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %2, i64 %high)
+  %3 = sext i32 16777216 to i64
+  call void @ctPoly1305Block(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %2, i64 %3)
   br label %for.inc
 
 for.inc:
-  %3 = load i32, i32* %at.addr, align 4
-  %4 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %3, i32 16)
-  %5 = extractvalue { i32, i1 } %4, 0
-  %6 = extractvalue { i32, i1 } %4, 1
-  br i1 %6, label %ovf.fail, label %ovf.ok
+  %4 = load i32, i32* %at.addr, align 4
+  %5 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %4, i32 16)
+  %6 = extractvalue { i32, i1 } %5, 0
+  %7 = extractvalue { i32, i1 } %5, 1
+  br i1 %7, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %5, i32* %at.addr, align 4
+  store i32 %6, i32* %at.addr, align 4
   br label %for.cond
 
 for.end:
@@ -2757,41 +2758,50 @@ for.end:
   ret void
 }
 
-define void @ctPoly1305Blocks(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end, i1 noundef zeroext %whole) #3 {
+define void @ctPoly1305Blocks(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end) #3 {
 entry:
+  %at.addr = alloca i32, align 4
   br i1 true, label %if.then, label %if.else
 
 if.then:
-  br i1 %whole, label %cond.true, label %cond.false
-
-cond.true:
-  br label %cond.end
-
-cond.false:
-  br label %cond.end
-
-cond.end:
-  %0 = phi i64 [ 1, %cond.true ], [ 0, %cond.false ]
-  call void @ctPoly1305Blocks64(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %end, i64 %0)
+  call void @ctPoly1305Blocks64(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %end, i64 1)
   br label %if.end
 
 if.else:
-  br i1 %whole, label %cond.true.1, label %cond.false.1
+  store i32 0, i32* %at.addr, align 4
+  br label %for.cond
 
-cond.true.1:
-  %1 = sext i32 16777216 to i64
-  br label %cond.end.1
+for.cond:
+  %0 = load i32, i32* %at.addr, align 4
+  %1 = icmp slt i32 %0, %end
+  br i1 %1, label %for.body, label %for.end
 
-cond.false.1:
-  br label %cond.end.1
+for.body:
+  %2 = load i32, i32* %at.addr, align 4
+  %3 = sext i32 16777216 to i64
+  call void @ctPoly1305Block(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %2, i64 %3)
+  br label %for.inc
 
-cond.end.1:
-  %2 = phi i64 [ %1, %cond.true.1 ], [ 0, %cond.false.1 ]
-  call void @ctPoly1305Blocks26(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %end, i64 %2)
+for.inc:
+  %4 = load i32, i32* %at.addr, align 4
+  %5 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %4, i32 16)
+  %6 = extractvalue { i32, i1 } %5, 0
+  %7 = extractvalue { i32, i1 } %5, 1
+  br i1 %7, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %6, i32* %at.addr, align 4
+  br label %for.cond
+
+for.end:
   br label %if.end
 
 if.end:
   ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
 }
 
 define void @ctPoly1305AbsorbWhole(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, i32 noundef %len) #3 {
@@ -2805,7 +2815,7 @@ entry:
   %3 = mul nsw i32 16, %2
   store i32 %3, i32* %end.addr, align 4
   %4 = load i32, i32* %end.addr, align 4
-  call void @ctPoly1305Blocks(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %buf, i32 %4, i1 true)
+  call void @ctPoly1305Blocks(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %buf, i32 %4)
   ret void
 }
 

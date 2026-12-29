@@ -19,10 +19,10 @@
 // verbatim apart from the `ct` prefix and `export`: they keep the module's
 // checked indexing, since a bounds check's panic ends the program and the
 // reading follows only the path that goes on. So are the 64-bit-limb functions
-// ctPoly1305Clamp64, ctPoly1305Blocks64 and ctPoly1305Finish64, the 26-bit
-// loop ctPoly1305Blocks26 and ctPoly1305Blocks, which picks between the two:
-// it takes the 64-bit one on both architectures the check reads, so the 26-bit
-// loop has a check of its own. The clamp and the finish keep no loop once
+// ctPoly1305Clamp64, ctPoly1305Blocks64 and ctPoly1305Finish64, and
+// ctPoly1305Blocks, which picks a representation: it takes the 64-bit one on
+// both architectures the check reads, so its 26-bit loop is checked by itself,
+// as ctPoly1305Blocks26. The clamp and the finish keep no loop once
 // compiled, so theirs are `branches` checks. tests/run.js compares the text of
 // all of them with the module's, so an edit to one that misses the other fails
 // there.
@@ -344,9 +344,9 @@ export const ctChacha20XorInto = (state: u32[], src: u8[], srcAt: i32, len: i32,
   wipe(keystream)
 }
 
-export const ctPoly1305Blocks26 = (h: u64[], r: u64[], m: u8[], end: i32, high: u64): void => {
+export const ctPoly1305Blocks26 = (h: u64[], r: u64[], m: u8[], end: i32): void => {
   for (let at: i32 = 0; at < end; at += 16) {
-    ctPoly1305Block(h, r, m, at, high)
+    ctPoly1305Block(h, r, m, at, toU64(CT_POLY1305_HIGH_BIT))
   }
 }
 
@@ -427,11 +427,13 @@ export const ctPoly1305Finish64 = (h: u64[], key: u8[], tag: u8[]): void => {
   }
 }
 
-export const ctPoly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32, whole: boolean): void => {
+export const ctPoly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
   if (mulHighIsNative()) {
-    ctPoly1305Blocks64(h, r, m, end, whole ? 1 : 0)
+    ctPoly1305Blocks64(h, r, m, end, 1)
   } else {
-    ctPoly1305Blocks26(h, r, m, end, whole ? toU64(CT_POLY1305_HIGH_BIT) : 0)
+    for (let at: i32 = 0; at < end; at += 16) {
+      ctPoly1305Block(h, r, m, at, toU64(CT_POLY1305_HIGH_BIT))
+    }
   }
 }
 
@@ -441,7 +443,7 @@ export const ctPoly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32, whole: b
 export const ctPoly1305AbsorbWhole = (h: u64[], r: u64[], buf: u8[], len: i32): void => {
   const whole: i32 = (len >> 4) & 0x7ffffff
   const end: i32 = 16 * whole
-  ctPoly1305Blocks(h, r, buf, end, true)
+  ctPoly1305Blocks(h, r, buf, end)
 }
 
 // The loop checks' refusals. `ctChacha20XorIntoToZero` stops the word loop at

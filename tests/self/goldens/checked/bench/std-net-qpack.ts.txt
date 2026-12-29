@@ -4035,17 +4035,6 @@ function poly1305Finish(h: u64[], key: u8[], tag: u8[]): void -> @nish.poly1305F
   callee -2:63 chacha20Word -> @nish.chacha20Word
   local -1:9 f3: u64 (const)
   callee -1:62 chacha20Word -> @nish.chacha20Word
-function poly1305Blocks26(h: u64[], r: u64[], m: u8[], end: i32, high: u64): void -> @nish.poly1305Blocks26
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.poly1305Block
-  escaping: high
-  calls: nish.poly1305Block
-  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Block#0
-  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Block#1
-  pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Block#2
-  stackSites=0 stackLocals=0
-  local +0:12 at: i32 (let)
-  callee +1:5 poly1305Block -> @nish.poly1305Block
 function poly1305Clamp64(key: u8[], r: u64[]): void -> @nish.poly1305Clamp64
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -4123,17 +4112,28 @@ function poly1305Key(key: u8[], r: u64[]): void -> @nish.poly1305Key
   stackSites=0 stackLocals=0
   callee +0:5 poly1305Clamp64 -> @nish.poly1305Clamp64
   callee +2:5 poly1305Clamp -> @nish.poly1305Clamp
-function poly1305Blocks(h: u64[], r: u64[], m: u8[], end: i32, whole: boolean): void -> @nish.poly1305Blocks
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+function poly1305Blocks(h: u64[], r: u64[], m: u8[], end: i32): void -> @nish.poly1305Blocks
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.poly1305Blocks64
   escaping: end
-  calls: nish.poly1305Blocks26 nish.poly1305Blocks64
-  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Blocks64#0 nish.poly1305Blocks26#0
-  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#1 nish.poly1305Blocks26#1
-  pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#2 nish.poly1305Blocks26#2
+  calls: nish.poly1305Block nish.poly1305Blocks64
+  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Blocks64#0 nish.poly1305Block#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#1 nish.poly1305Block#1
+  pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#2 nish.poly1305Block#2
   stackSites=0 stackLocals=0
   callee +0:5 poly1305Blocks64 -> @nish.poly1305Blocks64
-  callee +2:5 poly1305Blocks26 -> @nish.poly1305Blocks26
+  local +2:14 at: i32 (let)
+  callee +3:7 poly1305Block -> @nish.poly1305Block
+function poly1305One(h: u64[], r: u64[], m: u8[], whole: boolean): void -> @nish.poly1305One
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.poly1305Blocks64
+  calls: nish.poly1305Block nish.poly1305Blocks64
+  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Blocks64#0 nish.poly1305Block#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#1 nish.poly1305Block#1
+  pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks64#2 nish.poly1305Block#2
+  stackSites=0 stackLocals=0
+  callee +0:5 poly1305Blocks64 -> @nish.poly1305Blocks64
+  callee +2:5 poly1305Block -> @nish.poly1305Block
 function poly1305Tag(h: u64[], key: u8[], tag: u8[]): void -> @nish.poly1305Tag
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.poly1305Finish64
@@ -4147,10 +4147,9 @@ function poly1305Tag(h: u64[], key: u8[], tag: u8[]): void -> @nish.poly1305Tag
 function poly1305Absorb(h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolean): void -> @nish.poly1305Absorb
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.poly1305Blocks
-  escaping: zeroPad
-  calls: nish.poly1305Blocks
-  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Blocks#0 nish.poly1305Blocks#0
-  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks#1 nish.poly1305Blocks#1
+  calls: nish.poly1305Blocks nish.poly1305One
+  pointer h: size=0 writesThrough=true captured=false passedTo=nish.poly1305Blocks#0 nish.poly1305One#0 nish.poly1305One#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks#1 nish.poly1305One#1 nish.poly1305One#1
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.poly1305Blocks#2
   stackSites=1 stackLocals=1
   local +0:9 whole: i32 (const)
@@ -4160,7 +4159,8 @@ function poly1305Absorb(h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolea
   local +5:11 last: u8[] (const)
   local +6:9 k: i32 (let)
   local +7:14 i: i32 (let)
-  callee +14:5 poly1305Blocks -> @nish.poly1305Blocks
+  callee +12:7 poly1305One -> @nish.poly1305One
+  callee +15:7 poly1305One -> @nish.poly1305One
 function poly1305(key: u8[], msg: u8[]): u8[] | null -> @nish.poly1305 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ditEnter nish.ditLeave nish.poly1305Absorb nish.poly1305Key nish.poly1305Tag nish.wipe$arr.u64
@@ -4196,7 +4196,7 @@ function poly1305KeyGen(key: u8[], nonce: u8[]): u8[] | null -> @nish.poly1305Ke
 function chacha20Poly1305Tag(polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[] -> @nish.chacha20Poly1305Tag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: len
-  calls: nish.poly1305Absorb nish.poly1305Blocks nish.poly1305Key nish.poly1305Tag nish.wipe$arr.u64
+  calls: nish.poly1305Absorb nish.poly1305Key nish.poly1305One nish.poly1305Tag nish.wipe$arr.u64
   pointer polyKey: size=0 writesThrough=false captured=false passedTo=nish.poly1305Key#0 nish.poly1305Tag#1
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.poly1305Absorb#2
   pointer ct: size=0 writesThrough=false captured=false passedTo=nish.poly1305Absorb#2
@@ -4209,7 +4209,7 @@ function chacha20Poly1305Tag(polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
   callee +5:3 poly1305Absorb -> @nish.poly1305Absorb
   local +6:9 lengths: u8[] (const)
   local +7:12 i: i32 (let)
-  callee +11:3 poly1305Blocks -> @nish.poly1305Blocks
+  callee +11:3 poly1305One -> @nish.poly1305One
   local +14:9 tag: u8[] (const)
   callee +15:3 poly1305Tag -> @nish.poly1305Tag
   callee +16:3 wipe<u64[]> -> @nish.wipe$arr.u64
