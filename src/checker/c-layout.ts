@@ -207,8 +207,8 @@ export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: 
       return false
     }
     collectStructMembers(ctx, info)
-    const held = info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
-    const nested = held !== null ? layoutClass(ctx.program, ctx.table, held.type) : null
+    const held: FieldInfo | null = info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
+    const nested: StructInfo | null = held !== null ? layoutClass(ctx.program, ctx.table, held.type) : null
     if (held === null || held.optional || (nested === null && !isLayoutScalar(held.type))) {
       ctx.error(
         at,
@@ -256,7 +256,9 @@ const holdsValues = (type: i32, values: i32[]): boolean => {
   } else if (type !== T_U32) {
     return false
   }
-  return values.every((value) => value >= least && value <= most)
+  const lowest = least
+  const highest = most
+  return values.every((value) => value >= lowest && value <= highest)
 }
 
 /**
@@ -265,7 +267,7 @@ const holdsValues = (type: i32, values: i32[]): boolean => {
  * a tag of its own, since a write to a union sets its tag.
  */
 export const resolveTagFields = (ctx: CheckContext, info: StructInfo): void => {
-  const taken: FieldInfo[] = []
+  const taken: string[] = []
   for (const field of info.fields) {
     if (field.tagged.length > 0) {
       const name = ctx.table.tagNameOf(field.type)
@@ -280,13 +282,13 @@ export const resolveTagFields = (ctx: CheckContext, info: StructInfo): void => {
           field.decl.children[0],
           `Field \`${field.name}\` of \`declare class ${info.name}\` is a C tagged union, and nothing says which member it holds: its variants' tag is \`${name}\`, so the class needs a field \`${name}\` whose integer type, of at most 32 bits, holds every tag value`
         )
-      } else if (taken.includes(found)) {
+      } else if (taken.indexOf(name) >= 0) {
         ctx.error(
           field.decl.children[0],
           `Field \`${field.name}\` of \`declare class ${info.name}\` shares its tag \`${name}\` with another union: a write to one union sets its tag, which would change what the other holds`
         )
       } else {
-        taken.push(found)
+        taken.push(name)
         field.tagBy = found
       }
     }
@@ -313,7 +315,7 @@ export const taggedMember = (program: CheckedProgram, table: TypeTable, node: No
     return null
   }
   const type = program.nodeTypes[node.children[0].id]
-  const info = type < 0 ? null : program.structByType(table.stripNull(type))
+  const info: StructInfo | null = type < 0 ? null : program.structByType(table.stripNull(type))
   if (info === null || !info.layout) {
     return null
   }
@@ -327,7 +329,10 @@ export const taggedMember = (program: CheckedProgram, table: TypeTable, node: No
 
 /** Whether `field` is the tag of a C union of `info` one of whose members holds a pointer. */
 export const tagsPointer = (table: TypeTable, info: StructInfo, field: FieldInfo): boolean =>
-  info.fields.some((other) => other.tagBy === field && carriesCPtr(table, other))
+  info.fields.some((other) => {
+    const tag = other.tagBy
+    return tag !== null && tag.name === field.name && carriesCPtr(table, other)
+  })
 
 /** Bytes from `field.offset` that the field's bytes or bits touch. */
 const fieldSpan = (table: TypeTable, field: FieldInfo, pointer: i32): i32 =>

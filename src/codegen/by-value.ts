@@ -274,8 +274,9 @@ const declareBody = (emitter: Emitter, info: StructInfo): void => {
       declareBody(emitter, nested)
     }
     for (const payload of field.tagged) {
-      if (payload.nested !== null) {
-        declareBody(emitter, payload.nested)
+      const member = payload.nested
+      if (member !== null) {
+        declareBody(emitter, member)
       }
     }
   }

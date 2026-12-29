@@ -2706,7 +2706,7 @@ class PassWalk {
   holdsLayout(member: Node): boolean {
     const program = this.unit.program
     const held = program.nodeTypes[member.id]
-    const info = held < 0 ? null : program.structByType(this.table.stripNull(held))
+    const info: StructInfo | null = held < 0 ? null : program.structByType(this.table.stripNull(held))
     return info !== null && info.layout
   }
 

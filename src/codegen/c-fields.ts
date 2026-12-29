@@ -182,8 +182,9 @@ const relayout = (emitter: Emitter, info: StructInfo): void => {
       relayout(emitter, nested)
     }
     for (const payload of field.tagged) {
-      if (payload.nested !== null) {
-        relayout(emitter, payload.nested)
+      const member = payload.nested
+      if (member !== null) {
+        relayout(emitter, member)
       }
     }
   }

@@ -372,7 +372,10 @@ const holdsWide = (info: StructInfo): boolean => {
   return false
 }
 
-const wideMember = (payload: FieldInfo): boolean => payload.nested !== null && payload.nested.align >= 16
+const wideMember = (payload: FieldInfo): boolean => {
+  const nested = payload.nested
+  return nested !== null && nested.align >= 16
+}
 
 /**
  * Whether the struct is one scalar that fills it, nested or in an array of one
