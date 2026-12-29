@@ -56,5 +56,6 @@ has its `changelog` words checked.
   never makes a pull request red.
 
 **When a change has been released, delete its file.** The release is then the
-compiler the Release PR is compared with, so its entries match nothing there, and
-a full run against the release prints `note: nothing differs at …` with the file's name for each.
+compiler the Release PR is compared with, so its entries match nothing there,
+and a full run against the release prints `note: nothing differs at …` with the
+file's name for each.

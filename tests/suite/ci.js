@@ -54,6 +54,17 @@ import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./
 /** The needs a run of the whole suite has on one of its shards. */
 const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
 
+/** The script of a workflow step's `run: |` block, or one that fails when it has none. */
+const scriptOf = (step) =>
+  /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
+
+/** Runs that script with the shell flags GitHub gives a `shell: bash` step. */
+const runStep = (step, options) =>
+  spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", scriptOf(step)], {
+    encoding: "utf8",
+    ...options,
+  })
+
 export const ciScopeSections = async () => {
   if (!picks("ciScope")) {
     return
@@ -1797,8 +1808,6 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
     const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
     const focusStep = stepNamed("Test the sections that read the CI files")
-    const focusScript =
-      /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(focusStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
       path.join(focusDir, "npm"),
@@ -1811,9 +1820,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       if (before !== null) {
         fs.writeFileSync(path.join(focusDir, "test.status"), `${before}\n`)
       }
-      const focusRan = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
+      const focusRan = runStep(focusStep, {
         cwd: focusDir,
-        encoding: "utf8",
         env: {
           ...process.env,
           PATH: `${focusDir}:${process.env.PATH}`,
@@ -3569,8 +3577,6 @@ export const workflowPermissionsSections = async () => {
     const cmpJob = ciJob(ciYmlText, "nish-cmp")
     const cmpStep = (name) => stepsOf(cmpJob).find((s) => s.startsWith(`name: ${name}`)) ?? ""
     const keyOf = (step, key) => new RegExp(`^ {8}${key}: (.*)$`, "m").exec(step)?.[1] ?? ""
-    const scriptOf = (step) =>
-      /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
     const baseStep = cmpStep("Put the pull request's base commit in its own tree")
     const linkStep = cmpStep("Link the base commit's compiler, or copy it from the cache")
     const baseIf = "github.event_name == 'pull_request' && github.head_ref != 'release/next'"
@@ -3579,21 +3585,16 @@ export const workflowPermissionsSections = async () => {
       "The reference compiler and HEAD write the same IR, sidecars aside",
       "The reference compiler and HEAD emit the same IR for random programs",
     ].map(cmpStep)
-    const comparingWrong = comparing.filter(
-      (step) =>
-        !step.includes(
-          "\n          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}\n"
-        ) ||
-        !step.includes('--reference "$REFERENCE"') ||
-        !step.includes('NISH_BOOTSTRAP="$SEED" node ')
-    )
-    const undeclaredBase = comparing
-      .slice(0, 2)
-      .filter(
-        (step) =>
-          !step.includes("\n          BASE: ${{ steps.base.outputs.tree }}\n") ||
-          !step.includes('--reference "$REFERENCE" ${BASE:+--base "$BASE"} ')
-      )
+    const lacking = (steps, texts) => steps.filter((step) => !texts.every((text) => step.includes(text)))
+    const comparingWrong = lacking(comparing, [
+      "\n          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}\n",
+      '--reference "$REFERENCE"',
+      'NISH_BOOTSTRAP="$SEED" node ',
+    ])
+    const undeclaredBase = lacking(comparing.slice(0, 2), [
+      "\n          BASE: ${{ steps.base.outputs.tree }}\n",
+      '--reference "$REFERENCE" ${BASE:+--base "$BASE"} ',
+    ])
     check(
       "ci.yml: nish-cmp takes the base commit's compiler on a pull request and the seed on every other run",
       keyOf(baseStep, "id") === "base" &&
@@ -3624,18 +3625,12 @@ export const workflowPermissionsSections = async () => {
       // The step runs with GitHub's own shell flags; `outputs` is what it leaves for later steps.
       const stepRun = (step, cwd, env) => {
         put("outputs", "")
-        const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", scriptOf(step)], {
+        const ran = runStep(step, {
           cwd,
-          encoding: "utf8",
           env: { ...process.env, RUNNER_TEMP: cmpDir, GITHUB_OUTPUT: at("outputs"), ...env },
         })
-        const outputs = Object.fromEntries(
-          fs
-            .readFileSync(at("outputs"), "utf8")
-            .split("\n")
-            .filter((line) => line !== "")
-            .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)])
-        )
+        const written = fs.readFileSync(at("outputs"), "utf8").matchAll(/^(\w+)=(.*)$/gm)
+        const outputs = Object.fromEntries([...written].map((m) => [m[1], m[2]]))
         return { status: ran.status, outputs, shown: `${ran.stdout}${ran.stderr}` }
       }
       // The base's own script answers with its own tree, so a run of the checkout's would show.

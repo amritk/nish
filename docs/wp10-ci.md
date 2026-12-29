@@ -108,12 +108,9 @@ of two commits fails the step: falling back to the seed would report other
 changes' output as this one's.
 
 `tests/nish-cmp.js --reference <base>/build/nish --base <base>` then puts only
-the declarations the base does not have in force. A difference still needs one,
-because the Release PR compares with the last release and reads the same files.
-A declaration the pull request adds that no difference matches is an error,
-except where it corrects the `changelog` words of an entry its file already had.
-What the base already declares is neither reported nor able to excuse a new
-difference in the same place.
+the declarations the base does not have in force. What a pull request declares,
+and why it still has to, is in
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md).
 
 Every other run compares with the released seed, as before: the Release PR
 (`release/next`), the run it is dispatched with, and the release itself. The
@@ -577,8 +574,8 @@ The part was chosen from the 420 pull request runs that failed between
   in the golden cases and the sections `COMPILER_CORE` lists, but for the checks
   named under "What it misses".
 - **`nish-cmp`** stays, on one row. It compiles every link program with the
-  compiler of the pull request's base commit and with this one and compares the two, which is what the
-  link programs left out would first show.
+  compiler of the pull request's base commit and with this one and compares the
+  two, which is what the link programs left out would first show.
 - **`bootstrap`** is deferred. The `test` job builds `src/` with the seed, so a
   construct the seed lacks still fails there, and for a change to `src/` or
   `std/` the self-hosting section proves the fixed point itself while the row is

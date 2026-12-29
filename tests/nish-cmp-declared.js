@@ -18,8 +18,12 @@ const declaredDirectory = path.join(path.dirname(fileURLToPath(import.meta.url))
 
 const FIELDS = new Set(["program", "file", "undo", "changelog", "why"])
 
-/** The two names a difference is keyed on, as one string no path can spell twice. */
-const placeOf = (entry) => JSON.stringify([entry.program ?? null, entry.file ?? null])
+/** The two names a difference is keyed on, or the text of its `undo`, as one string no path can spell twice. */
+const placeOf = (entry) =>
+  JSON.stringify(entry.undo === undefined ? [entry.program ?? null, entry.file ?? null] : String(entry.undo))
+
+/** What makes two entries one declaration: the place, and the note that announces it. */
+const keyOf = (entry) => `${placeOf(entry)} ${entry.changelog}`
 
 const isWords = (value) => typeof value === "string" && value.trim() !== ""
 
@@ -122,7 +126,6 @@ const loadDeclared = async (directory, shared = []) => {
   const entries = []
   const sources = new Map()
   const seen = new Map()
-  const keyOf = (entry) => `${placeOf(entry)} ${entry.changelog}`
   for (const entry of shared) {
     if (entry.undo === undefined) {
       seen.set(keyOf(entry), "the shared DECLARED list")
@@ -165,12 +168,10 @@ const loadDeclared = async (directory, shared = []) => {
  * that place on the base: the note was corrected, no output need have moved.
  */
 const addedSince = (mine, base) => {
-  const placed = (entry) => (entry.undo === undefined ? placeOf(entry) : String(entry.undo))
-  const noted = (entry) => JSON.stringify([placed(entry), entry.changelog])
-  const filed = (entry, { sources }) => JSON.stringify([placed(entry), sources.get(entry)])
-  const notes = new Set(base.entries.map(noted))
+  const filed = (entry, { sources }) => JSON.stringify([placeOf(entry), sources.get(entry)])
+  const notes = new Set(base.entries.map(keyOf))
   const files = new Set(base.entries.map((entry) => filed(entry, base)))
-  const entries = mine.entries.filter((entry) => !notes.has(noted(entry)))
+  const entries = mine.entries.filter((entry) => !notes.has(keyOf(entry)))
   return { entries, reworded: new Set(entries.filter((entry) => files.has(filed(entry, mine)))) }
 }
 

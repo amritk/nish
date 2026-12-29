@@ -440,12 +440,11 @@ read and takes no new entries. After the release that ships the change, the
 file is deleted.
 
 CI compares a pull request with its base commit, so a red `nish-cmp` there is
-this change's own output, never an earlier merge's. The entry is still needed,
-because the Release PR compares with the last release. An entry the pull request
-adds that no difference matches fails the job, so declare only what the run
-prints. A plain local run compares with the seed and also reports what `main`
-moved since the release; to see what CI sees, build the base in a worktree and
-pass it: `node tests/nish-cmp.js --reference <base>/build/nish --base <base>`
+this change's own output, or an entry it adds that nothing matches
+([the rules](../tests/nish-cmp/README.md)). A plain local run compares with the
+seed and also reports what `main` moved since the release; to see what CI sees,
+build the base in a worktree and pass it:
+`node tests/nish-cmp.js --reference <base>/build/nish --base <base>`
 ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
 
 **A PR that moves IR lists what it regenerated.** Its body names each pin

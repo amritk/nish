@@ -244,9 +244,9 @@ own source until the seed compiles it, which is the next release.
    `reject_*` case, and `.args` for flags. A new positive case moves the
    generated `tests/self/goldens/checked/<module>.txt` files, rewritten with
    `node tests/self/goldens.js --update` and never by hand; a case the pull
-   request's base commit compiles differently, or refuses, needs its `DECLARED` entry in
-   a file of its own under `tests/nish-cmp/`. A new builtin touches more files
-   than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
+   request's base commit compiles differently, or refuses, needs its `DECLARED`
+   entry in a file of its own under `tests/nish-cmp/`. A new builtin touches more
+   files than this list names: `.claude/selfhost.md`, "Adding a builtin", has them
    all, the capability row in `src/capabilities/capabilities.ts` included.
 10. **Docs.** Add the rule to [LANGUAGE.md](LANGUAGE.md) with the test-case
     citation, and a snippet to `docs/cookbook/` with a marker in

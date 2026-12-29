@@ -38358,31 +38358,36 @@ const main = async (argv) => {
       from: source === undefined ? "" : ` in tests/${source}`,
     }
   }
-  // Whether this run could have matched the entry. A program both compilers
-  // refuse for its sidecars is compared by the IR-only pass over it, so its IR
-  // is that run's to answer for, and that run answers for nothing else.
-  const programsRun = new Set(inputs.map((file) => path.relative(root, file)))
-  const refusedHere = new Set(refusedPrograms)
-  const answersFor = (entry) => {
-    if (named.length > 0 && !programsRun.has(entry.program)) {
-      return false
+  let baseless = []
+  if (base !== null) {
+    // Whether this run could have matched the entry. A program both compilers
+    // refuse for its sidecars is compared by the IR-only pass over it, so its IR
+    // is that run's to answer for, and that run answers for nothing else.
+    const programsRun = new Set(inputs.map((file) => path.relative(root, file)))
+    const refusedHere = new Set(refusedPrograms)
+    const answersFor = (entry) => {
+      if (named.length > 0 && !programsRun.has(entry.program)) {
+        return false
+      }
+      const withoutSidecars =
+        entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
+      return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
     }
-    const withoutSidecars = entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
-    return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
-  }
-  const baseless = base === null ? [] : unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
-  for (const entry of baseless) {
-    const { where, from } = spelled(entry)
-    process.stdout.write(
-      `  FAIL nothing differs from the base at ${where}: the declaration${from} for "${entry.changelog}" ` +
-        "names a change this tree does not make\n"
-    )
-  }
-  if (named.length === 0) {
-    for (const entry of base === null ? unmatched : []) {
+    baseless = unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
+    for (const entry of baseless) {
+      const { where, from } = spelled(entry)
+      process.stdout.write(
+        `  FAIL nothing differs from the base at ${where}: the declaration${from} for "${entry.changelog}" ` +
+          "names a change this tree does not make\n"
+      )
+    }
+  } else if (named.length === 0) {
+    for (const entry of unmatched) {
       const { where, from } = spelled(entry)
       process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
     }
+  }
+  if (named.length === 0) {
     for (const program of TWO_STDS) {
       if (!twoStds.includes(program)) {
         process.stdout.write(`note: ${program} no longer reaches two copies of std/; it can leave TWO_STDS\n`)
