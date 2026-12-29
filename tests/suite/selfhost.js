@@ -3627,6 +3627,7 @@ export const main = (): i32 => {
       ["NL4014", "refused/uncalled-wide-zero", 5],
       ["NL4017", "async/refused-readable", 8],
       ["NL4018", "async/refused-cancel", 7],
+      ["NL4018", "async/refused-outcome", 4],
     ]) {
       // A `refused/` or `async/` name is a program under tests/emit-ts, which
       // has no `.out` and so is no fixture.

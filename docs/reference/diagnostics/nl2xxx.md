@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 948 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 950 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -12941,7 +12941,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false
+` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`
 ```
 
 ## NL2693
@@ -17632,6 +17632,22 @@ The message of an error contains:
 
 ```log
 `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
+```
+
+## NL2957
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2958
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
 ```
 
 ## NL2959

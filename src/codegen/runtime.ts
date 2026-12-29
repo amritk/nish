@@ -338,6 +338,14 @@ export class RuntimeTable {
     this.add(
       mayNotReturn("nish_async_poll", "declare noundef i32 @nish_async_poll(i64 noundef)", EFFECT_WRITE)
     )
+    // A bounded wait's poll: how the wait ended, where the one above says only whether it was ready.
+    this.add(
+      mayNotReturn(
+        "nish_async_poll_outcome",
+        "declare noundef i32 @nish_async_poll_outcome(i64 noundef)",
+        EFFECT_WRITE
+      )
+    )
     // Part 7: the bounded descriptor wait and the cancellation calls.
     this.add(
       mayNotReturn(

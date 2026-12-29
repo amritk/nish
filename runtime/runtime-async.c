@@ -30,8 +30,10 @@
  *
  * **A wait is a token.** `nish_async_wait_fd` and `nish_async_sleep` answer
  * `(generation << 32) | (slot + 1)` for a slot of the wait table, and the
- * caller polls it with `nish_async_poll` (-1 pending, else the answer, which
- * frees the slot). A wait that can be answered at once -- a bad descriptor,
+ * caller polls it with `nish_async_poll_outcome` (-1 pending, else how it
+ * ended, which frees the slot) or with `nish_async_poll`, which reads the same
+ * record as 1 for ready and 0 for the rest. The first cause to end a wait is
+ * the one it answers. A wait that can be answered at once -- a bad descriptor,
  * a regular file, a negative sleep, a poller the system cannot make -- is
  * made already fired, so the poll in the same resume reads it and the task
  * never suspends.
@@ -43,7 +45,7 @@
  * expired, earliest deadline first (a binary heap, ties broken by the order
  * they were made). It answers null when nothing is ready and nothing waits,
  * which ends the loop. A kernel wait that fails other than by a signal fails
- * every descriptor wait pending, whose tasks resume with false, and leaves
+ * every descriptor wait pending, whose tasks resume with Failed, and leaves
  * the timers to run (docs/security/async.md, ASYNC-21).
  *
  * **A descriptor wait owns a duplicate.** The descriptor is duplicated
@@ -72,14 +74,14 @@
  * (docs/security/async.md, ASYNC-20).
  *
  * **Cancellation.** `nish_async_cancel` marks a task cancelled
- * (`NISH_TASK_CANCELLED`, a bit beside the queued bit) and fails each wait it
- * has pending, so every parked await answers false and the task is queued; a
- * wait the task makes afterwards is made already failed. Nothing is unwound:
- * the task runs on from each failed await to its end, its `using` bindings
+ * (`NISH_TASK_CANCELLED`, a bit beside the queued bit) and ends each wait it
+ * has pending, so every parked await answers Cancelled and the task is queued;
+ * a wait the task makes afterwards is made already cancelled. Nothing is
+ * unwound: the task runs on from each such await to its end, its `using` bindings
  * dispose as they do on any return, and `nish_async_done` empties its region.
  * `nish_async_cancel_after` arms a deadline that cancels a task when it
  * passes, a timer in the heap that `done` takes out, and
- * `nish_async_wait_fd_within` a descriptor wait that fails when its own
+ * `nish_async_wait_fd_within` a descriptor wait that times out when its own
  * deadline passes first. A timer leaves the heap the moment its wait is
  * answered either way (`heap_at`), so the heap holds only live timers.
  *
@@ -139,7 +141,7 @@ typedef struct nish_task {
 
 /* On the ready queue, so it is queued once. */
 #define NISH_TASK_QUEUED 1u
-/* Cancelled: each wait it has, or makes, answers false at once. */
+/* Cancelled: each wait it has, or makes, ends at once. */
 #define NISH_TASK_CANCELLED 2u
 /* Started in place (`nish_async_start`) and not yet settled: not counted live,
    and a deadline set on it waits in `nish_async_inline` until it suspends. */
@@ -156,12 +158,21 @@ typedef struct nish_slab {
 
 enum { NISH_WAIT_FREE, NISH_WAIT_PENDING, NISH_WAIT_FIRED };
 
+/* How a wait ended: the values of `WaitOutcome` in std/async.ts, which a
+   bounded wait hands to the program unchanged. */
+enum {
+  NISH_OUTCOME_FAILED = 0,
+  NISH_OUTCOME_READY = 1,
+  NISH_OUTCOME_TIMED_OUT = 2,
+  NISH_OUTCOME_CANCELLED = 3
+};
+
 typedef struct nish_wait {
   uint32_t gen;      /* moves on each time the slot is freed */
   uint32_t task;     /* the waiting task's index ... */
   uint32_t task_gen; /* ... and its generation when it waited */
   int32_t state;
-  int32_t answer;
+  int32_t outcome;   /* NISH_OUTCOME_*, once fired */
   int32_t fd;        /* the registered duplicate, or -1 for a timer */
   int64_t deadline;  /* a timer's, in CLOCK_MONOTONIC nanoseconds */
   uint64_t seq;      /* a timer's place among equal deadlines */
@@ -231,7 +242,7 @@ extern NISH_TLS uint64_t nish_region_chunk; /* runtime.c: the entered region's n
 
 /* Out of memory and a full table are policy, and end the program. A poller
    the system cannot make, or whose wait fails, does not: the waits it holds
-   answer false (`nish_async_wait_fd`, `nish_async_block`). */
+   answer Failed (`nish_async_wait_fd`, `nish_async_block`). */
 enum { NISH_ASYNC_OOM, NISH_ASYNC_TOO_MANY };
 #define NISH_ASYNC_MSG(text) { sizeof text - 1, text }
 static const struct { uint64_t len; char data[64]; } nish_async_messages[] = {
@@ -504,7 +515,7 @@ static uint32_t nish_async_wait_new(void) {
   w->task = nish_async_current->index;
   w->task_gen = nish_async_current->gen;
   w->state = NISH_WAIT_PENDING;
-  w->answer = 0;
+  w->outcome = NISH_OUTCOME_FAILED;
   w->fd = -1;
   w->deadline = 0;
   w->seq = 0;
@@ -521,9 +532,9 @@ static void nish_async_wait_free_slot(uint32_t slot) {
 }
 
 /* A wait answered before anyone polled it: the poll in the same resume reads it. */
-static uint64_t nish_async_fired_now(uint32_t slot, int32_t answer) {
+static uint64_t nish_async_fired_now(uint32_t slot, int32_t outcome) {
   nish_async_waits[slot].state = NISH_WAIT_FIRED;
-  nish_async_waits[slot].answer = answer;
+  nish_async_waits[slot].outcome = outcome;
   return nish_async_token(slot);
 }
 
@@ -594,10 +605,10 @@ static nish_task *nish_async_task_at(uint32_t index, uint32_t gen) {
 
 static void nish_async_cancel_task(nish_task *t);
 
-/* The wait in `slot` completed with `answer`: queue its task, or drop it when
+/* The wait in `slot` completed with `outcome`: queue its task, or drop it when
    the task it was made for has finished. A task's deadline cancels the task
    instead. */
-static void nish_async_fire(uint32_t slot, int32_t answer) {
+static void nish_async_fire(uint32_t slot, int32_t outcome) {
   nish_wait *w = &nish_async_waits[slot];
   if (w->state != NISH_WAIT_PENDING) return;
   nish_async_heap_remove(slot);
@@ -612,7 +623,7 @@ static void nish_async_fire(uint32_t slot, int32_t answer) {
     nish_async_fd_waits--;
   }
   w->state = NISH_WAIT_FIRED;
-  w->answer = answer;
+  w->outcome = outcome;
   nish_task *t = nish_async_task_at(w->task, w->task_gen);
   if (w->cancels) {
     if (nish_async_deadlines[w->task] == slot + 1) nish_async_deadlines[w->task] = 0;
@@ -628,15 +639,15 @@ static void nish_async_fire(uint32_t slot, int32_t answer) {
   nish_async_enqueue(t);
 }
 
-/* A timer came due: a sleep is over (true), a descriptor wait's deadline
-   passed first (false), a task's deadline cancels it. */
+/* A timer came due: a sleep is over (Ready), a descriptor wait's deadline
+   passed first (TimedOut), a task's deadline cancels it. */
 static void nish_async_expire(uint32_t slot) {
-  nish_async_fire(slot, nish_async_waits[slot].fd >= 0 ? 0 : 1);
+  nish_async_fire(slot, nish_async_waits[slot].fd >= 0 ? NISH_OUTCOME_TIMED_OUT : NISH_OUTCOME_READY);
 }
 
 /* ---- Cancellation -------------------------------------------------------- */
 
-/* Mark `t` cancelled and fail each wait it has pending. */
+/* Mark `t` cancelled and end each wait it has pending. */
 static void nish_async_cancel_task(nish_task *t) {
   if (t->flags & NISH_TASK_CANCELLED) return;
   t->flags |= NISH_TASK_CANCELLED;
@@ -644,7 +655,7 @@ static void nish_async_cancel_task(nish_task *t) {
   for (uint32_t slot = 0; slot < nish_async_wait_count; slot++) {
     nish_wait *w = &nish_async_waits[slot];
     if (w->state == NISH_WAIT_PENDING && !w->cancels && w->task == t->index && w->task_gen == t->gen)
-      nish_async_fire(slot, 0);
+      nish_async_fire(slot, NISH_OUTCOME_CANCELLED);
   }
 }
 
@@ -729,7 +740,9 @@ static void nish_async_arm(nish_task *t, int64_t due) {
    the next descriptor wait asks for one again. */
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   uint32_t slot = nish_async_wait_new();
-  if (fd < 0 || (nish_async_current->flags & NISH_TASK_CANCELLED)) return nish_async_fired_now(slot, 0);
+  if (fd < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
+  if (nish_async_current->flags & NISH_TASK_CANCELLED)
+    return nish_async_fired_now(slot, NISH_OUTCOME_CANCELLED);
 #if defined(_WIN32)
   /* Only a socket can be waited on: anything else (a file, a pipe, the
      console) fails the wait, as a bad descriptor does. The socket itself is
@@ -739,9 +752,9 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   int type = 0, len = (int)sizeof type;
   /* A number in a poll loop's id form is never a socket, and the kernel would
      read it as socket `fd & ~3` (docs/security/runtime.md, RT-W9). */
-  if ((fd & 3) == 3 || !nish_async_wsa()) return nish_async_fired_now(slot, 0);
+  if ((fd & 3) == 3 || !nish_async_wsa()) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
   if (getsockopt((SOCKET)(uint32_t)fd, SOL_SOCKET, SO_TYPE, (char *)&type, &len) != 0)
-    return nish_async_fired_now(slot, 0);
+    return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
   nish_async_waits[slot].fd = fd;
   nish_async_waits[slot].dir = dir ? 1 : 0;
   nish_async_fd_waits++;
@@ -754,10 +767,10 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
     nish_async_poller = kqueue();
     if (nish_async_poller >= 0) fcntl(nish_async_poller, F_SETFD, FD_CLOEXEC);
 #endif
-    if (nish_async_poller < 0) return nish_async_fired_now(slot, 0);
+    if (nish_async_poller < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
   }
   int dup = fcntl(fd, F_DUPFD_CLOEXEC, 0);
-  if (dup < 0) return nish_async_fired_now(slot, 0);
+  if (dup < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
 #if !defined(__linux__)
   /* kqueue accepts a regular file and reports it readable only while it has
      bytes left, so one at its end would park the task for ever; epoll refuses
@@ -765,7 +778,7 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   struct stat st;
   if (fstat(dup, &st) == 0 && S_ISREG(st.st_mode)) {
     close(dup);
-    return nish_async_fired_now(slot, 1);
+    return nish_async_fired_now(slot, NISH_OUTCOME_READY);
   }
 #endif
   uint64_t token = nish_async_token(slot);
@@ -782,10 +795,11 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   int rc = kevent(nish_async_poller, &ev, 1, NULL, 0, NULL);
 #endif
   if (rc < 0) {
-    /* epoll refuses a regular file (EPERM), which never blocks: it is ready. */
-    int ready = errno == EPERM;
+    /* epoll refuses with EPERM what it cannot poll, which never blocks: a
+       regular file, a directory, `/dev/null`. It is ready. */
+    int32_t outcome = errno == EPERM ? NISH_OUTCOME_READY : NISH_OUTCOME_FAILED;
     close(dup);
-    return nish_async_fired_now(slot, ready);
+    return nish_async_fired_now(slot, outcome);
   }
   nish_async_waits[slot].fd = dup;
   nish_async_fd_waits++;
@@ -793,8 +807,8 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
 #endif
 }
 
-/* A descriptor wait that fails (answers false) when `ms` milliseconds pass
-   before `fd` is ready; a negative `ms` waits as long as it takes. */
+/* A descriptor wait that answers TimedOut when `ms` milliseconds pass before
+   `fd` is ready; a negative `ms` waits as long as it takes. */
 uint64_t nish_async_wait_fd_within(int32_t fd, int32_t dir, int32_t ms) {
   uint64_t token = nish_async_wait_fd(fd, dir);
   uint32_t slot = (uint32_t)(token & 0xffffffffu) - 1;
@@ -806,36 +820,46 @@ uint64_t nish_async_wait_fd_within(int32_t fd, int32_t dir, int32_t ms) {
   return token;
 }
 
-/* A wait for `ms` milliseconds; a negative `ms`, or a cancelled task, answers false at once. */
+/* A wait for `ms` milliseconds; a negative `ms` (Failed) and a
+   cancelled task (Cancelled) answer at once. */
 uint64_t nish_async_sleep(int32_t ms) {
   uint32_t slot = nish_async_wait_new();
-  if (ms < 0 || (nish_async_current->flags & NISH_TASK_CANCELLED)) return nish_async_fired_now(slot, 0);
+  if (ms < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
+  if (nish_async_current->flags & NISH_TASK_CANCELLED)
+    return nish_async_fired_now(slot, NISH_OUTCOME_CANCELLED);
   nish_async_waits[slot].deadline = nish_async_now() + (int64_t)ms * 1000000;
   nish_async_waits[slot].seq = nish_async_seq++;
   nish_async_heap_push(slot);
   return nish_async_token(slot);
 }
 
-/* -1 while the wait is pending; else its answer (1 ready, 0 failed), and the token is spent. */
-int32_t nish_async_poll(uint64_t token) {
+/* -1 while the wait is pending; else how it ended (NISH_OUTCOME_*), and the
+   token is spent. A spent token answers Failed. */
+int32_t nish_async_poll_outcome(uint64_t token) {
   int64_t slot = nish_async_slot_of(token);
-  if (slot < 0) return 0;
+  if (slot < 0) return NISH_OUTCOME_FAILED;
   nish_wait *w = &nish_async_waits[slot];
   if (w->state == NISH_WAIT_PENDING) return -1;
-  int32_t answer = w->answer;
+  int32_t outcome = w->outcome;
   nish_async_wait_free_slot((uint32_t)slot);
-  return answer;
+  return outcome;
+}
+
+/* The same for a wait whose program asks only whether it was ready: -1, 1 or 0. */
+int32_t nish_async_poll(uint64_t token) {
+  int32_t outcome = nish_async_poll_outcome(token);
+  return outcome < 0 ? outcome : outcome == NISH_OUTCOME_READY;
 }
 
 /* ---- The loop ------------------------------------------------------------ */
 
 /* The poller's wait failed with something other than a signal: it would fail
    again on every call and spin, so every descriptor wait pending fails, its
-   task resumes with false, and the loop goes on with the timers. */
+   task resumes with Failed, and the loop goes on with the timers. */
 static void nish_async_fail_fd_waits(void) {
   for (uint32_t slot = 0; slot < nish_async_wait_count && nish_async_fd_waits; slot++) {
     nish_wait *w = &nish_async_waits[slot];
-    if (w->state == NISH_WAIT_PENDING && w->fd >= 0) nish_async_fire(slot, 0);
+    if (w->state == NISH_WAIT_PENDING && w->fd >= 0) nish_async_fire(slot, NISH_OUTCOME_FAILED);
   }
 }
 
@@ -879,7 +903,7 @@ static void nish_async_block(void) {
     /* A hangup, an error or a socket closed under the wait wakes it too: the
        read or write that follows reports which. */
     for (uint32_t i = 0; got > 0 && i < n; i++)
-      if (fds[i].revents) nish_async_fire(slots[i], 1);
+      if (fds[i].revents) nish_async_fire(slots[i], NISH_OUTCOME_READY);
 #elif defined(__linux__)
     struct epoll_event evs[64];
     int timeout = -1;
@@ -896,7 +920,7 @@ static void nish_async_block(void) {
         nish_async_late++;
         continue;
       }
-      nish_async_fire((uint32_t)slot, 1);
+      nish_async_fire((uint32_t)slot, NISH_OUTCOME_READY);
     }
 #else
     struct kevent evs[64];
@@ -915,7 +939,7 @@ static void nish_async_block(void) {
         nish_async_late++;
         continue;
       }
-      nish_async_fire((uint32_t)slot, 1);
+      nish_async_fire((uint32_t)slot, NISH_OUTCOME_READY);
     }
 #endif
   } else if (wait_ns > 0) {
