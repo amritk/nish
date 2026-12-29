@@ -38,9 +38,15 @@ as an escaped string literal and a number only as a number literal, and
 
 ### main
 
+Reads the command line and the token file it names, and writes the module.
+
 ```ts
 const main: () => i32
 ```
 
 <scalar-field name="returns" type="i32">
+
+The exit status: 0, 1 for a file it cannot read, use or write, or 2
+for a wrong command line.
+
 </scalar-field>

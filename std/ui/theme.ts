@@ -47,6 +47,17 @@ export class Shadow {
   /** Whether the shadow falls inside the box. */
   inset: boolean
 
+  /**
+   * Holds one shadow.
+   *
+   * @param color `0xrrggbb`.
+   * @param alpha How opaque the colour is, from 0 to 1.
+   * @param x How far the shadow is moved to the right, in pixels.
+   * @param y How far it is moved down, in pixels.
+   * @param blur How far its edge is softened, in pixels.
+   * @param spread How much larger than the box it is on each side, in pixels.
+   * @param inset Whether it falls inside the box.
+   */
   constructor(color: i32, alpha: f64, x: f64, y: f64, blur: f64, spread: f64, inset: boolean) {
     this.color = color
     this.alpha = alpha
@@ -71,6 +82,15 @@ export class Typography {
   /** The height of a line, as a multiple of the size. */
   lineHeight: f64
 
+  /**
+   * Holds one text style.
+   *
+   * @param families The font families, the one to try first at the front.
+   * @param size The size of the text, in pixels.
+   * @param weight The weight of the font, from 1 to 1000.
+   * @param letterSpacing The space added after each letter, in pixels.
+   * @param lineHeight The height of a line, as a multiple of the size.
+   */
   constructor(families: string[], size: f64, weight: f64, letterSpacing: f64, lineHeight: f64) {
     this.families = families
     this.size = size
@@ -129,6 +149,12 @@ export class ThemeToken {
   /** What the file says about that, or `""`. */
   deprecation: string
 
+  /**
+   * Starts a token of `type` with nothing in it but opaque black.
+   *
+   * @param path The names of its groups and its own, joined with dots.
+   * @param type The kind of value it holds.
+   */
   constructor(path: string, type: ThemeTokenType) {
     this.path = path
     this.type = type
@@ -333,6 +359,7 @@ export class Theme {
   /** Every token `put` took, in order; `themeToken` finds one. */
   tokens: ThemeToken[]
 
+  /** Starts as the light theme, with no tokens. */
   constructor() {
     this.surface = 0xffffff
     this.surfaceHover = 0xf3f4f6

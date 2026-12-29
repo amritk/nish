@@ -73,8 +73,8 @@ next one, Enter and Space do what a click does, and the arrow keys move a slider
 
 What a control binds and handles belongs to the scope or effect that made it, as a
 binding of `nish/ui/node` does. When that ends, the control stays as it last looked
-and no longer does anything of its own. An `onClick` of the program belongs to the
-scope it was made in, so a button outside this one that has it still takes a click.
+and no longer does anything of its own. The handler you give to `onClick` belongs to
+the scope that made the handler, so a button may outlive its looks and still click.
 
 ## Functions
 

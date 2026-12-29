@@ -376,7 +376,7 @@ class Shadow
 
 | Member | |
 | --- | --- |
-| `new Shadow(color: i32, alpha: f64, x: f64, y: f64, blur: f64, spread: f64, inset: boolean)` |  |
+| `new Shadow(color: i32, alpha: f64, x: f64, y: f64, blur: f64, spread: f64, inset: boolean)` | Holds one shadow. |
 | `alpha: f64` | How opaque the colour is, from 0 to 1. |
 | `blur: f64` | How far the edge is blurred, in pixels. |
 | `color: i32` | The colour, `0xrrggbb`. |
@@ -398,7 +398,7 @@ class Theme
 
 | Member | |
 | --- | --- |
-| `new Theme()` |  |
+| `new Theme()` | Starts as the light theme, with no tokens. |
 | `border: i32` | The edge of a control that is off, and a line. `color.border` |
 | `borderHover: i32` | `border` under the pointer. `color.border-hover` |
 | `borderPressed: i32` | `border` while it is pressed. `color.border-pressed` |
@@ -451,7 +451,7 @@ class ThemeToken
 
 | Member | |
 | --- | --- |
-| `new ThemeToken(path: string, type: ThemeTokenType)` |  |
+| `new ThemeToken(path: string, type: ThemeTokenType)` | Starts a token of `type` with nothing in it but opaque black. |
 | `alpha: f64` | How opaque a colour is, from 0 to 1. |
 | `color: i32` | A colour's red, green and blue, `0xrrggbb`. |
 | `deprecated: boolean` | Whether the file marks the token as one to stop using. |
@@ -474,7 +474,7 @@ class Typography
 
 | Member | |
 | --- | --- |
-| `new Typography(families: string[], size: f64, weight: f64, letterSpacing: f64, lineHeight: f64)` |  |
+| `new Typography(families: string[], size: f64, weight: f64, letterSpacing: f64, lineHeight: f64)` | Holds one text style. |
 | `families: string[]` | The font families, the one to try first at the front. |
 | `letterSpacing: f64` | The space added between letters, in pixels. |
 | `lineHeight: f64` | The height of a line, as a multiple of the size. |

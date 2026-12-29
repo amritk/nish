@@ -239,6 +239,12 @@ const failed = (message: string): i32 => {
   return 1
 }
 
+/**
+ * Reads the command line and the token file it names, and writes the module.
+ *
+ * @returns The exit status: 0, 1 for a file it cannot read, use or write, or 2
+ * for a wrong command line.
+ */
 export const main = (): i32 => {
   const cli = new Cli(
     "import-tokens",
