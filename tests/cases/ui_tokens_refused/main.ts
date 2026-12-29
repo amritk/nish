@@ -212,6 +212,16 @@ const noLength = (t: Suite, type: string): void => {
   t.eqStr(`a text style with a line height that is a ${type}`, refusal(`{ "a": { "$type": "${type}", "$value": 24 }, "t": ${style('"a"', '1', '0', '"{a}"')} }`), `t: lineHeight ${share}`)
 }
 
+// A text style whose line height is `{n}`, in a file with `tokens`.
+const through = (tokens: string): string => refusal(`{ ${tokens}, "t": ${style('"a"', '1', '0', '"{n}"')} }`)
+
+const theChains = (t: Suite): void => {
+  const length: string = '"d": { "$type": "dimension", "$value": 24 }'
+  t.eqStr('a line height that is a number of a dimension', through(`${length}, "n": { "$type": "number", "$value": "{d}" }`), `t: lineHeight ${share}`)
+  t.eqStr('a line height through a token of no type', through(`${length}, "u": { "$value": "{d}" }, "n": { "$type": "number", "$value": "{u}" }`), `t: lineHeight ${share}`)
+  t.eqStr('a line height that is a dimension of a number', through('"m": { "$type": "number", "$value": 24 }, "n": { "$type": "dimension", "$value": "{m}" }'), `t: lineHeight ${share}`)
+}
+
 // What Tokens Studio documents and this reader does not take: each is refused, and none is read as something else.
 const theStudio = (t: Suite): void => {
   noHeight(t, '"24"')
@@ -280,6 +290,7 @@ export const main = (): i32 => {
   theReferences(t)
   theValues(t)
   theStudio(t)
+  theChains(t)
   theTheme(t)
   theMessages(t)
   return t.done()

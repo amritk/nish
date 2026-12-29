@@ -37,13 +37,14 @@
  * `"2%"` of the font's size, and a shadow with `x`, `y` and `"type": "innerShadow"`.
  * A length with no unit is in pixels, and a `rem` is 16 of them.
  *
- * Every other form is refused, and three of them because they would be read
- * wrongly. A line height is a multiple of the font's size here, and the plugin's
+ * The format's own forms are read in these types too, and references. Three forms
+ * are refused because they would be read wrongly. A line height is a multiple of the font's size here, and the plugin's
  * `"24"` is 24 pixels: only a percentage is read, or a number where the format has
  * one, in a `number` token or a text style. The plugin writes the alpha of
  * `"#80ffff00"` first and CSS writes it last: a colour with an alpha is an object.
  * A family `"Arial, Helvetica"` is two names to the plugin and one to the format:
- * several names are an array.
+ * several names are an array. A sum such as `"{a} * 2"` is no reference, so it is
+ * refused as a length, and is the name of a family where a family belongs.
  *
  * A colour in a space other than `srgb` or `hsl` is read from its
  * `hex`, and refused when it has none.
@@ -906,14 +907,29 @@ class TokenReader {
     return new Typography(families, size, weight, spacing, height)
   }
 
-  /** Whether a number at `v` is a plain one, and not the 24 pixels of a length that `v` refers to. */
+  /**
+   * Whether a number at `v` is a plain one, and not the 24 pixels of a length:
+   * every token on the way to it is a `number`. A pointer to a part of a value,
+   * as `#/gap/$value/value`, reaches no token, so its number is taken as plain.
+   */
   isMultiple(v: JsonValue): boolean {
     this.settle(v)
     if (this.problem !== null) {
       return false
     }
-    const token = this.target(v)
-    return token === null || this.typeOf(token) === "number"
+    let token = this.target(v)
+    // The value is settled, so the chain ends.
+    while (token !== null) {
+      const next = this.target(token.value)
+      if (next === null) {
+        return this.typeOf(token) === "number"
+      }
+      if (token.ownType !== "" && token.ownType !== "number") {
+        return false
+      }
+      token = next
+    }
+    return true
   }
 
   /** The token, or null when it is of a type no theme draws, or wrong. */

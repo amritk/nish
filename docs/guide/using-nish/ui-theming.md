@@ -288,8 +288,8 @@ documentation says they mean:
 A length with no unit is in pixels, and a `rem` is 16 pixels whatever base size is set in
 the tool. A colour is `"#1d4ed8"` or `"#15d"`.
 
-**A form that is not in the table is an error.** These are some of them, with what to
-write in their place:
+The forms of the standard and references are read in these types too. These forms are
+errors, with what to write in their place:
 
 - **A line height in pixels**, `"24px"` or `"24"`, and `"normal"`. A line height is a multiple
   of the font's size here: write a percentage. The `lineHeight` of a text style can also be
@@ -298,7 +298,8 @@ write in their place:
   `"rgba(…)"`. Write an object, as `{ "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.25 }`.
 - **Families in one text**, `"Inter, Arial"`. Write a list.
 - **A sum** such as `"{space.1} * 2"`, several lengths such as `"8px 64px"`, a size in `em`,
-  and `"AUTO"`. Write one plain length.
+  and `"AUTO"`, where a length belongs. Write one plain length. Where a family belongs, a sum
+  is read as the name of a family.
 - **A `number` in quotes**, `"4"`. Write `4`.
 
 A text style needs all five of its parts: family, size, weight, letter spacing and line

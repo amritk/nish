@@ -1401,7 +1401,7 @@ The checks are in `tests/cases/ui_tokens_refused` unless the row says otherwise.
 | Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped, U+0080 to U+009F among them | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
 | `--name` is a letter and then letters and digits, at most 64 of them, since it is written as code | `functionPrefix` (`std/ui/import-tokens.ts`) | "--name "a = 1; const b" is refused" (`tests/suite/gfx.js`) |
 | A module is at most 16 MiB, so one long `$deprecated` or name, written for every token that has it, cannot fill the disk | `moduleOf` (`std/ui/import-tokens.ts`) | "a module of more than 16 MiB is refused" (`tests/suite/gfx.js`) |
-| `-o` does not replace the token file, by its own name or through a symbolic link. A hard link to it is not noticed, and is replaced | `main` (`std/ui/import-tokens.ts`) | "-o does not replace the token file" (`tests/suite/gfx.js`) |
+| `-o` does not replace the token file, by its own name or through a symbolic link. A hard link to it is not noticed: the module is written into the file both names share, so the token file's own content is lost | `main` (`std/ui/import-tokens.ts`) | "-o does not replace the token file" (`tests/suite/gfx.js`) |
 | A file that is refused writes no module | `main` | "a refusal writes no module" (`tests/suite/gfx.js`) |
 
 ## Windows (WP89 S10)

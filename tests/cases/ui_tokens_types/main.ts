@@ -117,7 +117,7 @@ const STUDIO: string = `{
     "caps": { "$value": "Bold" }, "ultra": { "$value": "ultra-black" }
   },
   "line": { "$type": "lineHeights", "share": { "$value": "150%" }, "part": { "$value": "87.5%" } },
-  "times": { "$type": "number", "$value": 1.25 },
+  "times": { "$type": "number", "$value": 1.25 }, "same": { "$type": "number", "$value": "{times}" }, "again": { "$value": "{same}" },
   "faint": { "$type": "opacity", "share": { "$value": "25%" }, "text": { "$value": "0.5" }, "number": { "$value": 1 } },
   "tight": { "$type": "letterSpacing", "$value": "-10%" },
   "drop": { "$type": "boxShadow", "$value": [
@@ -128,7 +128,7 @@ const STUDIO: string = `{
   "plain": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontWeight": "400", "fontSize": "20px",
     "letterSpacing": "1px", "lineHeight": 1.2 } },
   "named": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontWeight": "400", "fontSize": "20px",
-    "letterSpacing": "1", "lineHeight": "{times}" } },
+    "letterSpacing": "1", "lineHeight": "{again}" } },
   "undrawn": {
     "a": { "$type": "text", "$value": "x" }, "b": { "$type": "textCase", "$value": "x" },
     "c": { "$type": "textDecoration", "$value": "x" }, "d": { "$type": "composition", "$value": { "fill": "x" } },
