@@ -68,6 +68,39 @@ struct outer_around { struct around a; };
 int outer_around_use(struct outer_around o);
 struct field_aligned { int x __attribute__((aligned(16))); };
 int field_aligned_use(struct field_aligned f);
+/* The attribute on the whole struct raises both together, so it crosses; on a field of eight it says nothing new. */
+struct __attribute__((aligned(16))) over_aligned { long long a, b; };
+int over_aligned_use(struct over_aligned v);
+struct field_aligned8 { int x __attribute__((aligned(8))); };
+int field_aligned8_use(struct field_aligned8 v);
+/* Two reasons not to cross, of which the first is told. */
+struct two_reasons { union mixed m; struct around a; };
+int two_reasons_use(struct two_reasons v);
+/* A pointer to a record and to a function are pointers in a union too, however deep. */
+struct holds_call { int (*call)(int); };
+union pointed { int i; struct holds_pointer *h; int (*call)(int); struct holds_call c; };
+/* The alignment of a field inside an anonymous struct is the outer struct's, whichever comes first. */
+struct inner_aligned { struct { int a __attribute__((aligned(16))); }; int b; };
+struct outer_aligned { int a __attribute__((aligned(16))); struct { int b; }; };
+int inner_aligned_use(struct inner_aligned v);
+int outer_aligned_use(struct outer_aligned v);
+/* Two anonymous types deep, a pointer still shares its bytes. */
+struct deep_pointer { int k; union { int a; struct { void *p; int n; }; }; };
+struct deep_union { struct { union { int a; void *q; }; int after; }; };
+/* A macro of a field's name, and of a tag's, which comes after them. */
+struct late_macro { struct { int a; } inner; union { int i; float f; } data; };
+#define late_macro broken(
+#define inner broken(
+/* An alignment the bitfield's type brings along. */
+typedef unsigned aligned_word __attribute__((aligned(16)));
+struct aligned_bits { aligned_word a : 3; int b; };
+/* One byte past the most a class can say. */
+struct huge { union { int a; float b; } head; char rest[134217729]; };
+union whole_huge { int a; char rest[134217729]; };
+#undef late_macro
+#undef inner
+int more_use(struct inner_aligned *, struct outer_aligned *, union pointed *, struct deep_pointer *,
+             struct deep_union *, struct late_macro *, struct aligned_bits *, struct huge *, union whole_huge *);
 int layouts_use(struct bits *, struct enum_bits *, struct packed_bits *, union value *, union mixed *, struct around *,
                 struct anonymous *, struct nameless *, struct clash *, struct clash_a *, struct far *,
                 struct only_padding *, struct nish_owned *, struct holds_owned *);

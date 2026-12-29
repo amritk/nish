@@ -7268,8 +7268,7 @@ function Importer.plainMembers(this: Importer, r: CRecord): void -> @Importer.pl
   pointer r: size=232 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:14 i: i32 (let)
-  local +2:13 m: CMember (const)
-  callee +2:17 new CMember -> @CMember.constructor
+  callee +2:22 new CMember -> @CMember.constructor
 function Importer.isHollow(this: Importer, m: CMember): boolean -> @Importer.isHollow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.resolve

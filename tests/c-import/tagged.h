@@ -138,6 +138,53 @@ int tagged_use(struct tagged_event *e, struct tagged_anonymous *a, struct tagged
                struct tagged_inside *i, struct tagged_two *d, struct tagged_clash *c,
                struct tagged_clash_TAGGED_KEY *ck, struct tagged_clash_data_tag *ct);
 
+enum tagged_words { constructor = 77 };
+/* Members no variant can carry, each beside two that one can. */
+struct tagged_holds_long_double { long double x; };
+struct tagged_reserved {
+  int kind;
+  union {
+    int a NISH_TAG(kind, TAGGED_KEY);
+    int b NISH_TAG(kind, TAGGED_PTR);
+    unsigned bits : 3 NISH_TAG(kind, TAGGED_TXT);
+    int kind NISH_TAG(kind, TAGGED_SELF);
+    struct { int inside; };
+    int c NISH_TAG(kind, constructor);
+    int (*call)(int) NISH_TAG(kind, TAGGED_BUF);
+    struct tagged_holds_long_double d NISH_TAG(kind, TAGGED_KEY_AGAIN);
+  } data;
+};
+/* A field nish reserves the name of. */
+struct tagged_eval { int kind; union { int a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } eval; };
+/* A typedef that aligns the union anew. */
+typedef union tagged_named tagged_wide_named __attribute__((aligned(32)));
+struct tagged_holds_wide { unsigned char which; tagged_wide_named u; };
+/* A tag in an anonymous union, and one of a type nish has not. */
+struct tagged_shared_tag {
+  union { int kind; float other; };
+  union { int a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+struct tagged_float_tag {
+  long double kind;
+  union { int a NISH_TAG(kind, TAGGED_KEY); int b NISH_TAG(kind, TAGGED_PTR); } data;
+};
+/* A pointer to a tagged union has no tag beside it, and neither has each of an array. */
+struct tagged_apart { int which; union tagged_named *at; union tagged_named each[2]; };
+/* The union is eight bytes, where its largest member is five. */
+struct tagged_rounded {
+  unsigned char kind;
+  union { char buf[5] NISH_TAG(kind, TAGGED_KEY); int n NISH_TAG(kind, TAGGED_PTR); } data;
+  unsigned char after;
+};
+/* The largest member is one no variant carries. */
+struct tagged_lost_largest {
+  int kind;
+  union { int a NISH_TAG(kind, TAGGED_KEY); float b NISH_TAG(kind, TAGGED_PTR); char big[40]; } data;
+};
+struct tagged_rounded tagged_rounded_give(void);
+int tagged_more(struct tagged_reserved *, struct tagged_eval *, struct tagged_holds_wide *, struct tagged_shared_tag *,
+                struct tagged_float_tag *, struct tagged_apart *, struct tagged_rounded *, struct tagged_lost_largest *);
+
 /* What tagged.refusals.json defines, each an annotation the import stops at. */
 #ifdef BAD_NOTE
 #if BAD_NOTE == 1

@@ -3637,10 +3637,8 @@ export class Importer {
   /** The members of a struct no layout was read for: its fields, which the natural rule places. */
   plainMembers(r: CRecord): void {
     r.members = []
-    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length && i < r.fieldBitfields.length; i++) {
-      const m = new CMember(r.fieldNames[i], r.fieldTypes[i], false)
-      m.bits = r.fieldBitfields[i] ? 0 : -1
-      r.members.push(m)
+    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
+      r.members.push(new CMember(r.fieldNames[i], r.fieldTypes[i], false))
     }
   }
 
