@@ -4934,7 +4934,7 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rootClosureStructs
   calls: CheckedProgram.writesNoOutput nish_array_grow nish_str_concat nish_str_eq noteByValue noteSignature noteStruct rootClosureStructs structBodyLine
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=rootClosureStructs#0 noteByValue#0 noteByValue#0 structBodyLine#0 noteStruct#0 noteStruct#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=rootClosureStructs#0 noteByValue#0 structBodyLine#0 noteStruct#0 noteStruct#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0
   stackSites=5 stackLocals=5
   local +0:9 lines: string[] (const)
   local +1:9 declared: string[] (const)
@@ -4948,33 +4948,30 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   local +23:18 info: StructInfo (const)
   local +31:14 info: StructInfo (const)
   callee +31:22 rootClosureStructs -> @rootClosureStructs
-  local +36:14 sig: FunctionSig (const)
-  callee +37:5 noteByValue -> @noteByValue
-  local +39:14 imp: ImportBinding (const)
-  local +40:11 sig: FunctionSig | null (const)
-  callee +42:7 noteByValue -> @noteByValue
-  local +45:7 at: i32 (let)
-  local +47:11 info: StructInfo (const)
-  local +53:16 field: FieldInfo (const)
-  local +54:13 nested: StructInfo | null (const)
-  callee +59:16 structBodyLine -> @structBodyLine
-  local +60:16 field: FieldInfo (const)
-  callee +61:7 noteStruct -> @noteStruct
-  callee +64:5 noteStruct -> @noteStruct
-  local +65:16 method: FunctionSig (const)
-  callee +66:7 noteSignature -> @noteSignature
-  local +68:11 ctor: FunctionSig | null (const)
-  callee +70:7 noteSignature -> @noteSignature
-  local +73:14 sig: FunctionSig (const)
-  callee +74:5 noteSignature -> @noteSignature
-  local +76:14 imp: ImportBinding (const)
-  local +77:11 sig: FunctionSig | null (const)
-  callee +79:7 noteSignature -> @noteSignature
-  local +86:16 sig: FunctionSig (const)
-  callee +87:7 noteSignature -> @noteSignature
-  local +90:14 name: string (const)
-  local +95:14 decl: string (const)
-  local +101:14 decl: string (const)
+  local +37:14 sig: FunctionSig (const)
+  callee +38:5 noteByValue -> @noteByValue
+  local +40:7 at: i32 (let)
+  local +42:11 info: StructInfo (const)
+  local +48:16 field: FieldInfo (const)
+  local +49:13 nested: StructInfo | null (const)
+  callee +54:16 structBodyLine -> @structBodyLine
+  local +55:16 field: FieldInfo (const)
+  callee +56:7 noteStruct -> @noteStruct
+  callee +59:5 noteStruct -> @noteStruct
+  local +60:16 method: FunctionSig (const)
+  callee +61:7 noteSignature -> @noteSignature
+  local +63:11 ctor: FunctionSig | null (const)
+  callee +65:7 noteSignature -> @noteSignature
+  local +68:14 sig: FunctionSig (const)
+  callee +69:5 noteSignature -> @noteSignature
+  local +71:14 imp: ImportBinding (const)
+  local +72:11 sig: FunctionSig | null (const)
+  callee +74:7 noteSignature -> @noteSignature
+  local +81:16 sig: FunctionSig (const)
+  callee +82:7 noteSignature -> @noteSignature
+  local +85:14 name: string (const)
+  local +90:14 decl: string (const)
+  local +96:14 decl: string (const)
 function noteByValue(emitter: Emitter, infos: StructInfo[], sig: FunctionSig): void -> @noteByValue
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

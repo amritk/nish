@@ -81,10 +81,11 @@ const WHICH_C = `declare class Div {
 }
 declare function div(a: i32, b: i32): ByValue<Div>
 declare function toupper(c: i8): i32
-export const main = (): i32 => {
-  const d = div(7, 2)
-  return d.quot + d.rem + toupper(4) - 8
+export const leftOver = (a: i32, b: i32): i32 => {
+  const d = div(a, b)
+  return d.rem + toupper(4)
 }
+export const main = (): i32 => leftOver(7, 2) - 5
 `
 
 /**
@@ -101,13 +102,13 @@ const OUTPUTS = [
   [["--link", "a"], "native"],
   [["--emit-dts", "a.d.ts", "--emit-header", "a.h"], "native"],
   [["--emit-dts", "a.d.ts", "--emit-napi", "a.c"], "native"],
-  [["--emit-dts", "a.d.ts", "--emit-napi-async", "a.c"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-napi-async", "a.c", "--threads"], "native"],
   [["--emit-dts", "a.d.ts", "--link", "a"], "native"],
   [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--lib", "static", "--link", "a.a"], "native"],
 ]
 
 /** Whichever outputs a build writes, it calls C by the convention of the C it is linked with. */
-const outputSections = () => {
+const checkOutputs = () => {
   const dir = path.join(buildDir, "abi-conformance", "outputs")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -151,7 +152,7 @@ const outputSections = () => {
 }
 
 /** The calls of a table of structs, held to clang's functions and run through them. */
-const shapeSections = () => {
+const checkShapes = () => {
   // The chosen shapes name what the classification can get wrong. The random
   // ones, the same on every run, mix them where nobody thought to.
   for (const [name, table] of [
@@ -261,8 +262,8 @@ const shapeSections = () => {
 export const abiConformanceSections = () => {
   if (dealtHere("abiConformance")) {
     if (HAS_CLANG) {
-      outputSections()
-      shapeSections()
+      checkOutputs()
+      checkShapes()
     } else {
       skip("abi-conformance: clang not found")
     }

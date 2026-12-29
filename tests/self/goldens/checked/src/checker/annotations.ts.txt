@@ -4405,7 +4405,7 @@ const PROMISE_HERE_MESSAGE: string = "`Promise<T>` is only an `async` function's
 const ASYNC_RETURN_MESSAGE: string = "An `async` function's return type is `Promise<T>`: write the answer `T` inside it, `Promise<void>` for none" [exported]
 const BY_VALUE: string = "ByValue"
 const BY_VALUE_PLACE_MESSAGE: string = "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
-const BY_VALUE_FORM_MESSAGE: string = "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`" [exported]
+const BY_VALUE_FORM_MESSAGE: string = "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
 const BOUND_REFUSED: i64 = 1099511627776
 const UNION_REFUSED: string = "Union types other than `T | null` are forbidden in "
 function typedArrayElement(name: string): i32 -> @typedArrayElement [exported]
@@ -4619,14 +4619,16 @@ function promiseArgument(annotation: Node): Node | null -> @promiseArgument [exp
   local +0:9 args: Node (const)
 function byValueArguments(annotation: Node, ctx: CheckContext): Node | null -> @byValueArguments [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.alias CheckedProgram.importNamed CheckedProgram.structTemplate nish_panic_index nish_str_eq
+  calls: CheckedProgram.alias CheckedProgram.enumNamed CheckedProgram.importNamed CheckedProgram.structTemplate StringSet.has nish_panic_index nish_str_eq
   pointer annotation: size=40 writesThrough=false captured=false
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)
-  callee +3:5 CheckedProgram.alias -> @CheckedProgram.alias
-  callee +4:5 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
-  callee +5:5 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  callee +3:5 StringSet.has -> @StringSet.has
+  callee +4:5 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
+  callee +5:5 CheckedProgram.alias -> @CheckedProgram.alias
+  callee +6:5 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
+  callee +7:5 CheckedProgram.importNamed -> @CheckedProgram.importNamed
 function resolveByValue(args: Node, annotation: Node, ctx: CheckContext): i32 -> @resolveByValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType

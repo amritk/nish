@@ -15,7 +15,11 @@ const topLevelParts = (text) => {
   const parts = [""]
   let depth = 0
   for (const c of text) {
-    depth += "{[(".includes(c) ? 1 : "}])".includes(c) ? -1 : 0
+    if ("{[(".includes(c)) {
+      depth += 1
+    } else if ("}])".includes(c)) {
+      depth -= 1
+    }
     if (c === "," && depth === 0) {
       parts.push("")
     } else {

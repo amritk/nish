@@ -4382,6 +4382,13 @@ function linksPageModule(opts: Options): boolean -> @linksPageModule [exported]
   stackSites=0 stackLocals=0
   callee +0:3 buildsPageModule -> @buildsPageModule
   callee +1:4 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+function callsWasmC(opts: Options): boolean -> @callsWasmC [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isWasmBuild linksPageModule
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0 linksPageModule#0
+  stackSites=0 stackLocals=0
+  callee +0:3 isWasmBuild -> @isWasmBuild
+  callee +0:25 linksPageModule -> @linksPageModule
 function hostDescribesExports(opts: Options): boolean -> @hostDescribesExports [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: buildsWasmModule
@@ -4398,10 +4405,10 @@ function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeig
   callee +2:11 FunctionSig.foreign -> @FunctionSig.foreign
 function charSignOfBuild(opts: Options): string -> @charSignOfBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: buildsWasmModule charSignOf resolveTarget
-  pointer opts: size=296 writesThrough=false captured=false passedTo=buildsWasmModule#0
+  calls: callsWasmC charSignOf resolveTarget
+  pointer opts: size=296 writesThrough=false captured=false passedTo=callsWasmC#0
   stackSites=0 stackLocals=0
-  callee +0:7 buildsWasmModule -> @buildsWasmModule
+  callee +0:7 callsWasmC -> @callsWasmC
   callee +1:12 charSignOf -> @charSignOf
   local +3:9 target: Target | null (const)
   callee +3:18 resolveTarget -> @resolveTarget

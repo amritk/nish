@@ -4350,7 +4350,6 @@ import parseBareSpecifier from "../driver/packages" -> function @parseBareSpecif
 import rejectStoredMask from "../features/simd/simd" -> function @rejectStoredMask
 import hostTypeProblem from "../features/module-storage/host" -> function @hostTypeProblem
 import ASYNC_RETURN_MESSAGE from "./annotations" -> const ASYNC_RETURN_MESSAGE
-import BY_VALUE_FORM_MESSAGE from "./annotations" -> const BY_VALUE_FORM_MESSAGE
 import byValueArguments from "./annotations" -> function @byValueArguments
 import promiseArgument from "./annotations" -> function @promiseArgument
 import deferExportedLayout from "./annotations" -> function @deferExportedLayout
@@ -4412,7 +4411,7 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   sharedWrite: +0:5
   escaping: owner sig
   calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull byValueArguments collectOptional collectParamForm deferExportedLayout deferForeignLayout followsDefaultMessage functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveByValue resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 byValueArguments#1 resolveByValue#2 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 CheckContext.error#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 refuseMixedForms#0
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 byValueArguments#1 resolveByValue#2 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 refuseMixedForms#0
   pointer sig: size=352 writesThrough=true captured=true passedTo=collectOptional#1 collectParamForm#1 refuseMixedForms#1
   pointer list: size=40 writesThrough=false captured=false passedTo=collectParamForm#4 refuseMixedForms#2
   stackSites=0 stackLocals=0
@@ -4458,14 +4457,12 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   local +115:13 where: string (const)
   callee +118:9 deferForeignLayout -> @deferForeignLayout
   callee +120:9 deferExportedLayout -> @deferExportedLayout
-  callee +124:11 isCompatOptional -> @isCompatOptional
-  callee +125:9 CheckContext.error -> @CheckContext.error
-  callee +129:9 isCompatOptional -> @isCompatOptional
-  callee +130:7 collectOptional -> @collectOptional
-  local +140:13 before: i32 (const)
-  callee +141:7 collectParamForm -> @collectParamForm
-  callee +142:7 nameLiftedFeature -> @nameLiftedFeature
-  callee +145:3 refuseMixedForms -> @refuseMixedForms
+  callee +126:9 isCompatOptional -> @isCompatOptional
+  callee +127:7 collectOptional -> @collectOptional
+  local +137:13 before: i32 (const)
+  callee +138:7 collectParamForm -> @collectParamForm
+  callee +139:7 nameLiftedFeature -> @nameLiftedFeature
+  callee +142:3 refuseMixedForms -> @refuseMixedForms
 function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type: i32, list: Node): void -> @collectParamForm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4794,8 +4791,8 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: name
-  calls: CheckContext.error FunctionSig.body TypeTable.isFnRef TypeTable.isOpaque TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName checkCountedBuffers isCallbackSignature isForeignBuffer isForeignType layoutClass nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq refuseForeignRange refuseMixedRun
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 refuseMixedRun#0 refuseForeignRange#0 CheckContext.error#0 CheckContext.error#0 checkCountedBuffers#0 CheckContext.error#0 refuseForeignRange#0 CheckContext.error#0
+  calls: CheckContext.error FunctionSig.body TypeTable.isFnRef TypeTable.isOpaque TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName checkCountedBuffers deferForeignLayout isCallbackSignature isForeignBuffer isForeignType layoutClass nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq refuseForeignRange refuseMixedRun
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 refuseMixedRun#0 refuseForeignRange#0 CheckContext.error#0 CheckContext.error#0 checkCountedBuffers#0 deferForeignLayout#0 CheckContext.error#0 refuseForeignRange#0 CheckContext.error#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.body#0 refuseMixedRun#1 checkCountedBuffers#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 refuseMixedRun#2 refuseForeignRange#1 CheckContext.error#1 CheckContext.error#1 checkCountedBuffers#2
   stackSites=0 stackLocals=0
@@ -4830,20 +4827,21 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   callee +103:7 TypeTable.stripNull -> @TypeTable.stripNull
   callee +110:7 TypeTable.isOpaque -> @TypeTable.isOpaque
   callee +110:26 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +118:7 layoutClass -> @layoutClass
-  callee +118:43 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +122:5 CheckContext.error -> @CheckContext.error
-  callee +124:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +124:176 TypeTable.typeName -> @TypeTable.typeName
-  callee +124:195 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +124:299 TypeTable.typeName -> @TypeTable.typeName
-  callee +124:318 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +126:14 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +127:5 refuseForeignRange -> @refuseForeignRange
-  callee +128:15 isForeignType -> @isForeignType
-  local +129:11 spelled: string (const)
-  callee +129:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +130:5 CheckContext.error -> @CheckContext.error
+  callee +119:7 deferForeignLayout -> @deferForeignLayout
+  callee +123:7 layoutClass -> @layoutClass
+  callee +123:43 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +127:5 CheckContext.error -> @CheckContext.error
+  callee +129:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +129:176 TypeTable.typeName -> @TypeTable.typeName
+  callee +129:195 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +129:299 TypeTable.typeName -> @TypeTable.typeName
+  callee +129:318 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +131:14 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +132:5 refuseForeignRange -> @refuseForeignRange
+  callee +133:15 isForeignType -> @isForeignType
+  local +134:11 spelled: string (const)
+  callee +134:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +135:5 CheckContext.error -> @CheckContext.error
 function refuseMixedRun(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string, i: i32, first: string, elem: i32): void -> @refuseMixedRun
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

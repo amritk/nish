@@ -7528,7 +7528,8 @@ through `Result`, `T | null`, an array, a generic instance or a class of this
 program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
 an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
 `_holder`, `_holder_nullable`). The declaration itself stays in its module
-(NL2746, below), and so does an exported `declare function` that takes one.
+(NL2746, below), and so does an exported `declare function` that takes or
+returns one.
 
 **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
 out for wasm32, so a page lends one to the C it links
@@ -7614,7 +7615,9 @@ the caller, and a result is a new object of this program, allocated as
 lifetime crosses, so `ByValue` is a global type beside `CPtr` and
 `CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
 to the program: the argument is a `Point`, and so is the value the call
-gives (`tests/cases/ffi_by_value`).
+gives (`tests/cases/ffi_by_value`). A class, an interface, an alias or an
+enum of the program named `ByValue` keeps its own meaning, with type
+arguments or without (`tests/link/by_value_shadow`).
 
 **The struct goes where clang puts it for the target**, because LLVM does
 not lower a struct argument by the C rules on its own:
@@ -7630,9 +7633,16 @@ On x86-64 Linux and macOS a struct that needs more registers than the
 arguments before it left goes to the stack whole, and a later scalar still
 takes a register that is free.
 
+**The target is that of the C the build calls.** With no `--target` it is
+this machine, and the IR names no triple, so IR meant for another machine
+needs `--target`. An `--emit-dts` compile calls a page's wasm32 C, unless the
+same IR is linked natively: with `--link`, or with a native sidecar
+(`--emit-header`, `--emit-napi`, `--emit-napi-async`) and no `--emit-link`.
+It then calls this machine's.
+
 **A wrong register is silent corruption, not a failed build**, so the
 lowering is held to clang. `node tests/run.js abi-conformance` compares the
-lowered signature of each shape, and of argument lists that run out of
+`declare` and every call of each shape, and of argument lists that run out of
 registers, with `clang -S -emit-llvm` on every one of those targets, and on
 the host runs `echo_<shape>` and `sum_<shape>` compiled by clang.
 
@@ -7647,10 +7657,10 @@ a parameter or of the result of a `declare function` that C defines ``
 (NL2957, `tests/link/by_value_place`).
 
 **Refused of anything but one C struct.** A scalar, a class of this program,
-an array, a nullable struct, an [opaque](#an-opaque-declare-class-a-c-pointer-type)
-`declare class`, whose fields C keeps, or an optional parameter: `` `ByValue`
-takes one `declare class` with fields and no `null`, and its parameter is
-required `` (NL2958, `tests/link/by_value_form`).
+a nullable struct or an [opaque](#an-opaque-declare-class-a-c-pointer-type)
+`declare class`, whose fields C keeps: `` `ByValue` takes one `declare
+class` with fields and no `null`, and its parameter is required `` (NL2958,
+`tests/link/by_value_form`).
 
 **A bare `T` result stays refused** (NL2742, `reject_ffi_struct_return`),
 and the message names `ByValue<T>`: `T` as a parameter is a pointer, so `T`
@@ -7917,10 +7927,11 @@ binding reaches nothing.
 `` `declare class Point` cannot be exported: it has fields, and a C struct
 layout is built and read only in the module that declares it `` (NL2746,
 `tests/link/export_declare_layout`). An exported `declare function` that
-takes one, `| null` or not, is refused in every build, where an exported
+takes one, `| null` or not, or returns one `ByValue`, is refused in every
+build, where an exported
 function of this program is refused only for a JavaScript or WebAssembly
 host (NL2756, `tests/link/export_declare_layout_param`,
-`export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+`export_declare_layout_nullable`, `export_declare_by_value_result`). Behind an array or in a `Result` arm it
 is refused before that, because no `declare function` takes either
 (`export_declare_layout_array`, `export_declare_layout_result`). Only an
 opaque class, which every module holds as the same C pointer, crosses.

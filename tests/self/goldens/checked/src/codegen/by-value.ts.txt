@@ -4338,7 +4338,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   stackSites=0 stackLocals=0
 import FunctionSig from "../checker/program" -> struct FunctionSig
 import StructInfo from "../checker/program" -> struct StructInfo
-import buildsWasmModule from "../checker/visibility" -> function @buildsWasmModule
+import callsWasmC from "../checker/visibility" -> function @callsWasmC
 import C_ABI_SYSV from "./c-abi" -> const C_ABI_SYSV
 import C_ABI_WASM32 from "./c-abi" -> const C_ABI_WASM32
 import cAbiOf from "./c-abi" -> function @cAbiOf
@@ -4367,11 +4367,11 @@ struct ByValueCall (class) size=24 align=8 exported
   method answersInMemory -> @ByValueCall.answersInMemory
 function cAbiFor(emitter: Emitter): i32 -> @cAbiFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: buildsWasmModule cAbiOf resolveTarget
+  calls: cAbiOf callsWasmC resolveTarget
   pointer emitter: size=488 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 opts: Options (const)
-  callee +1:7 buildsWasmModule -> @buildsWasmModule
+  callee +1:7 callsWasmC -> @callsWasmC
   local +5:9 target: Target | null (const)
   callee +5:18 resolveTarget -> @resolveTarget
   callee +6:41 cAbiOf -> @cAbiOf
