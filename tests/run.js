@@ -166,6 +166,7 @@ import {
   gfxMat4AllocSections,
   gfxPageScopeSections,
 } from "./suite/gfx.js"
+import { syncMainSections } from "./suite/sync-main.js"
 import {
   memAwfySections,
   benchSections,
@@ -351,5 +352,6 @@ netHttp2TlsClockSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+syncMainSections()
 
 summarise()
