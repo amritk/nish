@@ -27,7 +27,7 @@
 @.str.12 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" is read\00" }, align 8
 @.str.13 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ui tokens\00" }, align 8
 @.str.14 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a file of every type\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [1739 x i8] } { i64 1738, [1739 x i8] c"{\0A  \22$description\22: \22ignored\22, \22$extensions\22: { \22tool\22: { \22a\22: [1] } },\0A  \22c\22: { \22$type\22: \22color\22,\0A    \22srgb\22: { \22$value\22: { \22colorSpace\22: \22srgb\22, \22components\22: [1, 0.5, \22none\22], \22alpha\22: 0.25 } },\0A    \22hsl\22: { \22$value\22: { \22colorSpace\22: \22hsl\22, \22components\22: [217, 91, 60] } },\0A    \22p3\22: { \22$value\22: { \22colorSpace\22: \22display-p3\22, \22components\22: [0.2, 0.4, 0.9], \22hex\22: \22#2563EB\22 } },\0A    \22h3\22: { \22$value\22: \22#f80\22 }, \22h4\22: { \22$value\22: \22#f800\22 }, \22h8\22: { \22$value\22: \22#ff880080\22 }\0A  },\0A  \22d\22: { \22$type\22: \22dimension\22,\0A    \22px\22: { \22$value\22: { \22value\22: -3.5, \22unit\22: \22px\22 } }, \22rem\22: { \22$value\22: { \22value\22: 1.5, \22unit\22: \22rem\22 } },\0A    \22text\22: { \22$value\22: \2212px\22 }, \22textrem\22: { \22$value\22: \220.5rem\22 }\0A  },\0A  \22t\22: { \22$type\22: \22duration\22,\0A    \22ms\22: { \22$value\22: { \22value\22: 150, \22unit\22: \22ms\22 } }, \22s\22: { \22$value\22: { \22value\22: 0.5, \22unit\22: \22s\22 } },\0A    \22text\22: { \22$value\22: \22200ms\22 }\0A  },\0A  \22w\22: { \22$type\22: \22fontWeight\22, \22n\22: { \22$value\22: 650 }, \22name\22: { \22$value\22: \22semi-bold\22 }, \22black\22: { \22$value\22: \22extra-black\22 } },\0A  \22f\22: { \22$type\22: \22fontFamily\22, \22one\22: { \22$value\22: \22Inter\22 }, \22list\22: { \22$value\22: [\22Inter\22, \22sans-serif\22] } },\0A  \22n\22: { \22ratio\22: { \22$type\22: \22number\22, \22$value\22: 1.25e0 } },\0A  \22s\22: { \22$type\22: \22shadow\22,\0A    \22one\22: { \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \221px\22, \22offsetY\22: \222px\22, \22blur\22: \223px\22, \22spread\22: \224px\22 } },\0A    \22two\22: { \22$value\22: [\0A      { \22color\22: \22{c.srgb}\22, \22offsetX\22: \22{d.px}\22, \22offsetY\22: \222px\22, \22blur\22: \223px\22, \22spread\22: \224px\22, \22inset\22: true }, \22{s.one}\22 ] }\0A  },\0A  \22y\22: { \22body\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22{f.list}\22, \22fontSize\22: \22{d.text}\22,\0A    \22fontWeight\22: \22{w.name}\22, \22letterSpacing\22: \220px\22, \22lineHeight\22: \22{n.ratio}\22 } } },\0A  \22e\22: { \22ease\22: { \22$type\22: \22cubicBezier\22, \22$value\22: [0, 0, 1, 1] } }\0A}\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [1708 x i8] } { i64 1707, [1708 x i8] c"{\0A  \22$description\22: \22ignored\22, \22$extensions\22: { \22tool\22: { \22a\22: [1] } },\0A  \22c\22: { \22$type\22: \22color\22,\0A    \22srgb\22: { \22$value\22: { \22colorSpace\22: \22srgb\22, \22components\22: [1, 0.5, \22none\22], \22alpha\22: 0.25 } },\0A    \22hsl\22: { \22$value\22: { \22colorSpace\22: \22hsl\22, \22components\22: [217, 91, 60] } },\0A    \22p3\22: { \22$value\22: { \22colorSpace\22: \22display-p3\22, \22components\22: [0.2, 0.4, 0.9], \22hex\22: \22#2563EB\22 } },\0A    \22h3\22: { \22$value\22: \22#f80\22 }, \22h6\22: { \22$value\22: \22#FF8800\22 }\0A  },\0A  \22d\22: { \22$type\22: \22dimension\22,\0A    \22px\22: { \22$value\22: { \22value\22: -3.5, \22unit\22: \22px\22 } }, \22rem\22: { \22$value\22: { \22value\22: 1.5, \22unit\22: \22rem\22 } },\0A    \22text\22: { \22$value\22: \2212px\22 }, \22textrem\22: { \22$value\22: \220.5rem\22 }\0A  },\0A  \22t\22: { \22$type\22: \22duration\22,\0A    \22ms\22: { \22$value\22: { \22value\22: 150, \22unit\22: \22ms\22 } }, \22s\22: { \22$value\22: { \22value\22: 0.5, \22unit\22: \22s\22 } },\0A    \22text\22: { \22$value\22: \22200ms\22 }\0A  },\0A  \22w\22: { \22$type\22: \22fontWeight\22, \22n\22: { \22$value\22: 650 }, \22name\22: { \22$value\22: \22semi-bold\22 }, \22black\22: { \22$value\22: \22extra-black\22 } },\0A  \22f\22: { \22$type\22: \22fontFamily\22, \22one\22: { \22$value\22: \22Inter\22 }, \22list\22: { \22$value\22: [\22Inter\22, \22sans-serif\22] } },\0A  \22n\22: { \22ratio\22: { \22$type\22: \22number\22, \22$value\22: 1.25e0 } },\0A  \22s\22: { \22$type\22: \22shadow\22,\0A    \22one\22: { \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \221px\22, \22offsetY\22: \222px\22, \22blur\22: \223px\22, \22spread\22: \224px\22 } },\0A    \22two\22: { \22$value\22: [\0A      { \22color\22: \22{c.srgb}\22, \22offsetX\22: \22{d.px}\22, \22offsetY\22: \222px\22, \22blur\22: \223px\22, \22spread\22: \224px\22, \22inset\22: true }, \22{s.one}\22 ] }\0A  },\0A  \22y\22: { \22body\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22{f.list}\22, \22fontSize\22: \22{d.text}\22,\0A    \22fontWeight\22: \22{w.name}\22, \22letterSpacing\22: \220px\22, \22lineHeight\22: \22{n.ratio}\22 } } },\0A  \22e\22: { \22ease\22: { \22$type\22: \22cubicBezier\22, \22$value\22: [0, 0, 1, 1] } }\0A}\00" }, align 8
 @.str.16 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"srgb, with alpha and none\00" }, align 8
 @.str.17 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"c.srgb\00" }, align 8
 @.str.18 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"#ff8000@0.25\00" }, align 8
@@ -40,138 +40,138 @@
 @.str.25 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"three digits\00" }, align 8
 @.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"c.h3\00" }, align 8
 @.str.27 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#ff8800@1\00" }, align 8
-@.str.28 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"four digits\00" }, align 8
-@.str.29 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"c.h4\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#ff8800@0\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"eight digits\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"c.h8\00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"#ff8800@0.5019607843137255\00" }, align 8
-@.str.34 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a dimension in px\00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"d.px\00" }, align 8
-@.str.36 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"-3.5\00" }, align 8
-@.str.37 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a dimension in rem\00" }, align 8
-@.str.38 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"d.rem\00" }, align 8
-@.str.39 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
-@.str.40 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a dimension as text\00" }, align 8
-@.str.41 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"d.text\00" }, align 8
-@.str.42 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"d.textrem\00" }, align 8
-@.str.43 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"12 8\00" }, align 8
-@.str.44 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"durations\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"t.ms\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"t.s\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"t.text\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"150 500 200\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"font weights\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"w.n\00" }, align 8
-@.str.51 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"w.name\00" }, align 8
-@.str.52 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"w.black\00" }, align 8
-@.str.53 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"650 600 950\00" }, align 8
-@.str.54 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"font families\00" }, align 8
-@.str.55 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"f.one\00" }, align 8
-@.str.56 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"f.list\00" }, align 8
-@.str.57 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"Inter Inter|sans-serif\00" }, align 8
-@.str.58 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a number\00" }, align 8
-@.str.59 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"n.ratio\00" }, align 8
-@.str.60 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"1.25\00" }, align 8
-@.str.61 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a shadow\00" }, align 8
-@.str.62 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"s.one\00" }, align 8
-@.str.63 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"#000000@1 1,2 3 4\00" }, align 8
-@.str.64 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"two layers\00" }, align 8
-@.str.65 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"s.two\00" }, align 8
-@.str.66 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"#ff8000@0.25 -3.5,2 3 4 inset / #000000@1 1,2 3 4\00" }, align 8
-@.str.67 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a text style\00" }, align 8
-@.str.68 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"y.body\00" }, align 8
-@.str.69 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"Inter|sans-serif 12 600 0 1.25\00" }, align 8
-@.str.70 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"a type nothing draws is left out\00" }, align 8
-@.str.71 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"e.ease\00" }, align 8
-@.str.72 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a file of groups and references\00" }, align 8
-@.str.73 = private unnamed_addr constant { i64, [1299 x i8] } { i64 1298, [1299 x i8] c"{\0A  \22$type\22: \22number\22,\0A  \22root\22: { \22$value\22: 1 },\0A  \22g\22: { \22$type\22: \22color\22, \22$deprecated\22: \22use h\22,\0A    \22$root\22: { \22$value\22: \22#111111\22 },\0A    \22a\22: { \22$value\22: \22#222222\22 },\0A    \22deep\22: { \22b\22: { \22$value\22: \22#333333\22 }, \22own\22: { \22$type\22: \22number\22, \22$value\22: 7 } },\0A    \22kept\22: { \22$deprecated\22: false, \22$value\22: \22#444444\22 },\0A    \22plain\22: { \22$deprecated\22: true, \22$value\22: \22#555555\22 },\0A    \22size\22: { \22$value\22: \22{len.a}\22 }\0A  },\0A  \22len\22: { \22a\22: { \22$type\22: \22dimension\22, \22$value\22: \229px\22 } },\0A  \22chain\22: { \22one\22: { \22$value\22: \22{chain.two}\22 }, \22two\22: { \22$value\22: \22{chain.three}\22 }, \22three\22: { \22$value\22: \22{g.a}\22 } },\0A  \22ref\22: {\0A    \22whole\22: { \22$ref\22: \22#/g/a\22 },\0A    \22inner\22: { \22$value\22: { \22$ref\22: \22#/g/a/$value\22 } },\0A    \22token\22: { \22$ref\22: \22#/g/a/$value\22 },\0A    \22value\22: { \22$type\22: \22color\22, \22$value\22: { \22$ref\22: \22#/g/a/$value\22 } },\0A    \22part\22: { \22$value\22: { \22$ref\22: \22#/sh/x/$value/1/blur/value\22 } },\0A    \22slash~/name\22: { \22$value\22: 3 },\0A    \22escaped\22: { \22$value\22: { \22$ref\22: \22#/ref/slash~0~1name\22 } }\0A  },\0A  \22sh\22: { \22x\22: { \22$type\22: \22shadow\22, \22$value\22: [\22{sh.y}\22,\0A    { \22color\22: \22#000\22, \22offsetX\22: \220px\22, \22offsetY\22: \220px\22, \22blur\22: { \22value\22: 6, \22unit\22: \22px\22 }, \22spread\22: \220px\22 }] },\0A    \22y\22: { \22$type\22: \22shadow\22, \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \220px\22, \22offsetY\22: \220px\22, \22blur\22: \221px\22, \22spread\22: \220px\22 } } }\0A}\00" }, align 8
-@.str.74 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a type from the top\00" }, align 8
-@.str.75 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"root\00" }, align 8
-@.str.76 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"1\00" }, align 8
-@.str.77 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a type and a deprecation from a group\00" }, align 8
-@.str.78 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"g.a\00" }, align 8
-@.str.79 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#222222@1 deprecated(use h)\00" }, align 8
-@.str.80 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a token named $root\00" }, align 8
-@.str.81 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"g.$root\00" }, align 8
-@.str.82 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#111111@1 deprecated(use h)\00" }, align 8
-@.str.83 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"through a group with no type\00" }, align 8
-@.str.84 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"g.deep.b\00" }, align 8
-@.str.85 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#333333@1 deprecated(use h)\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"its own type first\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"g.deep.own\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"7 deprecated(use h)\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"false undoes a deprecation\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"g.kept\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#444444@1\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"true gives no reason\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"g.plain\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"#555555@1 deprecated()\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"the type of the token named, before the group\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"g.size\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"9 deprecated(use h)\00" }, align 8
-@.str.98 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a chain of references\00" }, align 8
-@.str.99 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"chain.one\00" }, align 8
-@.str.100 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#222222@1\00" }, align 8
-@.str.101 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a pointer to a token\00" }, align 8
-@.str.102 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.whole\00" }, align 8
-@.str.103 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a pointer to a value\00" }, align 8
-@.str.104 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.value\00" }, align 8
-@.str.105 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and the type of its token\00" }, align 8
-@.str.106 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.inner\00" }, align 8
-@.str.107 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"in the place of a token too\00" }, align 8
-@.str.108 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.token\00" }, align 8
-@.str.109 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"a pointer to part of a value\00" }, align 8
-@.str.110 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ref.part\00" }, align 8
-@.str.111 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"6\00" }, align 8
-@.str.112 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pointer with escapes\00" }, align 8
-@.str.113 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"ref.escaped\00" }, align 8
-@.str.114 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"3\00" }, align 8
-@.str.115 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a path of nothing\00" }, align 8
-@.str.116 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"ref.nothing\00" }, align 8
-@.str.117 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"a file deprecated as a whole\00" }, align 8
-@.str.118 = private unnamed_addr constant { i64, [73 x i8] } { i64 72, [73 x i8] c"{ \22$type\22: \22number\22, \22$deprecated\22: \22use b.json\22, \22a\22: { \22$value\22: 1 } }\00" }, align 8
-@.str.119 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a deprecation from the top\00" }, align 8
-@.str.120 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
-@.str.121 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"1 deprecated(use b.json)\00" }, align 8
-@.str.122 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a file of Tokens Studio\00" }, align 8
-@.str.123 = private unnamed_addr constant { i64, [1903 x i8] } { i64 1902, [1903 x i8] c"{\0A  \22radius\22: { \22$type\22: \22borderRadius\22, \22$value\22: \224\22 },\0A  \22edge\22: { \22$type\22: \22borderWidth\22, \22$value\22: \221px\22 },\0A  \22gap\22: { \22$type\22: \22spacing\22, \22$value\22: 16 },\0A  \22box\22: { \22$type\22: \22sizing\22, \22$value\22: \22-2.5\22 },\0A  \22size\22: { \22$type\22: \22fontSizes\22, \22$value\22: \221.5rem\22 },\0A  \22after\22: { \22$type\22: \22paragraphSpacing\22, \22$value\22: \223\22 },\0A  \22before\22: { \22$type\22: \22paragraphIndent\22, \22$value\22: \225\22 },\0A  \22family\22: { \22$type\22: \22fontFamilies\22, \22$value\22: \22Inter\22 },\0A  \22weight\22: {\0A    \22$type\22: \22fontWeights\22,\0A    \22text\22: { \22$value\22: \22650\22 }, \22semi\22: { \22$value\22: \22Semi Bold\22 }, \22extra\22: { \22$value\22: \22ExtraLight\22 },\0A    \22caps\22: { \22$value\22: \22Bold\22 }, \22ultra\22: { \22$value\22: \22ultra-black\22 }\0A  },\0A  \22line\22: { \22$type\22: \22lineHeights\22, \22share\22: { \22$value\22: \22150%\22 }, \22text\22: { \22$value\22: \221.5\22 }, \22number\22: { \22$value\22: 2 } },\0A  \22faint\22: { \22$type\22: \22opacity\22, \22$value\22: \2225%\22 },\0A  \22tight\22: { \22$type\22: \22letterSpacing\22, \22$value\22: \22-10%\22 },\0A  \22drop\22: { \22$type\22: \22boxShadow\22, \22$value\22: [\0A    { \22color\22: \22#000000\22, \22x\22: \220\22, \22y\22: 2, \22blur\22: \224\22, \22spread\22: \220\22, \22type\22: \22dropShadow\22 },\0A    { \22color\22: \22#000000\22, \22x\22: \221\22, \22y\22: \221\22, \22blur\22: \220\22, \22spread\22: \220\22, \22type\22: \22innerShadow\22 }] },\0A  \22body\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22{family}\22, \22fontWeight\22: \22Regular\22, \22fontSize\22: \2220\22,\0A    \22letterSpacing\22: \22{tight}\22, \22lineHeight\22: \22{line.share}\22, \22paragraphSpacing\22: \220\22, \22textCase\22: \22none\22 } },\0A  \22plain\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22Inter\22, \22fontWeight\22: \22400\22, \22fontSize\22: \2220px\22,\0A    \22letterSpacing\22: \221px\22, \22lineHeight\22: \221.2\22 } },\0A  \22undrawn\22: {\0A    \22a\22: { \22$type\22: \22text\22, \22$value\22: \22x\22 }, \22b\22: { \22$type\22: \22textCase\22, \22$value\22: \22x\22 },\0A    \22c\22: { \22$type\22: \22textDecoration\22, \22$value\22: \22x\22 }, \22d\22: { \22$type\22: \22composition\22, \22$value\22: { \22fill\22: \22x\22 } },\0A    \22e\22: { \22$type\22: \22asset\22, \22$value\22: \22x\22 }, \22f\22: { \22$type\22: \22boolean\22, \22$value\22: \22true\22 },\0A    \22g\22: { \22$type\22: \22other\22, \22$value\22: \22x\22 }\0A  }\0A}\00" }, align 8
-@.str.124 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"its names of a length\00" }, align 8
-@.str.125 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"radius\00" }, align 8
-@.str.126 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"edge\00" }, align 8
-@.str.127 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"gap\00" }, align 8
-@.str.128 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"box\00" }, align 8
-@.str.129 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"size\00" }, align 8
-@.str.130 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"after\00" }, align 8
-@.str.131 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"before\00" }, align 8
-@.str.132 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"4 1 16 -2.5 24 3 5\00" }, align 8
-@.str.133 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"its name of a family\00" }, align 8
-@.str.134 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"family\00" }, align 8
-@.str.135 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Inter\00" }, align 8
-@.str.136 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"its weights\00" }, align 8
-@.str.137 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.text\00" }, align 8
-@.str.138 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.semi\00" }, align 8
-@.str.139 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"weight.extra\00" }, align 8
-@.str.140 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.caps\00" }, align 8
-@.str.141 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"weight.ultra\00" }, align 8
-@.str.142 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"650 600 200 700 950\00" }, align 8
-@.str.143 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"its line heights\00" }, align 8
-@.str.144 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"line.share\00" }, align 8
-@.str.145 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"line.text\00" }, align 8
-@.str.146 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"line.number\00" }, align 8
-@.str.147 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"1.5 1.5 2\00" }, align 8
-@.str.148 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"its opacity\00" }, align 8
-@.str.149 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"faint\00" }, align 8
-@.str.150 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"0.25\00" }, align 8
-@.str.151 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"its shadow\00" }, align 8
-@.str.152 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"drop\00" }, align 8
-@.str.153 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"#000000@1 0,2 4 0 / #000000@1 1,1 0 0 inset\00" }, align 8
-@.str.154 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"its text style, spaced by a share of the size\00" }, align 8
-@.str.155 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"body\00" }, align 8
-@.str.156 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"Inter 20 400 -2 1.5\00" }, align 8
-@.str.157 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"and by a length\00" }, align 8
-@.str.158 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
-@.str.159 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"Inter 20 400 1 1.2\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"six digits in capitals\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"c.h6\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a dimension in px\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"d.px\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"-3.5\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a dimension in rem\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"d.rem\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a dimension as text\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"d.text\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"d.textrem\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"12 8\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"durations\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"t.ms\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"t.s\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"t.text\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"150 500 200\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"font weights\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"w.n\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"w.name\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"w.black\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"650 600 950\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"font families\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"f.one\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"f.list\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"Inter Inter|sans-serif\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a number\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"n.ratio\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"1.25\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a shadow\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"s.one\00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"#000000@1 1,2 3 4\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"two layers\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"s.two\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"#ff8000@0.25 -3.5,2 3 4 inset / #000000@1 1,2 3 4\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a text style\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"y.body\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"Inter|sans-serif 12 600 0 1.25\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"a type nothing draws is left out\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"e.ease\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a file of groups and references\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [1299 x i8] } { i64 1298, [1299 x i8] c"{\0A  \22$type\22: \22number\22,\0A  \22root\22: { \22$value\22: 1 },\0A  \22g\22: { \22$type\22: \22color\22, \22$deprecated\22: \22use h\22,\0A    \22$root\22: { \22$value\22: \22#111111\22 },\0A    \22a\22: { \22$value\22: \22#222222\22 },\0A    \22deep\22: { \22b\22: { \22$value\22: \22#333333\22 }, \22own\22: { \22$type\22: \22number\22, \22$value\22: 7 } },\0A    \22kept\22: { \22$deprecated\22: false, \22$value\22: \22#444444\22 },\0A    \22plain\22: { \22$deprecated\22: true, \22$value\22: \22#555555\22 },\0A    \22size\22: { \22$value\22: \22{len.a}\22 }\0A  },\0A  \22len\22: { \22a\22: { \22$type\22: \22dimension\22, \22$value\22: \229px\22 } },\0A  \22chain\22: { \22one\22: { \22$value\22: \22{chain.two}\22 }, \22two\22: { \22$value\22: \22{chain.three}\22 }, \22three\22: { \22$value\22: \22{g.a}\22 } },\0A  \22ref\22: {\0A    \22whole\22: { \22$ref\22: \22#/g/a\22 },\0A    \22inner\22: { \22$value\22: { \22$ref\22: \22#/g/a/$value\22 } },\0A    \22token\22: { \22$ref\22: \22#/g/a/$value\22 },\0A    \22value\22: { \22$type\22: \22color\22, \22$value\22: { \22$ref\22: \22#/g/a/$value\22 } },\0A    \22part\22: { \22$value\22: { \22$ref\22: \22#/sh/x/$value/1/blur/value\22 } },\0A    \22slash~/name\22: { \22$value\22: 3 },\0A    \22escaped\22: { \22$value\22: { \22$ref\22: \22#/ref/slash~0~1name\22 } }\0A  },\0A  \22sh\22: { \22x\22: { \22$type\22: \22shadow\22, \22$value\22: [\22{sh.y}\22,\0A    { \22color\22: \22#000\22, \22offsetX\22: \220px\22, \22offsetY\22: \220px\22, \22blur\22: { \22value\22: 6, \22unit\22: \22px\22 }, \22spread\22: \220px\22 }] },\0A    \22y\22: { \22$type\22: \22shadow\22, \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \220px\22, \22offsetY\22: \220px\22, \22blur\22: \221px\22, \22spread\22: \220px\22 } } }\0A}\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a type from the top\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"root\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"1\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a type and a deprecation from a group\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"g.a\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#222222@1 deprecated(use h)\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a token named $root\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"g.$root\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#111111@1 deprecated(use h)\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"through a group with no type\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"g.deep.b\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"#333333@1 deprecated(use h)\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"its own type first\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"g.deep.own\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"7 deprecated(use h)\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"false undoes a deprecation\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"g.kept\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#444444@1\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"true gives no reason\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"g.plain\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"#555555@1 deprecated()\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"the type of the token named, before the group\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"g.size\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"9 deprecated(use h)\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a chain of references\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"chain.one\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"#222222@1\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a pointer to a token\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.whole\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a pointer to a value\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.value\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and the type of its token\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.inner\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"in the place of a token too\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ref.token\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"a pointer to part of a value\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ref.part\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"6\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pointer with escapes\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"ref.escaped\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"3\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a path of nothing\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"ref.nothing\00" }, align 8
+@.str.113 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"a file deprecated as a whole\00" }, align 8
+@.str.114 = private unnamed_addr constant { i64, [73 x i8] } { i64 72, [73 x i8] c"{ \22$type\22: \22number\22, \22$deprecated\22: \22use b.json\22, \22a\22: { \22$value\22: 1 } }\00" }, align 8
+@.str.115 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a deprecation from the top\00" }, align 8
+@.str.116 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
+@.str.117 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"1 deprecated(use b.json)\00" }, align 8
+@.str.118 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a file of Tokens Studio\00" }, align 8
+@.str.119 = private unnamed_addr constant { i64, [2162 x i8] } { i64 2161, [2162 x i8] c"{\0A  \22radius\22: { \22$type\22: \22borderRadius\22, \22$value\22: \224\22 },\0A  \22edge\22: { \22$type\22: \22borderWidth\22, \22$value\22: \221px\22 },\0A  \22gap\22: { \22$type\22: \22spacing\22, \22$value\22: 16 },\0A  \22box\22: { \22$type\22: \22sizing\22, \22$value\22: \22-2.5\22 },\0A  \22size\22: { \22$type\22: \22fontSizes\22, \22$value\22: \221.5rem\22 },\0A  \22after\22: { \22$type\22: \22paragraphSpacing\22, \22$value\22: \223\22 },\0A  \22before\22: { \22$type\22: \22paragraphIndent\22, \22$value\22: \225\22 },\0A  \22family\22: { \22$type\22: \22fontFamilies\22, \22$value\22: \22Inter\22 },\0A  \22weight\22: {\0A    \22$type\22: \22fontWeights\22,\0A    \22text\22: { \22$value\22: \22650\22 }, \22semi\22: { \22$value\22: \22Semi Bold\22 }, \22extra\22: { \22$value\22: \22ExtraLight\22 },\0A    \22caps\22: { \22$value\22: \22Bold\22 }, \22ultra\22: { \22$value\22: \22ultra-black\22 }\0A  },\0A  \22line\22: { \22$type\22: \22lineHeights\22, \22share\22: { \22$value\22: \22150%\22 }, \22part\22: { \22$value\22: \2287.5%\22 } },\0A  \22times\22: { \22$type\22: \22number\22, \22$value\22: 1.25 },\0A  \22faint\22: { \22$type\22: \22opacity\22, \22share\22: { \22$value\22: \2225%\22 }, \22text\22: { \22$value\22: \220.5\22 }, \22number\22: { \22$value\22: 1 } },\0A  \22tight\22: { \22$type\22: \22letterSpacing\22, \22$value\22: \22-10%\22 },\0A  \22drop\22: { \22$type\22: \22boxShadow\22, \22$value\22: [\0A    { \22color\22: \22#000000\22, \22x\22: \220\22, \22y\22: 2, \22blur\22: \224\22, \22spread\22: \220\22, \22type\22: \22dropShadow\22 },\0A    { \22color\22: \22#000000\22, \22x\22: \221\22, \22y\22: \221\22, \22blur\22: \220\22, \22spread\22: \220\22, \22type\22: \22innerShadow\22 }] },\0A  \22body\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22{family}\22, \22fontWeight\22: \22Regular\22, \22fontSize\22: \2220\22,\0A    \22letterSpacing\22: \22{tight}\22, \22lineHeight\22: \22{line.share}\22, \22paragraphSpacing\22: \220\22, \22textCase\22: \22none\22 } },\0A  \22plain\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22Inter\22, \22fontWeight\22: \22400\22, \22fontSize\22: \2220px\22,\0A    \22letterSpacing\22: \221px\22, \22lineHeight\22: 1.2 } },\0A  \22named\22: { \22$type\22: \22typography\22, \22$value\22: { \22fontFamily\22: \22Inter\22, \22fontWeight\22: \22400\22, \22fontSize\22: \2220px\22,\0A    \22letterSpacing\22: \221\22, \22lineHeight\22: \22{times}\22 } },\0A  \22undrawn\22: {\0A    \22a\22: { \22$type\22: \22text\22, \22$value\22: \22x\22 }, \22b\22: { \22$type\22: \22textCase\22, \22$value\22: \22x\22 },\0A    \22c\22: { \22$type\22: \22textDecoration\22, \22$value\22: \22x\22 }, \22d\22: { \22$type\22: \22composition\22, \22$value\22: { \22fill\22: \22x\22 } },\0A    \22e\22: { \22$type\22: \22asset\22, \22$value\22: \22x\22 }, \22f\22: { \22$type\22: \22boolean\22, \22$value\22: \22true\22 },\0A    \22g\22: { \22$type\22: \22other\22, \22$value\22: \22x\22 }\0A  }\0A}\00" }, align 8
+@.str.120 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"its names of a length\00" }, align 8
+@.str.121 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"radius\00" }, align 8
+@.str.122 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"edge\00" }, align 8
+@.str.123 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"gap\00" }, align 8
+@.str.124 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"box\00" }, align 8
+@.str.125 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"size\00" }, align 8
+@.str.126 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"after\00" }, align 8
+@.str.127 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"before\00" }, align 8
+@.str.128 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"4 1 16 -2.5 24 3 5\00" }, align 8
+@.str.129 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"its name of a family\00" }, align 8
+@.str.130 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"family\00" }, align 8
+@.str.131 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Inter\00" }, align 8
+@.str.132 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"its weights\00" }, align 8
+@.str.133 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.text\00" }, align 8
+@.str.134 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.semi\00" }, align 8
+@.str.135 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"weight.extra\00" }, align 8
+@.str.136 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"weight.caps\00" }, align 8
+@.str.137 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"weight.ultra\00" }, align 8
+@.str.138 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"650 600 200 700 950\00" }, align 8
+@.str.139 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"its line heights\00" }, align 8
+@.str.140 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"line.share\00" }, align 8
+@.str.141 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"line.part\00" }, align 8
+@.str.142 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"1.5 0.875\00" }, align 8
+@.str.143 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"its opacity\00" }, align 8
+@.str.144 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"faint.share\00" }, align 8
+@.str.145 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"faint.text\00" }, align 8
+@.str.146 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"faint.number\00" }, align 8
+@.str.147 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"0.25 0.5 1\00" }, align 8
+@.str.148 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"its shadow\00" }, align 8
+@.str.149 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"drop\00" }, align 8
+@.str.150 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"#000000@1 0,2 4 0 / #000000@1 1,1 0 0 inset\00" }, align 8
+@.str.151 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"its text style, spaced by a share of the size\00" }, align 8
+@.str.152 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"body\00" }, align 8
+@.str.153 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"Inter 20 400 -2 1.5\00" }, align 8
+@.str.154 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"and by a length\00" }, align 8
+@.str.155 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
+@.str.156 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"Inter 20 400 1 1.2\00" }, align 8
+@.str.157 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"and a line height that is a number token\00" }, align 8
+@.str.158 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"named\00" }, align 8
+@.str.159 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"Inter 20 400 1 1.25\00" }, align 8
 @.str.160 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"its types nothing draws are left out\00" }, align 8
 @.str.161 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"tight\00" }, align 8
 @.str.162 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"undrawn.a\00" }, align 8
@@ -1084,9 +1084,9 @@ entry:
   %arr.hdr.2 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [5 x i8*], align 8
   %arr.hdr.3 = alloca %struct.nish_array, align 8
-  %arr.data.3 = alloca [3 x i8*], align 8
+  %arr.data.3 = alloca [2 x i8*], align 8
   %arr.hdr.4 = alloca %struct.nish_array, align 8
-  %arr.data.4 = alloca [1 x i8*], align 8
+  %arr.data.4 = alloca [3 x i8*], align 8
   %arr.hdr.5 = alloca %struct.nish_array, align 8
   %arr.data.5 = alloca [1 x i8*], align 8
   %arr.hdr.6 = alloca %struct.nish_array, align 8
@@ -1094,15 +1094,17 @@ entry:
   %arr.hdr.7 = alloca %struct.nish_array, align 8
   %arr.data.7 = alloca [1 x i8*], align 8
   %arr.hdr.8 = alloca %struct.nish_array, align 8
-  %arr.data.8 = alloca [8 x i8*], align 8
-  %f.addr = alloca %struct.Theme*, align 8
+  %arr.data.8 = alloca [1 x i8*], align 8
   %arr.hdr.9 = alloca %struct.nish_array, align 8
-  %arr.data.9 = alloca [15 x i32], align 8
+  %arr.data.9 = alloca [8 x i8*], align 8
+  %f.addr = alloca %struct.Theme*, align 8
+  %arr.hdr.10 = alloca %struct.nish_array, align 8
+  %arr.data.10 = alloca [15 x i32], align 8
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
-  %arr.hdr.10 = alloca %struct.nish_array, align 8
-  %arr.data.10 = alloca [3 x %struct.nish_array*], align 8
+  %arr.hdr.11 = alloca %struct.nish_array, align 8
+  %arr.data.11 = alloca [3 x %struct.nish_array*], align 8
   %join.total.1 = alloca i64, align 8
   %join.at.1 = alloca i64, align 8
   %join.p.1 = alloca i8*, align 8
@@ -1113,7 +1115,7 @@ entry:
   call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [10 x i8] }* @.str.13 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %1 = call %struct.Theme* @read$(%struct.Suite* %0, i8* bitcast ({ i64, [21 x i8] }* @.str.14 to i8*), i8* bitcast ({ i64, [1739 x i8] }* @.str.15 to i8*))
+  %1 = call %struct.Theme* @read$(%struct.Suite* %0, i8* bitcast ({ i64, [21 x i8] }* @.str.14 to i8*), i8* bitcast ({ i64, [1708 x i8] }* @.str.15 to i8*))
   store %struct.Theme* %1, %struct.Theme** %types.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
@@ -1144,892 +1146,904 @@ entry:
   %28 = call i64 @nish_arena_mark()
   %29 = call i8* @show(%struct.Theme* %27, i8* bitcast ({ i64, [5 x i8] }* @.str.29 to i8*))
   %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
-  %31 = call i1 @nish.Suite.eqStr(%struct.Suite* %26, i8* bitcast ({ i64, [12 x i8] }* @.str.28 to i8*), i8* %30, i8* bitcast ({ i64, [10 x i8] }* @.str.30 to i8*))
+  %31 = call i1 @nish.Suite.eqStr(%struct.Suite* %26, i8* bitcast ({ i64, [23 x i8] }* @.str.28 to i8*), i8* %30, i8* bitcast ({ i64, [10 x i8] }* @.str.27 to i8*))
   %32 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %33 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %34 = call i64 @nish_arena_mark()
-  %35 = call i8* @show(%struct.Theme* %33, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
+  %35 = call i8* @show(%struct.Theme* %33, i8* bitcast ({ i64, [5 x i8] }* @.str.31 to i8*))
   %36 = call i8* @nish_arena_keep(i64 %34, i8* %35)
-  %37 = call i1 @nish.Suite.eqStr(%struct.Suite* %32, i8* bitcast ({ i64, [13 x i8] }* @.str.31 to i8*), i8* %36, i8* bitcast ({ i64, [27 x i8] }* @.str.33 to i8*))
+  %37 = call i1 @nish.Suite.eqStr(%struct.Suite* %32, i8* bitcast ({ i64, [18 x i8] }* @.str.30 to i8*), i8* %36, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   %38 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %39 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %40 = call i64 @nish_arena_mark()
-  %41 = call i8* @show(%struct.Theme* %39, i8* bitcast ({ i64, [5 x i8] }* @.str.35 to i8*))
+  %41 = call i8* @show(%struct.Theme* %39, i8* bitcast ({ i64, [6 x i8] }* @.str.34 to i8*))
   %42 = call i8* @nish_arena_keep(i64 %40, i8* %41)
-  %43 = call i1 @nish.Suite.eqStr(%struct.Suite* %38, i8* bitcast ({ i64, [18 x i8] }* @.str.34 to i8*), i8* %42, i8* bitcast ({ i64, [5 x i8] }* @.str.36 to i8*))
+  %43 = call i1 @nish.Suite.eqStr(%struct.Suite* %38, i8* bitcast ({ i64, [19 x i8] }* @.str.33 to i8*), i8* %42, i8* bitcast ({ i64, [3 x i8] }* @.str.35 to i8*))
   %44 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %45 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %46 = call i64 @nish_arena_mark()
-  %47 = call i8* @show(%struct.Theme* %45, i8* bitcast ({ i64, [6 x i8] }* @.str.38 to i8*))
+  %47 = call i8* @show(%struct.Theme* %45, i8* bitcast ({ i64, [7 x i8] }* @.str.37 to i8*))
   %48 = call i8* @nish_arena_keep(i64 %46, i8* %47)
-  %49 = call i1 @nish.Suite.eqStr(%struct.Suite* %44, i8* bitcast ({ i64, [19 x i8] }* @.str.37 to i8*), i8* %48, i8* bitcast ({ i64, [3 x i8] }* @.str.39 to i8*))
-  %50 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %51 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %52 = call i64 @nish_arena_mark()
-  %53 = call i8* @show(%struct.Theme* %51, i8* bitcast ({ i64, [7 x i8] }* @.str.41 to i8*))
-  %54 = call i8* @nish_arena_keep(i64 %52, i8* %53)
-  %55 = call i8* @nish_str_concat(i8* %54, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %56 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %57 = call i64 @nish_arena_mark()
-  %58 = call i8* @show(%struct.Theme* %56, i8* bitcast ({ i64, [10 x i8] }* @.str.42 to i8*))
-  %59 = call i8* @nish_arena_keep(i64 %57, i8* %58)
-  %60 = call i8* @nish_str_concat(i8* %55, i8* %59)
-  %61 = call i1 @nish.Suite.eqStr(%struct.Suite* %50, i8* bitcast ({ i64, [20 x i8] }* @.str.40 to i8*), i8* %60, i8* bitcast ({ i64, [5 x i8] }* @.str.43 to i8*))
-  %62 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %63 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %64 = call i64 @nish_arena_mark()
-  %65 = call i8* @show(%struct.Theme* %63, i8* bitcast ({ i64, [5 x i8] }* @.str.45 to i8*))
-  %66 = call i8* @nish_arena_keep(i64 %64, i8* %65)
+  %49 = call i8* @nish_str_concat(i8* %48, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %50 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %51 = call i64 @nish_arena_mark()
+  %52 = call i8* @show(%struct.Theme* %50, i8* bitcast ({ i64, [10 x i8] }* @.str.38 to i8*))
+  %53 = call i8* @nish_arena_keep(i64 %51, i8* %52)
+  %54 = call i8* @nish_str_concat(i8* %49, i8* %53)
+  %55 = call i1 @nish.Suite.eqStr(%struct.Suite* %44, i8* bitcast ({ i64, [20 x i8] }* @.str.36 to i8*), i8* %54, i8* bitcast ({ i64, [5 x i8] }* @.str.39 to i8*))
+  %56 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %57 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %58 = call i64 @nish_arena_mark()
+  %59 = call i8* @show(%struct.Theme* %57, i8* bitcast ({ i64, [5 x i8] }* @.str.41 to i8*))
+  %60 = call i8* @nish_arena_keep(i64 %58, i8* %59)
+  %61 = call i8* @nish_str_concat(i8* %60, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %62 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %63 = call i64 @nish_arena_mark()
+  %64 = call i8* @show(%struct.Theme* %62, i8* bitcast ({ i64, [4 x i8] }* @.str.42 to i8*))
+  %65 = call i8* @nish_arena_keep(i64 %63, i8* %64)
+  %66 = call i8* @nish_str_concat(i8* %61, i8* %65)
   %67 = call i8* @nish_str_concat(i8* %66, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %68 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %69 = call i64 @nish_arena_mark()
-  %70 = call i8* @show(%struct.Theme* %68, i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*))
+  %70 = call i8* @show(%struct.Theme* %68, i8* bitcast ({ i64, [7 x i8] }* @.str.43 to i8*))
   %71 = call i8* @nish_arena_keep(i64 %69, i8* %70)
   %72 = call i8* @nish_str_concat(i8* %67, i8* %71)
-  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %74 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %75 = call i64 @nish_arena_mark()
-  %76 = call i8* @show(%struct.Theme* %74, i8* bitcast ({ i64, [7 x i8] }* @.str.47 to i8*))
-  %77 = call i8* @nish_arena_keep(i64 %75, i8* %76)
-  %78 = call i8* @nish_str_concat(i8* %73, i8* %77)
-  %79 = call i1 @nish.Suite.eqStr(%struct.Suite* %62, i8* bitcast ({ i64, [10 x i8] }* @.str.44 to i8*), i8* %78, i8* bitcast ({ i64, [12 x i8] }* @.str.48 to i8*))
-  %80 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %81 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %82 = call i64 @nish_arena_mark()
-  %83 = call i8* @show(%struct.Theme* %81, i8* bitcast ({ i64, [4 x i8] }* @.str.50 to i8*))
-  %84 = call i8* @nish_arena_keep(i64 %82, i8* %83)
+  %73 = call i1 @nish.Suite.eqStr(%struct.Suite* %56, i8* bitcast ({ i64, [10 x i8] }* @.str.40 to i8*), i8* %72, i8* bitcast ({ i64, [12 x i8] }* @.str.44 to i8*))
+  %74 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %75 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %76 = call i64 @nish_arena_mark()
+  %77 = call i8* @show(%struct.Theme* %75, i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*))
+  %78 = call i8* @nish_arena_keep(i64 %76, i8* %77)
+  %79 = call i8* @nish_str_concat(i8* %78, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %80 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %81 = call i64 @nish_arena_mark()
+  %82 = call i8* @show(%struct.Theme* %80, i8* bitcast ({ i64, [7 x i8] }* @.str.47 to i8*))
+  %83 = call i8* @nish_arena_keep(i64 %81, i8* %82)
+  %84 = call i8* @nish_str_concat(i8* %79, i8* %83)
   %85 = call i8* @nish_str_concat(i8* %84, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %86 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %87 = call i64 @nish_arena_mark()
-  %88 = call i8* @show(%struct.Theme* %86, i8* bitcast ({ i64, [7 x i8] }* @.str.51 to i8*))
+  %88 = call i8* @show(%struct.Theme* %86, i8* bitcast ({ i64, [8 x i8] }* @.str.48 to i8*))
   %89 = call i8* @nish_arena_keep(i64 %87, i8* %88)
   %90 = call i8* @nish_str_concat(i8* %85, i8* %89)
-  %91 = call i8* @nish_str_concat(i8* %90, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %92 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %93 = call i64 @nish_arena_mark()
-  %94 = call i8* @show(%struct.Theme* %92, i8* bitcast ({ i64, [8 x i8] }* @.str.52 to i8*))
-  %95 = call i8* @nish_arena_keep(i64 %93, i8* %94)
-  %96 = call i8* @nish_str_concat(i8* %91, i8* %95)
-  %97 = call i1 @nish.Suite.eqStr(%struct.Suite* %80, i8* bitcast ({ i64, [13 x i8] }* @.str.49 to i8*), i8* %96, i8* bitcast ({ i64, [12 x i8] }* @.str.53 to i8*))
-  %98 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %99 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %100 = call i64 @nish_arena_mark()
-  %101 = call i8* @show(%struct.Theme* %99, i8* bitcast ({ i64, [6 x i8] }* @.str.55 to i8*))
-  %102 = call i8* @nish_arena_keep(i64 %100, i8* %101)
-  %103 = call i8* @nish_str_concat(i8* %102, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %104 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %105 = call i64 @nish_arena_mark()
-  %106 = call i8* @show(%struct.Theme* %104, i8* bitcast ({ i64, [7 x i8] }* @.str.56 to i8*))
-  %107 = call i8* @nish_arena_keep(i64 %105, i8* %106)
-  %108 = call i8* @nish_str_concat(i8* %103, i8* %107)
-  %109 = call i1 @nish.Suite.eqStr(%struct.Suite* %98, i8* bitcast ({ i64, [14 x i8] }* @.str.54 to i8*), i8* %108, i8* bitcast ({ i64, [23 x i8] }* @.str.57 to i8*))
+  %91 = call i1 @nish.Suite.eqStr(%struct.Suite* %74, i8* bitcast ({ i64, [13 x i8] }* @.str.45 to i8*), i8* %90, i8* bitcast ({ i64, [12 x i8] }* @.str.49 to i8*))
+  %92 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %93 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %94 = call i64 @nish_arena_mark()
+  %95 = call i8* @show(%struct.Theme* %93, i8* bitcast ({ i64, [6 x i8] }* @.str.51 to i8*))
+  %96 = call i8* @nish_arena_keep(i64 %94, i8* %95)
+  %97 = call i8* @nish_str_concat(i8* %96, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %98 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %99 = call i64 @nish_arena_mark()
+  %100 = call i8* @show(%struct.Theme* %98, i8* bitcast ({ i64, [7 x i8] }* @.str.52 to i8*))
+  %101 = call i8* @nish_arena_keep(i64 %99, i8* %100)
+  %102 = call i8* @nish_str_concat(i8* %97, i8* %101)
+  %103 = call i1 @nish.Suite.eqStr(%struct.Suite* %92, i8* bitcast ({ i64, [14 x i8] }* @.str.50 to i8*), i8* %102, i8* bitcast ({ i64, [23 x i8] }* @.str.53 to i8*))
+  %104 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %105 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
+  %106 = call i64 @nish_arena_mark()
+  %107 = call i8* @show(%struct.Theme* %105, i8* bitcast ({ i64, [8 x i8] }* @.str.55 to i8*))
+  %108 = call i8* @nish_arena_keep(i64 %106, i8* %107)
+  %109 = call i1 @nish.Suite.eqStr(%struct.Suite* %104, i8* bitcast ({ i64, [9 x i8] }* @.str.54 to i8*), i8* %108, i8* bitcast ({ i64, [5 x i8] }* @.str.56 to i8*))
   %110 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %111 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %112 = call i64 @nish_arena_mark()
-  %113 = call i8* @show(%struct.Theme* %111, i8* bitcast ({ i64, [8 x i8] }* @.str.59 to i8*))
+  %113 = call i8* @show(%struct.Theme* %111, i8* bitcast ({ i64, [6 x i8] }* @.str.58 to i8*))
   %114 = call i8* @nish_arena_keep(i64 %112, i8* %113)
-  %115 = call i1 @nish.Suite.eqStr(%struct.Suite* %110, i8* bitcast ({ i64, [9 x i8] }* @.str.58 to i8*), i8* %114, i8* bitcast ({ i64, [5 x i8] }* @.str.60 to i8*))
+  %115 = call i1 @nish.Suite.eqStr(%struct.Suite* %110, i8* bitcast ({ i64, [9 x i8] }* @.str.57 to i8*), i8* %114, i8* bitcast ({ i64, [18 x i8] }* @.str.59 to i8*))
   %116 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %117 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %118 = call i64 @nish_arena_mark()
-  %119 = call i8* @show(%struct.Theme* %117, i8* bitcast ({ i64, [6 x i8] }* @.str.62 to i8*))
+  %119 = call i8* @show(%struct.Theme* %117, i8* bitcast ({ i64, [6 x i8] }* @.str.61 to i8*))
   %120 = call i8* @nish_arena_keep(i64 %118, i8* %119)
-  %121 = call i1 @nish.Suite.eqStr(%struct.Suite* %116, i8* bitcast ({ i64, [9 x i8] }* @.str.61 to i8*), i8* %120, i8* bitcast ({ i64, [18 x i8] }* @.str.63 to i8*))
+  %121 = call i1 @nish.Suite.eqStr(%struct.Suite* %116, i8* bitcast ({ i64, [11 x i8] }* @.str.60 to i8*), i8* %120, i8* bitcast ({ i64, [50 x i8] }* @.str.62 to i8*))
   %122 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %123 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %124 = call i64 @nish_arena_mark()
-  %125 = call i8* @show(%struct.Theme* %123, i8* bitcast ({ i64, [6 x i8] }* @.str.65 to i8*))
+  %125 = call i8* @show(%struct.Theme* %123, i8* bitcast ({ i64, [7 x i8] }* @.str.64 to i8*))
   %126 = call i8* @nish_arena_keep(i64 %124, i8* %125)
-  %127 = call i1 @nish.Suite.eqStr(%struct.Suite* %122, i8* bitcast ({ i64, [11 x i8] }* @.str.64 to i8*), i8* %126, i8* bitcast ({ i64, [50 x i8] }* @.str.66 to i8*))
+  %127 = call i1 @nish.Suite.eqStr(%struct.Suite* %122, i8* bitcast ({ i64, [13 x i8] }* @.str.63 to i8*), i8* %126, i8* bitcast ({ i64, [31 x i8] }* @.str.65 to i8*))
   %128 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %129 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
   %130 = call i64 @nish_arena_mark()
-  %131 = call i8* @show(%struct.Theme* %129, i8* bitcast ({ i64, [7 x i8] }* @.str.68 to i8*))
+  %131 = call i8* @show(%struct.Theme* %129, i8* bitcast ({ i64, [7 x i8] }* @.str.67 to i8*))
   %132 = call i8* @nish_arena_keep(i64 %130, i8* %131)
-  %133 = call i1 @nish.Suite.eqStr(%struct.Suite* %128, i8* bitcast ({ i64, [13 x i8] }* @.str.67 to i8*), i8* %132, i8* bitcast ({ i64, [31 x i8] }* @.str.69 to i8*))
+  %133 = call i1 @nish.Suite.eqStr(%struct.Suite* %128, i8* bitcast ({ i64, [33 x i8] }* @.str.66 to i8*), i8* %132, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*))
   %134 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %135 = load %struct.Theme*, %struct.Theme** %types.addr, align 8
-  %136 = call i64 @nish_arena_mark()
-  %137 = call i8* @show(%struct.Theme* %135, i8* bitcast ({ i64, [7 x i8] }* @.str.71 to i8*))
-  %138 = call i8* @nish_arena_keep(i64 %136, i8* %137)
-  %139 = call i1 @nish.Suite.eqStr(%struct.Suite* %134, i8* bitcast ({ i64, [33 x i8] }* @.str.70 to i8*), i8* %138, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*))
-  %140 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %141 = call %struct.Theme* @read$(%struct.Suite* %140, i8* bitcast ({ i64, [32 x i8] }* @.str.72 to i8*), i8* bitcast ({ i64, [1299 x i8] }* @.str.73 to i8*))
-  store %struct.Theme* %141, %struct.Theme** %g.addr, align 8
+  %135 = call %struct.Theme* @read$(%struct.Suite* %134, i8* bitcast ({ i64, [32 x i8] }* @.str.68 to i8*), i8* bitcast ({ i64, [1299 x i8] }* @.str.69 to i8*))
+  store %struct.Theme* %135, %struct.Theme** %g.addr, align 8
+  %136 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %137 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
+  %138 = call i64 @nish_arena_mark()
+  %139 = call i8* @show(%struct.Theme* %137, i8* bitcast ({ i64, [5 x i8] }* @.str.71 to i8*))
+  %140 = call i8* @nish_arena_keep(i64 %138, i8* %139)
+  %141 = call i1 @nish.Suite.eqStr(%struct.Suite* %136, i8* bitcast ({ i64, [20 x i8] }* @.str.70 to i8*), i8* %140, i8* bitcast ({ i64, [2 x i8] }* @.str.72 to i8*))
   %142 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %143 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %144 = call i64 @nish_arena_mark()
-  %145 = call i8* @show(%struct.Theme* %143, i8* bitcast ({ i64, [5 x i8] }* @.str.75 to i8*))
+  %145 = call i8* @show(%struct.Theme* %143, i8* bitcast ({ i64, [4 x i8] }* @.str.74 to i8*))
   %146 = call i8* @nish_arena_keep(i64 %144, i8* %145)
-  %147 = call i1 @nish.Suite.eqStr(%struct.Suite* %142, i8* bitcast ({ i64, [20 x i8] }* @.str.74 to i8*), i8* %146, i8* bitcast ({ i64, [2 x i8] }* @.str.76 to i8*))
+  %147 = call i1 @nish.Suite.eqStr(%struct.Suite* %142, i8* bitcast ({ i64, [38 x i8] }* @.str.73 to i8*), i8* %146, i8* bitcast ({ i64, [28 x i8] }* @.str.75 to i8*))
   %148 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %149 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %150 = call i64 @nish_arena_mark()
-  %151 = call i8* @show(%struct.Theme* %149, i8* bitcast ({ i64, [4 x i8] }* @.str.78 to i8*))
+  %151 = call i8* @show(%struct.Theme* %149, i8* bitcast ({ i64, [8 x i8] }* @.str.77 to i8*))
   %152 = call i8* @nish_arena_keep(i64 %150, i8* %151)
-  %153 = call i1 @nish.Suite.eqStr(%struct.Suite* %148, i8* bitcast ({ i64, [38 x i8] }* @.str.77 to i8*), i8* %152, i8* bitcast ({ i64, [28 x i8] }* @.str.79 to i8*))
+  %153 = call i1 @nish.Suite.eqStr(%struct.Suite* %148, i8* bitcast ({ i64, [20 x i8] }* @.str.76 to i8*), i8* %152, i8* bitcast ({ i64, [28 x i8] }* @.str.78 to i8*))
   %154 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %155 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %156 = call i64 @nish_arena_mark()
-  %157 = call i8* @show(%struct.Theme* %155, i8* bitcast ({ i64, [8 x i8] }* @.str.81 to i8*))
+  %157 = call i8* @show(%struct.Theme* %155, i8* bitcast ({ i64, [9 x i8] }* @.str.80 to i8*))
   %158 = call i8* @nish_arena_keep(i64 %156, i8* %157)
-  %159 = call i1 @nish.Suite.eqStr(%struct.Suite* %154, i8* bitcast ({ i64, [20 x i8] }* @.str.80 to i8*), i8* %158, i8* bitcast ({ i64, [28 x i8] }* @.str.82 to i8*))
+  %159 = call i1 @nish.Suite.eqStr(%struct.Suite* %154, i8* bitcast ({ i64, [29 x i8] }* @.str.79 to i8*), i8* %158, i8* bitcast ({ i64, [28 x i8] }* @.str.81 to i8*))
   %160 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %161 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %162 = call i64 @nish_arena_mark()
-  %163 = call i8* @show(%struct.Theme* %161, i8* bitcast ({ i64, [9 x i8] }* @.str.84 to i8*))
+  %163 = call i8* @show(%struct.Theme* %161, i8* bitcast ({ i64, [11 x i8] }* @.str.83 to i8*))
   %164 = call i8* @nish_arena_keep(i64 %162, i8* %163)
-  %165 = call i1 @nish.Suite.eqStr(%struct.Suite* %160, i8* bitcast ({ i64, [29 x i8] }* @.str.83 to i8*), i8* %164, i8* bitcast ({ i64, [28 x i8] }* @.str.85 to i8*))
+  %165 = call i1 @nish.Suite.eqStr(%struct.Suite* %160, i8* bitcast ({ i64, [19 x i8] }* @.str.82 to i8*), i8* %164, i8* bitcast ({ i64, [20 x i8] }* @.str.84 to i8*))
   %166 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %167 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %168 = call i64 @nish_arena_mark()
-  %169 = call i8* @show(%struct.Theme* %167, i8* bitcast ({ i64, [11 x i8] }* @.str.87 to i8*))
+  %169 = call i8* @show(%struct.Theme* %167, i8* bitcast ({ i64, [7 x i8] }* @.str.86 to i8*))
   %170 = call i8* @nish_arena_keep(i64 %168, i8* %169)
-  %171 = call i1 @nish.Suite.eqStr(%struct.Suite* %166, i8* bitcast ({ i64, [19 x i8] }* @.str.86 to i8*), i8* %170, i8* bitcast ({ i64, [20 x i8] }* @.str.88 to i8*))
+  %171 = call i1 @nish.Suite.eqStr(%struct.Suite* %166, i8* bitcast ({ i64, [27 x i8] }* @.str.85 to i8*), i8* %170, i8* bitcast ({ i64, [10 x i8] }* @.str.87 to i8*))
   %172 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %173 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %174 = call i64 @nish_arena_mark()
-  %175 = call i8* @show(%struct.Theme* %173, i8* bitcast ({ i64, [7 x i8] }* @.str.90 to i8*))
+  %175 = call i8* @show(%struct.Theme* %173, i8* bitcast ({ i64, [8 x i8] }* @.str.89 to i8*))
   %176 = call i8* @nish_arena_keep(i64 %174, i8* %175)
-  %177 = call i1 @nish.Suite.eqStr(%struct.Suite* %172, i8* bitcast ({ i64, [27 x i8] }* @.str.89 to i8*), i8* %176, i8* bitcast ({ i64, [10 x i8] }* @.str.91 to i8*))
+  %177 = call i1 @nish.Suite.eqStr(%struct.Suite* %172, i8* bitcast ({ i64, [21 x i8] }* @.str.88 to i8*), i8* %176, i8* bitcast ({ i64, [23 x i8] }* @.str.90 to i8*))
   %178 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %179 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %180 = call i64 @nish_arena_mark()
-  %181 = call i8* @show(%struct.Theme* %179, i8* bitcast ({ i64, [8 x i8] }* @.str.93 to i8*))
+  %181 = call i8* @show(%struct.Theme* %179, i8* bitcast ({ i64, [7 x i8] }* @.str.92 to i8*))
   %182 = call i8* @nish_arena_keep(i64 %180, i8* %181)
-  %183 = call i1 @nish.Suite.eqStr(%struct.Suite* %178, i8* bitcast ({ i64, [21 x i8] }* @.str.92 to i8*), i8* %182, i8* bitcast ({ i64, [23 x i8] }* @.str.94 to i8*))
+  %183 = call i1 @nish.Suite.eqStr(%struct.Suite* %178, i8* bitcast ({ i64, [46 x i8] }* @.str.91 to i8*), i8* %182, i8* bitcast ({ i64, [20 x i8] }* @.str.93 to i8*))
   %184 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %185 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %186 = call i64 @nish_arena_mark()
-  %187 = call i8* @show(%struct.Theme* %185, i8* bitcast ({ i64, [7 x i8] }* @.str.96 to i8*))
+  %187 = call i8* @show(%struct.Theme* %185, i8* bitcast ({ i64, [10 x i8] }* @.str.95 to i8*))
   %188 = call i8* @nish_arena_keep(i64 %186, i8* %187)
-  %189 = call i1 @nish.Suite.eqStr(%struct.Suite* %184, i8* bitcast ({ i64, [46 x i8] }* @.str.95 to i8*), i8* %188, i8* bitcast ({ i64, [20 x i8] }* @.str.97 to i8*))
+  %189 = call i1 @nish.Suite.eqStr(%struct.Suite* %184, i8* bitcast ({ i64, [22 x i8] }* @.str.94 to i8*), i8* %188, i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*))
   %190 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %191 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %192 = call i64 @nish_arena_mark()
-  %193 = call i8* @show(%struct.Theme* %191, i8* bitcast ({ i64, [10 x i8] }* @.str.99 to i8*))
+  %193 = call i8* @show(%struct.Theme* %191, i8* bitcast ({ i64, [10 x i8] }* @.str.98 to i8*))
   %194 = call i8* @nish_arena_keep(i64 %192, i8* %193)
-  %195 = call i1 @nish.Suite.eqStr(%struct.Suite* %190, i8* bitcast ({ i64, [22 x i8] }* @.str.98 to i8*), i8* %194, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
+  %195 = call i1 @nish.Suite.eqStr(%struct.Suite* %190, i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*), i8* %194, i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*))
   %196 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %197 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %198 = call i64 @nish_arena_mark()
-  %199 = call i8* @show(%struct.Theme* %197, i8* bitcast ({ i64, [10 x i8] }* @.str.102 to i8*))
+  %199 = call i8* @show(%struct.Theme* %197, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
   %200 = call i8* @nish_arena_keep(i64 %198, i8* %199)
-  %201 = call i1 @nish.Suite.eqStr(%struct.Suite* %196, i8* bitcast ({ i64, [21 x i8] }* @.str.101 to i8*), i8* %200, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
+  %201 = call i1 @nish.Suite.eqStr(%struct.Suite* %196, i8* bitcast ({ i64, [21 x i8] }* @.str.99 to i8*), i8* %200, i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*))
   %202 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %203 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %204 = call i64 @nish_arena_mark()
-  %205 = call i8* @show(%struct.Theme* %203, i8* bitcast ({ i64, [10 x i8] }* @.str.104 to i8*))
+  %205 = call i8* @show(%struct.Theme* %203, i8* bitcast ({ i64, [10 x i8] }* @.str.102 to i8*))
   %206 = call i8* @nish_arena_keep(i64 %204, i8* %205)
-  %207 = call i1 @nish.Suite.eqStr(%struct.Suite* %202, i8* bitcast ({ i64, [21 x i8] }* @.str.103 to i8*), i8* %206, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
+  %207 = call i1 @nish.Suite.eqStr(%struct.Suite* %202, i8* bitcast ({ i64, [26 x i8] }* @.str.101 to i8*), i8* %206, i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*))
   %208 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %209 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %210 = call i64 @nish_arena_mark()
-  %211 = call i8* @show(%struct.Theme* %209, i8* bitcast ({ i64, [10 x i8] }* @.str.106 to i8*))
+  %211 = call i8* @show(%struct.Theme* %209, i8* bitcast ({ i64, [10 x i8] }* @.str.104 to i8*))
   %212 = call i8* @nish_arena_keep(i64 %210, i8* %211)
-  %213 = call i1 @nish.Suite.eqStr(%struct.Suite* %208, i8* bitcast ({ i64, [26 x i8] }* @.str.105 to i8*), i8* %212, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
+  %213 = call i1 @nish.Suite.eqStr(%struct.Suite* %208, i8* bitcast ({ i64, [28 x i8] }* @.str.103 to i8*), i8* %212, i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*))
   %214 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %215 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %216 = call i64 @nish_arena_mark()
-  %217 = call i8* @show(%struct.Theme* %215, i8* bitcast ({ i64, [10 x i8] }* @.str.108 to i8*))
+  %217 = call i8* @show(%struct.Theme* %215, i8* bitcast ({ i64, [9 x i8] }* @.str.106 to i8*))
   %218 = call i8* @nish_arena_keep(i64 %216, i8* %217)
-  %219 = call i1 @nish.Suite.eqStr(%struct.Suite* %214, i8* bitcast ({ i64, [28 x i8] }* @.str.107 to i8*), i8* %218, i8* bitcast ({ i64, [10 x i8] }* @.str.100 to i8*))
+  %219 = call i1 @nish.Suite.eqStr(%struct.Suite* %214, i8* bitcast ({ i64, [29 x i8] }* @.str.105 to i8*), i8* %218, i8* bitcast ({ i64, [2 x i8] }* @.str.107 to i8*))
   %220 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %221 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %222 = call i64 @nish_arena_mark()
-  %223 = call i8* @show(%struct.Theme* %221, i8* bitcast ({ i64, [9 x i8] }* @.str.110 to i8*))
+  %223 = call i8* @show(%struct.Theme* %221, i8* bitcast ({ i64, [12 x i8] }* @.str.109 to i8*))
   %224 = call i8* @nish_arena_keep(i64 %222, i8* %223)
-  %225 = call i1 @nish.Suite.eqStr(%struct.Suite* %220, i8* bitcast ({ i64, [29 x i8] }* @.str.109 to i8*), i8* %224, i8* bitcast ({ i64, [2 x i8] }* @.str.111 to i8*))
+  %225 = call i1 @nish.Suite.eqStr(%struct.Suite* %220, i8* bitcast ({ i64, [23 x i8] }* @.str.108 to i8*), i8* %224, i8* bitcast ({ i64, [2 x i8] }* @.str.110 to i8*))
   %226 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %227 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
   %228 = call i64 @nish_arena_mark()
-  %229 = call i8* @show(%struct.Theme* %227, i8* bitcast ({ i64, [12 x i8] }* @.str.113 to i8*))
+  %229 = call i8* @show(%struct.Theme* %227, i8* bitcast ({ i64, [12 x i8] }* @.str.112 to i8*))
   %230 = call i8* @nish_arena_keep(i64 %228, i8* %229)
-  %231 = call i1 @nish.Suite.eqStr(%struct.Suite* %226, i8* bitcast ({ i64, [23 x i8] }* @.str.112 to i8*), i8* %230, i8* bitcast ({ i64, [2 x i8] }* @.str.114 to i8*))
+  %231 = call i1 @nish.Suite.eqStr(%struct.Suite* %226, i8* bitcast ({ i64, [18 x i8] }* @.str.111 to i8*), i8* %230, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*))
   %232 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %233 = load %struct.Theme*, %struct.Theme** %g.addr, align 8
-  %234 = call i64 @nish_arena_mark()
-  %235 = call i8* @show(%struct.Theme* %233, i8* bitcast ({ i64, [12 x i8] }* @.str.116 to i8*))
-  %236 = call i8* @nish_arena_keep(i64 %234, i8* %235)
-  %237 = call i1 @nish.Suite.eqStr(%struct.Suite* %232, i8* bitcast ({ i64, [18 x i8] }* @.str.115 to i8*), i8* %236, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*))
-  %238 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %239 = call %struct.Theme* @read$(%struct.Suite* %238, i8* bitcast ({ i64, [29 x i8] }* @.str.117 to i8*), i8* bitcast ({ i64, [73 x i8] }* @.str.118 to i8*))
-  store %struct.Theme* %239, %struct.Theme** %old.addr, align 8
+  %233 = call %struct.Theme* @read$(%struct.Suite* %232, i8* bitcast ({ i64, [29 x i8] }* @.str.113 to i8*), i8* bitcast ({ i64, [73 x i8] }* @.str.114 to i8*))
+  store %struct.Theme* %233, %struct.Theme** %old.addr, align 8
+  %234 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %235 = load %struct.Theme*, %struct.Theme** %old.addr, align 8
+  %236 = call i64 @nish_arena_mark()
+  %237 = call i8* @show(%struct.Theme* %235, i8* bitcast ({ i64, [2 x i8] }* @.str.116 to i8*))
+  %238 = call i8* @nish_arena_keep(i64 %236, i8* %237)
+  %239 = call i1 @nish.Suite.eqStr(%struct.Suite* %234, i8* bitcast ({ i64, [27 x i8] }* @.str.115 to i8*), i8* %238, i8* bitcast ({ i64, [25 x i8] }* @.str.117 to i8*))
   %240 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %241 = load %struct.Theme*, %struct.Theme** %old.addr, align 8
-  %242 = call i64 @nish_arena_mark()
-  %243 = call i8* @show(%struct.Theme* %241, i8* bitcast ({ i64, [2 x i8] }* @.str.120 to i8*))
-  %244 = call i8* @nish_arena_keep(i64 %242, i8* %243)
-  %245 = call i1 @nish.Suite.eqStr(%struct.Suite* %240, i8* bitcast ({ i64, [27 x i8] }* @.str.119 to i8*), i8* %244, i8* bitcast ({ i64, [25 x i8] }* @.str.121 to i8*))
-  %246 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %247 = call %struct.Theme* @read$(%struct.Suite* %246, i8* bitcast ({ i64, [24 x i8] }* @.str.122 to i8*), i8* bitcast ({ i64, [1903 x i8] }* @.str.123 to i8*))
-  store %struct.Theme* %247, %struct.Theme** %s.addr, align 8
-  %248 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %249 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %250 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
-  store i64 7, i64* %250, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %251 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 7, i64* %251, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %252 = bitcast [7 x i8*]* %arr.data to i8*
-  %253 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
-  store i8* %252, i8** %253, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %254 = bitcast i8* %252 to i8**
-  %255 = getelementptr inbounds i8*, i8** %254, i64 0
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.125 to i8*), i8** %255, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %256 = getelementptr inbounds i8*, i8** %254, i64 1
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.126 to i8*), i8** %256, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %257 = getelementptr inbounds i8*, i8** %254, i64 2
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.127 to i8*), i8** %257, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %258 = getelementptr inbounds i8*, i8** %254, i64 3
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.128 to i8*), i8** %258, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %259 = getelementptr inbounds i8*, i8** %254, i64 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.129 to i8*), i8** %259, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %260 = getelementptr inbounds i8*, i8** %254, i64 5
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.130 to i8*), i8** %260, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %261 = getelementptr inbounds i8*, i8** %254, i64 6
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.131 to i8*), i8** %261, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %262 = call i64 @nish_arena_mark()
-  %263 = call i8* @each(%struct.Theme* %249, %struct.nish_array* %arr.hdr)
-  %264 = call i8* @nish_arena_keep(i64 %262, i8* %263)
-  %265 = call i1 @nish.Suite.eqStr(%struct.Suite* %248, i8* bitcast ({ i64, [22 x i8] }* @.str.124 to i8*), i8* %264, i8* bitcast ({ i64, [19 x i8] }* @.str.132 to i8*))
-  %266 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %267 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %268 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
-  store i64 1, i64* %268, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %269 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
-  store i64 1, i64* %269, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %270 = bitcast [1 x i8*]* %arr.data.1 to i8*
-  %271 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
-  store i8* %270, i8** %271, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %272 = bitcast i8* %270 to i8**
-  %273 = getelementptr inbounds i8*, i8** %272, i64 0
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.134 to i8*), i8** %273, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %274 = call i64 @nish_arena_mark()
-  %275 = call i8* @each(%struct.Theme* %267, %struct.nish_array* %arr.hdr.1)
-  %276 = call i8* @nish_arena_keep(i64 %274, i8* %275)
-  %277 = call i1 @nish.Suite.eqStr(%struct.Suite* %266, i8* bitcast ({ i64, [21 x i8] }* @.str.133 to i8*), i8* %276, i8* bitcast ({ i64, [6 x i8] }* @.str.135 to i8*))
-  %278 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %279 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %280 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 0
-  store i64 5, i64* %280, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %281 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 1
-  store i64 5, i64* %281, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %282 = bitcast [5 x i8*]* %arr.data.2 to i8*
-  %283 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 2
-  store i8* %282, i8** %283, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %284 = bitcast i8* %282 to i8**
-  %285 = getelementptr inbounds i8*, i8** %284, i64 0
-  store i8* bitcast ({ i64, [12 x i8] }* @.str.137 to i8*), i8** %285, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %286 = getelementptr inbounds i8*, i8** %284, i64 1
-  store i8* bitcast ({ i64, [12 x i8] }* @.str.138 to i8*), i8** %286, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %287 = getelementptr inbounds i8*, i8** %284, i64 2
-  store i8* bitcast ({ i64, [13 x i8] }* @.str.139 to i8*), i8** %287, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %288 = getelementptr inbounds i8*, i8** %284, i64 3
-  store i8* bitcast ({ i64, [12 x i8] }* @.str.140 to i8*), i8** %288, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %289 = getelementptr inbounds i8*, i8** %284, i64 4
-  store i8* bitcast ({ i64, [13 x i8] }* @.str.141 to i8*), i8** %289, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %290 = call i64 @nish_arena_mark()
-  %291 = call i8* @each(%struct.Theme* %279, %struct.nish_array* %arr.hdr.2)
-  %292 = call i8* @nish_arena_keep(i64 %290, i8* %291)
-  %293 = call i1 @nish.Suite.eqStr(%struct.Suite* %278, i8* bitcast ({ i64, [12 x i8] }* @.str.136 to i8*), i8* %292, i8* bitcast ({ i64, [20 x i8] }* @.str.142 to i8*))
-  %294 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %295 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %296 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 0
-  store i64 3, i64* %296, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %297 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 1
-  store i64 3, i64* %297, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %298 = bitcast [3 x i8*]* %arr.data.3 to i8*
-  %299 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 2
-  store i8* %298, i8** %299, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %300 = bitcast i8* %298 to i8**
-  %301 = getelementptr inbounds i8*, i8** %300, i64 0
-  store i8* bitcast ({ i64, [11 x i8] }* @.str.144 to i8*), i8** %301, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %302 = getelementptr inbounds i8*, i8** %300, i64 1
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.145 to i8*), i8** %302, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %303 = getelementptr inbounds i8*, i8** %300, i64 2
-  store i8* bitcast ({ i64, [12 x i8] }* @.str.146 to i8*), i8** %303, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %304 = call i64 @nish_arena_mark()
-  %305 = call i8* @each(%struct.Theme* %295, %struct.nish_array* %arr.hdr.3)
-  %306 = call i8* @nish_arena_keep(i64 %304, i8* %305)
-  %307 = call i1 @nish.Suite.eqStr(%struct.Suite* %294, i8* bitcast ({ i64, [17 x i8] }* @.str.143 to i8*), i8* %306, i8* bitcast ({ i64, [10 x i8] }* @.str.147 to i8*))
-  %308 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %309 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %310 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 0
-  store i64 1, i64* %310, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %311 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 1
-  store i64 1, i64* %311, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %312 = bitcast [1 x i8*]* %arr.data.4 to i8*
-  %313 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 2
-  store i8* %312, i8** %313, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %314 = bitcast i8* %312 to i8**
-  %315 = getelementptr inbounds i8*, i8** %314, i64 0
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.149 to i8*), i8** %315, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %316 = call i64 @nish_arena_mark()
-  %317 = call i8* @each(%struct.Theme* %309, %struct.nish_array* %arr.hdr.4)
-  %318 = call i8* @nish_arena_keep(i64 %316, i8* %317)
-  %319 = call i1 @nish.Suite.eqStr(%struct.Suite* %308, i8* bitcast ({ i64, [12 x i8] }* @.str.148 to i8*), i8* %318, i8* bitcast ({ i64, [5 x i8] }* @.str.150 to i8*))
-  %320 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %321 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %322 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 0
-  store i64 1, i64* %322, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %323 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 1
-  store i64 1, i64* %323, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %324 = bitcast [1 x i8*]* %arr.data.5 to i8*
-  %325 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 2
-  store i8* %324, i8** %325, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %326 = bitcast i8* %324 to i8**
-  %327 = getelementptr inbounds i8*, i8** %326, i64 0
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.152 to i8*), i8** %327, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %328 = call i64 @nish_arena_mark()
-  %329 = call i8* @each(%struct.Theme* %321, %struct.nish_array* %arr.hdr.5)
-  %330 = call i8* @nish_arena_keep(i64 %328, i8* %329)
-  %331 = call i1 @nish.Suite.eqStr(%struct.Suite* %320, i8* bitcast ({ i64, [11 x i8] }* @.str.151 to i8*), i8* %330, i8* bitcast ({ i64, [44 x i8] }* @.str.153 to i8*))
-  %332 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %333 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %334 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 0
-  store i64 1, i64* %334, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %335 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 1
-  store i64 1, i64* %335, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %336 = bitcast [1 x i8*]* %arr.data.6 to i8*
-  %337 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 2
-  store i8* %336, i8** %337, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %338 = bitcast i8* %336 to i8**
-  %339 = getelementptr inbounds i8*, i8** %338, i64 0
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.155 to i8*), i8** %339, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %340 = call i64 @nish_arena_mark()
-  %341 = call i8* @each(%struct.Theme* %333, %struct.nish_array* %arr.hdr.6)
-  %342 = call i8* @nish_arena_keep(i64 %340, i8* %341)
-  %343 = call i1 @nish.Suite.eqStr(%struct.Suite* %332, i8* bitcast ({ i64, [46 x i8] }* @.str.154 to i8*), i8* %342, i8* bitcast ({ i64, [20 x i8] }* @.str.156 to i8*))
-  %344 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %345 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %346 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 0
-  store i64 1, i64* %346, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %347 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 1
-  store i64 1, i64* %347, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %348 = bitcast [1 x i8*]* %arr.data.7 to i8*
-  %349 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 2
-  store i8* %348, i8** %349, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %350 = bitcast i8* %348 to i8**
-  %351 = getelementptr inbounds i8*, i8** %350, i64 0
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.158 to i8*), i8** %351, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %352 = call i64 @nish_arena_mark()
-  %353 = call i8* @each(%struct.Theme* %345, %struct.nish_array* %arr.hdr.7)
-  %354 = call i8* @nish_arena_keep(i64 %352, i8* %353)
-  %355 = call i1 @nish.Suite.eqStr(%struct.Suite* %344, i8* bitcast ({ i64, [16 x i8] }* @.str.157 to i8*), i8* %354, i8* bitcast ({ i64, [19 x i8] }* @.str.159 to i8*))
-  %356 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %357 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
-  %358 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 0
-  store i64 8, i64* %358, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %359 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 1
-  store i64 8, i64* %359, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %360 = bitcast [8 x i8*]* %arr.data.8 to i8*
-  %361 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 2
-  store i8* %360, i8** %361, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %362 = bitcast i8* %360 to i8**
-  %363 = getelementptr inbounds i8*, i8** %362, i64 0
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.161 to i8*), i8** %363, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %364 = getelementptr inbounds i8*, i8** %362, i64 1
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.162 to i8*), i8** %364, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %365 = getelementptr inbounds i8*, i8** %362, i64 2
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.163 to i8*), i8** %365, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %366 = getelementptr inbounds i8*, i8** %362, i64 3
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.164 to i8*), i8** %366, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %367 = getelementptr inbounds i8*, i8** %362, i64 4
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.165 to i8*), i8** %367, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %368 = getelementptr inbounds i8*, i8** %362, i64 5
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.166 to i8*), i8** %368, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %369 = getelementptr inbounds i8*, i8** %362, i64 6
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.167 to i8*), i8** %369, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %370 = getelementptr inbounds i8*, i8** %362, i64 7
-  store i8* bitcast ({ i64, [10 x i8] }* @.str.168 to i8*), i8** %370, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %371 = call i64 @nish_arena_mark()
-  %372 = call i8* @each(%struct.Theme* %357, %struct.nish_array* %arr.hdr.8)
-  %373 = call i8* @nish_arena_keep(i64 %371, i8* %372)
-  %374 = call i1 @nish.Suite.eqStr(%struct.Suite* %356, i8* bitcast ({ i64, [37 x i8] }* @.str.160 to i8*), i8* %373, i8* bitcast ({ i64, [40 x i8] }* @.str.169 to i8*))
-  %375 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %376 = call %struct.Theme* @read$(%struct.Suite* %375, i8* bitcast ({ i64, [21 x i8] }* @.str.170 to i8*), i8* bitcast ({ i64, [1801 x i8] }* @.str.171 to i8*))
-  store %struct.Theme* %376, %struct.Theme** %f.addr, align 8
-  %377 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %378 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %379 = getelementptr inbounds %struct.Theme, %struct.Theme* %378, i32 0, i32 0
-  %380 = load i32, i32* %379, align 4, !tbaa !44
-  %381 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %382 = getelementptr inbounds %struct.Theme, %struct.Theme* %381, i32 0, i32 1
-  %383 = load i32, i32* %382, align 4, !tbaa !45
-  %384 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %385 = getelementptr inbounds %struct.Theme, %struct.Theme* %384, i32 0, i32 2
-  %386 = load i32, i32* %385, align 4, !tbaa !46
-  %387 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %388 = getelementptr inbounds %struct.Theme, %struct.Theme* %387, i32 0, i32 3
-  %389 = load i32, i32* %388, align 4, !tbaa !47
-  %390 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %391 = getelementptr inbounds %struct.Theme, %struct.Theme* %390, i32 0, i32 4
-  %392 = load i32, i32* %391, align 4, !tbaa !48
-  %393 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %394 = getelementptr inbounds %struct.Theme, %struct.Theme* %393, i32 0, i32 5
-  %395 = load i32, i32* %394, align 4, !tbaa !49
-  %396 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %397 = getelementptr inbounds %struct.Theme, %struct.Theme* %396, i32 0, i32 6
-  %398 = load i32, i32* %397, align 4, !tbaa !50
-  %399 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %400 = getelementptr inbounds %struct.Theme, %struct.Theme* %399, i32 0, i32 7
-  %401 = load i32, i32* %400, align 4, !tbaa !51
-  %402 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %403 = getelementptr inbounds %struct.Theme, %struct.Theme* %402, i32 0, i32 8
-  %404 = load i32, i32* %403, align 4, !tbaa !52
-  %405 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %406 = getelementptr inbounds %struct.Theme, %struct.Theme* %405, i32 0, i32 9
-  %407 = load i32, i32* %406, align 4, !tbaa !53
-  %408 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %409 = getelementptr inbounds %struct.Theme, %struct.Theme* %408, i32 0, i32 10
-  %410 = load i32, i32* %409, align 4, !tbaa !54
-  %411 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %412 = getelementptr inbounds %struct.Theme, %struct.Theme* %411, i32 0, i32 11
-  %413 = load i32, i32* %412, align 4, !tbaa !55
-  %414 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %415 = getelementptr inbounds %struct.Theme, %struct.Theme* %414, i32 0, i32 12
-  %416 = load i32, i32* %415, align 4, !tbaa !56
-  %417 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %418 = getelementptr inbounds %struct.Theme, %struct.Theme* %417, i32 0, i32 13
-  %419 = load i32, i32* %418, align 4, !tbaa !57
-  %420 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %421 = getelementptr inbounds %struct.Theme, %struct.Theme* %420, i32 0, i32 14
-  %422 = load i32, i32* %421, align 4, !tbaa !58
-  %423 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 0
-  store i64 15, i64* %423, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %424 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 1
-  store i64 15, i64* %424, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %425 = bitcast [15 x i32]* %arr.data.9 to i8*
-  %426 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 2
-  store i8* %425, i8** %426, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %427 = bitcast i8* %425 to i32*
-  %428 = getelementptr inbounds i32, i32* %427, i64 0
-  store i32 %380, i32* %428, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %429 = getelementptr inbounds i32, i32* %427, i64 1
-  store i32 %383, i32* %429, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %430 = getelementptr inbounds i32, i32* %427, i64 2
-  store i32 %386, i32* %430, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %431 = getelementptr inbounds i32, i32* %427, i64 3
-  store i32 %389, i32* %431, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %432 = getelementptr inbounds i32, i32* %427, i64 4
-  store i32 %392, i32* %432, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %433 = getelementptr inbounds i32, i32* %427, i64 5
-  store i32 %395, i32* %433, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %434 = getelementptr inbounds i32, i32* %427, i64 6
-  store i32 %398, i32* %434, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %435 = getelementptr inbounds i32, i32* %427, i64 7
-  store i32 %401, i32* %435, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %436 = getelementptr inbounds i32, i32* %427, i64 8
-  store i32 %404, i32* %436, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %437 = getelementptr inbounds i32, i32* %427, i64 9
-  store i32 %407, i32* %437, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %438 = getelementptr inbounds i32, i32* %427, i64 10
-  store i32 %410, i32* %438, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %439 = getelementptr inbounds i32, i32* %427, i64 11
-  store i32 %413, i32* %439, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %440 = getelementptr inbounds i32, i32* %427, i64 12
-  store i32 %416, i32* %440, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %441 = getelementptr inbounds i32, i32* %427, i64 13
-  store i32 %419, i32* %441, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %442 = getelementptr inbounds i32, i32* %427, i64 14
-  store i32 %422, i32* %442, align 4, !alias.scope !4, !noalias !3, !tbaa !60
-  %443 = call %struct.nish_array* @nish.map$i32$str$fn.16.nish_main$arrow0(%struct.nish_array* %arr.hdr.9)
-  %444 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %443, i64 0, i32 0
-  %445 = load i64, i64* %444, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %446 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*) to i64*
-  %447 = load i64, i64* %446, align 8
-  %448 = sub i64 %445, 1
-  %449 = mul i64 %447, %448
-  %450 = icmp eq i64 %445, 0
-  %451 = select i1 %450, i64 0, i64 %449
-  store i64 %451, i64* %join.total, align 8
+  %241 = call %struct.Theme* @read$(%struct.Suite* %240, i8* bitcast ({ i64, [24 x i8] }* @.str.118 to i8*), i8* bitcast ({ i64, [2162 x i8] }* @.str.119 to i8*))
+  store %struct.Theme* %241, %struct.Theme** %s.addr, align 8
+  %242 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %243 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %244 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 7, i64* %244, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %245 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 7, i64* %245, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %246 = bitcast [7 x i8*]* %arr.data to i8*
+  %247 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %246, i8** %247, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %248 = bitcast i8* %246 to i8**
+  %249 = getelementptr inbounds i8*, i8** %248, i64 0
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.121 to i8*), i8** %249, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %250 = getelementptr inbounds i8*, i8** %248, i64 1
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.122 to i8*), i8** %250, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %251 = getelementptr inbounds i8*, i8** %248, i64 2
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.123 to i8*), i8** %251, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %252 = getelementptr inbounds i8*, i8** %248, i64 3
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.124 to i8*), i8** %252, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %253 = getelementptr inbounds i8*, i8** %248, i64 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.125 to i8*), i8** %253, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %254 = getelementptr inbounds i8*, i8** %248, i64 5
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.126 to i8*), i8** %254, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %255 = getelementptr inbounds i8*, i8** %248, i64 6
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.127 to i8*), i8** %255, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %256 = call i64 @nish_arena_mark()
+  %257 = call i8* @each(%struct.Theme* %243, %struct.nish_array* %arr.hdr)
+  %258 = call i8* @nish_arena_keep(i64 %256, i8* %257)
+  %259 = call i1 @nish.Suite.eqStr(%struct.Suite* %242, i8* bitcast ({ i64, [22 x i8] }* @.str.120 to i8*), i8* %258, i8* bitcast ({ i64, [19 x i8] }* @.str.128 to i8*))
+  %260 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %261 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %262 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
+  store i64 1, i64* %262, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %263 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
+  store i64 1, i64* %263, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %264 = bitcast [1 x i8*]* %arr.data.1 to i8*
+  %265 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
+  store i8* %264, i8** %265, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %266 = bitcast i8* %264 to i8**
+  %267 = getelementptr inbounds i8*, i8** %266, i64 0
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.130 to i8*), i8** %267, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %268 = call i64 @nish_arena_mark()
+  %269 = call i8* @each(%struct.Theme* %261, %struct.nish_array* %arr.hdr.1)
+  %270 = call i8* @nish_arena_keep(i64 %268, i8* %269)
+  %271 = call i1 @nish.Suite.eqStr(%struct.Suite* %260, i8* bitcast ({ i64, [21 x i8] }* @.str.129 to i8*), i8* %270, i8* bitcast ({ i64, [6 x i8] }* @.str.131 to i8*))
+  %272 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %273 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %274 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 0
+  store i64 5, i64* %274, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %275 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 1
+  store i64 5, i64* %275, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %276 = bitcast [5 x i8*]* %arr.data.2 to i8*
+  %277 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 2
+  store i8* %276, i8** %277, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %278 = bitcast i8* %276 to i8**
+  %279 = getelementptr inbounds i8*, i8** %278, i64 0
+  store i8* bitcast ({ i64, [12 x i8] }* @.str.133 to i8*), i8** %279, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %280 = getelementptr inbounds i8*, i8** %278, i64 1
+  store i8* bitcast ({ i64, [12 x i8] }* @.str.134 to i8*), i8** %280, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %281 = getelementptr inbounds i8*, i8** %278, i64 2
+  store i8* bitcast ({ i64, [13 x i8] }* @.str.135 to i8*), i8** %281, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %282 = getelementptr inbounds i8*, i8** %278, i64 3
+  store i8* bitcast ({ i64, [12 x i8] }* @.str.136 to i8*), i8** %282, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %283 = getelementptr inbounds i8*, i8** %278, i64 4
+  store i8* bitcast ({ i64, [13 x i8] }* @.str.137 to i8*), i8** %283, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %284 = call i64 @nish_arena_mark()
+  %285 = call i8* @each(%struct.Theme* %273, %struct.nish_array* %arr.hdr.2)
+  %286 = call i8* @nish_arena_keep(i64 %284, i8* %285)
+  %287 = call i1 @nish.Suite.eqStr(%struct.Suite* %272, i8* bitcast ({ i64, [12 x i8] }* @.str.132 to i8*), i8* %286, i8* bitcast ({ i64, [20 x i8] }* @.str.138 to i8*))
+  %288 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %289 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %290 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 0
+  store i64 2, i64* %290, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %291 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 1
+  store i64 2, i64* %291, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %292 = bitcast [2 x i8*]* %arr.data.3 to i8*
+  %293 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 2
+  store i8* %292, i8** %293, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %294 = bitcast i8* %292 to i8**
+  %295 = getelementptr inbounds i8*, i8** %294, i64 0
+  store i8* bitcast ({ i64, [11 x i8] }* @.str.140 to i8*), i8** %295, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %296 = getelementptr inbounds i8*, i8** %294, i64 1
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.141 to i8*), i8** %296, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %297 = call i64 @nish_arena_mark()
+  %298 = call i8* @each(%struct.Theme* %289, %struct.nish_array* %arr.hdr.3)
+  %299 = call i8* @nish_arena_keep(i64 %297, i8* %298)
+  %300 = call i1 @nish.Suite.eqStr(%struct.Suite* %288, i8* bitcast ({ i64, [17 x i8] }* @.str.139 to i8*), i8* %299, i8* bitcast ({ i64, [10 x i8] }* @.str.142 to i8*))
+  %301 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %302 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %303 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 0
+  store i64 3, i64* %303, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %304 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 1
+  store i64 3, i64* %304, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %305 = bitcast [3 x i8*]* %arr.data.4 to i8*
+  %306 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 2
+  store i8* %305, i8** %306, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %307 = bitcast i8* %305 to i8**
+  %308 = getelementptr inbounds i8*, i8** %307, i64 0
+  store i8* bitcast ({ i64, [12 x i8] }* @.str.144 to i8*), i8** %308, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %309 = getelementptr inbounds i8*, i8** %307, i64 1
+  store i8* bitcast ({ i64, [11 x i8] }* @.str.145 to i8*), i8** %309, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %310 = getelementptr inbounds i8*, i8** %307, i64 2
+  store i8* bitcast ({ i64, [13 x i8] }* @.str.146 to i8*), i8** %310, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %311 = call i64 @nish_arena_mark()
+  %312 = call i8* @each(%struct.Theme* %302, %struct.nish_array* %arr.hdr.4)
+  %313 = call i8* @nish_arena_keep(i64 %311, i8* %312)
+  %314 = call i1 @nish.Suite.eqStr(%struct.Suite* %301, i8* bitcast ({ i64, [12 x i8] }* @.str.143 to i8*), i8* %313, i8* bitcast ({ i64, [11 x i8] }* @.str.147 to i8*))
+  %315 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %316 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %317 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 0
+  store i64 1, i64* %317, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %318 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 1
+  store i64 1, i64* %318, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %319 = bitcast [1 x i8*]* %arr.data.5 to i8*
+  %320 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 2
+  store i8* %319, i8** %320, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %321 = bitcast i8* %319 to i8**
+  %322 = getelementptr inbounds i8*, i8** %321, i64 0
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.149 to i8*), i8** %322, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %323 = call i64 @nish_arena_mark()
+  %324 = call i8* @each(%struct.Theme* %316, %struct.nish_array* %arr.hdr.5)
+  %325 = call i8* @nish_arena_keep(i64 %323, i8* %324)
+  %326 = call i1 @nish.Suite.eqStr(%struct.Suite* %315, i8* bitcast ({ i64, [11 x i8] }* @.str.148 to i8*), i8* %325, i8* bitcast ({ i64, [44 x i8] }* @.str.150 to i8*))
+  %327 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %328 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %329 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 0
+  store i64 1, i64* %329, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %330 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 1
+  store i64 1, i64* %330, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %331 = bitcast [1 x i8*]* %arr.data.6 to i8*
+  %332 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.6, i64 0, i32 2
+  store i8* %331, i8** %332, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %333 = bitcast i8* %331 to i8**
+  %334 = getelementptr inbounds i8*, i8** %333, i64 0
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.152 to i8*), i8** %334, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %335 = call i64 @nish_arena_mark()
+  %336 = call i8* @each(%struct.Theme* %328, %struct.nish_array* %arr.hdr.6)
+  %337 = call i8* @nish_arena_keep(i64 %335, i8* %336)
+  %338 = call i1 @nish.Suite.eqStr(%struct.Suite* %327, i8* bitcast ({ i64, [46 x i8] }* @.str.151 to i8*), i8* %337, i8* bitcast ({ i64, [20 x i8] }* @.str.153 to i8*))
+  %339 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %340 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %341 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 0
+  store i64 1, i64* %341, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %342 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 1
+  store i64 1, i64* %342, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %343 = bitcast [1 x i8*]* %arr.data.7 to i8*
+  %344 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.7, i64 0, i32 2
+  store i8* %343, i8** %344, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %345 = bitcast i8* %343 to i8**
+  %346 = getelementptr inbounds i8*, i8** %345, i64 0
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.155 to i8*), i8** %346, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %347 = call i64 @nish_arena_mark()
+  %348 = call i8* @each(%struct.Theme* %340, %struct.nish_array* %arr.hdr.7)
+  %349 = call i8* @nish_arena_keep(i64 %347, i8* %348)
+  %350 = call i1 @nish.Suite.eqStr(%struct.Suite* %339, i8* bitcast ({ i64, [16 x i8] }* @.str.154 to i8*), i8* %349, i8* bitcast ({ i64, [19 x i8] }* @.str.156 to i8*))
+  %351 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %352 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %353 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 0
+  store i64 1, i64* %353, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %354 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 1
+  store i64 1, i64* %354, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %355 = bitcast [1 x i8*]* %arr.data.8 to i8*
+  %356 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.8, i64 0, i32 2
+  store i8* %355, i8** %356, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %357 = bitcast i8* %355 to i8**
+  %358 = getelementptr inbounds i8*, i8** %357, i64 0
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.158 to i8*), i8** %358, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %359 = call i64 @nish_arena_mark()
+  %360 = call i8* @each(%struct.Theme* %352, %struct.nish_array* %arr.hdr.8)
+  %361 = call i8* @nish_arena_keep(i64 %359, i8* %360)
+  %362 = call i1 @nish.Suite.eqStr(%struct.Suite* %351, i8* bitcast ({ i64, [41 x i8] }* @.str.157 to i8*), i8* %361, i8* bitcast ({ i64, [20 x i8] }* @.str.159 to i8*))
+  %363 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %364 = load %struct.Theme*, %struct.Theme** %s.addr, align 8
+  %365 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 0
+  store i64 8, i64* %365, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %366 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 1
+  store i64 8, i64* %366, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %367 = bitcast [8 x i8*]* %arr.data.9 to i8*
+  %368 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.9, i64 0, i32 2
+  store i8* %367, i8** %368, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %369 = bitcast i8* %367 to i8**
+  %370 = getelementptr inbounds i8*, i8** %369, i64 0
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.161 to i8*), i8** %370, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %371 = getelementptr inbounds i8*, i8** %369, i64 1
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.162 to i8*), i8** %371, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %372 = getelementptr inbounds i8*, i8** %369, i64 2
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.163 to i8*), i8** %372, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %373 = getelementptr inbounds i8*, i8** %369, i64 3
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.164 to i8*), i8** %373, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %374 = getelementptr inbounds i8*, i8** %369, i64 4
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.165 to i8*), i8** %374, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %375 = getelementptr inbounds i8*, i8** %369, i64 5
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.166 to i8*), i8** %375, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %376 = getelementptr inbounds i8*, i8** %369, i64 6
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.167 to i8*), i8** %376, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %377 = getelementptr inbounds i8*, i8** %369, i64 7
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.168 to i8*), i8** %377, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %378 = call i64 @nish_arena_mark()
+  %379 = call i8* @each(%struct.Theme* %364, %struct.nish_array* %arr.hdr.9)
+  %380 = call i8* @nish_arena_keep(i64 %378, i8* %379)
+  %381 = call i1 @nish.Suite.eqStr(%struct.Suite* %363, i8* bitcast ({ i64, [37 x i8] }* @.str.160 to i8*), i8* %380, i8* bitcast ({ i64, [40 x i8] }* @.str.169 to i8*))
+  %382 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %383 = call %struct.Theme* @read$(%struct.Suite* %382, i8* bitcast ({ i64, [21 x i8] }* @.str.170 to i8*), i8* bitcast ({ i64, [1801 x i8] }* @.str.171 to i8*))
+  store %struct.Theme* %383, %struct.Theme** %f.addr, align 8
+  %384 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %385 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %386 = getelementptr inbounds %struct.Theme, %struct.Theme* %385, i32 0, i32 0
+  %387 = load i32, i32* %386, align 4, !tbaa !44
+  %388 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %389 = getelementptr inbounds %struct.Theme, %struct.Theme* %388, i32 0, i32 1
+  %390 = load i32, i32* %389, align 4, !tbaa !45
+  %391 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %392 = getelementptr inbounds %struct.Theme, %struct.Theme* %391, i32 0, i32 2
+  %393 = load i32, i32* %392, align 4, !tbaa !46
+  %394 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %395 = getelementptr inbounds %struct.Theme, %struct.Theme* %394, i32 0, i32 3
+  %396 = load i32, i32* %395, align 4, !tbaa !47
+  %397 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %398 = getelementptr inbounds %struct.Theme, %struct.Theme* %397, i32 0, i32 4
+  %399 = load i32, i32* %398, align 4, !tbaa !48
+  %400 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %401 = getelementptr inbounds %struct.Theme, %struct.Theme* %400, i32 0, i32 5
+  %402 = load i32, i32* %401, align 4, !tbaa !49
+  %403 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %404 = getelementptr inbounds %struct.Theme, %struct.Theme* %403, i32 0, i32 6
+  %405 = load i32, i32* %404, align 4, !tbaa !50
+  %406 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %407 = getelementptr inbounds %struct.Theme, %struct.Theme* %406, i32 0, i32 7
+  %408 = load i32, i32* %407, align 4, !tbaa !51
+  %409 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %410 = getelementptr inbounds %struct.Theme, %struct.Theme* %409, i32 0, i32 8
+  %411 = load i32, i32* %410, align 4, !tbaa !52
+  %412 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %413 = getelementptr inbounds %struct.Theme, %struct.Theme* %412, i32 0, i32 9
+  %414 = load i32, i32* %413, align 4, !tbaa !53
+  %415 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %416 = getelementptr inbounds %struct.Theme, %struct.Theme* %415, i32 0, i32 10
+  %417 = load i32, i32* %416, align 4, !tbaa !54
+  %418 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %419 = getelementptr inbounds %struct.Theme, %struct.Theme* %418, i32 0, i32 11
+  %420 = load i32, i32* %419, align 4, !tbaa !55
+  %421 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %422 = getelementptr inbounds %struct.Theme, %struct.Theme* %421, i32 0, i32 12
+  %423 = load i32, i32* %422, align 4, !tbaa !56
+  %424 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %425 = getelementptr inbounds %struct.Theme, %struct.Theme* %424, i32 0, i32 13
+  %426 = load i32, i32* %425, align 4, !tbaa !57
+  %427 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %428 = getelementptr inbounds %struct.Theme, %struct.Theme* %427, i32 0, i32 14
+  %429 = load i32, i32* %428, align 4, !tbaa !58
+  %430 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 0
+  store i64 15, i64* %430, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %431 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 1
+  store i64 15, i64* %431, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %432 = bitcast [15 x i32]* %arr.data.10 to i8*
+  %433 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 2
+  store i8* %432, i8** %433, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %434 = bitcast i8* %432 to i32*
+  %435 = getelementptr inbounds i32, i32* %434, i64 0
+  store i32 %387, i32* %435, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %436 = getelementptr inbounds i32, i32* %434, i64 1
+  store i32 %390, i32* %436, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %437 = getelementptr inbounds i32, i32* %434, i64 2
+  store i32 %393, i32* %437, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %438 = getelementptr inbounds i32, i32* %434, i64 3
+  store i32 %396, i32* %438, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %439 = getelementptr inbounds i32, i32* %434, i64 4
+  store i32 %399, i32* %439, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %440 = getelementptr inbounds i32, i32* %434, i64 5
+  store i32 %402, i32* %440, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %441 = getelementptr inbounds i32, i32* %434, i64 6
+  store i32 %405, i32* %441, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %442 = getelementptr inbounds i32, i32* %434, i64 7
+  store i32 %408, i32* %442, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %443 = getelementptr inbounds i32, i32* %434, i64 8
+  store i32 %411, i32* %443, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %444 = getelementptr inbounds i32, i32* %434, i64 9
+  store i32 %414, i32* %444, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %445 = getelementptr inbounds i32, i32* %434, i64 10
+  store i32 %417, i32* %445, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %446 = getelementptr inbounds i32, i32* %434, i64 11
+  store i32 %420, i32* %446, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %447 = getelementptr inbounds i32, i32* %434, i64 12
+  store i32 %423, i32* %447, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %448 = getelementptr inbounds i32, i32* %434, i64 13
+  store i32 %426, i32* %448, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %449 = getelementptr inbounds i32, i32* %434, i64 14
+  store i32 %429, i32* %449, align 4, !alias.scope !4, !noalias !3, !tbaa !60
+  %450 = call %struct.nish_array* @nish.map$i32$str$fn.16.nish_main$arrow0(%struct.nish_array* %arr.hdr.10)
+  %451 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %450, i64 0, i32 0
+  %452 = load i64, i64* %451, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %453 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*) to i64*
+  %454 = load i64, i64* %453, align 8
+  %455 = sub i64 %452, 1
+  %456 = mul i64 %454, %455
+  %457 = icmp eq i64 %452, 0
+  %458 = select i1 %457, i64 0, i64 %456
+  store i64 %458, i64* %join.total, align 8
   store i64 0, i64* %join.at, align 8
   br label %join.sum
 
 join.sum:
-  %452 = load i64, i64* %join.at, align 8
-  %453 = icmp ult i64 %452, %445
-  br i1 %453, label %join.sum.body, label %join.copy
+  %459 = load i64, i64* %join.at, align 8
+  %460 = icmp ult i64 %459, %452
+  br i1 %460, label %join.sum.body, label %join.copy
 
 join.sum.body:
-  %454 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %443, i64 0, i32 2
-  %455 = load i8*, i8** %454, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %456 = bitcast i8* %455 to i8**
-  %457 = getelementptr inbounds i8*, i8** %456, i64 %452
-  %458 = load i8*, i8** %457, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %459 = load i64, i64* %join.total, align 8
-  %460 = bitcast i8* %458 to i64*
-  %461 = load i64, i64* %460, align 8
-  %462 = add i64 %459, %461
-  store i64 %462, i64* %join.total, align 8
-  %463 = add i64 %452, 1
-  store i64 %463, i64* %join.at, align 8
+  %461 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %450, i64 0, i32 2
+  %462 = load i8*, i8** %461, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %463 = bitcast i8* %462 to i8**
+  %464 = getelementptr inbounds i8*, i8** %463, i64 %459
+  %465 = load i8*, i8** %464, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %466 = load i64, i64* %join.total, align 8
+  %467 = bitcast i8* %465 to i64*
+  %468 = load i64, i64* %467, align 8
+  %469 = add i64 %466, %468
+  store i64 %469, i64* %join.total, align 8
+  %470 = add i64 %459, 1
+  store i64 %470, i64* %join.at, align 8
   br label %join.sum
 
 join.copy:
-  %464 = load i64, i64* %join.total, align 8
-  %465 = icmp ugt i64 %464, 2147483647
-  %466 = add i64 %464, 9
-  %467 = select i1 %465, i64 4611686018427387904, i64 %466
-  %468 = call i8* @nish_alloc_struct(i64 %467)
-  %469 = bitcast i8* %468 to i64*
-  store i64 %464, i64* %469, align 8
-  %470 = getelementptr inbounds i8, i8* %468, i64 8
-  store i8* %470, i8** %join.p, align 8
+  %471 = load i64, i64* %join.total, align 8
+  %472 = icmp ugt i64 %471, 2147483647
+  %473 = add i64 %471, 9
+  %474 = select i1 %472, i64 4611686018427387904, i64 %473
+  %475 = call i8* @nish_alloc_struct(i64 %474)
+  %476 = bitcast i8* %475 to i64*
+  store i64 %471, i64* %476, align 8
+  %477 = getelementptr inbounds i8, i8* %475, i64 8
+  store i8* %477, i8** %join.p, align 8
   store i64 0, i64* %join.at, align 8
   br label %join.copy.body
 
 join.copy.body:
-  %471 = load i64, i64* %join.at, align 8
-  %472 = icmp ult i64 %471, %445
-  br i1 %472, label %join.part, label %join.end
+  %478 = load i64, i64* %join.at, align 8
+  %479 = icmp ult i64 %478, %452
+  br i1 %479, label %join.part, label %join.end
 
 join.part:
-  %473 = load i8*, i8** %join.p, align 8
-  %474 = icmp eq i64 %471, 0
-  %475 = select i1 %474, i64 0, i64 %447
-  %476 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*), i64 8
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %473, i8* %476, i64 %475, i1 false)
-  %477 = getelementptr inbounds i8, i8* %473, i64 %475
-  %478 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %443, i64 0, i32 2
-  %479 = load i8*, i8** %478, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %480 = bitcast i8* %479 to i8**
-  %481 = getelementptr inbounds i8*, i8** %480, i64 %471
-  %482 = load i8*, i8** %481, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %483 = bitcast i8* %482 to i64*
-  %484 = load i64, i64* %483, align 8
-  %485 = getelementptr inbounds i8, i8* %482, i64 8
-  %486 = icmp eq i64 %484, 1
-  br i1 %486, label %join.byte, label %join.bulk
+  %480 = load i8*, i8** %join.p, align 8
+  %481 = icmp eq i64 %478, 0
+  %482 = select i1 %481, i64 0, i64 %454
+  %483 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %480, i8* %483, i64 %482, i1 false)
+  %484 = getelementptr inbounds i8, i8* %480, i64 %482
+  %485 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %450, i64 0, i32 2
+  %486 = load i8*, i8** %485, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %487 = bitcast i8* %486 to i8**
+  %488 = getelementptr inbounds i8*, i8** %487, i64 %478
+  %489 = load i8*, i8** %488, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %490 = bitcast i8* %489 to i64*
+  %491 = load i64, i64* %490, align 8
+  %492 = getelementptr inbounds i8, i8* %489, i64 8
+  %493 = icmp eq i64 %491, 1
+  br i1 %493, label %join.byte, label %join.bulk
 
 join.byte:
-  %487 = load i8, i8* %485, align 1
-  store i8 %487, i8* %477, align 1
+  %494 = load i8, i8* %492, align 1
+  store i8 %494, i8* %484, align 1
   br label %join.next
 
 join.bulk:
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %477, i8* %485, i64 %484, i1 false)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %484, i8* %492, i64 %491, i1 false)
   br label %join.next
 
 join.next:
-  %488 = getelementptr inbounds i8, i8* %477, i64 %484
-  store i8* %488, i8** %join.p, align 8
-  %489 = add i64 %471, 1
-  store i64 %489, i64* %join.at, align 8
+  %495 = getelementptr inbounds i8, i8* %484, i64 %491
+  store i8* %495, i8** %join.p, align 8
+  %496 = add i64 %478, 1
+  store i64 %496, i64* %join.at, align 8
   br label %join.copy.body
 
 join.end:
-  %490 = load i8*, i8** %join.p, align 8
-  store i8 0, i8* %490, align 1
-  %491 = call i1 @nish.Suite.eqStr(%struct.Suite* %377, i8* bitcast ({ i64, [12 x i8] }* @.str.172 to i8*), i8* %468, i8* bitcast ({ i64, [36 x i8] }* @.str.173 to i8*))
-  %492 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %493 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %494 = call i32 @nish.Theme.spacing(%struct.Theme* %493, i32 0)
-  %495 = call i8* @nish_str_from_i32(i32 %494)
-  %496 = call i8* @nish_str_concat(i8* %495, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %497 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %498 = call i32 @nish.Theme.spacing(%struct.Theme* %497, i32 1)
-  %499 = call i8* @nish_str_from_i32(i32 %498)
-  %500 = call i8* @nish_str_concat(i8* %496, i8* %499)
-  %501 = call i8* @nish_str_concat(i8* %500, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %502 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %503 = call i32 @nish.Theme.spacing(%struct.Theme* %502, i32 8)
-  %504 = call i8* @nish_str_from_i32(i32 %503)
-  %505 = call i8* @nish_str_concat(i8* %501, i8* %504)
-  %506 = call i1 @nish.Suite.eqStr(%struct.Suite* %492, i8* bitcast ({ i64, [11 x i8] }* @.str.174 to i8*), i8* %505, i8* bitcast ({ i64, [7 x i8] }* @.str.175 to i8*))
-  %507 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %508 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %509 = getelementptr inbounds %struct.Theme, %struct.Theme* %508, i32 0, i32 15
-  %510 = load i32, i32* %509, align 4, !tbaa !61
+  %497 = load i8*, i8** %join.p, align 8
+  store i8 0, i8* %497, align 1
+  %498 = call i1 @nish.Suite.eqStr(%struct.Suite* %384, i8* bitcast ({ i64, [12 x i8] }* @.str.172 to i8*), i8* %475, i8* bitcast ({ i64, [36 x i8] }* @.str.173 to i8*))
+  %499 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %500 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %501 = call i32 @nish.Theme.spacing(%struct.Theme* %500, i32 0)
+  %502 = call i8* @nish_str_from_i32(i32 %501)
+  %503 = call i8* @nish_str_concat(i8* %502, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %504 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %505 = call i32 @nish.Theme.spacing(%struct.Theme* %504, i32 1)
+  %506 = call i8* @nish_str_from_i32(i32 %505)
+  %507 = call i8* @nish_str_concat(i8* %503, i8* %506)
+  %508 = call i8* @nish_str_concat(i8* %507, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %509 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %510 = call i32 @nish.Theme.spacing(%struct.Theme* %509, i32 8)
   %511 = call i8* @nish_str_from_i32(i32 %510)
-  %512 = call i8* @nish_str_concat(i8* %511, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %513 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %514 = getelementptr inbounds %struct.Theme, %struct.Theme* %513, i32 0, i32 16
-  %515 = load i32, i32* %514, align 4, !tbaa !62
-  %516 = call i8* @nish_str_from_i32(i32 %515)
-  %517 = call i8* @nish_str_concat(i8* %512, i8* %516)
-  %518 = call i8* @nish_str_concat(i8* %517, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %519 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %520 = getelementptr inbounds %struct.Theme, %struct.Theme* %519, i32 0, i32 17
-  %521 = load i32, i32* %520, align 4, !tbaa !63
-  %522 = call i8* @nish_str_from_i32(i32 %521)
-  %523 = call i8* @nish_str_concat(i8* %518, i8* %522)
-  %524 = call i1 @nish.Suite.eqStr(%struct.Suite* %507, i8* bitcast ({ i64, [10 x i8] }* @.str.176 to i8*), i8* %523, i8* bitcast ({ i64, [6 x i8] }* @.str.177 to i8*))
-  %525 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %512 = call i8* @nish_str_concat(i8* %508, i8* %511)
+  %513 = call i1 @nish.Suite.eqStr(%struct.Suite* %499, i8* bitcast ({ i64, [11 x i8] }* @.str.174 to i8*), i8* %512, i8* bitcast ({ i64, [7 x i8] }* @.str.175 to i8*))
+  %514 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %515 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %516 = getelementptr inbounds %struct.Theme, %struct.Theme* %515, i32 0, i32 15
+  %517 = load i32, i32* %516, align 4, !tbaa !61
+  %518 = call i8* @nish_str_from_i32(i32 %517)
+  %519 = call i8* @nish_str_concat(i8* %518, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %520 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %521 = getelementptr inbounds %struct.Theme, %struct.Theme* %520, i32 0, i32 16
+  %522 = load i32, i32* %521, align 4, !tbaa !62
+  %523 = call i8* @nish_str_from_i32(i32 %522)
+  %524 = call i8* @nish_str_concat(i8* %519, i8* %523)
+  %525 = call i8* @nish_str_concat(i8* %524, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %526 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %527 = getelementptr inbounds %struct.Theme, %struct.Theme* %526, i32 0, i32 19
-  %528 = load %struct.nish_array*, %struct.nish_array** %527, align 8, !tbaa !64
-  %529 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %530 = getelementptr inbounds %struct.Theme, %struct.Theme* %529, i32 0, i32 20
-  %531 = load %struct.nish_array*, %struct.nish_array** %530, align 8, !tbaa !65
-  %532 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %533 = getelementptr inbounds %struct.Theme, %struct.Theme* %532, i32 0, i32 21
-  %534 = load %struct.nish_array*, %struct.nish_array** %533, align 8, !tbaa !66
-  %535 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 0
-  store i64 3, i64* %535, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %536 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 1
-  store i64 3, i64* %536, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %537 = bitcast [3 x %struct.nish_array*]* %arr.data.10 to i8*
-  %538 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.10, i64 0, i32 2
-  store i8* %537, i8** %538, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %539 = bitcast i8* %537 to %struct.nish_array**
-  %540 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %539, i64 0
-  store %struct.nish_array* %528, %struct.nish_array** %540, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %541 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %539, i64 1
-  store %struct.nish_array* %531, %struct.nish_array** %541, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %542 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %539, i64 2
-  store %struct.nish_array* %534, %struct.nish_array** %542, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %543 = call %struct.nish_array* @nish.map$arr.$Shadow$str$fn.16.nish_main$arrow1(%struct.nish_array* %arr.hdr.10)
-  %544 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %543, i64 0, i32 0
-  %545 = load i64, i64* %544, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %546 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*) to i64*
-  %547 = load i64, i64* %546, align 8
-  %548 = sub i64 %545, 1
-  %549 = mul i64 %547, %548
-  %550 = icmp eq i64 %545, 0
-  %551 = select i1 %550, i64 0, i64 %549
-  store i64 %551, i64* %join.total.1, align 8
+  %527 = getelementptr inbounds %struct.Theme, %struct.Theme* %526, i32 0, i32 17
+  %528 = load i32, i32* %527, align 4, !tbaa !63
+  %529 = call i8* @nish_str_from_i32(i32 %528)
+  %530 = call i8* @nish_str_concat(i8* %525, i8* %529)
+  %531 = call i1 @nish.Suite.eqStr(%struct.Suite* %514, i8* bitcast ({ i64, [10 x i8] }* @.str.176 to i8*), i8* %530, i8* bitcast ({ i64, [6 x i8] }* @.str.177 to i8*))
+  %532 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %533 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %534 = getelementptr inbounds %struct.Theme, %struct.Theme* %533, i32 0, i32 19
+  %535 = load %struct.nish_array*, %struct.nish_array** %534, align 8, !tbaa !64
+  %536 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %537 = getelementptr inbounds %struct.Theme, %struct.Theme* %536, i32 0, i32 20
+  %538 = load %struct.nish_array*, %struct.nish_array** %537, align 8, !tbaa !65
+  %539 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %540 = getelementptr inbounds %struct.Theme, %struct.Theme* %539, i32 0, i32 21
+  %541 = load %struct.nish_array*, %struct.nish_array** %540, align 8, !tbaa !66
+  %542 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.11, i64 0, i32 0
+  store i64 3, i64* %542, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %543 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.11, i64 0, i32 1
+  store i64 3, i64* %543, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %544 = bitcast [3 x %struct.nish_array*]* %arr.data.11 to i8*
+  %545 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.11, i64 0, i32 2
+  store i8* %544, i8** %545, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %546 = bitcast i8* %544 to %struct.nish_array**
+  %547 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %546, i64 0
+  store %struct.nish_array* %535, %struct.nish_array** %547, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %548 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %546, i64 1
+  store %struct.nish_array* %538, %struct.nish_array** %548, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %549 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %546, i64 2
+  store %struct.nish_array* %541, %struct.nish_array** %549, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %550 = call %struct.nish_array* @nish.map$arr.$Shadow$str$fn.16.nish_main$arrow1(%struct.nish_array* %arr.hdr.11)
+  %551 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %550, i64 0, i32 0
+  %552 = load i64, i64* %551, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %553 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*) to i64*
+  %554 = load i64, i64* %553, align 8
+  %555 = sub i64 %552, 1
+  %556 = mul i64 %554, %555
+  %557 = icmp eq i64 %552, 0
+  %558 = select i1 %557, i64 0, i64 %556
+  store i64 %558, i64* %join.total.1, align 8
   store i64 0, i64* %join.at.1, align 8
   br label %join.sum.1
 
 join.sum.1:
-  %552 = load i64, i64* %join.at.1, align 8
-  %553 = icmp ult i64 %552, %545
-  br i1 %553, label %join.sum.body.1, label %join.copy.1
+  %559 = load i64, i64* %join.at.1, align 8
+  %560 = icmp ult i64 %559, %552
+  br i1 %560, label %join.sum.body.1, label %join.copy.1
 
 join.sum.body.1:
-  %554 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %543, i64 0, i32 2
-  %555 = load i8*, i8** %554, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %556 = bitcast i8* %555 to i8**
-  %557 = getelementptr inbounds i8*, i8** %556, i64 %552
-  %558 = load i8*, i8** %557, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %559 = load i64, i64* %join.total.1, align 8
-  %560 = bitcast i8* %558 to i64*
-  %561 = load i64, i64* %560, align 8
-  %562 = add i64 %559, %561
-  store i64 %562, i64* %join.total.1, align 8
-  %563 = add i64 %552, 1
-  store i64 %563, i64* %join.at.1, align 8
+  %561 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %550, i64 0, i32 2
+  %562 = load i8*, i8** %561, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %563 = bitcast i8* %562 to i8**
+  %564 = getelementptr inbounds i8*, i8** %563, i64 %559
+  %565 = load i8*, i8** %564, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %566 = load i64, i64* %join.total.1, align 8
+  %567 = bitcast i8* %565 to i64*
+  %568 = load i64, i64* %567, align 8
+  %569 = add i64 %566, %568
+  store i64 %569, i64* %join.total.1, align 8
+  %570 = add i64 %559, 1
+  store i64 %570, i64* %join.at.1, align 8
   br label %join.sum.1
 
 join.copy.1:
-  %564 = load i64, i64* %join.total.1, align 8
-  %565 = icmp ugt i64 %564, 2147483647
-  %566 = add i64 %564, 9
-  %567 = select i1 %565, i64 4611686018427387904, i64 %566
-  %568 = call i8* @nish_alloc_struct(i64 %567)
-  %569 = bitcast i8* %568 to i64*
-  store i64 %564, i64* %569, align 8
-  %570 = getelementptr inbounds i8, i8* %568, i64 8
-  store i8* %570, i8** %join.p.1, align 8
+  %571 = load i64, i64* %join.total.1, align 8
+  %572 = icmp ugt i64 %571, 2147483647
+  %573 = add i64 %571, 9
+  %574 = select i1 %572, i64 4611686018427387904, i64 %573
+  %575 = call i8* @nish_alloc_struct(i64 %574)
+  %576 = bitcast i8* %575 to i64*
+  store i64 %571, i64* %576, align 8
+  %577 = getelementptr inbounds i8, i8* %575, i64 8
+  store i8* %577, i8** %join.p.1, align 8
   store i64 0, i64* %join.at.1, align 8
   br label %join.copy.body.1
 
 join.copy.body.1:
-  %571 = load i64, i64* %join.at.1, align 8
-  %572 = icmp ult i64 %571, %545
-  br i1 %572, label %join.part.1, label %join.end.1
+  %578 = load i64, i64* %join.at.1, align 8
+  %579 = icmp ult i64 %578, %552
+  br i1 %579, label %join.part.1, label %join.end.1
 
 join.part.1:
-  %573 = load i8*, i8** %join.p.1, align 8
-  %574 = icmp eq i64 %571, 0
-  %575 = select i1 %574, i64 0, i64 %547
-  %576 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*), i64 8
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %573, i8* %576, i64 %575, i1 false)
-  %577 = getelementptr inbounds i8, i8* %573, i64 %575
-  %578 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %543, i64 0, i32 2
-  %579 = load i8*, i8** %578, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %580 = bitcast i8* %579 to i8**
-  %581 = getelementptr inbounds i8*, i8** %580, i64 %571
-  %582 = load i8*, i8** %581, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %583 = bitcast i8* %582 to i64*
-  %584 = load i64, i64* %583, align 8
-  %585 = getelementptr inbounds i8, i8* %582, i64 8
-  %586 = icmp eq i64 %584, 1
-  br i1 %586, label %join.byte.1, label %join.bulk.1
+  %580 = load i8*, i8** %join.p.1, align 8
+  %581 = icmp eq i64 %578, 0
+  %582 = select i1 %581, i64 0, i64 %554
+  %583 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %580, i8* %583, i64 %582, i1 false)
+  %584 = getelementptr inbounds i8, i8* %580, i64 %582
+  %585 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %550, i64 0, i32 2
+  %586 = load i8*, i8** %585, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %587 = bitcast i8* %586 to i8**
+  %588 = getelementptr inbounds i8*, i8** %587, i64 %578
+  %589 = load i8*, i8** %588, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %590 = bitcast i8* %589 to i64*
+  %591 = load i64, i64* %590, align 8
+  %592 = getelementptr inbounds i8, i8* %589, i64 8
+  %593 = icmp eq i64 %591, 1
+  br i1 %593, label %join.byte.1, label %join.bulk.1
 
 join.byte.1:
-  %587 = load i8, i8* %585, align 1
-  store i8 %587, i8* %577, align 1
+  %594 = load i8, i8* %592, align 1
+  store i8 %594, i8* %584, align 1
   br label %join.next.1
 
 join.bulk.1:
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %577, i8* %585, i64 %584, i1 false)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %584, i8* %592, i64 %591, i1 false)
   br label %join.next.1
 
 join.next.1:
-  %588 = getelementptr inbounds i8, i8* %577, i64 %584
-  store i8* %588, i8** %join.p.1, align 8
-  %589 = add i64 %571, 1
-  store i64 %589, i64* %join.at.1, align 8
+  %595 = getelementptr inbounds i8, i8* %584, i64 %591
+  store i8* %595, i8** %join.p.1, align 8
+  %596 = add i64 %578, 1
+  store i64 %596, i64* %join.at.1, align 8
   br label %join.copy.body.1
 
 join.end.1:
-  %590 = load i8*, i8** %join.p.1, align 8
-  store i8 0, i8* %590, align 1
-  %591 = call i1 @nish.Suite.eqStr(%struct.Suite* %525, i8* bitcast ({ i64, [12 x i8] }* @.str.178 to i8*), i8* %568, i8* bitcast ({ i64, [54 x i8] }* @.str.179 to i8*))
-  %592 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %593 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %594 = getelementptr inbounds %struct.Theme, %struct.Theme* %593, i32 0, i32 22
-  %595 = load %struct.nish_array*, %struct.nish_array** %594, align 8, !tbaa !67
-  %596 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %595, i64 0, i32 0
-  %597 = load i64, i64* %596, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %598 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*) to i64*
-  %599 = load i64, i64* %598, align 8
-  %600 = sub i64 %597, 1
-  %601 = mul i64 %599, %600
-  %602 = icmp eq i64 %597, 0
-  %603 = select i1 %602, i64 0, i64 %601
-  store i64 %603, i64* %join.total.2, align 8
+  %597 = load i8*, i8** %join.p.1, align 8
+  store i8 0, i8* %597, align 1
+  %598 = call i1 @nish.Suite.eqStr(%struct.Suite* %532, i8* bitcast ({ i64, [12 x i8] }* @.str.178 to i8*), i8* %575, i8* bitcast ({ i64, [54 x i8] }* @.str.179 to i8*))
+  %599 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %600 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %601 = getelementptr inbounds %struct.Theme, %struct.Theme* %600, i32 0, i32 22
+  %602 = load %struct.nish_array*, %struct.nish_array** %601, align 8, !tbaa !67
+  %603 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %602, i64 0, i32 0
+  %604 = load i64, i64* %603, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %605 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*) to i64*
+  %606 = load i64, i64* %605, align 8
+  %607 = sub i64 %604, 1
+  %608 = mul i64 %606, %607
+  %609 = icmp eq i64 %604, 0
+  %610 = select i1 %609, i64 0, i64 %608
+  store i64 %610, i64* %join.total.2, align 8
   store i64 0, i64* %join.at.2, align 8
   br label %join.sum.2
 
 join.sum.2:
-  %604 = load i64, i64* %join.at.2, align 8
-  %605 = icmp ult i64 %604, %597
-  br i1 %605, label %join.sum.body.2, label %join.copy.2
+  %611 = load i64, i64* %join.at.2, align 8
+  %612 = icmp ult i64 %611, %604
+  br i1 %612, label %join.sum.body.2, label %join.copy.2
 
 join.sum.body.2:
-  %606 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %595, i64 0, i32 2
-  %607 = load i8*, i8** %606, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %608 = bitcast i8* %607 to i8**
-  %609 = getelementptr inbounds i8*, i8** %608, i64 %604
-  %610 = load i8*, i8** %609, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %611 = load i64, i64* %join.total.2, align 8
-  %612 = bitcast i8* %610 to i64*
-  %613 = load i64, i64* %612, align 8
-  %614 = add i64 %611, %613
-  store i64 %614, i64* %join.total.2, align 8
-  %615 = add i64 %604, 1
-  store i64 %615, i64* %join.at.2, align 8
+  %613 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %602, i64 0, i32 2
+  %614 = load i8*, i8** %613, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %615 = bitcast i8* %614 to i8**
+  %616 = getelementptr inbounds i8*, i8** %615, i64 %611
+  %617 = load i8*, i8** %616, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %618 = load i64, i64* %join.total.2, align 8
+  %619 = bitcast i8* %617 to i64*
+  %620 = load i64, i64* %619, align 8
+  %621 = add i64 %618, %620
+  store i64 %621, i64* %join.total.2, align 8
+  %622 = add i64 %611, 1
+  store i64 %622, i64* %join.at.2, align 8
   br label %join.sum.2
 
 join.copy.2:
-  %616 = load i64, i64* %join.total.2, align 8
-  %617 = icmp ugt i64 %616, 2147483647
-  %618 = add i64 %616, 9
-  %619 = select i1 %617, i64 4611686018427387904, i64 %618
-  %620 = call i8* @nish_alloc_struct(i64 %619)
-  %621 = bitcast i8* %620 to i64*
-  store i64 %616, i64* %621, align 8
-  %622 = getelementptr inbounds i8, i8* %620, i64 8
-  store i8* %622, i8** %join.p.2, align 8
+  %623 = load i64, i64* %join.total.2, align 8
+  %624 = icmp ugt i64 %623, 2147483647
+  %625 = add i64 %623, 9
+  %626 = select i1 %624, i64 4611686018427387904, i64 %625
+  %627 = call i8* @nish_alloc_struct(i64 %626)
+  %628 = bitcast i8* %627 to i64*
+  store i64 %623, i64* %628, align 8
+  %629 = getelementptr inbounds i8, i8* %627, i64 8
+  store i8* %629, i8** %join.p.2, align 8
   store i64 0, i64* %join.at.2, align 8
   br label %join.copy.body.2
 
 join.copy.body.2:
-  %623 = load i64, i64* %join.at.2, align 8
-  %624 = icmp ult i64 %623, %597
-  br i1 %624, label %join.part.2, label %join.end.2
+  %630 = load i64, i64* %join.at.2, align 8
+  %631 = icmp ult i64 %630, %604
+  br i1 %631, label %join.part.2, label %join.end.2
 
 join.part.2:
-  %625 = load i8*, i8** %join.p.2, align 8
-  %626 = icmp eq i64 %623, 0
-  %627 = select i1 %626, i64 0, i64 %599
-  %628 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*), i64 8
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %625, i8* %628, i64 %627, i1 false)
-  %629 = getelementptr inbounds i8, i8* %625, i64 %627
-  %630 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %595, i64 0, i32 2
-  %631 = load i8*, i8** %630, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %632 = bitcast i8* %631 to i8**
-  %633 = getelementptr inbounds i8*, i8** %632, i64 %623
-  %634 = load i8*, i8** %633, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %635 = bitcast i8* %634 to i64*
-  %636 = load i64, i64* %635, align 8
-  %637 = getelementptr inbounds i8, i8* %634, i64 8
-  %638 = icmp eq i64 %636, 1
-  br i1 %638, label %join.byte.2, label %join.bulk.2
+  %632 = load i8*, i8** %join.p.2, align 8
+  %633 = icmp eq i64 %630, 0
+  %634 = select i1 %633, i64 0, i64 %606
+  %635 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.10 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %632, i8* %635, i64 %634, i1 false)
+  %636 = getelementptr inbounds i8, i8* %632, i64 %634
+  %637 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %602, i64 0, i32 2
+  %638 = load i8*, i8** %637, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %639 = bitcast i8* %638 to i8**
+  %640 = getelementptr inbounds i8*, i8** %639, i64 %630
+  %641 = load i8*, i8** %640, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %642 = bitcast i8* %641 to i64*
+  %643 = load i64, i64* %642, align 8
+  %644 = getelementptr inbounds i8, i8* %641, i64 8
+  %645 = icmp eq i64 %643, 1
+  br i1 %645, label %join.byte.2, label %join.bulk.2
 
 join.byte.2:
-  %639 = load i8, i8* %637, align 1
-  store i8 %639, i8* %629, align 1
+  %646 = load i8, i8* %644, align 1
+  store i8 %646, i8* %636, align 1
   br label %join.next.2
 
 join.bulk.2:
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %629, i8* %637, i64 %636, i1 false)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %636, i8* %644, i64 %643, i1 false)
   br label %join.next.2
 
 join.next.2:
-  %640 = getelementptr inbounds i8, i8* %629, i64 %636
-  store i8* %640, i8** %join.p.2, align 8
-  %641 = add i64 %623, 1
-  store i64 %641, i64* %join.at.2, align 8
+  %647 = getelementptr inbounds i8, i8* %636, i64 %643
+  store i8* %647, i8** %join.p.2, align 8
+  %648 = add i64 %630, 1
+  store i64 %648, i64* %join.at.2, align 8
   br label %join.copy.body.2
 
 join.end.2:
-  %642 = load i8*, i8** %join.p.2, align 8
-  store i8 0, i8* %642, align 1
-  %643 = call i8* @nish_str_concat(i8* %620, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %644 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %645 = getelementptr inbounds %struct.Theme, %struct.Theme* %644, i32 0, i32 23
-  %646 = load i32, i32* %645, align 4, !tbaa !68
-  %647 = call i8* @nish_str_from_i32(i32 %646)
-  %648 = call i8* @nish_str_concat(i8* %643, i8* %647)
-  %649 = call i8* @nish_str_concat(i8* %648, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %650 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %651 = getelementptr inbounds %struct.Theme, %struct.Theme* %650, i32 0, i32 24
-  %652 = load i32, i32* %651, align 4, !tbaa !69
-  %653 = call i8* @nish_str_from_i32(i32 %652)
-  %654 = call i8* @nish_str_concat(i8* %649, i8* %653)
-  %655 = call i8* @nish_str_concat(i8* %654, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %656 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %657 = getelementptr inbounds %struct.Theme, %struct.Theme* %656, i32 0, i32 25
-  %658 = load i32, i32* %657, align 4, !tbaa !70
-  %659 = call i8* @nish_str_from_i32(i32 %658)
-  %660 = call i8* @nish_str_concat(i8* %655, i8* %659)
-  %661 = call i1 @nish.Suite.eqStr(%struct.Suite* %592, i8* bitcast ({ i64, [9 x i8] }* @.str.180 to i8*), i8* %660, i8* bitcast ({ i64, [21 x i8] }* @.str.181 to i8*))
-  %662 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %649 = load i8*, i8** %join.p.2, align 8
+  store i8 0, i8* %649, align 1
+  %650 = call i8* @nish_str_concat(i8* %627, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %651 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %652 = getelementptr inbounds %struct.Theme, %struct.Theme* %651, i32 0, i32 23
+  %653 = load i32, i32* %652, align 4, !tbaa !68
+  %654 = call i8* @nish_str_from_i32(i32 %653)
+  %655 = call i8* @nish_str_concat(i8* %650, i8* %654)
+  %656 = call i8* @nish_str_concat(i8* %655, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %657 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %658 = getelementptr inbounds %struct.Theme, %struct.Theme* %657, i32 0, i32 24
+  %659 = load i32, i32* %658, align 4, !tbaa !69
+  %660 = call i8* @nish_str_from_i32(i32 %659)
+  %661 = call i8* @nish_str_concat(i8* %656, i8* %660)
+  %662 = call i8* @nish_str_concat(i8* %661, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %663 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %664 = getelementptr inbounds %struct.Theme, %struct.Theme* %663, i32 0, i32 26
-  %665 = load i32, i32* %664, align 4, !tbaa !71
+  %664 = getelementptr inbounds %struct.Theme, %struct.Theme* %663, i32 0, i32 25
+  %665 = load i32, i32* %664, align 4, !tbaa !70
   %666 = call i8* @nish_str_from_i32(i32 %665)
-  %667 = call i8* @nish_str_concat(i8* %666, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %668 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %669 = getelementptr inbounds %struct.Theme, %struct.Theme* %668, i32 0, i32 27
-  %670 = load i32, i32* %669, align 4, !tbaa !72
-  %671 = call i8* @nish_str_from_i32(i32 %670)
-  %672 = call i8* @nish_str_concat(i8* %667, i8* %671)
-  %673 = call i8* @nish_str_concat(i8* %672, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %674 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %675 = getelementptr inbounds %struct.Theme, %struct.Theme* %674, i32 0, i32 28
-  %676 = load i32, i32* %675, align 4, !tbaa !73
-  %677 = call i8* @nish_str_from_i32(i32 %676)
-  %678 = call i8* @nish_str_concat(i8* %673, i8* %677)
-  %679 = call i1 @nish.Suite.eqStr(%struct.Suite* %662, i8* bitcast ({ i64, [12 x i8] }* @.str.182 to i8*), i8* %678, i8* bitcast ({ i64, [12 x i8] }* @.str.183 to i8*))
-  %680 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %667 = call i8* @nish_str_concat(i8* %662, i8* %666)
+  %668 = call i1 @nish.Suite.eqStr(%struct.Suite* %599, i8* bitcast ({ i64, [9 x i8] }* @.str.180 to i8*), i8* %667, i8* bitcast ({ i64, [21 x i8] }* @.str.181 to i8*))
+  %669 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %670 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %671 = getelementptr inbounds %struct.Theme, %struct.Theme* %670, i32 0, i32 26
+  %672 = load i32, i32* %671, align 4, !tbaa !71
+  %673 = call i8* @nish_str_from_i32(i32 %672)
+  %674 = call i8* @nish_str_concat(i8* %673, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %675 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %676 = getelementptr inbounds %struct.Theme, %struct.Theme* %675, i32 0, i32 27
+  %677 = load i32, i32* %676, align 4, !tbaa !72
+  %678 = call i8* @nish_str_from_i32(i32 %677)
+  %679 = call i8* @nish_str_concat(i8* %674, i8* %678)
+  %680 = call i8* @nish_str_concat(i8* %679, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %681 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %682 = getelementptr inbounds %struct.Theme, %struct.Theme* %681, i32 0, i32 29
-  %683 = load double, double* %682, align 8, !tbaa !74
-  %684 = call i8* @nish_str_from_f64(double %683)
-  %685 = call i8* @nish_str_concat(i8* %684, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %686 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %687 = getelementptr inbounds %struct.Theme, %struct.Theme* %686, i32 0, i32 30
-  %688 = load double, double* %687, align 8, !tbaa !75
-  %689 = call i8* @nish_str_from_f64(double %688)
-  %690 = call i8* @nish_str_concat(i8* %685, i8* %689)
-  %691 = call i1 @nish.Suite.eqStr(%struct.Suite* %680, i8* bitcast ({ i64, [17 x i8] }* @.str.184 to i8*), i8* %690, i8* bitcast ({ i64, [8 x i8] }* @.str.185 to i8*))
-  %692 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %682 = getelementptr inbounds %struct.Theme, %struct.Theme* %681, i32 0, i32 28
+  %683 = load i32, i32* %682, align 4, !tbaa !73
+  %684 = call i8* @nish_str_from_i32(i32 %683)
+  %685 = call i8* @nish_str_concat(i8* %680, i8* %684)
+  %686 = call i1 @nish.Suite.eqStr(%struct.Suite* %669, i8* bitcast ({ i64, [12 x i8] }* @.str.182 to i8*), i8* %685, i8* bitcast ({ i64, [12 x i8] }* @.str.183 to i8*))
+  %687 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %688 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %689 = getelementptr inbounds %struct.Theme, %struct.Theme* %688, i32 0, i32 29
+  %690 = load double, double* %689, align 8, !tbaa !74
+  %691 = call i8* @nish_str_from_f64(double %690)
+  %692 = call i8* @nish_str_concat(i8* %691, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %693 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %694 = getelementptr inbounds %struct.Theme, %struct.Theme* %693, i32 0, i32 31
-  %695 = load double, double* %694, align 8, !tbaa !76
+  %694 = getelementptr inbounds %struct.Theme, %struct.Theme* %693, i32 0, i32 30
+  %695 = load double, double* %694, align 8, !tbaa !75
   %696 = call i8* @nish_str_from_f64(double %695)
-  %697 = call i8* @nish_str_concat(i8* %696, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %698 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %699 = getelementptr inbounds %struct.Theme, %struct.Theme* %698, i32 0, i32 32
-  %700 = load double, double* %699, align 8, !tbaa !77
-  %701 = call i8* @nish_str_from_f64(double %700)
-  %702 = call i8* @nish_str_concat(i8* %697, i8* %701)
-  %703 = call i8* @nish_str_concat(i8* %702, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %704 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
-  %705 = getelementptr inbounds %struct.Theme, %struct.Theme* %704, i32 0, i32 33
-  %706 = load double, double* %705, align 8, !tbaa !78
-  %707 = call i8* @nish_str_from_f64(double %706)
-  %708 = call i8* @nish_str_concat(i8* %703, i8* %707)
-  %709 = call i1 @nish.Suite.eqStr(%struct.Suite* %692, i8* bitcast ({ i64, [14 x i8] }* @.str.186 to i8*), i8* %708, i8* bitcast ({ i64, [12 x i8] }* @.str.187 to i8*))
-  %710 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %711 = call i32 @nish.Suite.done(%struct.Suite* %710)
+  %697 = call i8* @nish_str_concat(i8* %692, i8* %696)
+  %698 = call i1 @nish.Suite.eqStr(%struct.Suite* %687, i8* bitcast ({ i64, [17 x i8] }* @.str.184 to i8*), i8* %697, i8* bitcast ({ i64, [8 x i8] }* @.str.185 to i8*))
+  %699 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %700 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %701 = getelementptr inbounds %struct.Theme, %struct.Theme* %700, i32 0, i32 31
+  %702 = load double, double* %701, align 8, !tbaa !76
+  %703 = call i8* @nish_str_from_f64(double %702)
+  %704 = call i8* @nish_str_concat(i8* %703, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %705 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %706 = getelementptr inbounds %struct.Theme, %struct.Theme* %705, i32 0, i32 32
+  %707 = load double, double* %706, align 8, !tbaa !77
+  %708 = call i8* @nish_str_from_f64(double %707)
+  %709 = call i8* @nish_str_concat(i8* %704, i8* %708)
+  %710 = call i8* @nish_str_concat(i8* %709, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %711 = load %struct.Theme*, %struct.Theme** %f.addr, align 8
+  %712 = getelementptr inbounds %struct.Theme, %struct.Theme* %711, i32 0, i32 33
+  %713 = load double, double* %712, align 8, !tbaa !78
+  %714 = call i8* @nish_str_from_f64(double %713)
+  %715 = call i8* @nish_str_concat(i8* %710, i8* %714)
+  %716 = call i1 @nish.Suite.eqStr(%struct.Suite* %699, i8* bitcast ({ i64, [14 x i8] }* @.str.186 to i8*), i8* %715, i8* bitcast ({ i64, [12 x i8] }* @.str.187 to i8*))
+  %717 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %718 = call i32 @nish.Suite.done(%struct.Suite* %717)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %711
+  ret i32 %718
 }
 
 define hidden noundef nonnull align 8 i8* @show$arrow0(%struct.Shadow* noundef nonnull readonly align 8 dereferenceable(48) nocapture %s) #1 {

@@ -45,6 +45,9 @@ PASS  a long pointer shared
 PASS  a long pointer shared by thousands
 PASS  a colour name
 PASS  five digits
+PASS  four digits, whose alpha is first or last
+PASS  eight digits, whose alpha is first or last
+PASS  a colour as a function
 PASS  a digit that is not one
 PASS  two components
 PASS  a component over 1
@@ -82,6 +85,44 @@ PASS  an inset of 1
 PASS  a text style of text
 PASS  a text style with no weight
 PASS  a value of too many members
+PASS  a line height of "24"
+PASS  a text style with a line height of "24"
+PASS  a line height of "1.5"
+PASS  a text style with a line height of "1.5"
+PASS  a line height of "24px"
+PASS  a text style with a line height of "24px"
+PASS  a line height of "1.5rem"
+PASS  a text style with a line height of "1.5rem"
+PASS  a line height of "normal"
+PASS  a text style with a line height of "normal"
+PASS  a line height of "AUTO"
+PASS  a text style with a line height of "AUTO"
+PASS  a line height of { "value": 24, "unit": "px" }
+PASS  a text style with a line height of { "value": 24, "unit": "px" }
+PASS  a line height of 24
+PASS  a line height of a number token
+PASS  a line height in the theme
+PASS  a text style with a line height that is a dimension
+PASS  a text style with a line height that is a spacing
+PASS  a text style with a line height that is a sizing
+PASS  a text style with a line height of 1.5
+PASS  a text style with a line height of nothing
+PASS  a text style with a line height that goes round
+PASS  two families in one text
+PASS  two families in the text of a text style
+PASS  a comma in a name of a list
+PASS  two corners
+PASS  two corners with no unit
+PASS  a space of AUTO
+PASS  a size in em
+PASS  a size of a share
+PASS  a sum
+PASS  an opacity of text
+PASS  an opacity past the cap
+PASS  a share of no digits
+PASS  a letter spacing at the cap
+PASS  a letter spacing past the cap
+PASS  a letter spacing past the cap below 0
 PASS  a length for a colour
 PASS  a colour seen through
 PASS  a colour seen through, of its own
@@ -98,4 +139,4 @@ PASS  an escape in a path
 PASS  an escape in a type
 PASS  a cut before a character
 PASS  a long name
-ui tokens refused: 100 passed, 0 failed, 0 skipped
+ui tokens refused: 141 passed, 0 failed, 0 skipped

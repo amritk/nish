@@ -1,7 +1,6 @@
 /**
- * `nish/ui/tokens` reads a design token file into a `Theme`: the JSON that
- * Figma, Tokens Studio and other design tools export, in the format of the
- * Design Tokens Community Group (DTCG), Format Module 2025.10.
+ * `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format
+ * of the Design Tokens Community Group (DTCG), Format Module 2025.10.
  *
  *     import { themeFromTokens } from "nish/ui/tokens"
  *
@@ -25,18 +24,26 @@
  * defines, such as `cubicBezier`, is left out, and `themeToken` does not have it:
  * nothing in the theme draws it. `$extensions` and `$description` are ignored.
  *
- * **What Tokens Studio writes.** Its own names of types are read as the ones they
- * stand for: `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`,
- * `paragraphSpacing` and `paragraphIndent` are lengths, and `fontFamilies`,
- * `fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what they are. Those
- * that no theme draws, such as `textCase`, are left out.
+ * **Names and forms of Tokens Studio.** These come from the documentation of its
+ * Figma plugin. No file that the plugin exported was tried. Its own names of types
+ * are read as the ones they stand for: `borderRadius`, `borderWidth`, `spacing`,
+ * `sizing`, `fontSizes`, `paragraphSpacing` and `paragraphIndent` are lengths, and
+ * `fontFamilies`, `fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what
+ * they are. Those that no theme draws, such as `textCase`, are left out.
  *
- * Its short forms are read too: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
- * duration `"200ms"`, a colour `"#2563eb"`, a weight `"Semi Bold"` or `"600"`, a
- * line height `"1.5"` or `"150%"`, a letter spacing `"2%"` of the font's size, and
- * a shadow with `x`, `y` and `"type": "innerShadow"`. A length with no unit is in
- * pixels, and a `rem` is 16 of them. A sum, as `"{space.1} * 2"`, and a line
- * height in pixels are not read.
+ * These short forms are read: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
+ * duration `"200ms"`, a colour `"#25e"` or `"#2563eb"`, a weight `"Semi Bold"` or
+ * `"600"`, a line height `"150%"`, an opacity `"0.5"` or `"50%"`, a letter spacing
+ * `"2%"` of the font's size, and a shadow with `x`, `y` and `"type": "innerShadow"`.
+ * A length with no unit is in pixels, and a `rem` is 16 of them.
+ *
+ * Every other form is refused, and three of them because they would be read
+ * wrongly. A line height is a multiple of the font's size here, and the plugin's
+ * `"24"` is 24 pixels: only a percentage is read, or a number where the format has
+ * one, in a `number` token or a text style. The plugin writes the alpha of
+ * `"#80ffff00"` first and CSS writes it last: a colour with an alpha is an object.
+ * A family `"Arial, Helvetica"` is two names to the plugin and one to the format:
+ * several names are an array.
  *
  * A colour in a space other than `srgb` or `hsl` is read from its
  * `hex`, and refused when it has none.
@@ -701,34 +708,40 @@ class TokenReader {
       : this.decimal(text, what)
   }
 
-  /** Reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` into `ink` and `alpha`; false for any other text. */
+  /**
+   * A line height as a multiple of the font's size: a percentage, or a number
+   * when `isPlain` says that one is a multiple where `v` is. Every other text is
+   * a length to Tokens Studio, `"24"` too.
+   */
+  multiple(v: JsonValue, what: string, isPlain: boolean): f64 {
+    const m = this.settle(v)
+    if ((isPlain && this.doc.kind(m) === JSON_VALUE_NUMBER) || this.doc.string(m).endsWith("%")) {
+      return this.ratio(m, what)
+    }
+    this.fail(`${what} is not a line height as a share of the font's size, such as "150%"`)
+    return 0.0
+  }
+
+  /**
+   * Reads `#rgb` or `#rrggbb` into `ink`; false for any other text. One with an
+   * alpha has it first in Tokens Studio and last in CSS, so it is not read.
+   */
   hex(text: string): boolean {
     const n: i32 = toI32(text.length)
-    if (!text.startsWith("#") || (n !== 4 && n !== 5 && n !== 7 && n !== 9)) {
+    if (!text.startsWith("#") || (n !== 4 && n !== 7)) {
       return false
     }
-    const wide = n >= 7
-    const step: i32 = wide ? 2 : 1
     let ink: i32 = 0
-    let alpha: i32 = 255
-    for (let i: i32 = 0; i < 4; i += 1) {
-      const at: i32 = i * step + 1
-      if (at >= n) {
-        break
-      }
-      const high = hexAt(text, at)
-      const low = wide ? hexAt(text, at + 1) : high
+    for (let i: i32 = 0; i < 3; i += 1) {
+      const high = hexAt(text, n === 7 ? i * 2 + 1 : i + 1)
+      const low = n === 7 ? hexAt(text, i * 2 + 2) : high
       if (high < 0 || low < 0) {
         return false
       }
-      if (i < 3) {
-        ink = (ink << 8) | (high << 4) | low
-      } else {
-        alpha = (high << 4) | low
-      }
+      ink = (ink << 8) | (high << 4) | low
     }
     this.ink = ink
-    this.alpha = toF64(alpha) / 255.0
+    this.alpha = 1.0
     return true
   }
 
@@ -752,7 +765,7 @@ class TokenReader {
     const c = this.settle(v)
     if (doc.kind(c) !== JSON_VALUE_OBJECT) {
       if (!this.hex(doc.string(c))) {
-        this.fail('its colour is neither an object with a colorSpace nor "#rrggbb"')
+        this.fail('its colour is neither "#rrggbb" nor an object with a colorSpace, which can have an alpha')
       }
       return
     }
@@ -807,7 +820,7 @@ class TokenReader {
     return value
   }
 
-  /** The families of a font: a name, or an array of names. */
+  /** The families of a font: a name with no comma in it, or an array of names. */
   families(v: JsonValue): string[] {
     const doc = this.doc
     const names: string[] = []
@@ -822,6 +835,8 @@ class TokenReader {
       const name = doc.string(isArray ? this.settle(doc.at(f, i)) : f)
       if (name === "") {
         this.fail("its font family is neither a name nor a list of names")
+      } else if (!isArray && name.includes(",")) {
+        this.failShowing("its font family has a comma in it, and several names are an array:", name, "")
       }
       names.push(name)
     }
@@ -883,8 +898,22 @@ class TokenReader {
     const spacing = doc.string(gap).endsWith("%")
       ? this.ratio(gap, "letterSpacing") * size
       : this.length(gap, "letterSpacing")
-    const height = this.ratio(doc.get(t, "lineHeight"), "lineHeight")
+    if (!(Math.abs(spacing) <= TOKEN_NUMBER_MAX)) {
+      this.fail("letterSpacing is more than a thousand million pixels")
+    }
+    const leading = doc.get(t, "lineHeight")
+    const height = this.multiple(leading, "lineHeight", this.isMultiple(leading))
     return new Typography(families, size, weight, spacing, height)
+  }
+
+  /** Whether a number at `v` is a plain one, and not the 24 pixels of a length that `v` refers to. */
+  isMultiple(v: JsonValue): boolean {
+    this.settle(v)
+    if (this.problem !== null) {
+      return false
+    }
+    const token = this.target(v)
+    return token === null || this.typeOf(token) === "number"
   }
 
   /** The token, or null when it is of a type no theme draws, or wrong. */
@@ -909,7 +938,10 @@ class TokenReader {
     if (type === "number") {
       return numberToken(path, ThemeTokenType.Number, this.number(v, "its value"))
     }
-    if (type === "lineHeights" || type === "opacity") {
+    if (type === "lineHeights") {
+      return numberToken(path, ThemeTokenType.Number, this.multiple(v, "its value", false))
+    }
+    if (type === "opacity") {
       return numberToken(path, ThemeTokenType.Number, this.ratio(v, "its value"))
     }
     if (type === "fontWeight") {

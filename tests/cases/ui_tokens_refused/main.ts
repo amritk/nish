@@ -146,9 +146,12 @@ const theReferences = (t: Suite): void => {
 }
 
 const theValues = (t: Suite): void => {
-  const colour = 'its colour is neither an object with a colorSpace nor "#rrggbb"'
+  const colour = 'its colour is neither "#rrggbb" nor an object with a colorSpace, which can have an alpha'
   t.eqStr('a colour name', color('"red"'), `t: ${colour}`)
   t.eqStr('five digits', color('"#12345"'), `t: ${colour}`)
+  t.eqStr('four digits, whose alpha is first or last', color('"#f800"'), `t: ${colour}`)
+  t.eqStr('eight digits, whose alpha is first or last', color('"#80ffff00"'), `t: ${colour}`)
+  t.eqStr('a colour as a function', color('"rgba(0, 0, 0, 0.5)"'), `t: ${colour}`)
   t.eqStr('a digit that is not one', color('"#12345g"'), `t: ${colour}`)
   t.eqStr('two components', color('{ "colorSpace": "srgb", "components": [0, 0] }'), 't: its colour does not have three components')
   t.eqStr('a component over 1', color('{ "colorSpace": "srgb", "components": [0, 2, 0] }'), 't: a component of its colour is not from 0 to 1')
@@ -191,10 +194,66 @@ const theValues = (t: Suite): void => {
   t.eqStr('a value of too many members', color(`{ ${wide(17)} }`), 't: has a value of more than 16 members')
 }
 
+const style = (family: string, size: string, spacing: string, height: string): string =>
+  `{ "$type": "typography", "$value": { "fontFamily": ${family}, "fontSize": ${size}, "fontWeight": 400, "letterSpacing": ${spacing}, "lineHeight": ${height} } }`
+
+const spaced = (size: string, spacing: string): string => refusal(`{ "t": ${style('"a"', size, spacing, '1')} }`)
+
+const leading = (height: string): string => refusal(`{ "t": ${style('"a"', '"16px"', '0', height)} }`)
+
+const share: string = 'is not a line height as a share of the font\'s size, such as "150%"'
+
+const noHeight = (t: Suite, height: string): void => {
+  t.eqStr(`a line height of ${height}`, refusal(one('lineHeights', height)), `t: its value ${share}`)
+  t.eqStr(`a text style with a line height of ${height}`, leading(height), `t: lineHeight ${share}`)
+}
+
+const noLength = (t: Suite, type: string): void => {
+  t.eqStr(`a text style with a line height that is a ${type}`, refusal(`{ "a": { "$type": "${type}", "$value": 24 }, "t": ${style('"a"', '1', '0', '"{a}"')} }`), `t: lineHeight ${share}`)
+}
+
+// What Tokens Studio documents and this reader does not take: each is refused, and none is read as something else.
+const theStudio = (t: Suite): void => {
+  noHeight(t, '"24"')
+  noHeight(t, '"1.5"')
+  noHeight(t, '"24px"')
+  noHeight(t, '"1.5rem"')
+  noHeight(t, '"normal"')
+  noHeight(t, '"AUTO"')
+  noHeight(t, '{ "value": 24, "unit": "px" }')
+  t.eqStr('a line height of 24', refusal(one('lineHeights', '24')), `t: its value ${share}`)
+  t.eqStr('a line height of a number token', refusal('{ "n": { "$type": "number", "$value": 24 }, "t": { "$type": "lineHeights", "$value": "{n}" } }'), `t: its value ${share}`)
+  t.eqStr('a line height in the theme', refusal('{ "font": { "line-height": { "normal": { "$type": "lineHeights", "$value": "24" } } } }'), `font.line-height.normal: its value ${share}`)
+  noLength(t, 'dimension')
+  noLength(t, 'spacing')
+  noLength(t, 'sizing')
+  t.eqStr('a text style with a line height of 1.5', leading('1.5'), 'read')
+  t.eqStr('a text style with a line height of nothing', leading('"{lh}"'), 't: refers to "lh", which is not the path of a token')
+  t.eqStr('a text style with a line height that goes round', refusal(`{ "t": ${style('"a"', '1', '0', '"{a}"')}, "a": { "$value": "{b}" }, "b": { "$value": "{a}" } }`), 't: refers to itself, through the references it follows')
+  t.eqStr('two families in one text', refusal(one('fontFamilies', '"Arial, Helvetica"')), 't: its font family has a comma in it, and several names are an array: "Arial, Helvetica"')
+  t.eqStr('two families in the text of a text style', refusal(`{ "t": ${style('"Arial, Helvetica"', '1', '0', '1')} }`), 't: its font family has a comma in it, and several names are an array: "Arial, Helvetica"')
+  t.eqStr('a comma in a name of a list', refusal(one('fontFamily', '["Arial, Helvetica"]')), 'read')
+  const length = 'is not a number, of at most a thousand million, with the unit px or rem'
+  t.eqStr('two corners', refusal(one('borderRadius', '"8px 64px"')), `t: its value ${length}`)
+  t.eqStr('two corners with no unit', refusal(one('borderRadius', '"8 64"')), `t: its value ${length}`)
+  t.eqStr('a space of AUTO', refusal(one('spacing', '"AUTO"')), `t: its value ${length}`)
+  t.eqStr('a size in em', refusal(one('fontSizes', '"2em"')), `t: its value ${length}`)
+  t.eqStr('a size of a share', refusal(one('sizing', '"50%"')), `t: its value ${length}`)
+  t.eqStr('a sum', refusal('{ "a": { "$type": "spacing", "$value": "4" }, "t": { "$type": "spacing", "$value": "{a} * 2" } }'), `t: its value ${length}`)
+  const number = 'is not a number of at most a thousand million'
+  t.eqStr('an opacity of text', refusal(one('opacity', '"AUTO"')), `t: its value ${number}`)
+  t.eqStr('an opacity past the cap', refusal(one('opacity', '"1000000001"')), `t: its value ${number}`)
+  t.eqStr('a share of no digits', refusal(one('lineHeights', '"AUTO%"')), `t: its value ${number}`)
+  t.eqStr('a letter spacing at the cap', spaced('"1000000000px"', '"100%"'), 'read')
+  t.eqStr('a letter spacing past the cap', spaced('"1000000000px"', '"1000000000%"'), 't: letterSpacing is more than a thousand million pixels')
+  t.eqStr('a letter spacing past the cap below 0', spaced('"1000000000px"', '"-101%"'), 't: letterSpacing is more than a thousand million pixels')
+}
+
 const theTheme = (t: Suite): void => {
+  const clear = '{ "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5 }'
   t.eqStr('a length for a colour', themed('color', 'primary', 'dimension', '"1px"'), 'color.primary: names a color of the theme, and its type is dimension')
-  t.eqStr('a colour seen through', themed('color', 'primary', 'color', '"#11223344"'), 'color.primary: is a colour of the theme, which is opaque, and its alpha is below 1')
-  t.eqStr('a colour seen through, of its own', themed('color', 'brand', 'color', '"#11223344"'), 'read')
+  t.eqStr('a colour seen through', themed('color', 'primary', 'color', clear), 'color.primary: is a colour of the theme, which is opaque, and its alpha is below 1')
+  t.eqStr('a colour seen through, of its own', themed('color', 'brand', 'color', clear), 'read')
   t.eqStr('a space below 0', themed('space', '1', 'dimension', '"-1px"'), 'space.1: is a length of the theme, which is from 0 to 10000 pixels')
   t.eqStr('a space past the cap', themed('space', '1', 'dimension', '"10001px"'), 'space.1: is a length of the theme, which is from 0 to 10000 pixels')
   t.eqStr('a number for a radius', themed('radius', 'sm', 'number', '1'), 'radius.sm: names a dimension of the theme, and its type is number')
@@ -220,6 +279,7 @@ export const main = (): i32 => {
   theTree(t)
   theReferences(t)
   theValues(t)
+  theStudio(t)
   theTheme(t)
   theMessages(t)
   return t.done()

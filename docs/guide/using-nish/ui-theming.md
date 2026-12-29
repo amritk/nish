@@ -4,8 +4,8 @@ A `Theme` holds the colours, corners, spaces and font sizes that the
 [controls](ui.md#controls) of a tree are drawn with. Every tree has one, and one `set`
 gives every control a new look in the next frame.
 
-You can write a theme in code, or make it from the design tokens your designer exports
-from Figma or Tokens Studio.
+You can write a theme in code, or make it from a file of design tokens in the W3C DTCG
+format.
 
 | You need | Reach for |
 | --- | --- |
@@ -174,13 +174,17 @@ import-tokens: color.primary: refers to "bleu", which is not the path of a token
 
 ### Get the file out of your design tool
 
-- **Tokens Studio**: choose the W3C DTCG format in the plugin's settings, then export one
-  token set as a JSON file. [Its own names and short forms](#what-tokens-studio-writes) are
-  read. The older format, whose names have no `$`, is refused.
-- **Figma variables**: export a mode of a collection as a design token file. Import each
-  mode on its own, for example `light.tokens.json` as `Light` and `dark.tokens.json` as
-  `Dark`.
-- **Any other tool**: look for "DTCG" or "W3C design tokens" among its exports.
+The file has to be JSON in the format of the
+[Design Tokens Community Group](https://www.designtokens.org/), which a tool may call
+"DTCG" or "W3C design tokens". **No export of Figma or of Tokens Studio was tried with
+this reader**, so check the result of yours.
+
+- **Import one set or one mode at a time**, for example `light.tokens.json` as `Light` and
+  `dark.tokens.json` as `Dark`.
+- **When a token is refused**, the error names it. Write its value in one of the forms
+  below, in the tool or in the file, and import it again.
+- **From Tokens Studio**, see [which of its names and forms are read](#names-and-forms-of-tokens-studio).
+  Its older format, whose names have no `$`, is refused.
 
 A file seldom uses [the names a theme has](#the-tokens-of-a-theme). Add a group that
 points them at yours, as `color.primary` above points at `blue`.
@@ -267,25 +271,42 @@ Groups, a `$type` that a group gives its tokens, references (`"{blue}"`), JSON p
 A reference to a token that is not there, references that go round in a circle, a value
 that does not fit its type, and `$extends` are errors.
 
-### What Tokens Studio writes
+### Names and forms of Tokens Studio
 
-Tokens Studio has type names of its own, and each is read as the type it stands for:
+Tokens Studio has type names of its own. The ones below are read, by what its
+documentation says they mean:
 
-| In the file | Read as |
-| --- | --- |
-| `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`, `paragraphSpacing`, `paragraphIndent` | `dimension` |
-| `fontFamilies`, `fontWeights`, `boxShadow` | `fontFamily`, `fontWeight`, `shadow` |
-| `lineHeights`, `opacity` | `number` |
+| In the file | Read as | Forms that are read |
+| --- | --- | --- |
+| `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`, `paragraphSpacing`, `paragraphIndent` | `dimension` | `"16px"`, `"1rem"`, `"16"`, `16` |
+| `fontFamilies` | `fontFamily` | `"Inter"`, `["Inter", "Arial"]` |
+| `fontWeights` | `fontWeight` | `"Semi Bold"`, `"600"`, `600` |
+| `lineHeights` | `number` | `"150%"` |
+| `opacity` | `number` | `"50%"`, `"0.5"`, `0.5` |
+| `boxShadow` | `shadow` | one shadow, or a list of them |
 
-- **Short forms are read**: `"16px"`, `"1rem"`, `"16"` and `16` for a length, `"#1d4ed8"`
-  for a colour, `"Semi Bold"` for a weight and `"150%"` for a line height. A length with no
-  unit is in pixels.
-- **Export one token set at a time.** A file of several sets puts each in a group with the
-  set's name, and a reference such as `"{blue}"` does not have that name in it.
-- **These are errors**: a sum such as `"{space.1} * 2"`, a colour as `"rgba(…)"`, and a line
-  height of `"AUTO"` or in pixels. Write the plain value in their place.
-- **A colour modifier is skipped**, because it is in `$extensions`: the colour is the one
-  before it was changed.
+A length with no unit is in pixels, and a `rem` is 16 pixels whatever base size is set in
+the tool. A colour is `"#1d4ed8"` or `"#15d"`.
+
+**A form that is not in the table is an error.** These are some of them, with what to
+write in their place:
+
+- **A line height in pixels**, `"24px"` or `"24"`, and `"normal"`. A line height is a multiple
+  of the font's size here: write a percentage. The `lineHeight` of a text style can also be
+  a JSON number, `1.5`.
+- **A colour of eight digits**, whose alpha is first in Tokens Studio and last in CSS, and
+  `"rgba(…)"`. Write an object, as `{ "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.25 }`.
+- **Families in one text**, `"Inter, Arial"`. Write a list.
+- **A sum** such as `"{space.1} * 2"`, several lengths such as `"8px 64px"`, a size in `em`,
+  and `"AUTO"`. Write one plain length.
+- **A `number` in quotes**, `"4"`. Write `4`.
+
+A text style needs all five of its parts: family, size, weight, letter spacing and line
+height. A colour modifier is skipped without an error, because it is in `$extensions`: the
+colour is the one before it was changed.
+
+A file of several token sets puts each in a group with the set's name, and a reference such
+as `"{blue}"` does not have that name in it, so it is an error.
 
 ## Tokens of your own
 

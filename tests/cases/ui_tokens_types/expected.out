@@ -3,8 +3,7 @@ PASS  srgb, with alpha and none
 PASS  hsl
 PASS  another space, by its hex
 PASS  three digits
-PASS  four digits
-PASS  eight digits
+PASS  six digits in capitals
 PASS  a dimension in px
 PASS  a dimension in rem
 PASS  a dimension as text
@@ -44,6 +43,7 @@ PASS  its opacity
 PASS  its shadow
 PASS  its text style, spaced by a share of the size
 PASS  and by a length
+PASS  and a line height that is a number token
 PASS  its types nothing draws are left out
 PASS  a file of every path is read
 PASS  the colours

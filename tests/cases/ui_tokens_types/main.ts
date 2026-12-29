@@ -51,7 +51,7 @@ const TYPES: string = `{
     "srgb": { "$value": { "colorSpace": "srgb", "components": [1, 0.5, "none"], "alpha": 0.25 } },
     "hsl": { "$value": { "colorSpace": "hsl", "components": [217, 91, 60] } },
     "p3": { "$value": { "colorSpace": "display-p3", "components": [0.2, 0.4, 0.9], "hex": "#2563EB" } },
-    "h3": { "$value": "#f80" }, "h4": { "$value": "#f800" }, "h8": { "$value": "#ff880080" }
+    "h3": { "$value": "#f80" }, "h6": { "$value": "#FF8800" }
   },
   "d": { "$type": "dimension",
     "px": { "$value": { "value": -3.5, "unit": "px" } }, "rem": { "$value": { "value": 1.5, "unit": "rem" } },
@@ -116,8 +116,9 @@ const STUDIO: string = `{
     "text": { "$value": "650" }, "semi": { "$value": "Semi Bold" }, "extra": { "$value": "ExtraLight" },
     "caps": { "$value": "Bold" }, "ultra": { "$value": "ultra-black" }
   },
-  "line": { "$type": "lineHeights", "share": { "$value": "150%" }, "text": { "$value": "1.5" }, "number": { "$value": 2 } },
-  "faint": { "$type": "opacity", "$value": "25%" },
+  "line": { "$type": "lineHeights", "share": { "$value": "150%" }, "part": { "$value": "87.5%" } },
+  "times": { "$type": "number", "$value": 1.25 },
+  "faint": { "$type": "opacity", "share": { "$value": "25%" }, "text": { "$value": "0.5" }, "number": { "$value": 1 } },
   "tight": { "$type": "letterSpacing", "$value": "-10%" },
   "drop": { "$type": "boxShadow", "$value": [
     { "color": "#000000", "x": "0", "y": 2, "blur": "4", "spread": "0", "type": "dropShadow" },
@@ -125,7 +126,9 @@ const STUDIO: string = `{
   "body": { "$type": "typography", "$value": { "fontFamily": "{family}", "fontWeight": "Regular", "fontSize": "20",
     "letterSpacing": "{tight}", "lineHeight": "{line.share}", "paragraphSpacing": "0", "textCase": "none" } },
   "plain": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontWeight": "400", "fontSize": "20px",
-    "letterSpacing": "1px", "lineHeight": "1.2" } },
+    "letterSpacing": "1px", "lineHeight": 1.2 } },
+  "named": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontWeight": "400", "fontSize": "20px",
+    "letterSpacing": "1", "lineHeight": "{times}" } },
   "undrawn": {
     "a": { "$type": "text", "$value": "x" }, "b": { "$type": "textCase", "$value": "x" },
     "c": { "$type": "textDecoration", "$value": "x" }, "d": { "$type": "composition", "$value": { "fill": "x" } },
@@ -167,8 +170,7 @@ export const main = (): i32 => {
   t.eqStr('hsl', show(types, 'c.hsl'), '#3c83f6@1')
   t.eqStr('another space, by its hex', show(types, 'c.p3'), '#2563eb@1')
   t.eqStr('three digits', show(types, 'c.h3'), '#ff8800@1')
-  t.eqStr('four digits', show(types, 'c.h4'), '#ff8800@0')
-  t.eqStr('eight digits', show(types, 'c.h8'), '#ff8800@0.5019607843137255')
+  t.eqStr('six digits in capitals', show(types, 'c.h6'), '#ff8800@1')
   t.eqStr('a dimension in px', show(types, 'd.px'), '-3.5')
   t.eqStr('a dimension in rem', show(types, 'd.rem'), '24')
   t.eqStr('a dimension as text', `${show(types, 'd.text')} ${show(types, 'd.textrem')}`, '12 8')
@@ -206,11 +208,12 @@ export const main = (): i32 => {
   t.eqStr('its names of a length', each(s, ['radius', 'edge', 'gap', 'box', 'size', 'after', 'before']), '4 1 16 -2.5 24 3 5')
   t.eqStr('its name of a family', each(s, ['family']), 'Inter')
   t.eqStr('its weights', each(s, ['weight.text', 'weight.semi', 'weight.extra', 'weight.caps', 'weight.ultra']), '650 600 200 700 950')
-  t.eqStr('its line heights', each(s, ['line.share', 'line.text', 'line.number']), '1.5 1.5 2')
-  t.eqStr('its opacity', each(s, ['faint']), '0.25')
+  t.eqStr('its line heights', each(s, ['line.share', 'line.part']), '1.5 0.875')
+  t.eqStr('its opacity', each(s, ['faint.share', 'faint.text', 'faint.number']), '0.25 0.5 1')
   t.eqStr('its shadow', each(s, ['drop']), '#000000@1 0,2 4 0 / #000000@1 1,1 0 0 inset')
   t.eqStr('its text style, spaced by a share of the size', each(s, ['body']), 'Inter 20 400 -2 1.5')
   t.eqStr('and by a length', each(s, ['plain']), 'Inter 20 400 1 1.2')
+  t.eqStr('and a line height that is a number token', each(s, ['named']), 'Inter 20 400 1 1.25')
   t.eqStr('its types nothing draws are left out', each(s, ['tight', 'undrawn.a', 'undrawn.b', 'undrawn.c', 'undrawn.d', 'undrawn.e', 'undrawn.f', 'undrawn.g']), 'none none none none none none none none')
 
   const f = read(t, 'a file of every path', FIELDS)

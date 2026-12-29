@@ -253,7 +253,7 @@ const uiTokensProgramChecks = () => {
   fs.writeFileSync(path.join(work, "cycle.json"), '{ "a": { "$value": "{b}" }, "b": { "$value": "{a}" } }')
   fs.writeFileSync(
     path.join(work, "clear.json"),
-    '{ "color": { "$type": "color", "surface": { "$value": "#ffffff80" } } }'
+    '{ "color": { "$type": "color", "surface": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 0.5 } } } }'
   )
   refusal("a cycle is refused", importer(["cycle.json", "-o", "named.ts"]), 1, "import-tokens: ")
   refusal(
