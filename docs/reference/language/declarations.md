@@ -3306,6 +3306,35 @@ are read by position), a hole (it would drop an answer; name it `_b`), or
 a default, rest or nested slot (`reject_async_await_all_object`,
 `reject_async_await_all_hole`, `reject_async_await_all_default`).
 
+**An `awaitAll` whose every call answers a `Result` cancels the others on the
+first `Err`** (`async_await_all_results`, `tests/link/async_lane_cancel`).
+The error types may differ. The join still waits for every call and binds
+every answer. An `Ok` cancels nothing, and neither does a join where any call
+answers something other than a `Result`.
+
+**A call the join cancels is told, not stopped**: a
+`sleep`, `readable` or `writable` it has pending answers `false` and a
+bounded wait `WaitOutcome.Cancelled`, its later waits answer the same at
+once, `cancelled()` is true in it and in every call it awaits, and it runs on
+to its own `return`. A call that had ended keeps its answer, and so does a
+wait that had already fired. A call that ends with `Err` before a later one
+starts cancels that one too, which then runs with `cancelled()` true from its
+first statement.
+
+**The cancel stays inside the join.** It reaches the calls of the join
+and what they await: not the caller, not a call joined elsewhere, and not a
+task a call `spawn`ed (`tests/link/async_lane_spawn`). A deadline a cancelled
+call set with `cancelAfter` is the task's and stays armed
+(`tests/link/async_lane_deadline`).
+
+**`orReturn()` is refused in the arguments of every call of an `awaitAll` but
+the first** (NL2959, `reject_async_await_all_or_return`,
+`reject_async_await_all_or_return_plain`): it would return with the earlier
+calls started and nothing left to wait for them. Bind the value on a line
+before the join. In the first call's arguments nothing has started, and
+inside an arrow it returns from the arrow, so both are kept
+(`async_await_all_or_return`).
+
 **An `async` arrow is passed only where it is awaited.** The parameter's
 function type answers `Promise<T>`, and the callee awaits each call to it.
 An `async` arrow where the type answers a plain `T` is NL2639
@@ -3649,25 +3678,27 @@ same under both.
 
 **Under `--emit-ts`.** An `async` function, `Promise<T>`, `await`, an `async`
 `main`, `spawn(f(x))` and `const [a, b] = await awaitAll(f(), g())` are
-written as the TypeScript they already are, so the output runs on Node's own
-async/await and resumes in Node's order, the left column above
-(`tests/emit-ts/async/`). `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
-is `Promise.all` over its two to eight calls, and `spawn` starts its task
-without awaiting it and keeps it. The launcher of a program that declares an
-`async` function awaits `main`, then `settleTasks()`, which waits for every
-task `spawn` started, those tasks' own included, before it exits, as the
-native driver drains its queue. `await sleep(ms)` is a `setTimeout` that
-answers `true`, or `false` at once for a negative `ms`
-(`tests/emit-ts/async/sleep`); `readable` and `writable` have no Node
-counterpart a task can await, so a program that calls either is
-`--emit-ts cannot write readable or writable from nish:async` (NL4017,
+written as the TypeScript they already are, but for the `awaitAll` of
+`Result`s below, so the output runs on Node's own async/await and resumes in
+Node's order, the left column above (`tests/emit-ts/async/`). `nish:async` is
+`nish/runtime/async.mjs`: `awaitAll` is `Promise.all` over its two to eight
+calls, and `spawn` starts its task without awaiting it and keeps it. The
+launcher of a program that declares an `async` function awaits `main`, then
+`settleTasks()`, which waits for every task `spawn` started, those tasks' own
+included, before it exits, as the native driver drains its queue. `await
+sleep(ms)` is a `setTimeout` that answers `true`, or `false` at once for a
+negative `ms` (`tests/emit-ts/async/sleep`); `readable` and `writable` have no
+Node counterpart a task can await, so a program that calls either is `--emit-ts
+cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, or imports `WaitOutcome`, since a Node promise is not a task
-the executor can cancel (NL4018, `tests/emit-ts/async/refused-cancel`,
-`tests/emit-ts/async/refused-outcome`). A program whose spawned tasks print in an
-interleaving prints the same lines in another order (`async_spawn`, the
-`order` row of `tests/differential/emit-ts-known.txt`).
+`cancelAfter`, imports `WaitOutcome`, or joins calls that all answer a `Result`
+with `awaitAll`, since a Node promise is not a task the executor can cancel
+(NL4018, `tests/emit-ts/async/refused-cancel`,
+`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`).
+A program whose spawned tasks print in an interleaving prints the same lines in
+another order (`async_spawn`, the `order` row of
+`tests/differential/emit-ts-known.txt`).
 
 ## Data parallelism: `nish/threads`
 

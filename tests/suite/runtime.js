@@ -5533,8 +5533,7 @@ export const arrayChecksSections = async () => {
         })
         check(
           "async_lane_spawn asan: a task spawned inside a lane outlives the join, clean under ASan",
-          res.kind === "clean" &&
-            res.stdout === fs.readFileSync(path.join(caseDir, "expected.out"), "utf8"),
+          res.kind === "clean" && res.stdout === fs.readFileSync(path.join(caseDir, "expected.out"), "utf8"),
           JSON.stringify({
             kind: res.kind,
             detail: res.detail,

@@ -698,19 +698,17 @@ const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): vo
     let at = block.instructions.length - 1
     while (at >= 0 && at < block.instructions.length) {
       if (block.instructions[at].indexOf(named) >= 0) {
-        const rest = block.instructions.slice(at)
+        const lifted: string[] = []
         while (block.instructions.length > at) {
-          block.instructions.pop()
+          lifted.push(block.instructions.pop() ?? "")
         }
         const resumed = fn.current
         fn.current = block
         fn.emit(laneCall(emitter, "nish_async_lane_enter", lane))
-        if (rest.length > 0) {
-          block.instructions.push(rest[0])
-        }
+        block.instructions.push(lifted.pop() ?? "")
         fn.emit(laneCall(emitter, "nish_async_lane_leave", lane))
-        for (let k = 1; k < rest.length; k = k + 1) {
-          block.instructions.push(rest[k])
+        while (lifted.length > 0) {
+          block.instructions.push(lifted.pop() ?? "")
         }
         fn.current = resumed
         return

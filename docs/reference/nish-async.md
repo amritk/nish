@@ -156,7 +156,8 @@ There is no `async` in a wasm build: under a `wasm32` target or
 `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
 is `Promise.all` over its calls, and `spawn` starts its task without
 awaiting it and keeps it, for the launcher to wait on before it exits. The
-output resumes in Node's order, not the native one.
+output resumes in Node's order, not the native one. An `awaitAll` whose
+every call answers a `Result` cancels calls, which Node cannot, and is NL4018.
 
 </scalar-detail>
 
@@ -169,6 +170,10 @@ Rules: [Async functions: `async` and `await`](language/declarations.md#async-fun
 Wait for two calls at once. It is awaited into one name per call,
 `const [a, b] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B>(
@@ -198,6 +203,10 @@ The answers, in the order the calls are written.
 Wait for three calls at once. It is awaited into one name per call,
 `const [a, b, c] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C>(
@@ -234,6 +243,10 @@ The answers, in the order the calls are written.
 Wait for four calls at once. It is awaited into one name per call,
 `const [a, b, c, d] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C, D>(
@@ -277,6 +290,10 @@ The answers, in the order the calls are written.
 Wait for five calls at once. It is awaited into one name per call,
 `const [a, b, c, d, e] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C, D, E>(
@@ -327,6 +344,10 @@ The answers, in the order the calls are written.
 Wait for six calls at once. It is awaited into one name per call,
 `const [a, b, c, d, e, f] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C, D, E, F>(
@@ -384,6 +405,10 @@ The answers, in the order the calls are written.
 Wait for seven calls at once. It is awaited into one name per call,
 `const [a, b, c, d, e, f, g] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C, D, E, F, G>(
@@ -448,6 +473,10 @@ The answers, in the order the calls are written.
 Wait for eight calls at once. It is awaited into one name per call,
 `const [a, b, c, d, e, f, g, h] = await awaitAll(...)`; one call, or an `awaitAll` not so
 destructured, is NL2647.
+
+When every call answers a `Result`, the first to answer `Err` cancels the
+others: their waits answer at once and `cancelled()` is true in them. Every
+call still runs to its own `return` before the join answers.
 
 ```ts
 const awaitAll: <A, B, C, D, E, F, G, H>(
