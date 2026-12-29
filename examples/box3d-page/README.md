@@ -81,9 +81,9 @@ struct can name it.
 | one step, averaged over the first 100 | 45 to 60 us |
 
 Measured on 2026-12-29 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
-2.10GHz`, clang 18.1.3, on the branch of
-[#4462](https://github.com/amritk/nish/pull/4462), which added this page. There
-was no `wasm-opt` to shrink the module further. The boxes stop moving at step 106, so
+2.10GHz`, clang 18.1.3 and wasi-libc 0.0~git20230113.4362b18, when
+[#4462](https://github.com/amritk/nish/pull/4462) added this page. The size
+depends on the wasi-libc. There was no `wasm-opt` to shrink the module further. The boxes stop moving at step 106, so
 the timed steps are the ones with work in them. A step with everything at rest
 costs far less.
 
