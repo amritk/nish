@@ -399,13 +399,19 @@ key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
 each 128 bits and filled from `getentropy` by a constructor the compiled module
 registers to run before `main`: the string key, `nish_hash_key`, which the
 runtime defines, and the integer key, `nish_int_hash_key`, which the module
-defines itself; a module fills only the one its key types need.
+defines itself; a module fills only the one its key types need. A
+`--target wasm32` module defines each one it needs and fills it from its host's
+`nish.entropy` import.
 
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
-newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
-to the page's panic import, and a freestanding `wasm32` build traps), before
-`main` and before any of the program's code runs.
+newline to stderr and exits with status 1, before `main` and before any of the
+program's code runs. A `--target wasm32` module has no such panic, though
+`--emit-panics` lists the call there too: a host
+without `nish.entropy` cannot instantiate it, and an exception the import throws
+comes out of the export call that wanted the key, before that export's own code
+runs, or out of `load` where the module links C
+(`tests/host-import/hash-seed`).
 
 The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to
