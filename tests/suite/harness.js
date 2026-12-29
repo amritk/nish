@@ -307,7 +307,8 @@ export const skip = (reason) => {
  * `fuzz-smoke` makes (`DELEGATE_SANITIZERS`). And a link program's checks of
  * what the compiler wrote rather than of what the program did
  * (`DELEGATE_IR_CHECKS`), which are the same on every host: a mac runs the
- * program, and the Linux `test` job checks the compile.
+ * program, and the Linux `test` job checks the compile. And whole sections,
+ * which the `quick` job runs before any shard starts (`DELEGATE_QUICK`).
  *
  * One kind goes to another run rather than another job: a benchmark's timed
  * proof (`DELEGATE_BENCH_TIMING`). It is delegated only on a pull request,
@@ -685,8 +686,29 @@ export const SHARE = (() => {
   }
   return share
 })()
-/** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
-export const picks = (key) => EXACT === null || EXACT.sections.has(key)
+/**
+ * The sections `--delegate-quick=<key>,<key>` leaves to the `quick` job of the
+ * same CI run, which `test` waits for (`QUICK` in scripts/ci-scope.mjs). No
+ * shard reaches one, and each shard says so in a DELEGATED line. One flag
+ * argument, so that its value is never read as a filter. It counts only in CI,
+ * as `--delegate-sanitizers` does: elsewhere no `quick` job has run them.
+ */
+const DELEGATE_QUICK = (() => {
+  const flag = "--delegate-quick"
+  const given = process.argv.filter((a) => a === flag || a.startsWith(`${flag}=`))
+  const keys = given.flatMap((a) => a.slice(flag.length + 1).split(","))
+  const known = new Set(sectionKeys(root))
+  const wrong = keys.filter((key) => !known.has(key))
+  if (wrong.length > 0) {
+    console.error(
+      `tests/run.js: ${flag} wants section keys, as \`${flag}=<key>,<key>\`, not ${wrong.map((key) => key || "nothing").join(", ")}`
+    )
+    process.exit(2)
+  }
+  return new Set(process.env.GITHUB_ACTIONS === "true" ? keys : [])
+})()
+/** Whether the run may reach the section `key`: not one left to `quick`, nor one an exact run leaves out. */
+export const picks = (key) => !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
 
 // ---- The compiler under test -----------------------------------------------------
 //
@@ -1375,11 +1397,12 @@ export const DEALT_SECTIONS = {
   },
   uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
-// An exact run deals the sections it names, and their own filters all pass.
-if (EXACT !== null) {
-  for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
-    section.selected = picks(key)
-  }
+// An exact run has no filter, so every section above is selected until here.
+for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
+  section.selected &&= picks(key)
+}
+for (const key of DELEGATE_QUICK) {
+  delegate(DEALT_SECTIONS[key]?.name ?? `the ${key} section`, "the quick job of this run")
 }
 
 /**

@@ -779,13 +779,26 @@ export const ciScopeSections = async () => {
         wrong.map(([name, got, want]) => `${name}: ${got}, not ${want}`).join("\n")
       )
       // The run itself, stopped before it builds the compiler, so each takes a moment.
+      // One that is not stopped would run the suite, so it has a minute.
       const stopped = [
         [["--sections", "ciScop"], "--sections: no such name: ciScop"],
         [["--links", ""], "the exact lists are empty, so the run would check nothing"],
         [["--cases", "acc_arena", "ci-scope"], 'the filter "ci-scope" and an exact list cannot be combined'],
+        [
+          ["--delegate-quick=licences,licence"],
+          "--delegate-quick wants section keys, as `--delegate-quick=<key>,<key>`, not licence",
+        ],
+        [
+          ["--delegate-quick"],
+          "--delegate-quick wants section keys, as `--delegate-quick=<key>,<key>`, not nothing",
+        ],
       ]
         .map(([args, want]) => {
-          const r = spawnSync(process.execPath, ["tests/run.js", ...args], { cwd: root, encoding: "utf8" })
+          const r = spawnSync(process.execPath, ["tests/run.js", ...args], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 60000,
+          })
           return {
             args: args.join(" "),
             status: r.status,
@@ -795,7 +808,7 @@ export const ciScopeSections = async () => {
         })
         .filter(({ status, said, want }) => status !== 2 || said !== want)
       check(
-        "the exact lists: a run given an unknown name, nothing, or a filter too exits 2 and says so",
+        "the exact lists and --delegate-quick: a run given an unknown name, nothing, or a filter too exits 2 and says so",
         stopped.length === 0,
         JSON.stringify(stopped)
       )
@@ -853,18 +866,20 @@ const selected = {
 fs.writeFileSync("selected.json", JSON.stringify(selected))
 `
       )
-      const env = { ...process.env }
-      delete env.NISH_SKIP_REPORT
-      const selectedBy = (...args) => {
+      const ciEnv = { ...process.env, GITHUB_ACTIONS: "true" }
+      delete ciEnv.NISH_SKIP_REPORT
+      const selectedIn = (env, ...args) => {
         const out = path.join(copy, "selected.json")
         fs.rmSync(out, { force: true })
         const r = spawnSync(process.execPath, ["tests/probe.mjs", ...args], {
           cwd: copy,
           encoding: "utf8",
           env,
+          timeout: 60000,
         })
-        return fs.existsSync(out) ? fs.readFileSync(out, "utf8") : `${r.stdout}${r.stderr}`
+        return fs.existsSync(out) ? fs.readFileSync(out, "utf8") : `${r.error ?? ""}${r.stdout}${r.stderr}`
       }
+      const selectedBy = (...args) => selectedIn(ciEnv, ...args)
       const firstLinked = (threads) =>
         cases.find((name) => {
           const file = path.join(root, "tests/cases", name)
@@ -890,6 +905,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           },
         ],
         [
+          "sections, two of them left to the quick job",
+          selectedBy("--sections", "licences,netMss,sectionReads", "--delegate-quick=licences,sectionReads"),
+          { sections: ["netMss"], dealt: ["netMss"], here: ["netMss"], links: [], run: [], cases: [] },
+        ],
+        [
+          "the same outside CI, where no quick job ran them",
+          selectedIn(
+            { ...ciEnv, GITHUB_ACTIONS: "" },
+            ...["--sections", "licences,netMss", "--delegate-quick=licences"]
+          ),
+          {
+            sections: ["netMss", "licences"],
+            dealt: ["netMss", "licences"],
+            here: ["netMss", "licences"],
+            links: [],
+            run: [],
+            cases: [],
+          },
+        ],
+        [
           "the section that links two cases again",
           selectedBy("--sections", "linkSpecimensSize0"),
           {
@@ -902,6 +937,42 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           },
         ],
       ].filter(([, got, want]) => got !== JSON.stringify(want))
+      // The whole suite, in nine shards told what the quick job has: its
+      // sections are the ones no shard runs. A section that is not dealt is
+      // shard 1's, so what `picks` leaves out is out of every shard.
+      const shardsOf = (...flags) =>
+        Array.from({ length: 9 }, (_, i) => JSON.parse(selectedBy("--shard", `${i + 1}/9`, ...flags)))
+      const wholeRun = shardsOf(...ciScope.delegateFlags({}, ciScope.QUICK).split(" "))
+      const plainRun = shardsOf()
+      const inShards = (key, runs) =>
+        runs[0].dealt.includes(key)
+          ? runs.filter((r) => r.here.includes(key)).length
+          : Number(runs[0].sections.includes(key))
+      const twiceOrNever = sectionKeys(root).filter(
+        (key) => inShards(key, wholeRun) + Number(ciScope.QUICK.includes(key)) !== 1
+      )
+      check(
+        "ci-scope: in a run of the whole suite, each section of the quick job is in no shard and every other one is in one",
+        ciScope.QUICK.length > 0 &&
+          ciScope.QUICK.every((key) => inShards(key, plainRun) === 1) &&
+          twiceOrNever.length === 0,
+        `in both or in neither: ${twiceOrNever.join(", ") || "none"}`
+      )
+      // The shard that has the `FOCUS` filters runs them beside its share, and
+      // some select a quick section by name.
+      const quickIn = (...args) => {
+        const { sections, dealt } = JSON.parse(selectedBy(...args))
+        return ciScope.QUICK.filter(
+          (key) => (args.length > 1 && sections.includes(key)) || dealt.includes(key)
+        )
+      }
+      const quickFlag = `--delegate-quick=${ciScope.QUICK.join(",")}`
+      const byFilter = ciScope.FOCUS.map((word) => [word, quickIn(word), quickIn(quickFlag, word)])
+      check(
+        "ci-scope: no filter of FOCUS runs a section of the quick job when given --delegate-quick, though one selects such a section",
+        byFilter.some(([, plain]) => plain.length > 0) && byFilter.every(([, , left]) => left.length === 0),
+        JSON.stringify(byFilter)
+      )
       check(
         "the exact lists: the run selects the sections, link programs and golden cases they name, what those need, and no other",
         selections.length === 0,
@@ -995,8 +1066,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus"],
       "a seed file": [on([".github/seed-targets.json"]), seedLanes, "all", "focus"],
       // An edit whose jobs it could not read fails closed.
-      "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
-      "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
+      "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus and related"],
+      "an action, its users unknown": [
+        on([".github/actions/x/action.yml"]),
+        lanes.join(),
+        "all",
+        "focus and related",
+      ],
+      // The quick job shows itself running: every section it can be given.
+      "ci.yml's quick job": [on([CI_YML], { jobs: ["quick"] }), "", "native", "focus and related"],
       "package.json and src/": [
         on(["package.json", "src/compile.ts"]),
         prLanes.join(),
@@ -1011,6 +1089,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       "a nested package.json": [on(["bench/x/package.json"]), "", "native", "related"],
     }
+    const quickless = [
+      "ci.yml, its jobs unknown",
+      "an action, its users unknown",
+      "ci.yml's quick job",
+    ].filter((what) => controlCases[what][0].suite.sections.join() !== ciScope.QUICK.join())
+    check(
+      "ci-scope: a change to the quick job, or to jobs it cannot name, runs every section of the quick job",
+      ciScope.QUICK.length > 0 && quickless.length === 0,
+      quickless.join("\n")
+    )
     const controlWrong = Object.entries(controlCases)
       .filter(([, [r, on_, rows, suite]]) => ran(r) !== on_ || r.rows !== rows || kindOf(r.suite) !== suite)
       .map(([what, [r]]) => `${what}: lanes ${ran(r) || "none"}, rows ${r.rows}, suite ${kindOf(r.suite)}`)
@@ -1737,7 +1825,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // The jobs that do not wait for `scope`, and `scope` itself.
     const unscoped = ["scope", "lint", "runtime-net", "ci-gate"]
     const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
-    const skippedBy = (given) => {
+    const skippedBy = (given, results = {}) => {
       const off = []
       for (const job of scopedJobs) {
         const { cond, needs } = jobHead(job)
@@ -1745,6 +1833,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .replace(/!cancelled\(\)/g, "true")
           .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(given[name] ?? ""))
           .replace(/needs\.seeds\.outputs\.[a-z_]+/g, '"[1]"')
+          .replace(/needs\.([a-z0-9-]+)\.result/g, (_, name) =>
+            JSON.stringify(results[name] ?? (off.includes(name) ? "skipped" : "success"))
+          )
         const runs = new Function(`return ${js}`)()
         if (!runs || (!cond.includes("!cancelled()") && needs.some((n) => off.includes(n)))) {
           off.push(job)
@@ -1754,7 +1845,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     }
     const everyOutput = Object.fromEntries([...lanes, "examples", "runner"].map((l) => [l, "true"]))
     everyOutput.shards = "[1,2,3,4,5,6,7,8,9]"
-    const offValue = (name) => (name === "shards" ? "[]" : "false")
+    everyOutput.quick = JSON.stringify(ciScope.QUICK)
+    const offValue = (name) => (["shards", "quick"].includes(name) ? "[]" : "false")
     const outputSets = {
       "everything on": everyOutput,
       "no output": {},
@@ -1782,6 +1874,24 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         )
         .join("\n") || "a job does not need scope, or one that must not does"
     )
+    // The quick job stands before the shards and nish-cmp and before no other
+    // job: they start when it passed or had nothing to run, and only then.
+    const quickFirst = ["nish-cmp", "test"]
+    const waits = scopedJobs.filter((j) => jobHead(j).needs.includes("quick")).sort()
+    const afterQuick = Object.fromEntries(
+      ["success", "skipped", "failure", "cancelled"].map((r) => [r, skippedBy(everyOutput, { quick: r })])
+    )
+    const afterScope = skippedBy(everyOutput, { scope: "failure" }).split(" ")
+    check(
+      "ci.yml: test and nish-cmp, and no other job, wait for quick: they run when it succeeded or was skipped, and not when it or scope failed or was cancelled",
+      waits.join() === quickFirst.join() &&
+        afterQuick.success === "" &&
+        afterQuick.skipped === "" &&
+        afterQuick.failure === quickFirst.join(" ") &&
+        afterQuick.cancelled === quickFirst.join(" ") &&
+        quickFirst.every((j) => afterScope.includes(j)),
+      `wait for quick: ${waits.join(" ")}\nskipped after quick: ${JSON.stringify(afterQuick)}\nafter a failed scope: ${afterScope.join(" ")}`
+    )
     // ...so nothing inside a job asks again: no runner choice and no step reads
     // a selection, only the rows of a matrix and what each shard has to run.
     const insideReads = scopedJobs.flatMap((job) =>
@@ -1789,7 +1899,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         .split("\n")
         .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
         .flatMap((l) => {
-          const planRead = { test: ["plan", "delegate", "shards"], "runtime-net": ["delegate_ir"] }[job] ?? []
+          const planRead =
+            {
+              quick: ["quick"],
+              test: ["plan", "delegate", "shards", "quick"],
+              "runtime-net": ["delegate_ir"],
+            }[job] ?? []
           const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : planRead
           return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
             .map((m) => m[1] ?? m[0])
@@ -1813,10 +1928,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
       path.join(focusDir, "npm"),
-      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
       { mode: 0o755 }
     )
-    const focusRun = (words, before = null) => {
+    const focusRun = (words, before = null, quick = "") => {
       fs.rmSync(path.join(focusDir, "asked"), { force: true })
       fs.rmSync(path.join(focusDir, "test.status"), { force: true })
       if (before !== null) {
@@ -1828,6 +1943,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           ...process.env,
           PATH: `${focusDir}:${process.env.PATH}`,
           WORDS: words,
+          QUICK: quick,
           RUNNER_TEMP: focusDir,
         },
       })
@@ -1837,6 +1953,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       return `${focusRan.status === 0 ? "green" : "red"} ${focusAsked.split("\n").join(" ")}`
     }
     const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none"), focusRun("a skips")]
+    // What the quick job ran is left to it, by the flag before the filter.
+    // With no quick job, no flag.
+    const leftToQuick = [
+      ["a", "ciScope,licences"],
+      ["a", ""],
+    ].map(([words, quick]) => {
+      const verdict = focusRun(words, null, quick)
+      return `${verdict}: ${fs.readFileSync(path.join(focusDir, "args"), "utf8").trim()}`
+    })
     // Beside the Test step's lists, the summary is still told how those ended.
     const statuses = [
       ["a", null],
@@ -1868,12 +1993,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       statuses.join(" | ")
     )
     check(
-      "ci.yml: the Test step delegates what scope wrote, and the filters' step runs every check itself",
+      "ci.yml: the Test step delegates what scope wrote, and the filters' step only the sections the quick job ran",
       stepNamed("Test\n").includes("\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n") &&
         stepNamed("Test\n").includes('"${delegate[@]}"') &&
-        focusStep !== "" &&
-        !/DELEGATE|--delegate|outputs\.delegate/.test(focusStep),
-      focusStep
+        focusStep.includes("\n          QUICK: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}\n") &&
+        !/DELEGATE|--delegate-(?!quick=)|outputs\.delegate/.test(focusStep.replace(/^ *#.*$/gm, "")) &&
+        leftToQuick[0] ===
+          "green a: test -- --seed build/seed/bin/nish --delegate-quick=ciScope,licences a" &&
+        leftToQuick[1] === "green a: test -- --seed build/seed/bin/nish a",
+      `${leftToQuick.join("\n")}\n${focusStep}`
     )
     check(
       "ci.yml: the first shard that runs saves the compiler, whichever it is",
@@ -1883,7 +2011,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       stepNamed("The compiler under test")
     )
     // What `scope` writes for the shards and `examples`: a plans-only list runs
-    // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
+    // the two sections that read the plans, one of them in `quick`, the suite's
+    // harness runs the suite, and CI's own files run FOCUS on shard 1.
     // release.yml calls ci.yml under its own events and release-lock.mjs
     // dispatches it, and each of those runs everything whatever changed.
     const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
@@ -1928,6 +2057,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       const { shards, plan: parts, examples } = outputs
       return {
         said: `${eventRan.status} ${shards} ${examples} ${partsOf(parts)}`.trim(),
+        quick: outputs.quick,
         off: ciScope.unselected(outputs),
         rows: outputs.rows,
       }
@@ -1942,15 +2072,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       { length: 9 },
       (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${needsOfShard(i + 1).join()}`
     ).join("; ")}`.trim()
+    const plansRun = suiteOf(plan, "pull_request")
     const written = {
-      plans: suiteOf(plan, "pull_request").said,
+      plans: `${plansRun.quick} ${plansRun.said}`,
       harness: suiteOf(["tests/suite/harness.js"], "pull_request").said,
       ci: suiteOf(["package.json"], "pull_request").said,
     }
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
-      "ci-scope: scope writes shard 1 with the two sections that read the plans for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
-      written.plans === "0 [1] false s1: --sections diagnostics,codeReservations /  /" &&
+      "ci-scope: scope gives the two sections that read the plans to the quick job and shard 1 for a plans-only pull request, writes nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
+      written.plans === '["diagnostics"] 0 [1] false s1: --sections codeReservations /  /' &&
         written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
@@ -2028,6 +2159,28 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         { scope: scoped({ shards: "[1]" }), test: skippedJob },
         "test: skipped, but this run selected it",
       ],
+      "no quick section selected": [{ scope: scoped({ quick: "[]" }), quick: skippedJob }, ""],
+      "quick selected and passed": [{ scope: scoped({ quick: '["performance"]' }), quick: ok }, ""],
+      "quick selected and skipped": [
+        { scope: scoped({ quick: '["performance"]' }), quick: skippedJob },
+        "quick: skipped, but this run selected it",
+      ],
+      "quick failed, the shards skipped after it": [
+        {
+          scope: scoped({ quick: '["performance"]', shards: "[1]" }),
+          quick: { result: "failure" },
+          test: skippedJob,
+        },
+        "quick: failure; test: skipped, but this run selected it",
+      ],
+      "quick cancelled": [
+        { scope: scoped({ quick: '["performance"]' }), quick: { result: "cancelled" } },
+        "quick: cancelled",
+      ],
+      "quick failed with nothing selected": [
+        { scope: scoped({ quick: "[]" }), quick: { result: "failure" } },
+        "quick: failure, but this run did not select it",
+      ],
       "outputs missing": [{ scope: ok, test: skippedJob }, "test: skipped, but this run selected it"],
       "scope failed": [
         { scope: { result: "failure" }, test: skippedJob, gfx: skippedJob },
@@ -2066,11 +2219,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "examples", "runner"].every((l) =>
-        outputs.includes(l)
+      "ci-scope: the scope job outputs every lane, rows, quick, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "quick", "shards", "plan", "delegate", "delegate_ir", "examples", "runner"].every(
+        (l) => outputs.includes(l)
       ) &&
-        outputs.length === lanes.length + 7 &&
+        outputs.length === lanes.length + 8 &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -2159,7 +2312,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|examples|runner)=/.test(l))
+      lines.filter((l) => !/^(why|rows|quick|shards|plan|delegate|delegate_ir|examples|runner)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -2171,12 +2324,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 8 &&
+        carriage.lines.length === lanes.length + 9 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
             l.startsWith("why=") ||
-            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|delegate_ir=(--delegate-ir-checks)?|[a-z0-9_]+=(true|false))$/.test(
+            /^(rows=(all|native)|quick=\[[\w",]*\]|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-zA-Z=, -]*|delegate_ir=(--delegate-ir-checks)?|[a-z0-9_]+=(true|false))$/.test(
               l
             )
         ),
@@ -2336,6 +2489,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
     const unread = "no changed path is one they are for"
     const rowsWhy = "the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"
+    const core = ciScope.COMPILER_CORE
+    const coreQuick = ciScope.QUICK.filter((key) => core.includes(key))
     const deferredWhy = `deferred: elision, bootstrap, simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
     check(
       "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
@@ -2351,14 +2506,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify(goodLabels.lines)
     )
     check(
-      "ci-scope: the why= output of a change every lane reads names only what is deferred, then the compiler's core, and a full-run reason replaces it",
+      "ci-scope: the why= output of a change every lane reads names only what is deferred, then what of the compiler's core the quick job and the shards run, and a full-run reason replaces it",
       allOn.ran.status === 0 &&
         laneLines(allOn.lines).length === lanes.length &&
         laneLines(allOn.lines).every((l) =>
           l.endsWith(deferred.includes(l.split("=")[0]) ? "=false" : "=true")
         ) &&
         whyOf(allOn) ===
-          `why=${deferredWhy}; the test shards run only what reads a changed path: ${ciScope.COMPILER_CORE.length} sections; ${tree.cases.size} golden cases` &&
+          `why=${deferredWhy}; the quick job runs ${coreQuick.join(", ")}; the test shards run only what reads a changed path: ${core.length - coreQuick.length} sections; ${tree.cases.size} golden cases` &&
         whyOf(badLabels) === "why=the pull request has the `ci:full` label",
       JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
     )
@@ -4211,16 +4366,88 @@ export const workflowPermissionsSections = async () => {
     const passed = "\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n"
     const flagged = (flag, lane) => {
       const others = Object.fromEntries(ciScope.LANES.map((l) => [l.name, l.name !== lane]))
-      if (lane !== "" && ciScope.delegateFlags(others).split(" ").includes(flag)) {
+      if (lane !== "" && ciScope.delegateFlags(others, []).split(" ").includes(flag)) {
         throw new Error(`${flag} is passed while the ${lane} lane is off`)
       }
       return (
         testJob.includes(flag) ||
         (testJob.includes(passed) &&
           ciScope
-            .delegateFlags({ [lane]: true })
+            .delegateFlags({ [lane]: true }, [])
             .split(" ")
             .includes(flag))
+      )
+    }
+
+    // The `test` job's whole condition: quick passed or had nothing to run, and
+    // `scope` gave the run a shard.
+    const testJobIf =
+      "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' }}"
+
+    /** What a pull request that modifies one file runs: `planTests`'s answer and the lanes that are on. */
+    const planOf = (file, jobs = []) => {
+      const files = [{ path: file, status: "modified" }]
+      const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files, jobs, tree })
+      return { on, ...ciScope.planTests(suite, on, tree) }
+    }
+
+    // `--delegate-quick=<keys>` (DELEGATE_QUICK): the shards leave those sections
+    // to the `quick` job, which is honest only while that job runs the same list,
+    // can fail, and stands before the shards. So one plan gives both, and every
+    // key names a section the suite has.
+    {
+      const { listsOf } = await import("../ci-scope/related.js")
+      const quickJob = ciJob(ciYmlText, "quick")
+      const quickStep = stepsOf(quickJob).find((st) => /npm test -- /.test(st)) ?? ""
+      // The one place that spells the flag: the filters' step, which a plan with
+      // both `quick` and `words` runs after the job.
+      const filtersFlag = '"$filter" | tee'
+      const spelled = ciYmlText.split("\n").filter((l) => /^[^#]*--delegate-quick/.test(l))
+      const quickPlans = {
+        "the suite's harness": [planOf("tests/suite/harness.js"), ciScope.QUICK],
+        "the compiler": [
+          planOf("src/cli.ts"),
+          ciScope.QUICK.filter((key) => ciScope.COMPILER_CORE.includes(key)),
+        ],
+        "the quick job": [planOf(".github/workflows/ci.yml", ["quick"]), ciScope.QUICK],
+        "a note nothing reads": [planOf("docs/x.md"), []],
+      }
+      const quickWrong = Object.entries(quickPlans).flatMap(([name, [{ on, shards, plan, quick }, want]]) => {
+        const flags = ciScope.delegateFlags(on, quick).split(" ")
+        const left = flags.filter((f) => f.startsWith("--delegate-quick"))
+        const dealt = shards.flatMap((n) => listsOf(plan[`s${n}`].args, tree).sections)
+        return [
+          ...(quick.join() === want.join() ? [] : [`${name}: quick runs ${quick.join() || "nothing"}`]),
+          ...(left.join() === (want.length > 0 ? `--delegate-quick=${want.join()}` : "")
+            ? []
+            : [`${name}: the shards leave out ${left.join() || "nothing"}`]),
+          ...(quick.some((key) => dealt.includes(key)) ? [`${name}: a shard runs a quick section`] : []),
+        ]
+      })
+      const unknownKeys = ciScope.QUICK.filter((key) => !sectionKeys(root).includes(key))
+      const quickWiring = {
+        "the job can be skipped or pass without its sections": !laneJob(
+          quickJob,
+          "needs.scope.outputs.quick != '[]'"
+        ),
+        "it does not take its sections from scope": !quickStep.includes(
+          "\n          SECTIONS: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}\n"
+        ),
+        "it does not run them": !binding(
+          quickJob,
+          /npm test -- --seed build\/seed\/bin\/nish --sections "\$SECTIONS" \|/
+        ),
+        "a step other than the filters' spells the flag, or that one does not":
+          spelled.length !== 1 || !spelled[0].includes(filtersFlag),
+        "no plan here has both the job and the filters":
+          quickPlans["the quick job"][0].plan.s1?.words !== ciScope.FOCUS.join(" "),
+        "the shards do not take the flags scope gives": !testJob.includes(passed),
+      }
+      const wiredWrong = Object.keys(quickWiring).filter((what) => quickWiring[what])
+      check(
+        "ci.yml: each section of the quick job runs there or in a shard, never both and never neither: one plan gives the job its sections and the shards --delegate-quick",
+        quickWrong.length === 0 && unknownKeys.length === 0 && wiredWrong.length === 0,
+        [...quickWrong, ...unknownKeys.map((key) => `no section ${key}`), ...wiredWrong].join("\n")
       )
     }
 
@@ -4287,7 +4514,7 @@ export const workflowPermissionsSections = async () => {
               /^ {2}for \(const workflow of \[[^\]]*"ci\.yml"[^\]]*\]\) \{$/m.test(
                 fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
               ) &&
-              laneJob(testJob, "needs.scope.outputs.shards != '[]'") &&
+              laneJob(testJob, testJobIf) &&
               ciScope.decide({
                 event: "workflow_dispatch",
                 files: [{ path: ciScope.DOCUMENT_DIRS[0].replace("**", "x.md"), status: "modified" }],
@@ -4338,11 +4565,6 @@ export const workflowPermissionsSections = async () => {
           ? tree.links
           : new Set(args.flatMap((a) => (/--links (\S+)/.exec(a)?.[1] ?? "").split(",")))
       }
-      const planOf = (file) => {
-        const files = [{ path: file, status: "modified" }]
-        const { suite, lanes } = ciScope.decide({ event: "pull_request", files, jobs: [], tree })
-        return ciScope.planTests(suite, lanes, tree)
-      }
       // The flag has to go with a run of everything, or runtime-net never saves the work.
       const plans = {
         "a change to the suite's harness": [planOf("tests/suite/harness.js"), true],
@@ -4360,7 +4582,7 @@ export const workflowPermissionsSections = async () => {
           ...((flag === "--delegate-ir-checks") === want ? [] : [`${name}: the flag is "${flag}"`]),
         ]
       })
-      if (ciScope.delegateFlags(everything).includes("--delegate-ir-checks")) {
+      if (ciScope.delegateFlags(everything, []).includes("--delegate-ir-checks")) {
         wrongPlans.push("the shards delegate the checks too")
       }
       const wrongWiring = Object.keys(wiring).filter((what) => wiring[what])
@@ -5186,62 +5408,77 @@ export const workflowPermissionsSections = async () => {
   // step summary, which the runner uploads apart from the console. These checks
   // hold the two steps to that shape and prove the parts they lean on.
   if (selects("ci.yml", "ci-test-summary")) {
-    const steps = ciJob(ciYmlText, "test")
-      .split(/\n {6}- /)
-      .slice(1)
+    const stepsOf = (job) =>
+      ciJob(ciYmlText, job)
+        .split(/\n {6}- /)
+        .slice(1)
+    // The `quick` job's Test step is the `test` job's with another choice of
+    // sections, and is red by the same lines, so both are held to them.
+    for (const [job, name] of [
+      ["test", "ci.yml: the Test step"],
+      ["quick", "ci.yml: the quick job's Test step"],
+    ]) {
+      const testStep = stepsOf(job).find((st) => /npm test -- /.test(st)) ?? ""
+      // The step's status is npm's alone: `set +e` lets the pipe finish so both
+      // statuses can be written down, and the step then exits with npm's. A
+      // `set -o pipefail` left in would fail the run for tee's warning.
+      check(
+        `${name} tees with --output-error=warn, records npm's and tee's statuses and exits with npm's`,
+        /^ {10}set \+e$/m.test(testStep) &&
+          /^ {10}npm test -- .*\| tee --output-error=warn "\$RUNNER_TEMP\/test\.log"$/m.test(testStep) &&
+          /^ {10}status=\("\$\{PIPESTATUS\[@\]\}"\)$/m.test(testStep) &&
+          /^ {10}echo "npm=\$\{status\[0\]\} tee=\$\{status\[1\]\}" > "\$RUNNER_TEMP\/test\.status"$/m.test(
+            testStep
+          ) &&
+          /^ {10}exit "\$\{status\[0\]\}"$/m.test(testStep) &&
+          !/pipefail|\|\|\s*(true|:)(\s|$)/m.test(testStep),
+        `Test step:\n${testStep || "(not found)"}`
+      )
+      // The step's own script, run with `npm` a shell function that prints a log
+      // and returns a status, under the `bash -e` the runner uses: a log cut
+      // before its summary line fails the step although npm exited 0 (the shards
+      // that lost their tail went green this way), and a whole one does not.
+      // Read from the step's exit status alone.
+      const runBody = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(testStep)?.[1]?.replace(/^ {10}/gm, "") ?? ""
+      const stepWork = fs.mkdtempSync(path.join(os.tmpdir(), "nish-test-step-"))
+      try {
+        const stepExit = (log, npmStatus) =>
+          spawnSync(
+            "bash",
+            ["-e", "-c", `npm() { printf '%s' "$FAKE_LOG"; return "$FAKE_STATUS"; }\n${runBody}`],
+            {
+              env: {
+                ...process.env,
+                RUNNER_TEMP: stepWork,
+                SHARD: "1",
+                FAKE_LOG: log,
+                FAKE_STATUS: String(npmStatus),
+              },
+              stdio: "ignore",
+            }
+          ).status
+        const whole =
+          "PASS  a: passes\n\n2 passed, 0 failed, 1 skipped, 3 delegated.\n\nNote: 1 section(s) were skipped\n"
+        const cut = "PASS  a: passes\nPASS  link/std_sqlite: llvm-as acc"
+        const failed = "FAIL  a: fails\n\n1 passed, 1 failed.\n"
+        const got = [stepExit(whole, 0), stepExit(cut, 0), stepExit(failed, 1)]
+        check(
+          `${name} fails on a log with no summary line though npm exited 0, and passes a whole one`,
+          runBody !== "" && got[0] === 0 && got[1] === 1 && got[2] === 1,
+          `step exit status: whole log ${got[0]}, cut log ${got[1]}, failing log ${got[2]}\n${runBody || "(no run: body)"}`
+        )
+      } finally {
+        fs.rmSync(stepWork, { recursive: true, force: true })
+      }
+      check(
+        `${name} says where the wasm sysroot is, without which the checks that link wasm are skipped`,
+        /^ {10}WASI_SYSROOT: \/usr$/m.test(testStep),
+        `Test step:\n${testStep || "(not found)"}`
+      )
+    }
+    const steps = stepsOf("test")
     const testStep = steps.find((st) => /npm test -- /.test(st)) ?? ""
     const summaryStep = steps.find((st) => /scripts\/ci-test-summary\.mjs/.test(st)) ?? ""
-    // The step's status is npm's alone: `set +e` lets the pipe finish so both
-    // statuses can be written down, and the step then exits with npm's. A
-    // `set -o pipefail` left in would fail the run for tee's warning.
-    check(
-      "ci.yml: the Test step tees with --output-error=warn, records npm's and tee's statuses and exits with npm's",
-      /^ {10}set \+e$/m.test(testStep) &&
-        /^ {10}npm test -- .*\| tee --output-error=warn "\$RUNNER_TEMP\/test\.log"$/m.test(testStep) &&
-        /^ {10}status=\("\$\{PIPESTATUS\[@\]\}"\)$/m.test(testStep) &&
-        /^ {10}echo "npm=\$\{status\[0\]\} tee=\$\{status\[1\]\}" > "\$RUNNER_TEMP\/test\.status"$/m.test(
-          testStep
-        ) &&
-        /^ {10}exit "\$\{status\[0\]\}"$/m.test(testStep) &&
-        !/pipefail|\|\|\s*(true|:)(\s|$)/m.test(testStep),
-      `Test step:\n${testStep || "(not found)"}`
-    )
-    // The step's own script, run with `npm` a shell function that prints a log
-    // and returns a status, under the `bash -e` the runner uses: a log cut
-    // before its summary line fails the step although npm exited 0 (the shards
-    // that lost their tail went green this way), and a whole one does not.
-    // Read from the step's exit status alone.
-    const runBody = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(testStep)?.[1]?.replace(/^ {10}/gm, "") ?? ""
-    const stepWork = fs.mkdtempSync(path.join(os.tmpdir(), "nish-test-step-"))
-    try {
-      const stepExit = (log, npmStatus) =>
-        spawnSync(
-          "bash",
-          ["-e", "-c", `npm() { printf '%s' "$FAKE_LOG"; return "$FAKE_STATUS"; }\n${runBody}`],
-          {
-            env: {
-              ...process.env,
-              RUNNER_TEMP: stepWork,
-              SHARD: "1",
-              FAKE_LOG: log,
-              FAKE_STATUS: String(npmStatus),
-            },
-            stdio: "ignore",
-          }
-        ).status
-      const whole =
-        "PASS  a: passes\n\n2 passed, 0 failed, 1 skipped, 3 delegated.\n\nNote: 1 section(s) were skipped\n"
-      const cut = "PASS  a: passes\nPASS  link/std_sqlite: llvm-as acc"
-      const failed = "FAIL  a: fails\n\n1 passed, 1 failed.\n"
-      const got = [stepExit(whole, 0), stepExit(cut, 0), stepExit(failed, 1)]
-      check(
-        "ci.yml: the Test step fails on a log with no summary line though npm exited 0, and passes a whole one",
-        runBody !== "" && got[0] === 0 && got[1] === 1 && got[2] === 1,
-        `step exit status: whole log ${got[0]}, cut log ${got[1]}, failing log ${got[2]}\n${runBody || "(no run: body)"}`
-      )
-    } finally {
-      fs.rmSync(stepWork, { recursive: true, force: true })
-    }
     // After a failed Test step too, since that is when the FAIL lines matter,
     // and in every shard; `continue-on-error` is not needed, since it exits 0.
     check(
