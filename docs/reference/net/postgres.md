@@ -422,10 +422,10 @@ or `PG_BATCH_FAILED`, for each request.
 The statement orders its rows by ordinal, so a key's last events come as soon
 as a later key's row does; with `sorted` false it does not (no Sort node,
 when `orderBy` is ""), rows are answered in whatever order they come, and
-every last event waits for the execution's end. It reads no clock, and the
-batcher itself allocates only in its constructor (the connection's output
-buffer a take writes into may still grow, up to its `maxOutput`); when to
-take is the program's.
+every last event waits for the execution's end. It reads no clock, and after
+its constructor allocates only when a take binds more requests than its
+arrays have held (the connection's output buffer a take writes into may also
+grow, up to its `maxOutput`); when to take is the program's.
 
 </scalar-detail>
 
@@ -725,8 +725,8 @@ reads no clock and makes no socket. Each request is a key and the caller's
 `tag`, queued by `addInt` or `addText`. When a connection is free,
 `take(conn)` binds up to `maxRequests` of them, and up to `maxBytes` of keys,
 as one execution of `sql`, each distinct key once (a key whose probe of the
-batcher's table passes 1024 slots, which takes keys chosen to collide, is
-bound again and answered the same), and answers the execution's run handle.
+batcher's table passes 32 occupied slots, which takes keys chosen to collide,
+is bound again and answered the same), and answers the execution's run handle.
 
 Each `PG_ROW` of that execution goes to `row(run, conn)`, its `PG_COMPLETE`
 to `end(run)`, and an error or a lost connection to `fail(run)`; after each,
