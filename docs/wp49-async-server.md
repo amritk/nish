@@ -1194,7 +1194,8 @@ security record is [`security/async.md`](security/async.md).
   list refilled by doubling chunks, never given back to `malloc`), with a
   permanent index and a generation that moves on each reuse. A wait is a
   token, `(generation << 32) | (slot + 1)`, polled by the resume that follows
-  the `await` (`nish_async_poll`: `-1` pending, else the answer); a wait that
+  the `await` (`nish_async_poll`: `-1` pending, else the answer; a bounded wait's is read by
+  `nish_async_poll_outcome`); a wait that
   can be answered at once is made already fired, so the task never suspends
   for it. `nish_async_next` answers the head of the ready queue, or blocks on
   `epoll` (`kqueue` on Darwin) and a binary heap of timers, ties broken by the
@@ -1452,7 +1453,8 @@ The rule, in `taskFindings` (`src/features/region/rules.ts`):
 
 A task can be told to stop, and a wait can be bounded. `nish:async` adds two
 awaited waits, `readableWithin(fd, ms)` and `writableWithin(fd, ms)`, which
-answer false when the time runs out, and four plain calls: `taskId()`,
+answer `WaitOutcome.TimedOut` when the time runs out (`false`, before
+[WP103](wp103-async-outcomes.md) S2), and four plain calls: `taskId()`,
 `cancel(task)`, `cancelled()` and `cancelAfter(task, ms)`. A cancel is
 cooperative. It sets the task's flag and fails the wait the task is parked
 on; every later wait of that task fails at once, so its code runs on to its

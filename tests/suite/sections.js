@@ -197,6 +197,7 @@ export const SECTION_LINKS = {
   threadChannelStringMany: [
     "async_await_all_retain",
     "async_poller_fail",
+    "async_wait_poller_fail",
     "par_map_idle",
     "par_map_join_small",
     "par_map_reclaim",
