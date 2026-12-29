@@ -29,3 +29,10 @@ A push to `main` deploys the site only when it touches `playground/` or the root
 line here, and that deploys it.
 
 - The first version.
+- A scroll moves the picture that is there and paints only what came in at the
+  edge, and each frame moves the text by the time that frame took. Every letter
+  was painted again on each frame, and the text moved by whole steps of 1/120 of
+  a second: none on one frame, two on the next.
+- A finger that lands on coasting text stops it, and now also scrolls it when it
+  goes on to drag. That whole drag did nothing before, so of two quick flicks the
+  second was lost.

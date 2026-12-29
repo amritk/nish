@@ -56,9 +56,16 @@ const HANDLE: f64 = 8
 const REACH: f64 = 24
 
 const LONG_PRESS_MS: f64 = 450
-// Two steps to a frame of a 60 Hz screen, so that no frame goes without one.
-const STEPS: f64 = 120
+// The time that a speed, `COAST` and `SMOOTH` are over. No frame is made to run
+// in such steps: a frame got none, one or two of them, and the text stood still
+// and jumped by turns.
 const STEP_MS: f64 = 1000.0 / 120.0
+// The most time one frame moves things by: after a hitch the text goes on from
+// near where the eye left it. A long press counts all of the time.
+const LONGEST_MS: f64 = 8.0 * STEP_MS
+// `GfxDrag` counts from 0 at the landing. A frame after a sleep takes no time,
+// and has to leave a mark on that count all the same.
+const SHORTEST_MS: f64 = 0.001
 // What a coasting scroll keeps of its speed each step: 0.998 a millisecond.
 const COAST: f64 = 0.9834
 // How much of a step's speed joins the running one: about 40 ms of memory.
@@ -76,8 +83,10 @@ const ACCENT: i32 = 0x5aa9ff
 const FONT_BYTES_MAX: i32 = 65536
 /** Where the page leaves the font's bytes for `loadFont`. */
 export const FONT_BYTES: u8[] = new Array<u8>(FONT_BYTES_MAX)
-/** The arena bytes that steps, frames and edits have taken since `start`. */
+/** The arena bytes that updates, frames and edits have taken since `start`. */
 export const ARENA: Float64Array = new Float64Array(1)
+/** How many rows of the canvas's pixels were painted since `start`. */
+export const PAINTED: Float64Array = new Float64Array(1)
 
 enum Gesture {
   Idle,
@@ -88,7 +97,8 @@ enum Gesture {
   Handle,
   // The long press has chosen its word; the finger has not lifted.
   Selecting,
-  // The finger stopped a coasting scroll, and means no more than that.
+  // The finger stopped a coasting scroll. It means no more than that until it
+  // moves, and then it scrolls on.
   Stopped,
 }
 
@@ -106,6 +116,10 @@ class Editor {
   width: i32 = 0
   height: i32 = 0
   scroll: f64 = 0
+  // The whole pixels the kept picture is scrolled by, and whether anything but
+  // the scroll has changed since it was painted.
+  painted: i32 = 0
+  stale: boolean = true
   speed: f64 = 0
   anchor: i32 = 0
   head: i32 = 0
@@ -155,6 +169,10 @@ const clampScroll = (e: Editor, to: f64): f64 => {
   return Math.max(NONE, Math.min(to, most))
 }
 
+// The scroll as it is drawn: in whole pixels, so that a picture moved along by
+// some of them is the picture that painting it again would give.
+const shown = (e: Editor): i32 => toI32(Math.round(e.scroll))
+
 const scrollTo = (e: Editor, to: f64): void => {
   const next = clampScroll(e, to)
   if (next !== e.scroll) {
@@ -181,6 +199,7 @@ const choose = (e: Editor, anchor: i32, head: i32): void => {
     e.anchor = anchor
     e.head = head
     e.version += 1
+    e.stale = true
   }
   e.following = true
 }
@@ -207,7 +226,10 @@ const placeWithin = (e: Editor, row: i32, x: f64, shift: f64): i32 => {
 
 const xOf = (e: Editor, at: i32): f64 => (PAD + toF64(colOf(rowOf(at), at)) * ADVANCE) * e.scale
 
-const yOf = (e: Editor, at: i32): f64 => PAD * e.scale + toF64(rowOf(at)) * rowHeight(e) - e.scroll
+// The top of a row on the canvas.
+const topOf = (e: Editor, row: i32): f64 => PAD * e.scale + toF64(row) * rowHeight(e) - toF64(shown(e))
+
+const yOf = (e: Editor, at: i32): f64 => topOf(e, rowOf(at))
 
 // Whether the character at `at` belongs to a word: every letter of every script
 // (`ª`, `µ` and `º` are the three among Latin-1's signs),
@@ -300,12 +322,12 @@ const begin = (e: Editor, x: f64, y: f64): void => {
   }
 }
 
-const dragHandle = (e: Editor, x: f64, y: f64): void => {
+const dragHandle = (e: Editor, x: f64, y: f64, steps: f64): void => {
   // Held at an edge, it brings more of the text in: a quarter row a step.
   if (y < rowHeight(e)) {
-    scrollTo(e, e.scroll - rowHeight(e) / 4.0)
+    scrollTo(e, e.scroll - (rowHeight(e) / 4.0) * steps)
   } else if (y > toF64(e.height) - rowHeight(e)) {
-    scrollTo(e, e.scroll + rowHeight(e) / 4.0)
+    scrollTo(e, e.scroll + (rowHeight(e) / 4.0) * steps)
   }
   // Not kept on its row: the end of a row is a place for a selection to end.
   const at = placeOn(e, rowUnder(e, y + e.offsetY), x + e.offsetX, 0.5)
@@ -314,7 +336,7 @@ const dragHandle = (e: Editor, x: f64, y: f64): void => {
   }
 }
 
-const follow = (e: Editor): void => {
+const follow = (e: Editor, steps: f64): void => {
   const drag = e.drag
   const x = toF64(drag.x)
   const y = toF64(drag.y)
@@ -333,16 +355,24 @@ const follow = (e: Editor): void => {
       }
     }
   }
+  if (e.gesture === Gesture.Stopped && drag.moved) {
+    e.gesture = Gesture.Scroll
+    e.following = false
+  }
   if (e.gesture === Gesture.Scroll) {
     scrollTo(e, e.scroll - drag.dy)
-    e.speed = e.speed * (1.0 - SMOOTH) - drag.dy * SMOOTH
+    // The first frame after a sleep takes no time, and has no speed to tell.
+    if (steps > 0) {
+      const kept = Math.pow(1.0 - SMOOTH, steps)
+      e.speed = e.speed * kept - (drag.dy / steps) * (1.0 - kept)
+    }
   } else if (e.gesture === Gesture.Cursor) {
     // Sideways means along the cursor's row; a finger never holds a level line.
     const at = placeWithin(e, e.row, x + e.offsetX, 0.5)
     choose(e, at, at)
     reveal(e)
   } else if (e.gesture === Gesture.Handle && drag.moved) {
-    dragHandle(e, x, y)
+    dragHandle(e, x, y, steps)
   }
 }
 
@@ -363,10 +393,15 @@ const finish = (e: Editor, tapped: boolean): void => {
   e.gesture = Gesture.Idle
 }
 
-const coast = (e: Editor): void => {
+// Goes on by what `steps` steps, or a part of one, add up to.
+const coast = (e: Editor, steps: f64): void => {
+  if (steps <= 0) {
+    return
+  }
   const had = e.scroll
-  scrollTo(e, had + e.speed)
-  e.speed *= COAST
+  const kept = Math.pow(COAST, steps)
+  scrollTo(e, had + (e.speed * (1.0 - kept)) / (1.0 - COAST))
+  e.speed *= kept
   if (e.scroll === had || Math.abs(e.speed) < STILL * e.scale) {
     e.speed = 0
   }
@@ -401,10 +436,10 @@ const touch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32, time: f64)
   }
 }
 
-// Reads the step's touches into the one input the editor keeps. `gfxReadInput`
+// Reads the frame's touches into the one input the editor keeps. `gfxReadInput`
 // makes a new one each call and keeps about 1 KB of the arena doing it (GFX-34).
-// A lift ends the step's reading, because of two taps in one step `GfxDrag`
-// would see only the first. What is left is read on the next step,
+// A lift ends the frame's reading, because of two taps in one frame `GfxDrag`
+// would see only the first. What is left is read on the next frame,
 // which `draw` asks for.
 const readTouches = (input: GfxInput): void => {
   for (const t of input.touches) {
@@ -431,10 +466,11 @@ const readTouches = (input: GfxInput): void => {
   }
 }
 
-const touchStep = (e: Editor): void => {
+const touchFrame = (e: Editor, ms: f64): void => {
   const drag = e.drag
+  const steps = Math.min(ms, LONGEST_MS) / STEP_MS
   readTouches(e.input)
-  drag.update(e.input, STEP_MS)
+  drag.update(e.input, Math.max(ms, SHORTEST_MS))
   const landed = drag.down && drag.heldMs === 0
   const had = e.gesture !== Gesture.Idle
   if (had && !drag.down) {
@@ -443,23 +479,20 @@ const touchStep = (e: Editor): void => {
   if (landed) {
     begin(e, toF64(drag.x), toF64(drag.y))
   } else if (drag.down) {
-    follow(e)
+    follow(e, steps)
   } else if (drag.tapped && !had) {
-    // Landed and lifted between two steps: the only sight of this finger.
+    // Landed and lifted between two frames: the only sight of this finger.
     begin(e, toF64(drag.startX), toF64(drag.startY))
     finish(e, true)
   }
   if (e.gesture === Gesture.Idle && e.speed !== 0) {
-    coast(e)
-  }
-  if (isMoving(e)) {
-    requestRedraw()
+    coast(e, steps)
   }
 }
 
-export const step = (): void => {
+export const update = (seconds: f64): void => {
   const mark = Arena.mark()
-  touchStep(theEditor())
+  touchFrame(theEditor(), seconds * 1000.0)
   ARENA[0] += toF64(Arena.mark()) - toF64(mark)
 }
 
@@ -483,7 +516,8 @@ const resize = (e: Editor, width: i32, height: i32): boolean => {
     // A sideways drag goes on, along the row the cursor is on now.
     e.row = rowOf(e.head)
   }
-  const seen = toI32(toF64(height) / rowHeight(e)) + 2
+  // Two for the rows cut at either edge, and the two beyond them of `paintRows`.
+  const seen = toI32(toF64(height) / rowHeight(e)) + 4
   while (toI32(e.lines.length) < seen) {
     e.lines.push(new TextLines())
   }
@@ -492,6 +526,7 @@ const resize = (e: Editor, width: i32, height: i32): boolean => {
     reveal(e)
   }
   e.version += 1
+  e.stale = true
   return true
 }
 
@@ -543,19 +578,18 @@ const drawHandle = (e: Editor, at: i32): void => {
   )
 }
 
-const paint = (e: Editor): void => {
-  const width = GFX_FRAMEBUFFER_WINDOW[0]
-  const height = GFX_FRAMEBUFFER_WINDOW[1]
-  if (width <= 0 || height <= 0 || !resize(e, width, height)) {
-    return
-  }
+// Paints the canvas's rows of pixels from `from` up to `to`, and leaves the rest.
+const paintRows = (e: Editor, from: i32, to: i32): void => {
   e.list.clear()
-  const first = toI32(e.scroll / rowHeight(e))
+  // A row more at either end, for what a letter may reach out of its own.
+  const over = PAD * e.scale - toF64(shown(e))
+  const first = Math.max(0, toI32(Math.floor((toF64(from) - over) / rowHeight(e))) - 1)
+  const last = Math.min(GRID[GRID_ROWS] - 1, toI32(Math.floor((toF64(to) - over) / rowHeight(e))) + 1)
   const face = e.face
   for (let i: i32 = 0; i < toI32(e.lines.length); i++) {
     const row = first + i
-    if (row < GRID[GRID_ROWS]) {
-      const y = PAD * e.scale + toF64(row) * rowHeight(e) - e.scroll
+    if (row <= last) {
+      const y = topOf(e, row)
       drawChosen(e, row, y)
       if (face !== null) {
         drawRow(e, face, e.lines[i], row, y)
@@ -568,22 +602,62 @@ const paint = (e: Editor): void => {
     drawHandle(e, e.anchor)
     drawHandle(e, e.head)
   }
+  e.painter.limit(0, from, e.width, to)
   e.painter.clear(PAPER)
   e.painter.draw(e.list)
-  const frame = e.painter.frame
-  if (frame !== null) {
-    gfxPresentPixels(frame.pixels, width, height)
+  PAINTED[0] += toF64(to - from)
+}
+
+// Moves the kept picture up by `by` rows of pixels, or down for less than 0.
+const movePicture = (pixels: i32[], width: i32, height: i32, by: i32): void => {
+  const end = Math.min(width * height, toI32(pixels.length))
+  const gap = by * width
+  if (gap > 0) {
+    for (let at: i32 = 0; at < end - gap; at++) {
+      pixels[at] = pixels[at + gap]
+    }
+  } else {
+    for (let at = end - 1; at >= -gap; at--) {
+      pixels[at] = pixels[at + gap]
+    }
   }
+}
+
+const paint = (e: Editor): void => {
+  const width = GFX_FRAMEBUFFER_WINDOW[0]
+  const height = GFX_FRAMEBUFFER_WINDOW[1]
+  if (width <= 0 || height <= 0 || !resize(e, width, height)) {
+    return
+  }
+  const frame = e.painter.frame
+  if (frame === null) {
+    return
+  }
+  // A scroll changes no letter: the picture is moved, and only what came in at
+  // the edge is painted. Painting every letter again was most of a frame's work.
+  const now = shown(e)
+  const by = now - e.painted
+  if (e.stale || Math.abs(by) >= height) {
+    paintRows(e, 0, height)
+  } else if (by !== 0) {
+    movePicture(frame.pixelData(), width, height, by)
+    if (by > 0) {
+      paintRows(e, height - by, height)
+    } else {
+      paintRows(e, 0, -by)
+    }
+  }
+  e.painted = now
+  e.stale = false
+  gfxPresentPixels(frame.pixelData(), width, height)
 }
 
 export const draw = (_alpha: f64): void => {
   const mark = Arena.mark()
   const e = theEditor()
   paint(e)
-  // A frame need not run a step: the first after a sleep does not, nor does one
-  // shorter than a step, as on a 144 Hz screen. A step that did not run asked for
-  // no next frame, so it is asked for here, or the page sleeps on a held finger,
-  // a coast or an event still unread.
+  // Asked for here, or the page sleeps on a held finger, a coast or an event
+  // still unread.
   if (isMoving(e) || ringSize(GFX_INPUT) > 0) {
     requestRedraw()
   }
@@ -614,7 +688,9 @@ export const loadFont = (length: i32): boolean => {
   if (font.isErr()) {
     return false
   }
-  theEditor().face = new Face(font.value)
+  const e = theEditor()
+  e.face = new Face(font.value)
+  e.stale = true
   requestRedraw()
   return true
 }
@@ -631,6 +707,7 @@ export const edit = (from: i32, to: i32, length: i32): boolean => {
     e.anchor = from + length
     e.head = e.anchor
     e.version += 1
+    e.stale = true
     e.speed = 0
     e.following = true
     e.scroll = clampScroll(e, e.scroll)
@@ -669,8 +746,8 @@ export const scrolled = (): f64 => theEditor().scroll
 
 /**
  * Whether the finger that lifts now asks for the keyboard. The page has to know
- * inside its `touchend`, before the step that sees the finger lift, or an iPhone
- * shows no keyboard. A quick tap may not have met a step at all, so an idle
+ * inside its `touchend`, before the frame that sees the finger lift, or an iPhone
+ * shows no keyboard. A quick tap may not have met a frame at all, so an idle
  * editor says yes; the page has checked that the finger did not move. A handle
  * says yes only while `finish` would still take the lift for a tap on the text.
  */
@@ -698,8 +775,7 @@ const makeApp = (): App => {
   const app = new App(draw)
   app.title = "Phone test"
   app.mode = GFX_RUN_WAIT_EVENTS
-  app.stepsPerSecond = STEPS
-  app.step = step
+  app.update = update
   return app
 }
 

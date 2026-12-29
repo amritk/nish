@@ -54,6 +54,7 @@ const N = {
   tap: "a tap puts the cursor under the finger and opens the keyboard",
   scroll: "a drag up scrolls with the finger, coasts, and leaves the cursor and the keyboard alone",
   stop: "a touch stops the coasting and does not move the cursor",
+  caught: "a finger that lands on coasting text and then drags scrolls it",
   sideways: "a sideways drag moves the cursor by the finger's cells and does not scroll",
   leaving: "leaving the box in the middle of a word writes nothing to it there and then",
   rowEnds: "a tap and a long press past the end of a wrapped row stay on that row",
@@ -70,8 +71,10 @@ const N = {
   tapHandle: "a tap on a handle puts the cursor under the finger and opens the keyboard",
   words: "a long press takes a letter's word up to the punctuation, and an emoji alone",
   handleRoom: "a selection brought into sight leaves its handle clear of the edge that scrolls",
-  fastHold: "on a screen faster than the program's steps a held finger selects its word",
-  fastCoast: "on a screen faster than the program's steps the coasting ends, and the next tap moves the cursor",
+  fastHold: "on a 144 Hz screen, and on a busy page, a held finger selects its word",
+  fastCoast: "on a 144 Hz screen the coasting ends, and the next tap moves the cursor",
+  evenCoast: "a coasting text moves on every frame, by as much as the frame took",
+  movedPicture: "a scroll paints only what came in at the edge, and shows what painting it all would",
   placed: "a place chosen while the text coasts ends the coasting",
   quick: "two taps inside one frame are two taps, and two fingers inside one are none",
   notTaps: "two fingers, a quick drag and a touch on coasting text do not open the keyboard",
@@ -233,7 +236,7 @@ const pureChecks = (record) => {
 // ---- What runs in the page ---------------------------------------------------------
 
 /** Set in the page before its own scripts: a canvas that can be read back, and `kit`. */
-const pageKit = () => {
+export const pageKit = () => {
   // SwiftShader loses its device when a canvas is configured on it, so the page
   // draws into a texture of ours instead; see also tests/gfx/chromium.js.
   const frame = { texture: null }
@@ -396,9 +399,9 @@ const pageKit = () => {
     }
   }
 
-  /** For each cell of the first `rows` rows, whether anything is drawn in it. */
-  const ink = async (rows, cols, cell) => {
-    const { device, texture, format } = frame
+  /** The pixels of the canvas, and how to find one. */
+  const pixels = async () => {
+    const { device, texture } = frame
     const { width, height } = texture
     const bytesPerRow = Math.ceil((width * 4) / 256) * 256
     const buffer = device.createBuffer({
@@ -409,7 +412,26 @@ const pageKit = () => {
     encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height])
     device.queue.submit([encoder.finish()])
     await buffer.mapAsync(GPUMapMode.READ)
-    const bytes = new Uint8Array(buffer.getMappedRange())
+    const bytes = new Uint8Array(buffer.getMappedRange()).slice()
+    buffer.destroy()
+    return { bytes, bytesPerRow, width, height }
+  }
+
+  /** How many rows of the canvas's pixels are not those of `had`. */
+  const rowsChanged = (had, got) => {
+    let changed = 0
+    for (let y = 0; y < got.height; y++) {
+      const start = y * got.bytesPerRow
+      const end = start + got.width * 4
+      const row = got.bytes.subarray(start, end)
+      changed += had.bytes.subarray(start, end).every((value, i) => value === row[i]) ? 0 : 1
+    }
+    return changed
+  }
+
+  /** For each cell of the first `rows` rows, whether anything is drawn in it. */
+  const ink = async (rows, cols, cell) => {
+    const { bytes, bytesPerRow, width } = await pixels()
     const scale = width / document.getElementById("text").clientWidth
     const paper = [...bytes.subarray(0, 3)]
     const answer = []
@@ -431,8 +453,7 @@ const pageKit = () => {
       }
       answer.push(line.trimEnd())
     }
-    buffer.destroy()
-    return { rows: answer, format }
+    return { rows: answer, format: frame.format }
   }
 
   globalThis.kit = {
@@ -442,8 +463,10 @@ const pageKit = () => {
     input,
     nextFrame,
     open,
+    pixels,
     replay,
     rest,
+    rowsChanged,
     settled,
     state,
     text,
@@ -464,7 +487,7 @@ const standInViewport = () => {
   }
 }
 
-/** A 144 Hz screen by its frames' times, whose frames are shorter than a step of the program. */
+/** A 144 Hz screen by its frames' times. `onFrame` is told each one's when it is over. */
 const fastScreen = () => {
   const real = globalThis.requestAnimationFrame.bind(globalThis)
   let last = -1
@@ -473,7 +496,8 @@ const fastScreen = () => {
     real((time) => {
       if (time !== last) {
         last = time
-        now += 1000 / 144
+        globalThis.onFrame?.(now)
+        now += globalThis.frameTook ?? 1000 / 144
       }
       callback(now)
     })
@@ -512,7 +536,7 @@ const browserChecks = async (record, browser, url, head) => {
   }
 
   // Leaves time after the landing and before the lift, as a finger does: a move
-  // read in the landing's own step counts as where the finger landed, and
+  // read in the landing's own frame counts as where the finger landed, and
   // `GfxDrag` drops one read in the lift's. Returns how late the slowest of it was.
   const drag = async ({ touch }, [x0, y0], [x1, y1], { steps = 12, hold = 60, settle = 100 } = {}) => {
     const pace = startPace()
@@ -560,6 +584,80 @@ const browserChecks = async (record, browser, url, head) => {
     await wait(hold)
     await touch("touchEnd")
     await wait(150)
+  }
+
+  const movedPictureCheck = async (main) => {
+    const { page, state } = main
+    // Letters that reach high and low, and a selection from the fifteenth row to the nineteenth.
+    const line = "\u00c5gjpqy_l\n"
+    const bytes = new TextEncoder().encode(line).length
+    const [anchor, end] = [14 * bytes, 18 * bytes + 5]
+    await page.evaluate(
+      async ([text, ...places]) => {
+        await globalThis.kit.open(`|${text}`)
+        globalThis.phoneTest.module.chooseRange(...places)
+        await globalThis.kit.rest(100)
+      },
+      [line.repeat(80), anchor, end]
+    )
+    const look = () =>
+      page.evaluate(async () => {
+        const { module } = globalThis.phoneTest
+        return { painted: module.views().storage.PAINTED[0], at: Math.round(module.scrolled()) }
+      })
+    /** How many rows of pixels change when all of it is painted again. */
+    const repainted = () =>
+      page.evaluate(
+        async (places) => {
+          const { kit, phoneTest } = globalThis
+          const { PAINTED } = phoneTest.module.views().storage
+          const had = await kit.pixels()
+          const before = PAINTED[0]
+          // Another choice and back, both in sight, so that nothing scrolls.
+          phoneTest.module.chooseRange(places[0], places[0])
+          phoneTest.module.chooseRange(...places)
+          for (let i = 0; i < 100 && PAINTED[0] === before; i++) {
+            await kit.nextFrame()
+          }
+          return { changed: kit.rowsChanged(had, await kit.pixels()), painted: PAINTED[0] - before - had.height }
+        },
+        [anchor, end]
+      )
+    // Right of every letter and handle. The finger is led by where the text is,
+    // since how far a drag gets depends on which frame saw the finger move.
+    const move = async (by) => {
+      const had = await look()
+      const target = (await state()).scrolled + by
+      let y = 300
+      await main.touch("touchStart", [330, y])
+      await wait(60)
+      for (let i = 0; i < 40; i++) {
+        const left = target - (await state()).scrolled
+        if (Math.abs(left) < 1) {
+          break
+        }
+        y -= Math.sign(left) * Math.min(Math.abs(left), 12)
+        await main.touch("touchMove", [330, y])
+        await wait(50)
+      }
+      await wait(100)
+      await main.touch("touchEnd")
+      await still(main)
+      const got = await look()
+      return { by, moved: got.at - had.at, painted: got.painted - had.painted, whole: await repainted() }
+    }
+    const seen = [await move(100)]
+    // Up to where the row above the first whole one shows only in the space over the text.
+    const { scrolled } = await state()
+    seen.push(await move((Math.floor(scrolled / ROW) - 2) * ROW + PAD / 2 - scrolled))
+    const stopped = (await state()).scrolled % ROW
+    seen.push(await move(-30))
+    compare(record, N.movedPicture, [
+      ["the row over the first", stopped > 0 && stopped < PAD, true],
+      ["the ways it went", seen.map(({ moved }) => Math.sign(moved)), seen.map(({ by }) => Math.sign(by))],
+      ["the rows painted", seen.map(({ painted }) => painted), seen.map(({ moved }) => Math.abs(moved))],
+      ["what painting it all gives", seen.map(({ whole }) => whole), seen.map(() => ({ changed: 0, painted: 0 }))],
+    ])
   }
 
   const gestureChecks = async ({ main, page, state, drag, still, tapAt, put }) => {
@@ -761,7 +859,7 @@ const browserChecks = async (record, browser, url, head) => {
 
     await put(`|${"some words\n".repeat(40)}`)
     {
-      // The page is kept busy, so that no step runs between the touches.
+      // The page is kept busy, so that no frame runs between the touches.
       const inOneFrame = async (...touches) => {
         const busy = page.evaluate(() => {
           const until = performance.now() + 200
@@ -790,7 +888,7 @@ const browserChecks = async (record, browser, url, head) => {
     }
 
     {
-      // Told to the page alone and in one go: what it decides before any step has seen the touch.
+      // Told to the page alone and in one go: what it decides before any frame has seen the touch.
       const tell = (...steps) =>
         page.evaluate((all) => {
           const canvas = document.getElementById("text")
@@ -1244,7 +1342,7 @@ const browserChecks = async (record, browser, url, head) => {
     const swipe = async () => {
       const late = await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
       const coasting = await state()
-      // Time for the coasting to show: the touch could else land before the next step.
+      // Time for the coasting to show: the touch could else land before the next frame.
       await wait(50)
       await touch("touchStart", [200, 200])
       await wait(100)
@@ -1264,6 +1362,31 @@ const browserChecks = async (record, browser, url, head) => {
         lifted.head === had.head &&
         !lifted.focused,
       JSON.stringify({ coasting, stopped, later, lifted })
+    )
+
+    // Back the other way, which no coasting would do.
+    const flickAgain = async () => {
+      const late = await drag(main, [200, 320], [200, 60], { steps: 5, settle: 0 })
+      const coasting = await state()
+      await wait(50)
+      await touch("touchStart", [200, 100])
+      await wait(50)
+      const stopped = await state()
+      for (let y = 120; y <= 300; y += 20) {
+        await touch("touchMove", [200, y])
+      }
+      await wait(100)
+      const dragged = await state()
+      await touch("touchEnd")
+      await still(main)
+      return { late, coasting, stopped, dragged }
+    }
+    const caught = await whileCoasting(flickAgain)
+    const back = caught.stopped.scrolled - caught.dragged.scrolled
+    record(
+      N.caught,
+      caught.coasting.scrolled < caught.stopped.scrolled && back > 170 && back <= 200 && caught.dragged.head === had.head,
+      JSON.stringify(caught)
     )
   }
   await go(0)
@@ -1367,6 +1490,9 @@ const browserChecks = async (record, browser, url, head) => {
     // The counter that has to stand still did count the warm-up's bytes.
     compare(record, N.arena, [["the warm-up was counted", warm > cold && cold > 0, true], ...grown])
   }
+
+  // Past every check that needs the page's own text, since it puts in another.
+  await movedPictureCheck(main)
 
   // What the keyboard does, one sequence at a time.
   for (const sequence of sequences) {
@@ -1705,16 +1831,64 @@ const browserChecks = async (record, browser, url, head) => {
   await tapAt(fast, PAD + 14 * ADVANCE, PAD + 0.5 * ROW, 2000)
   {
     const { anchor, head: end } = await fast.state()
-    compare(record, N.fastHold, [["the word", [anchor, end], [11, 20]]])
+    // The same again while the page is busy: five of its frames take 200 ms.
+    await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
+    const between = await fast.state()
+    await fast.touch("touchStart", [PAD + 14 * ADVANCE, PAD + 0.5 * ROW])
+    await wait(40)
+    await fast.page.evaluate(async () => {
+      globalThis.frameTook = 200
+      for (let i = 0; i < 5; i++) {
+        await globalThis.kit.nextFrame()
+      }
+      globalThis.frameTook = undefined
+    })
+    await fast.touch("touchEnd")
+    await wait(150)
+    const busy = await fast.state()
+    compare(record, N.fastHold, [
+      ["the word", [anchor, end], [11, 20]],
+      ["a cursor between", between.anchor === between.head, true],
+      ["the word on a busy page", [busy.anchor, busy.head], [11, 20]],
+    ])
   }
   {
     const swipe = async () => {
       const late = await drag(fast, [200, 500], [200, 240], { steps: 5, settle: 0 })
       const lifted = await fast.state()
+      const speeds = await fast.page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const { module } = globalThis.phoneTest
+            const seen = []
+            let had = null
+            globalThis.onFrame = (time) => {
+              const at = module.scrolled()
+              // The runner leaves a frame out while the GPU has two in hand.
+              if (had !== null && at === had.at) {
+                return
+              }
+              if (had !== null) {
+                seen.push((at - had.at) / (time - had.time))
+              }
+              had = { at, time }
+              if (seen.length === 30) {
+                globalThis.onFrame = undefined
+                resolve(seen)
+              }
+            }
+          })
+      )
       await still(fast)
-      return { late, lifted, over: await fast.state() }
+      return { late, lifted, speeds, over: await fast.state() }
     }
-    const { lifted, over } = await whileCoasting(swipe)
+    const { lifted, speeds, over } = await whileCoasting(swipe)
+    // It loses 0.2 % a millisecond, so 1.4 % over a frame and 13 % over ten left out.
+    record(
+      N.evenCoast,
+      speeds.slice(1).every((speed, i) => speed < speeds[i] * 1.01 && speed > speeds[i] * 0.85),
+      JSON.stringify(speeds)
+    )
     await tapAt(fast, PAD + 0.5 * ADVANCE, PAD + 5.5 * ROW)
     const got = await fast.state()
     compare(record, N.fastCoast, [
