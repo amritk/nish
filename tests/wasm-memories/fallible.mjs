@@ -62,6 +62,14 @@ const answers = {
   propagated: [page.propagated(-3), page.propagated(0), page.propagated(4)],
   forwarded: [page.forwarded(-3), page.forwarded(4)],
   drain: [page.drain(xs), [...xs], page.drain(new Int32Array([1, 2]))],
+  taken: [
+    ...["", "\u{FEFF}é€\u{1D11E}", "x".repeat(1048576), "bad é€"].map((s) => shown(page.checked(s))),
+    page.found("haystack", "stack"),
+    page.found("haystack", "€"),
+    page.found("", ""),
+    page.shadowedText("a", "b"),
+    page.shadowedText("", "b"),
+  ],
   shadowed: [page.shadowed(1, 2), page.shadowed(-1, 2), page.shadowedNull(-1), page.shadowedNull(9)],
 };
 
@@ -72,6 +80,7 @@ for (let i = 0; i < 10000; i++) {
   page.fallible((i & 7) + 3);
   page.fallible(-1);
   page.maybe((i & 1) - 1);
+  page.checked(i & 1 ? "ok" : "bad");
 }
 held.push(raw.nish_arena_mark() === mark, raw.memory.buffer.byteLength === size);
 

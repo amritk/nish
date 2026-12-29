@@ -5,12 +5,12 @@ const identity = <T>(x: T): T => x
 class Point {
   x: i32 = 1
 }
-export const test = (): number => {
+export const test = (): i32 => {
   const p = new Point()
   const q = identity<Point>(p)
   const s = identity<string>("s")
   const n: i32 = q.x
   const a = identity<i32>(7)
-  const b = identity<number>(n)
+  const b = identity<i32>(n)
   return a + b + s.length
 }

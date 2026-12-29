@@ -1,7 +1,9 @@
 # WP97: Nish in Vite web frameworks
 
-**Status: S1 is built (this note and the spike in
-[`bench/vite-route/`](../bench/vite-route/README.md)); no other stage is.**
+**Status: S1 (this note and the spike in
+[`bench/vite-route/`](../bench/vite-route/README.md)) and S10 (a page passes a
+string to a wasm export, [WP50](wp50-wasm-host.md) §7) are built; no other
+stage is.**
 The stages are on the plan's parent issue,
 [#3913](https://github.com/amritk/nish/issues/3913).
 [LANGUAGE.md](LANGUAGE.md) stays normative.

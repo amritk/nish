@@ -21,10 +21,9 @@
 //   integer<Lo, Hi> -> number, as an i32 is (WP31 §9). The comment above the
 //                     declaration gives the range, and the loader throws a
 //                     RangeError for an argument outside it, before the call.
-//   string         -> string, as a result, bare or as `string | null`: the
-//                     loader decodes it before it releases the arena. A
-//                     function that takes one is listed as a comment, so the
-//                     reader knows what is missing.
+//   string         -> string: the loader encodes an argument into the call's
+//                     arena and decodes a result before it releases it.
+//   string | null  -> string | null, as a result alone.
 //   Result<T, E>   -> `{ ok: true, value: T } | { ok: false, error: E }`, when
 //                     it is one the ABI packs into a register (WP17), taken or
 //                     returned. The raw export speaks the packed `i64` as a
@@ -106,8 +105,9 @@ export const generateDts = (
   // WP50 S4: a module with no string in any signature keeps the header it had
   // before strings crossed, byte for byte (WASM_PLAIN_DIGESTS).
   if (namesString(table, fns)) {
-    lines.push("// A string result is decoded into a JS string; a function that takes a")
-    lines.push("// string, or answers what needs the full runtime, is listed below as a comment.")
+    lines.push("// A string argument is encoded as UTF-8 into the module's arena for the call and")
+    lines.push("// a string result is decoded into a JS string; a function that takes or answers")
+    lines.push("// what needs the full runtime is listed below as a comment.")
   } else {
     lines.push("// String functions are not callable from the freestanding wasm profile and")
     lines.push("// are listed below as comments.")

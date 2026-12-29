@@ -260,7 +260,10 @@ showing `wasm-function[N]`. A module built without `-g` has neither:
 
 **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
 the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
-thing in both modes. [`--compat`](compat.md) implies it.
+thing in both modes. [`--compat`](compat.md) implies it. Without either, a bare
+`number` in your own files gets a [deprecation warning](#reading-diagnostics)
+(`NL7003`), and `--fix` rewrites it to `i32` in the files you name on the
+command line.
 
 **`--target <triple>` or `--target host`** — stamps the IR with a target's
 data layout, for cross-compiling or for reading optimised IR by hand.
@@ -527,7 +530,7 @@ app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
 app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
-app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -570,7 +573,8 @@ The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
 The seventh (NL4017) is a program that awaits `readable` or `writable` from
 `nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
-`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`: Node has no
+`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, or imports
+`WaitOutcome`: Node has no
 wait on a descriptor and a Node promise is not a task the executor can cancel,
 so keep that program native. An `async` function that only awaits other
 `async` functions and `sleep` is written as Node async/await.
@@ -673,7 +677,9 @@ $ nish bad.ts --json
   anchor, `docs/reference/diagnostics/nl1xxx.md#nl1047` for `NL1047`. Open it
   for the rule's explanation and an example of what it refuses.
 - **`severity`** is `"error"`, `"performance"`, `"portability"` or
-  `"deprecation"`. Only errors fail a compile.
+  `"deprecation"`. Only errors fail a compile. A deprecation marks a form that
+  a later release removes, or one kept only for ported code, such as a bare
+  `number`.
 - **`package`**, after `message`, names the dependency when the diagnostic is
   in a package's own source (`node_modules/<pkg>/…`); it is absent for your
   program's files and the standard library's.

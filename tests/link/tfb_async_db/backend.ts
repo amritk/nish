@@ -19,7 +19,7 @@
 // however long it idles, as a server's is. The table
 // is the one object the stand-in shares with the test's client; the
 // stand-in's task body writes it, and its helpers only read it.
-import { readableWithin, sleep, writableWithin } from "nish:async"
+import { WaitOutcome, readableWithin, sleep, writableWithin } from "nish:async"
 import { netClose, netRead, netWrite, tcpAccept } from "nish:net"
 import { Out, Wire } from "../std_postgres_async/server"
 
@@ -161,8 +161,8 @@ const standInMessage = async (fd: i32, w: Wire, typed: boolean, idle: boolean, t
     w.compact()
     const n: i32 = netRead(fd, w.buf, w.end, toI32(w.buf.length) - w.end)
     if (n === -11) {
-      const ok: boolean = await readableWithin(fd, WAIT_MS)
-      if (!ok && !(idle && w.end === w.start && !table.finished)) {
+      const waited: WaitOutcome = await readableWithin(fd, WAIT_MS)
+      if (waited !== WaitOutcome.Ready && !(idle && w.end === w.start && !table.finished)) {
         return -1
       }
     } else if (n <= 0) {
@@ -179,8 +179,8 @@ const standInFlush = async (fd: i32, o: Out): Promise<boolean> => {
   while (at < o.n) {
     const n: i32 = netWrite(fd, o.bytes, at, o.n - at)
     if (n === -11) {
-      const ok: boolean = await writableWithin(fd, WAIT_MS)
-      if (!ok) {
+      const waited: WaitOutcome = await writableWithin(fd, WAIT_MS)
+      if (waited !== WaitOutcome.Ready) {
         return false
       }
     } else if (n <= 0) {

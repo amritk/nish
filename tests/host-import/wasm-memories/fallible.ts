@@ -90,3 +90,11 @@ export const drain = (xs: Int32Array): Result<string, i32> => {
 export const shadowed = (armsOut: i32, stringOut: i32): Result<string, i32> =>
   armsOut < 0 ? Err(stringOut) : Ok(`${armsOut}`)
 export const shadowedNull = (nullableOut: i32): string | null => (nullableOut < 0 ? null : `${nullableOut}`)
+
+/** A string crosses in and the answer is that same string, in whichever arm. */
+export const checked = (text: string): Result<string, string> => (text.startsWith("bad") ? Err(text) : Ok(text))
+export const found = (text: string, part: string): string | null => (text.includes(part) ? text : null)
+
+/** String parameters named as the loader's readers, beside the `$` locals each one gets. */
+export const shadowedText = (armsOut: string, stringIn: string): Result<string, string> =>
+  armsOut.length > 0 ? Ok(armsOut) : Err(stringIn)

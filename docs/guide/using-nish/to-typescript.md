@@ -109,7 +109,8 @@ choice; a
 module that imports `nish:region`, whose regions the TypeScript runtime does
 not answer yet, NL4015; an `await` of `readable` or `writable` from
 `nish:async`, NL4017; and a call of `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled` or `cancelAfter`, NL4018).
+`taskId`, `cancel`, `cancelled` or `cancelAfter`, or an import of
+`WaitOutcome`, NL4018).
 
 An `async` program is written as the async/await it already is and runs on
 Node's own, so its tasks resume in Node's order: see

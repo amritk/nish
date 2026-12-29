@@ -2077,15 +2077,17 @@ export class Emitter {
    * exports, which `scripts/build.sh` exports and no others, so a module whose
    * exports take and return only numbers links none of their code: a typed
    * array argument is copied in (`nish_alloc_array_from`) and back
-   * (`nish_export_out`), a typed array result copied out (`nish_export_out`)
-   * and a string result too (`nish_string_out`), which a `Result<string, E>`
-   * reaches through its arms (`nish_arms_out`). Only what the loader bridges
+   * (`nish_export_out`), a typed array result copied out (`nish_export_out`),
+   * a string argument in (`nish_string_from`) and a string result out
+   * (`nish_string_out`), which a `Result<string, E>` reaches through its arms
+   * (`nish_arms_out`). Only what the loader bridges
    * counts (`bridgesPage`): a std module's own exports name no helper in a
    * page that imports it.
    */
   crossingHelpers(): string[] {
     let argIn = false
     let arrayOut = false
+    let stringIn = false
     let stringOut = false
     let armsOut = false
     for (const sig of this.program.functions) {
@@ -2095,6 +2097,8 @@ export class Emitter {
       for (const type of sig.paramTypes) {
         if (typedView(this.table, type) !== null) {
           argIn = true
+        } else if (type === T_STRING) {
+          stringIn = true
         }
       }
       if (sig.returnType === T_STRING || isNullableText(this.table, sig.returnType)) {
@@ -2115,6 +2119,9 @@ export class Emitter {
     }
     if (argIn || arrayOut) {
       names.push("nish_export_out")
+    }
+    if (stringIn) {
+      names.push("nish_string_from")
     }
     if (stringOut) {
       names.push("nish_string_out")

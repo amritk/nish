@@ -1182,6 +1182,20 @@ nish_array *nish_alloc_array_from(uint32_t at, uint64_t elem, uint64_t n) {
   nish_lent_arg_elem[nish_lent_args++] = elem;
   return a;
 }
+/** A fresh arena string of the `n` bytes at `at`, the exchange block the page
+    encoded a string argument into. The block is given back here, so a call's
+    string arguments share one block's room rather than each keeping three
+    bytes for every UTF-16 unit. */
+unsigned char *nish_string_from(uint32_t at, uint32_t n) {
+  if (at < nish_x_base() || at > nish_x_off || n > nish_x_off - at) nish_refuse();
+  if (n > NISH_ARRAY_MAX) NISH_DIE(NISH_PANIC_MEMORY, -1, 0, 0, 0, 0); /* a string's cap, runtime-text.c's */
+  unsigned char *s = (unsigned char *)nish_alloc_struct(8 + (uint64_t)n + 1);
+  *(uint64_t *)s = n;
+  nish_mem_in(s + 8, at, n);
+  s[8 + n] = 0;
+  nish_x_off = at & ~7u;
+  return s;
+}
 /* Copies `n` bytes at `p` out behind their count: [u64 len][bytes], one block. */
 static uint32_t nish_counted_out(const void *p, uint64_t len, uint64_t n) {
   uint32_t at = nish_exchange(8 + n);

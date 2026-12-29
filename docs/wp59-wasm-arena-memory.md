@@ -344,6 +344,11 @@ Under WP59:
 The cost is one extra copy of the elements. The JavaScript `set` it follows
 already costs the same order.
 
+A string argument (WP97 S10) crosses the same way, through
+`nish_string_from(offset, n)`. Its block is three bytes for each UTF-16 unit,
+the most `encodeInto` can need, so the module gives it back as it copies, and
+the next string argument of the call reuses it.
+
 ### 5.2 An export's array result, and copy-back
 
 `nish_export_out(hdr)` copies the elements into the exchange area and

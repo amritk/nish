@@ -2,7 +2,7 @@
 // length. A name or a call takes `.length` as written; a conditional is
 // parenthesised first, so that `.length` reads the whole of it.
 const greet = (name: string): string => `hello ${name}`
-export const test = (): number => {
+export const test = (): i32 => {
   const name = "nish"
   let n: i32 = 0
   if (name.length !== 0) {

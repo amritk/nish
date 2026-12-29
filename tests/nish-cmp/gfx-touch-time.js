@@ -8,6 +8,8 @@ export const declared = [
   ["tests/cases/ui_app_frame/main.ts", ["app.ll", "clock.ll", "std_gfx_input.ll"]],
   ["bench/std-ui-app.ts", ["app.ll", "clock.ll", "std_gfx_input.ll"]],
   // Seen only under --no-sidecars.
+  ["tests/cases/ui_app_measure/main.ts", ["app.ll", "clock.ll", "std_gfx_input.ll"]],
+  ["tests/cases/ui_app_present/main.ts", ["app.ll", "clock.ll", "std_gfx_input.ll"]],
   [
     "bench/gfx-arena/main.ts",
     [
