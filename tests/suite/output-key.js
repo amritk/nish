@@ -32,8 +32,17 @@ const PROGRAMS = {
     '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("std/quoted.txt").unwrapOr("")) // copied from "std"\n' +
     '  console.log(readFileSync("./CHANGES").unwrapOr(""))\n' +
+    // A blank in a name ends it for every reader but the one for relative paths.
+    '  console.log(readFileSync("../shelf/two words.txt").unwrapOr(""))\n' +
+    '  console.log(readFileSync("./examples/own words.txt").unwrapOr(""))\n' +
+    '  /* not "./this one"\n     nor "./that" */\n' +
     '  /* the last */ console.log(readFileSync("std/noted.txt").unwrapOr(""))\n}\n',
+  // An import with no name, of a path that is not a file until `.ts` is added.
+  "prog/aside.ts": 'import "./bside"\n',
+  "prog/bside.ts": "export const b = (): i32 => 1\n",
+  "prog/examples/own words.txt": "own\n",
   "shelf/notes.txt": "notes\n",
+  "shelf/two words.txt": "two\n",
   // Imports a module of std/ by its path, which is the compile's to follow.
   "direct/main.ts":
     'import { padStart } from "../../../std/text.ts"\n\nexport const main = (): void => {\n' +
@@ -89,8 +98,8 @@ const PROGRAMS = {
 /**
  * Programs that read the working directory, by name, each as one file beside a
  * `main.ts`. None of them has to compile. The last three spell no relative path,
- * and the three before them name one the key cannot hash: a file under `build/`,
- * one in neither directory, and a package outside its own.
+ * and the five before them name one the key cannot hash: a file under `build/`,
+ * `node_modules/` or `.git/`, one in neither directory, and a package outside its own.
  */
 const FROM_CWD = {
   call: ["main.ts", 'readdirSync(".")\n'],
@@ -116,6 +125,8 @@ const FROM_CWD = {
   open: ["probe.c", 'open(".", O_RDONLY);\n'],
   "c-store": ["probe.c", '*out = ".";\n'],
   "in-build": ["main.ts", 'readFileSync("./build/nish")\n'],
+  "in-modules": ["main.ts", 'readFileSync("./node_modules/noted.txt")\n'],
+  "in-git": ["main.ts", 'readFileSync("./.git/HEAD")\n'],
   absent: ["main.ts", 'readFileSync("./nowhere.txt")\n'],
   package: ["package.json", '{ "exports": { ".": "../lib/twice.ts" } }\n'],
   process: ["main.ts", "process.cwd()\n"],
@@ -169,6 +180,8 @@ const makeTree = (top) => {
     "examples/data.txt": "data\n",
     "examples/x.ts": "export const x = (): void => {}\n",
     "examples/same.txt": "data\n",
+    "node_modules/noted.txt": "noted\n",
+    ".git/HEAD": "ref\n",
     "std/license.txt": "terms\n",
     "std/quoted.txt": "quoted\n",
     "std/noted.txt": "noted\n",
@@ -407,6 +420,18 @@ const EDITS = [
     "prog",
     "link",
     (t) => t.append("CHANGES", "moved\n"),
+  ],
+  [
+    "a path with a blank that the program names from its own directory",
+    "prog",
+    "link",
+    (t) => t.append("tests/link/shelf/two words.txt", "moved\n"),
+  ],
+  [
+    "a file that appears at the checkout's root, where the program names one of its own",
+    "prog",
+    "link",
+    (t) => t.write("examples/own words.txt", "root\n"),
   ],
   ["package.json, where the program names it", "prog", "link", (t) => t.append("package.json", "\n")],
   [

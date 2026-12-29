@@ -276,14 +276,15 @@ const relativeReads = (tree, dirs, rel, text) => {
     }
     const named = [tree.top, beside].map((from) => path.resolve(from, string))
     const there = named.filter((file) => fs.existsSync(file)).map((file) => tree.within(file))
-    if (string.includes("${") || there.length === 0) {
+    // A template with a `${` in it names nothing, so it ends here too.
+    if (there.length === 0) {
       return null
     }
     if (there.some((p) => p === null || p === "" || /^(?:build|node_modules|\.git)(?:\/|$)/.test(p))) {
       return null
     }
-    // One that is absent is an input too: the program would read it if it were there.
-    paths.push(...named.map((file) => tree.within(file)).filter((p) => p !== null && !held(p)))
+    // One that is absent needs no entry: when it appears, it is a new input.
+    paths.push(...there)
   }
   return paths
 }
