@@ -132,13 +132,13 @@ const isNameKind = (source: string, start: i32, end: i32, ours: TokenKind): bool
 // Whether a token of the editor's is a line of a template string of the compiler's, or the
 // `${` or the `}` at an end of it.
 const isInTemplate = (kind: i32, start: i32, end: i32, ours: TokenKind, from: i32, to: i32): boolean => {
+  const isOpened = kind === TOK_TEMPLATE_HEAD || kind === TOK_TEMPLATE_MIDDLE
+  const isClosed = kind === TOK_TEMPLATE_MIDDLE || kind === TOK_TEMPLATE_TAIL
   if (ours === TokenKind.Template) {
-    return true
+    return from >= (isClosed ? start + 1 : start) && to <= (isOpened ? end - 2 : end)
   }
-  const isOpener =
-    (kind === TOK_TEMPLATE_HEAD || kind === TOK_TEMPLATE_MIDDLE) && from === end - 2 && to === end
-  const isCloser =
-    (kind === TOK_TEMPLATE_MIDDLE || kind === TOK_TEMPLATE_TAIL) && from === start && to === start + 1
+  const isOpener = isOpened && from === end - 2 && to === end
+  const isCloser = isClosed && from === start && to === start + 1
   return ours === TokenKind.Punctuation && (isOpener || isCloser)
 }
 

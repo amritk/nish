@@ -45,6 +45,10 @@ PASS  and closes
 PASS  a line behind it changes
 PASS  and the next one with it
 PASS  the end has the states of a full read
+PASS  a comment opens at the top
+PASS  the walk stops before the end
+PASS  a text opens in it
+PASS  a view past it keeps the comment
 PASS  the lines in view are read once
 PASS  a comment opens at the top
 PASS  it reaches the view
@@ -79,4 +83,4 @@ PASS  a place before the text
 PASS  a place past it
 PASS  a line the text does not have is empty
 PASS  a partner allocates nothing
-ui editor tokens update: 81 passed, 0 failed, 0 skipped
+ui editor tokens update: 85 passed, 0 failed, 0 skipped

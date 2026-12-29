@@ -352,6 +352,19 @@ const checkBehind = (t: Suite): void => {
   t.ok('the end has the states of a full read', calls < 100 && isSame(buffer, highlighter, whole))
 }
 
+// A view behind the walk, which an edit has left with a state that no line after it follows.
+const checkStale = (t: Suite): void => {
+  const buffer = opened(t, linesOf('a = (1)', 10000))
+  const highlighter = new Highlighter()
+  while (!highlighter.update(buffer, 0, 40)) {
+    // All of it is read.
+  }
+  t.ok('a comment opens at the top', buffer.replace(0, 0, '/*').isOk() && !highlighter.update(buffer, 0, 40))
+  t.ok('the walk stops before the end', !highlighter.isInText(5000))
+  t.ok('a text opens in it', buffer.replace(0, 0, '`').isOk() && !highlighter.update(buffer, 2000, 2040))
+  t.ok('a view past it keeps the comment', highlighter.isInText(2000))
+}
+
 // What the first line in view starts as while the walk is not there yet.
 const checkFirst = (t: Suite): void => {
   const buffer = opened(t, linesOf('a = (1)', 10000))
@@ -463,6 +476,7 @@ export const main = (): i32 => {
   checkView(t)
   checkTyping(t)
   checkBehind(t)
+  checkStale(t)
   checkFirst(t)
   checkWalk(t)
   checkInterrupted(t)

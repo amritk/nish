@@ -74,6 +74,10 @@ PASS  a word that is called: the count
 PASS  a word that is called
 PASS  a word in the file is no name: the count
 PASS  a word in the file is no name
+PASS  a refused word in the file: the count
+PASS  a refused word in the file
+PASS  a refused word that is not in it: the count
+PASS  a refused word that is not in it
 PASS  a letter that no word starts with: the count
 PASS  a letter that no word starts with
 PASS  the words of each letter
@@ -179,4 +183,4 @@ PASS  what is typed is longer: the count
 PASS  what is typed is longer
 PASS  it finds names all over
 PASS  a completion allocates nothing
-ui editor tokens names: 181 passed, 0 failed, 0 skipped
+ui editor tokens names: 185 passed, 0 failed, 0 skipped

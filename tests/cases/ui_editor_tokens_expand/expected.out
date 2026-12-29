@@ -66,6 +66,16 @@ PASS  one beside another
 PASS  one beside another: and back
 PASS  one that nothing ends
 PASS  one that nothing ends: and back
+PASS  after the lines of an open one
+PASS  after the lines of an open one: and back
+PASS  on an empty line of an open one
+PASS  on an empty line of an open one: and back
+PASS  from an open one to its end
+PASS  from an open one to its end: and back
+PASS  from the last line of one to the end
+PASS  from the last line of one to the end: and back
+PASS  after one that is closed
+PASS  after one that is closed: and back
 PASS  two words on two lines of one
 PASS  two words on two lines of one: and back
 PASS  a regular expression
@@ -283,4 +293,4 @@ PASS  each step in a random text is larger
 PASS  the last is the text
 PASS  and they go back to the cursor
 PASS  there are many
-ui editor tokens expand: 285 passed, 0 failed, 0 skipped
+ui editor tokens expand: 295 passed, 0 failed, 0 skipped

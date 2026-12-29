@@ -79,6 +79,8 @@ const checkOrder = (t: Suite): void => {
   check(t, 'a word of the language', 'in^', 'interface')
   check(t, 'a word that is called', 'getCount()\ngetC^()', 'getCount')
   check(t, 'a word in the file is no name', 'catch\nc^', 'const case class continue')
+  check(t, 'a refused word in the file', 'let x: unknown = 1\nun^', 'unknown')
+  check(t, 'a refused word that is not in it', 'un^', '')
   check(t, 'a letter that no word starts with', 'z^', '')
 }
 

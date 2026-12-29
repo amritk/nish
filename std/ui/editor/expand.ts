@@ -271,7 +271,8 @@ export class Expander {
         const end = walk.before(to) && walk.end > to ? walk.end : to
         this.offer(start, end)
       }
-      if (walk.after(from)) {
+      // At the end of the text no token is after the cursor, and a comment can still be open.
+      if (walk.after(from) || walk.before(from)) {
         this.overLines()
       }
       return
@@ -298,7 +299,7 @@ export class Expander {
   // The comment or the string that the token is a line of, and the text between the quotes.
   // Whether it is on more lines than that one. It moves the walk.
   private overLines(): boolean {
-    const { highlighter, walk } = this
+    const { buffer, highlighter, walk, to } = this
     const { kind, start, end } = walk
     if (kind !== TokenKind.Comment && kind !== TokenKind.String) {
       return false
@@ -313,10 +314,15 @@ export class Expander {
     let hasNext: boolean = walk.after(start)
     line = walk.line
     while (hasNext) {
-      hasNext = walk.next() && walk.line > line && highlighter.isInText(walk.line)
-      if (hasNext) {
+      hasNext = walk.next()
+      if (!hasNext) {
+        // Nothing ends it, so the empty lines at the end of the text are in it too.
+        last = last < to && highlighter.isInText(buffer.lineOf(to)) ? to : last
+      } else if (walk.line > line && highlighter.isInText(walk.line)) {
         last = walk.end
         line = walk.line
+      } else {
+        break
       }
     }
     if (first === start && last === end) {

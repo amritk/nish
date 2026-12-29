@@ -57,6 +57,20 @@ PASS  is too
 PASS  and a line after that divides
 PASS  a keyword that is no member
 PASS  is before a value
+PASS  a variable with the name of each keyword is divided
+PASS  a comment is no division
+PASS  nor is one to the end
+PASS  a method of
+PASS  a loop of brackets
+PASS  and one after a keyword and a name
+PASS  a cast
+PASS  a loop of async
+PASS  no operand starts with a stroke
+PASS  in that starts a line
+PASS  as that starts a line
+PASS  of after a line
+PASS  in keeps its operand
+PASS  and so after a word
 PASS  the first line
 PASS  only the first
 PASS  a comment opens
@@ -106,4 +120,4 @@ PASS  has no kind
 PASS  a part of the bytes
 PASS  is of its own kind
 PASS  a line out of the bytes is what they have
-ui editor tokens: 108 passed, 0 failed, 0 skipped
+ui editor tokens: 122 passed, 0 failed, 0 skipped

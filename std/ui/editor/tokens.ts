@@ -31,9 +31,14 @@
  * break is one token for each line here, and the `${` and the `}` of a template string
  * are tokens of their own, so they have partners as other brackets do. The compiler's
  * lexer leaves a regular expression to the parser. Here a `/` starts one where the token
- * before does not end an expression. So one after the `)` of an `if`, or after a `}`, is read
- * as a division, and what is in it as code. A backtick or a `/*` in such a one changes the
- * kinds of all the lines after it.
+ * before does not end an expression.
+ *
+ * **It can take a `/` for the other one.** It reads a regular expression as a division after
+ * the `)` of an `if`, after a `}`, and after a word that Nish takes as a name before a `/`,
+ * such as `typeof` or `await`. It reads a division as a regular expression after a variable
+ * named `in` or `instanceof` at the start of a statement, where the token before it ends an
+ * expression. A backtick or a `/*` in such a place changes the kinds of all the
+ * lines after it.
  *
  * **What the word has no room for is plain.** It holds 7 levels of `${` and 7 open braces
  * in each. When a line ends deeper than that, the text after it is `TokenKind.Unknown`
@@ -248,6 +253,10 @@ export const typesFrom = (first: i32): string => {
   }
 }
 
+// The keywords that a variable can have as its name.
+const SOFT: string =
+  "as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof using var yield"
+
 /** @internal Whether a word of the bytes is in a list with a space between its words. */
 export const isListed = (bytes: u8[], start: i32, end: i32, list: string): boolean => {
   let at: i32 = start
@@ -432,6 +441,8 @@ export class LineLexer {
   private isEnded: boolean = false
   // Whether the last token is the dot before a member.
   private isMember: boolean = false
+  // Whether the last token is a keyword that can be a name too, on the same line.
+  private isSoft: boolean = false
 
   /** Goes to a line: its bytes from `start` to `end`, and the state it starts in. */
   begin(start: i32, end: i32, state: u32): void {
@@ -443,6 +454,7 @@ export class LineLexer {
     this.levels = (word >> 3) & 7
     this.isEnded = (word & 64) !== 0
     this.isMember = (word & MEMBER_BIT) !== 0
+    this.isSoft = false
     this.readTo = start
     this.noneTo = start
     let rest: i32 = word >> 7
@@ -516,6 +528,7 @@ export class LineLexer {
     // A comment can stand between a dot and its member.
     if (kind !== TokenKind.Comment) {
       this.isMember = false
+      this.isSoft = false
     }
     return true
   }
@@ -704,19 +717,27 @@ export class LineLexer {
   }
 
   private name(bytes: u8[], at: i32): boolean {
-    const { lineEnd, isMember } = this
+    const { lineEnd, isMember, isSoft } = this
     const wasEnded = this.isEnded
     const end = skipName(bytes, at, lineEnd)
     const first = byteIn(bytes, at, lineEnd)
-    const after = byteIn(bytes, skipBlanks(bytes, end, lineEnd), lineEnd)
+    const next = skipBlanks(bytes, end, lineEnd)
+    const after = byteIn(bytes, next, lineEnd)
     this.isEnded = true
-    if (
-      isListed(bytes, at, end, keywordsFrom(first)) &&
-      this.isKeyword(bytes, at, end, after, wasEnded, isMember)
-    ) {
-      // `options.default` ends an expression, as any other member does.
-      this.isEnded = isMember || isListed(bytes, at, end, "this true false null super")
-      return this.token(TokenKind.Keyword, at, end)
+    if (isListed(bytes, at, end, keywordsFrom(first))) {
+      const canBeName = isListed(bytes, at, end, SOFT)
+      const second = byteIn(bytes, bufferPlus(next, 1), lineEnd)
+      const isDivided = after === SLASH && second !== SLASH && second !== STAR
+      const isOperator = wasEnded && isListed(bytes, at, end, "in instanceof of as")
+      if (!canBeName || this.isKeyword(bytes, at, end, after, isDivided, isOperator, isMember, isSoft)) {
+        // `options.default` ends an expression, as any other member does. A word that can be
+        // a name does too: no expression of Nish starts with a `/`, so `await / 2` divides.
+        this.isEnded =
+          isMember || (canBeName ? !isOperator : isListed(bytes, at, end, "this true false null super"))
+        this.token(TokenKind.Keyword, at, end)
+        this.isSoft = canBeName
+        return true
+      }
     }
     if (!isMember) {
       if (after !== OPEN_PAREN && isListed(bytes, at, end, typesFrom(first))) {
@@ -738,26 +759,18 @@ export class LineLexer {
     return false
   }
 
-  // Whether a word that is in the list of keywords is one where it stands. The compiler's
-  // own always are. The others are names too: `from`, `of` and `type` most of all.
+  // Whether a word that can be a name too is a keyword where it stands: `from`, `of` and
+  // `type` are names most of all.
   private isKeyword(
     bytes: u8[],
     at: i32,
     end: i32,
     after: i32,
-    wasEnded: boolean,
-    isMember: boolean
+    isDivided: boolean,
+    isOperator: boolean,
+    isMember: boolean,
+    isSoft: boolean
   ): boolean {
-    if (
-      !isListed(
-        bytes,
-        at,
-        end,
-        "as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof using var yield"
-      )
-    ) {
-      return true
-    }
     if (
       isMember ||
       after === COLON ||
@@ -773,7 +786,8 @@ export class LineLexer {
       return after === DOUBLE_QUOTE || after === SINGLE_QUOTE
     }
     if (isListed(bytes, at, end, "of as")) {
-      return wasEnded || after === OPEN_BRACE
+      // `static of(` declares a method, and `readonly as i32` casts a variable.
+      return after === OPEN_BRACE || (isOperator && !isDivided && !(isSoft && after === OPEN_PAREN))
     }
     if (isListed(bytes, at, end, "using")) {
       return isNameStart(after)
@@ -781,7 +795,7 @@ export class LineLexer {
     if (isListed(bytes, at, end, "type")) {
       return isNameStart(after) || after === OPEN_BRACE
     }
-    return true
+    return isOperator || !isDivided
   }
 }
 
@@ -1334,7 +1348,10 @@ export class TokenWalk {
     return true
   }
 
-  /** Goes to the token before. Answers whether there is one. */
+  /**
+   * Goes to the token before. Answers whether there is one, which it does not know past a
+   * line that was cut short, so it reads none of such a line.
+   */
   previous(): boolean {
     const { tokens } = this
     while (this.at <= 1) {

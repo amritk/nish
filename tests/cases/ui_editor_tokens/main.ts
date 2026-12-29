@@ -115,6 +115,53 @@ const manyRegExps = (part: string): i32 => {
   return reader.tokens.count
 }
 
+// Whether a `/` after a variable of this name divides it, so that the comment at the end of
+// the line stays one: on its line, in an assignment, on the next line and after a comment.
+const isDivided = (word: string): boolean => {
+  const reader = new Reader()
+  const next = '/ number:2 comment:// src/*'
+  const isOnLine =
+    alone(`const h = ${word} / 2 // matches src/*`) ===
+    `keyword:const name:h = name:${word} / number:2 comment:// matches src/*`
+  const isInPlace = alone(`${word} /= 2 // src/*`) === `name:${word} /= number:2 comment:// src/*`
+  reader.line(`a = ${word}`)
+  const isOnNext = reader.line('/ 2 // src/*') === next
+  reader.line(`a = ${word} /* b */`)
+  return isOnLine && isInPlace && isOnNext && reader.line('/ 2 // src/*') === next
+}
+
+const checkDivided = (t: Suite): void => {
+  const words: string[] = [
+    'abstract', 'as', 'async', 'await', 'catch', 'declare', 'delete', 'enum', 'finally', 'from', 'in', 'instanceof',
+    'of', 'private', 'protected', 'public', 'readonly', 'static', 'try', 'type', 'typeof', 'using', 'var', 'yield',
+  ]
+  const others: string[] = []
+  for (const word of words) {
+    if (!isDivided(word)) {
+      others.push(word)
+    }
+  }
+  t.eqStr('a variable with the name of each keyword is divided', others.join(' '), '')
+  t.eqStr('a comment is no division', alone('static /* a */ b'), 'keyword:static comment:/* a */ name:b')
+  t.eqStr('nor is one to the end', alone('static // a'), 'keyword:static comment:// a')
+  t.eqStr('a method of', alone('static of(a)'), 'keyword:static function:of ( name:a )')
+  t.eqStr('a loop of brackets', alone('a of (b)'), 'name:a keyword:of ( name:b )')
+  t.eqStr('and one after a keyword and a name', alone('static a of (b)'), 'keyword:static name:a keyword:of ( name:b )')
+  t.eqStr('a cast', alone('readonly as i32'), 'keyword:readonly keyword:as type:i32')
+  t.eqStr('a loop of async', alone('for (const async of a)'), 'keyword:for ( keyword:const keyword:async keyword:of name:a )')
+  // The limits that the header names.
+  t.eqStr('no operand starts with a stroke', alone('typeof /b/'), 'name:typeof / name:b /')
+  const reader = new Reader()
+  reader.line('a = 1')
+  t.eqStr('in that starts a line', reader.line('in / 2 / 3'), 'keyword:in regexp:/ 2 / number:3')
+  t.eqStr('as that starts a line', reader.line('as / 2 / 3'), 'name:as / number:2 / number:3')
+  // A line is read from what the one before it left, and not from its last word.
+  reader.line('a = static')
+  t.eqStr('of after a line', reader.line('of (a)'), 'keyword:of ( name:a )')
+  t.eqStr('in keeps its operand', alone('a in /b/'), 'name:a keyword:in regexp:/b/')
+  t.eqStr('and so after a word', alone('async instanceof /b/'), 'keyword:async keyword:instanceof regexp:/b/')
+}
+
 const checkRegExps = (t: Suite): void => {
   t.eqStr('a regular expression', alone('a = /[/]\\/b/gi'), 'name:a = regexp:/[/]\\/b/gi')
   t.eqStr('one after a word', alone('return /a/'), 'keyword:return regexp:/a/')
@@ -128,7 +175,7 @@ const checkRegExps = (t: Suite): void => {
   t.eqStr('with a quote behind it', alone('a.default / `b/c`'), 'name:a . keyword:default / template:`b/c`')
   t.eqStr('an optional one', alone('a?.class / b / c'), 'name:a ?. keyword:class / name:b / name:c')
   t.eqStr('behind a comment', alone('a. /* x */ case / b / c'), 'name:a . comment:/* x */ keyword:case / name:b / name:c')
-  t.eqStr('a spread is no dot', alone('...typeof /b/'), '... keyword:typeof regexp:/b/')
+  t.eqStr('a spread is no dot', alone('...new /b/'), '... keyword:new regexp:/b/')
   t.eqStr('a keyword behind a member', alone('a.b in /c/'), 'name:a . name:b keyword:in regexp:/c/')
   t.eqStr('one with no end', alone('= /a'), '= / name:a')
   t.eqStr('one that the class of another hid', alone('(/[(/a/'), '( / [ ( regexp:/a/')
@@ -266,6 +313,7 @@ export const main = (): i32 => {
   checkKinds(t)
   checkWords(t)
   checkRegExps(t)
+  checkDivided(t)
   checkStates(t)
   checkDepth(t)
   checkTokens(t)
