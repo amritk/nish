@@ -39,7 +39,8 @@ import { isDigit } from "../../syntax/lexer"
 import { StringMap } from "../../support/map"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { FunctionSig } from "../../checker/program"
-import { cancelsOnErr } from "./check"
+import { isAsyncJoin } from "../../checker/nish-modules"
+import { joinCancels } from "./check"
 import { resultLayout } from "../../checker/result"
 import { StringBuilder } from "../../support/strings"
 import { roundUpTo } from "../../checker/structs"
@@ -387,12 +388,14 @@ const emitRaceEnd = (emitter: Emitter, index: i32): void => {
  */
 const emitMemberEnd = (emitter: Emitter, sig: FunctionSig, member: i32, base: string): void => {
   const index = laneCallOf(emitter, member)
-  if (index >= 0 && emitter.asyncRegistry.raceWinner.length > 0) {
+  if (index < 0) {
+    return
+  }
+  if (emitter.asyncRegistry.raceWinner.length > 0) {
     emitRaceEnd(emitter, index)
     return
   }
   if (
-    index < 0 ||
     member >= emitter.asyncHeads.length ||
     member >= emitter.asyncCounts.length ||
     member >= emitter.asyncAbis.length
@@ -705,8 +708,7 @@ export const isAwaitAllDeclaration = (emitter: Emitter, decl: Node): boolean => 
     return false
   }
   const call = unwrapParens(init.children[0])
-  const joined = emitter.program.nodeBuiltins[call.id]
-  return joined === "async.awaitAll" || joined === "async.raceAll"
+  return isAsyncJoin(emitter.program.nodeBuiltins[call.id])
 }
 
 /**
@@ -822,7 +824,7 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
     emitter.fn.emit(`store i32 -1, i32* ${winner}`)
     registry.raceWinner = winner
   }
-  const cancels = race || cancelsOnErr(emitter.program, emitter.table, calls)
+  const cancels = joinCancels(emitter.program, emitter.table, joined)
   if (cancels) {
     emitLaneRecords(emitter, calls.length)
   }

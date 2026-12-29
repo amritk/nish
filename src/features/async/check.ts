@@ -498,11 +498,16 @@ export const isAwaitAllShape = (decl: Node): boolean => {
 }
 
 /**
- * Whether the `awaitAll` of `calls` cancels its other calls when one answers
- * `Err`: every one of them answers a `Result`.
+ * Whether `join`, a checked call, is a join that cancels its other calls as
+ * one ends: every `raceAll`, and an `awaitAll` whose every call answers a
+ * `Result`, which cancels on the first `Err`.
  */
-export const cancelsOnErr = (program: CheckedProgram, table: TypeTable, calls: Node[]): boolean => {
-  for (const call of calls) {
+export const joinCancels = (program: CheckedProgram, table: TypeTable, join: Node): boolean => {
+  const canonical = program.nodeBuiltins[join.id]
+  if (canonical !== "async.awaitAll") {
+    return canonical === "async.raceAll"
+  }
+  for (const call of join.children[1].children) {
     const callee = program.nodeCallees[unwrapParens(call).id]
     if (callee === null || !table.isResult(callee.returnType)) {
       return false

@@ -65,7 +65,7 @@ import {
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { isExecutorCall, netOption } from "../checker/nish-modules"
+import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
@@ -5782,7 +5782,7 @@ class FactCollector {
       }
       return
     }
-    if (imported === "async.awaitAll" || imported === "async.raceAll") {
+    if (isAsyncJoin(imported)) {
       return
     }
     // WP49 stage 6: `lend(x)` is `x`. The argument is walked like any other

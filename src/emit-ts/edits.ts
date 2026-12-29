@@ -70,7 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
-import { cancelsOnErr } from "../features/async/check"
+import { joinCancels } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -733,14 +733,7 @@ const observe = (walk: Walk, node: Node): string => {
     walk.refuse(node, WAIT_REFUSAL)
     return ""
   }
-  if (isExecutorCall(name) && name !== "async.sleep") {
-    walk.refuse(node, CANCEL_REFUSAL)
-    return ""
-  }
-  if (
-    name === "async.raceAll" ||
-    (name === "async.awaitAll" && cancelsOnErr(program, walk.table, node.children[1].children))
-  ) {
+  if ((isExecutorCall(name) && name !== "async.sleep") || joinCancels(program, walk.table, node)) {
     walk.refuse(node, CANCEL_REFUSAL)
     return ""
   }

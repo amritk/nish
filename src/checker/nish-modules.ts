@@ -273,6 +273,10 @@ const isAsyncExport = (name: string): boolean =>
   name === "cancelAfter" ||
   name === "lend"
 
+/** Whether `canonical`, a builtin's canonical name, joins calls into a pattern of names: `awaitAll` or `raceAll`. */
+export const isAsyncJoin = (canonical: string): boolean =>
+  canonical === "async.awaitAll" || canonical === "async.raceAll"
+
 /**
  * Whether `canonical`, a builtin's canonical name, is a `nish:async` call on
  * the executor's state: a wait (`async.sleep`, `async.readable`, ...) or a
@@ -283,8 +287,7 @@ const isAsyncExport = (name: string): boolean =>
 export const isExecutorCall = (canonical: string): boolean =>
   canonical.startsWith("async.") &&
   canonical !== "async.spawn" &&
-  canonical !== "async.awaitAll" &&
-  canonical !== "async.raceAll" &&
+  !isAsyncJoin(canonical) &&
   canonical !== "async.lend"
 
 /**
