@@ -53,7 +53,7 @@ export const runPageBox3dChecks = ({ root, nish, out, env, check, shown }) => {
       fs.readdirSync(path.dirname(into)).length === 0,
     shown(refused)
   )
-  fs.mkdirSync(into)
+  fs.mkdirSync(into, { recursive: true })
   fs.writeFileSync(path.join(into, "LICENSE"), "the copy that was there\n")
   const kept = fetch()
   check(
