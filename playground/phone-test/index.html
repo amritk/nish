@@ -30,13 +30,30 @@
         asked to.
       </p>
       <ol id="checks"></ol>
+      <p>
+        <label for="plain">
+          This box is the browser's own. Hold Backspace in it too, so that the report can tell the two apart.
+        </label>
+        <textarea
+          id="plain"
+          rows="4"
+          autocapitalize="off"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+        >
+The first line to delete is this one here.
+The second line to delete is this one here.
+The third line to delete is this one here.
+The fourth line to delete is this one here.</textarea>
+      </p>
       <button id="paste" type="button">Paste</button>
       <button id="copy" type="button">Copy report</button>
       <span id="copied" role="status"></span>
       <pre id="report" hidden></pre>
       <p>
-        The report holds your answers, the browser, the screen's size and counts of events. It holds nothing
-        you typed, and the page sends nothing anywhere.
+        The report holds your answers, the browser, the screen's size, counts of events, and how long
+        frames and a held Backspace took. It holds nothing you typed, and the page sends nothing anywhere.
       </p>
       <p>Built from commit <code id="commit"></code>.</p>
     </main>

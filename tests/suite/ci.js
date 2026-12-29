@@ -1255,10 +1255,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // every changed path is a document no section opens, and for nothing else.
     const unreadNote = "docs/wp2-classes.md"
     const suiteSkips = {
-      "plans only": on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"]),
       "an unread note": on([unreadNote]),
-      "a plan and an unread note": on([".claude/plans/a.plan.md", unreadNote]),
-      "a new plan": on([{ path: ".claude/plans/c.plan.md", status: "added" }]),
       "a .claude guide": on([".claude/testing.md"]),
       "reference pages": on([
         "docs/reference/language/types.md",
@@ -1266,6 +1263,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ]),
     }
     const suiteRuns = {
+      "plans only": on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"]),
+      "a plan and an unread note": on([".claude/plans/a.plan.md", unreadNote]),
+      "a new plan": on([{ path: ".claude/plans/c.plan.md", status: "added" }]),
       "a plan and a test": on([".claude/plans/a.plan.md", "tests/run.js"]),
       "another .claude file": on([".claude/settings.json"]),
       "a diagnostic's reference page": on(["docs/reference/diagnostics/nl2xxx.md"]),
@@ -1949,8 +1949,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     }
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
-      "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
-      written.plans === "0 [] false" &&
+      "ci-scope: scope writes shard 1 with the two sections that read the plans for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
+      written.plans === "0 [1] false s1: --sections diagnostics,codeReservations /  /" &&
         written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)

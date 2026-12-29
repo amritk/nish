@@ -3076,6 +3076,36 @@
                                   ]
                                 }
                               },
+                              "/complete": {
+                                "type": "page",
+                                "title": "complete",
+                                "filepath": "docs/reference/ui/editor/complete.md",
+                                "head": {
+                                  "title": "complete · Nish",
+                                  "meta": [{ "property": "og:title", "content": "complete" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/complete"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/expand": {
+                                "type": "page",
+                                "title": "expand",
+                                "filepath": "docs/reference/ui/editor/expand.md",
+                                "head": {
+                                  "title": "expand · Nish",
+                                  "meta": [{ "property": "og:title", "content": "expand" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/expand"
+                                    }
+                                  ]
+                                }
+                              },
                               "/moves": {
                                 "type": "page",
                                 "title": "moves",
@@ -3087,6 +3117,21 @@
                                     {
                                       "rel": "canonical",
                                       "href": "https://nishlang.com/reference/library/ui/editor/moves"
+                                    }
+                                  ]
+                                }
+                              },
+                              "/tokens": {
+                                "type": "page",
+                                "title": "tokens",
+                                "filepath": "docs/reference/ui/editor/tokens.md",
+                                "head": {
+                                  "title": "tokens · editor · Nish",
+                                  "meta": [{ "property": "og:title", "content": "tokens · editor" }],
+                                  "links": [
+                                    {
+                                      "rel": "canonical",
+                                      "href": "https://nishlang.com/reference/library/ui/editor/tokens"
                                     }
                                   ]
                                 }
@@ -3233,8 +3278,8 @@
                             "title": "tokens",
                             "filepath": "docs/reference/ui/tokens.md",
                             "head": {
-                              "title": "tokens · Nish",
-                              "meta": [{ "property": "og:title", "content": "tokens" }],
+                              "title": "tokens · ui · Nish",
+                              "meta": [{ "property": "og:title", "content": "tokens · ui" }],
                               "links": [
                                 {
                                   "rel": "canonical",
