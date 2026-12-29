@@ -11,6 +11,12 @@ const LIMIT_MS: i64 = 60000;
 
 const STRING: string = '{ "type": "string" }';
 
+/** Spaces after the schema at `/big.json`: more than a document may hold by default, 16 MiB. */
+const BIG_PAD: i32 = 17825792;
+
+/** What is written of them at once. */
+const PAD_CHUNK: i32 = 65536;
+
 /** One connection: what was read, and what is still to be written and when. */
 class Conn {
   fd: i32;
@@ -20,6 +26,8 @@ class Conn {
   at: i32 = 0;
   due: i64 = 0;
   stepMs: i64 = 0;
+  /** Spaces still to be written, as fast as the socket takes them. */
+  pad: i32 = 0;
   constructor(fd: i32) {
     this.fd = fd;
   }
@@ -44,6 +52,11 @@ export class Server {
   private proxied: i32 = 0;
   private seen: string[] = [];
   private conns: Conn[] = [];
+  private readonly spaces: u8[] = new Array<u8>(PAD_CHUNK);
+
+  constructor() {
+    this.spaces.fill(32);
+  }
 
   /** Listens on every IPv4 address, so `127.0.0.2` is this server too; false when it cannot. */
   open(): boolean {
@@ -118,6 +131,11 @@ export class Server {
       conn.due = nowMs() + 1000;
       return;
     }
+    if (target === "/big.json") {
+      write(conn.fd, `${head}Content-Length: ${toI32(STRING.length) + BIG_PAD}\r\n\r\n${STRING}`);
+      conn.pad = BIG_PAD;
+      return;
+    }
     let to: string = "";
     if (target === "/moved.json") {
       to = "/string.json";
@@ -166,8 +184,15 @@ export class Server {
     }
   }
 
-  /** Writes what is due on `conn`: a byte of a drip, or the whole of a late answer. */
+  /** Writes what is due on `conn`: padding, a byte of a drip, or the whole of a late answer. */
   private step(conn: Conn): void {
+    while (conn.pad > 0) {
+      const wrote: i32 = netWrite(conn.fd, this.spaces, 0, conn.pad < PAD_CHUNK ? conn.pad : PAD_CHUNK);
+      if (wrote <= 0) {
+        return;
+      }
+      conn.pad -= wrote;
+    }
     const left: i32 = toI32(conn.rest.length) - conn.at;
     if (left <= 0 || nowMs() < conn.due) {
       return;

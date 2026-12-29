@@ -46,11 +46,13 @@ PASS  which a client of the same environment does use
 PASS  a third document is past maxFetches 2
 PASS  and is not asked for
 PASS  three are within maxFetches 3
-PASS  and the count starts again with the next compile
+PASS  the count starts again with the next compile, used up or not
 PASS  a body past maxBytes is refused
 PASS  one of just maxBytes is not
 PASS  the bytes of all the documents count together
 PASS  and just maxBytes over all of them is taken
+PASS  a document over the default maxBytes is taken once maxBytes is
+PASS  the policy has the loader's caps and no time of its own
 PASS  none is fetched once maxBytes is spent
 PASS  a slow body is given up on at timeoutMs
 PASS  and not after it
@@ -72,4 +74,4 @@ PASS  a file URL in the schema
 PASS  a file URL in a fetched document
 PASS  another scheme
 PASS  a server that is not there
-std/json-schema-http: 74 passed, 0 failed, 0 skipped
+std/json-schema-http: 76 passed, 0 failed, 0 skipped

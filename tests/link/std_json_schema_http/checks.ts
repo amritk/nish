@@ -160,8 +160,10 @@ const caps = (t: Suite, port: i32): void => {
   t.eqStr("and is not asked for", ask(port, "/count?/link3.json"), "0");
   const three: SchemaHttpLoader = local();
   three.maxFetches = 3;
+  const first: string = ofRef(three, `${at}/moved.json`, "1");
   t.eqStr("three are within maxFetches 3", ofRef(three, `${at}/link1.json`, "1"), "invalid");
-  t.eqStr("and the count starts again with the next compile", ofRef(three, `${at}/moved.json`, "1"), "invalid");
+  const third: string = ofRef(three, `${at}/number.yaml`, "1");
+  t.eqStr("the count starts again with the next compile, used up or not", `${first}, ${third}`, "invalid, valid");
 
   const one: SchemaHttpLoader = local();
   one.maxBytes = 19;
@@ -173,6 +175,15 @@ const caps = (t: Suite, port: i32): void => {
   t.contains("the bytes of all the documents count together", ofRef(sum, `${at}/link1.json`, "1"), `${at}/link3.json: `);
   sum.maxBytes = 68;
   t.eqStr("and just maxBytes over all of them is taken", ofRef(sum, `${at}/link1.json`, "1"), "invalid");
+  const large: SchemaHttpLoader = local();
+  large.maxBytes = 20971520;
+  t.eqStr("a document over the default maxBytes is taken once maxBytes is", ofRef(large, `${at}/big.json`, "1"), "invalid");
+  const options: HttpOptions = large.clientOptions();
+  const policy: OutboundPolicy | null = options.outbound;
+  t.ok(
+    "the policy has the loader's caps and no time of its own",
+    policy !== null && policy.maxBodyBytes === 20971520 && policy.totalTimeoutMs === 0 && options.maxBodyBytes === 20971520,
+  );
   const spent: SchemaHttpLoader = local();
   spent.maxBytes = 48;
   t.eqStr("none is fetched once maxBytes is spent", ofRef(spent, `${at}/link1.json`, "1"), `${at}/link3.json: more bytes than maxBytes allows (48)`);
