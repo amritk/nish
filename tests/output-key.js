@@ -3,14 +3,15 @@
  *
  *   import { outputKey } from "./output-key.js"
  *   const key = await outputKey(tree, `${tree}/build/nish-test`, "std_map")
+ *   node tests/output-key.js --base <tree> --base-compiler <nish> --compiler <nish> --out <file>
  *
  * `outputKey` compiles one program of `tests/link` in one checkout, the way
  * `runLinkProgram` in `tests/suite/harness.js` does, and hashes everything the
  * program's checks could see. Two checkouts that give a program the same key
- * build and run it the same, so a run in one answers for the other. That is a
- * finer question than `tests/link-results.js` asks: its key holds the compiler
- * and all of `std/` byte for byte, so any `src/` change is a new key for every
- * program, where this one moves only for the programs whose output moved.
+ * build and run it the same, so a run in one answers for the other: a change to
+ * `src/` moves only the programs whose output it moved. `scripts/output-moved.mjs`
+ * asks it of two checkouts, and `tests/link-results.js` of two runs. Run as a
+ * script it compares this checkout with a base (`compareKeys`), for CI's `moved` job.
  *
  * **`output`** is what the compiler answered: every file it wrote and its
  * diagnostics, once for each compile the harness makes. That is the build that is
@@ -32,7 +33,8 @@
  *   - the harness that judges the program, less its lists of other sections.
  *
  * **No key** is the answer for a program this cannot vouch for, with the reason,
- * and a program without a key always runs. `refusalOf` holds the reasons that
+ * and a program without a key runs whenever `scope` selects it (`dealMoved` in
+ * scripts/ci-scope.mjs). `refusalOf` holds the reasons that
  * need no compile; a compile or a link that fails is the last one.
  *
  * **What it cannot see** is the machine: the toolchain, the kernel, the clock.
@@ -47,9 +49,12 @@ import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
+import { movedBy } from "../scripts/output-moved.mjs"
 import { withAllowPanics } from "./allow-panics.js"
 import { harnessFiles, linkDirsOf, namedOutsidePath } from "./link-results.js"
-import { run } from "./pool.js"
+import { defaultJobs, pool, run } from "./pool.js"
 import { SECTION_LINKS } from "./suite/sections.js"
 
 /** Long enough for the largest compile here on a loaded machine; a compile that hangs has no key. */
@@ -238,12 +243,22 @@ export const withoutLists = (text) =>
  * and without the comments that begin a line, which read nothing. Only the
  * import's own string goes and only the comment itself, as the rest of either
  * line may read a file.
+ *
+ * A string can end in the word `from`, and then the quote after it closes one.
+ * An import's string is the last thing on its line but for a `;` or a comment,
+ * and what stands between two strings never is, so any other `from` stays. In a
+ * generator, whose strings are lines of a program, `\n` or the quote that closes
+ * the string ends that line. An import that stays without need costs the program
+ * its key at worst.
  */
 const withoutImports = (text) =>
   text
     .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, "")
     .replace(/^[ \t]*\/\/.*$/gm, "")
-    .replace(/\bfrom[ \t]*(["']).*?\1|^[ \t]*import[ \t]*(["']).*?\2|^[ \t]*#[ \t]*include[ \t]*".*?"/gm, "")
+    .replace(
+      /\bfrom[ \t]*(["'])(?:(?!\1).)*\1(?=[ \t]*;?[ \t]*(?:$|\/[/*]|\\n|["'`],?$))|^[ \t]*import[ \t]*(["']).*?\2|^[ \t]*#[ \t]*include[ \t]*".*?"/gm,
+      ""
+    )
 
 /**
  * The paths that the relative strings of one file name, or null when one of them
@@ -291,8 +306,8 @@ const relativeReads = (tree, dirs, rel, text) => {
 
 /**
  * Every path of the checkout the program names, in quotes or in a command line.
- * `namedOutsidePath` stops at the first name and passes over what the link-results
- * key holds whole (`std/`, `runtime/`, the harness), so it is asked again with
+ * `namedOutsidePath` stops at the first name and passes over `std/`, `runtime/`
+ * and the harness, so it is asked again with
  * each answer until it has none, and `rooted` finds the names it passes over.
  *
  * @returns {{paths: string[], refusal: string | null}}
@@ -498,7 +513,8 @@ const which = (cmd) =>
  * @param {string} given a compiler in the checkout's `build/`, which is how it finds `std/`
  * @param {string} name a directory of tests/link
  * @returns {Promise<{output: string, link: string, inputs: Record<string, string>, refusal: null}
- *   | {refusal: string}>}
+ *   | {refusal: string, answer?: string}>} `answer` is a hash of what a compiler
+ *   that built nothing said, all of it, which `refusal` cuts short
  */
 export const outputKey = async (checkout, given, name) => {
   // It runs in the checkout, so a path from the caller's directory would be lost.
@@ -574,6 +590,7 @@ export const outputKey = async (checkout, given, name) => {
     if (failed !== undefined) {
       return {
         refusal: `the build failed, exit ${failed.status}: ${clean(failed.stderr).trim().slice(0, 300)}`,
+        answer: sha(answers.map((a) => a.text).join("\0")),
       }
     }
     // `args` may send a header or a sidecar to `build/`, outside the scratch
@@ -606,5 +623,73 @@ export const outputKey = async (checkout, given, name) => {
     }
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/** How a program moved, or null; two refusals are one answer only when the compiler said the same. */
+const moveOf = (was, now) => {
+  if (was.refusal === null && now.refusal === null) {
+    return movedBy(was, now)
+  }
+  if (was.refusal === now.refusal && was.answer === now.answer) {
+    return { because: "no key", detail: now.refusal }
+  }
+  return { because: "output", detail: now.refusal ?? `in the base: ${was.refusal}` }
+}
+
+/**
+ * The link programs of `head` that differ from `base`'s, with every key of
+ * `head`, which `--link-keys` hands to the shards. A program that has a key in
+ * one checkout alone moved, and so did one the two compilers refuse in
+ * different words. One refused alike in both has no key, and nothing here says
+ * whether it needs to run.
+ *
+ * @param {{tree: string, compiler: string}} base
+ * @param {{tree: string, compiler: string}} head
+ * @param {{links?: string[], jobs?: number}} [options] the programs, every one unless said
+ */
+export const compareKeys = async (base, head, { links, jobs = defaultJobs() } = {}) => {
+  const was = new Tree(base.tree)
+  const now = new Tree(head.tree)
+  const isProgram = (tree, name) => tree.has(`tests/link/${name}/main.ts`)
+  const names =
+    links ?? fs.readdirSync(path.join(now.top, "tests", "link")).filter((name) => isProgram(now, name))
+  const keys = {}
+  const moves = await pool(names.sort(), jobs, async (name) => {
+    const after = await outputKey(now, head.compiler, name)
+    const { output, link, refusal } = after
+    keys[name] = refusal === null ? { output, link, refusal } : { refusal }
+    const before = isProgram(was, name)
+      ? await outputKey(was, base.compiler, name)
+      : { refusal: "no such program" }
+    const move = moveOf(before, after)
+    return move && { name, ...move }
+  })
+  return { programs: names.length, moved: moves.filter((m) => m !== null), keys }
+}
+
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({
+    options: {
+      base: { type: "string" },
+      "base-compiler": { type: "string" },
+      compiler: { type: "string" },
+      out: { type: "string" },
+    },
+  })
+  const tree = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+  try {
+    const compared = await compareKeys(
+      { tree: values.base, compiler: values["base-compiler"] },
+      { tree, compiler: values.compiler }
+    )
+    fs.mkdirSync(path.dirname(values.out), { recursive: true })
+    fs.writeFileSync(values.out, JSON.stringify(compared))
+    console.log(
+      `output-key: ${compared.moved.length} of ${compared.programs} link programs moved or have no key`
+    )
+  } catch (error) {
+    console.error(`output-key: ${error.message}`)
+    process.exitCode = 2
   }
 }

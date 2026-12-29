@@ -19,6 +19,8 @@
  * dropped:
  *
  * - every summary line and the `Note:` or `DEGRADED:` paragraph after it,
+ * - how many link programs the run built, how many it skipped because an earlier
+ *   run of the pull request passed them, and how many had no key and why,
  * - every FAIL line with the indented detail under it, and every SKIP line,
  * - the last lines of the log when it has no summary line at all (a crash, a
  *   timeout, a cancelled run, or a suite whose output lost its tail before
@@ -35,6 +37,19 @@ import fs from "node:fs"
 
 /** The `5995 passed, 0 failed, 2 skipped, 61 delegated.` line `summarise()` prints. */
 const SUMMARY = /^\d+ passed, \d+ failed(?:, \d+ skipped)?(?:, \d+ delegated)?\.$/
+
+/** The `link results:` line of tests/suite/link.js, printed by a run with `--link-results`. */
+const LINK_RESULTS =
+  /^link results: (\d+) of (\d+) program\(s\) replayed, .*, (\d+) given no key(?: \((.*)\))? -> /
+
+/** What a `link results:` line says of the link programs, as a line of Markdown; null for another line. */
+const linkCounts = (line) => {
+  const [, replayed, selected, unkeyed, why] = LINK_RESULTS.exec(line) ?? []
+  return replayed === undefined
+    ? null
+    : `Link programs: ${selected - replayed} run, ${replayed} skipped because an earlier run of this pull ` +
+        `request passed them, ${unkeyed} given no key${why === undefined ? "" : ` (${why})`}.\n`
+}
 
 /**
  * The detail lines kept under one FAIL line. A failure can print a whole
@@ -132,6 +147,7 @@ const render = (logPath, statusPath) => {
     const sums = lines.filter((l) => SUMMARY.test(l))
     parts.push(block(note.length > 0 ? [...sums, "", ...note] : sums))
   }
+  parts.push(...lines.map(linkCounts).filter((counts) => counts !== null))
   const failed = failures(lines)
   const skipped = lines.filter((l) => l.startsWith("SKIP  "))
   if (failed.length > 0) {
