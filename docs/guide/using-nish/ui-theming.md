@@ -64,7 +64,7 @@ mine: true, 120 wide
 ```
 
 - **Set a new `Theme` each time.** A change to a field of the theme that is already set
-  reaches no control.
+  tells no control, though some may show it later.
 - **Only what changed is done again.** A new colour or a new corner paints the nodes that
   have it. A new font size or a new space lays them out too.
 - **A setter of your own wins over the theme.** `background` on a button lasts until the
@@ -174,9 +174,9 @@ import-tokens: color.primary: refers to "bleu", which is not the path of a token
 
 ### Get the file out of your design tool
 
-- **Tokens Studio**: choose the W3C DTCG format in the plugin's settings, then export the
-  tokens as one JSON file. Its short forms, `"16px"` and `"#1d4ed8"`, are read. The older
-  format, whose names have no `$`, is refused.
+- **Tokens Studio**: choose the W3C DTCG format in the plugin's settings, then export one
+  token set as a JSON file. [Its own names and short forms](#what-tokens-studio-writes) are
+  read. The older format, whose names have no `$`, is refused.
 - **Figma variables**: export a mode of a collection as a design token file. Import each
   mode on its own, for example `light.tokens.json` as `Light` and `dark.tokens.json` as
   `Dark`.
@@ -267,9 +267,29 @@ Groups, a `$type` that a group gives its tokens, references (`"{blue}"`), JSON p
 A reference to a token that is not there, references that go round in a circle, a value
 that does not fit its type, and `$extends` are errors.
 
+### What Tokens Studio writes
+
+Tokens Studio has type names of its own, and each is read as the type it stands for:
+
+| In the file | Read as |
+| --- | --- |
+| `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`, `paragraphSpacing`, `paragraphIndent` | `dimension` |
+| `fontFamilies`, `fontWeights`, `boxShadow` | `fontFamily`, `fontWeight`, `shadow` |
+| `lineHeights`, `opacity` | `number` |
+
+- **Short forms are read**: `"16px"`, `"1rem"`, `"16"` and `16` for a length, `"#1d4ed8"`
+  for a colour, `"Semi Bold"` for a weight and `"150%"` for a line height. A length with no
+  unit is in pixels.
+- **Export one token set at a time.** A file of several sets puts each in a group with the
+  set's name, and a reference such as `"{blue}"` does not have that name in it.
+- **These are errors**: a sum such as `"{space.1} * 2"`, a colour as `"rgba(…)"`, and a line
+  height of `"AUTO"` or in pixels. Write the plain value in their place.
+- **A colour modifier is skipped**, because it is in `$extensions`: the colour is the one
+  before it was changed.
+
 ## Tokens of your own
 
-Every token of the file is kept, whether or not a field of the theme has its path.
+Every token of a type that is read is kept, whether or not a field of the theme has its path.
 `themeToken` finds one, and answers `null` when there is none:
 
 <!-- nish:ok -->

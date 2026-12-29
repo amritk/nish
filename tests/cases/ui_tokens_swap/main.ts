@@ -1,7 +1,7 @@
 // A theme of a token file swapped in while controls are up: one `set`, and each control is
 // marked for what the new tokens change of it. A colour or a radius paints, a font size or a
 // space lays out, and a token no control reads does nothing.
-import { Rt, signal, Store } from 'nish/signals'
+import { Rt, Scope, signal, Store } from 'nish/signals'
 import { Suite } from 'nish/testing'
 import { makeControls } from 'nish/ui/controls'
 import { Input } from 'nish/ui/events'
@@ -86,6 +86,29 @@ const checkRing = (t: Suite): void => {
   rt.close()
 }
 
+// What the controls share outlives the scope that was first to ask for it, and the theme outlives the scope of
+// the `makeUi` that made it.
+const checkOwners = (t: Suite): void => {
+  const rt = new Rt()
+  const first = new Scope(rt)
+  first.enter()
+  const ui = makeUi(rt)
+  first.leave()
+  const make = makeControls(ui)
+  const second = new Scope(rt)
+  second.enter()
+  make.text('in the scope')
+  second.leave()
+  const words = make.text('outside it')
+  second.dispose()
+  ui.theme().set(darkTheme())
+  t.ok('a control follows the theme after the scope of the first control', words.ink === darkTheme().onSurface)
+  first.dispose()
+  ui.theme().set(lightTheme())
+  t.ok('and after the scope that made the ui', words.ink === lightTheme().onSurface)
+  rt.close()
+}
+
 export const main = (): i32 => {
   const t = new Suite('ui tokens swap')
   const rt = new Rt()
@@ -149,6 +172,17 @@ export const main = (): i32 => {
   swap(t, ui, '{ "font": { "size": { "lg": { "$type": "dimension", "$value": "40px" } } } }')
   t.eqStr('but not one that no control reads', tree.marked(), '')
 
+  swap(t, ui, '{ "space": { "$type": "dimension", "3": { "$value": "21px" } } }')
+  t.eqStr('a space lays out the button that is padded by it', tree.marked(), 'page:layout button:layout')
+  tree.frame()
+  swap(t, ui, '{}')
+  tree.frame()
+  swap(t, ui, '{ "space": { "$type": "dimension", "5": { "$value": "21px" } } }')
+  t.eqStr('on either side', tree.marked(), 'page:layout button:layout')
+  tree.frame()
+  swap(t, ui, '{}')
+  tree.frame()
+
   ui.theme().set(darkTheme())
   t.ok('the dark theme lays nothing out', !tree.marked().includes('layout'))
   tree.frame()
@@ -156,5 +190,6 @@ export const main = (): i32 => {
   t.eqStr('and nothing is marked by the same theme made again', tree.marked(), '')
   checkOwnNode(t)
   checkRing(t)
+  checkOwners(t)
   return t.done()
 }

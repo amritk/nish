@@ -1395,11 +1395,13 @@ The checks are in `tests/cases/ui_tokens_refused` unless the row says otherwise.
 | The references of one file do at most 64 Mi units of work together, so a small file cannot name one long string from every token | `TokenReader.settle` | "a long name shared by thousands" |
 | A value a reference goes into has at most 16 members, a font at most 16 families and a shadow at most 16 layers | `TokenReader.settle`, `families`, `shadows` | "a value of too many members", "too many families" and "too many layers" |
 | Every number is finite and at most a thousand million, after its unit is applied | `TokenReader.number`, `TokenReader.measure` | "a length past every f64" and "a length past the cap in rem" |
-| A length the theme draws with is from 0 to 10,000 pixels, and a colour it draws with is opaque | `Theme.put` (`std/ui/theme.ts`) | "a space below 0", "a space past the cap" and "a colour seen through" |
+| A length the theme draws with is from 0 to 10,000 pixels, a line height or a duration of the theme is not below 0, and a colour it draws with is opaque | `Theme.put` (`std/ui/theme.ts`) | "a space below 0", "a space past the cap", "a line height below 0", "a duration below 0" and "a colour seen through" |
 | A `$ref` stays in the file | `TokenReader.pointer` | "a pointer to another file" |
 | A message holds no control character of the file, and quotes at most 120 bytes of it | `quotable` | "an escape in a path", "an escape in a type" and "a long name" |
-| Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
+| Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped, U+0080 to U+009F among them | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
 | `--name` is a letter and then letters and digits, at most 64 of them, since it is written as code | `functionPrefix` (`std/ui/import-tokens.ts`) | "--name "a = 1; const b" is refused" (`tests/suite/gfx.js`) |
+| A module is at most 16 MiB, so one long `$deprecated` or name, written for every token that has it, cannot fill the disk | `moduleOf` (`std/ui/import-tokens.ts`) | "a module of more than 16 MiB is refused" (`tests/suite/gfx.js`) |
+| `-o` does not replace the token file, by its own name or through a link | `main` (`std/ui/import-tokens.ts`) | "-o does not replace the token file" (`tests/suite/gfx.js`) |
 | A file that is refused writes no module | `main` | "a refusal writes no module" (`tests/suite/gfx.js`) |
 
 ## Windows (WP89 S10)

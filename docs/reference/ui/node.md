@@ -130,7 +130,7 @@ class Ui
 | `image(w: i32, h: i32): UiNode` | Makes a node that shows an image. Unless its size is set, it is as large as the image. With only one of the two set, or limited, the other follows, so it keeps its shape. |
 | `row(): UiNode` | Makes a node whose children are side by side. |
 | `text(s: string): UiNode` | Makes a node that shows a text. |
-| `theme(): Signal<Theme>` | The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is `lightTheme()` until it is set. One `set` changes every control in the next frame:<br><br>`ui.theme().set(darkTheme())`<br><br>Give it a new `Theme`: a change to a field of the one it has reaches nothing. A node of the program follows it with a computed that reads it. |
+| `theme(): Signal<Theme>` | The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is `lightTheme()` until it is set. One `set` changes every control in the next frame:<br><br>`ui.theme().set(darkTheme())`<br><br>Give it a new `Theme`: a change to a field of the one it has tells no node, though one may show it later. A node of the program follows it with a computed that reads it. |
 | `viewport(w: i32, h: i32, scale: f64): void` | Sets the size of the window, which the top of each tree fills, and lays out each tree again. Until it is called, a tree is as large as its content. |
 
 ### UiNode

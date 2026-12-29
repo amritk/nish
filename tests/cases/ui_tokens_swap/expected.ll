@@ -1,5 +1,6 @@
 %struct.Page = type { %struct.Ui* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.Scope = type { %struct.Rt*, i32, i32 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.Input = type { %struct.Ui*, %struct.UiEvent*, %struct.Focus*, %struct.nish_array*, %struct.nish_array*, double, double, i1 }
 %struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.UiEvent*, %struct.Routing*, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Scope*, %struct.Signal$i32*, %struct.Signal$$Theme*, %struct.Ui* }
@@ -45,7 +46,6 @@
 %struct.Store$$Binding$$TextBuf = type { %struct.Rt*, i32, %struct.Cells$$Binding$$TextBuf$i32*, %struct.Cells$$Binding$$TextBuf$f64*, %struct.Cells$$Binding$$TextBuf$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.UiEvent = type { double, double, i32, i32, i32, i32, i32, double, double }
 %struct.Routing = type { i1, %struct.UiNode*, %struct.UiNode*, %struct.UiNode* }
-%struct.Scope = type { %struct.Rt*, i32, i32 }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Signal$$Theme = type { %struct.Ref$$Theme* }
 %struct.Ref$$Theme = type { %struct.Rt*, i32, i32, %struct.Theme* }
@@ -105,54 +105,63 @@
 @.str.10 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"and of the next one\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a new corner alone moves the ring\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"which is rounder than the node\00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"ui tokens swap\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"page\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"text\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"Mail\00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"button\00" }, align 8
-@.str.18 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"Send\00" }, align 8
-@.str.19 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"check\00" }, align 8
-@.str.20 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"tick\00" }, align 8
-@.str.21 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"toggle\00" }, align 8
-@.str.22 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"knob\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"slider\00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"line\00" }, align 8
-@.str.25 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"grip\00" }, align 8
-@.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"rest\00" }, align 8
-@.str.27 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
-@.str.28 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no control\00" }, align 8
-@.str.29 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"{}\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [54 x i8] } { i64 53, [54 x i8] c"an empty file is the light theme, which marks nothing\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"danger\00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"#ff0000\00" }, align 8
-@.str.34 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"nor does a colour no control reads\00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [145 x i8] } { i64 144, [145 x i8] c"{ \22shadow\22: { \22md\22: { \22$type\22: \22shadow\22, \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \221px\22, \22offsetY\22: \221px\22, \22blur\22: \220px\22, \22spread\22: \220px\22 } } } }\00" }, align 8
-@.str.36 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"nor a shadow\00" }, align 8
-@.str.37 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"primary\00" }, align 8
-@.str.38 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"the accent paints what is filled with it\00" }, align 8
-@.str.39 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"button:paint check:paint toggle:paint line:paint grip:paint\00" }, align 8
-@.str.40 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and lays nothing out\00" }, align 8
-@.str.41 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"layout, paint button check toggle line grip\00" }, align 8
-@.str.42 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"and it is the colour of the file\00" }, align 8
-@.str.43 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"on-surface\00" }, align 8
-@.str.44 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"the ink paints the text\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"text:paint\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"layout, paint text\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [94 x i8] } { i64 93, [94 x i8] c"{ \22radius\22: { \22$type\22: \22dimension\22, \22md\22: { \22$value\22: \2212px\22 }, \22sm\22: { \22$value\22: \220px\22 } } }\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a radius paints\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"button:paint check:paint\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"layout, paint button check\00" }, align 8
-@.str.51 = private unnamed_addr constant { i64, [79 x i8] } { i64 78, [79 x i8] c"{ \22font\22: { \22size\22: { \22md\22: { \22$type\22: \22dimension\22, \22$value\22: \221.5rem\22 } } } }\00" }, align 8
-@.str.52 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"a font size lays out the text of controls and what holds it\00" }, align 8
-@.str.53 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"page:layout text:layout button:layout\00" }, align 8
-@.str.54 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and it is the size of the file\00" }, align 8
-@.str.55 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
-@.str.56 = private unnamed_addr constant { i64, [77 x i8] } { i64 76, [77 x i8] c"{ \22font\22: { \22size\22: { \22lg\22: { \22$type\22: \22dimension\22, \22$value\22: \2240px\22 } } } }\00" }, align 8
-@.str.57 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"but not one that no control reads\00" }, align 8
-@.str.58 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the dark theme lays nothing out\00" }, align 8
-@.str.59 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"layout\00" }, align 8
-@.str.60 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"and nothing is marked by the same theme made again\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"in the scope\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"outside it\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"a control follows the theme after the scope of the first control\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"and after the scope that made the ui\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"ui tokens swap\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"page\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"text\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"Mail\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"button\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"Send\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"check\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"tick\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"toggle\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"knob\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"slider\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"line\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"grip\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"rest\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no control\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"{}\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [54 x i8] } { i64 53, [54 x i8] c"an empty file is the light theme, which marks nothing\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"danger\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"#ff0000\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"nor does a colour no control reads\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [145 x i8] } { i64 144, [145 x i8] c"{ \22shadow\22: { \22md\22: { \22$type\22: \22shadow\22, \22$value\22: { \22color\22: \22#000\22, \22offsetX\22: \221px\22, \22offsetY\22: \221px\22, \22blur\22: \220px\22, \22spread\22: \220px\22 } } } }\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"nor a shadow\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"primary\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"the accent paints what is filled with it\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"button:paint check:paint toggle:paint line:paint grip:paint\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and lays nothing out\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"layout, paint button check toggle line grip\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"and it is the colour of the file\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"on-surface\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"the ink paints the text\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"text:paint\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"layout, paint text\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [94 x i8] } { i64 93, [94 x i8] c"{ \22radius\22: { \22$type\22: \22dimension\22, \22md\22: { \22$value\22: \2212px\22 }, \22sm\22: { \22$value\22: \220px\22 } } }\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a radius paints\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"button:paint check:paint\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"layout, paint button check\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [79 x i8] } { i64 78, [79 x i8] c"{ \22font\22: { \22size\22: { \22md\22: { \22$type\22: \22dimension\22, \22$value\22: \221.5rem\22 } } } }\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"a font size lays out the text of controls and what holds it\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"page:layout text:layout button:layout\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and it is the size of the file\00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [77 x i8] } { i64 76, [77 x i8] c"{ \22font\22: { \22size\22: { \22lg\22: { \22$type\22: \22dimension\22, \22$value\22: \2240px\22 } } } }\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"but not one that no control reads\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"{ \22space\22: { \22$type\22: \22dimension\22, \223\22: { \22$value\22: \2221px\22 } } }\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"a space lays out the button that is padded by it\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"page:layout button:layout\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"{ \22space\22: { \22$type\22: \22dimension\22, \225\22: { \22$value\22: \2221px\22 } } }\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"on either side\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the dark theme lays nothing out\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"layout\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"and nothing is marked by the same theme made again\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -206,6 +215,10 @@ declare void @nish.Rt.disposeOwned(%struct.Rt* noundef nonnull align 8 dereferen
 declare void @nish.Rt.freeOne(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare noundef i32 @nish.Rt.room(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture) #1
 declare noundef zeroext i1 @nish.Rt.close(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture) #0
+declare void @nish.Scope.constructor(%struct.Scope* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288)) #2
+declare noundef zeroext i1 @nish.Scope.enter(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
+declare noundef zeroext i1 @nish.Scope.leave(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.Scope.dispose(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare void @nish.Suite.constructor(%struct.Suite* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #2
 declare noundef zeroext i1 @nish.Suite.pass(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
 declare noundef zeroext i1 @nish.Suite.fail(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture) #0
@@ -804,10 +817,6 @@ declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.updateText(%struct.Stor
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.update(%struct.Store$$Binding$$TextBuf* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
 declare void @nish.UiEvent.constructor(%struct.UiEvent* noundef nonnull noalias align 8 dereferenceable(56) nocapture) #2
 declare void @nish.UiEvent.start(%struct.UiEvent* noundef nonnull align 8 dereferenceable(56) nocapture, i32 noundef) #2
-declare void @nish.Scope.constructor(%struct.Scope* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288)) #2
-declare noundef zeroext i1 @nish.Scope.enter(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
-declare noundef zeroext i1 @nish.Scope.leave(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare noundef zeroext i1 @nish.Scope.dispose(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare void @nish.Signal$i32.constructor(%struct.Signal$i32* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #2
 declare noundef i32 @nish.Signal$i32.get(%struct.Signal$i32* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare noundef i32 @nish.Signal$i32.peek(%struct.Signal$i32* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #1
@@ -1228,6 +1237,78 @@ if.end:
   ret void
 }
 
+define internal void @checkOwners(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %rt.addr = alloca %struct.Rt*, align 8
+  %first.addr = alloca %struct.Scope*, align 8
+  %Scope.obj = alloca %struct.Scope, align 8
+  %ui.addr = alloca %struct.Ui*, align 8
+  %make.addr = alloca %struct.Controls*, align 8
+  %second.addr = alloca %struct.Scope*, align 8
+  %Scope.obj.1 = alloca %struct.Scope, align 8
+  %words.addr = alloca %struct.UiNode*, align 8
+  %0 = call i8* @nish_alloc_struct(i64 288)
+  %1 = bitcast i8* %0 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %1)
+  store %struct.Rt* %1, %struct.Rt** %rt.addr, align 8
+  %2 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Scope.constructor(%struct.Scope* %Scope.obj, %struct.Rt* %2)
+  store %struct.Scope* %Scope.obj, %struct.Scope** %first.addr, align 8
+  %3 = load %struct.Scope*, %struct.Scope** %first.addr, align 8
+  %4 = call i1 @nish.Scope.enter(%struct.Scope* %3)
+  %5 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %6 = call %struct.Ui* @nish.makeUi(%struct.Rt* %5)
+  store %struct.Ui* %6, %struct.Ui** %ui.addr, align 8
+  %7 = load %struct.Scope*, %struct.Scope** %first.addr, align 8
+  %8 = call i1 @nish.Scope.leave(%struct.Scope* %7)
+  %9 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %10 = call %struct.Controls* @nish.makeControls(%struct.Ui* %9)
+  store %struct.Controls* %10, %struct.Controls** %make.addr, align 8
+  %11 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Scope.constructor(%struct.Scope* %Scope.obj.1, %struct.Rt* %11)
+  store %struct.Scope* %Scope.obj.1, %struct.Scope** %second.addr, align 8
+  %12 = load %struct.Scope*, %struct.Scope** %second.addr, align 8
+  %13 = call i1 @nish.Scope.enter(%struct.Scope* %12)
+  %14 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
+  %15 = call %struct.UiNode* @nish.Controls.text(%struct.Controls* %14, i8* bitcast ({ i64, [13 x i8] }* @.str.13 to i8*))
+  %16 = load %struct.Scope*, %struct.Scope** %second.addr, align 8
+  %17 = call i1 @nish.Scope.leave(%struct.Scope* %16)
+  %18 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
+  %19 = call %struct.UiNode* @nish.Controls.text(%struct.Controls* %18, i8* bitcast ({ i64, [11 x i8] }* @.str.14 to i8*))
+  store %struct.UiNode* %19, %struct.UiNode** %words.addr, align 8
+  %20 = load %struct.Scope*, %struct.Scope** %second.addr, align 8
+  %21 = call i1 @nish.Scope.dispose(%struct.Scope* %20)
+  %22 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %23 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %22)
+  %24 = call %struct.Theme* @nish.darkTheme()
+  %25 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %23, %struct.Theme* %24)
+  %26 = load %struct.UiNode*, %struct.UiNode** %words.addr, align 8
+  %27 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %26, i32 0, i32 20
+  %28 = load i32, i32* %27, align 4, !tbaa !33
+  %29 = call %struct.Theme* @nish.darkTheme()
+  %30 = getelementptr inbounds %struct.Theme, %struct.Theme* %29, i32 0, i32 3
+  %31 = load i32, i32* %30, align 4, !tbaa !35
+  %32 = icmp eq i32 %28, %31
+  %33 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [65 x i8] }* @.str.15 to i8*), i1 %32)
+  %34 = load %struct.Scope*, %struct.Scope** %first.addr, align 8
+  %35 = call i1 @nish.Scope.dispose(%struct.Scope* %34)
+  %36 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %37 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %36)
+  %38 = call %struct.Theme* @nish.lightTheme()
+  %39 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %37, %struct.Theme* %38)
+  %40 = load %struct.UiNode*, %struct.UiNode** %words.addr, align 8
+  %41 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %40, i32 0, i32 20
+  %42 = load i32, i32* %41, align 4, !tbaa !33
+  %43 = call %struct.Theme* @nish.lightTheme()
+  %44 = getelementptr inbounds %struct.Theme, %struct.Theme* %43, i32 0, i32 3
+  %45 = load i32, i32* %44, align 4, !tbaa !35
+  %46 = icmp eq i32 %42, %45
+  %47 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.16 to i8*), i1 %46)
+  %48 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %49 = call i1 @nish.Rt.close(%struct.Rt* %48)
+  ret void
+}
+
 define noundef i32 @nish_main() #0 {
 entry:
   %t.addr = alloca %struct.Suite*, align 8
@@ -1247,7 +1328,7 @@ entry:
   %check.addr = alloca %struct.UiNode*, align 8
   %toggle.addr = alloca %struct.UiNode*, align 8
   %slider.addr = alloca %struct.UiNode*, align 8
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [15 x i8] }* @.str.13 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [15 x i8] }* @.str.17 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = call i8* @nish_alloc_struct(i64 288)
   %1 = bitcast i8* %0 to %struct.Rt*
@@ -1276,30 +1357,30 @@ entry:
   %12 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %13 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %14 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %13)
-  %15 = call %struct.UiNode* @Named.as(%struct.Named* %12, i8* bitcast ({ i64, [5 x i8] }* @.str.14 to i8*), %struct.UiNode* %14)
+  %15 = call %struct.UiNode* @Named.as(%struct.Named* %12, i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*), %struct.UiNode* %14)
   store %struct.UiNode* %15, %struct.UiNode** %page.addr, align 8
   %16 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %17 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %18 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
-  %19 = call %struct.UiNode* @nish.Controls.text(%struct.Controls* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.16 to i8*))
-  %20 = call %struct.UiNode* @Named.as(%struct.Named* %17, i8* bitcast ({ i64, [5 x i8] }* @.str.15 to i8*), %struct.UiNode* %19)
+  %19 = call %struct.UiNode* @nish.Controls.text(%struct.Controls* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.20 to i8*))
+  %20 = call %struct.UiNode* @Named.as(%struct.Named* %17, i8* bitcast ({ i64, [5 x i8] }* @.str.19 to i8*), %struct.UiNode* %19)
   %21 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %16, %struct.UiNode* %20)
   %22 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %23 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %24 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
-  %25 = call %struct.UiNode* @nish.Controls.button(%struct.Controls* %24, i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*))
-  %26 = call %struct.UiNode* @Named.as(%struct.Named* %23, i8* bitcast ({ i64, [7 x i8] }* @.str.17 to i8*), %struct.UiNode* %25)
+  %25 = call %struct.UiNode* @nish.Controls.button(%struct.Controls* %24, i8* bitcast ({ i64, [5 x i8] }* @.str.22 to i8*))
+  %26 = call %struct.UiNode* @Named.as(%struct.Named* %23, i8* bitcast ({ i64, [7 x i8] }* @.str.21 to i8*), %struct.UiNode* %25)
   %27 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %22, %struct.UiNode* %26)
   %28 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %29 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
   %30 = load %struct.Signal$bool*, %struct.Signal$bool** %on.addr, align 8
   %31 = call %struct.UiNode* @nish.Controls.checkbox(%struct.Controls* %29, %struct.Signal$bool* %30)
-  %32 = call %struct.UiNode* @Named.as(%struct.Named* %28, i8* bitcast ({ i64, [6 x i8] }* @.str.19 to i8*), %struct.UiNode* %31)
+  %32 = call %struct.UiNode* @Named.as(%struct.Named* %28, i8* bitcast ({ i64, [6 x i8] }* @.str.23 to i8*), %struct.UiNode* %31)
   store %struct.UiNode* %32, %struct.UiNode** %check.addr, align 8
   %33 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %34 = load %struct.UiNode*, %struct.UiNode** %check.addr, align 8
   %35 = call %struct.UiNode* @part(%struct.UiNode* %34, i32 0)
-  %36 = call %struct.UiNode* @Named.as(%struct.Named* %33, i8* bitcast ({ i64, [5 x i8] }* @.str.20 to i8*), %struct.UiNode* %35)
+  %36 = call %struct.UiNode* @Named.as(%struct.Named* %33, i8* bitcast ({ i64, [5 x i8] }* @.str.24 to i8*), %struct.UiNode* %35)
   %37 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %38 = load %struct.UiNode*, %struct.UiNode** %check.addr, align 8
   %39 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %37, %struct.UiNode* %38)
@@ -1307,12 +1388,12 @@ entry:
   %41 = load %struct.Controls*, %struct.Controls** %make.addr, align 8
   %42 = load %struct.Signal$bool*, %struct.Signal$bool** %on.addr, align 8
   %43 = call %struct.UiNode* @nish.Controls.toggle(%struct.Controls* %41, %struct.Signal$bool* %42)
-  %44 = call %struct.UiNode* @Named.as(%struct.Named* %40, i8* bitcast ({ i64, [7 x i8] }* @.str.21 to i8*), %struct.UiNode* %43)
+  %44 = call %struct.UiNode* @Named.as(%struct.Named* %40, i8* bitcast ({ i64, [7 x i8] }* @.str.25 to i8*), %struct.UiNode* %43)
   store %struct.UiNode* %44, %struct.UiNode** %toggle.addr, align 8
   %45 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %46 = load %struct.UiNode*, %struct.UiNode** %toggle.addr, align 8
   %47 = call %struct.UiNode* @part(%struct.UiNode* %46, i32 0)
-  %48 = call %struct.UiNode* @Named.as(%struct.Named* %45, i8* bitcast ({ i64, [5 x i8] }* @.str.22 to i8*), %struct.UiNode* %47)
+  %48 = call %struct.UiNode* @Named.as(%struct.Named* %45, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), %struct.UiNode* %47)
   %49 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %50 = load %struct.UiNode*, %struct.UiNode** %toggle.addr, align 8
   %51 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %49, %struct.UiNode* %50)
@@ -1323,44 +1404,44 @@ entry:
   %56 = load double, double* %high.addr, align 8
   %57 = load double, double* %step.addr, align 8
   %58 = call %struct.UiNode* @nish.Controls.slider(%struct.Controls* %53, %struct.Signal$f64* %54, double %55, double %56, double %57)
-  %59 = call %struct.UiNode* @Named.as(%struct.Named* %52, i8* bitcast ({ i64, [7 x i8] }* @.str.23 to i8*), %struct.UiNode* %58)
+  %59 = call %struct.UiNode* @Named.as(%struct.Named* %52, i8* bitcast ({ i64, [7 x i8] }* @.str.27 to i8*), %struct.UiNode* %58)
   store %struct.UiNode* %59, %struct.UiNode** %slider.addr, align 8
   %60 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %61 = load %struct.UiNode*, %struct.UiNode** %slider.addr, align 8
   %62 = call %struct.UiNode* @part(%struct.UiNode* %61, i32 0)
-  %63 = call %struct.UiNode* @Named.as(%struct.Named* %60, i8* bitcast ({ i64, [5 x i8] }* @.str.24 to i8*), %struct.UiNode* %62)
+  %63 = call %struct.UiNode* @Named.as(%struct.Named* %60, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), %struct.UiNode* %62)
   %64 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %65 = load %struct.UiNode*, %struct.UiNode** %slider.addr, align 8
   %66 = call %struct.UiNode* @part(%struct.UiNode* %65, i32 1)
-  %67 = call %struct.UiNode* @Named.as(%struct.Named* %64, i8* bitcast ({ i64, [5 x i8] }* @.str.25 to i8*), %struct.UiNode* %66)
+  %67 = call %struct.UiNode* @Named.as(%struct.Named* %64, i8* bitcast ({ i64, [5 x i8] }* @.str.29 to i8*), %struct.UiNode* %66)
   %68 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %69 = load %struct.UiNode*, %struct.UiNode** %slider.addr, align 8
   %70 = call %struct.UiNode* @part(%struct.UiNode* %69, i32 2)
-  %71 = call %struct.UiNode* @Named.as(%struct.Named* %68, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), %struct.UiNode* %70)
+  %71 = call %struct.UiNode* @Named.as(%struct.Named* %68, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), %struct.UiNode* %70)
   %72 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %73 = load %struct.UiNode*, %struct.UiNode** %slider.addr, align 8
   %74 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %72, %struct.UiNode* %73)
   %75 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %76 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %77 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %78 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %77, i8* bitcast ({ i64, [11 x i8] }* @.str.28 to i8*))
-  %79 = call %struct.UiNode* @Named.as(%struct.Named* %76, i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*), %struct.UiNode* %78)
+  %78 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %77, i8* bitcast ({ i64, [11 x i8] }* @.str.32 to i8*))
+  %79 = call %struct.UiNode* @Named.as(%struct.Named* %76, i8* bitcast ({ i64, [6 x i8] }* @.str.31 to i8*), %struct.UiNode* %78)
   %80 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %75, %struct.UiNode* %79)
   %81 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %82 = call i8* @Named.frame(%struct.Named* %81)
   %83 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %84 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %83, %struct.Ui* %84, i8* bitcast ({ i64, [3 x i8] }* @.str.29 to i8*))
+  call void @swap(%struct.Suite* %83, %struct.Ui* %84, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
   %85 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %86 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %87 = call i64 @nish_arena_mark()
   %88 = call i8* @Named.marked(%struct.Named* %86)
   %89 = call i8* @nish_arena_keep(i64 %87, i8* %88)
-  %90 = call i1 @nish.Suite.eqStr(%struct.Suite* %85, i8* bitcast ({ i64, [54 x i8] }* @.str.30 to i8*), i8* %89, i8* bitcast ({ i64, [1 x i8] }* @.str.31 to i8*))
+  %90 = call i1 @nish.Suite.eqStr(%struct.Suite* %85, i8* bitcast ({ i64, [54 x i8] }* @.str.34 to i8*), i8* %89, i8* bitcast ({ i64, [1 x i8] }* @.str.35 to i8*))
   %91 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %92 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %93 = call i64 @nish_arena_mark()
-  %94 = call i8* @colorFile(i8* bitcast ({ i64, [7 x i8] }* @.str.32 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.33 to i8*))
+  %94 = call i8* @colorFile(i8* bitcast ({ i64, [7 x i8] }* @.str.36 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*))
   %95 = call i8* @nish_arena_keep(i64 %93, i8* %94)
   call void @swap(%struct.Suite* %91, %struct.Ui* %92, i8* %95)
   %96 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
@@ -1368,20 +1449,20 @@ entry:
   %98 = call i64 @nish_arena_mark()
   %99 = call i8* @Named.marked(%struct.Named* %97)
   %100 = call i8* @nish_arena_keep(i64 %98, i8* %99)
-  %101 = call i1 @nish.Suite.eqStr(%struct.Suite* %96, i8* bitcast ({ i64, [35 x i8] }* @.str.34 to i8*), i8* %100, i8* bitcast ({ i64, [1 x i8] }* @.str.31 to i8*))
+  %101 = call i1 @nish.Suite.eqStr(%struct.Suite* %96, i8* bitcast ({ i64, [35 x i8] }* @.str.38 to i8*), i8* %100, i8* bitcast ({ i64, [1 x i8] }* @.str.35 to i8*))
   %102 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %103 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %102, %struct.Ui* %103, i8* bitcast ({ i64, [145 x i8] }* @.str.35 to i8*))
+  call void @swap(%struct.Suite* %102, %struct.Ui* %103, i8* bitcast ({ i64, [145 x i8] }* @.str.39 to i8*))
   %104 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %105 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %106 = call i64 @nish_arena_mark()
   %107 = call i8* @Named.marked(%struct.Named* %105)
   %108 = call i8* @nish_arena_keep(i64 %106, i8* %107)
-  %109 = call i1 @nish.Suite.eqStr(%struct.Suite* %104, i8* bitcast ({ i64, [13 x i8] }* @.str.36 to i8*), i8* %108, i8* bitcast ({ i64, [1 x i8] }* @.str.31 to i8*))
+  %109 = call i1 @nish.Suite.eqStr(%struct.Suite* %104, i8* bitcast ({ i64, [13 x i8] }* @.str.40 to i8*), i8* %108, i8* bitcast ({ i64, [1 x i8] }* @.str.35 to i8*))
   %110 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %111 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %112 = call i64 @nish_arena_mark()
-  %113 = call i8* @colorFile(i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.33 to i8*))
+  %113 = call i8* @colorFile(i8* bitcast ({ i64, [8 x i8] }* @.str.41 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*))
   %114 = call i8* @nish_arena_keep(i64 %112, i8* %113)
   call void @swap(%struct.Suite* %110, %struct.Ui* %111, i8* %114)
   %115 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
@@ -1389,11 +1470,11 @@ entry:
   %117 = call i64 @nish_arena_mark()
   %118 = call i8* @Named.marked(%struct.Named* %116)
   %119 = call i8* @nish_arena_keep(i64 %117, i8* %118)
-  %120 = call i1 @nish.Suite.eqStr(%struct.Suite* %115, i8* bitcast ({ i64, [41 x i8] }* @.str.38 to i8*), i8* %119, i8* bitcast ({ i64, [60 x i8] }* @.str.39 to i8*))
+  %120 = call i1 @nish.Suite.eqStr(%struct.Suite* %115, i8* bitcast ({ i64, [41 x i8] }* @.str.42 to i8*), i8* %119, i8* bitcast ({ i64, [60 x i8] }* @.str.43 to i8*))
   %121 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %122 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %123 = call i8* @Named.frame(%struct.Named* %122)
-  %124 = call i1 @nish.Suite.eqStr(%struct.Suite* %121, i8* bitcast ({ i64, [21 x i8] }* @.str.40 to i8*), i8* %123, i8* bitcast ({ i64, [44 x i8] }* @.str.41 to i8*))
+  %124 = call i1 @nish.Suite.eqStr(%struct.Suite* %121, i8* bitcast ({ i64, [21 x i8] }* @.str.44 to i8*), i8* %123, i8* bitcast ({ i64, [44 x i8] }* @.str.45 to i8*))
   %125 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %126 = load %struct.UiNode*, %struct.UiNode** %slider.addr, align 8
   %127 = call %struct.UiNode* @part(%struct.UiNode* %126, i32 0)
@@ -1401,16 +1482,16 @@ entry:
   %129 = load i32, i32* %128, align 4, !tbaa !24
   %130 = call i8* @nish_str_from_i32(i32 %129)
   %131 = call i8* @nish_str_from_i32(i32 16711680)
-  %132 = call i1 @nish.Suite.eqStr(%struct.Suite* %125, i8* bitcast ({ i64, [33 x i8] }* @.str.42 to i8*), i8* %130, i8* %131)
+  %132 = call i1 @nish.Suite.eqStr(%struct.Suite* %125, i8* bitcast ({ i64, [33 x i8] }* @.str.46 to i8*), i8* %130, i8* %131)
   %133 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %134 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %133, %struct.Ui* %134, i8* bitcast ({ i64, [3 x i8] }* @.str.29 to i8*))
+  call void @swap(%struct.Suite* %133, %struct.Ui* %134, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
   %135 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %136 = call i8* @Named.frame(%struct.Named* %135)
   %137 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %138 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %139 = call i64 @nish_arena_mark()
-  %140 = call i8* @colorFile(i8* bitcast ({ i64, [11 x i8] }* @.str.43 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.33 to i8*))
+  %140 = call i8* @colorFile(i8* bitcast ({ i64, [11 x i8] }* @.str.47 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*))
   %141 = call i8* @nish_arena_keep(i64 %139, i8* %140)
   call void @swap(%struct.Suite* %137, %struct.Ui* %138, i8* %141)
   %142 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
@@ -1418,98 +1499,132 @@ entry:
   %144 = call i64 @nish_arena_mark()
   %145 = call i8* @Named.marked(%struct.Named* %143)
   %146 = call i8* @nish_arena_keep(i64 %144, i8* %145)
-  %147 = call i1 @nish.Suite.eqStr(%struct.Suite* %142, i8* bitcast ({ i64, [24 x i8] }* @.str.44 to i8*), i8* %146, i8* bitcast ({ i64, [11 x i8] }* @.str.45 to i8*))
+  %147 = call i1 @nish.Suite.eqStr(%struct.Suite* %142, i8* bitcast ({ i64, [24 x i8] }* @.str.48 to i8*), i8* %146, i8* bitcast ({ i64, [11 x i8] }* @.str.49 to i8*))
   %148 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %149 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %150 = call i8* @Named.frame(%struct.Named* %149)
-  %151 = call i1 @nish.Suite.eqStr(%struct.Suite* %148, i8* bitcast ({ i64, [21 x i8] }* @.str.40 to i8*), i8* %150, i8* bitcast ({ i64, [19 x i8] }* @.str.46 to i8*))
+  %151 = call i1 @nish.Suite.eqStr(%struct.Suite* %148, i8* bitcast ({ i64, [21 x i8] }* @.str.44 to i8*), i8* %150, i8* bitcast ({ i64, [19 x i8] }* @.str.50 to i8*))
   %152 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %153 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %152, %struct.Ui* %153, i8* bitcast ({ i64, [3 x i8] }* @.str.29 to i8*))
+  call void @swap(%struct.Suite* %152, %struct.Ui* %153, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
   %154 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %155 = call i8* @Named.frame(%struct.Named* %154)
   %156 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %157 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %156, %struct.Ui* %157, i8* bitcast ({ i64, [94 x i8] }* @.str.47 to i8*))
+  call void @swap(%struct.Suite* %156, %struct.Ui* %157, i8* bitcast ({ i64, [94 x i8] }* @.str.51 to i8*))
   %158 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %159 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %160 = call i64 @nish_arena_mark()
   %161 = call i8* @Named.marked(%struct.Named* %159)
   %162 = call i8* @nish_arena_keep(i64 %160, i8* %161)
-  %163 = call i1 @nish.Suite.eqStr(%struct.Suite* %158, i8* bitcast ({ i64, [16 x i8] }* @.str.48 to i8*), i8* %162, i8* bitcast ({ i64, [25 x i8] }* @.str.49 to i8*))
+  %163 = call i1 @nish.Suite.eqStr(%struct.Suite* %158, i8* bitcast ({ i64, [16 x i8] }* @.str.52 to i8*), i8* %162, i8* bitcast ({ i64, [25 x i8] }* @.str.53 to i8*))
   %164 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %165 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %166 = call i8* @Named.frame(%struct.Named* %165)
-  %167 = call i1 @nish.Suite.eqStr(%struct.Suite* %164, i8* bitcast ({ i64, [21 x i8] }* @.str.40 to i8*), i8* %166, i8* bitcast ({ i64, [27 x i8] }* @.str.50 to i8*))
+  %167 = call i1 @nish.Suite.eqStr(%struct.Suite* %164, i8* bitcast ({ i64, [21 x i8] }* @.str.44 to i8*), i8* %166, i8* bitcast ({ i64, [27 x i8] }* @.str.54 to i8*))
   %168 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %169 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %168, %struct.Ui* %169, i8* bitcast ({ i64, [3 x i8] }* @.str.29 to i8*))
+  call void @swap(%struct.Suite* %168, %struct.Ui* %169, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
   %170 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %171 = call i8* @Named.frame(%struct.Named* %170)
   %172 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %173 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %172, %struct.Ui* %173, i8* bitcast ({ i64, [79 x i8] }* @.str.51 to i8*))
+  call void @swap(%struct.Suite* %172, %struct.Ui* %173, i8* bitcast ({ i64, [79 x i8] }* @.str.55 to i8*))
   %174 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %175 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %176 = call i64 @nish_arena_mark()
   %177 = call i8* @Named.marked(%struct.Named* %175)
   %178 = call i8* @nish_arena_keep(i64 %176, i8* %177)
-  %179 = call i1 @nish.Suite.eqStr(%struct.Suite* %174, i8* bitcast ({ i64, [60 x i8] }* @.str.52 to i8*), i8* %178, i8* bitcast ({ i64, [38 x i8] }* @.str.53 to i8*))
+  %179 = call i1 @nish.Suite.eqStr(%struct.Suite* %174, i8* bitcast ({ i64, [60 x i8] }* @.str.56 to i8*), i8* %178, i8* bitcast ({ i64, [38 x i8] }* @.str.57 to i8*))
   %180 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %181 = load %struct.UiNode*, %struct.UiNode** %page.addr, align 8
   %182 = call %struct.UiNode* @part(%struct.UiNode* %181, i32 0)
   %183 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %182, i32 0, i32 18
-  %184 = load i32, i32* %183, align 4, !tbaa !35
+  %184 = load i32, i32* %183, align 4, !tbaa !36
   %185 = call i8* @nish_str_from_i32(i32 %184)
-  %186 = call i1 @nish.Suite.eqStr(%struct.Suite* %180, i8* bitcast ({ i64, [31 x i8] }* @.str.54 to i8*), i8* %185, i8* bitcast ({ i64, [3 x i8] }* @.str.55 to i8*))
+  %186 = call i1 @nish.Suite.eqStr(%struct.Suite* %180, i8* bitcast ({ i64, [31 x i8] }* @.str.58 to i8*), i8* %185, i8* bitcast ({ i64, [3 x i8] }* @.str.59 to i8*))
   %187 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %188 = call i8* @Named.frame(%struct.Named* %187)
   %189 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %190 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %189, %struct.Ui* %190, i8* bitcast ({ i64, [3 x i8] }* @.str.29 to i8*))
+  call void @swap(%struct.Suite* %189, %struct.Ui* %190, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
   %191 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %192 = call i8* @Named.frame(%struct.Named* %191)
   %193 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %194 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  call void @swap(%struct.Suite* %193, %struct.Ui* %194, i8* bitcast ({ i64, [77 x i8] }* @.str.56 to i8*))
+  call void @swap(%struct.Suite* %193, %struct.Ui* %194, i8* bitcast ({ i64, [77 x i8] }* @.str.60 to i8*))
   %195 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %196 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %197 = call i64 @nish_arena_mark()
   %198 = call i8* @Named.marked(%struct.Named* %196)
   %199 = call i8* @nish_arena_keep(i64 %197, i8* %198)
-  %200 = call i1 @nish.Suite.eqStr(%struct.Suite* %195, i8* bitcast ({ i64, [34 x i8] }* @.str.57 to i8*), i8* %199, i8* bitcast ({ i64, [1 x i8] }* @.str.31 to i8*))
-  %201 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %202 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %201)
-  %203 = call %struct.Theme* @nish.darkTheme()
-  %204 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %202, %struct.Theme* %203)
-  %205 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %206 = load %struct.Named*, %struct.Named** %tree.addr, align 8
-  %207 = call i64 @nish_arena_mark()
-  %208 = call i8* @Named.marked(%struct.Named* %206)
-  %209 = call i8* @nish_arena_keep(i64 %207, i8* %208)
-  %210 = call i64 @nish_str_index_of(i8* %209, i8* bitcast ({ i64, [7 x i8] }* @.str.59 to i8*))
-  %211 = icmp sge i64 %210, 0
-  %212 = xor i1 %211, true
-  %213 = call i1 @nish.Suite.ok(%struct.Suite* %205, i8* bitcast ({ i64, [32 x i8] }* @.str.58 to i8*), i1 %212)
-  %214 = load %struct.Named*, %struct.Named** %tree.addr, align 8
-  %215 = call i8* @Named.frame(%struct.Named* %214)
+  %200 = call i1 @nish.Suite.eqStr(%struct.Suite* %195, i8* bitcast ({ i64, [34 x i8] }* @.str.61 to i8*), i8* %199, i8* bitcast ({ i64, [1 x i8] }* @.str.35 to i8*))
+  %201 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %202 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  call void @swap(%struct.Suite* %201, %struct.Ui* %202, i8* bitcast ({ i64, [65 x i8] }* @.str.62 to i8*))
+  %203 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %204 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %205 = call i64 @nish_arena_mark()
+  %206 = call i8* @Named.marked(%struct.Named* %204)
+  %207 = call i8* @nish_arena_keep(i64 %205, i8* %206)
+  %208 = call i1 @nish.Suite.eqStr(%struct.Suite* %203, i8* bitcast ({ i64, [49 x i8] }* @.str.63 to i8*), i8* %207, i8* bitcast ({ i64, [26 x i8] }* @.str.64 to i8*))
+  %209 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %210 = call i8* @Named.frame(%struct.Named* %209)
+  %211 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %212 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  call void @swap(%struct.Suite* %211, %struct.Ui* %212, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
+  %213 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %214 = call i8* @Named.frame(%struct.Named* %213)
+  %215 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %216 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %217 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %216)
-  %218 = call %struct.Theme* @nish.darkTheme()
-  %219 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %217, %struct.Theme* %218)
-  %220 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %221 = load %struct.Named*, %struct.Named** %tree.addr, align 8
-  %222 = call i64 @nish_arena_mark()
-  %223 = call i8* @Named.marked(%struct.Named* %221)
-  %224 = call i8* @nish_arena_keep(i64 %222, i8* %223)
-  %225 = call i1 @nish.Suite.eqStr(%struct.Suite* %220, i8* bitcast ({ i64, [51 x i8] }* @.str.60 to i8*), i8* %224, i8* bitcast ({ i64, [1 x i8] }* @.str.31 to i8*))
-  %226 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @checkOwnNode(%struct.Suite* %226)
-  %227 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @checkRing(%struct.Suite* %227)
-  %228 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %229 = call i32 @nish.Suite.done(%struct.Suite* %228)
-  ret i32 %229
+  call void @swap(%struct.Suite* %215, %struct.Ui* %216, i8* bitcast ({ i64, [65 x i8] }* @.str.65 to i8*))
+  %217 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %218 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %219 = call i64 @nish_arena_mark()
+  %220 = call i8* @Named.marked(%struct.Named* %218)
+  %221 = call i8* @nish_arena_keep(i64 %219, i8* %220)
+  %222 = call i1 @nish.Suite.eqStr(%struct.Suite* %217, i8* bitcast ({ i64, [15 x i8] }* @.str.66 to i8*), i8* %221, i8* bitcast ({ i64, [26 x i8] }* @.str.64 to i8*))
+  %223 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %224 = call i8* @Named.frame(%struct.Named* %223)
+  %225 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %226 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  call void @swap(%struct.Suite* %225, %struct.Ui* %226, i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*))
+  %227 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %228 = call i8* @Named.frame(%struct.Named* %227)
+  %229 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %230 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %229)
+  %231 = call %struct.Theme* @nish.darkTheme()
+  %232 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %230, %struct.Theme* %231)
+  %233 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %234 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %235 = call i64 @nish_arena_mark()
+  %236 = call i8* @Named.marked(%struct.Named* %234)
+  %237 = call i8* @nish_arena_keep(i64 %235, i8* %236)
+  %238 = call i64 @nish_str_index_of(i8* %237, i8* bitcast ({ i64, [7 x i8] }* @.str.68 to i8*))
+  %239 = icmp sge i64 %238, 0
+  %240 = xor i1 %239, true
+  %241 = call i1 @nish.Suite.ok(%struct.Suite* %233, i8* bitcast ({ i64, [32 x i8] }* @.str.67 to i8*), i1 %240)
+  %242 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %243 = call i8* @Named.frame(%struct.Named* %242)
+  %244 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %245 = call %struct.Signal$$Theme* @nish.Ui.theme(%struct.Ui* %244)
+  %246 = call %struct.Theme* @nish.darkTheme()
+  %247 = call i1 @nish.Signal$$Theme.set(%struct.Signal$$Theme* %245, %struct.Theme* %246)
+  %248 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %249 = load %struct.Named*, %struct.Named** %tree.addr, align 8
+  %250 = call i64 @nish_arena_mark()
+  %251 = call i8* @Named.marked(%struct.Named* %249)
+  %252 = call i8* @nish_arena_keep(i64 %250, i8* %251)
+  %253 = call i1 @nish.Suite.eqStr(%struct.Suite* %248, i8* bitcast ({ i64, [51 x i8] }* @.str.69 to i8*), i8* %252, i8* bitcast ({ i64, [1 x i8] }* @.str.35 to i8*))
+  %254 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkOwnNode(%struct.Suite* %254)
+  %255 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkRing(%struct.Suite* %255)
+  %256 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkOwners(%struct.Suite* %256)
+  %257 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %258 = call i32 @nish.Suite.done(%struct.Suite* %257)
+  ret i32 %258
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
@@ -1528,7 +1643,7 @@ attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
 attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!36, !37, !38, !39, !40}
+!llvm.module.flags = !{!37, !38, !39, !40, !41}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -1564,9 +1679,10 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !32 = !{!6, !4, i64 136}
 !33 = !{!6, !4, i64 128}
 !34 = !{!22, !4, i64 44}
-!35 = !{!6, !4, i64 120}
-!36 = !{i32 8, !"cf-protection-branch", i32 1}
-!37 = !{i32 8, !"cf-protection-return", i32 1}
-!38 = !{i32 8, !"branch-target-enforcement", i32 1}
-!39 = !{i32 8, !"sign-return-address", i32 1}
-!40 = !{i32 4, !"probe-stack", !"inline-asm"}
+!35 = !{!22, !4, i64 12}
+!36 = !{!6, !4, i64 120}
+!37 = !{i32 8, !"cf-protection-branch", i32 1}
+!38 = !{i32 8, !"cf-protection-return", i32 1}
+!39 = !{i32 8, !"branch-target-enforcement", i32 1}
+!40 = !{i32 8, !"sign-return-address", i32 1}
+!41 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -31,6 +31,7 @@ PASS  a pointer to its own value
 PASS  a pointer to another file
 PASS  a pointer that is a number
 PASS  a pointer with a dot in a part
+PASS  a pointer to an item by three digits
 PASS  a pointer to no part
 PASS  an index out of range
 PASS  sixty references
@@ -45,10 +46,14 @@ PASS  a component over 1
 PASS  a component below 0
 PASS  a component of text
 PASS  an alpha over 1
+PASS  an alpha below 0
+PASS  components by name
 PASS  an unknown space
 PASS  another space with no hex
+PASS  another space with a hex of three
 PASS  an unknown unit
 PASS  a length with no unit
+PASS  a length of two numbers
 PASS  a length of text
 PASS  a length of a unit alone
 PASS  a length past every f64
@@ -56,7 +61,7 @@ PASS  a length past the cap in rem
 PASS  a duration in px
 PASS  a number of text
 PASS  a weight of 1001
-PASS  a weight in capitals
+PASS  a weight of no name
 PASS  no family
 PASS  sixteen families
 PASS  too many families
@@ -79,9 +84,12 @@ PASS  a space past the cap
 PASS  a number for a radius
 PASS  a length for a shadow
 PASS  a number for a weight
+PASS  a line height below 0
+PASS  a duration below 0
 PASS  a length for a family
 PASS  a number for a duration
 PASS  an escape in a path
 PASS  an escape in a type
+PASS  a cut before a character
 PASS  a long name
-ui tokens refused: 86 passed, 0 failed, 0 skipped
+ui tokens refused: 94 passed, 0 failed, 0 skipped

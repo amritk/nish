@@ -18,7 +18,7 @@
  * `--name` is letters and digits, so neither can add code to it.
  */
 
-import { readFileSync, writeFileSync } from "nish:fs"
+import { readFileSync, realpathSync, writeFileSync } from "nish:fs"
 import { Style } from "../cli"
 import { Cli, ROOT, finish } from "../cli-args"
 import { Shadow, ThemeToken, ThemeTokenType, Typography } from "./theme"
@@ -26,6 +26,12 @@ import { readTokens, themeOfTokens } from "./tokens"
 
 /** The longest `--name`, in characters. */
 const NAME_MOST: i32 = 64
+/**
+ * The most bytes of a module. A reason on a group is written once for each token
+ * in it, and a long name once for each token that refers to it, so a small file
+ * could ask for a module of gigabytes.
+ */
+const MODULE_BYTES: f64 = 16777216.0
 
 /** Whether `c` is an ASCII letter. */
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
@@ -64,8 +70,13 @@ const quoted = (text: string): string => {
   let from: i32 = 0
   const length: i32 = toI32(text.length)
   for (let i: i32 = 0; i < length; i++) {
-    const c: i32 = toI32(text.charCodeAt(i))
-    if (c >= 32 && c !== 34 && c !== 92 && c !== 127) {
+    let c: i32 = toI32(text.charCodeAt(i))
+    let after: i32 = i + 1
+    // U+0080 to U+009F are control characters too, of two bytes each: 0xc2 and the character.
+    if (c === 0xc2 && after < length && toI32(text.charCodeAt(after)) < 0xa0) {
+      c = toI32(text.charCodeAt(after))
+      after += 1
+    } else if (c >= 32 && c !== 34 && c !== 92 && c !== 127) {
       continue
     }
     if (from >= 0 && from <= i) {
@@ -74,7 +85,7 @@ const quoted = (text: string): string => {
     parts.push("\\u00")
     parts.push(hexDigit(c >> 4))
     parts.push(hexDigit(c))
-    from = i + 1
+    from = after
   }
   if (from >= 0 && from <= length) {
     parts.push(text.slice(from, length))
@@ -192,8 +203,11 @@ const putOf = (token: ThemeToken): string => {
     : `  theme.put(${made})`
 }
 
-/** The module that exports `<prefix>Theme`: the light preset with `tokens` put over it, and no newline at its end. */
-const moduleOf = (tokens: ThemeToken[], prefix: string): string => {
+/**
+ * The module that exports `<prefix>Theme`: the light preset with `tokens` put
+ * over it, and no newline at its end. Null when it is over `MODULE_BYTES`.
+ */
+const moduleOf = (tokens: ThemeToken[], prefix: string): string | null => {
   const lines: string[] = [
     "// Written by `nish run nish/ui/import-tokens`. Change the token file and run it again.",
     "",
@@ -203,8 +217,14 @@ const moduleOf = (tokens: ThemeToken[], prefix: string): string => {
     `export const ${prefix}Theme = (): Theme => {`,
     "  const theme = preset()",
   ]
+  let bytes: f64 = 0.0
   for (const token of tokens) {
-    lines.push(putOf(token))
+    const line = putOf(token)
+    bytes += toF64(line.length)
+    if (bytes > MODULE_BYTES) {
+      return null
+    }
+    lines.push(line)
   }
   lines.push("  return theme")
   lines.push("}")
@@ -260,9 +280,19 @@ export const main = (): i32 => {
     return failed(theme.error.message)
   }
   const module = moduleOf(tokens.value, prefix)
+  if (module === null) {
+    return failed(
+      `the module would be over ${MODULE_BYTES} bytes: a long $deprecated or name is written for every token that has it`
+    )
+  }
   if (target === null) {
     console.log(module)
     return 0
+  }
+  const read = realpathSync(source)
+  const replaced = realpathSync(target)
+  if (read.isOk() && replaced.isOk() && read.value === replaced.value) {
+    return failed("the module would replace the token file: name another file with -o")
   }
   const written = writeFileSync(target, `${module}\n`)
   if (written.isErr()) {

@@ -16,7 +16,7 @@ export const brandTheme = (): Theme => {
   theme.put(colorToken("color.border", 0x81e738, 1))
   theme.put(colorToken("color.border-hover", 0x91e43f, 1))
   theme.put(colorToken("color.border-pressed", 0xa1e146, 1))
-  theme.put(colorToken("color.focus", 0x1a334d, 1).deprecate("say \u0022no\u0022\u005c \u000a x${y}`"))
+  theme.put(colorToken("color.focus", 0x1a334d, 1).deprecate("say \u0022no\u0022\u005c \u000a x${y}`\u009b"))
   theme.put(colorToken("color.danger", 0xc1db54, 1))
   theme.put(colorToken("color.danger-hover", 0xd1d85b, 1))
   theme.put(colorToken("color.danger-pressed", 0xe1d562, 1))

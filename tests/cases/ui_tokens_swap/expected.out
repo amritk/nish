@@ -11,6 +11,8 @@ PASS  and lays nothing out
 PASS  a font size lays out the text of controls and what holds it
 PASS  and it is the size of the file
 PASS  but not one that no control reads
+PASS  a space lays out the button that is padded by it
+PASS  on either side
 PASS  the dark theme lays nothing out
 PASS  and nothing is marked by the same theme made again
 PASS  a computed is the first to read the theme
@@ -22,4 +24,6 @@ PASS  it has the colour of the theme
 PASS  and of the next one
 PASS  a new corner alone moves the ring
 PASS  which is rounder than the node
-ui tokens swap: 24 passed, 0 failed, 0 skipped
+PASS  a control follows the theme after the scope of the first control
+PASS  and after the scope that made the ui
+ui tokens swap: 28 passed, 0 failed, 0 skipped

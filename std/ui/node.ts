@@ -2654,8 +2654,8 @@ export class Ui {
    *
    *     ui.theme().set(darkTheme())
    *
-   * Give it a new `Theme`: a change to a field of the one it has reaches nothing. A node
-   * of the program follows it with a computed that reads it.
+   * Give it a new `Theme`: a change to a field of the one it has tells no node, though one
+   * may show it later. A node of the program follows it with a computed that reads it.
    *
    * @returns the signal, which is the same one each time and is in no scope.
    */

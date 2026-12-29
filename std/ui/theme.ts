@@ -17,11 +17,13 @@
  *
  * **A theme is set, not edited.** Its fields can be written, and that is how a
  * program makes one of its own. A field written after the theme is in the
- * signal reaches nothing, because the signal compares the object, not what is
- * in it. Make a new theme, and set that.
+ * signal tells no control, because the signal compares the object, not what is
+ * in it: some controls may show it later and others never. Make a new theme, and
+ * set that.
  *
- * **Data that no control draws yet.** The controls read the colours, the
- * spaces, the radii and the font sizes. The shadows, the durations, the font
+ * **Data that no control draws yet.** The controls of `nish/ui/controls` read
+ * most of the colours, the spaces 3 and 5, the radii `sm` and `md`, and the font
+ * size `md`. The other sizes are for the program's own nodes. The shadows, the durations, the font
  * family, the weights and the line heights are here for the program to read:
  * a node draws no shadow, and the app picks the font file itself, because a
  * family is a name and a name carries no font.
@@ -614,6 +616,12 @@ const outOfRange = (token: ThemeToken): string => {
   }
   if (type === ThemeTokenType.FontWeight && !(number >= 1.0 && number <= 1000.0)) {
     return "is a font weight, which is from 1 to 1000"
+  }
+  if (type === ThemeTokenType.Number && !(number >= 0.0)) {
+    return "is a line height of the theme, which is not below 0"
+  }
+  if (type === ThemeTokenType.Duration && !(number >= 0.0)) {
+    return "is a duration of the theme, which is not below 0"
   }
   return ""
 }

@@ -42,6 +42,9 @@ const show = (theme: Theme, path: string): string => {
   return `${token.number}${old}`
 }
 
+const each = (theme: Theme, paths: string[]): string =>
+  paths.map((path: string): string => show(theme, path)).join(' ')
+
 const TYPES: string = `{
   "$description": "ignored", "$extensions": { "tool": { "a": [1] } },
   "c": { "$type": "color",
@@ -86,6 +89,8 @@ const INHERITED: string = `{
   "chain": { "one": { "$value": "{chain.two}" }, "two": { "$value": "{chain.three}" }, "three": { "$value": "{g.a}" } },
   "ref": {
     "whole": { "$ref": "#/g/a" },
+    "inner": { "$value": { "$ref": "#/g/a/$value" } },
+    "token": { "$ref": "#/g/a/$value" },
     "value": { "$type": "color", "$value": { "$ref": "#/g/a/$value" } },
     "part": { "$value": { "$ref": "#/sh/x/$value/1/blur/value" } },
     "slash~/name": { "$value": 3 },
@@ -94,6 +99,39 @@ const INHERITED: string = `{
   "sh": { "x": { "$type": "shadow", "$value": ["{sh.y}",
     { "color": "#000", "offsetX": "0px", "offsetY": "0px", "blur": { "value": 6, "unit": "px" }, "spread": "0px" }] },
     "y": { "$type": "shadow", "$value": { "color": "#000", "offsetX": "0px", "offsetY": "0px", "blur": "1px", "spread": "0px" } } }
+}`
+
+// What Tokens Studio writes: its names of types, and a number as text with or without a unit.
+const STUDIO: string = `{
+  "radius": { "$type": "borderRadius", "$value": "4" },
+  "edge": { "$type": "borderWidth", "$value": "1px" },
+  "gap": { "$type": "spacing", "$value": 16 },
+  "box": { "$type": "sizing", "$value": "-2.5" },
+  "size": { "$type": "fontSizes", "$value": "1.5rem" },
+  "after": { "$type": "paragraphSpacing", "$value": "3" },
+  "before": { "$type": "paragraphIndent", "$value": "5" },
+  "family": { "$type": "fontFamilies", "$value": "Inter" },
+  "weight": {
+    "$type": "fontWeights",
+    "text": { "$value": "650" }, "semi": { "$value": "Semi Bold" }, "extra": { "$value": "ExtraLight" },
+    "caps": { "$value": "Bold" }, "ultra": { "$value": "ultra-black" }
+  },
+  "line": { "$type": "lineHeights", "share": { "$value": "150%" }, "text": { "$value": "1.5" }, "number": { "$value": 2 } },
+  "faint": { "$type": "opacity", "$value": "25%" },
+  "tight": { "$type": "letterSpacing", "$value": "-10%" },
+  "drop": { "$type": "boxShadow", "$value": [
+    { "color": "#000000", "x": "0", "y": 2, "blur": "4", "spread": "0", "type": "dropShadow" },
+    { "color": "#000000", "x": "1", "y": "1", "blur": "0", "spread": "0", "type": "innerShadow" }] },
+  "body": { "$type": "typography", "$value": { "fontFamily": "{family}", "fontWeight": "Regular", "fontSize": "20",
+    "letterSpacing": "{tight}", "lineHeight": "{line.share}", "paragraphSpacing": "0", "textCase": "none" } },
+  "plain": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontWeight": "400", "fontSize": "20px",
+    "letterSpacing": "1px", "lineHeight": "1.2" } },
+  "undrawn": {
+    "a": { "$type": "text", "$value": "x" }, "b": { "$type": "textCase", "$value": "x" },
+    "c": { "$type": "textDecoration", "$value": "x" }, "d": { "$type": "composition", "$value": { "fill": "x" } },
+    "e": { "$type": "asset", "$value": "x" }, "f": { "$type": "boolean", "$value": "true" },
+    "g": { "$type": "other", "$value": "x" }
+  }
 }`
 
 const FIELDS: string = `{
@@ -155,9 +193,25 @@ export const main = (): i32 => {
   t.eqStr('a chain of references', show(g, 'chain.one'), '#222222@1')
   t.eqStr('a pointer to a token', show(g, 'ref.whole'), '#222222@1')
   t.eqStr('a pointer to a value', show(g, 'ref.value'), '#222222@1')
+  t.eqStr('and the type of its token', show(g, 'ref.inner'), '#222222@1')
+  t.eqStr('in the place of a token too', show(g, 'ref.token'), '#222222@1')
   t.eqStr('a pointer to part of a value', show(g, 'ref.part'), '6')
   t.eqStr('a pointer with escapes', show(g, 'ref.escaped'), '3')
   t.eqStr('a path of nothing', show(g, 'ref.nothing'), 'none')
+
+  const old = read(t, 'a file deprecated as a whole', '{ "$type": "number", "$deprecated": "use b.json", "a": { "$value": 1 } }')
+  t.eqStr('a deprecation from the top', show(old, 'a'), '1 deprecated(use b.json)')
+
+  const s = read(t, 'a file of Tokens Studio', STUDIO)
+  t.eqStr('its names of a length', each(s, ['radius', 'edge', 'gap', 'box', 'size', 'after', 'before']), '4 1 16 -2.5 24 3 5')
+  t.eqStr('its name of a family', each(s, ['family']), 'Inter')
+  t.eqStr('its weights', each(s, ['weight.text', 'weight.semi', 'weight.extra', 'weight.caps', 'weight.ultra']), '650 600 200 700 950')
+  t.eqStr('its line heights', each(s, ['line.share', 'line.text', 'line.number']), '1.5 1.5 2')
+  t.eqStr('its opacity', each(s, ['faint']), '0.25')
+  t.eqStr('its shadow', each(s, ['drop']), '#000000@1 0,2 4 0 / #000000@1 1,1 0 0 inset')
+  t.eqStr('its text style, spaced by a share of the size', each(s, ['body']), 'Inter 20 400 -2 1.5')
+  t.eqStr('and by a length', each(s, ['plain']), 'Inter 20 400 1 1.2')
+  t.eqStr('its types nothing draws are left out', each(s, ['tight', 'undrawn.a', 'undrawn.b', 'undrawn.c', 'undrawn.d', 'undrawn.e', 'undrawn.f', 'undrawn.g']), 'none none none none none none none none')
 
   const f = read(t, 'a file of every path', FIELDS)
   t.eqStr(

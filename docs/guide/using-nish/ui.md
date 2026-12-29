@@ -504,7 +504,7 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
 
 | Make | What it is |
 | --- | --- |
-| `make.text(words)` | a text in black, or the `color` you set |
+| `make.text(words)` | a text in the theme's text colour, or the `color` you set |
 | `make.button(label)` | a button. Say what it does with `onClick` |
 | `make.checkbox(on)` | a box that is checked while `on` is `true`. A click turns `on` over |
 | `make.toggle(on)` | the same, as a switch |
@@ -515,7 +515,8 @@ gives it every event. Make one yourself only for a tree that has no `UiApp`.
   its signal over, so do that in your handler.
 - **Colour a control's background with `bindBackground`.** A button, a checkbox and
   a toggle bind their own, so one you set with `background` lasts only until the
-  signal behind it changes. The same goes for a checkbox's `color`.
+  signal behind it changes. The same goes for the `color` of a checkbox, for the colour
+  and size of a text, and for a button's colour, text size, padding and corners.
 - **The theme gives a control its look**: the colour and size of its text, its background,
   its padding and its corners. [Set another theme](ui-theming.md#change-the-theme) and
   every control follows.

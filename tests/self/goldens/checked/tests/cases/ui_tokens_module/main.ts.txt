@@ -354,9 +354,8 @@ struct TokenEntry (class) size=40 align=8
   field path: string index=0 offset=0
   field ownType: string index=1 offset=8
   field groupType: string index=2 offset=16
-  field deprecation: string index=3 offset=24
+  field deprecation: string | null index=3 offset=24 initialized
   field value: i32 index=4 offset=32
-  field deprecated: boolean index=5 offset=36
   constructor -> @nish.TokenEntry.constructor
 struct TokenReader (class) size=72 align=8
   field doc: JsonDocument index=0 offset=0
@@ -373,6 +372,7 @@ struct TokenReader (class) size=72 align=8
   method failShowing -> @nish.TokenReader.failShowing
   method typeAt -> @nish.TokenReader.typeAt
   method childOf -> @nish.TokenReader.childOf
+  method deprecationOf -> @nish.TokenReader.deprecationOf
   method collect -> @nish.TokenReader.collect
   method find -> @nish.TokenReader.find
   method target -> @nish.TokenReader.target
@@ -383,12 +383,15 @@ struct TokenReader (class) size=72 align=8
   method typeOf -> @nish.TokenReader.typeOf
   method number -> @nish.TokenReader.number
   method measure -> @nish.TokenReader.measure
+  method decimal -> @nish.TokenReader.decimal
   method length -> @nish.TokenReader.length
+  method ratio -> @nish.TokenReader.ratio
   method hex -> @nish.TokenReader.hex
   method component -> @nish.TokenReader.component
   method color -> @nish.TokenReader.color
   method weight -> @nish.TokenReader.weight
   method families -> @nish.TokenReader.families
+  method either -> @nish.TokenReader.either
   method shadows -> @nish.TokenReader.shadows
   method typography -> @nish.TokenReader.typography
   method read -> @nish.TokenReader.read
@@ -448,14 +451,29 @@ function isOtherSpace(name: string): boolean -> @nish.isOtherSpace
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function readAs(name: string): string -> @nish.readAs
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function isOtherType(name: string): boolean -> @nish.isOtherType
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function weightNamed(name: string): f64 -> @nish.weightNamed
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+function folded(text: string): string -> @nish.folded
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_alloc_struct nish_array_grow nish_str_new
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
+  local +1:12 i: i32 (let)
+  local +2:11 c: i32 (const)
+function weightNamed(text: string): f64 -> @nish.weightNamed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: text
+  calls: nish.folded nish_arena_mark nish_arena_release nish_str_eq
   stackSites=0 stackLocals=0
+  local +0:9 name: string (const)
+  callee +0:16 folded -> @nish.folded
 function isDecimal(text: string): boolean -> @nish.isDecimal
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -519,12 +537,26 @@ function TokenReader.childOf(this: TokenReader, v: i32): i32 -> @nish.TokenReade
   local +0:14 i: i32 (let)
   callee +0:30 JsonDocument.length -> @nish.JsonDocument.length
   callee +1:12 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
-function TokenReader.collect(this: TokenReader, v: i32, path: string, groupType: string, deprecated: boolean, deprecation: string): void -> @nish.TokenReader.collect [method]
+function TokenReader.deprecationOf(this: TokenReader, v: i32, outer: string | null): string | null -> @nish.TokenReader.deprecationOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.fail
+  escaping: outer v
+  calls: nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0
+  stackSites=0 stackLocals=0
+  local +0:11 mark: i32 (const)
+  callee +0:18 JsonDocument.get -> @nish.JsonDocument.get
+  local +1:11 kind: i32 (const)
+  callee +1:18 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +6:14 JsonDocument.string -> @nish.JsonDocument.string
+  callee +9:7 TokenReader.fail -> @nish.TokenReader.fail
+  callee +11:12 JsonDocument.boolean -> @nish.JsonDocument.boolean
+function TokenReader.collect(this: TokenReader, v: i32, path: string, groupType: string, reason: string | null): void -> @nish.TokenReader.collect [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: deprecated deprecation groupType path v
-  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.Map$str$$TokenEntry.set nish.TokenEntry.constructor nish.TokenReader.childOf nish.TokenReader.collect nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.typeAt nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0 nish.TokenReader.failShowing#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0 nish.TokenReader.typeAt#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0 nish.TokenReader.collect#0 nish.TokenReader.childOf#0 nish.TokenReader.failShowing#0
+  escaping: groupType path reason v
+  calls: nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.Map$str$$TokenEntry.set nish.TokenEntry.constructor nish.TokenReader.childOf nish.TokenReader.collect nish.TokenReader.deprecationOf nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.typeAt nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0 nish.TokenReader.failShowing#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0 nish.TokenReader.typeAt#0 nish.TokenReader.deprecationOf#0 nish.TokenReader.fail#0 nish.TokenReader.collect#0 nish.TokenReader.childOf#0 nish.TokenReader.failShowing#0
   stackSites=0 stackLocals=0
   local -3:11 doc: JsonDocument (const)
   local -2:14 i: i32 (let)
@@ -541,33 +573,25 @@ function TokenReader.collect(this: TokenReader, v: i32, path: string, groupType:
   callee +20:9 TokenReader.fail -> @nish.TokenReader.fail
   local +23:13 type: string (const)
   callee +23:20 TokenReader.typeAt -> @nish.TokenReader.typeAt
-  local +24:11 old: boolean (let)
-  local +25:11 why: string (let)
-  local +26:13 mark: i32 (const)
-  callee +26:20 JsonDocument.get -> @nish.JsonDocument.get
+  local +24:13 why: string | null (const)
+  callee +24:19 TokenReader.deprecationOf -> @nish.TokenReader.deprecationOf
+  local +25:13 value: i32 (const)
+  callee +25:21 JsonDocument.get -> @nish.JsonDocument.get
+  local +26:13 isAlias: boolean (const)
+  callee +26:23 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +26:32 JsonDocument.get -> @nish.JsonDocument.get
   callee +27:11 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +29:15 JsonDocument.string -> @nish.JsonDocument.string
-  callee +30:18 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +31:15 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +33:18 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +34:9 TokenReader.fail -> @nish.TokenReader.fail
-  local +36:13 value: i32 (const)
-  callee +36:21 JsonDocument.get -> @nish.JsonDocument.get
-  local +37:13 isAlias: boolean (const)
-  callee +37:23 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +37:32 JsonDocument.get -> @nish.JsonDocument.get
-  callee +38:11 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +40:11 TokenReader.fail -> @nish.TokenReader.fail
-  callee +42:9 TokenReader.collect -> @nish.TokenReader.collect
-  local +45:13 other: i32 (const)
-  callee +45:21 TokenReader.childOf -> @nish.TokenReader.childOf
-  callee +47:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
-  callee +47:51 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
-  local +51:13 held: i32 (const)
-  callee +51:31 JsonDocument.kind -> @nish.JsonDocument.kind
-  local +52:13 entry: TokenEntry (const)
-  callee +52:21 new TokenEntry -> @nish.TokenEntry.constructor
-  callee +56:7 Map<string, TokenEntry>.set -> @nish.Map$str$$TokenEntry.set
+  callee +29:11 TokenReader.fail -> @nish.TokenReader.fail
+  callee +31:9 TokenReader.collect -> @nish.TokenReader.collect
+  local +34:13 other: i32 (const)
+  callee +34:21 TokenReader.childOf -> @nish.TokenReader.childOf
+  callee +36:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  callee +36:51 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
+  local +40:13 held: i32 (const)
+  callee +40:31 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +41:13 entry: TokenEntry (const)
+  callee +41:21 new TokenEntry -> @nish.TokenEntry.constructor
+  callee +44:7 Map<string, TokenEntry>.set -> @nish.Map$str$$TokenEntry.set
 function TokenReader.find(this: TokenReader, path: string): TokenEntry | null -> @nish.TokenReader.find [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.failShowing
@@ -592,14 +616,17 @@ function TokenReader.named(this: TokenReader, text: string, parts: string[] | nu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.find
   escaping: text
-  calls: nish.TokenReader.find nish.referenced nish_alloc_struct nish_str_eq
+  calls: nish.TokenReader.find nish.referenced nish_alloc_struct nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.find#0 nish.TokenReader.find#0
   pointer parts: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:52 TokenReader.find -> @nish.TokenReader.find
-  local +2:11 path: string (const)
-  callee +2:18 referenced -> @nish.referenced
-  callee +3:33 TokenReader.find -> @nish.TokenReader.find
+  local +0:13 inside: f64 (const)
+  local +5:13 path: string (const)
+  local +6:13 end: i32 (const)
+  callee +7:14 TokenReader.find -> @nish.TokenReader.find
+  local +9:11 path: string (const)
+  callee +9:18 referenced -> @nish.referenced
+  callee +10:33 TokenReader.find -> @nish.TokenReader.find
 function TokenReader.pointer(this: TokenReader, v: i32): string[] | null -> @nish.TokenReader.pointer [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -636,15 +663,14 @@ function TokenReader.settle(this: TokenReader, v: i32): i32 -> @nish.TokenReader
   callee +9:7 TokenReader.fail -> @nish.TokenReader.fail
   local +15:11 entry: TokenEntry | null (const)
   callee +15:19 TokenReader.named -> @nish.TokenReader.named
-  local +16:11 held: i32 (const)
-  local +17:11 next: i32 (const)
-  callee +17:67 TokenReader.enter -> @nish.TokenReader.enter
-  local +18:11 end: i32 (const)
-  callee +18:17 TokenReader.settle -> @nish.TokenReader.settle
+  local +16:9 next: i32 (let)
+  callee +20:14 TokenReader.enter -> @nish.TokenReader.enter
+  local +22:11 end: i32 (const)
+  callee +22:17 TokenReader.settle -> @nish.TokenReader.settle
 function TokenReader.enter(this: TokenReader, parts: string[]): i32 -> @nish.TokenReader.enter [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.find
-  calls: llvm.fptosi.sat.i32.f64 nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.TokenReader.failShowing nish.TokenReader.find nish.TokenReader.settle nish.isDecimal nish_alloc_struct nish_array_grow nish_parse_number nish_str_eq
+  calls: llvm.fptosi.sat.i32.f64 nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.TokenReader.failShowing nish.TokenReader.find nish.TokenReader.settle nish.isDecimal nish_alloc_struct nish_array_grow nish_parse_number nish_str_eq
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.find#0 nish.TokenReader.settle#0 nish.TokenReader.failShowing#0
   pointer parts: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
@@ -662,7 +688,6 @@ function TokenReader.enter(this: TokenReader, parts: string[]): i32 -> @nish.Tok
   callee +25:11 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +26:16 isDecimal -> @nish.isDecimal
   callee +26:54 JsonDocument.at -> @nish.JsonDocument.at
-  callee +27:18 JsonDocument.length -> @nish.JsonDocument.length
   callee +28:16 JsonDocument.get -> @nish.JsonDocument.get
   callee +30:11 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +31:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
@@ -714,14 +739,48 @@ function TokenReader.measure(this: TokenReader, v: i32, what: string, small: str
   callee +15:12 isDecimal -> @nish.isDecimal
   local +20:11 scaled: f64 (const)
   callee +22:7 TokenReader.fail -> @nish.TokenReader.fail
-function TokenReader.length(this: TokenReader, v: i32, what: string): f64 -> @nish.TokenReader.length [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TokenReader.measure
-  escaping: v what
-  calls: nish.TokenReader.measure
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.measure#0
+function TokenReader.decimal(this: TokenReader, text: string, what: string): f64 -> @nish.TokenReader.decimal [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.fail
+  escaping: text
+  calls: llvm.fabs.f64 nish.TokenReader.fail nish.isDecimal nish_parse_number nish_str_concat
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0
   stackSites=0 stackLocals=0
-  callee +0:12 TokenReader.measure -> @nish.TokenReader.measure
+  local +0:11 value: f64 (const)
+  callee +0:24 isDecimal -> @nish.isDecimal
+  callee +1:10 isDecimal -> @nish.isDecimal
+  callee +2:7 TokenReader.fail -> @nish.TokenReader.fail
+function TokenReader.length(this: TokenReader, v: i32, what: string): f64 -> @nish.TokenReader.length [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v what
+  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.decimal nish.TokenReader.measure nish.TokenReader.number nish.TokenReader.settle nish.isDecimal
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.number#0 nish.TokenReader.decimal#0 nish.TokenReader.measure#0
+  stackSites=0 stackLocals=0
+  local +0:11 m: i32 (const)
+  callee +0:15 TokenReader.settle -> @nish.TokenReader.settle
+  callee +1:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +2:14 TokenReader.number -> @nish.TokenReader.number
+  local +4:11 text: string (const)
+  callee +4:18 JsonDocument.string -> @nish.JsonDocument.string
+  callee +5:12 isDecimal -> @nish.isDecimal
+  callee +5:30 TokenReader.decimal -> @nish.TokenReader.decimal
+  callee +5:57 TokenReader.measure -> @nish.TokenReader.measure
+function TokenReader.ratio(this: TokenReader, v: i32, what: string): f64 -> @nish.TokenReader.ratio [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v what
+  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.decimal nish.TokenReader.number nish.TokenReader.settle nish_str_at nish_str_new
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.number#0 nish.TokenReader.decimal#0 nish.TokenReader.decimal#0
+  stackSites=0 stackLocals=0
+  local +0:11 r: i32 (const)
+  callee +0:15 TokenReader.settle -> @nish.TokenReader.settle
+  callee +1:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +2:14 TokenReader.number -> @nish.TokenReader.number
+  local +4:11 text: string (const)
+  callee +4:18 JsonDocument.string -> @nish.JsonDocument.string
+  callee +6:9 TokenReader.decimal -> @nish.TokenReader.decimal
+  callee +7:9 TokenReader.decimal -> @nish.TokenReader.decimal
 function TokenReader.hex(this: TokenReader, text: string): boolean -> @nish.TokenReader.hex [method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -814,17 +873,19 @@ function TokenReader.weight(this: TokenReader, v: i32): f64 -> @nish.TokenReader
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.number nish.TokenReader.settle nish.weightNamed
+  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.number nish.TokenReader.settle nish.isDecimal nish.weightNamed nish_parse_number
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.number#0 nish.TokenReader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 w: i32 (const)
   callee +0:15 TokenReader.settle -> @nish.TokenReader.settle
-  local +1:11 value: f64 (const)
-  callee +2:7 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +3:11 weightNamed -> @nish.weightNamed
-  callee +3:23 JsonDocument.string -> @nish.JsonDocument.string
-  callee +4:11 TokenReader.number -> @nish.TokenReader.number
-  callee +6:7 TokenReader.fail -> @nish.TokenReader.fail
+  local +1:11 text: string (const)
+  callee +1:18 JsonDocument.string -> @nish.JsonDocument.string
+  local +2:9 value: f64 (let)
+  callee +3:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +4:15 TokenReader.number -> @nish.TokenReader.number
+  callee +6:15 isDecimal -> @nish.isDecimal
+  callee +6:48 weightNamed -> @nish.weightNamed
+  callee +9:7 TokenReader.fail -> @nish.TokenReader.fail
 function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.TokenReader.families [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
@@ -847,12 +908,22 @@ function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.Toke
   callee +10:41 TokenReader.settle -> @nish.TokenReader.settle
   callee +10:53 JsonDocument.at -> @nish.JsonDocument.at
   callee +12:9 TokenReader.fail -> @nish.TokenReader.fail
+function TokenReader.either(this: TokenReader, v: i32, name: string, other: string): i32 -> @nish.TokenReader.either [method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name other v
+  calls: nish.JsonDocument.get nish.JsonDocument.kind
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 member: i32 (const)
+  callee +0:20 JsonDocument.get -> @nish.JsonDocument.get
+  callee +1:12 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +1:56 JsonDocument.get -> @nish.JsonDocument.get
 function TokenReader.shadows(this: TokenReader, v: i32): Shadow[] -> @nish.TokenReader.shadows [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.Shadow.constructor nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.length nish.TokenReader.settle nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.length#0 nish.TokenReader.length#0 nish.TokenReader.length#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0
+  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.stringEquals nish.Shadow.constructor nish.TokenReader.color nish.TokenReader.either nish.TokenReader.fail nish.TokenReader.length nish.TokenReader.settle nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.either#0 nish.TokenReader.length#0 nish.TokenReader.either#0 nish.TokenReader.length#0 nish.TokenReader.length#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 layers: Shadow[] (const)
@@ -873,10 +944,10 @@ function TokenReader.shadows(this: TokenReader, v: i32): Shadow[] -> @nish.Token
   callee +15:18 JsonDocument.get -> @nish.JsonDocument.get
   local +16:13 x: f64 (const)
   callee +16:17 TokenReader.length -> @nish.TokenReader.length
-  callee +16:29 JsonDocument.get -> @nish.JsonDocument.get
+  callee +16:29 TokenReader.either -> @nish.TokenReader.either
   local +17:13 y: f64 (const)
   callee +17:17 TokenReader.length -> @nish.TokenReader.length
-  callee +17:29 JsonDocument.get -> @nish.JsonDocument.get
+  callee +17:29 TokenReader.either -> @nish.TokenReader.either
   local +18:13 blur: f64 (const)
   callee +18:20 TokenReader.length -> @nish.TokenReader.length
   callee +18:32 JsonDocument.get -> @nish.JsonDocument.get
@@ -890,14 +961,17 @@ function TokenReader.shadows(this: TokenReader, v: i32): Shadow[] -> @nish.Token
   callee +21:50 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +22:9 TokenReader.fail -> @nish.TokenReader.fail
   callee +25:9 TokenReader.fail -> @nish.TokenReader.fail
-  callee +27:19 new Shadow -> @nish.Shadow.constructor
-  callee +27:72 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  local +27:13 isInner: boolean (const)
+  callee +27:23 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +27:45 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  callee +27:62 JsonDocument.get -> @nish.JsonDocument.get
+  callee +28:19 new Shadow -> @nish.Shadow.constructor
 function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.TokenReader.typography [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.length nish.TokenReader.number nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.length#0 nish.TokenReader.number#0
+  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.length nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct nish_str_at
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.length#0 nish.TokenReader.ratio#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 t: i32 (const)
@@ -913,24 +987,30 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   local +7:11 weight: f64 (const)
   callee +7:20 TokenReader.weight -> @nish.TokenReader.weight
   callee +7:32 JsonDocument.get -> @nish.JsonDocument.get
-  local +8:11 spacing: f64 (const)
-  callee +8:21 TokenReader.length -> @nish.TokenReader.length
-  callee +8:33 JsonDocument.get -> @nish.JsonDocument.get
-  callee +9:12 new Typography -> @nish.Typography.constructor
-  callee +14:7 TokenReader.number -> @nish.TokenReader.number
-  callee +14:19 JsonDocument.get -> @nish.JsonDocument.get
+  local +8:11 gap: i32 (const)
+  callee +8:17 TokenReader.settle -> @nish.TokenReader.settle
+  callee +8:29 JsonDocument.get -> @nish.JsonDocument.get
+  local +9:11 spacing: f64 (const)
+  callee +9:21 JsonDocument.string -> @nish.JsonDocument.string
+  callee +10:9 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +11:9 TokenReader.length -> @nish.TokenReader.length
+  local +12:11 height: f64 (const)
+  callee +12:20 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +12:31 JsonDocument.get -> @nish.JsonDocument.get
+  callee +13:12 new Typography -> @nish.Typography.constructor
 function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | null -> @nish.TokenReader.read [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.number nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.shadowToken nish.typographyToken nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
+  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.number nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.readAs nish.shadowToken nish.typographyToken nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.ratio#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
   pointer entry: size=40 writesThrough=true captured=true passedTo=nish.TokenReader.typeOf#1
   stackSites=0 stackLocals=0
   local -1:11 path: string (const)
   local +1:11 v: i32 (const)
   callee +1:15 TokenReader.settle -> @nish.TokenReader.settle
   local +5:11 type: string (const)
-  callee +5:18 TokenReader.typeOf -> @nish.TokenReader.typeOf
+  callee +5:18 readAs -> @nish.readAs
+  callee +5:25 TokenReader.typeOf -> @nish.TokenReader.typeOf
   callee +7:7 TokenReader.color -> @nish.TokenReader.color
   callee +8:14 colorToken -> @nish.colorToken
   callee +11:14 numberToken -> @nish.numberToken
@@ -940,21 +1020,23 @@ function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | nu
   callee +17:14 numberToken -> @nish.numberToken
   callee +17:55 TokenReader.number -> @nish.TokenReader.number
   callee +20:14 numberToken -> @nish.numberToken
-  callee +20:59 TokenReader.weight -> @nish.TokenReader.weight
-  callee +23:14 fontFamilyToken -> @nish.fontFamilyToken
-  callee +23:36 TokenReader.families -> @nish.TokenReader.families
-  callee +26:14 shadowToken -> @nish.shadowToken
-  callee +26:32 TokenReader.shadows -> @nish.TokenReader.shadows
-  callee +29:14 typographyToken -> @nish.typographyToken
-  callee +29:36 TokenReader.typography -> @nish.TokenReader.typography
-  callee +32:7 TokenReader.fail -> @nish.TokenReader.fail
-  callee +33:17 isOtherType -> @nish.isOtherType
-  callee +34:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  callee +20:55 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +23:14 numberToken -> @nish.numberToken
+  callee +23:59 TokenReader.weight -> @nish.TokenReader.weight
+  callee +26:14 fontFamilyToken -> @nish.fontFamilyToken
+  callee +26:36 TokenReader.families -> @nish.TokenReader.families
+  callee +29:14 shadowToken -> @nish.shadowToken
+  callee +29:32 TokenReader.shadows -> @nish.TokenReader.shadows
+  callee +32:14 typographyToken -> @nish.typographyToken
+  callee +32:36 TokenReader.typography -> @nish.TokenReader.typography
+  callee +35:7 TokenReader.fail -> @nish.TokenReader.fail
+  callee +36:17 isOtherType -> @nish.isOtherType
+  callee +37:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function readTokens(json: string): Result<ThemeToken[], TokenError> -> @nish.readTokens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.JsonDocument.parseText
   escaping: json
-  calls: nish.JsonDocument.constructor nish.JsonDocument.kind nish.JsonDocument.parseText nish.JsonLimits.constructor nish.ThemeToken.deprecate nish.TokenError.constructor nish.TokenReader.collect nish.TokenReader.constructor nish.TokenReader.read nish.TokenReader.typeAt nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  calls: nish.JsonDocument.constructor nish.JsonDocument.kind nish.JsonDocument.parseText nish.JsonLimits.constructor nish.ThemeToken.deprecate nish.TokenError.constructor nish.TokenReader.collect nish.TokenReader.constructor nish.TokenReader.deprecationOf nish.TokenReader.read nish.TokenReader.typeAt nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
   stackSites=2 stackLocals=2
   local +0:9 limits: JsonLimits (const)
   callee +0:18 new JsonLimits -> @nish.JsonLimits.constructor
@@ -970,12 +1052,14 @@ function readTokens(json: string): Result<ThemeToken[], TokenError> -> @nish.rea
   callee +13:16 new TokenError -> @nish.TokenError.constructor
   callee +15:3 TokenReader.collect -> @nish.TokenReader.collect
   callee +15:28 TokenReader.typeAt -> @nish.TokenReader.typeAt
+  callee +15:49 TokenReader.deprecationOf -> @nish.TokenReader.deprecationOf
   local +16:9 tokens: ThemeToken[] (const)
   local +18:16 entry: TokenEntry (const)
   local +19:13 token: ThemeToken | null (const)
   callee +19:21 TokenReader.read -> @nish.TokenReader.read
-  callee +24:40 ThemeToken.deprecate -> @nish.ThemeToken.deprecate
-  local +28:9 problem: TokenError | null (const)
+  local +24:15 reason: string | null (const)
+  callee +25:47 ThemeToken.deprecate -> @nish.ThemeToken.deprecate
+  local +29:9 problem: TokenError | null (const)
 function themeOfTokens(tokens: ThemeToken[]): Result<Theme, TokenError> -> @nish.themeOfTokens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Theme.put

@@ -7,26 +7,38 @@
  *
  *     const theme = themeFromTokens(text)
  *     if (theme.isErr()) {
- *       console.error(theme.error.message)   // color.primary: names no token …
+ *       console.error(theme.error.message)   // color.primary: refers to "blue", which …
  *     } else {
  *       app.ui.theme().set(theme.value)
  *     }
  *
  * The result is the light preset with the file's tokens put over it. A token
  * whose path is one of the theme's (`color.primary`, `space.3`; `Theme` lists
- * them) sets that field. Every other token is kept, and `themeToken` reads it.
+ * them) sets that field. A token of any other path is kept, and `themeToken`
+ * reads it.
  *
  * **What is read.** Groups, a `$type` a group gives its tokens, `$deprecated`,
  * `$root`, a reference to a token (`"{color.blue}"`) and a JSON Pointer to a
  * token or to part of its value (`{ "$ref": "#/color/blue/$value/alpha" }`).
  * The types are `color`, `dimension`, `fontFamily`, `fontWeight`, `duration`,
  * `number`, `shadow` and `typography`. A token of another type the format
- * defines, such as `cubicBezier`, is left out: nothing in the theme draws it.
- * `$extensions` and `$description` are ignored.
+ * defines, such as `cubicBezier`, is left out, and `themeToken` does not have it:
+ * nothing in the theme draws it. `$extensions` and `$description` are ignored.
  *
- * A length and a duration may also be written `"16px"`, `"1rem"` or `"200ms"`,
- * and a colour `"#2563eb"`, which is how Tokens Studio exports them. A `rem` is
- * 16 pixels. A colour in a space other than `srgb` or `hsl` is read from its
+ * **What Tokens Studio writes.** Its own names of types are read as the ones they
+ * stand for: `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`,
+ * `paragraphSpacing` and `paragraphIndent` are lengths, and `fontFamilies`,
+ * `fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what they are. Those
+ * that no theme draws, such as `textCase`, are left out.
+ *
+ * Its short forms are read too: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
+ * duration `"200ms"`, a colour `"#2563eb"`, a weight `"Semi Bold"` or `"600"`, a
+ * line height `"1.5"` or `"150%"`, a letter spacing `"2%"` of the font's size, and
+ * a shadow with `x`, `y` and `"type": "innerShadow"`. A length with no unit is in
+ * pixels, and a `rem` is 16 of them. A sum, as `"{space.1} * 2"`, and a line
+ * height in pixels are not read.
+ *
+ * A colour in a space other than `srgb` or `hsl` is read from its
  * `hex`, and refused when it has none.
  *
  * **What is refused.** Anything else is a `TokenError` that names the token and
@@ -129,7 +141,7 @@ const quotable = (text: string): string => {
 export class TokenError implements Error {
   /** The class's name, `TokenError`. */
   readonly name: string = "TokenError"
-  /** The path and the reason, as `color.primary: names no token, {color.blu}`. */
+  /** The path and the reason, as `space.3: has no $type, and neither has a group it is in`. */
   readonly message: string
   /** Always null: the file is where the failure starts. */
   readonly cause: Error | null = null
@@ -187,20 +199,70 @@ const isOtherSpace = (name: string): boolean =>
   name === "xyz-d65" ||
   name === "xyz-d50"
 
-/** Whether `name` is a type the format defines and nothing in a theme draws. */
+/** The type of the format that `name`, which may be one of Tokens Studio's, is read as. */
+const readAs = (name: string): string => {
+  if (
+    name === "borderRadius" ||
+    name === "borderWidth" ||
+    name === "spacing" ||
+    name === "sizing" ||
+    name === "fontSizes" ||
+    name === "paragraphSpacing" ||
+    name === "paragraphIndent"
+  ) {
+    return "dimension"
+  }
+  if (name === "fontFamilies") {
+    return "fontFamily"
+  }
+  if (name === "fontWeights") {
+    return "fontWeight"
+  }
+  return name === "boxShadow" ? "shadow" : name
+}
+
+/**
+ * Whether `name` is a type that nothing in a theme draws: of the format on the
+ * first lines, and of Tokens Studio after them. A `letterSpacing` may be a share
+ * of a font's size, so it is read where a text style refers to it.
+ */
 const isOtherType = (name: string): boolean =>
   name === "cubicBezier" ||
   name === "strokeStyle" ||
   name === "border" ||
   name === "transition" ||
-  name === "gradient"
+  name === "gradient" ||
+  name === "letterSpacing" ||
+  name === "text" ||
+  name === "textCase" ||
+  name === "textDecoration" ||
+  name === "composition" ||
+  name === "asset" ||
+  name === "boolean" ||
+  name === "other"
 
-/** The number a name of a weight stands for, or 0 when the format has no such name. */
-const weightNamed = (name: string): f64 => {
+/** `text` with small letters and without its hyphens and spaces: `semibold` for `Semi Bold`. */
+const folded = (text: string): string => {
+  const parts: string[] = []
+  for (let i: i32 = 0; i < toI32(text.length); i += 1) {
+    const c: i32 = toI32(text.charCodeAt(i))
+    if (c !== 45 && c !== 32) {
+      parts.push(String.fromCharCode(c >= 65 && c <= 90 ? c | 32 : c))
+    }
+  }
+  return parts.join("")
+}
+
+/**
+ * The number a name of a weight stands for, or 0 when the format has no such
+ * name. `Semi Bold` and `SemiBold`, as a font calls it, are `semi-bold`.
+ */
+const weightNamed = (text: string): f64 => {
+  const name = folded(text)
   if (name === "thin" || name === "hairline") {
     return 100.0
   }
-  if (name === "extra-light" || name === "ultra-light") {
+  if (name === "extralight" || name === "ultralight") {
     return 200.0
   }
   if (name === "light") {
@@ -212,19 +274,19 @@ const weightNamed = (name: string): f64 => {
   if (name === "medium") {
     return 500.0
   }
-  if (name === "semi-bold" || name === "demi-bold") {
+  if (name === "semibold" || name === "demibold") {
     return 600.0
   }
   if (name === "bold") {
     return 700.0
   }
-  if (name === "extra-bold" || name === "ultra-bold") {
+  if (name === "extrabold" || name === "ultrabold") {
     return 800.0
   }
   if (name === "black" || name === "heavy") {
     return 900.0
   }
-  return name === "extra-black" || name === "ultra-black" ? 950.0 : 0.0
+  return name === "extrablack" || name === "ultrablack" ? 950.0 : 0.0
 }
 
 /** Whether `text` is a plain decimal, as `-1.5`: what may stand before a unit. */
@@ -255,17 +317,15 @@ class TokenEntry {
   ownType: string
   /** The `$type` of the nearest group that has one, or `""`. */
   groupType: string
-  deprecation: string
+  /** Why it is deprecated, `""` with no reason given, or null when it is not. */
+  deprecation: string | null = null
   value: JsonValue
-  deprecated: boolean
 
   constructor(path: string, value: JsonValue, ownType: string, groupType: string) {
     this.path = path
     this.value = value
     this.ownType = ownType
     this.groupType = groupType
-    this.deprecated = false
-    this.deprecation = ""
   }
 }
 
@@ -335,11 +395,28 @@ class TokenReader {
     return -1
   }
 
+  /** Why `v` is deprecated, `""` with no reason given and null when it is not: `outer` unless it says. */
+  deprecationOf(v: JsonValue, outer: string | null): string | null {
+    const mark = this.doc.get(v, "$deprecated")
+    const kind = this.doc.kind(mark)
+    if (kind === JSON_VALUE_NONE) {
+      return outer
+    }
+    if (kind === JSON_VALUE_STRING) {
+      return this.doc.string(mark)
+    }
+    if (kind !== JSON_VALUE_BOOLEAN) {
+      this.fail("has a $deprecated that is neither true, false nor a string")
+    }
+    return this.doc.boolean(mark) ? "" : null
+  }
+
   /**
    * Lists the tokens of the group `v`, at `path`. The document's own limit on
-   * nesting is what bounds the recursion.
+   * nesting is what bounds the recursion. `reason` is what `deprecationOf` answers
+   * for the group.
    */
-  collect(v: JsonValue, path: string, groupType: string, deprecated: boolean, deprecation: string): void {
+  collect(v: JsonValue, path: string, groupType: string, reason: string | null): void {
     const doc = this.doc
     for (let i: i32 = 0; i < doc.length(v) && this.problem === null; i += 1) {
       const name = doc.keyAt(v, i)
@@ -367,25 +444,14 @@ class TokenReader {
         return
       }
       const type = this.typeAt(child)
-      let old = deprecated
-      let why = deprecation
-      const mark = doc.get(child, "$deprecated")
-      if (doc.kind(mark) === JSON_VALUE_STRING) {
-        old = true
-        why = doc.string(mark)
-      } else if (doc.kind(mark) === JSON_VALUE_BOOLEAN) {
-        old = doc.boolean(mark)
-        why = ""
-      } else if (doc.kind(mark) !== JSON_VALUE_NONE) {
-        this.fail("has a $deprecated that is neither true, false nor a string")
-      }
+      const why = this.deprecationOf(child, reason)
       const value = doc.get(child, "$value")
       const isAlias = doc.kind(doc.get(child, "$ref")) !== JSON_VALUE_NONE
       if (doc.kind(value) === JSON_VALUE_NONE && !isAlias) {
         if (name === "$root") {
           this.fail("is a $root with no $value, and a $root is a token")
         }
-        this.collect(child, place, type === "" ? groupType : type, old, why)
+        this.collect(child, place, type === "" ? groupType : type, why)
         continue
       }
       const other = this.childOf(child)
@@ -396,7 +462,6 @@ class TokenReader {
       // `{ "$ref": … }` in a token's place stands for the token it names, as its value would.
       const held = isAlias && doc.kind(value) === JSON_VALUE_NONE ? child : value
       const entry = new TokenEntry(place, held, type, groupType)
-      entry.deprecated = old
       entry.deprecation = why
       this.entries.push(entry)
       this.byPath.set(place, entry)
@@ -421,10 +486,20 @@ class TokenReader {
     return this.named(this.doc.string(v), this.pointer(v))
   }
 
-  /** `target` of a value whose text is `text` and whose pointer has `parts`. */
+  /**
+   * `target` of a value whose text is `text` and whose pointer has `parts`. A
+   * pointer to a token's `$value` names that token, as `{color.blue}` does.
+   */
   named(text: string, parts: string[] | null): TokenEntry | null {
     if (parts !== null) {
-      return parts.indexOf("$value") >= 0 ? null : this.find(parts.join("."))
+      const inside: f64 = toF64(parts.indexOf("$value"))
+      if (inside >= 0.0 && inside < toF64(parts.length) - 1.0) {
+        return null
+      }
+      // No name holds a dot, so what is before `.$value` is the token's path.
+      const path = parts.join(".")
+      const end: i32 = toI32(path.indexOf(".$value"))
+      return this.find(inside >= 0.0 && end >= 0 ? path.substring(0, end) : path)
     }
     const path = referenced(text)
     return path === "" ? null : this.find(path)
@@ -483,8 +558,12 @@ class TokenReader {
     }
     this.trail.push(v)
     const entry = this.named(text, parts)
-    const held = entry === null ? v : entry.value
-    const next = parts !== null && parts.indexOf("$value") >= 0 ? this.enter(parts) : held
+    let next = v
+    if (entry !== null) {
+      next = entry.value
+    } else if (parts !== null && this.problem === null) {
+      next = this.enter(parts)
+    }
     const end = this.settle(next)
     if (this.trail.length > 0) {
       this.trail.pop()
@@ -517,11 +596,11 @@ class TokenReader {
       if (this.problem !== null) {
         return -1
       }
-      // A value of the format has a few members. The cap keeps a file from asking for a long search many times.
+      // `settle` refused an object of many members, so a file cannot ask for a long search many times.
       let next: JsonValue = -1
       if (doc.kind(v) === JSON_VALUE_ARRAY) {
         next = isDecimal(part) && part.length <= 2 ? doc.at(v, toI32(Number(part))) : -1
-      } else if (doc.length(v) <= TOKEN_PARTS) {
+      } else {
         next = doc.get(v, part)
       }
       if (doc.kind(next) === JSON_VALUE_NONE) {
@@ -588,9 +667,36 @@ class TokenReader {
     return scaled
   }
 
-  /** A length, in pixels. */
+  /** The number a plain decimal writes, called `what` in a message, or 0 and a problem. */
+  decimal(text: string, what: string): f64 {
+    const value: f64 = isDecimal(text) ? Number(text) : 0.0
+    if (!isDecimal(text) || !(Math.abs(value) <= TOKEN_NUMBER_MAX)) {
+      this.fail(`${what} is not a number of at most a thousand million`)
+      return 0.0
+    }
+    return value
+  }
+
+  /** A length, in pixels: they are what a number with no unit is in. */
   length(v: JsonValue, what: string): f64 {
-    return this.measure(v, what, "px", "rem", REM_PIXELS)
+    const m = this.settle(v)
+    if (this.doc.kind(m) === JSON_VALUE_NUMBER) {
+      return this.number(m, what)
+    }
+    const text = this.doc.string(m)
+    return isDecimal(text) ? this.decimal(text, what) : this.measure(m, what, "px", "rem", REM_PIXELS)
+  }
+
+  /** A share of something: a number, or the text of one, which may be a percentage. */
+  ratio(v: JsonValue, what: string): f64 {
+    const r = this.settle(v)
+    if (this.doc.kind(r) !== JSON_VALUE_STRING) {
+      return this.number(r, what)
+    }
+    const text = this.doc.string(r)
+    return text.endsWith("%")
+      ? this.decimal(text.substring(0, text.length - 1), what) / 100.0
+      : this.decimal(text, what)
   }
 
   /** Reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` into `ink` and `alpha`; false for any other text. */
@@ -686,11 +792,14 @@ class TokenReader {
   /** A weight: a number from 1 to 1000, or one of the format's names. */
   weight(v: JsonValue): f64 {
     const w = this.settle(v)
-    const value =
-      this.doc.kind(w) === JSON_VALUE_STRING
-        ? weightNamed(this.doc.string(w))
-        : this.number(w, "its font weight")
-    if (value < 1.0 || value > 1000.0) {
+    const text = this.doc.string(w)
+    let value: f64 = 0.0
+    if (this.doc.kind(w) !== JSON_VALUE_STRING) {
+      value = this.number(w, "its font weight")
+    } else {
+      value = isDecimal(text) ? Number(text) : weightNamed(text)
+    }
+    if (!(value >= 1.0 && value <= 1000.0)) {
       this.fail("its font weight is neither from 1 to 1000 nor a name the format defines")
     }
     return value
@@ -717,6 +826,12 @@ class TokenReader {
     return names
   }
 
+  /** The member `name` of `v`, or the one Tokens Studio calls `other`. */
+  either(v: JsonValue, name: string, other: string): JsonValue {
+    const member = this.doc.get(v, name)
+    return this.doc.kind(member) === JSON_VALUE_NONE ? this.doc.get(v, other) : member
+  }
+
   /** The layers of a shadow: one object, or an array of them. */
   shadows(v: JsonValue): Shadow[] {
     const doc = this.doc
@@ -735,8 +850,8 @@ class TokenReader {
         return layers
       }
       this.color(doc.get(layer, "color"))
-      const x = this.length(doc.get(layer, "offsetX"), "offsetX")
-      const y = this.length(doc.get(layer, "offsetY"), "offsetY")
+      const x = this.length(this.either(layer, "offsetX", "x"), "offsetX")
+      const y = this.length(this.either(layer, "offsetY", "y"), "offsetY")
       const blur = this.length(doc.get(layer, "blur"), "blur")
       const spread = this.length(doc.get(layer, "spread"), "spread")
       const inset = this.settle(doc.get(layer, "inset"))
@@ -746,7 +861,8 @@ class TokenReader {
       if (blur < 0.0) {
         this.fail("blur is below 0")
       }
-      layers.push(new Shadow(this.ink, this.alpha, x, y, blur, spread, doc.boolean(inset)))
+      const isInner = doc.boolean(inset) || doc.stringEquals(doc.get(layer, "type"), "innerShadow")
+      layers.push(new Shadow(this.ink, this.alpha, x, y, blur, spread, isInner))
     }
     return layers
   }
@@ -761,14 +877,12 @@ class TokenReader {
     const families = this.families(doc.get(t, "fontFamily"))
     const size = this.length(doc.get(t, "fontSize"), "fontSize")
     const weight = this.weight(doc.get(t, "fontWeight"))
-    const spacing = this.length(doc.get(t, "letterSpacing"), "letterSpacing")
-    return new Typography(
-      families,
-      size,
-      weight,
-      spacing,
-      this.number(doc.get(t, "lineHeight"), "lineHeight")
-    )
+    const gap = this.settle(doc.get(t, "letterSpacing"))
+    const spacing = doc.string(gap).endsWith("%")
+      ? this.ratio(gap, "letterSpacing") * size
+      : this.length(gap, "letterSpacing")
+    const height = this.ratio(doc.get(t, "lineHeight"), "lineHeight")
+    return new Typography(families, size, weight, spacing, height)
   }
 
   /** The token, or null when it is of a type no theme draws, or wrong. */
@@ -779,7 +893,7 @@ class TokenReader {
     if (this.problem !== null) {
       return null
     }
-    const type = this.typeOf(entry)
+    const type = readAs(this.typeOf(entry))
     if (type === "color") {
       this.color(v)
       return colorToken(path, this.ink, this.alpha)
@@ -792,6 +906,9 @@ class TokenReader {
     }
     if (type === "number") {
       return numberToken(path, ThemeTokenType.Number, this.number(v, "its value"))
+    }
+    if (type === "lineHeights" || type === "opacity") {
+      return numberToken(path, ThemeTokenType.Number, this.ratio(v, "its value"))
     }
     if (type === "fontWeight") {
       return numberToken(path, ThemeTokenType.FontWeight, this.weight(v))
@@ -837,7 +954,7 @@ export const readTokens = (json: string): Result<ThemeToken[], TokenError> => {
   if (doc.kind(root) !== JSON_VALUE_OBJECT) {
     return Err(new TokenError("", "is not a JSON object"))
   }
-  reader.collect(root, "", reader.typeAt(root), false, "")
+  reader.collect(root, "", reader.typeAt(root), reader.deprecationOf(root, null))
   const tokens: ThemeToken[] = []
   if (reader.problem === null) {
     for (const entry of reader.entries) {
@@ -846,7 +963,8 @@ export const readTokens = (json: string): Result<ThemeToken[], TokenError> => {
         break
       }
       if (token !== null) {
-        tokens.push(entry.deprecated ? token.deprecate(entry.deprecation) : token)
+        const reason = entry.deprecation
+        tokens.push(reason === null ? token : token.deprecate(reason))
       }
     }
   }

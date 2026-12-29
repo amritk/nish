@@ -20,7 +20,7 @@ import { themeFromTokens } from "nish/ui/tokens"
 
 const theme = themeFromTokens(text)
 if (theme.isErr()) {
-  console.error(theme.error.message)   // color.primary: names no token …
+  console.error(theme.error.message)   // color.primary: refers to "blue", which …
 } else {
   app.ui.theme().set(theme.value)
 }
@@ -60,7 +60,8 @@ Why a token file was refused.
 
 The result is the light preset with the file's tokens put over it. A token
 whose path is one of the theme's (`color.primary`, `space.3`; `Theme` lists
-them) sets that field. Every other token is kept, and `themeToken` reads it.
+them) sets that field. A token of any other path is kept, and `themeToken`
+reads it.
 
 </scalar-callout>
 
@@ -71,14 +72,29 @@ Groups, a `$type` a group gives its tokens, `$deprecated`,
 token or to part of its value (`{ "$ref": "#/color/blue/$value/alpha" }`).
 The types are `color`, `dimension`, `fontFamily`, `fontWeight`, `duration`,
 `number`, `shadow` and `typography`. A token of another type the format
-defines, such as `cubicBezier`, is left out: nothing in the theme draws it.
-`$extensions` and `$description` are ignored.
+defines, such as `cubicBezier`, is left out, and `themeToken` does not have it:
+nothing in the theme draws it. `$extensions` and `$description` are ignored.
 
 </scalar-detail>
 
-A length and a duration may also be written `"16px"`, `"1rem"` or `"200ms"`,
-and a colour `"#2563eb"`, which is how Tokens Studio exports them. A `rem` is
-16 pixels. A colour in a space other than `srgb` or `hsl` is read from its
+<scalar-detail title="What Tokens Studio writes">
+
+Its own names of types are read as the ones they
+stand for: `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`,
+`paragraphSpacing` and `paragraphIndent` are lengths, and `fontFamilies`,
+`fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what they are. Those
+that no theme draws, such as `textCase`, are left out.
+
+</scalar-detail>
+
+Its short forms are read too: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
+duration `"200ms"`, a colour `"#2563eb"`, a weight `"Semi Bold"` or `"600"`, a
+line height `"1.5"` or `"150%"`, a letter spacing `"2%"` of the font's size, and
+a shadow with `x`, `y` and `"type": "innerShadow"`. A length with no unit is in
+pixels, and a `rem` is 16 of them. A sum, as `"{space.1} * 2"`, and a line
+height in pixels are not read.
+
+A colour in a space other than `srgb` or `hsl` is read from its
 `hex`, and refused when it has none.
 
 <scalar-callout type="warning">
@@ -180,7 +196,7 @@ class TokenError
 | --- | --- |
 | `new TokenError(path: string, reason: string)` | A failure at a token. A control character in `path` is shown as `?`, and a long path is cut, so the message can go to a terminal. |
 | `readonly cause: Error \| null` | Always null: the file is where the failure starts. |
-| `readonly message: string` | The path and the reason, as `color.primary: names no token, {color.blu}`. |
+| `readonly message: string` | The path and the reason, as `space.3: has no $type, and neither has a group it is in`. |
 | `readonly name: string` | The class's name, `TokenError`. |
 | `readonly path: string` | The path of the token, or of the group; `""` when the whole file is wrong. |
 | `readonly reason: string` | What is wrong with it, as a phrase that follows the path. |

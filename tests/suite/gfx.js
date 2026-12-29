@@ -281,7 +281,42 @@ const uiTokensProgramChecks = () => {
   )
   refusal("no token file is a usage error", importer([]), 2, "tokens.json")
 
-  for (const name of ["nish/ui/import-token", "nish/", "nish/../compile"]) {
+  // The path of the token file has a link in it, so the two names differ and the file is one.
+  const source = path.join(work, "source.json")
+  fs.copyFileSync(tokens, source)
+  fs.symlinkSync("source.json", path.join(work, "linked.json"))
+  refusal(
+    "-o does not replace the token file",
+    importer(["linked.json", "-o", "source.json"]),
+    1,
+    "the module would replace the token file: name another file with -o"
+  )
+  check(
+    "ui_tokens_module: and the token file is as it was",
+    fs.readFileSync(source, "utf8") === fs.readFileSync(tokens, "utf8"),
+    "source.json was written"
+  )
+  const many = Array.from({ length: 200 }, (_, i) => `"t${i}": { "$value": 1 }`).join(", ")
+  fs.writeFileSync(
+    path.join(work, "wide.json"),
+    `{ "g": { "$type": "number", "$deprecated": "${"x".repeat(100000)}", ${many} } }`
+  )
+  refusal(
+    "a module of more than 16 MiB is refused",
+    importer(["wide.json", "-o", "named.ts"]),
+    1,
+    "the module would be over 16777216 bytes"
+  )
+
+  // A name with `..` or an empty part would reach a file beside the library, or one of it by two names.
+  for (const name of [
+    "nish/ui/import-token",
+    "nish/",
+    "nish/../compile",
+    "nish/../src/compile",
+    "nish/ui/../ui/import-tokens",
+    "nish//ui/import-tokens",
+  ]) {
     refusal(
       `\`nish run ${name}\` is refused, and the modules are listed`,
       run([name]),

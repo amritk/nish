@@ -109,6 +109,7 @@ const theReferences = (t: Suite): void => {
   t.eqStr('a pointer to another file', refusal(one('number', '{ "$ref": "b.json#/t" }')), 't: has a $ref that is not a JSON Pointer into this file, as "#/color/blue": "b.json#/t"')
   t.eqStr('a pointer that is a number', refusal(one('number', '{ "$ref": 3 }')), 't: has a $ref that is not a JSON Pointer into this file, as "#/color/blue": ""')
   t.eqStr('a pointer with a dot in a part', refusal('{ "$type": "number", "g": { "a": { "$value": 1 } }, "t": { "$value": { "$ref": "#/g.a" } } }'), 't: refers to "#/g.a", which is not the path of a token')
+  t.eqStr('a pointer to an item by three digits', refusal('{ "$type": "fontFamily", "a": { "$value": ["b"] }, "t": { "$value": { "$ref": "#/a/$value/000" } } }'), 't: has a $ref to "000" of a value that has no such part')
   t.eqStr('a pointer to no part', refusal('{ "$type": "number", "a": { "$value": 1 }, "t": { "$value": { "$ref": "#/a/$value/x" } } }'), 't: has a $ref to "x" of a value that has no such part')
   t.eqStr('an index out of range', refusal('{ "a": { "$type": "fontFamily", "$value": ["b"] }, "t": { "$type": "fontFamily", "$value": { "$ref": "#/a/$value/1" } } }'), 't: has a $ref to "1" of a value that has no such part')
   t.eqStr('sixty references', refusal(chained(60, '"Inter"')), 'read')
@@ -127,11 +128,15 @@ const theValues = (t: Suite): void => {
   t.eqStr('a component below 0', color('{ "colorSpace": "hsl", "components": [0, -1, 0] }'), 't: a component of its colour is not from 0 to 100')
   t.eqStr('a component of text', color('{ "colorSpace": "srgb", "components": [0, "all", 0] }'), 't: a component of its colour is not a number of at most a thousand million')
   t.eqStr('an alpha over 1', color('{ "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 1.5 }'), 't: its alpha is not from 0 to 1')
+  t.eqStr('an alpha below 0', color('{ "colorSpace": "srgb", "components": [0, 0, 0], "alpha": -0.5 }'), 't: its alpha is not from 0 to 1')
+  t.eqStr('components by name', color('{ "colorSpace": "srgb", "components": { "r": 0, "g": 0, "b": 0 } }'), 't: its colour does not have three components')
   t.eqStr('an unknown space', color('{ "colorSpace": "cmyk", "components": [0, 0, 0] }'), 't: its colour has a colorSpace the format does not define: "cmyk"')
   t.eqStr('another space with no hex', color('{ "colorSpace": "oklch", "components": [0, 0, 0] }'), 't: its colour is in oklch, which is read from its hex, and it has no hex of six digits')
+  t.eqStr('another space with a hex of three', color('{ "colorSpace": "oklch", "components": [0, 0, 0], "hex": "#fff" }'), 't: its colour is in oklch, which is read from its hex, and it has no hex of six digits')
   const length = 't: its value is not a number, of at most a thousand million, with the unit px or rem'
   t.eqStr('an unknown unit', refusal(one('dimension', '{ "value": 1, "unit": "em" }')), length)
-  t.eqStr('a length with no unit', refusal(one('dimension', '16')), length)
+  t.eqStr('a length with no unit', refusal(one('dimension', '{ "value": 16 }')), length)
+  t.eqStr('a length of two numbers', refusal(one('dimension', '"1-5px"')), length)
   t.eqStr('a length of text', refusal(one('dimension', '"0x1px"')), length)
   t.eqStr('a length of a unit alone', refusal(one('dimension', '"px"')), length)
   t.eqStr('a length past every f64', refusal(one('dimension', '{ "value": 1e999, "unit": "px" }')), 't: the value of its value is not a number of at most a thousand million')
@@ -140,7 +145,7 @@ const theValues = (t: Suite): void => {
   t.eqStr('a number of text', refusal(one('number', '"1"')), 't: its value is not a number of at most a thousand million')
   const weight = 't: its font weight is neither from 1 to 1000 nor a name the format defines'
   t.eqStr('a weight of 1001', refusal(one('fontWeight', '1001')), weight)
-  t.eqStr('a weight in capitals', refusal(one('fontWeight', '"Bold"')), weight)
+  t.eqStr('a weight of no name', refusal(one('fontWeight', '"Boldest"')), weight)
   t.eqStr('no family', refusal(one('fontFamily', '[]')), 't: its font family is a list of 0 names, and a list has from 1 to 16')
   t.eqStr('sixteen families', refusal(one('fontFamily', listed('"a"', 16))), 'read')
   t.eqStr('too many families', refusal(one('fontFamily', listed('"a"', 17))), 't: its font family is a list of 17 names, and a list has from 1 to 16')
@@ -167,6 +172,8 @@ const theTheme = (t: Suite): void => {
   t.eqStr('a number for a radius', themed('radius', 'sm', 'number', '1'), 'radius.sm: names a dimension of the theme, and its type is number')
   t.eqStr('a length for a shadow', themed('shadow', 'sm', 'dimension', '"1px"'), 'shadow.sm: names a shadow of the theme, and its type is dimension')
   t.eqStr('a number for a weight', themed('font', 'weight', 'number', '400'), 'read')
+  t.eqStr('a line height below 0', refusal('{ "font": { "line-height": { "tight": { "$type": "number", "$value": -1 } } } }'), 'font.line-height.tight: is a line height of the theme, which is not below 0')
+  t.eqStr('a duration below 0', themed('duration', 'fast', 'duration', '"-1ms"'), 'duration.fast: is a duration of the theme, which is not below 0')
   t.eqStr('a length for a family', themed('font', 'family', 'dimension', '"1px"'), 'font.family: names a fontFamily of the theme, and its type is dimension')
   t.eqStr('a number for a duration', themed('duration', 'fast', 'number', '1'), 'duration.fast: names a duration of the theme, and its type is number')
 }
@@ -175,6 +182,7 @@ const theTheme = (t: Suite): void => {
 const theMessages = (t: Suite): void => {
   t.eqStr('an escape in a path', refusal('{ "a\\u001b[2J": 3 }'), 'a?[2J: is neither a token, an object with a $value, nor a group of tokens')
   t.eqStr('an escape in a type', refusal(one('x\\u001b\\u007f\\u009by\\u00e9', '1')), 't: has a $type the format does not define: "x???y\u{e9}"')
+  t.ok('a cut before a character', refusal(one(`a${repeated('\\u00e9', 1000)}`, '1')).endsWith('\u{e9}\u{e9}…"'))
   t.ok('a long name', refusal(one(repeated('\\u00e9', 1000), '1')).endsWith('\u{e9}\u{e9}…"'))
 }
 
