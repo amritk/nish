@@ -7319,6 +7319,13 @@
     "caseReaders": {
       "files": []
     },
+    "ciCost": {
+      "files": [
+        "scripts/ci-cost.mjs",
+        "tests/ci-cost/recorded.jsonl",
+        "tests/ci-cost/recorded.txt"
+      ]
+    },
     "ciScope": {
       "files": [
         ".claude/hooks/**",

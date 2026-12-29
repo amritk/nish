@@ -86,7 +86,7 @@ const pick = (row, kept) => {
     let from = row
     let to = out
     for (const step of steps) {
-      from = from?.[step]
+      from = from[step]
       to[step] ??= {}
       to = to[step]
     }
@@ -111,7 +111,10 @@ const trim = (answer) => {
 }
 
 const askGitHub = async (request) => {
-  const { stdout } = await promisify(execFile)("gh", ["api", request], { maxBuffer: 1 << 28 })
+  const { stdout } = await promisify(execFile)("gh", ["api", request], {
+    maxBuffer: 1 << 28,
+    timeout: MINUTE,
+  })
   return trim(JSON.parse(stdout))
 }
 
@@ -324,11 +327,11 @@ const median = (values) => {
 }
 
 /** The 90th percentile by nearest rank: the least value that 90% of them do not pass. */
-const p90 = (values) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * 0.9) - 1] ?? null
+const p90 = (values) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * 0.9) - 1]
 
 const minutesOf = (run) => sum(run.jobs.map((job) => (job.end === null ? 0 : job.end - job.start))) / MINUTE
 
-const FAILED = new Set(["failure", "timed_out", "startup_failure"])
+const FAILED = new Set(["failure", "timed_out"])
 
 /** The minutes of `runs`, and how many of them were in runs that failed or were cancelled. */
 const spent = (runs) => {
@@ -345,7 +348,7 @@ const spent = (runs) => {
 const mostAtOnce = (jobs) => {
   const changes = jobs.flatMap((job) => [
     { at: job.start, by: 1 },
-    ...(job.end === null ? [] : [{ at: Math.max(job.start, job.end), by: -1 }]),
+    ...(job.end === null ? [] : [{ at: job.end, by: -1 }]),
   ])
   // A machine given back in the second another is taken is not a second machine.
   changes.sort((a, b) => a.at - b.at || a.by - b.by)
@@ -361,7 +364,7 @@ const mostAtOnce = (jobs) => {
 }
 
 const waits = (jobs) => {
-  const seconds = jobs.map((job) => Math.max(0, job.start - job.queued) / SECOND)
+  const seconds = jobs.map((job) => (job.start - job.queued) / SECOND)
   return { jobs: jobs.length, medianWait: median(seconds), p90Wait: p90(seconds) }
 }
 
