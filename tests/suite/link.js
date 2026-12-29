@@ -313,7 +313,7 @@ export const poolLinkSelectedSections = async () => {
           alone: runLinkProgram,
         })
   if (sharing !== null) {
-    console.log(`link groups: ${sharing.tests} test(s) in ${sharing.programs.length} shared program(s)`)
+    console.log(`link groups: ${sharing.tests} test(s) in ${sharing.built} shared program(s)`)
     for (const program of sharing.programs) {
       reportCase(program)
     }

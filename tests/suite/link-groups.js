@@ -9,10 +9,12 @@ import path from "node:path"
 import { GROUP_MAX, SHARE_MIN, openLinkGroups, readGroups } from "../link-groups.js"
 import { pool } from "../pool.js"
 import {
+  DELEGATE_IR_CHECKS,
   LINK_JOBS,
   buildDir,
   buildSharedProgram,
   check,
+  has,
   picks,
   root,
   runInSharedProgram,
@@ -50,7 +52,7 @@ export const openSharing = async ({ rules, groups, names, outDir, alone }) => {
         homes.set(name, { group, exe })
       }
     }
-    return { steps }
+    return { steps, exe }
   })
   const run = async (name) => {
     const { group, exe } = homes.get(name)
@@ -77,7 +79,8 @@ export const openSharing = async ({ rules, groups, names, outDir, alone }) => {
     }
     return { ...confirmed, steps }
   }
-  return { programs, tests: homes.size, has: (name) => homes.has(name), run }
+  const built = programs.filter(({ exe }) => exe !== null).length
+  return { programs, built, tests: homes.size, has: (name) => homes.has(name), run }
 }
 
 /** Where the section writes its own tests: `link/` stands for `tests/link`, with `shared/` beside it. */
@@ -137,6 +140,14 @@ export function main(): void {
 
 export const main = (): i32 => twice(2) - 4
 `,
+    },
+  ],
+  // `./x.js` is another way to name `x.ts`.
+  [
+    "imports_js",
+    {
+      "main.ts": `import { four } from "./parts/four.js"\n\nexport const main = (): i32 => four() - 4\n`,
+      "parts/four.ts": "export const four = (): i32 => 4\n",
     },
   ],
   [
@@ -310,6 +321,13 @@ const EXPORTERS = [
   ["own_text", `export const trim = (): i32 => 0\n${RETURNS_0}`],
   ["lists_pick", `const pick = (): i32 => 0\nexport { pick }\n${RETURNS_0}`],
   ["lists_suite", `class Suite {\n  n: i32 = 0\n}\nexport { Suite }\n${RETURNS_0}`],
+  // C has one namespace, and the declares of one name in it have to agree.
+  ["declares_abs", `declare function abs(n: i32): i32\n${RETURNS_0}`],
+  ["declares_abs_too", `declare function abs(x: i32): i32\n${RETURNS_0}`],
+  ["declares_abs_as_u32", `declare function abs(n: u32): i32\n${RETURNS_0}`],
+  ["declares_abs_to_u32", `declare function abs(n: i32): u32\n${RETURNS_0}`],
+  ["own_abs", `export const abs = (): i32 => 0\n${RETURNS_0}`],
+  ["declares_trim", `declare function trim(n: i32): i32\n${RETURNS_0}`],
   // What a program does not hold once by its name.
   ["one_kind", `export type Kind = i32\nexport const LIMIT = 1\nexport enum Way {\n  Up,\n}\n${RETURNS_0}`],
   ["two_kind", `export type Kind = u8\nexport const LIMIT = 2\nexport enum Way {\n  Down,\n}\n${RETURNS_0}`],
@@ -338,7 +356,7 @@ const checkRules = (rules) => {
     [...MAY_SHARE, ...EXPORTERS].map(([name]) => [name, rules.soloReason(name), null])
   )
 
-  const clash = (name, what) => [`${name} in g exports what another member does: ${what}`]
+  const clash = (name, what) => [`${name} in g exports or declares what another member does: ${what}`]
   const many = Array.from({ length: GROUP_MAX + 1 }, () => "returns_code")
   checkCases("link groups: a list that breaks a rule is a problem that names the test", [
     ["a sound list", rules.problems({ g: ["one_pick", "panics"], h: ["two_pick"] }), []],
@@ -369,6 +387,13 @@ const checkRules = (rules) => {
       rules.problems({ g: ["own_suite", "lists_suite"] }),
       clash("lists_suite", "type Suite"),
     ],
+    ["one C function, declared alike", rules.problems({ g: ["declares_abs", "declares_abs_too"] }), []],
+    ...["declares_abs_as_u32", "declares_abs_to_u32", "own_abs"].map((name) => [
+      `a C function, and ${name}`,
+      rules.problems({ g: ["declares_abs", name] }),
+      clash(name, "function abs of root"),
+    ]),
+    ["a C function std/ exports the name of", rules.problems({ g: ["uses_text", "declares_trim"] }), []],
     ["a function std/ exports", rules.problems({ g: ["uses_text", "own_text"] }), []],
     ["constants, aliases and enums", rules.problems({ g: ["one_kind", "two_kind"] }), []],
     ["one file twice", rules.problems({ g: ["returns_void", "imports_a_test"] }), []],
@@ -441,6 +466,20 @@ const checkRules = (rules) => {
   ])
 }
 
+/** The checks of a program's modules that `steps` does not hold, of those this run makes. */
+const missingChecks = (steps) => {
+  if (DELEGATE_IR_CHECKS) {
+    return []
+  }
+  const wanted = [
+    ...(has("llvm-as") ? ["llvm-as accepts main.ll"] : []),
+    ...(has("opt") ? ["opt -passes=verify accepts main.ll"] : []),
+    "declare(s) match",
+    "--emit-panics",
+  ]
+  return wanted.filter((what) => !steps.some(({ label }) => label?.includes(what)))
+}
+
 /** Build one program of every kind of test, and one that does not compile; then break a test of the first. */
 const checkSharing = async (rules) => {
   const good = MAY_SHARE.map(([name]) => name)
@@ -472,6 +511,9 @@ const checkSharing = async (rules) => {
   checkCases("link groups: every kind of test builds in one program and runs there as its files say", [
     ["the build", failed(goodBuild), []],
     ["the tests in it", sharing.tests, good.length],
+    ["the programs built", sharing.built, 1],
+    ["its modules are checked as a test's are", missingChecks(goodBuild.steps), []],
+    ["it is a debug build", fs.readFileSync(goodBuild.exe).includes("case_panics"), true],
     ...runs.map((record, at) => [good[at], [record.steps.length > 0, failed(record)], [true, []]]),
     ["no test that passes is built alone", askedAlone, []],
     [

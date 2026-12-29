@@ -70,17 +70,27 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
     if (spec.startsWith("nish/")) {
       base = path.join(stdDir, spec.slice("nish/".length))
     } else if (spec.startsWith(".")) {
-      base = path.resolve(path.dirname(from), spec)
+      // `./x.js` means `x.ts`, as `resolveModule` in src/support/paths.ts has it.
+      base = path.resolve(path.dirname(from), spec).replace(/\.js$/, ".ts")
     }
     return base && [base, `${base}.ts`, path.join(base, "index.ts")].find((file) => isFile(file))
   }
 
-  /** What one source file imports, exports and names. */
+  /** What one source file imports, exports, declares and names. */
   const factsOf = memo((file) => {
     ts ??= require("typescript")
     const text = fs.readFileSync(file, "utf8")
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
-    const facts = { text, imports: [], functions: [], types: [], mains: [], mainNames: 0, solo: null }
+    const facts = {
+      text,
+      imports: [],
+      functions: [],
+      declares: [],
+      types: [],
+      mains: [],
+      mainNames: 0,
+      solo: null,
+    }
     const refuse = (why) => {
       facts.solo ??= why
     }
@@ -122,7 +132,10 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
           }
         }
       } else if (ts.isFunctionDeclaration(node)) {
-        if (isExported(node)) {
+        if (node.body === undefined) {
+          const takes = node.parameters.map(({ type }) => type?.getText())
+          facts.declares.push([node.name.text, `(${takes.join(", ")}) => ${node.type?.getText()}`])
+        } else if (isExported(node)) {
           addFunction(node.name, node)
         }
       } else if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) {
@@ -243,10 +256,13 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
   })
 
   /**
-   * The exported names a program holds once, each with the file it is from. A
-   * function's symbol carries its package, so a test and std/ may both export
-   * one name; a class or an interface is known to the whole program by its name
-   * alone. The entry's own `main` is renamed, so it is none of them.
+   * The names a program holds once, each with what it stands for: the file that
+   * exports it. A function's symbol carries its package, so a test and std/ may
+   * both export one name; a class or an interface is known to the whole program
+   * by its name alone. A `declare function` binds the C symbol of its name,
+   * which is also the symbol of a test's own export, and stands for its types:
+   * two files may declare one function alike. The entry's own `main` is renamed,
+   * so it is none of them.
    */
   const namesOf = (name) => {
     const names = new Map()
@@ -257,6 +273,9 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
         if (fn !== "main") {
           names.set(`function ${fn} of ${owner}`, file)
         }
+      }
+      for (const [fn, types] of facts.declares) {
+        names.set(`function ${fn} of root`, types)
       }
       for (const type of facts.types) {
         names.set(`type ${type}`, file)
@@ -271,13 +290,13 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
     const members = []
     const add = (name) => {
       const names = namesOf(name)
-      for (const [key, file] of names) {
-        if (taken.has(key) && taken.get(key) !== file) {
+      for (const [key, is] of names) {
+        if (taken.has(key) && taken.get(key) !== is) {
           return key
         }
       }
-      for (const [key, file] of names) {
-        taken.set(key, file)
+      for (const [key, is] of names) {
+        taken.set(key, is)
       }
       members.push(name)
       return null
@@ -304,7 +323,7 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
         if (alone !== null) {
           found.push(`${name} in ${group} may not share: ${alone}`)
         } else if (clash !== null) {
-          found.push(`${name} in ${group} exports what another member does: ${clash}`)
+          found.push(`${name} in ${group} exports or declares what another member does: ${clash}`)
         }
       }
     }

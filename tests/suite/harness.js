@@ -1569,7 +1569,7 @@ export const ciYmlText = fs.readFileSync(path.join(root, ".github", "workflows",
  * from a terminal the flag names a job that is not running, so every check
  * runs here. A check in the WP14 section holds ci.yml to it.
  */
-const DELEGATE_IR_CHECKS =
+export const DELEGATE_IR_CHECKS =
   process.argv.includes("--delegate-ir-checks") && process.env.GITHUB_ACTIONS === "true"
 /**
  * How many link programs are in flight at once: `--jobs N`, `defaultJobs()`
@@ -1600,21 +1600,9 @@ const openSteps = () => {
   return { steps, expect }
 }
 
-/**
- * The modules a build wrote to `dir`, in name order, each with its IR and what
- * the verifier says of it. A program that imports std/net is about a hundred
- * modules, most of them the bytes another program emitted too, which
- * `linkVerifier` reads once a run. llvm-as and opt read each module alone, so
- * they run `MODULE_JOBS` modules at a time; the caller makes the checks in
- * module order, so the output is the sequential loop's. One at a time they were
- * a fifth of the runtime-net job's wall clock.
- */
-const verifyModules = (dir) =>
-  pool(llFilesIn(dir), MODULE_JOBS, async (file) => ({
-    file,
-    ir: fs.readFileSync(path.join(dir, file), "utf8"),
-    verified: await linkVerifier.verify(path.join(dir, file)),
-  }))
+/** The modules a build wrote to `dir`, in name order, each with its IR. */
+const modulesIn = (dir) =>
+  llFilesIn(dir).map((file) => ({ file, ir: fs.readFileSync(path.join(dir, file), "utf8") }))
 
 /** Cross-module attribute agreement: each importer's `declare` is the exporter's `define`. */
 const expectAgreement = (expect, name, modules) => {
@@ -1651,16 +1639,19 @@ const expectAgreement = (expect, name, modules) => {
 
 /**
  * Start the `--emit-panics` compile of `args` into `dir`, which is the caller's
- * own: its list and its IR come from one compile, which is all `panicOracle`
- * needs, so no program is linked twice.
+ * own, its arguments routed through `panicScope`: its list and its IR come from
+ * one compile, which is all `panicOracle` needs, so no program is linked twice.
  */
-const startPanicListing = (dir, args) => {
+const startPanicListing = (dir, panicScope, args) => {
   fs.rmSync(dir, { recursive: true, force: true })
   const file = path.join(dir, "panics.json")
   return {
     dir,
     file,
-    done: spawnAsync(NISH, [...args, "-o", dir, "--emit-panics", file], { cwd: root, encoding: "utf8" }),
+    done: spawnAsync(NISH, panicScope([...args, "-o", dir, "--emit-panics", file]), {
+      cwd: root,
+      encoding: "utf8",
+    }),
   }
 }
 
@@ -1950,10 +1941,17 @@ export const runLinkProgram = async (name) => {
     // compile (a function reference crosses an exported signature, which an
     // open build hands a host: WP51 §5.2), so its listing links too.
     const closedWorld = fs.existsSync(side("closed-world")) ? ["--link", path.join(panicsDir, "exe")] : []
-    const listing = startPanicListing(panicsDir, panicScope([side("main.ts"), ...closedWorld, ...linkArgs]))
+    const listing = startPanicListing(panicsDir, panicScope, [side("main.ts"), ...closedWorld, ...linkArgs])
 
-    const modules = await verifyModules(outDir)
-    for (const m of modules) {
+    const modules = modulesIn(outDir)
+    // A program that imports std/net is about a hundred modules, most of them
+    // the bytes another program emitted too, which `linkVerifier` reads once a
+    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS`
+    // modules at a time; the checks are still made in module order, so the
+    // output is the sequential loop's. One at a time they were a fifth of the
+    // runtime-net job's wall clock.
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
+    for (const [i, m] of modules.entries()) {
       if (fs.existsSync(side(m.file))) {
         const actual = stripHeader(m.ir)
         if (UPDATE_LINK_GOLDENS && read(m.file).trim() !== actual) {
@@ -1967,7 +1965,7 @@ export const runLinkProgram = async (name) => {
           `--- expected\n${expected}\n--- actual\n${actual}`
         )
       }
-      for (const [label, ok, detail] of moduleChecks(name, m.file, m.verified)) {
+      for (const [label, ok, detail] of moduleChecks(name, m.file, verified[i])) {
         expect(label, ok, detail)
       }
     }
@@ -2138,13 +2136,12 @@ export const buildSharedProgram = async (label, entry) => {
     return { steps, exe: null }
   }
   if (!DELEGATE_IR_CHECKS) {
-    const listing = startPanicListing(
-      `${path.dirname(entry)}.panics${path.sep}`,
-      withAllowPanics(NISH, [entry])
-    )
-    const modules = await verifyModules(outDir)
-    for (const { file, verified } of modules) {
-      for (const [what, ok, detail] of moduleChecks(label, file, verified)) {
+    const allowPanics = (args) => withAllowPanics(NISH, args)
+    const listing = startPanicListing(`${path.dirname(entry)}.panics${path.sep}`, allowPanics, [entry])
+    const modules = modulesIn(outDir)
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
+    for (const [i, { file }] of modules.entries()) {
+      for (const [what, ok, detail] of moduleChecks(label, file, verified[i])) {
         expect(what, ok, detail)
       }
     }

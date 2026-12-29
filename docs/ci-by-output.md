@@ -152,8 +152,9 @@ tests go together, and `tests/link-groups.js` holds the rules. A group is built
 as one program when at least 5 of its members are named, and each test then runs
 in a process of its own. Without the flag every test is built alone.
 
-675 of the 2,369 link tests may share, in 12 groups of at most 60. Each was
-built and run both ways:
+676 of the 2,369 link tests may share, in 12 groups of at most 60. All but
+`region_file_io`, which joined after the measurement, were built and run both
+ways:
 
 | | Alone | Shared, 12 programs | Saved |
 | --- | --- | --- | --- |
@@ -193,3 +194,20 @@ of jobs.
 **What sharing does not test.** The compiler optimises across a whole program,
 so a library file can compile differently in a shared one. A test whose own
 compiled output changed has to be built alone.
+
+Some checks ask about a program rather than about a test, so for a shared
+program they are made once, over all its members:
+
+- **Declares that match.** Alone, a test with several modules has to have a
+  function declared in one and defined in another. In a shared program one such
+  function is enough, so a member that has none is not noticed.
+- **A decode with its `expected.once`.** Alone, a test whose program decodes a
+  union has to have that file. One without it may share, and then nothing asks
+  for the file.
+- **`--emit-panics` and the entry's own functions.** They have to be defined in
+  the emitted IR. The entry of a shared program is the generated `main.ts`, so a
+  member's own functions are not held to it.
+
+SQLite is built for threads when any part of the program starts one. `g11` holds
+14 `std_sqlite` tests beside 3 that use threads, so those 14 run on a SQLite
+built with `SQLITE_THREADSAFE=2`, where alone they run on one built with 0.

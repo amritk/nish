@@ -621,6 +621,7 @@
   ],
   "g11": [
     "net_static_slow_reader",
+    "region_file_io",
     "std_postgres_tls_unix_panic",
     "std_raster",
     "std_raster_trail_head",
