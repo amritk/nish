@@ -1331,6 +1331,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "scripts/ci-scope.mjs,tests/ci-scope/backtest-prs.json,tests/section-reads.json",
       exempt.join("\n")
     )
+    // C's block comments have lines of prose that nothing marks, so they go whole,
+    // found past the strings that may hold their opening.
+    const lessBlocks = (f, text) =>
+      /\.[ch]$/.test(f)
+        ? text.replace(
+            /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)+')|\/\*[\s\S]*?\*\/|\/\/.*/g,
+            (_, string) => string ?? " "
+          )
+        : text
     // Comments are prose, not reads; the suite's own ci-scope blocks name the
     // paths as changes to decide about.
     const ownBlocks = SUITE.statements.filter(
@@ -1342,7 +1351,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .filter((block) => block.getSourceFile().fileName === f)
           .reduce(
             (text, block) => text.replace(block.getText(), () => ""),
-            fs.readFileSync(path.join(root, f), "utf8")
+            lessBlocks(f, fs.readFileSync(path.join(root, f), "utf8"))
           )
       )
     const tracked = [...tree.files]
@@ -1370,24 +1379,153 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .flatMap(endsOf)
           .flatMap((end) => documentAt.get(end) ?? [])
       )
-    // The files that open what the suite reads: its own and the scripts it runs.
-    // A program in another language is read by the row of the section that runs it.
-    const opensDocuments = (f) => /^tests\/.*\.js$|^scripts\/[^/]+\.mjs$/.test(f)
-    // Each document one of them names and no section opens, and why that is no read.
+    // Each text that names a document no section opens, by file and the code the
+    // name is part of, and why it is no read. It exempts that text alone: a read
+    // of the same document elsewhere in the file still counts.
     const mentions = [
-      ["scripts/check-filenames.mjs", ".claude/linting.md", "a message"],
-      ["scripts/gen-reference.mjs", "docs/reference/command-line.md", "a page it writes, which lint checks"],
-      ["scripts/gen-reference.mjs", "docs/reference/diagnostics.md", "a page it writes, which lint checks"],
-      ["scripts/gen-reference.mjs", "docs/reference/language.md", "a page it writes, which lint checks"],
-      ["scripts/layout-survey.mjs", "docs/wp48-layout-survey.txt", "the file it writes"],
-      ["scripts/rfc-specs.mjs", "contracts/README.md", "a message"],
-      ["tests/differential/run.js", "docs/wp13-differential.md", "a line of the file it writes"],
-      ["tests/nish-cmp.js", "docs/wp49-async-server.md", "a comment in a program it writes"],
-      ["tests/suite/cli.js", "docs/wp7-runtime.md", "a message"],
-      ["tests/suite/release.js", "docs/MASTER_PLAN.md", "a name the package must not hold"],
-      ["tests/suite/runtime.js", "docs/wp7-runtime.md", "a message"],
-      ["tests/suite/selfhost.js", ".claude/testing.md", "a message"],
+      [".github/ISSUE_TEMPLATE/bug-report.yml", "blob/main/docs/RUN_UNDER_NODE.md)", "a link"],
+      [".github/ISSUE_TEMPLATE/bug-report.yml", "[`docs/RUN_UNDER_NODE.md`]", "a link's text"],
+      [".github/ISSUE_TEMPLATE/config.yml", "blob/main/docs/FAQ.md", "a link"],
+      [".github/seed-targets.json", "WP30 (docs/wp30-bytes-interop.md) makes", "a comment"],
+      ["bench/crypto/run.mjs", "[docs/crypto-performance.md](crypto-performance.md)", "a link it writes"],
+      ["bench/run.mjs", "[docs/wp9-optimisation.md](", "a link's text it writes"],
+      ["bench/run.mjs", "blob/main/docs/wp9-optimisation.md)", "a link it writes"],
+      ["bench/run.mjs", "the call-site reclaim in `docs/wp9-optimisation.md` now", "a line it writes"],
+      ["bench/run.mjs", "blob/main/docs/wp20-threads.md#", "a link it writes"],
+      ["bench/run.mjs", "[docs/wp32-map.md](", "a link's text it writes"],
+      ["bench/run.mjs", "blob/main/docs/wp32-map.md)", "a link it writes"],
+      ["biome.json", '(.claude/linting.md, \\"The library\'s tiers\\")', "a message"],
+      [
+        "docs/check-links.mjs",
+        '"bench/README.md", "contracts/README.md", "skills/',
+        "lint's link check, which runs on every pull request",
+      ],
+      [
+        "docs/check-links.mjs",
+        'let page = "docs/reference/language.md"',
+        "lint's link check, which runs on every pull request",
+      ],
+      [
+        "docs/check-links.mjs",
+        'return "docs/reference/language.md"',
+        "lint's link check, which runs on every pull request",
+      ],
+      [
+        "docs/check-links.mjs",
+        '"docs/LANGUAGE.md", "docs/RUN_UNDER_NODE.md", "std/README.md"',
+        "lint's link check, which runs on every pull request",
+      ],
+      ["runtime/core/host.mjs", "never returns to (docs/wp33-round-trip.md)", "a message"],
+      ["runtime/core/host.mjs", "never returns to (docs/RUN_UNDER_NODE.md)", "a message"],
+      ["runtime/core/host.mjs", "which Node does not run (docs/RUN_UNDER_NODE.md)", "a message"],
+      ["scalar.config.json", /"filepath": "docs\/[^"]*"/g, "the site's routes, which lint checks"],
+      ["schemas/capabilities-lock.schema.json", "](package-json.md)", "a link in a page's text"],
+      [
+        "schemas/capabilities-lock.schema.json",
+        '"file": "capabilities-lock.md"',
+        "the page the reference generator writes",
+      ],
+      ["schemas/package.schema.json", '"file": "package-json.md"', "the page the reference generator writes"],
+      ["schemas/package.schema.json", "](capabilities-lock.md)", "a link in a page's text"],
+      ["schemas/package.schema.json", "](../language/builtins.md#capabilities)", "a link in a page's text"],
+      [
+        "schemas/package.schema.json",
+        "](../language/semantics-decisions/the-no-panic-scope.md)",
+        "a link in a page's text",
+      ],
+      [
+        "scripts/build.sh",
+        "not yet ported to --target $cross_target (docs/wp79-windows-target.md)",
+        "a message",
+      ],
+      ["scripts/check-filenames.mjs", "see .claude/linting.md.", "a message"],
+      ["scripts/gen-pow10-table.py", "See docs/wp15-performance.md section 7a.", "the module's docstring"],
+      [
+        "scripts/gen-reference.mjs",
+        "commandLinePage = `${outDir}/command-line.md`",
+        "a page it writes, which lint checks",
+      ],
+      [
+        "scripts/gen-reference.mjs",
+        "diagnosticsPage = `${outDir}/diagnostics.md`",
+        "a page it writes, which lint checks",
+      ],
+      ["scripts/gen-reference.mjs", "[diagnostic index](diagnostics.md)", "a link it writes"],
+      [
+        "scripts/gen-reference.mjs",
+        "languagePage = `${outDir}/language.md`",
+        "a page it writes, which lint checks",
+      ],
+      [
+        "scripts/layout-survey.mjs",
+        'out = path.join(root, "docs", "wp48-layout-survey.txt")',
+        "the file it writes",
+      ],
+      ["scripts/rfc-specs.mjs", "land the module spec-first (contracts/README.md)", "a message"],
+      ["scripts/rfc-specs.mjs", "lands spec-first (contracts/README.md)", "a message"],
+      ["tests/check-links.test.mjs", '"contracts/README.md": ""', "a fixture's file"],
+      ["tests/check-links.test.mjs", '"docs/INSTALL.md", "docs/RUN_UNDER_NODE.md"', "a fixture's file"],
+      ["tests/differential/run.js", "# in docs/wp13-differential.md.", "a line of the file it writes"],
+      [
+        "tests/interop/chrome-arena.py",
+        "examples/wasm-arena (docs/wp50-wasm-host.md",
+        "the module's docstring",
+      ],
+      ["tests/link/std_temporal/check.mjs", "iso8601 calendar (docs/wp64-temporal.md", "a message"],
+      [
+        "tests/nish-cmp.js",
+        "runtime-async.c (docs/wp49-async-server.md)",
+        "a comment in a program it writes",
+      ],
+      ["tests/perf-baseline.json", "See .claude/testing.md,", "a comment"],
+      ["tests/suite/cli.js", "with its docs/wp7-runtime.md row", "a message"],
+      ["tests/suite/release.js", '"docs/MASTER_PLAN.md", ])', "a name the package must not hold"],
+      ["tests/suite/runtime.js", '"measured row to docs/wp7-runtime.md saying', "a message"],
+      ["tests/suite/runtime.js", "and docs/wp7-runtime.md with the measurement", "a message"],
+      ["tests/suite/selfhost.js", '`(.claude/testing.md, "The performance gate")', "a message"],
     ]
+    const asPattern = (text) =>
+      text instanceof RegExp ? text : new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "g")
+    const oneSpaced = (text) => text.replace(/\s+/g, " ")
+    const unopenedIn = (text) =>
+      [...documentsIn(text)].filter((name) => ciScope.documentReaders(name, tree).length === 0)
+    // The documents `code`, a file's text on one line, names outside its recorded mentions.
+    const unrecordedIn = (code, own) =>
+      unopenedIn(own.reduce((rest, [, text]) => rest.replace(asPattern(text), " "), code))
+    // A recorded mention that is gone, or whose document a section opens now.
+    const isStale = (code, [, text]) => unopenedIn((code.match(asPattern(text)) ?? []).join(" ")).length === 0
+    // What the finder makes of a read, in each language and layout that has one,
+    // and of a read beside a recorded mention of the same document.
+    const NOTE = "docs/wp7-runtime.md"
+    const message = ["", `raise its ${NOTE} row`, "a message"]
+    const namingShapes = [
+      ["a string in JavaScript", "a.mjs", `fs.readFileSync("${NOTE}")`, [], true],
+      ["a join on several lines", "a.js", 'path.join(\n  root,\n  "docs",\n  "wp7-runtime.md"\n)', [], true],
+      ["a shell command", "a.sh", `grep -q x "$root/${NOTE}"`, [], true],
+      ["a string in C", "a.c", `fopen("${NOTE}", "r"); /* it */`, [], true],
+      ["a C string past one that opens a comment", "a.c", `f("/*"); fopen("${NOTE}"); /* it */`, [], true],
+      ["a line of C prose", "a.c", `/* see\n   ${NOTE} */`, [], false],
+      ["a comment", "a.js", `// see ${NOTE}`, [], false],
+      ["a recorded mention", "a.js", `fail("raise its\n ${NOTE} row")`, [message], false],
+      [
+        "a read beside a recorded mention",
+        "a.js",
+        `fail("raise its ${NOTE} row")\nfs.readFileSync("${NOTE}")`,
+        [message],
+        true,
+      ],
+    ]
+    const misnamed = namingShapes
+      .filter(
+        ([, f, text, own, named]) =>
+          unrecordedIn(oneSpaced(lessComments(lessBlocks(f, text))), own).join() !== (named ? NOTE : "")
+      )
+      .map(([shape]) => shape)
+    check(
+      `ci-scope: the name of a document is found, or left as prose or a recorded mention, in each of ${namingShapes.length} shapes`,
+      misnamed.length === 0,
+      misnamed.join("\n")
+    )
     // Each listing that reads no note, by file and the text it is part of. One of
     // `tests/run.js` may stand in any of the suite's files.
     const suiteNames = new Set(SUITE.files.map(({ name }) => name))
@@ -1485,7 +1623,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const referenceNamers = new Set()
     const planNamers = new Set()
     const unopened = []
-    const usedMentions = new Set()
+    const staleMentions = mentions.filter(([f]) => !codeFiles.includes(f)).map(([f]) => f)
     const listings = []
     const usedNotReads = new Set()
     for (const f of codeFiles) {
@@ -1499,17 +1637,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       if (PLAN_NAME.test(text)) {
         planNamers.add(f)
       }
-      for (const name of opensDocuments(f) ? documentsIn(text) : []) {
-        if (ciScope.documentReaders(name, tree).length > 0) {
-          continue
-        }
-        const known = mentions.findIndex(([file, document]) => file === f && document === name)
-        if (known === -1) {
-          unopened.push(`${f}: ${name}`)
-        } else {
-          usedMentions.add(known)
-        }
-      }
+      const code = oneSpaced(text)
+      const own = mentions.filter(([file]) => file === f)
+      unopened.push(...unrecordedIn(code, own).map((name) => `${f}: ${name}`))
+      staleMentions.push(...own.filter((m) => isStale(code, m)).map(([, wanted]) => `${f}: ${wanted}`))
       for (const { shown, isIn } of f.startsWith("tests/link/") ? [] : listingsIn(text)) {
         const known = notReads.findIndex(
           ([file, wanted]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && isIn(wanted)
@@ -1522,14 +1653,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
     }
     const staleNotReads = notReads.filter((_, i) => !usedNotReads.has(i)).map(([f, t]) => `${f}: ${t}`)
-    const staleMentions = mentions.filter((_, i) => !usedMentions.has(i)).map(([f, name]) => `${f}: ${name}`)
     const plansOpened = tracked.some(
       (name) => name.startsWith(".claude/plans/") && ciScope.documentReaders(name, tree).length > 0
     )
     check(
-      `ci-scope: a document the suite's code or a script names is named by a row of tests/section-reads.json or is one of the ${mentions.length} recorded mentions, .claude/plans is named by a fixture alone until a row names a plan, and docs/ or the root is listed only as the ${notReads.length} recorded listings do`,
+      `ci-scope: a document any code file names is named by a row of tests/section-reads.json or is one of the ${mentions.length} recorded mentions, .claude/plans is named by a fixture alone until a row names a plan, and docs/ or the root is listed only as the ${notReads.length} recorded listings do`,
       codeFiles.length > 5000 &&
         documents.length > 500 &&
+        ciScope.DOCUMENTS.join() === "**/*.md,docs/**/*.txt,.claude/plans/**,docs/reference/**" &&
         (plansOpened || [...planNamers].join() === namesPlans.join()) &&
         unopened.length === 0 &&
         staleMentions.length === 0 &&

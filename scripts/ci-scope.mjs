@@ -573,14 +573,21 @@ export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/referenc
  */
 const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schema-suite/**"]
 
+/**
+ * The sections that check the text of any source file: its bytes and its
+ * licence headers. A file chosen by a rule of its own runs them too.
+ */
+const TEXT_CHECKS = ["arrowCorpus", "licences"]
+
 /** The differences from the last release that `nish-cmp` allows, one file to a pull request. */
 const DECLARATIONS = ["tests/nish-cmp/*.js"]
 
 /**
  * What a declaration runs beside the `nish-cmp` job: the section that checks
- * them, and the one that looks in every test file for the name of a document.
+ * them, the one that looks in every code file for the name of a document, and
+ * {@link TEXT_CHECKS}.
  */
-const DECLARATION_CHECKS = ["selfHosting", "ciScope"]
+const DECLARATION_CHECKS = ["selfHosting", "ciScope", ...TEXT_CHECKS]
 
 /** The lanes a pull request leaves to the Release PR and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
@@ -1612,7 +1619,7 @@ const relatedChecks = (files, tree) => {
       continue
     }
     if (program?.[0] === "links" && !old.has(`tests/link/${program[1]}`) && added.has(p)) {
-      pick(p, { links: [program[1]] })
+      pick(p, { sections: TEXT_CHECKS, links: [program[1]] })
       continue
     }
     const own = coreOf(p, tree)

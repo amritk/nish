@@ -362,8 +362,8 @@ failed on that pull request. A failure recorded as an infrastructure flake, with
 its log line, is printed as excused. #1687 is there twice: two of its runs
 failed on heads that also edited `src/` and `runtime/runtime.c`, so those are
 replayed against the files those heads changed and not against the documents it
-merged. On those 60 it skips 63.9 of the lanes' 76.8 runner-minutes per pull
-request run, with no miss and one excused flake (#1666's `fuzz-smoke`).
+merged. On those 61 entries it skips 63.9 of the lanes' 76.8 runner-minutes per
+pull request run, with no miss and one excused flake (#1666's `fuzz-smoke`).
 That no-miss result is
 evidence only for `nish_cmp`, `fuzz` and the jobs that always run: the 60 hold
 no failure of `bootstrap`, `nish-cmp-elision`, `simd-arm64`, `sha256-macos` or
@@ -431,10 +431,10 @@ files:
 
 | The changed file | What it selects |
 | --- | --- |
-| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one also runs the four sections that scan every file's name (`SCANNERS`) and those that list its directory |
+| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/`, `docs/reference/`) also runs the four sections that scan every file (`SCANNERS`) and those that list its directory; a new one inside them selects as an edited one does |
 | `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none |
-| a file of a new `tests/link/<name>/` | that program alone; a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
-| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, and `ciScope`, which looks in every test file for the name of a document, beside the `nish-cmp` job |
+| a file of a new `tests/link/<name>/` | that program, and `arrowCorpus` and `licences`, which check the text of any source file; a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
+| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, `ciScope`, which looks in every code file for the name of a document, and `arrowCorpus` and `licences`, which check its text, beside the `nish-cmp` job |
 | a golden case, a link program | that case or program, whatever imports it, and the sections whose row names it |
 | `tests/suite/<area>.js` | that area's sections, and every case for `cases.js` |
 | `tests/suite/link.js` | its own sections, and one link program in ten (`LINK_SAMPLE`) |
@@ -483,9 +483,11 @@ A new document outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/` and
 been checked against the code yet.
 
 `node tests/run.js ci-scope` holds the rows to the code. It collects every
-document that a string in `tests/**/*.js` or `scripts/*.mjs` names, and fails
-when no row names it and it is not one of the check's recorded mentions (a
-message, a file the script writes). It fails too when any code file lists
+document that any code file names outside a comment (`CODE_FILE`: scripts,
+workflows, C, JSON and the rest), and fails when no row names it and the text is
+not one of the check's recorded mentions (a message, a file the script writes).
+A mention exempts its own text and not the file, so a read added beside one
+fails. It fails too when any code file lists
 `docs/` or walks the whole tree without being on its list of listings. It cannot
 see a path built at run time: a section that builds one has to be recorded as
 naming everything.
@@ -596,7 +598,8 @@ against one tree, its reads and its costs:
 | the last 47 merged before #4175 | 292 | 226 | 23 → 10 |
 | the last 46 merged before 2026-12-26 | 300 | 265 | 28 → 20 |
 | the 97 merged from #4175 to 2026-12-28 | 581 | 510 | 38 → 20 |
-| the 60 of `tests/ci-scope/backtest-prs.json` | 397 | 288 | 39 → 25 |
+| the 60 of `tests/ci-scope/backtest-prs.json`, as first recorded | 397 | 288 | 39 → 25 |
+| the same with #1687 there twice, as the file is now | 406 | 293 | 40 → 25 |
 
 The files come from git and not from the API, and commits of 300 files or more
 are left out, so none of these is the set of 49 above. The first is the nearest

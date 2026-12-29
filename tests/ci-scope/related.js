@@ -41,6 +41,7 @@ const PLAIN = {
   emitTs: { files: ["src/**"], lists: [] },
   ciScope: { files: ["tests/scanned.js"], lists: [] },
   licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: ["**"] },
+  arrowCorpus: { files: [], lists: [] },
 }
 
 /** A small checkout, whose every reader is known. */
@@ -124,13 +125,13 @@ const TABLE = {
     added("tests/data/more/deep.txt"),
     ONLY({ sections: "beta delta gamma licences" }),
   ],
-  "a new link program: itself, and no section that lists the programs": [
+  "a new link program: itself and the checks of any file's text, and no section that lists the programs": [
     added("tests/link/pair/main.ts", "tests/link/pair/part.ts"),
-    ONLY({ links: "pair" }),
+    ONLY({ sections: "arrowCorpus licences", links: "pair" }),
   ],
-  "a new refused link program: itself": [
+  "a new refused link program: the same": [
     added("tests/link/refused/main.ts", "tests/link/refused/expected.err"),
-    ONLY({ links: "refused" }),
+    ONLY({ sections: "arrowCorpus licences", links: "refused" }),
   ],
   "a file added to a link program: the sections that list every file too": [
     added("tests/link/pair/part.ts"),
@@ -264,15 +265,15 @@ const TABLE = {
   ],
   "a library module no program has to import: the compiler's core": [
     ["std/math.ts"],
-    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "the compiler: its core and every case, not each section whose row is all of src/": [
     ["src/cli.ts"],
-    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "a part of the compiler with a section of its own: that section too": [
     ["src/emit-ts/walk.ts"],
-    ONLY({ sections: "cliChecks emitTs selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks emitTs selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "a unit of the runtime: its core, every case and its own programs": [
     ["runtime/runtime-text.c"],
@@ -304,10 +305,10 @@ const TABLE = {
     ["tests/self/seed.js"],
     ONLY({ sections: "selfHosting" }),
   ],
-  "the declared differences from the last release: the section that checks them, and the one that scans for names":
+  "the declared differences from the last release: the sections that check them, their text and the names in it":
     [
       ["tests/nish-cmp/declared.js", ...added("tests/nish-cmp/new.js")],
-      ONLY({ sections: "ciScope selfHosting" }),
+      ONLY({ sections: "arrowCorpus ciScope licences selfHosting" }),
     ],
   "a workflow: the filters that read it": [
     ["package.json"],
