@@ -17,14 +17,20 @@ const MAIN = "export const main = (): void => {\n  console.log(1)\n}\n"
 
 /** The programs of the scratch checkout, by path under `tests/link`. */
 const PROGRAMS = {
-  // Reads a sibling directory, a module of std/, a package of its own and three named paths.
+  // Reads a sibling directory, a module of std/, a package of its own and four named paths.
   "prog/main.ts":
     'import { twice } from "../lib/twice"\nimport { padStart } from "nish/text"\nimport { one } from "one"\n' +
     'import { readFileSync } from "nish:fs"\n\n// docs/prose.md is only a comment.\nexport const main = (): void => {\n' +
     '  console.log(padStart(twice(one()) === 2 ? "ab" : "c", 4, "."))\n' +
     '  console.log(readFileSync("examples/data.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("./std/license.txt").unwrapOr(""))\n' +
-    '  console.log(readFileSync("package.json").unwrapOr(""))\n}\n',
+    '  console.log(readFileSync("package.json").unwrapOr(""))\n' +
+    '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n}\n',
+  "shelf/notes.txt": "notes\n",
+  // Imports a module of std/ by its path, which is the compile's to follow.
+  "direct/main.ts":
+    'import { padStart } from "../../../std/text.ts"\n\nexport const main = (): void => {\n' +
+    '  console.log(padStart("ab", 4, "."))\n}\n',
   "prog/expected.stdout": "..ab\n",
   "prog/node_modules/one/package.json":
     '{ "name": "one", "version": "1.0.0", "exports": { ".": { "nish": "./index.ts" } } }\n',
@@ -36,8 +42,9 @@ const PROGRAMS = {
   "sent/main.ts": `export const same = (n: i32): i32 => n\n\n${MAIN}`,
   "sent/args": "--emit-header build/test/link/sent/nish.h\n",
   "sent/package.json":
-    '{ "name": "sent", "private": true, "nish": { "link": { "sources": ["probe.c"] } } }\n',
-  "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n',
+    '{ "name": "sent", "private": true, "nish": { "link": { "sources": ["probe.c"], "includeDirs": ["inc"] } } }\n',
+  "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n#include "probe.h"\n',
+  "sent/inc/probe.h": "#define PROBE 1\n",
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
   // Each of these files changes the compiles the harness makes.
@@ -157,6 +164,12 @@ const EDITS = [
     (t) => t.write("build/moved", wrapped('*" --target wasm32"*', "echo moved >&2"), 0o755),
   ],
   [
+    "the compiler's answer for the host, for a wasm32 program",
+    "wasm",
+    "output",
+    (t) => t.write("build/moved", wrapped('*" --target "*) ;; *" --link "*', "echo moved >&2"), 0o755),
+  ],
+  [
     "the compiler's portability warnings",
     "portable",
     "output",
@@ -254,6 +267,12 @@ const EDITS = [
     "link",
     (t) => t.append("examples/data.txt", "moved\n"),
   ],
+  [
+    "a path the program names from its own directory",
+    "prog",
+    "link",
+    (t) => t.append("tests/link/shelf/notes.txt", "moved\n"),
+  ],
   ["a path under std/ the program names", "prog", "link", (t) => t.append("std/license.txt", "moved\n")],
   ["package.json, where the program names it", "prog", "link", (t) => t.append("package.json", "\n")],
   ["scripts/build.sh", "prog", "link", (t) => t.append("scripts/build.sh", "# moved\n")],
@@ -265,6 +284,12 @@ const EDITS = [
   ],
   ["the harness", "prog", "link", (t) => t.append("tests/pool.js", "// moved\n")],
   ["a comment in a std/ module it imports", "prog", null, (t) => t.append("std/text.ts", "// moved\n")],
+  [
+    "a comment in a std/ module it imports by path",
+    "direct",
+    null,
+    (t) => t.append("std/text.ts", "// moved\n"),
+  ],
   [
     "a std/ module it does not import",
     "prog",
@@ -314,7 +339,7 @@ export const outputKeySections = async () => {
   makeTree(base)
   const nish = (top) => path.join(top, "build", "nish")
 
-  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite"]
+  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite", "direct"]
   const keys = await pool(names, defaultJobs(), (name) => outputKey(base, nish(base), name))
   const before = Object.fromEntries(names.map((name, i) => [name, keys[i]]))
   for (const name of names) {
@@ -328,6 +353,12 @@ export const outputKeySections = async () => {
     "output-key: a source compiled in a directory of its own is found there, with its headers",
     "runtime/sqlite/nish-sqlite.c" in inputs && "runtime/nish.h" in inputs && !("runtime" in inputs),
     Object.keys(inputs).join("\n")
+  )
+
+  check(
+    "output-key: a header found through a package's include directory is listed, and not all of runtime/",
+    "tests/link/sent" in before.sent.inputs && !("runtime" in before.sent.inputs),
+    Object.keys(before.sent.inputs).join("\n")
   )
 
   const again = movedBy(before.sent, await outputKey(base, nish(base), "sent"))
