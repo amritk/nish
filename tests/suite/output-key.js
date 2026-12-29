@@ -534,7 +534,7 @@ export const outputKeySections = async () => {
   )
 
   // Two bytes that are both bad utf8 read as one character there.
-  const byte = async (octal) => {
+  const byte = (octal) => {
     const tree = twinOf(base, path.join(scratch, `byte-${octal}`))
     compilerThat(
       '*" --link "*',
