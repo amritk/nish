@@ -261,7 +261,7 @@ import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
 import { ROOT_PACKAGE } from "../driver/packages"
 import { typedView } from "../interop/abi"
-import { wasmCarries } from "../interop/wasm"
+import { isFallibleText, isNullableText, wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
 
@@ -2091,7 +2091,8 @@ export class Emitter {
    * array argument is copied in (`nish_alloc_array_from`) and back
    * (`nish_export_out`), a typed array result copied out (`nish_export_out`),
    * a string argument in (`nish_string_from`) and a string result out
-   * (`nish_string_out`). Only what the loader bridges
+   * (`nish_string_out`), which a `Result<string, E>` reaches through its arms
+   * (`nish_arms_out`). Only what the loader bridges
    * counts (`bridgesPage`): a std module's own exports name no helper in a
    * page that imports it.
    */
@@ -2100,6 +2101,7 @@ export class Emitter {
     let arrayOut = false
     let stringIn = false
     let stringOut = false
+    let armsOut = false
     for (const sig of this.program.functions) {
       if (!bridgesPage(this.table, this.opts, sig)) {
         continue
@@ -2111,8 +2113,14 @@ export class Emitter {
           stringIn = true
         }
       }
-      if (sig.returnType === T_STRING) {
+      if (sig.returnType === T_STRING || isNullableText(this.table, sig.returnType)) {
         stringOut = true
+      } else if (isFallibleText(this.table, sig.returnType)) {
+        stringOut = true
+        armsOut = true
+        if (typedView(this.table, this.table.errOf(sig.returnType)) !== null) {
+          arrayOut = true
+        }
       } else if (typedView(this.table, sig.returnType) !== null) {
         arrayOut = true
       }
@@ -2129,6 +2137,9 @@ export class Emitter {
     }
     if (stringOut) {
       names.push("nish_string_out")
+    }
+    if (armsOut) {
+      names.push("nish_arms_out")
     }
     // The exchange area's high-water mark, read only by a page that crosses
     // values (tests/wasm-memories/drive.mjs).
@@ -2158,14 +2169,20 @@ export class Emitter {
    * `nish_string_out` and `nish_export_out` copy out that value and refuse any
    * other pointer the page passes them. Only in a page module over two memories (`crossesPage`),
    * whose runtime is `runtime-wasm.c`. It comes after a `tail`
-   * call, which only hints the call may be the last.
+   * call, which only hints the call may be the last. A `Result<string, E>` is
+   * lent by its arms (`lendArms`), at each `ret` it has: `orReturn()` writes
+   * one of its own (`emitOrReturn` in `src/codegen/result.ts`).
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
     if (!crossesPage(this.opts) || !bridgesPage(this.table, this.opts, sig)) {
       return
     }
+    if (isFallibleText(this.table, sig.returnType)) {
+      this.lendArms(sig.returnType, result)
+      return
+    }
     let elem = 0
-    if (type !== T_STRING) {
+    if (type !== T_STRING && !isNullableText(this.table, sig.returnType)) {
       const view = typedView(this.table, type)
       if (view === null) {
         return
@@ -2176,6 +2193,26 @@ export class Emitter {
     const bytes = ty === "i8*" ? result : this.fn.emitValue(`bitcast ${ty} ${result} to i8*`)
     this.declare("declare void @nish_lend_result(i8*, i64)")
     this.fn.emit(`call void @nish_lend_result(i8* ${bytes}, i64 ${elem})`)
+  }
+
+  /**
+   * Names a returned `Result<string, E>` to the runtime, which keeps a copy of
+   * its live arm for `nish_arms_out` and lends the pointer that arm holds, if
+   * any, as `nish_lend_result` does. The second operand is what the error is:
+   * 0 for a string, an array's element size, or 256 more than a scalar's width.
+   */
+  lendArms(type: i32, result: string): void {
+    const err = this.table.errOf(type)
+    const array = typedView(this.table, err)
+    let shape = 0
+    if (array !== null) {
+      shape = array.elemSize
+    } else if (err !== T_STRING) {
+      shape = 256 + this.table.alignWithPointer(err, 4)
+    }
+    const bytes = this.fn.emitValue(`bitcast ${this.llvm(type)} ${result} to i8*`)
+    this.declare("declare void @nish_lend_arms(i8*, i32)")
+    this.fn.emit(`call void @nish_lend_arms(i8* ${bytes}, i32 ${shape})`)
   }
 
   /**

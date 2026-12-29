@@ -582,6 +582,12 @@ The call is not marked when:
   smaller number;
 - the call is not the whole of the `return`.
 
+One marked call still costs a frame a level. An export of a `--profile wasm-host`
+module over two memories that answers text or a typed array names the value to
+the runtime just before its `ret`, after the call. Such an export that calls
+itself 200,000 deep overflows the stack. Recurse in a function you do not export,
+and let the export call it.
+
 This changes how much stack a recursion costs and when memory is reused, never
 what a value holds. Turning the recursion into an actual loop is the optimiser's
 job, which every build profile but `debug` runs
