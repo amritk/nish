@@ -1,12 +1,13 @@
 # WP103: why an async wait ended, and joins that cancel (`WaitOutcome`, `awaitAll`, `raceAll`)
 
-**Status: S1 is this note, and S2 is built.** S2 is the outcome codes in the
-runtime, `WaitOutcome` in `nish:async` and the `std/` callers that read it. The
-lane record and the joins are design, compiled by nobody yet. What the note
-says of the code before S2 was checked against `main` at `0808d039`. The
-outputs in [The enum spike](#the-enum-spike) are what a throwaway compiler
-printed; its code is not merged, and where S2 answers differently the text says
-so.
+**Status: S1 is this note, and S2 and S4 are built.** S2 is the outcome codes in
+the runtime, `WaitOutcome` in `nish:async` and the `std/` callers that read it.
+S4 is the lane record, the `awaitAll` of `Result`s that cancels, and the refusal
+of an `orReturn()` in a later call's arguments (NL2959). `raceAll` is design,
+compiled by nobody yet. What the note says of the code before S2 was checked
+against `main` at `0808d039`. The outputs in [The enum spike](#the-enum-spike)
+are what a throwaway compiler printed; its code is not merged, and where S2
+answers differently the text says so.
 
 This note is the design for the plan in
 [#3057](https://github.com/amritk/nish/issues/3057). Read
@@ -24,7 +25,7 @@ not be waited on, and the caller could not tell which. `httpClientWaitAsync` in
 to its own end or its own timeout, because there is no way to cancel one call
 of a join: `cancel(taskId())` cancels the whole task, the caller included.
 
-The package fixes both. S2 makes the two waits answer why they ended, S4 makes
+The package fixes both. S2 made the two waits answer why they ended, S4 made
 an `awaitAll` of `Result`s cancel the rest on the first `Err`, and S5 adds
 `raceAll`, where the first call to end cancels the rest.
 
@@ -406,7 +407,7 @@ own lane, if it has one, so `current` is the same record each time and
 rewriting `parent` changes nothing. The emitter only has to zero the records
 before the first call starts.
 
-**A parent is alive whenever it is read,** once S4 closes the gap in the next
+**A parent is alive whenever it is read,** since S4 closed the gap in the next
 section. A parent is a record in the frame of a join that is still waiting,
 because a join that has started a lane waits for all of them before its frame
 can end. The scan reads the lane of pending waits only, and a lane that has
@@ -415,9 +416,10 @@ where this would not hold, or where the wrong thing would be cancelled.
 
 ### A join that returns before it waits
 
-Today a join can start a lane and never wait for it. `emitAwaitAll` lowers the
-calls one at a time, and starts each before it lowers the next one's arguments,
-so an `orReturn()` in a later argument returns with the earlier lanes parked:
+Before S4 a join could start a lane and never wait for it. `emitAwaitAll` lowers
+the calls one at a time, and starts each before it lowers the next one's
+arguments, so an `orReturn()` in a later argument returned with the earlier
+lanes parked:
 
 ```ts
 const slow = async (n: i32): Promise<Result<i32, string>> => {
@@ -434,8 +436,8 @@ const run = async (s: string): Promise<Result<i32, string>> => {
 ```
 
 `parse` answers `Err` here, and `main` prints `returned early` and then sleeps
-for 60 ms. Built with the seed and `--allow-panics`, the program exits 0 and
-never prints `end 1`:
+for 60 ms. Built with the seed of the time and `--allow-panics`, the program
+exited 0 and never printed `end 1`:
 
 ```
 start 1
@@ -443,15 +445,15 @@ returned early
 main ends
 ```
 
-A plain join does the same, alone and inside a lane of another join. The lane
-is lost today. With lane records its pending wait would also point at a record
+A plain join did the same, alone and inside a lane of another join. The lane
+was lost. With lane records its pending wait would also point at a record
 in a frame that has ended, and the next `nish_async_lane_cancel` would read
 `parent` from whatever lies there. In the nested case that record is the outer
 join's, so a plain join, which writes none, is no safer.
 
 **S4 refuses it: `orReturn()` may not stand in the arguments of any call after a
 join's first.** This holds for every join: a plain `awaitAll`, an all-`Result`
-one, and S5's `raceAll`. It is a new diagnostic, reported at the `orReturn()`,
+one, and S5's `raceAll`. It is NL2959, reported at the `orReturn()`,
 and its message says to bind the value on a line before the join.
 [The language](LANGUAGE.md) already refuses the same thing in a thread scope:
 the parent's `orReturn` before the join (NL2394).
@@ -466,7 +468,10 @@ the parent's `orReturn` before the join (NL2394).
 - It refuses plain joins that compile today, so S4's `BREAKING CHANGE:` text
   names it. No `awaitAll` in this repository is written that way.
 
-S4 tests it with these cases, and S5 adds the first one for `raceAll`:
+S4 tests it with `reject_async_await_all_or_return` (the first row),
+`reject_async_await_all_or_return_plain` (the second) and
+`async_await_all_or_return` (the last two), and S5 adds the first one for
+`raceAll`:
 
 | Case | Expected |
 | --- | --- |
@@ -526,7 +531,8 @@ what `cancel(taskId())` does today, and it takes the same path.
   and never recycled, so the entry cannot dangle.
 
 The step runs after the ended lane has left, with the caller's own lane
-current. S4 pins the spawned half of the last case with a C probe.
+current. A C probe, `tests/link/async_lane_probe`, pins the spawned half of the
+last case.
 
 ## The joins
 
@@ -563,8 +569,7 @@ const [a, b] = await awaitAll(f(x), g(y))
 
 - When every call answers a `Result`, the first lane to end with `Err` cancels
   the others. The error types may differ.
-- When any call answers something else, it is today's join, and its IR does not
-  change.
+- When any call answers something else, it is the join it was, with the same IR.
 - Lanes start in written order and are polled in written order. If two end with
   `Err` in one poll, the lower position issues the cancel; both answers are
   bound either way.
@@ -576,10 +581,11 @@ const [a, b] = await awaitAll(f(x), g(y))
 - An `Ok` never cancels anything.
 
 There is no new name, so the shape check (`isAwaitAllShape`) and the
-call-count rule (NL2647) stand. What moves today is the form the comments in
-`std/net/fetch.ts` give, `awaitAll(fetch(a), fetch(b))`: after S4 a failed
-fetch cancels its sibling. `bench/techempower/async-db-main.ts` joins two calls
-that answer `i32`, so its IR and behaviour stay.
+call-count rule (NL2647) stand. What moved is the form the comments in
+`std/net/fetch.ts` give, `awaitAll(fetch(a), fetch(b))`: a failed fetch cancels
+its sibling (`tests/link/net_fetch_async_sibling`).
+`bench/techempower/async-db-main.ts` joins two calls that answer `i32`, so its
+IR and behaviour stay.
 
 ### `raceAll`
 
@@ -623,7 +629,7 @@ such export under Node, and a refusal says so when the program is written and
 not when it is loaded. Exporting the enum there later would lift it.
 
 The sentence is `CANCEL_REFUSAL` in `src/emit-ts/edits.ts`. It names the calls
-it refuses, so S2, S4 and S5 each move it with its pins.
+it refuses, so S2 and S4 each moved it with its pins, and S5 will.
 
 ## What it costs
 
@@ -635,13 +641,12 @@ it refuses, so S2, S4 and S5 each move it with its pins.
 | A lane record | each call of an all-`Result` `awaitAll` or a `raceAll` | 16 bytes of frame |
 | Enter, leave and the answer test | the same joins | not measured |
 | The cancel's scan | a join that cancels | linear in the wait slots |
-| `runtime-async.c`'s `.text` | every async program | measured by S2 and S4 |
+| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 174 bytes |
 
 `runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
-([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
-(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves 188
-bytes. S4 records what it adds, and raises the ceiling only if the growth does
-not fit.
+and S4 to 4,594 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
+(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves
+14 bytes for S5.
 
 No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
 would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,

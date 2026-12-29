@@ -530,7 +530,7 @@ app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
 app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
-app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -573,8 +573,8 @@ The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
 The seventh (NL4017) is a program that awaits `readable` or `writable` from
 `nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
-`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, or imports
-`WaitOutcome`: Node has no
+`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, imports
+`WaitOutcome`, or has an `awaitAll` whose every call answers a `Result`: Node has no
 wait on a descriptor and a Node promise is not a task the executor can cancel,
 so keep that program native. An `async` function that only awaits other
 `async` functions and `sleep` is written as Node async/await.

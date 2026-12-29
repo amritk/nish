@@ -114,6 +114,8 @@ available only through the import:
   `const [a, b] = await awaitAll(f(x), g(y));`.
   Each call that waits keeps its memory apart from the others', so calls that
   hold large arrays or strings across an `await` cannot disturb each other.
+  When every call answers a `Result`, the first to fail
+  [cancels the others](#when-one-call-fails).
 - `spawn(f(x))` starts `f` as a task of its own and does not wait for it.
   Nothing reads its answer, so `f` answers `void`, or a `Result` it reports
   itself.
@@ -133,6 +135,77 @@ const report = async (a: i64, b: i64): Promise<void> => {
 export const main = async (): Promise<void> => {
   const [a, b] = await awaitAll(price(1), price(2));
   spawn(report(a, b));   // 100 200
+};
+```
+
+### When one call fails
+
+If every call of an `awaitAll` answers a `Result`, the first one to answer
+`Err` cancels the others, because their answers are usually no longer wanted:
+
+<!-- nish:ok -->
+```ts
+import { awaitAll, sleep } from "nish:async";
+
+const load = async (ms: i32): Promise<Result<i32, string>> => {
+  const slept = await sleep(ms);
+  return slept ? Ok(ms) : Err("cancelled");
+};
+
+const fail = async (): Promise<Result<i32, string>> => {
+  await sleep(1);
+  return Err("not found");
+};
+
+export const main = async (): Promise<void> => {
+  const [a, b] = await awaitAll(load(60000), fail());
+  if (a.isErr()) {
+    console.log(a.error);   // cancelled
+  }
+  if (b.isErr()) {
+    console.log(b.error);   // not found
+  }
+};
+```
+
+This ends after a millisecond, not a minute.
+
+- A cancelled call is told, not stopped. The wait it is in answers at once
+  (`false` from `sleep`, `readable` and `writable`, `WaitOutcome.Cancelled` from
+  the bounded waits), its later waits do not wait, `cancelled()` is `true` in
+  it, and it goes on to its own `return`.
+- `awaitAll` still waits for every call to return, and you still get every
+  answer. A call that had finished keeps the answer it gave.
+- Only the calls of that `awaitAll`, and the calls they await, are cancelled.
+  The function that wrote it carries on, and so does a task one of them
+  started with `spawn`.
+- To let the others run to their end, make one call answer something other
+  than a `Result`: then nothing is cancelled.
+
+`orReturn()` is refused in the arguments of any call but the first (NL2959),
+because it would return while the calls before it are still running. Bind the
+value on a line before the `awaitAll`:
+
+<!-- nish:err NL2959 -->
+```ts
+import { awaitAll } from "nish:async";
+
+const parse = (text: string): Result<i32, string> => {
+  return text === "1" ? Ok(1) : Err("not one");
+};
+
+const load = async (id: i32): Promise<Result<i32, string>> => {
+  return Ok(id);
+};
+
+const both = async (text: string): Promise<Result<i32, string>> => {
+  const [a, b] = await awaitAll(load(1), load(parse(text).orReturn()));
+  return a.isOk() ? b : a;
+};
+
+export const main = async (): Promise<i32> => {
+  const r = await both("1");
+  return r.isOk() ? 0 : 1;
 };
 ```
 
@@ -588,11 +661,12 @@ same under both.
 
 `nish --emit-ts` writes an async program as the async/await it already is, so
 its output runs on Node's own and resumes in Node's order, as listed above.
-`awaitAll` is `Promise.all`, `sleep` is a `setTimeout`, and the written `entry.ts` waits for every task
-`spawn` started before it exits, so none is cut off; only the order of what
-spawned tasks print can differ
-([Back to TypeScript](../using-nish/to-typescript.md)). A program that waits
-on a socket with `readable` or `writable` cannot be written out that way yet,
-and `nish --emit-ts` refuses it (NL4017); so does one that calls
+`awaitAll` is `Promise.all` (unless every call answers a `Result`), `sleep` is a
+`setTimeout`, and the written `entry.ts` waits for every task `spawn` started
+before it exits, so none is cut off; only the order of what spawned tasks print
+can differ ([Back to TypeScript](../using-nish/to-typescript.md)). A program
+that waits on a socket with `readable` or `writable` cannot be written out that
+way yet, and `nish --emit-ts` refuses it (NL4017); so does one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, or imports `WaitOutcome` (NL4018).
+`cancelAfter`, imports `WaitOutcome`, or has an `awaitAll` whose every call
+answers a `Result` (NL4018).

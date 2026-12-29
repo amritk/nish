@@ -82,8 +82,19 @@
  * `nish_async_cancel_after` arms a deadline that cancels a task when it
  * passes, a timer in the heap that `done` takes out, and
  * `nish_async_wait_fd_within` a descriptor wait that times out when its own
- * deadline passes first. A timer leaves the heap the moment its wait is
- * answered either way (`heap_at`), so the heap holds only live timers.
+ * deadline passes first.
+ *
+ * A lane is one call of an `awaitAll` whose every call answers a `Result`:
+ * all of them run inside one task, so cancelling the task would be too wide.
+ * Each has a record (`nish_lane`) in the task's frame, current while the call
+ * runs (`nish_async_lane_enter`, `nish_async_lane_leave`), and a wait keeps the
+ * lane it was made in. `nish_async_lane_cancel` is `nish_async_cancel` for the
+ * waits of one lane and of the joins inside it, and "is this cancelled" reads
+ * the task's bit and then the lanes outward. A task never starts or resumes
+ * inside another's lane, whose record it could outlive.
+ *
+ * A timer leaves the heap the moment its wait is answered either way
+ * (`heap_at`), so the heap holds only live timers.
  *
  * The executor runs on the thread that runs `main`; its state is not shared
  * with the threads of `nish/threads`. */
@@ -176,6 +187,7 @@ typedef struct nish_wait {
   int32_t fd;        /* the registered duplicate, or -1 for a timer */
   int64_t deadline;  /* a timer's, in CLOCK_MONOTONIC nanoseconds */
   uint64_t seq;      /* a timer's place among equal deadlines */
+  nish_lane *lane;   /* the lane it was made in, or null; read only while the wait is pending and its task live */
   int32_t heap_at;   /* its place in the timer heap, or -1 */
   int32_t cancels;   /* a task's deadline: firing cancels the task, waking nothing */
 #if defined(_WIN32)
@@ -185,6 +197,7 @@ typedef struct nish_wait {
 
 static nish_task nish_async_main_task = {NULL, -1, 1, 0, 0, 0};
 static nish_task *nish_async_current = &nish_async_main_task;
+static nish_lane *nish_async_current_lane; /* the running task's innermost lane, or null */
 
 static nish_task **nish_async_tasks;
 static uint32_t nish_async_task_count;
@@ -231,9 +244,11 @@ static uint64_t nish_async_kept; /* bytes the free nodes' regions keep */
 /* The tasks started in place and not yet settled, innermost last (a task
    started in place settles before the code that started it runs on), each
    with the deadline set on it while it ran, 0 for none: armed if it
-   suspends, dropped if it finishes. */
+   suspends, dropped if it finishes; and the lane it was started in, current
+   again once it settles. */
 typedef struct {
   nish_task *task;
+  nish_lane *lane;
   int64_t due;
 } nish_inline;
 static nish_inline *nish_async_inline;
@@ -384,9 +399,10 @@ void *nish_async_start(int32_t kind, uint64_t bytes, void **prev) {
   t->flags = NISH_TASK_INLINE;
   if (nish_async_inline_len == nish_async_inline_cap)
     nish_async_inline = nish_async_grow(nish_async_inline, &nish_async_inline_cap, sizeof *nish_async_inline);
-  nish_async_inline[nish_async_inline_len++] = (nish_inline){t, 0};
+  nish_async_inline[nish_async_inline_len++] = (nish_inline){t, nish_async_current_lane, 0};
   *prev = nish_async_current;
   nish_async_current = t;
+  nish_async_current_lane = NULL;
   nish_region_enter(t->region);
   return t;
 }
@@ -396,6 +412,7 @@ void *nish_async_enter(void *node) {
   nish_task *t = node;
   nish_task *prev = nish_async_current;
   nish_async_current = t;
+  nish_async_current_lane = NULL;
   if (t->region) nish_region_enter(t->region);
   return prev;
 }
@@ -465,10 +482,11 @@ static void nish_async_arm(nish_task *t, int64_t due);
    `finished` is emptied and its node put back while its region is still
    entered, with no deadline ever armed; one that waits leaves its region,
    counts as live and has the deadline set on it while it ran armed. Either
-   way `prev` runs again. */
+   way `prev` runs again, in the lane it was in. */
 void nish_async_settle(void *node, void *prev, int32_t finished) {
   nish_task *t = node;
   int64_t due = nish_async_inline[--nish_async_inline_len].due;
+  nish_async_current_lane = nish_async_inline[nish_async_inline_len].lane;
   t->flags &= ~NISH_TASK_INLINE;
   if (finished) {
     nish_async_unqueue(t);
@@ -519,6 +537,7 @@ static uint32_t nish_async_wait_new(void) {
   w->fd = -1;
   w->deadline = 0;
   w->seq = 0;
+  w->lane = nish_async_current_lane;
   w->heap_at = -1;
   w->cancels = 0;
   return slot;
@@ -647,16 +666,26 @@ static void nish_async_expire(uint32_t slot) {
 
 /* ---- Cancellation -------------------------------------------------------- */
 
+/* End as cancelled each wait `t` has pending: with a `lane` of the task's,
+   only those made in it or in a lane inside it. Every chain ends at null, so
+   a null `lane` takes them all. The task is matched before a wait's lane is
+   read, because the lane lies in the frame of its own task. */
+static void nish_async_cancel_waits(nish_task *t, const nish_lane *lane) {
+  for (uint32_t slot = 0; slot < nish_async_wait_count; slot++) {
+    nish_wait *w = &nish_async_waits[slot];
+    if (w->state != NISH_WAIT_PENDING || w->cancels || w->task != t->index || w->task_gen != t->gen) continue;
+    const nish_lane *l = w->lane;
+    while (l && l != lane) l = l->parent;
+    if (l == lane) nish_async_fire(slot, NISH_OUTCOME_CANCELLED);
+  }
+}
+
 /* Mark `t` cancelled and end each wait it has pending. */
 static void nish_async_cancel_task(nish_task *t) {
   if (t->flags & NISH_TASK_CANCELLED) return;
   t->flags |= NISH_TASK_CANCELLED;
   nish_async_disarm(t);
-  for (uint32_t slot = 0; slot < nish_async_wait_count; slot++) {
-    nish_wait *w = &nish_async_waits[slot];
-    if (w->state == NISH_WAIT_PENDING && !w->cancels && w->task == t->index && w->task_gen == t->gen)
-      nish_async_fire(slot, NISH_OUTCOME_CANCELLED);
-  }
+  nish_async_cancel_waits(t, NULL);
 }
 
 /* Take out `t`'s armed deadline, if it has one. */
@@ -698,9 +727,31 @@ int32_t nish_async_cancel(int64_t handle) {
   return 1;
 }
 
-/* Whether the running task is cancelled. */
+/* Whether the running code is cancelled: its task, its lane, or a lane around that one. */
 int32_t nish_async_cancelled(void) {
-  return (nish_async_current->flags & NISH_TASK_CANCELLED) != 0;
+  if (nish_async_current->flags & NISH_TASK_CANCELLED) return 1;
+  for (const nish_lane *l = nish_async_current_lane; l; l = l->parent)
+    if (l->flags & NISH_LANE_CANCELLED) return 1;
+  return 0;
+}
+
+/* Run in `lane`, inside the lane that is current. */
+void nish_async_lane_enter(nish_lane *lane) {
+  lane->parent = nish_async_current_lane;
+  nish_async_current_lane = lane;
+}
+
+/* Back to the lane `lane` is inside. */
+void nish_async_lane_leave(nish_lane *lane) {
+  nish_async_current_lane = lane->parent;
+}
+
+/* Mark `lane`, one of the running task's, cancelled and end each wait pending
+   in it or in a lane inside it. */
+void nish_async_lane_cancel(nish_lane *lane) {
+  if (lane->flags & NISH_LANE_CANCELLED) return;
+  lane->flags |= NISH_LANE_CANCELLED;
+  nish_async_cancel_waits(nish_async_current, lane);
 }
 
 /* Cancel the task `handle` names `ms` milliseconds from now, in place of any
@@ -729,6 +780,7 @@ static void nish_async_arm(nish_task *t, int64_t due) {
   nish_async_current = running;
   nish_wait *w = &nish_async_waits[slot];
   w->cancels = 1;
+  w->lane = NULL; /* the task's, whichever lane set it */
   w->deadline = due;
   w->seq = nish_async_seq++;
   nish_async_heap_push(slot);
@@ -741,7 +793,7 @@ static void nish_async_arm(nish_task *t, int64_t due) {
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   uint32_t slot = nish_async_wait_new();
   if (fd < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
-  if (nish_async_current->flags & NISH_TASK_CANCELLED)
+  if (nish_async_cancelled())
     return nish_async_fired_now(slot, NISH_OUTCOME_CANCELLED);
 #if defined(_WIN32)
   /* Only a socket can be waited on: anything else (a file, a pipe, the
@@ -821,11 +873,11 @@ uint64_t nish_async_wait_fd_within(int32_t fd, int32_t dir, int32_t ms) {
 }
 
 /* A wait for `ms` milliseconds; a negative `ms` (Failed) and a
-   cancelled task (Cancelled) answer at once. */
+   cancelled task or lane (Cancelled) answer at once. */
 uint64_t nish_async_sleep(int32_t ms) {
   uint32_t slot = nish_async_wait_new();
   if (ms < 0) return nish_async_fired_now(slot, NISH_OUTCOME_FAILED);
-  if (nish_async_current->flags & NISH_TASK_CANCELLED)
+  if (nish_async_cancelled())
     return nish_async_fired_now(slot, NISH_OUTCOME_CANCELLED);
   nish_async_waits[slot].deadline = nish_async_now() + (int64_t)ms * 1000000;
   nish_async_waits[slot].seq = nish_async_seq++;

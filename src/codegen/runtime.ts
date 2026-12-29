@@ -361,6 +361,20 @@ export class RuntimeTable {
     this.add(
       mayNotReturn("nish_async_cancelled", "declare noundef i32 @nish_async_cancelled()", EFFECT_WRITE)
     )
+    // WP103: the lanes of an `awaitAll` of `Result`s.
+    this.add(
+      mayNotReturn("nish_async_lane_enter", "declare void @nish_async_lane_enter(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn("nish_async_lane_leave", "declare void @nish_async_lane_leave(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn(
+        "nish_async_lane_cancel",
+        "declare void @nish_async_lane_cancel(i8* nonnull)",
+        EFFECT_WRITE
+      )
+    )
     this.add(
       mayNotReturn(
         "nish_async_cancel_after",

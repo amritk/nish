@@ -13,12 +13,13 @@
  */
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
+import { resultMethodName } from "../../codegen/result"
 import { unwrapParens } from "../../codegen/util"
 import { BuiltinExport } from "../../checker/nish-modules"
-import { AwaitEdge, FunctionSig } from "../../checker/program"
+import { AwaitEdge, CheckedProgram, FunctionSig } from "../../checker/program"
 import { recordRegionCall } from "../region/rules"
 import { Scope } from "../../checker/symbols"
-import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, isNumeric } from "../../checker/types"
+import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, TypeTable, isNumeric } from "../../checker/types"
 import { Node, NodeKind, isPlainSlot } from "../../syntax/nodes"
 
 /** `awaitAll`'s arity, WP24 §9.3's fixed-arity join. */
@@ -27,6 +28,10 @@ const AWAIT_ALL_MAX: i32 = 8
 
 const AWAIT_ALL_FORM: string =
   "`awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls"
+
+/** An `orReturn()` that would leave the function with earlier calls of the join started. */
+const AWAIT_ALL_OR_RETURN: string =
+  "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`"
 
 /** `what` written outside an `async` function, where there is no task to suspend. */
 export const outsideAsyncMessage = (what: string): string =>
@@ -481,6 +486,20 @@ export const isAwaitAllShape = (decl: Node): boolean => {
   return init.kind === NodeKind.Unary && init.text === "await" && directCall(init.children[0]) !== null
 }
 
+/**
+ * Whether the `awaitAll` of `calls` cancels its other calls when one answers
+ * `Err`: every one of them answers a `Result`.
+ */
+export const cancelsOnErr = (program: CheckedProgram, table: TypeTable, calls: Node[]): boolean => {
+  for (const call of calls) {
+    const callee = program.nodeCallees[unwrapParens(call).id]
+    if (callee === null || !table.isResult(callee.returnType)) {
+      return false
+    }
+  }
+  return true
+}
+
 /** NL2193: a pattern over an `await` that is not `awaitAll(...)`'s. */
 const AWAIT_PATTERN: string =
   "A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name"
@@ -516,6 +535,23 @@ export const awaitPatternMessage = (ctx: CheckContext, decl: Node, pattern: Node
     }
   }
   return `${AWAIT_ALL_FORM}; each slot is a plain name, with no default, rest or nested pattern`
+}
+
+/** The first `orReturn()` that runs when `node`, a checked expression, is evaluated: one in an arrow's body does not. */
+const orReturnIn = (ctx: CheckContext, node: Node): Node | null => {
+  if (node.kind === NodeKind.Arrow) {
+    return null
+  }
+  if (node.kind === NodeKind.Call && resultMethodName(ctx.program, ctx.table, node) === "orReturn") {
+    return node
+  }
+  for (const child of node.children) {
+    const found = orReturnIn(ctx, child)
+    if (found !== null) {
+      return found
+    }
+  }
+  return null
 }
 
 /**
@@ -554,6 +590,12 @@ export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: S
     }
     const callee = checkTakenCall(ctx, taken, scope, "awaitAll")
     if (callee === null) {
+      return null
+    }
+    // The first call's arguments run before any call of the join has started.
+    const early: Node | null = types.length > 0 ? orReturnIn(ctx, taken) : null
+    if (early !== null) {
+      ctx.error(early, AWAIT_ALL_OR_RETURN)
       return null
     }
     recordAwait(ctx, callee, taken)

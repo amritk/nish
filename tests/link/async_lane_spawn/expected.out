@@ -1,0 +1,5 @@
+join: spawner cancelled, refused
+join: spawner cancelled, refused
+child: slept true and true, cancelled() false
+child: slept true and true, cancelled() false
+main: slept true

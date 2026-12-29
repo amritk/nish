@@ -70,6 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
+import { cancelsOnErr, isAwaitAllShape } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -150,11 +151,11 @@ const WAIT_REFUSAL: string =
   "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native"
 
 /**
- * The message the bounded waits and the cancellation calls of `nish:async`
- * carry: Node's timers and promises have no task a cancel could reach.
+ * The message the bounded waits, the cancellation calls and a join that
+ * cancels carry: Node's timers and promises have no task a cancel could reach.
  */
 export const CANCEL_REFUSAL: string =
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
@@ -694,6 +695,12 @@ const ambientCallee = (walk: Walk, node: Node): string => {
  * as where `helperName` aliased it, else the empty string.
  */
 const observe = (walk: Walk, node: Node): string => {
+  if (walk.untyped && node.kind === NodeKind.VarDecl && isAwaitAllShape(node)) {
+    // An untyped body binds no call, so whether the join is one of `Result`s,
+    // which is refused, is unknown.
+    walk.missType()
+    return ""
+  }
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
     return ""
@@ -730,6 +737,10 @@ const observe = (walk: Walk, node: Node): string => {
     return ""
   }
   if (isExecutorCall(name) && name !== "async.sleep") {
+    walk.refuse(node, CANCEL_REFUSAL)
+    return ""
+  }
+  if (name === "async.awaitAll" && cancelsOnErr(program, walk.table, node.children[1].children)) {
     walk.refuse(node, CANCEL_REFUSAL)
     return ""
   }

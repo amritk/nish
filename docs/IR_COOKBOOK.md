@@ -15126,6 +15126,24 @@ bad:
 ```
 <!-- cookbook:end async-await-all -->
 
+### `awaitAll` of `Result`s: a lane record per call
+
+When every call of the join answers a `Result`, each also gets a `%nish_lane`
+record in the caller's frame (`{ parent, flags }`, 16 bytes), zeroed before the
+first call starts. `@nish_async_lane_enter` and `@nish_async_lane_leave` go
+around every stretch a call runs, its first resume and each later one, so a
+wait it makes knows the lane it belongs to. Where a call ends, its answer's
+discriminant is tested, and an `Err` calls `@nish_async_lane_cancel` on every
+other record: a call that is parked wakes with its wait answered cancelled, one
+that has not started yet starts cancelled, and one that has ended is not
+touched. The join is done when every slot is `0`, as before, so a cancelled
+call still runs to its `return`. A join with one call that answers anything
+else has none of this (`tests/cases/async_await_all_results`,
+`tests/link/async_lane_cancel`).
+
+<!-- cookbook:begin async-await-all-results -->
+<!-- cookbook:end async-await-all-results -->
+
 ### Cancelling a task, and a bounded wait
 
 `taskId()` is `@nish_async_task_id`, the running task's handle (`0` in
