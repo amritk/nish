@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 949 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 950 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17648,4 +17648,12 @@ The message of an error contains:
 
 ```log
 `: import `WaitOutcome` from `
+```
+
+## NL2959
+
+The message of an error contains:
+
+```log
+…, and a freestanding wasm32 build links none
 ```
