@@ -17,14 +17,18 @@ body {
   margin: 0;
 }
 
-/* The text stays in sight while the checklist scrolls under it. */
+/* The text stays in sight while the checklist scrolls under it. An open keyboard
+   makes this shorter and leaves the canvas as it is: a canvas that takes a new
+   size is empty for a frame, which is seen as a flash. Clipped and not hidden,
+   where a browser can, so that nothing scrolls the canvas inside it. */
 #stage {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 60vh;
-  height: 60svh;
+  max-height: 60vh;
+  max-height: 60svh;
   overflow: hidden;
+  overflow: clip;
   background: #16181d;
   border-bottom: 1px solid #2c313a;
   box-sizing: border-box;
@@ -33,7 +37,8 @@ body {
 #text {
   display: block;
   width: 100%;
-  height: 100%;
+  height: calc(60vh - 1px);
+  height: calc(60svh - 1px);
   outline: none;
   touch-action: none;
   -webkit-user-select: none;

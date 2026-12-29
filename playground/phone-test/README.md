@@ -36,3 +36,6 @@ line here, and that deploys it.
 - A finger that lands on coasting text stops it, and now also scrolls it when it
   goes on to drag. That whole drag did nothing before, so of two quick flicks the
   second was lost.
+- An open keyboard covers the end of the canvas and no longer changes its size.
+  A canvas that takes a new size is empty until the next frame, and that was the
+  flash when the box lost the focus and when it got it back.

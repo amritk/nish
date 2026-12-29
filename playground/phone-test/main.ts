@@ -74,6 +74,7 @@ const SMOOTH: f64 = 0.2
 const STILL: f64 = 0.05
 const NONE: f64 = 0
 const ONE_LINE: f64 = 1000000000
+const SIGHT_MAX: i32 = 1000000000
 
 const PAPER: i32 = 0x16181d
 const INK: i32 = 0xe6e8ec
@@ -115,6 +116,8 @@ class Editor {
   scale: f64 = 1
   width: i32 = 0
   height: i32 = 0
+  // How much of the canvas shows, from its top: a keyboard covers the rest.
+  sight: i32 = SIGHT_MAX
   scroll: f64 = 0
   // The whole pixels the kept picture is scrolled by, and whether anything but
   // the scroll has changed since it was painted.
@@ -158,14 +161,17 @@ const theEditor = (): Editor => {
 
 const rowHeight = (e: Editor): f64 => ROW * e.scale
 
+// Where the text in sight ends.
+const bottomEdge = (e: Editor): f64 => toF64(Math.min(e.height, e.sight))
+
 // What a selection's handle needs under its row: itself, and a row to be clear of
-// the last one on the canvas, where a finger starts the text scrolling.
+// the last one in sight, where a finger starts the text scrolling.
 const handleRoom = (e: Editor): f64 => rowHeight(e) + 2.0 * HANDLE * e.scale
 
-// The text can always leave the canvas by a handle's room, so that a selection
+// The text can always leave the edge by a handle's room, so that a selection
 // on the last line has it, and nothing jumps when the selection goes.
 const clampScroll = (e: Editor, to: f64): f64 => {
-  const most = toF64(GRID[GRID_ROWS]) * rowHeight(e) + PAD * e.scale + handleRoom(e) - toF64(e.height)
+  const most = toF64(GRID[GRID_ROWS]) * rowHeight(e) + PAD * e.scale + handleRoom(e) - bottomEdge(e)
   return Math.max(NONE, Math.min(to, most))
 }
 
@@ -189,9 +195,18 @@ const reveal = (e: Editor): void => {
   const bottom = top + rowHeight(e) + PAD * e.scale + under
   if (top < e.scroll) {
     scrollTo(e, top)
-  } else if (bottom > e.scroll + toF64(e.height)) {
-    scrollTo(e, bottom - toF64(e.height))
+  } else if (bottom > e.scroll + bottomEdge(e)) {
+    scrollTo(e, bottom - bottomEdge(e))
   }
+}
+
+// After a change of what is in sight.
+const keepInSight = (e: Editor): void => {
+  e.scroll = clampScroll(e, e.scroll)
+  if (e.following) {
+    reveal(e)
+  }
+  e.version += 1
 }
 
 const choose = (e: Editor, anchor: i32, head: i32): void => {
@@ -326,7 +341,7 @@ const dragHandle = (e: Editor, x: f64, y: f64, steps: f64): void => {
   // Held at an edge, it brings more of the text in: a quarter row a step.
   if (y < rowHeight(e)) {
     scrollTo(e, e.scroll - (rowHeight(e) / 4.0) * steps)
-  } else if (y > toF64(e.height) - rowHeight(e)) {
+  } else if (y > bottomEdge(e) - rowHeight(e)) {
     scrollTo(e, e.scroll + (rowHeight(e) / 4.0) * steps)
   }
   // Not kept on its row: the end of a row is a place for a selection to end.
@@ -521,11 +536,7 @@ const resize = (e: Editor, width: i32, height: i32): boolean => {
   while (toI32(e.lines.length) < seen) {
     e.lines.push(new TextLines())
   }
-  e.scroll = clampScroll(e, e.scroll)
-  if (e.following) {
-    reveal(e)
-  }
-  e.version += 1
+  keepInSight(e)
   e.stale = true
   return true
 }
@@ -673,6 +684,20 @@ export const setScale = (scale: f64): void => {
     e.drag.slop = SLOP * scale
     // Whatever the canvas measures now, the next frame lays out again.
     e.width = 0
+    requestRedraw()
+  }
+}
+
+/**
+ * Tells the program how many of the canvas's rows of pixels show, from its top.
+ * A keyboard that opens changes this and not the canvas's size, because a canvas
+ * that takes a new size is empty until the next frame, which is seen as a flash.
+ */
+export const setSight = (height: i32): void => {
+  const e = theEditor()
+  if (height > 0 && height !== e.sight) {
+    e.sight = height
+    keepInSight(e)
     requestRedraw()
   }
 }

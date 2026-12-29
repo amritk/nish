@@ -70,6 +70,7 @@ const N = {
   held: "a handle held at an edge scrolls, and the selection stops at its cap",
   tapHandle: "a tap on a handle puts the cursor under the finger and opens the keyboard",
   words: "a long press takes a letter's word up to the punctuation, and an emoji alone",
+  noFlash: "the picture stays when the box or the page loses the focus and gets it back",
   handleRoom: "a selection brought into sight leaves its handle clear of the edge that scrolls",
   fastHold: "on a 144 Hz screen, and on a busy page, a held finger selects its word",
   fastCoast: "on a 144 Hz screen the coasting ends, and the next tap moves the cursor",
@@ -239,7 +240,8 @@ const pureChecks = (record) => {
 export const pageKit = () => {
   // SwiftShader loses its device when a canvas is configured on it, so the page
   // draws into a texture of ours instead; see also tests/gfx/chromium.js.
-  const frame = { texture: null }
+  // It counts the times that ours is emptied, as the browser empties its own.
+  const frame = { texture: null, emptied: 0 }
   const real = HTMLCanvasElement.prototype.getContext
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
     if (kind !== "webgpu") {
@@ -247,6 +249,7 @@ export const pageKit = () => {
     }
     return {
       configure: ({ device, format, viewFormats = [] }) => {
+        frame.emptied++
         frame.texture?.destroy()
         frame.device = device
         frame.format = format
@@ -285,7 +288,7 @@ export const pageKit = () => {
       scrolled: module.scrolled() / scale,
       x: module.cursorX() / scale,
       y: module.cursorY() / scale,
-      height: canvas.clientHeight,
+      height: document.getElementById("stage").clientHeight,
       width: canvas.clientWidth,
       arena: module.views().storage.ARENA[0],
       focused: document.activeElement === box(),
@@ -461,6 +464,7 @@ export const pageKit = () => {
     ink,
     composition,
     input,
+    emptied: () => frame.emptied,
     nextFrame,
     open,
     pixels,
@@ -658,6 +662,58 @@ const browserChecks = async (record, browser, url, head) => {
       ["the rows painted", seen.map(({ painted }) => painted), seen.map(({ moved }) => Math.abs(moved))],
       ["what painting it all gives", seen.map(({ whole }) => whole), seen.map(() => ({ changed: 0, painted: 0 }))],
     ])
+  }
+
+  const noFlashCheck = async ({ second, tapAt }) => {
+    const { page } = second
+    await page.evaluate(() => {
+      globalThis.moveViewport({ height: innerHeight, offsetTop: 0 })
+      return globalThis.kit.open(`|${"some words\n".repeat(80)}`)
+    })
+    await tapAt(second, PAD + 3 * ADVANCE, PAD + 2.5 * ROW)
+    const got = await page.evaluate(async () => {
+      const { kit, moveViewport } = globalThis
+      const box = kit.box()
+      const keyboard = async (height) => {
+        moveViewport({ height })
+        await kit.rest(200)
+      }
+      // As Android does it: the window and its focused element are told, and
+      // the element is still the active one.
+      const page = (hidden) => {
+        Object.defineProperty(document, "visibilityState", { value: hidden ? "hidden" : "visible", configurable: true })
+        for (const target of [box, window]) {
+          target.dispatchEvent(new FocusEvent(hidden ? "blur" : "focus"))
+        }
+        document.dispatchEvent(new Event("visibilitychange"))
+      }
+      await keyboard(300)
+      const had = await kit.pixels()
+      const first = kit.emptied()
+      const seen = []
+      const look = async (what) => {
+        seen.push([what, kit.emptied() - first, kit.rowsChanged(had, await kit.pixels())])
+      }
+      box.blur()
+      await keyboard(innerHeight)
+      await look("the box left")
+      box.focus({ preventScroll: true })
+      await keyboard(300)
+      await look("the box again")
+      page(true)
+      await keyboard(innerHeight)
+      await look("the page left")
+      page(false)
+      await keyboard(300)
+      await look("the page again")
+      delete document.visibilityState
+      return seen
+    })
+    compare(
+      record,
+      N.noFlash,
+      got.map(([what, ...changes]) => [`${what}: times emptied, rows changed`, changes, [0, 0]])
+    )
   }
 
   const gestureChecks = async ({ main, page, state, drag, still, tapAt, put }) => {
@@ -1795,6 +1851,7 @@ const browserChecks = async (record, browser, url, head) => {
       ["the text", (await second.page.evaluate(() => globalThis.kit.text())) === text, true],
     ])
   }
+  await noFlashCheck({ second, tapAt })
   await secondChecks({ second, drag, still, tapAt })
   {
     // A word on the last row in sight, then a keyboard that takes the rows under the middle.

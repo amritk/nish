@@ -195,15 +195,24 @@ const run = async () => {
 
   let version = -1
   let width = 0
+  let height = 0
   const frame = () => {
     if (canvas.clientWidth > 0) {
-      module.setScale(canvas.width / canvas.clientWidth)
+      const scale = canvas.width / canvas.clientWidth
+      module.setScale(scale)
+      module.setSight(Math.round(stage.clientHeight * scale))
     }
-    if (module.version() !== version || canvas.width !== width) {
-      version = module.version()
+    if (canvas.width !== width || canvas.height !== height) {
+      // Each one empties the canvas for a frame.
+      tally.add({ type: "canvas resize" })
+      version = -1
       width = canvas.width
+      height = canvas.height
+    }
+    if (module.version() !== version) {
+      version = module.version()
       const top = module.cursorY() * (canvas.clientWidth / Math.max(1, canvas.width))
-      box.style.top = `${Math.max(0, Math.min(top, canvas.clientHeight - ROW))}px`
+      box.style.top = `${Math.max(0, Math.min(top, stage.clientHeight - ROW))}px`
       mirror.follow()
       runner.request()
     }
@@ -234,6 +243,7 @@ const count = () => {
       tally.add(event)
     }
   })
+  document.addEventListener("visibilitychange", () => tally.add({ type: `page ${document.visibilityState}` }))
   window.visualViewport?.addEventListener("resize", (event) => tally.add({ type: `viewport ${event.type}` }))
 }
 
