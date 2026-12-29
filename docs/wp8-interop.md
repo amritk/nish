@@ -141,8 +141,9 @@ What the C header names as not declared, this file names too.
   that could leave a handle's pointer in an object that outlives the handle.
   The object is one that reaches a `declare class` struct, where C may keep a
   pointer, and the call has it beside a handle, beside a second such object,
-  or with a handle to answer. What C keeps inside a handle it was given is a
-  matter of the C contract: the bindings cannot see it.
+  or with a handle to answer. An interface, `Error` included, reaches one when
+  any class in the program that implements it does. What C keeps inside a handle
+  it was given is a matter of the C contract: the bindings cannot see it.
 - **Names.** A Rust keyword, or a name the file uses itself, takes a `_`.
 
 `--emit-cargo <file.rs>` (`src/interop/cargo.ts`) writes the build script's

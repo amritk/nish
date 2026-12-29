@@ -26,7 +26,6 @@ Index.constructor(this: Index): void: only `ffi::Index_constructor`; it fills me
 fillFault(line: Line, fault: Fault): boolean: only `ffi::fillFault`; it could leave a handle's pointer in an object that outlives the handle.
 fillCrate(line: Line, crate: Crate): number: only `ffi::fillCrate`; it could leave a handle's pointer in an object that outlives the handle.
 fillShelf(line: Line, shelf: Shelf): number: only `ffi::fillShelf`; it could leave a handle's pointer in an object that outlives the handle.
-Snag.constructor(this: Snag, id: number): void: only `ffi::Snag_constructor`; it fills memory the caller has.
 Log.constructor(this: Log, last: Error): void: only `ffi::Log_constructor`; it fills memory the caller has.
 Batch.constructor(this: Batch, all: Error[]): void: only `ffi::Batch_constructor`; it fills memory the caller has.
 Attempt.constructor(this: Attempt, end: Result<number, Error>): void: only `ffi::Attempt_constructor`; it fills memory the caller has.

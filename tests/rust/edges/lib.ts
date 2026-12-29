@@ -2,6 +2,8 @@
 // a value no enum member has, names that are Rust keywords or the generated
 // file's own, and types with no safe form. host.rs holds the C side.
 
+import { slotIn, snagged } from "./snag"
+
 export enum Level {
   Low = -2,
   High = 7,
@@ -257,24 +259,11 @@ export const fillCrate = (line: Line, crate: Crate): i32 => line.id ^ crate.exte
 export const fillShelf = (line: Line, shelf: Shelf): i32 => line.id ^ shelf.slots.size
 export const fillIndex = (line: Line, index: Index): i32 => line.id ^ index.ids.size
 
-/**
- * An error with a place, which every `Error` can stand for: an interface shows
- * its own fields, and `findCause` answers the class again.
- */
-export class Snag implements Error {
-  readonly name: string = "Snag"
-  readonly message: string = "snagged"
-  readonly cause: Error | null = null
-  readonly slot: Slot
-  constructor(id: i32) {
-    this.slot = new Slot(id)
-  }
-}
-/** Leaves `line`'s pointer in the `Snag` that `e` is or wraps. */
+/** Leaves `line`'s pointer in the `Snag` of snag.ts that `e` is or wraps. */
 const fillError = (line: Line, e: Error): void => {
-  const snag: Snag | null = findCause(e)
-  if (snag !== null) {
-    line.fill(snag.slot)
+  const slot = slotIn(e)
+  if (slot !== null) {
+    line.fill(slot)
   }
 }
 /** Where an `Error` can be in an object. */
@@ -318,14 +307,14 @@ export class Diary {
     this.logs.set("a", log)
   }
 }
-export const newError = (id: i32): Error => new Snag(id)
-export const newLog = (id: i32): Log => new Log(new Snag(id))
+export const newError = (id: i32): Error => snagged(id)
+export const newLog = (id: i32): Log => new Log(snagged(id))
 export const newTrace = (): Trace => new Trace()
-export const newBatch = (id: i32): Batch => new Batch([new Snag(id)])
+export const newBatch = (id: i32): Batch => new Batch([snagged(id)])
 export const newAttempt = (id: i32): Attempt => new Attempt(Err(newError(id)))
-export const newBox = (id: i32): Box<Error> => new Box<Error>(new Snag(id))
-export const newParcel = (id: i32): Parcel => new Parcel(new Box<Error>(new Snag(id)))
-export const newDiary = (id: i32): Diary => new Diary(new Log(new Snag(id)))
+export const newBox = (id: i32): Box<Error> => new Box<Error>(snagged(id))
+export const newParcel = (id: i32): Parcel => new Parcel(new Box<Error>(snagged(id)))
+export const newDiary = (id: i32): Diary => new Diary(new Log(snagged(id)))
 export const noteError = (line: Line, e: Error): void => fillError(line, e)
 export const noteMaybeError = (line: Line, e: Error | null): void => {
   if (e !== null) {
@@ -334,7 +323,7 @@ export const noteMaybeError = (line: Line, e: Error | null): void => {
 }
 export const noteLog = (line: Line, log: Log): void => fillError(line, log.last)
 export const noteTrace = (line: Line, trace: Trace): void => {
-  const snag = new Snag(line.id)
+  const snag = snagged(line.id)
   fillError(line, snag)
   trace.last = snag
 }
@@ -355,7 +344,7 @@ export const noteDiary = (line: Line, diary: Diary): void => {
 }
 /** An `Error` that holds `line`'s pointer, and the object another call would keep it in. */
 export const errorOf = (line: Line): Error => {
-  const snag = new Snag(line.id)
+  const snag = snagged(line.id)
   fillError(line, snag)
   return snag
 }
