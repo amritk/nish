@@ -2171,9 +2171,9 @@ export const main = (): i32 => {
 A field is a plain `u32` or `f64` to the rest of the program. Three rules keep
 this safe:
 
-- A pointer may not share its bytes with another field (NL2970), since writing
+- A pointer may not share its bytes with another field (NL2972), since writing
   the other field would make up an address.
-- An exported function may not name one of these classes (NL2974).
+- An exported function may not name one of these classes (NL2976).
 - An offset is a fact of one target, so a struct with a pointer or a `long`
   before the field needs one class per target.
 

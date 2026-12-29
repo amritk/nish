@@ -9116,7 +9116,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
     `ffi_array_field_union`), and a C union and a bitfield are written as
     [C struct layouts](#c-struct-layouts) says. A ranged integer is not a
     bitfield: `` a C bitfield is written with its integer type and its width
-    in bits, as in `CBits<u32, 3>` `` (NL2981, `ffi_array_field_bitfield`).
+    in bits, as in `CBits<u32, 3>` `` (NL2983, `ffi_array_field_bitfield`).
   - Under `-g` a debugger sees C's array type, with the element count
     (`tests/ffi-struct.js`).
 - **A field is plain and has no initializer, and a class with fields has
@@ -9128,7 +9128,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   [A binding exported from one module](#a-binding-exported-from-one-module)) —
   each pinned by a `reject_ffi_struct_*` case.
 - **It crosses an export of a native build**, unless its layout is
-  [stated](#c-struct-layouts) (NL2974). An exported function, a
+  [stated](#c-struct-layouts) (NL2976). An exported function, a
   method of an exported class or a field of one may name it, or a type that
   holds it, and `--emit-header` writes the struct's definition with a static
   assertion on its size and on the offset of every field, so a host compiled
@@ -9256,8 +9256,8 @@ is a load or a store, except that a bitfield's masks and shifts too
 - **A bitfield keeps its low `N` bits.** A read is sign-extended for a signed
   `T`, and a write leaves the neighbouring bits alone. As an expression,
   `f.mode = v` is `v`, not the bits that were kept, where C gives the bits.
-  `T` is an integer type from `i8` to `u64` (NL2969), and `N` is at most its
-  width (NL2964, `tests/link/ffi_c_layout_form`).
+  `T` is an integer type from `i8` to `u64` (NL2971), and `N` is at most its
+  width (NL2966, `tests/link/ffi_c_layout_form`).
 - **The bitfield rule is the target's.** Linux, macOS and wasm32 follow the
   Itanium C++ ABI, and Windows follows Microsoft's: there a bitfield never
   shares a unit with one whose type has another size. `CPacked` is the attribute on each
@@ -9272,14 +9272,14 @@ is a load or a store, except that a bitfield's masks and shifts too
   are there as its own type. A pointer read out of an integer's bytes would be
   one the program made up: `` only the pointer-free members of a C union may
   overlap, since nothing in the struct says which one was written last ``
-  (NL2970).
-- **The size must fit.** `CSized` is a multiple of the alignment and holds
-  every field (NL2971), and a class that lists no field takes no marker
   (NL2972).
+- **The size must fit.** `CSized` is a multiple of the alignment and holds
+  every field (NL2973), and a class that lists no field takes no marker
+  (NL2974).
 - **An under-aligned nested struct is not passed to C.** C reads a `struct
   pair` at an address its alignment divides, and one inside a packed struct may
   not be at such an address: `` sits at an address that is only a multiple of
-  1 `` (NL2973, `tests/link/ffi_c_layout_misaligned`). Its fields read and
+  1 `` (NL2975, `tests/link/ffi_c_layout_misaligned`). Its fields read and
   write as any do.
 - **By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
   one, and `node tests/run.js abi-conformance` compares the size, the
@@ -9288,11 +9288,11 @@ is a load or a store, except that a bitfield's masks and shifts too
 - **It does not cross an export.** The C header `--emit-header` writes
   describes a struct by its fields alone, so an exported function may not name
   a marked class, one with a C union, or one that holds either: `` export a function that takes the
-  values it needs `` (NL2974, `tests/link/ffi_c_layout_export`). The refusal
+  values it needs `` (NL2976, `tests/link/ffi_c_layout_export`). The refusal
   does not wait for the flag.
 - **Refused anywhere else.** The first three are written only after
-  `implements` on a `declare class` (NL2963), and the other two only as the
-  whole type of a field of one (NL2962, `tests/link/ffi_c_layout_place`). A
+  `implements` on a `declare class` (NL2965), and the other two only as the
+  whole type of a field of one (NL2964, `tests/link/ffi_c_layout_place`). A
   module that declares or imports a type of one of these names means its own
   (`tests/link/ffi_c_layout_shadow`).
 
@@ -9338,15 +9338,15 @@ const code = (e: Event): i32 => {
   the union past the member stay as they were.
 - **The tag is not written alone** where a member holds a pointer, since the
   next read would take a pointer out of another member's bytes: `` assign the
-  whole union, which sets the tag `` (NL2978, `tests/link/ffi_c_union_use`).
+  whole union, which sets the tag `` (NL2980, `tests/link/ffi_c_union_use`).
   Where every member is plain data it may be. A spread does not copy a union
-  either (NL2979).
-- **The member is a `declare class`, an integer or a float** (NL2975,
+  either (NL2981).
+- **The member is a `declare class`, an integer or a float** (NL2977,
   `tests/link/ffi_c_union_form`). A member that is a pointer or an array goes
   in a `declare class` of one field, which has the same bytes.
 - **The tag is a plain integer field of the same class**, of at most 32 bits
-  and wide enough for every variant's value (NL2976). Two unions do not share
-  one (NL2977), and it does not lie inside the union (NL2980).
+  and wide enough for every variant's value (NL2978). Two unions do not share
+  one (NL2979), and it does not lie inside the union (NL2982).
 
 #### Structs by value
 
