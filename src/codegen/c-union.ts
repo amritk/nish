@@ -15,6 +15,7 @@ import { emitPanicTail } from "./builtins"
 import { byteFieldPointer, objectAlign, structBytes } from "./c-fields"
 import { arenaObject, copyStruct, loadField, storeField, structInfoOf, structTypeName } from "./classes"
 import { Emitter } from "./emit"
+import { IRBlock } from "./ir"
 import { internalErrorFor } from "../support/ice"
 
 /** The tag of `field`, which the checker found for every union it accepted. */
@@ -55,8 +56,7 @@ export const loadCUnion = (
   const unknown = fn.newBlock("union.unknown")
   const done = fn.newBlock("union.read")
   const arms = field.tagged.map((_payload) => fn.newBlock("union.member"))
-  const table = arms.map((arm, n) => `    i32 ${tagValueAt(field, n)}, label %${arm.label}`)
-  fn.emit(`switch i32 ${value}, label %${unknown.label} [\n${table.join("\n")}\n  ]`)
+  emitTagSwitch(emitter, field, value, unknown, arms)
   fn.placeBlock(unknown)
   emitPanicTail(
     emitter,
@@ -84,6 +84,23 @@ export const loadCUnion = (
   }
   fn.placeBlock(done)
   return fn.emitValue(`phi ${UNION_TYPE} ${incoming.join(", ")}`)
+}
+
+/** Branches to the arm of the member whose tag `value` is, and to `other` for a value of no member. */
+const emitTagSwitch = (
+  emitter: Emitter,
+  field: FieldInfo,
+  value: string,
+  other: IRBlock,
+  arms: IRBlock[]
+): void => {
+  const table: string[] = []
+  let i = 0
+  while (i < arms.length) {
+    table.push(`    i32 ${tagValueAt(field, i)}, label %${arms[i].label}`)
+    i = i + 1
+  }
+  emitter.fn.emit(`switch i32 ${value}, label %${other.label} [\n${table.join("\n")}\n  ]`)
 }
 
 const tagValueAt = (field: FieldInfo, i: i32): i32 =>
@@ -139,8 +156,7 @@ export const storeCUnion = (
   const none = fn.newBlock("union.none")
   const done = fn.newBlock("union.written")
   const arms = field.tagged.map((_payload) => fn.newBlock("union.store"))
-  const table = arms.map((arm, n) => `    i32 ${tagValueAt(field, n)}, label %${arm.label}`)
-  fn.emit(`switch i32 ${chosen}, label %${none.label} [\n${table.join("\n")}\n  ]`)
+  emitTagSwitch(emitter, field, chosen, none, arms)
   // A union's value always has one of its variants' tags.
   fn.placeBlock(none)
   fn.emit("unreachable")

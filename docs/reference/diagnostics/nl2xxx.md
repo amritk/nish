@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 965 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 972 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17775,5 +17775,61 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C header describes a struct by its fields alone, and this layout is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs
+…: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs
+```
+
+## NL2975
+
+The message of an error contains:
+
+```log
+` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a `declare class`, an integer or a float
+```
+
+## NL2976
+
+The message of an error contains:
+
+```log
+` whose integer type, of at most 32 bits, holds every tag value
+```
+
+## NL2977
+
+The message of an error contains:
+
+```log
+` with another union: a write to one union sets its tag, which would change what the other holds
+```
+
+## NL2978
+
+The message of an error contains:
+
+```log
+`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag
+```
+
+## NL2979
+
+The message of an error contains:
+
+```log
+` is a C union, which a spread cannot copy, so assign the union by name
+```
+
+## NL2980
+
+The message of an error contains:
+
+```log
+`, so writing one would overwrite the other: C keeps the tag beside the union
+```
+
+## NL2981
+
+The message of an error contains:
+
+```log
+`, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`
 ```
