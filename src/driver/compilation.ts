@@ -123,6 +123,7 @@ import {
   capabilityNames,
   deterministicReason,
   deterministicRefusals,
+  freestandingWasmRefusal,
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
@@ -3428,12 +3429,14 @@ export class Compilation {
    * modules. One error per capability, spanned at the first call of the
    * witness chain, so it lands in the program's own source; when the chain
    * passes through a dependency the message names it, the one nearest the
-   * builtin, since that is the package whose code has no runtime here.
+   * builtin, since that is the package whose code has no runtime here. A
+   * `std/` module with nothing to run on is refused at its import.
    */
   refuseHostlessBuiltins(): void {
     if (!isFreestandingWasmBuild(this.opts) || this.modules.length === 0) {
       return
     }
+    this.refuseTargetlessModules(true)
     const facts = this.analyze()
     const index = functionIndex(this, facts)
     const judged = this.hostEntries()
@@ -3482,6 +3485,35 @@ export class Compilation {
   }
 
   /**
+   * Refuse each import, written outside the library, of what a `std/` module
+   * offers that the target has nothing under: a freestanding wasm32 build when
+   * `wasm`, and an `x86_64-w64-windows-gnu` one otherwise. The import and not a
+   * call, because nothing the import names could be used there.
+   */
+  refuseTargetlessModules(wasm: boolean): void {
+    for (const unit of this.modules) {
+      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        continue
+      }
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        const name = at < 0 ? "" : this.modules[at].name
+        const what = wasm ? freestandingWasmRefusal(name, imp.importedName) : windowsRefusedModule(name)
+        if (what.length > 0) {
+          this.sink.report(
+            unit.source,
+            imp.node.start,
+            imp.node.end,
+            wasm
+              ? `\`${imp.specifier}\` reaches ${what}, and a freestanding wasm32 build links none`
+              : `\`${imp.specifier}\` reaches ${what}, which \`x86_64-w64-windows-gnu\` does not have`
+          )
+        }
+      }
+    }
+  }
+
+  /**
    * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
    * a builtin Windows does not have (`windowsRefusal`), and each import of a
    * `std/` module Windows does not have (`windowsRefusedModule`). Judged as
@@ -3496,23 +3528,7 @@ export class Compilation {
     if (this.opts.target !== WINDOWS_TRIPLE || this.modules.length === 0) {
       return
     }
-    for (const unit of this.modules) {
-      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
-        continue
-      }
-      for (const imp of unit.checker.program.imports) {
-        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
-        const what = at < 0 ? "" : windowsRefusedModule(this.modules[at].name)
-        if (what.length > 0) {
-          this.sink.report(
-            unit.source,
-            imp.node.start,
-            imp.node.end,
-            `\`${imp.specifier}\` reaches ${what}, which \`x86_64-w64-windows-gnu\` does not have`
-          )
-        }
-      }
-    }
+    this.refuseTargetlessModules(false)
     const facts = this.analyze()
     const index = functionIndex(this, facts)
     // Breadth first from the entries, so each function is first reached by

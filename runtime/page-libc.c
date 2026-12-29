@@ -7,7 +7,8 @@
    refused by name when the page links (runtime/page-libc/check.mjs). */
 #if defined(__wasm32__)
 /* A library's constructors run when the page's loader calls `_initialize`, once
-   however often it is called. scripts/build.sh exports it from a page whose C
+   however often it is called. One that throws, as the hash key's does where the
+   page has no random source, leaves them to run at the next call. scripts/build.sh exports it from a page whose C
    has constructors, and the linker drops it from any other. That this names
    `__wasm_call_ctors` matters by itself: where nothing does, the linker runs the
    constructors before every call to every export. */
@@ -16,8 +17,8 @@ extern void __wasm_call_ctors(void);
 void _initialize(void) {
     static int ran;
     if (ran) return;
-    ran = 1;
     __wasm_call_ctors();
+    ran = 1;
 }
 
 #include <errno.h>

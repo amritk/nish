@@ -7502,8 +7502,10 @@ interface StringConstructor {
  *
  * A float key and a class instance key are not keyed, so a program keying a
  * table by floats a peer chose converts them to a string or a scaled integer
- * first. On wasm32 the key comes from WASI's `random_get`, and a reactor module
- * is keyed only once its host calls `_initialize`. A pair of `i32`s is one
+ * first. A WASI build's key comes from `random_get`, and a reactor module is
+ * keyed only once its host calls `_initialize`; a `--target wasm32` module asks
+ * its page for one through the import `nish.entropy`, which the generated loader
+ * answers. A pair of `i32`s is one
  * `i64` key: `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `nish/map` adds
  * `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
  * call for. A module that declares or imports its own `Map` gets no implicit

@@ -386,6 +386,7 @@ struct TokenReader (class) size=72 align=8
   method decimal -> @nish.TokenReader.decimal
   method length -> @nish.TokenReader.length
   method ratio -> @nish.TokenReader.ratio
+  method multiple -> @nish.TokenReader.multiple
   method hex -> @nish.TokenReader.hex
   method component -> @nish.TokenReader.component
   method color -> @nish.TokenReader.color
@@ -394,6 +395,7 @@ struct TokenReader (class) size=72 align=8
   method either -> @nish.TokenReader.either
   method shadows -> @nish.TokenReader.shadows
   method typography -> @nish.TokenReader.typography
+  method isMultiple -> @nish.TokenReader.isMultiple
   method read -> @nish.TokenReader.read
 function inert(text: string): string -> @nish.inert
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -781,6 +783,19 @@ function TokenReader.ratio(this: TokenReader, v: i32, what: string): f64 -> @nis
   callee +4:18 JsonDocument.string -> @nish.JsonDocument.string
   callee +6:9 TokenReader.decimal -> @nish.TokenReader.decimal
   callee +7:9 TokenReader.decimal -> @nish.TokenReader.decimal
+function TokenReader.multiple(this: TokenReader, v: i32, what: string, isPlain: boolean): f64 -> @nish.TokenReader.multiple [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v what
+  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.ratio nish.TokenReader.settle nish_str_at nish_str_concat
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.fail#0
+  stackSites=0 stackLocals=0
+  local +0:11 m: i32 (const)
+  callee +0:15 TokenReader.settle -> @nish.TokenReader.settle
+  callee +1:21 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +1:64 JsonDocument.string -> @nish.JsonDocument.string
+  callee +2:14 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +4:5 TokenReader.fail -> @nish.TokenReader.fail
 function TokenReader.hex(this: TokenReader, text: string): boolean -> @nish.TokenReader.hex [method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -788,17 +803,13 @@ function TokenReader.hex(this: TokenReader, text: string): boolean -> @nish.Toke
   calls: nish.hexAt nish_str_at
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -24:11 n: i32 (const)
-  local -20:11 wide: boolean (const)
-  local -19:11 step: i32 (const)
-  local -18:9 ink: i32 (let)
-  local -17:9 alpha: i32 (let)
-  local -16:14 i: i32 (let)
-  local -15:13 at: i32 (const)
-  local -11:13 high: i32 (const)
-  callee -11:20 hexAt -> @nish.hexAt
-  local -10:13 low: i32 (const)
-  callee -10:26 hexAt -> @nish.hexAt
+  local -13:11 n: i32 (const)
+  local -9:9 ink: i32 (let)
+  local -8:14 i: i32 (let)
+  local -7:13 high: i32 (const)
+  callee -7:20 hexAt -> @nish.hexAt
+  local -6:13 low: i32 (const)
+  callee -6:29 hexAt -> @nish.hexAt
 function TokenReader.component(this: TokenReader, v: i32, most: f64): f64 -> @nish.TokenReader.component [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
@@ -890,8 +901,8 @@ function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.Toke
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.settle nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0
+  calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.settle nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 names: string[] (const)
@@ -908,6 +919,7 @@ function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.Toke
   callee +10:41 TokenReader.settle -> @nish.TokenReader.settle
   callee +10:53 JsonDocument.at -> @nish.JsonDocument.at
   callee +12:9 TokenReader.fail -> @nish.TokenReader.fail
+  callee +14:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function TokenReader.either(this: TokenReader, v: i32, name: string, other: string): i32 -> @nish.TokenReader.either [method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name other v
@@ -970,8 +982,8 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.length nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct nish_str_at
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.length#0 nish.TokenReader.ratio#0
+  calls: llvm.fabs.f64 nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.isMultiple nish.TokenReader.length nish.TokenReader.multiple nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct nish_str_at
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.length#0 nish.TokenReader.fail#0 nish.TokenReader.multiple#0 nish.TokenReader.isMultiple#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 t: i32 (const)
@@ -994,15 +1006,29 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   callee +9:21 JsonDocument.string -> @nish.JsonDocument.string
   callee +10:9 TokenReader.ratio -> @nish.TokenReader.ratio
   callee +11:9 TokenReader.length -> @nish.TokenReader.length
-  local +12:11 height: f64 (const)
-  callee +12:20 TokenReader.ratio -> @nish.TokenReader.ratio
-  callee +12:31 JsonDocument.get -> @nish.JsonDocument.get
-  callee +13:12 new Typography -> @nish.Typography.constructor
+  callee +13:7 TokenReader.fail -> @nish.TokenReader.fail
+  local +15:11 leading: i32 (const)
+  callee +15:21 JsonDocument.get -> @nish.JsonDocument.get
+  local +16:11 height: f64 (const)
+  callee +16:20 TokenReader.multiple -> @nish.TokenReader.multiple
+  callee +16:57 TokenReader.isMultiple -> @nish.TokenReader.isMultiple
+  callee +17:12 new Typography -> @nish.Typography.constructor
+function TokenReader.isMultiple(this: TokenReader, v: i32): boolean -> @nish.TokenReader.isMultiple [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v
+  calls: nish.TokenReader.settle nish.TokenReader.target nish.TokenReader.typeOf nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.target#0 nish.TokenReader.typeOf#0
+  stackSites=0 stackLocals=0
+  callee +0:5 TokenReader.settle -> @nish.TokenReader.settle
+  local +4:11 token: TokenEntry | null (const)
+  callee +4:19 TokenReader.target -> @nish.TokenReader.target
+  callee +5:30 TokenReader.typeOf -> @nish.TokenReader.typeOf
 function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | null -> @nish.TokenReader.read [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.number nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.readAs nish.shadowToken nish.typographyToken nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.ratio#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
+  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.multiple nish.TokenReader.number nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.readAs nish.shadowToken nish.typographyToken nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.multiple#0 nish.TokenReader.ratio#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
   pointer entry: size=40 writesThrough=true captured=true passedTo=nish.TokenReader.typeOf#1
   stackSites=0 stackLocals=0
   local -1:11 path: string (const)
@@ -1020,18 +1046,20 @@ function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | nu
   callee +17:14 numberToken -> @nish.numberToken
   callee +17:55 TokenReader.number -> @nish.TokenReader.number
   callee +20:14 numberToken -> @nish.numberToken
-  callee +20:55 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +20:55 TokenReader.multiple -> @nish.TokenReader.multiple
   callee +23:14 numberToken -> @nish.numberToken
-  callee +23:59 TokenReader.weight -> @nish.TokenReader.weight
-  callee +26:14 fontFamilyToken -> @nish.fontFamilyToken
-  callee +26:36 TokenReader.families -> @nish.TokenReader.families
-  callee +29:14 shadowToken -> @nish.shadowToken
-  callee +29:32 TokenReader.shadows -> @nish.TokenReader.shadows
-  callee +32:14 typographyToken -> @nish.typographyToken
-  callee +32:36 TokenReader.typography -> @nish.TokenReader.typography
-  callee +35:7 TokenReader.fail -> @nish.TokenReader.fail
-  callee +36:17 isOtherType -> @nish.isOtherType
-  callee +37:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  callee +23:55 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +26:14 numberToken -> @nish.numberToken
+  callee +26:59 TokenReader.weight -> @nish.TokenReader.weight
+  callee +29:14 fontFamilyToken -> @nish.fontFamilyToken
+  callee +29:36 TokenReader.families -> @nish.TokenReader.families
+  callee +32:14 shadowToken -> @nish.shadowToken
+  callee +32:32 TokenReader.shadows -> @nish.TokenReader.shadows
+  callee +35:14 typographyToken -> @nish.typographyToken
+  callee +35:36 TokenReader.typography -> @nish.TokenReader.typography
+  callee +38:7 TokenReader.fail -> @nish.TokenReader.fail
+  callee +39:17 isOtherType -> @nish.isOtherType
+  callee +40:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function readTokens(json: string): Result<ThemeToken[], TokenError> -> @nish.readTokens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.JsonDocument.parseText
@@ -7138,9 +7166,9 @@ import themeToken from "nish/ui/theme" -> function @nish.themeToken
 import themeFromTokens from "nish/ui/tokens" -> function @nish.themeFromTokens
 import Suite from "nish/testing" -> struct Suite
 import Array.prototype.map from "nish/array" -> generic function map
-const TYPES: string = "{\n  \"$description\": \"ignored\", \"$extensions\": { \"tool\": { \"a\": [1] } },\n  \"c\": { \"$type\": \"color\",\n    \"srgb\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [1, 0.5, \"none\"], \"alpha\": 0.25 } },\n    \"hsl\": { \"$value\": { \"colorSpace\": \"hsl\", \"components\": [217, 91, 60] } },\n    \"p3\": { \"$value\": { \"colorSpace\": \"display-p3\", \"components\": [0.2, 0.4, 0.9], \"hex\": \"#2563EB\" } },\n    \"h3\": { \"$value\": \"#f80\" }, \"h4\": { \"$value\": \"#f800\" }, \"h8\": { \"$value\": \"#ff880080\" }\n  },\n  \"d\": { \"$type\": \"dimension\",\n    \"px\": { \"$value\": { \"value\": -3.5, \"unit\": \"px\" } }, \"rem\": { \"$value\": { \"value\": 1.5, \"unit\": \"rem\" } },\n    \"text\": { \"$value\": \"12px\" }, \"textrem\": { \"$value\": \"0.5rem\" }\n  },\n  \"t\": { \"$type\": \"duration\",\n    \"ms\": { \"$value\": { \"value\": 150, \"unit\": \"ms\" } }, \"s\": { \"$value\": { \"value\": 0.5, \"unit\": \"s\" } },\n    \"text\": { \"$value\": \"200ms\" }\n  },\n  \"w\": { \"$type\": \"fontWeight\", \"n\": { \"$value\": 650 }, \"name\": { \"$value\": \"semi-bold\" }, \"black\": { \"$value\": \"extra-black\" } },\n  \"f\": { \"$type\": \"fontFamily\", \"one\": { \"$value\": \"Inter\" }, \"list\": { \"$value\": [\"Inter\", \"sans-serif\"] } },\n  \"n\": { \"ratio\": { \"$type\": \"number\", \"$value\": 1.25e0 } },\n  \"s\": { \"$type\": \"shadow\",\n    \"one\": { \"$value\": { \"color\": \"#000\", \"offsetX\": \"1px\", \"offsetY\": \"2px\", \"blur\": \"3px\", \"spread\": \"4px\" } },\n    \"two\": { \"$value\": [\n      { \"color\": \"{c.srgb}\", \"offsetX\": \"{d.px}\", \"offsetY\": \"2px\", \"blur\": \"3px\", \"spread\": \"4px\", \"inset\": true }, \"{s.one}\" ] }\n  },\n  \"y\": { \"body\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"{f.list}\", \"fontSize\": \"{d.text}\",\n    \"fontWeight\": \"{w.name}\", \"letterSpacing\": \"0px\", \"lineHeight\": \"{n.ratio}\" } } },\n  \"e\": { \"ease\": { \"$type\": \"cubicBezier\", \"$value\": [0, 0, 1, 1] } }\n}"
+const TYPES: string = "{\n  \"$description\": \"ignored\", \"$extensions\": { \"tool\": { \"a\": [1] } },\n  \"c\": { \"$type\": \"color\",\n    \"srgb\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [1, 0.5, \"none\"], \"alpha\": 0.25 } },\n    \"hsl\": { \"$value\": { \"colorSpace\": \"hsl\", \"components\": [217, 91, 60] } },\n    \"p3\": { \"$value\": { \"colorSpace\": \"display-p3\", \"components\": [0.2, 0.4, 0.9], \"hex\": \"#2563EB\" } },\n    \"h3\": { \"$value\": \"#f80\" }, \"h6\": { \"$value\": \"#FF8800\" }\n  },\n  \"d\": { \"$type\": \"dimension\",\n    \"px\": { \"$value\": { \"value\": -3.5, \"unit\": \"px\" } }, \"rem\": { \"$value\": { \"value\": 1.5, \"unit\": \"rem\" } },\n    \"text\": { \"$value\": \"12px\" }, \"textrem\": { \"$value\": \"0.5rem\" }\n  },\n  \"t\": { \"$type\": \"duration\",\n    \"ms\": { \"$value\": { \"value\": 150, \"unit\": \"ms\" } }, \"s\": { \"$value\": { \"value\": 0.5, \"unit\": \"s\" } },\n    \"text\": { \"$value\": \"200ms\" }\n  },\n  \"w\": { \"$type\": \"fontWeight\", \"n\": { \"$value\": 650 }, \"name\": { \"$value\": \"semi-bold\" }, \"black\": { \"$value\": \"extra-black\" } },\n  \"f\": { \"$type\": \"fontFamily\", \"one\": { \"$value\": \"Inter\" }, \"list\": { \"$value\": [\"Inter\", \"sans-serif\"] } },\n  \"n\": { \"ratio\": { \"$type\": \"number\", \"$value\": 1.25e0 } },\n  \"s\": { \"$type\": \"shadow\",\n    \"one\": { \"$value\": { \"color\": \"#000\", \"offsetX\": \"1px\", \"offsetY\": \"2px\", \"blur\": \"3px\", \"spread\": \"4px\" } },\n    \"two\": { \"$value\": [\n      { \"color\": \"{c.srgb}\", \"offsetX\": \"{d.px}\", \"offsetY\": \"2px\", \"blur\": \"3px\", \"spread\": \"4px\", \"inset\": true }, \"{s.one}\" ] }\n  },\n  \"y\": { \"body\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"{f.list}\", \"fontSize\": \"{d.text}\",\n    \"fontWeight\": \"{w.name}\", \"letterSpacing\": \"0px\", \"lineHeight\": \"{n.ratio}\" } } },\n  \"e\": { \"ease\": { \"$type\": \"cubicBezier\", \"$value\": [0, 0, 1, 1] } }\n}"
 const INHERITED: string = "{\n  \"$type\": \"number\",\n  \"root\": { \"$value\": 1 },\n  \"g\": { \"$type\": \"color\", \"$deprecated\": \"use h\",\n    \"$root\": { \"$value\": \"#111111\" },\n    \"a\": { \"$value\": \"#222222\" },\n    \"deep\": { \"b\": { \"$value\": \"#333333\" }, \"own\": { \"$type\": \"number\", \"$value\": 7 } },\n    \"kept\": { \"$deprecated\": false, \"$value\": \"#444444\" },\n    \"plain\": { \"$deprecated\": true, \"$value\": \"#555555\" },\n    \"size\": { \"$value\": \"{len.a}\" }\n  },\n  \"len\": { \"a\": { \"$type\": \"dimension\", \"$value\": \"9px\" } },\n  \"chain\": { \"one\": { \"$value\": \"{chain.two}\" }, \"two\": { \"$value\": \"{chain.three}\" }, \"three\": { \"$value\": \"{g.a}\" } },\n  \"ref\": {\n    \"whole\": { \"$ref\": \"#/g/a\" },\n    \"inner\": { \"$value\": { \"$ref\": \"#/g/a/$value\" } },\n    \"token\": { \"$ref\": \"#/g/a/$value\" },\n    \"value\": { \"$type\": \"color\", \"$value\": { \"$ref\": \"#/g/a/$value\" } },\n    \"part\": { \"$value\": { \"$ref\": \"#/sh/x/$value/1/blur/value\" } },\n    \"slash~/name\": { \"$value\": 3 },\n    \"escaped\": { \"$value\": { \"$ref\": \"#/ref/slash~0~1name\" } }\n  },\n  \"sh\": { \"x\": { \"$type\": \"shadow\", \"$value\": [\"{sh.y}\",\n    { \"color\": \"#000\", \"offsetX\": \"0px\", \"offsetY\": \"0px\", \"blur\": { \"value\": 6, \"unit\": \"px\" }, \"spread\": \"0px\" }] },\n    \"y\": { \"$type\": \"shadow\", \"$value\": { \"color\": \"#000\", \"offsetX\": \"0px\", \"offsetY\": \"0px\", \"blur\": \"1px\", \"spread\": \"0px\" } } }\n}"
-const STUDIO: string = "{\n  \"radius\": { \"$type\": \"borderRadius\", \"$value\": \"4\" },\n  \"edge\": { \"$type\": \"borderWidth\", \"$value\": \"1px\" },\n  \"gap\": { \"$type\": \"spacing\", \"$value\": 16 },\n  \"box\": { \"$type\": \"sizing\", \"$value\": \"-2.5\" },\n  \"size\": { \"$type\": \"fontSizes\", \"$value\": \"1.5rem\" },\n  \"after\": { \"$type\": \"paragraphSpacing\", \"$value\": \"3\" },\n  \"before\": { \"$type\": \"paragraphIndent\", \"$value\": \"5\" },\n  \"family\": { \"$type\": \"fontFamilies\", \"$value\": \"Inter\" },\n  \"weight\": {\n    \"$type\": \"fontWeights\",\n    \"text\": { \"$value\": \"650\" }, \"semi\": { \"$value\": \"Semi Bold\" }, \"extra\": { \"$value\": \"ExtraLight\" },\n    \"caps\": { \"$value\": \"Bold\" }, \"ultra\": { \"$value\": \"ultra-black\" }\n  },\n  \"line\": { \"$type\": \"lineHeights\", \"share\": { \"$value\": \"150%\" }, \"text\": { \"$value\": \"1.5\" }, \"number\": { \"$value\": 2 } },\n  \"faint\": { \"$type\": \"opacity\", \"$value\": \"25%\" },\n  \"tight\": { \"$type\": \"letterSpacing\", \"$value\": \"-10%\" },\n  \"drop\": { \"$type\": \"boxShadow\", \"$value\": [\n    { \"color\": \"#000000\", \"x\": \"0\", \"y\": 2, \"blur\": \"4\", \"spread\": \"0\", \"type\": \"dropShadow\" },\n    { \"color\": \"#000000\", \"x\": \"1\", \"y\": \"1\", \"blur\": \"0\", \"spread\": \"0\", \"type\": \"innerShadow\" }] },\n  \"body\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"{family}\", \"fontWeight\": \"Regular\", \"fontSize\": \"20\",\n    \"letterSpacing\": \"{tight}\", \"lineHeight\": \"{line.share}\", \"paragraphSpacing\": \"0\", \"textCase\": \"none\" } },\n  \"plain\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"Inter\", \"fontWeight\": \"400\", \"fontSize\": \"20px\",\n    \"letterSpacing\": \"1px\", \"lineHeight\": \"1.2\" } },\n  \"undrawn\": {\n    \"a\": { \"$type\": \"text\", \"$value\": \"x\" }, \"b\": { \"$type\": \"textCase\", \"$value\": \"x\" },\n    \"c\": { \"$type\": \"textDecoration\", \"$value\": \"x\" }, \"d\": { \"$type\": \"composition\", \"$value\": { \"fill\": \"x\" } },\n    \"e\": { \"$type\": \"asset\", \"$value\": \"x\" }, \"f\": { \"$type\": \"boolean\", \"$value\": \"true\" },\n    \"g\": { \"$type\": \"other\", \"$value\": \"x\" }\n  }\n}"
+const STUDIO: string = "{\n  \"radius\": { \"$type\": \"borderRadius\", \"$value\": \"4\" },\n  \"edge\": { \"$type\": \"borderWidth\", \"$value\": \"1px\" },\n  \"gap\": { \"$type\": \"spacing\", \"$value\": 16 },\n  \"box\": { \"$type\": \"sizing\", \"$value\": \"-2.5\" },\n  \"size\": { \"$type\": \"fontSizes\", \"$value\": \"1.5rem\" },\n  \"after\": { \"$type\": \"paragraphSpacing\", \"$value\": \"3\" },\n  \"before\": { \"$type\": \"paragraphIndent\", \"$value\": \"5\" },\n  \"family\": { \"$type\": \"fontFamilies\", \"$value\": \"Inter\" },\n  \"weight\": {\n    \"$type\": \"fontWeights\",\n    \"text\": { \"$value\": \"650\" }, \"semi\": { \"$value\": \"Semi Bold\" }, \"extra\": { \"$value\": \"ExtraLight\" },\n    \"caps\": { \"$value\": \"Bold\" }, \"ultra\": { \"$value\": \"ultra-black\" }\n  },\n  \"line\": { \"$type\": \"lineHeights\", \"share\": { \"$value\": \"150%\" }, \"part\": { \"$value\": \"87.5%\" } },\n  \"times\": { \"$type\": \"number\", \"$value\": 1.25 },\n  \"faint\": { \"$type\": \"opacity\", \"share\": { \"$value\": \"25%\" }, \"text\": { \"$value\": \"0.5\" }, \"number\": { \"$value\": 1 } },\n  \"tight\": { \"$type\": \"letterSpacing\", \"$value\": \"-10%\" },\n  \"drop\": { \"$type\": \"boxShadow\", \"$value\": [\n    { \"color\": \"#000000\", \"x\": \"0\", \"y\": 2, \"blur\": \"4\", \"spread\": \"0\", \"type\": \"dropShadow\" },\n    { \"color\": \"#000000\", \"x\": \"1\", \"y\": \"1\", \"blur\": \"0\", \"spread\": \"0\", \"type\": \"innerShadow\" }] },\n  \"body\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"{family}\", \"fontWeight\": \"Regular\", \"fontSize\": \"20\",\n    \"letterSpacing\": \"{tight}\", \"lineHeight\": \"{line.share}\", \"paragraphSpacing\": \"0\", \"textCase\": \"none\" } },\n  \"plain\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"Inter\", \"fontWeight\": \"400\", \"fontSize\": \"20px\",\n    \"letterSpacing\": \"1px\", \"lineHeight\": 1.2 } },\n  \"named\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": \"Inter\", \"fontWeight\": \"400\", \"fontSize\": \"20px\",\n    \"letterSpacing\": \"1\", \"lineHeight\": \"{times}\" } },\n  \"undrawn\": {\n    \"a\": { \"$type\": \"text\", \"$value\": \"x\" }, \"b\": { \"$type\": \"textCase\", \"$value\": \"x\" },\n    \"c\": { \"$type\": \"textDecoration\", \"$value\": \"x\" }, \"d\": { \"$type\": \"composition\", \"$value\": { \"fill\": \"x\" } },\n    \"e\": { \"$type\": \"asset\", \"$value\": \"x\" }, \"f\": { \"$type\": \"boolean\", \"$value\": \"true\" },\n    \"g\": { \"$type\": \"other\", \"$value\": \"x\" }\n  }\n}"
 const FIELDS: string = "{\n  \"color\": { \"$type\": \"color\", \"surface\": { \"$value\": \"#010101\" }, \"surface-hover\": { \"$value\": \"#020202\" },\n    \"surface-pressed\": { \"$value\": \"#030303\" }, \"on-surface\": { \"$value\": \"#040404\" }, \"primary\": { \"$value\": \"#050505\" },\n    \"primary-hover\": { \"$value\": \"#060606\" }, \"primary-pressed\": { \"$value\": \"#070707\" }, \"on-primary\": { \"$value\": \"#080808\" },\n    \"border\": { \"$value\": \"#090909\" }, \"border-hover\": { \"$value\": \"#0a0a0a\" }, \"border-pressed\": { \"$value\": \"#0b0b0b\" },\n    \"focus\": { \"$value\": \"#0c0c0c\" }, \"danger\": { \"$value\": \"#0d0d0d\" }, \"danger-hover\": { \"$value\": \"#0e0e0e\" },\n    \"danger-pressed\": { \"$value\": \"#0f0f0f\" } },\n  \"space\": { \"$type\": \"dimension\", \"0\": { \"$value\": \"1px\" }, \"8\": { \"$value\": \"48px\" } },\n  \"radius\": { \"$type\": \"dimension\", \"sm\": { \"$value\": \"2px\" }, \"md\": { \"$value\": \"3px\" }, \"lg\": { \"$value\": \"5px\" } },\n  \"shadow\": { \"$type\": \"shadow\",\n    \"sm\": { \"$value\": { \"color\": \"#010101\", \"offsetX\": \"0px\", \"offsetY\": \"1px\", \"blur\": \"1px\", \"spread\": \"0px\" } },\n    \"md\": { \"$value\": { \"color\": \"#020202\", \"offsetX\": \"0px\", \"offsetY\": \"2px\", \"blur\": \"2px\", \"spread\": \"0px\" } },\n    \"lg\": { \"$value\": { \"color\": \"#030303\", \"offsetX\": \"0px\", \"offsetY\": \"3px\", \"blur\": \"3px\", \"spread\": \"0px\" } } },\n  \"font\": { \"family\": { \"$type\": \"fontFamily\", \"$value\": [\"Inter\", \"serif\"] },\n    \"size\": { \"$type\": \"dimension\", \"sm\": { \"$value\": \"11px\" }, \"md\": { \"$value\": \"15px\" }, \"lg\": { \"$value\": \"21px\" } },\n    \"weight\": { \"$type\": \"fontWeight\", \"regular\": { \"$value\": 350 }, \"medium\": { \"$value\": 550 }, \"bold\": { \"$value\": 800 } },\n    \"line-height\": { \"$type\": \"number\", \"tight\": { \"$value\": 1.1 }, \"normal\": { \"$value\": 1.6 } } },\n  \"duration\": { \"$type\": \"duration\", \"fast\": { \"$value\": \"50ms\" }, \"normal\": { \"$value\": \"150ms\" }, \"slow\": { \"$value\": \"1s\" } }\n}"
 function hex(color: i32): string -> @hex
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -7192,7 +7220,7 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via read$
   calls: each nish.Suite.constructor nish.Suite.done nish.Suite.eqStr nish.Theme.spacing nish.map$arr.$Shadow$str$fn.16.nish_main$arrow1 nish.map$i32$str$fn.16.nish_main$arrow0 nish_alloc_struct nish_arena_mark nish_arena_release nish_str_concat nish_str_from_f64 nish_str_from_i32 read$ show
-  stackSites=12 stackLocals=1
+  stackSites=13 stackLocals=1
   local +0:9 t: Suite (const)
   callee +0:13 new Suite -> @nish.Suite.constructor
   local +1:9 types: Theme (const)
@@ -7206,93 +7234,93 @@ function main(): i32 -> @nish_main [exported entry]
   callee +5:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +5:27 show -> @show
   callee +6:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +6:26 show -> @show
+  callee +6:37 show -> @show
   callee +7:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +7:27 show -> @show
+  callee +7:32 show -> @show
   callee +8:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +8:32 show -> @show
+  callee +8:33 show -> @show
   callee +9:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +9:33 show -> @show
+  callee +9:37 show -> @show
+  callee +9:62 show -> @show
   callee +10:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +10:37 show -> @show
-  callee +10:62 show -> @show
+  callee +10:27 show -> @show
+  callee +10:50 show -> @show
+  callee +10:72 show -> @show
   callee +11:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +11:27 show -> @show
-  callee +11:50 show -> @show
-  callee +11:72 show -> @show
+  callee +11:30 show -> @show
+  callee +11:52 show -> @show
+  callee +11:77 show -> @show
   callee +12:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +12:30 show -> @show
-  callee +12:52 show -> @show
-  callee +12:77 show -> @show
+  callee +12:31 show -> @show
+  callee +12:55 show -> @show
   callee +13:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +13:31 show -> @show
-  callee +13:55 show -> @show
+  callee +13:23 show -> @show
   callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +14:23 show -> @show
   callee +15:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +15:23 show -> @show
+  callee +15:25 show -> @show
   callee +16:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +16:25 show -> @show
+  callee +16:27 show -> @show
   callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +17:27 show -> @show
-  callee +18:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +18:47 show -> @show
-  local +20:9 g: Theme (const)
-  callee +20:13 read -> @read$
+  callee +17:47 show -> @show
+  local +19:9 g: Theme (const)
+  callee +19:13 read -> @read$
+  callee +20:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +20:34 show -> @show
   callee +21:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +21:34 show -> @show
+  callee +21:52 show -> @show
   callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +22:52 show -> @show
+  callee +22:34 show -> @show
   callee +23:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +23:34 show -> @show
+  callee +23:43 show -> @show
   callee +24:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +24:43 show -> @show
+  callee +24:33 show -> @show
   callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +25:33 show -> @show
+  callee +25:41 show -> @show
   callee +26:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +26:41 show -> @show
+  callee +26:35 show -> @show
   callee +27:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +27:35 show -> @show
+  callee +27:60 show -> @show
   callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +28:60 show -> @show
+  callee +28:36 show -> @show
   callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +29:36 show -> @show
+  callee +29:35 show -> @show
   callee +30:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +30:35 show -> @show
   callee +31:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +31:35 show -> @show
+  callee +31:40 show -> @show
   callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +32:40 show -> @show
+  callee +32:42 show -> @show
   callee +33:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +33:42 show -> @show
+  callee +33:43 show -> @show
   callee +34:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +34:43 show -> @show
+  callee +34:37 show -> @show
   callee +35:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +35:37 show -> @show
-  callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +36:32 show -> @show
-  local +38:9 old: Theme (const)
-  callee +38:15 read -> @read$
-  callee +39:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +39:41 show -> @show
-  local +41:9 s: Theme (const)
-  callee +41:13 read -> @read$
+  callee +35:32 show -> @show
+  local +37:9 old: Theme (const)
+  callee +37:15 read -> @read$
+  callee +38:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +38:41 show -> @show
+  local +40:9 s: Theme (const)
+  callee +40:13 read -> @read$
+  callee +41:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +41:36 each -> @each
   callee +42:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +42:36 each -> @each
+  callee +42:35 each -> @each
   callee +43:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +43:35 each -> @each
+  callee +43:26 each -> @each
   callee +44:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +44:26 each -> @each
+  callee +44:31 each -> @each
   callee +45:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +45:31 each -> @each
+  callee +45:26 each -> @each
   callee +46:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +46:26 each -> @each
+  callee +46:25 each -> @each
   callee +47:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +47:25 each -> @each
+  callee +47:60 each -> @each
   callee +48:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +48:60 each -> @each
+  callee +48:30 each -> @each
   callee +49:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +49:30 each -> @each
+  callee +49:55 each -> @each
   callee +50:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +50:51 each -> @each
   local +52:9 f: Theme (const)

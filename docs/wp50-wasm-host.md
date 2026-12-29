@@ -572,7 +572,7 @@ nish: { panic(kind: number, site: number, msg: number, len: number, a: number, b
 - **Cost:** none to a program without module storage or a host module. To
   one with them, an `i32` argument per panic call, in wasm builds only. The
   import exists only under `--profile wasm-host`. A module built with
-  `--profile wasm` imports nothing, as hand-written hosts that pass `{}`
+  `--profile wasm` does not import it, as hand-written hosts that pass `{}`
   expect: each panic is a bare trap with no message or site. For a program
   with module storage or a host module the generated loader still marks the
   module dead on that trap; any other program's loader is unchanged.
@@ -590,6 +590,10 @@ promises (a `fetch`, a datagram read, `requestAdapter`) and calls an export
 with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 
 ## 7. W3. Strings out and in
+
+> Since this was written an export also answers `string | null` and
+> `Result<string, E>`: [LANGUAGE.md](LANGUAGE.md) has the rule and
+> [wp59](wp59-wasm-arena-memory.md) how a second memory carries the arms.
 
 - **Out, to an import.** A `string` parameter of a host import crosses as the
   pointer to its bytes and its length, `(i32, i32)`. The adapter decodes them
@@ -614,7 +618,8 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
   `encoder.encodeInto(text, inboxView)`. `inboxView` is a view made once over
   `layout.textIn`. The page then calls an export with the byte count, and the
   module makes the string with `String.fromBytes(textIn, 0, n)`, which exists
-  today.
+  today. Since WP97 S10 an export also takes a `string` directly, for an
+  allocation and a copy a call ("Built (WP97 S10)" below).
 - **The runtime.** The shader text is built with templates, concatenation and
   number formatting, and that code lives in `runtime.c` (`nish_str_concat`,
   the shortest-digits formatter) beside code that needs libc (`malloc` at
@@ -646,15 +651,22 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 - **Built (stage 4).** The adapter is `text(p, n)`, a `new Uint8Array` over the
   memory decoded by a `TextDecoder` made once per load (the export guard and
   the import adapters each make one), and an export's result is
-  `stringOut`, read inside `guarded` or `scoped`. An export that takes a
-  `string` is left out of the bridge, and its `.d.ts` line tells the page to
-  write module storage instead. `nish/host/text` is the module's half: `textRead`
+  `stringOut`, read inside `guarded` or `scoped`. At this stage an export that
+  took a `string` was left out of the bridge. `nish/host/text` is the module's half: `textRead`
   is `String.fromBytes` behind a count check, and `textWrite`,
   `textWriteInt` and `textWriteF64` chain into a storage `u8[]` and answer -1
   when the text does not fit. A storage `u8[]` may be passed to a `u8[]`
   parameter that only indexes it, so these take the storage itself. The
   security record is `docs/security/wasm-host.md` ("A string crosses as bytes
   inside memory") and `docs/security/runtime.md` (`runtime-text.c`).
+- **Built (WP97 S10).** A `string` argument crosses too. The loader's `stringIn`
+  asks for three bytes for each UTF-16 unit, encodes into that room, and passes
+  one pointer to a string made in the arena after the call's mark. Over two
+  memories the room is a block of the exchange area, which `nish_string_from`
+  copies out of and gives back, so the arguments of one call share it. With one
+  memory the string is encoded where it stands. A `--threads` build encodes
+  apart and copies in, because a browser's `encodeInto` refuses a view of shared
+  memory. A loader whose exports take no string is byte for byte what it was.
 
 ## 8. W6. Loading with no fetch
 

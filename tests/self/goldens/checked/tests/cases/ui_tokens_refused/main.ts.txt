@@ -109,6 +109,7 @@ struct TokenReader (class) size=72 align=8
   method decimal -> @nish.TokenReader.decimal
   method length -> @nish.TokenReader.length
   method ratio -> @nish.TokenReader.ratio
+  method multiple -> @nish.TokenReader.multiple
   method hex -> @nish.TokenReader.hex
   method component -> @nish.TokenReader.component
   method color -> @nish.TokenReader.color
@@ -117,6 +118,7 @@ struct TokenReader (class) size=72 align=8
   method either -> @nish.TokenReader.either
   method shadows -> @nish.TokenReader.shadows
   method typography -> @nish.TokenReader.typography
+  method isMultiple -> @nish.TokenReader.isMultiple
   method read -> @nish.TokenReader.read
 function inert(text: string): string -> @nish.inert
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -504,6 +506,19 @@ function TokenReader.ratio(this: TokenReader, v: i32, what: string): f64 -> @nis
   callee +4:18 JsonDocument.string -> @nish.JsonDocument.string
   callee +6:9 TokenReader.decimal -> @nish.TokenReader.decimal
   callee +7:9 TokenReader.decimal -> @nish.TokenReader.decimal
+function TokenReader.multiple(this: TokenReader, v: i32, what: string, isPlain: boolean): f64 -> @nish.TokenReader.multiple [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v what
+  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.ratio nish.TokenReader.settle nish_str_at nish_str_concat
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.fail#0
+  stackSites=0 stackLocals=0
+  local +0:11 m: i32 (const)
+  callee +0:15 TokenReader.settle -> @nish.TokenReader.settle
+  callee +1:21 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +1:64 JsonDocument.string -> @nish.JsonDocument.string
+  callee +2:14 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +4:5 TokenReader.fail -> @nish.TokenReader.fail
 function TokenReader.hex(this: TokenReader, text: string): boolean -> @nish.TokenReader.hex [method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -511,17 +526,13 @@ function TokenReader.hex(this: TokenReader, text: string): boolean -> @nish.Toke
   calls: nish.hexAt nish_str_at
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -24:11 n: i32 (const)
-  local -20:11 wide: boolean (const)
-  local -19:11 step: i32 (const)
-  local -18:9 ink: i32 (let)
-  local -17:9 alpha: i32 (let)
-  local -16:14 i: i32 (let)
-  local -15:13 at: i32 (const)
-  local -11:13 high: i32 (const)
-  callee -11:20 hexAt -> @nish.hexAt
-  local -10:13 low: i32 (const)
-  callee -10:26 hexAt -> @nish.hexAt
+  local -13:11 n: i32 (const)
+  local -9:9 ink: i32 (let)
+  local -8:14 i: i32 (let)
+  local -7:13 high: i32 (const)
+  callee -7:20 hexAt -> @nish.hexAt
+  local -6:13 low: i32 (const)
+  callee -6:29 hexAt -> @nish.hexAt
 function TokenReader.component(this: TokenReader, v: i32, most: f64): f64 -> @nish.TokenReader.component [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
@@ -613,8 +624,8 @@ function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.Toke
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.settle nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0
+  calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.settle nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 names: string[] (const)
@@ -631,6 +642,7 @@ function TokenReader.families(this: TokenReader, v: i32): string[] -> @nish.Toke
   callee +10:41 TokenReader.settle -> @nish.TokenReader.settle
   callee +10:53 JsonDocument.at -> @nish.JsonDocument.at
   callee +12:9 TokenReader.fail -> @nish.TokenReader.fail
+  callee +14:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function TokenReader.either(this: TokenReader, v: i32, name: string, other: string): i32 -> @nish.TokenReader.either [method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name other v
@@ -693,8 +705,8 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via nish.TokenReader.settle
   escaping: v
-  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.length nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct nish_str_at
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.length#0 nish.TokenReader.ratio#0
+  calls: llvm.fabs.f64 nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.fail nish.TokenReader.families nish.TokenReader.isMultiple nish.TokenReader.length nish.TokenReader.multiple nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.weight nish.Typography.constructor nish_alloc_struct nish_str_at
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.fail#0 nish.TokenReader.families#0 nish.TokenReader.length#0 nish.TokenReader.weight#0 nish.TokenReader.settle#0 nish.TokenReader.ratio#0 nish.TokenReader.length#0 nish.TokenReader.fail#0 nish.TokenReader.multiple#0 nish.TokenReader.isMultiple#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 t: i32 (const)
@@ -717,15 +729,29 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   callee +9:21 JsonDocument.string -> @nish.JsonDocument.string
   callee +10:9 TokenReader.ratio -> @nish.TokenReader.ratio
   callee +11:9 TokenReader.length -> @nish.TokenReader.length
-  local +12:11 height: f64 (const)
-  callee +12:20 TokenReader.ratio -> @nish.TokenReader.ratio
-  callee +12:31 JsonDocument.get -> @nish.JsonDocument.get
-  callee +13:12 new Typography -> @nish.Typography.constructor
+  callee +13:7 TokenReader.fail -> @nish.TokenReader.fail
+  local +15:11 leading: i32 (const)
+  callee +15:21 JsonDocument.get -> @nish.JsonDocument.get
+  local +16:11 height: f64 (const)
+  callee +16:20 TokenReader.multiple -> @nish.TokenReader.multiple
+  callee +16:57 TokenReader.isMultiple -> @nish.TokenReader.isMultiple
+  callee +17:12 new Typography -> @nish.Typography.constructor
+function TokenReader.isMultiple(this: TokenReader, v: i32): boolean -> @nish.TokenReader.isMultiple [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.settle
+  escaping: v
+  calls: nish.TokenReader.settle nish.TokenReader.target nish.TokenReader.typeOf nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.target#0 nish.TokenReader.typeOf#0
+  stackSites=0 stackLocals=0
+  callee +0:5 TokenReader.settle -> @nish.TokenReader.settle
+  local +4:11 token: TokenEntry | null (const)
+  callee +4:19 TokenReader.target -> @nish.TokenReader.target
+  callee +5:30 TokenReader.typeOf -> @nish.TokenReader.typeOf
 function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | null -> @nish.TokenReader.read [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.number nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.readAs nish.shadowToken nish.typographyToken nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.ratio#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
+  calls: nish.TokenReader.color nish.TokenReader.fail nish.TokenReader.failShowing nish.TokenReader.families nish.TokenReader.length nish.TokenReader.measure nish.TokenReader.multiple nish.TokenReader.number nish.TokenReader.ratio nish.TokenReader.settle nish.TokenReader.shadows nish.TokenReader.typeOf nish.TokenReader.typography nish.TokenReader.weight nish.colorToken nish.fontFamilyToken nish.isOtherType nish.numberToken nish.readAs nish.shadowToken nish.typographyToken nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.typeOf#0 nish.TokenReader.color#0 nish.TokenReader.length#0 nish.TokenReader.measure#0 nish.TokenReader.number#0 nish.TokenReader.multiple#0 nish.TokenReader.ratio#0 nish.TokenReader.weight#0 nish.TokenReader.families#0 nish.TokenReader.shadows#0 nish.TokenReader.typography#0 nish.TokenReader.fail#0 nish.TokenReader.failShowing#0
   pointer entry: size=40 writesThrough=true captured=true passedTo=nish.TokenReader.typeOf#1
   stackSites=0 stackLocals=0
   local -1:11 path: string (const)
@@ -743,18 +769,20 @@ function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | nu
   callee +17:14 numberToken -> @nish.numberToken
   callee +17:55 TokenReader.number -> @nish.TokenReader.number
   callee +20:14 numberToken -> @nish.numberToken
-  callee +20:55 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +20:55 TokenReader.multiple -> @nish.TokenReader.multiple
   callee +23:14 numberToken -> @nish.numberToken
-  callee +23:59 TokenReader.weight -> @nish.TokenReader.weight
-  callee +26:14 fontFamilyToken -> @nish.fontFamilyToken
-  callee +26:36 TokenReader.families -> @nish.TokenReader.families
-  callee +29:14 shadowToken -> @nish.shadowToken
-  callee +29:32 TokenReader.shadows -> @nish.TokenReader.shadows
-  callee +32:14 typographyToken -> @nish.typographyToken
-  callee +32:36 TokenReader.typography -> @nish.TokenReader.typography
-  callee +35:7 TokenReader.fail -> @nish.TokenReader.fail
-  callee +36:17 isOtherType -> @nish.isOtherType
-  callee +37:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  callee +23:55 TokenReader.ratio -> @nish.TokenReader.ratio
+  callee +26:14 numberToken -> @nish.numberToken
+  callee +26:59 TokenReader.weight -> @nish.TokenReader.weight
+  callee +29:14 fontFamilyToken -> @nish.fontFamilyToken
+  callee +29:36 TokenReader.families -> @nish.TokenReader.families
+  callee +32:14 shadowToken -> @nish.shadowToken
+  callee +32:32 TokenReader.shadows -> @nish.TokenReader.shadows
+  callee +35:14 typographyToken -> @nish.typographyToken
+  callee +35:36 TokenReader.typography -> @nish.TokenReader.typography
+  callee +38:7 TokenReader.fail -> @nish.TokenReader.fail
+  callee +39:17 isOtherType -> @nish.isOtherType
+  callee +40:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function readTokens(json: string): Result<ThemeToken[], TokenError> -> @nish.readTokens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.JsonDocument.parseText
@@ -7087,6 +7115,7 @@ function Suite.done(this: Suite): i32 -> @nish.Suite.done [exported method]
   stackSites=0 stackLocals=0
 import themeFromTokens from "nish/ui/tokens" -> function @nish.themeFromTokens
 import Suite from "nish/testing" -> struct Suite
+const share: string = "is not a line height as a share of the font's size, such as \"150%\""
 function refusal(json: string): string -> @refusal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.themeFromTokens
@@ -7317,7 +7346,7 @@ function theValues(t: Suite): void -> @theValues
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
   calls: color listed nish.Suite.eqStr nish_str_concat one refusal shadow wide
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
   stackSites=0 stackLocals=0
   local +0:9 colour: string (const)
   callee +1:3 Suite.eqStr -> @nish.Suite.eqStr
@@ -7325,139 +7354,260 @@ function theValues(t: Suite): void -> @theValues
   callee +2:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +2:26 color -> @color
   callee +3:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +3:38 color -> @color
+  callee +3:56 color -> @color
   callee +4:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +4:29 color -> @color
+  callee +4:57 color -> @color
   callee +5:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +5:33 color -> @color
+  callee +5:37 color -> @color
   callee +6:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +6:34 color -> @color
+  callee +6:38 color -> @color
   callee +7:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +7:34 color -> @color
+  callee +7:29 color -> @color
   callee +8:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +8:30 color -> @color
+  callee +8:33 color -> @color
   callee +9:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +9:31 color -> @color
+  callee +9:34 color -> @color
   callee +10:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +10:33 color -> @color
+  callee +10:34 color -> @color
   callee +11:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +11:31 color -> @color
+  callee +11:30 color -> @color
   callee +12:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +12:40 color -> @color
+  callee +12:31 color -> @color
   callee +13:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +13:48 color -> @color
-  local +14:9 length: string (const)
+  callee +13:33 color -> @color
+  callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +14:31 color -> @color
   callee +15:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +15:30 refusal -> @refusal
-  callee +15:38 one -> @one
+  callee +15:40 color -> @color
   callee +16:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +16:36 refusal -> @refusal
-  callee +16:44 one -> @one
-  callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +17:38 refusal -> @refusal
-  callee +17:46 one -> @one
+  callee +16:48 color -> @color
+  local +17:9 length: string (const)
   callee +18:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +18:51 refusal -> @refusal
-  callee +18:59 one -> @one
+  callee +18:30 refusal -> @refusal
+  callee +18:38 one -> @one
   callee +19:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +19:31 refusal -> @refusal
-  callee +19:39 one -> @one
+  callee +19:36 refusal -> @refusal
+  callee +19:44 one -> @one
   callee +20:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +20:39 refusal -> @refusal
-  callee +20:47 one -> @one
+  callee +20:38 refusal -> @refusal
+  callee +20:46 one -> @one
   callee +21:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +21:38 refusal -> @refusal
-  callee +21:46 one -> @one
+  callee +21:51 refusal -> @refusal
+  callee +21:59 one -> @one
   callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +22:43 refusal -> @refusal
-  callee +22:51 one -> @one
+  callee +22:31 refusal -> @refusal
+  callee +22:39 one -> @one
   callee +23:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +23:31 refusal -> @refusal
-  callee +23:39 one -> @one
+  callee +23:39 refusal -> @refusal
+  callee +23:47 one -> @one
   callee +24:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +24:31 refusal -> @refusal
-  callee +24:39 one -> @one
-  local +25:9 weight: string (const)
+  callee +24:38 refusal -> @refusal
+  callee +24:46 one -> @one
+  callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +25:43 refusal -> @refusal
+  callee +25:51 one -> @one
   callee +26:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +26:31 refusal -> @refusal
   callee +26:39 one -> @one
   callee +27:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +27:34 refusal -> @refusal
-  callee +27:42 one -> @one
-  callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +28:24 refusal -> @refusal
-  callee +28:32 one -> @one
+  callee +27:31 refusal -> @refusal
+  callee +27:39 one -> @one
+  local +28:9 weight: string (const)
   callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +29:31 refusal -> @refusal
   callee +29:39 one -> @one
-  callee +29:57 listed -> @listed
   callee +30:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +30:32 refusal -> @refusal
-  callee +30:40 one -> @one
-  callee +30:58 listed -> @listed
+  callee +30:34 refusal -> @refusal
+  callee +30:42 one -> @one
   callee +31:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +31:28 refusal -> @refusal
-  callee +31:36 one -> @one
+  callee +31:24 refusal -> @refusal
+  callee +31:32 one -> @one
   callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +32:31 refusal -> @refusal
   callee +32:39 one -> @one
+  callee +32:57 listed -> @listed
   callee +33:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +33:24 refusal -> @refusal
-  callee +33:32 one -> @one
-  local +34:9 layer: string (const)
+  callee +33:32 refusal -> @refusal
+  callee +33:40 one -> @one
+  callee +33:58 listed -> @listed
+  callee +34:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +34:28 refusal -> @refusal
+  callee +34:36 one -> @one
   callee +35:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +35:29 refusal -> @refusal
-  callee +35:37 one -> @one
-  callee +35:51 listed -> @listed
+  callee +35:31 refusal -> @refusal
+  callee +35:39 one -> @one
   callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +36:30 refusal -> @refusal
-  callee +36:38 one -> @one
-  callee +36:52 listed -> @listed
-  callee +37:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +37:38 shadow -> @shadow
+  callee +36:24 refusal -> @refusal
+  callee +36:32 one -> @one
+  local +37:9 layer: string (const)
   callee +38:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +38:29 shadow -> @shadow
+  callee +38:29 refusal -> @refusal
+  callee +38:37 one -> @one
+  callee +38:51 listed -> @listed
   callee +39:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +39:28 shadow -> @shadow
+  callee +39:30 refusal -> @refusal
+  callee +39:38 one -> @one
+  callee +39:52 listed -> @listed
   callee +40:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +40:35 refusal -> @refusal
-  callee +40:43 one -> @one
+  callee +40:38 shadow -> @shadow
   callee +41:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +41:42 refusal -> @refusal
-  callee +41:50 one -> @one
+  callee +41:29 shadow -> @shadow
   callee +42:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +42:42 color -> @color
-  callee +42:53 wide -> @wide
+  callee +42:28 shadow -> @shadow
+  callee +43:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +43:35 refusal -> @refusal
+  callee +43:43 one -> @one
+  callee +44:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +44:42 refusal -> @refusal
+  callee +44:50 one -> @one
+  callee +45:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +45:42 color -> @color
+  callee +45:53 wide -> @wide
+function style(family: string, size: string, spacing: string, height: string): string -> @style
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function spaced(size: string, spacing: string): string -> @spaced
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refusal
+  escaping: size spacing
+  calls: nish_str_concat refusal style
+  stackSites=0 stackLocals=0
+  callee +0:59 refusal -> @refusal
+  callee +0:77 style -> @style
+function leading(height: string): string -> @leading
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refusal
+  escaping: height
+  calls: nish_str_concat refusal style
+  stackSites=0 stackLocals=0
+  callee +0:45 refusal -> @refusal
+  callee +0:63 style -> @style
+function noHeight(t: Suite, height: string): void -> @noHeight
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Suite.eqStr
+  escaping: height
+  calls: leading nish.Suite.eqStr nish_str_concat one refusal
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +0:41 refusal -> @refusal
+  callee +0:49 one -> @one
+  callee +1:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +1:59 leading -> @leading
+function noLength(t: Suite, type: string): void -> @noLength
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Suite.eqStr
+  calls: nish.Suite.eqStr nish_str_concat refusal style
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +0:64 refusal -> @refusal
+  callee +0:125 style -> @style
+function theStudio(t: Suite): void -> @theStudio
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via noHeight
+  calls: leading nish.Suite.eqStr nish_str_concat noHeight noLength one refusal spaced style
+  pointer t: size=32 writesThrough=true captured=false passedTo=noHeight#0 noHeight#0 noHeight#0 noHeight#0 noHeight#0 noHeight#0 noHeight#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 noLength#0 noLength#0 noLength#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  stackSites=0 stackLocals=0
+  callee +0:3 noHeight -> @noHeight
+  callee +1:3 noHeight -> @noHeight
+  callee +2:3 noHeight -> @noHeight
+  callee +3:3 noHeight -> @noHeight
+  callee +4:3 noHeight -> @noHeight
+  callee +5:3 noHeight -> @noHeight
+  callee +6:3 noHeight -> @noHeight
+  callee +7:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +7:34 refusal -> @refusal
+  callee +7:42 one -> @one
+  callee +8:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +8:46 refusal -> @refusal
+  callee +9:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +9:41 refusal -> @refusal
+  callee +10:3 noLength -> @noLength
+  callee +11:3 noLength -> @noLength
+  callee +12:3 noLength -> @noLength
+  callee +13:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +13:53 leading -> @leading
+  callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +14:57 leading -> @leading
+  callee +15:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +15:62 refusal -> @refusal
+  callee +15:80 style -> @style
+  callee +16:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +16:39 refusal -> @refusal
+  callee +16:47 one -> @one
+  callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +17:55 refusal -> @refusal
+  callee +17:73 style -> @style
+  callee +18:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +18:42 refusal -> @refusal
+  callee +18:50 one -> @one
+  local +19:9 length: string (const)
+  callee +20:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +20:26 refusal -> @refusal
+  callee +20:34 one -> @one
+  callee +21:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +21:39 refusal -> @refusal
+  callee +21:47 one -> @one
+  callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +22:30 refusal -> @refusal
+  callee +22:38 one -> @one
+  callee +23:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +23:27 refusal -> @refusal
+  callee +23:35 one -> @one
+  callee +24:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +24:32 refusal -> @refusal
+  callee +24:40 one -> @one
+  callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +25:20 refusal -> @refusal
+  local +26:9 number: string (const)
+  callee +27:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +27:33 refusal -> @refusal
+  callee +27:41 one -> @one
+  callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +28:38 refusal -> @refusal
+  callee +28:46 one -> @one
+  callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +29:35 refusal -> @refusal
+  callee +29:43 one -> @one
+  callee +30:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +30:42 spaced -> @spaced
+  callee +31:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +31:44 spaced -> @spaced
+  callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +32:52 spaced -> @spaced
 function theTheme(t: Suite): void -> @theTheme
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
   calls: nish.Suite.eqStr refusal themed
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
   stackSites=0 stackLocals=0
-  callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +0:36 themed -> @themed
+  local +0:9 clear: string (const)
   callee +1:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +1:36 themed -> @themed
   callee +2:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +2:48 themed -> @themed
+  callee +2:36 themed -> @themed
   callee +3:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +3:30 themed -> @themed
+  callee +3:48 themed -> @themed
   callee +4:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +4:35 themed -> @themed
+  callee +4:30 themed -> @themed
   callee +5:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +5:36 themed -> @themed
+  callee +5:35 themed -> @themed
   callee +6:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +6:36 themed -> @themed
   callee +7:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +7:36 themed -> @themed
   callee +8:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +8:36 refusal -> @refusal
+  callee +8:36 themed -> @themed
   callee +9:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +9:33 themed -> @themed
+  callee +9:36 refusal -> @refusal
   callee +10:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +10:36 themed -> @themed
+  callee +10:33 themed -> @themed
   callee +11:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +11:38 themed -> @themed
+  callee +11:36 themed -> @themed
+  callee +12:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +12:38 themed -> @themed
 function theMessages(t: Suite): void -> @theMessages
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
@@ -7480,7 +7630,7 @@ function theMessages(t: Suite): void -> @theMessages
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via theFile
-  calls: nish.Suite.constructor nish.Suite.done nish_arena_mark nish_arena_release theFile theMessages theReferences theTheme theTree theValues
+  calls: nish.Suite.constructor nish.Suite.done nish_arena_mark nish_arena_release theFile theMessages theReferences theStudio theTheme theTree theValues
   stackSites=1 stackLocals=1
   local +0:9 t: Suite (const)
   callee +0:13 new Suite -> @nish.Suite.constructor
@@ -7488,6 +7638,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +2:3 theTree -> @theTree
   callee +3:3 theReferences -> @theReferences
   callee +4:3 theValues -> @theValues
-  callee +5:3 theTheme -> @theTheme
-  callee +6:3 theMessages -> @theMessages
-  callee +7:10 Suite.done -> @nish.Suite.done
+  callee +5:3 theStudio -> @theStudio
+  callee +6:3 theTheme -> @theTheme
+  callee +7:3 theMessages -> @theMessages
+  callee +8:10 Suite.done -> @nish.Suite.done

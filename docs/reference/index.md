@@ -252,7 +252,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
 | [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
-| [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: the JSON that Figma, Tokens Studio and other design tools export, in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
+| [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
 
 ### Concurrency
 

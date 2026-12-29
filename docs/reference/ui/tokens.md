@@ -2,7 +2,7 @@
 
 # nish/ui/tokens
 
-`nish/ui/tokens` reads a design token file into a `Theme`: the JSON that Figma, Tokens Studio and other design tools export, in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10.
+`nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10.
 
 ```ts
 import {
@@ -77,22 +77,30 @@ nothing in the theme draws it. `$extensions` and `$description` are ignored.
 
 </scalar-detail>
 
-<scalar-detail title="What Tokens Studio writes">
+<scalar-detail title="Names and forms of Tokens Studio">
 
-Its own names of types are read as the ones they
-stand for: `borderRadius`, `borderWidth`, `spacing`, `sizing`, `fontSizes`,
-`paragraphSpacing` and `paragraphIndent` are lengths, and `fontFamilies`,
-`fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what they are. Those
-that no theme draws, such as `textCase`, are left out.
+These come from the documentation of its
+Figma plugin. No file that the plugin exported was tried. Its own names of types
+are read as the ones they stand for: `borderRadius`, `borderWidth`, `spacing`,
+`sizing`, `fontSizes`, `paragraphSpacing` and `paragraphIndent` are lengths, and
+`fontFamilies`, `fontWeights`, `lineHeights`, `opacity` and `boxShadow` say what
+they are. Those that no theme draws, such as `textCase`, are left out.
 
 </scalar-detail>
 
-Its short forms are read too: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
-duration `"200ms"`, a colour `"#2563eb"`, a weight `"Semi Bold"` or `"600"`, a
-line height `"1.5"` or `"150%"`, a letter spacing `"2%"` of the font's size, and
-a shadow with `x`, `y` and `"type": "innerShadow"`. A length with no unit is in
-pixels, and a `rem` is 16 of them. A sum, as `"{space.1} * 2"`, and a line
-height in pixels are not read.
+These short forms are read: a length `"16px"`, `"1rem"`, `"16"` or `16`, a
+duration `"200ms"`, a colour `"#25e"` or `"#2563eb"`, a weight `"Semi Bold"` or
+`"600"`, a line height `"150%"`, an opacity `"0.5"` or `"50%"`, a letter spacing
+`"2%"` of the font's size, and a shadow with `x`, `y` and `"type": "innerShadow"`.
+A length with no unit is in pixels, and a `rem` is 16 of them.
+
+Every other form is refused, and three of them because they would be read
+wrongly. A line height is a multiple of the font's size here, and the plugin's
+`"24"` is 24 pixels: only a percentage is read, or a number where the format has
+one, in a `number` token or a text style. The plugin writes the alpha of
+`"#80ffff00"` first and CSS writes it last: a colour with an alpha is an object.
+A family `"Arial, Helvetica"` is two names to the plugin and one to the format:
+several names are an array.
 
 A colour in a space other than `srgb` or `hsl` is read from its
 `hex`, and refused when it has none.

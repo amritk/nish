@@ -1853,22 +1853,46 @@ interop block).
 booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
-unpacks a result. A `Result` held by pointer still does not cross either JS
-boundary: it is arena memory the next call may recycle.
+unpacks a result. A `Result` held by pointer is arena memory the next call may
+recycle, so it does not cross to Node, and it crosses to a page as one shape
+only: the result `Result<string, E>`, which the wasm loader copies out before
+it releases the arena (below).
 
-**A wasm export's `string` result is a JS string; a `string` parameter is
-not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
+**A wasm export's `string` parameter and `string` result are JS strings**
+(`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
+`TextEncoder` into a string of the call's arena, so its `length` in the module
+is its count of UTF-8 bytes, a lone surrogate arrives as U+FFFD, and it is
+released with the call's mark unless [root storage](#root-storage-an-object-graph-kept-between-calls)
+keeps it. An argument that is not a JS string is a `TypeError` before the
+module runs (`tests/link/wasm_string_param`; `tests/run.js`, section
+`wasm-string-param`). The loader decodes the result's
 UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
 never holds module memory; an invalid sequence becomes U+FFFD. With two
 memories, the default for a page module
 ([Host modules](#host-modules-the-functions-a-page-supplies)), it decodes the
 copy the module makes in the exchange area; with `--memories 1`, the string
-itself, straight out of the arena. An export that takes a `string` is left out
-of the `.d.ts` and the loader with
-`` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
-the page writes the text into a `u8[]` module storage and the module reads
+itself, straight out of the arena.
+
+**An export that may have no string to answer returns `string | null` or
+`Result<string, E>`.** The page gets `string | null`, where the empty string
+is not `null`, and `{ ok: true, value: string }` or `{ ok: false, error: E }`,
+decoded before the mark is released as a bare string is (`tests/run.js`,
+section `wasm-fallible`).
+
+`E` is any type that is a result the loader carries: a number of any width, a
+ranged integer, a `boolean` (`true` or `false` here, not the `0` or `1` a bare
+`boolean` result is), a `string`, a typed array or a host handle. An `E` that
+is itself a `Result` or a `T | null` keeps the export out of the loader. So do
+`string | null` and `Result<string, E>` as parameters, and a `Result` held by
+pointer whose value is not a `string`.
+
+A `string[]` and a class that holds a string are left out of the `.d.ts` and
+the loader in either position, each with its reason.
+
+Text can also cross through module storage, with no allocation:
+the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
-Going the other way, `textRead(buf, n)` answers `null` for an `n` that is
+`textRead(buf, n)` answers `null` for an `n` that is
 negative or past the buffer, and each writer (`textWrite`, `textWriteInt`,
 `textWriteF64`) takes the offset to write at and answers the offset after
 what it wrote, so writes chain. **Text that does not fit writes nothing and
@@ -3286,7 +3310,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
 - **A wasm module's function is not named `memory`.** The module exports its
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
-  (`--profile wasm-host` with an export list of the module's exported
+  (or `--export-dynamic`, for a module that seeds a hash key;
+  `--profile wasm-host` with an export list of the module's exported
   functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
@@ -3617,7 +3642,17 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
     calls one in a function the program never reaches is not refused: a
     wasm32 program may import `nish/cli` for `Style` (`npm test` "wasm
     hostless"). `--target wasm32-wasi` and `--profile wasi` have the calls,
-    and refuse none of them.
+    and refuse none of them. Such a call in a dependency or the standard
+    library is emitted as a trap, so that the module links though
+    `--profile wasm` exports every function of the files it is given.
+  - **An import of what a page has nothing under is refused** (NL2959): a
+    freestanding wasm32 build links no POSIX shared memory and no SQLite, and
+    no `Mutex` or `Channel`, whose wait a page's main thread may not make. So
+    an import of `nish/sync/shm`, `nish/sync/ring` or `nish/sqlite`, or of
+    either name from `nish/threads`, is an error at the import, `--threads` or
+    not: `` `nish/sqlite` reaches SQLite's C library (which `--profile wasi`
+    links), and a freestanding wasm32 build links none ``
+    (`tests/link/wasm_modules_refused`, `tests/link/wasm_waits_refused`).
 - An imported constant contributes no `declare` and no relocation: it is
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
@@ -7398,7 +7433,12 @@ export const main = (): i32 => {
   of the test: a root-package file that happens to sit at `std/text.ts` is an
   ordinary module, and its walker is called as written. The kernel picks a
   scalar, a 16-byte (SSE2 or NEON) or a 32-byte (AVX2) path on its first call,
-  and `NISH_SIMD=scalar|base|avx2` pins it.
+  and `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32
+  build, which has no environment to read: there a link calls the scalar path,
+  or the 128-bit one under `--cpu simd128`. `scripts/build.sh` links the kernel
+  into a module that calls it and into no other, under `--profile wasm` and
+  `--profile wasm-host` both, and does the same for `nish/regex`'s
+  `nish_regex_scan` (`npm test` "wasm-symbols").
 - **It is variable-time.** How long the search takes says where the first
   match is, so it is never for secret data: `std/crypto` does not call it on
   one, and `nish:secret`'s `expose` lets it through only because it touches
@@ -9992,7 +10032,7 @@ exception:
   `[{ kind, at }]` with one entry per panic site, indexed by `site`. Passed to
   `load` (parsed), it ends each message with ` at path:line:col`; without it
   the message is the native text alone. Under `--profile wasm` the module
-  imports nothing and each panic is a bare trap, with no message and no
+  has no panic import and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
 - **A panic ends the module.** `memory` survives for a page that reads it:
@@ -16443,9 +16483,20 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   of one program hash under two keys. Iteration is still insertion order, so
   nothing a program prints depends on the key. When the entropy source fails
   the program panics before `main`: `` Map: the system's entropy source
-  failed ``. On wasm32 the key comes from WASI's `random_get`, and a reactor
-  module is keyed only once its host calls `_initialize`
-  (docs/security/json.md, JSON-13).
+  failed ``. Under `--target wasm32-wasi` the key comes from WASI's
+  `random_get`, and a reactor module is keyed only once its host calls
+  `_initialize` (docs/security/json.md, JSON-13). Under `--target wasm32` the
+  module asks its host for it: it imports `nish.entropy`, a function of no
+  arguments that answers 32 random bits, and calls it four times for each of
+  the two keys its programs use, once, before the first export it runs. The
+  loader `--emit-dts` writes answers it from `crypto.getRandomValues`. There is
+  no fixed key to fall back to: a host that leaves the import out cannot
+  instantiate the module, and an exception the import throws ends the call that
+  asked, or the load of a module that links C. A module with no keyed `Map` or
+  `Set` does not have the import (`tests/host-import/hash-seed`;
+  docs/security/wasm-host.md, "A map's hash key comes from the host"). A
+  compile without `--target wasm32` reads `getentropy` whatever its `.ll` is
+  linked as, so `scripts/build.sh` cannot link that `.ll` for a page.
 - **An integer, `boolean` or enum key is hashed under a per-process random
   key too**, drawn the same way: a key of 32 bits or fewer by
   multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` key by a
@@ -16453,7 +16504,7 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   unkeyed `fmix32` run within 8 times of as many ordinary keys, where 0.28
   ran them about 215 times slower (`tests/cases/map_key_int_collide`). The
   `i64` hash is keyed but not provably universal, and before `_initialize` a
-  wasm32 reactor hashes every key of 32 bits or fewer to one bucket
+  WASI reactor hashes every key of 32 bits or fewer to one bucket
   (docs/security/json.md, JSON-15). **A float key and a class instance key
   are not keyed**: a float hashes its canonical bits with `fmix64` and an
   instance its address, so a program keying a table by floats a peer chose
@@ -18785,6 +18836,12 @@ The call is not marked when:
   smaller number;
 - the call is not the whole of the `return`.
 
+One marked call still costs a frame a level. An export of a `--profile wasm-host`
+module over two memories that answers text or a typed array names the value to
+the runtime just before its `ret`, after the call. Such an export that calls
+itself 200,000 deep overflows the stack. Recurse in a function you do not export,
+and let the export call it.
+
 This changes how much stack a recursion costs and when memory is reused, never
 what a value holds. Turning the recursion into an actual loop is the optimiser's
 job, which every build profile but `debug` runs
@@ -20720,13 +20777,19 @@ key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
 each 128 bits and filled from `getentropy` by a constructor the compiled module
 registers to run before `main`: the string key, `nish_hash_key`, which the
 runtime defines, and the integer key, `nish_int_hash_key`, which the module
-defines itself; a module fills only the one its key types need.
+defines itself; a module fills only the one its key types need. A
+`--target wasm32` module defines each one it needs and fills it from its host's
+`nish.entropy` import.
 
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
-newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
-to the page's panic import, and a freestanding `wasm32` build traps), before
-`main` and before any of the program's code runs.
+newline to stderr and exits with status 1, before `main` and before any of the
+program's code runs. A `--target wasm32` module has no such panic, though
+`--emit-panics` lists the call there too: a host
+without `nish.entropy` cannot instantiate it, and an exception the import throws
+comes out of the export call that wanted the key, before that export's own code
+runs, or out of `load` where the module links C
+(`tests/host-import/hash-seed`).
 
 The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to

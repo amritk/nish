@@ -68,7 +68,7 @@ rule.
 | `test (macos-latest)` | — | **commented out** of the matrix, on four named checks (below). `bootstrap` has had darwin rows since the 0.4.0 seeds, `runtime-net` runs the network runtime on a mac; `nish-cmp` is Linux-only |
 | `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing. Created only when `bootstrap` or a `nish-cmp` job is selected |
 | `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — WP19's rolling freeze on each platform with a seed — then `tests/nish/cli.ts` against the stage2 it built. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with a reference compiler and with HEAD and requires every byte to match ([which reference](#what-a-pull-request-is-compared-with)), then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only when a run asks for everything**: on a pull request with the `ci:full` label, on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on a `ci:full` run, on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3` ([shards](#shards-and-time-limits)), which links and runs each program. While `test` runs the whole suite, `scope` adds `--delegate-ir-checks` (`delegate_ir`), which delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
@@ -95,13 +95,59 @@ code that files an issue rather than failing a pull request; and
 `nish-cmp-main.yml`, which compares `main` with a release that was just
 published ([below](#main-against-a-new-release)).
 
+### What a pull request is compared with
+
+On a pull request, `nish-cmp` compares HEAD with the commit the pull request
+starts from, so it reports only the output this change moves, and is never red
+for output an earlier merge moved. The checkout is the merge commit, and its
+first parent is that base. The job fetches it into a worktree of its own and
+builds its compiler there with the attested seed, through the base's own
+`tests/self/compiler-cache.js` and a cache of its own. The compiler reads the
+`std/` beside it, so it has to run from a whole tree. A HEAD that is not a merge
+of two commits fails the step: falling back to the seed would report other
+changes' output as this one's.
+
+`tests/nish-cmp.js --reference <base>/build/nish --base <base>` then puts only
+the declarations the base does not have in force. What a pull request declares,
+and why it still has to, is in
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md). The job's third
+comparison, `tests/differential/fuzz.js --stage1 --base <base>`, does the same
+with the two lists in that file: an entry the base has is neither used nor
+reported as stale.
+
+**A declaration may come late.** What an earlier merge moved without declaring
+it is red on the Release PR and invisible in every later pull request, so a pull
+request may add the entry afterwards. An added entry that matches no difference
+from the base is looked for in a comparison with the last release, which is the
+seed the job already has. If it matches there, the run accepts it and prints a
+`declared late:` line. It is an error only when it matches neither. Only the
+programs such entries name are compared with the release; an entry of the fuzz
+lists names none, so those are looked for in the run's own generated programs.
+An `undo` names no program either, so an added one has to match a difference
+from the base: declare a late difference with a `program` and a `file`.
+
+**A declaration may be about one row.** Output can move on one architecture and
+not on the other, and an entry in `tests/nish-cmp/` may then name its row in
+`arch`: `x86_64-linux` or `aarch64-linux`. That row judges it like any other
+entry. The other excuses nothing by it, does not fail when nothing matches it,
+and prints `not looked at here:` with its place. A pull request runs
+`x86_64-linux` alone, so an `aarch64-linux` entry is first judged on the Release
+PR, unless the pull request carries the `ci:full` label (added, then **Re-run
+all jobs**), which has both rows judge it. The fuzz lists have no such field: a
+generated program's IR differs between the rows in its `target` lines alone.
+
+Every other run compares with the released seed, as before: the Release PR
+(`release/next`), the run it is dispatched with, a merge queue's run
+(`merge_group`), and the release itself. The seed builds the candidate in both
+cases.
+
 ### `main` against a new release
 
-`nish-cmp` compares a pull request with the newest release, so publishing one
-moves the reference under `main` itself. What merged after the release was cut,
-and every program the release before it did not have, is undeclared from that
-moment, and every up-to-date pull request goes red for a reason none of them
-caused. After 0.75.0 that lasted about eight hours (#3995).
+Publishing a release moves the reference that the Release PR is compared with.
+What merged after the release was cut, and every program the release before it
+did not have, is undeclared from that moment. While pull requests were compared
+with the release too, every up-to-date one went red for a reason none of them
+caused; after 0.75.0 that lasted about eight hours (#3995).
 
 `nish-cmp-main.yml` says so instead. It takes the rows `seed-matrix.sh` gives
 `nish-cmp`, runs the same two passes (with sidecars, then `--no-sidecars` over
@@ -112,7 +158,8 @@ reports to `scripts/nish-cmp-main.mjs`. That keeps one open issue, labelled
 `main` after the release's tag, and any pass that left no result. A rerun
 rewrites the issue and comments on it; a run that agrees closes it. The run is
 red while they differ. It declares, pushes and merges nothing: the fix is a pull
-request that adds the declarations.
+request that adds the declarations, which its own `nish-cmp` accepts as late
+([above](#what-a-pull-request-is-compared-with)).
 
 `release.yml`'s `nish-cmp-main` job dispatches it on `main` once `release` has
 published. The dispatch is what makes it run: the release is made with
@@ -553,8 +600,8 @@ The part was chosen from the 420 pull request runs that failed between
   in the golden cases and the sections `COMPILER_CORE` lists, but for the checks
   named under "What it misses".
 - **`nish-cmp`** stays, on one row. It compiles every link program with the
-  released compiler and with this one and compares the two, which is what the
-  link programs left out would first show.
+  compiler of the pull request's base commit and with this one and compares the
+  two, which is what the link programs left out would first show.
 - **`bootstrap`** is deferred. The `test` job builds `src/` with the seed, so a
   construct the seed lacks still fails there, and for a change to `src/` or
   `std/` the self-hosting section proves the fixed point itself while the row is
@@ -642,9 +689,10 @@ A job the rule turns off also failed eight times: both rows of `nish-cmp` on
 output comes from. The programs its log names (`crypto_base64url_range`,
 `net_http3_file_date`, `schema_presence`) are ones they did not touch either,
 so the difference came with `main`; one run of #4005 names no program, and its
-reason is not known. What stays open is a new link program whose output
-differs from the last release's: the next run of `nish-cmp`, the Release PR's
-at the latest, is the first to compare it.
+reason is not known. A pull request is now compared with
+[its base](#what-a-pull-request-is-compared-with), which removes that cause.
+What stays open is a new link program whose output differs from the last
+release's: the Release PR's run of `nish-cmp` is the first to compare it.
 
 **The wait for `scope`.** Every other job now waits for it. Over the 20 latest
 finished pull request runs on 2026-12-25 it waited 5 to 22 seconds for a
@@ -1358,7 +1406,7 @@ flag variations, and `parity-select` / `parity-changed` did the same per pull
 request; it was WP19 G1's corpus half. All three compared stage0 with stage1
 and went with stage0's `src/` in R6. The corpus is held now to its goldens
 (`tests/cases/*.ll`, `.err`, `.stdout`) and to `nish-cmp`, which compares HEAD
-with the last release.
+with a pull request's base commit, and the Release PR with the last release.
 
 ### The toolchain on each runner
 
