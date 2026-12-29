@@ -109,6 +109,7 @@ const PAGE = [
   "page-gfx.mjs",
   "page-gfx-advice.mjs",
   "page-gfx-audio.mjs",
+  "page-gfx-help.mjs",
   "page-gfx-image.mjs",
   "page-gfx-input.mjs",
   "page-gfx-mesh.mjs",
@@ -303,6 +304,8 @@ const filesUnder = (dir, under = "") =>
 
 // The source imports nish/page/gfx from the runtime; the copy, from beside it.
 const PAGE_FROM = '"../../../../runtime/page-gfx.mjs"'
+// So does its nish/page/gfx-help.
+const HELP_FROM = '"../../../../runtime/page-gfx-help.mjs"'
 // Where the template takes the cards.
 const CARDS = "<!-- CARDS -->"
 
@@ -367,8 +370,10 @@ const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
 /** Builds the whole gallery into the empty directory `dir`; returns each demo's sizes. */
 const build = (dir) => {
   const gallery = fs.readFileSync(path.join(web, "gallery.mjs"), "utf8")
-  if (!gallery.includes(PAGE_FROM)) {
-    fail(`web/gallery.mjs no longer imports ${PAGE_FROM}; update build.mjs to match`)
+  for (const from of [PAGE_FROM, HELP_FROM]) {
+    if (!gallery.includes(from)) {
+      fail(`web/gallery.mjs no longer imports ${from}; update build.mjs to match`)
+    }
   }
   const template = fs.readFileSync(path.join(web, "index.html"), "utf8")
   if (template.split(CARDS).length !== 2) {
@@ -436,7 +441,10 @@ const build = (dir) => {
   for (const file of PAGE) {
     fs.copyFileSync(path.join(root, "runtime", file), path.join(dir, "nish", file))
   }
-  fs.writeFileSync(path.join(dir, "gallery.mjs"), gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"'))
+  fs.writeFileSync(
+    path.join(dir, "gallery.mjs"),
+    gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"').replace(HELP_FROM, '"./nish/page-gfx-help.mjs"')
+  )
   fs.mkdirSync(path.join(dir, "shots"))
   for (const [name, file] of COPIED) {
     fs.copyFileSync(file, path.join(dir, name))

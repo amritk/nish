@@ -54,7 +54,7 @@ export const gfxDemosSections = () => {
     // left-out links (a lock's wait, a channel), the _headers rules and their
     // two twins, the service worker's and the
     // reload guard's after them, never need one.
-    const GFX_DEMOS_CHECKS = 65
+    const GFX_DEMOS_CHECKS = 69
     const GFX_DEMOS_CHECKS_NO_BROWSER = 28
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
@@ -526,6 +526,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-help.mjs",
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
