@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3b7f75592509ad9ad81bee2728ee6ccb3a4a673f706445fd75fbfe47ec366f32
+// vector-contract-sha256: 93238d5eae0cb061574ba44710240d20834eba7300021499ae5e4dd3708136cd
 
 import { Suite } from "nish/testing";
 import { ZonedDateTime, zonedDateTimeFromOrNull } from "nish/temporal";
@@ -553,6 +553,260 @@ const clause_BEFORE_1970 = (t: Suite): boolean => {
   return t.eqStr("[BEFORE-1970] an instant before 1970 (R-Z)", proj_r.toString(), "1969-07-20T16:17:40-04:00[America/New_York]");
 };
 
+/**
+ * three elective u-ca keys, the first one chosen
+ *
+ * R-FIRST — RFC 9557 §3.3, MUST:
+ *   An application that encounters duplicate use of a suffix key in elective
+ *   suffixes and does not want to perform additional processing on this
+ *   inconsistency MUST choose the first suffix that has that key, that is,
+ */
+const clause_CALENDAR_FIRST_OF_THREE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]");
+  if (proj_r === null) {
+    return t.fail("[CALENDAR-FIRST-OF-THREE] three elective u-ca keys, the first one chosen (R-FIRST)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[CALENDAR-FIRST-OF-THREE] three elective u-ca keys, the first one chosen (R-FIRST)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * an elective tag this reader can process
+ *
+ * R-SUFFIX-TAG — RFC 9557 §4.1, DEFINITION:
+ *   suffix-tag = "[" critical-flag suffix-key "=" suffix-values "]"
+ */
+const clause_ISO_ELECTIVE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]");
+  if (proj_r === null) {
+    return t.fail("[ISO-ELECTIVE] an elective tag this reader can process (R-SUFFIX-TAG)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[ISO-ELECTIVE] an elective tag this reader can process (R-SUFFIX-TAG)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * an unknown elective tag with the first and last letter and digit of each range
+ *
+ * R-IGNORE — RFC 9557 §3.3, DEFINITION:
+ *   Similarly, an unknown suffix may be entirely ignored
+ *
+ * R-SUFFIX-KEY — RFC 9557 §4.1, DEFINITION:
+ *   suffix-key = key-initial *key-char
+ *
+ * R-KEY-INITIAL — RFC 9557 §4.1, DEFINITION:
+ *   key-initial = lcalpha / "_"
+ *
+ * R-KEY-CHAR — RFC 9557 §4.1, DEFINITION:
+ *   key-char = key-initial / DIGIT / "-"
+ *
+ * R-SUFFIX-VALUE — RFC 9557 §4.1, DEFINITION:
+ *   suffix-value = 1*alphanum
+ *
+ * R-SUFFIX-VALUES — RFC 9557 §4.1, DEFINITION:
+ *   suffix-values = suffix-value *("-" suffix-value)
+ */
+const clause_TAG_EDGES = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]");
+  if (proj_r === null) {
+    return t.fail("[TAG-EDGES] an unknown elective tag with the first and last letter and digit of each range (R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-KEY-CHAR, R-SUFFIX-VALUE, R-SUFFIX-VALUES)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TAG-EDGES] an unknown elective tag with the first and last letter and digit of each range (R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-KEY-CHAR, R-SUFFIX-VALUE, R-SUFFIX-VALUES)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * two unknown elective tags of one-character keys and values
+ *
+ * R-IGNORE — RFC 9557 §3.3, DEFINITION:
+ *   Similarly, an unknown suffix may be entirely ignored
+ *
+ * R-SUFFIX-KEY — RFC 9557 §4.1, DEFINITION:
+ *   suffix-key = key-initial *key-char
+ *
+ * R-KEY-INITIAL — RFC 9557 §4.1, DEFINITION:
+ *   key-initial = lcalpha / "_"
+ *
+ * R-SUFFIX-VALUE — RFC 9557 §4.1, DEFINITION:
+ *   suffix-value = 1*alphanum
+ */
+const clause_KEY_Z = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][z=Z][a=A]");
+  if (proj_r === null) {
+    return t.fail("[KEY-Z] two unknown elective tags of one-character keys and values (R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-SUFFIX-VALUE)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[KEY-Z] two unknown elective tags of one-character keys and values (R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-SUFFIX-VALUE)", proj_r.toString(), "2022-07-08T02:14:07+02:00[Europe/Paris]");
+};
+
+/**
+ * a time zone name that starts with Z
+ *
+ * R-ZONE-NAME — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-name = time-zone-part *("/" time-zone-part)
+ *
+ * R-ZONE-INITIAL — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-initial = ALPHA / "." / "_"
+ */
+const clause_ZONE_Z = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Zulu]");
+  if (proj_r === null) {
+    return t.fail("[ZONE-Z] a time zone name that starts with Z (R-ZONE-NAME, R-ZONE-INITIAL)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[ZONE-Z] a time zone name that starts with Z (R-ZONE-NAME, R-ZONE-INITIAL)", proj_r.toString(), "2022-07-08T00:14:07+00:00[Zulu]");
+};
+
+/**
+ * a time zone name with a hyphen and the digit zero
+ *
+ * R-ZONE-NAME — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-name = time-zone-part *("/" time-zone-part)
+ *
+ * R-ZONE-CHAR — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-char = time-zone-initial / DIGIT / "-" / "+"
+ */
+const clause_ZONE_DIGITS = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Etc/GMT-10]");
+  if (proj_r === null) {
+    return t.fail("[ZONE-DIGITS] a time zone name with a hyphen and the digit zero (R-ZONE-NAME, R-ZONE-CHAR)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[ZONE-DIGITS] a time zone name with a hyphen and the digit zero (R-ZONE-NAME, R-ZONE-CHAR)", proj_r.toString(), "2022-07-08T10:14:07+10:00[Etc/GMT-10]");
+};
+
+/**
+ * a time zone name with the digit nine
+ *
+ * R-ZONE-NAME — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-name = time-zone-part *("/" time-zone-part)
+ *
+ * R-ZONE-CHAR — RFC 9557 §4.1, DEFINITION:
+ *   time-zone-char = time-zone-initial / DIGIT / "-" / "+"
+ */
+const clause_ZONE_NINE = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Etc/GMT+9]");
+  if (proj_r === null) {
+    return t.fail("[ZONE-NINE] a time zone name with the digit nine (R-ZONE-NAME, R-ZONE-CHAR)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[ZONE-NINE] a time zone name with the digit nine (R-ZONE-NAME, R-ZONE-CHAR)", proj_r.toString(), "2022-07-07T15:14:07-09:00[Etc/GMT+9]");
+};
+
+/**
+ * the largest offset time zone
+ *
+ * R-TIME-ZONE — RFC 9557 §4.1, DEFINITION:
+ *   time-zone = "[" critical-flag time-zone-name / time-numoffset "]"
+ */
+const clause_OFFSET_MAX = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T23:59:59+23:59[+23:59]");
+  if (proj_r === null) {
+    return t.fail("[OFFSET-MAX] the largest offset time zone (R-TIME-ZONE)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[OFFSET-MAX] the largest offset time zone (R-TIME-ZONE)", proj_r.toString(), "2022-07-08T23:59:59+23:59[+23:59]");
+};
+
+/**
+ * the smallest offset time zone
+ *
+ * R-TIME-ZONE — RFC 9557 §4.1, DEFINITION:
+ *   time-zone = "[" critical-flag time-zone-name / time-numoffset "]"
+ */
+const clause_OFFSET_MIN = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:00:00-23:59[-23:59]");
+  if (proj_r === null) {
+    return t.fail("[OFFSET-MIN] the smallest offset time zone (R-TIME-ZONE)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[OFFSET-MIN] the smallest offset time zone (R-TIME-ZONE)", proj_r.toString(), "2022-07-08T00:00:00-23:59[-23:59]");
+};
+
+/**
+ * Z with an offset time zone whose hour and minute end in nine
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ *
+ * R-TIME-ZONE — RFC 9557 §4.1, DEFINITION:
+ *   time-zone = "[" critical-flag time-zone-name / time-numoffset "]"
+ */
+const clause_OFFSET_NINES = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[+19:39]");
+  if (proj_r === null) {
+    return t.fail("[OFFSET-NINES] Z with an offset time zone whose hour and minute end in nine (R-Z, R-TIME-ZONE)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[OFFSET-NINES] Z with an offset time zone whose hour and minute end in nine (R-Z, R-TIME-ZONE)", proj_r.toString(), "2022-07-08T19:53:07+19:39[+19:39]");
+};
+
+/**
+ * an offset west of UTC that is not whole hours
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_OFFSET_WEST_MINUTES = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[America/St_Johns]");
+  if (proj_r === null) {
+    return t.fail("[OFFSET-WEST-MINUTES] an offset west of UTC that is not whole hours (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[OFFSET-WEST-MINUTES] an offset west of UTC that is not whole hours (R-Z)", proj_r.toString(), "2022-07-07T21:44:07-02:30[America/St_Johns]");
+};
+
+/**
+ * an offset east of UTC that is not whole minutes
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_SUB_MINUTE_EAST = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1930-01-01T12:00:00Z[Europe/Amsterdam]");
+  if (proj_r === null) {
+    return t.fail("[SUB-MINUTE-EAST] an offset east of UTC that is not whole minutes (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[SUB-MINUTE-EAST] an offset east of UTC that is not whole minutes (R-Z)", proj_r.toString(), "1930-01-01T12:19:32+00:20[Europe/Amsterdam]");
+};
+
+/**
+ * an offset east of UTC that ends in half a minute
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_SUB_MINUTE_HALF = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1900-01-01T12:00:00Z[Asia/Omsk]");
+  if (proj_r === null) {
+    return t.fail("[SUB-MINUTE-HALF] an offset east of UTC that ends in half a minute (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[SUB-MINUTE-HALF] an offset east of UTC that ends in half a minute (R-Z)", proj_r.toString(), "1900-01-01T16:53:30+04:54[Asia/Omsk]");
+};
+
+/**
+ * the first year of RFC 3339's grammar
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_YEAR_FIRST = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("0000-01-01T00:00:00Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[YEAR-FIRST] the first year of RFC 3339's grammar (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[YEAR-FIRST] the first year of RFC 3339's grammar (R-Z)", proj_r.toString(), "0000-01-01T00:00:00+00:00[UTC]");
+};
+
+/**
+ * the last nanosecond of RFC 3339's grammar
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_YEAR_LAST = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("9999-12-31T23:59:59.999999999Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[YEAR-LAST] the last nanosecond of RFC 3339's grammar (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[YEAR-LAST] the last nanosecond of RFC 3339's grammar (R-Z)", proj_r.toString(), "9999-12-31T23:59:59.999999999+00:00[UTC]");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc9557-temporal");
   let ran: string = "";
@@ -587,6 +841,21 @@ export const main = (): i32 => {
   ran = `${ran}${clause_YEAR_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SUB_MINUTE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_BEFORE_1970(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CALENDAR_FIRST_OF_THREE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ISO_ELECTIVE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TAG_EDGES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_Z(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ZONE_Z(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ZONE_DIGITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ZONE_NINE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_OFFSET_MAX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_OFFSET_MIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_OFFSET_NINES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_OFFSET_WEST_MINUTES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SUB_MINUTE_EAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SUB_MINUTE_HALF(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_YEAR_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_YEAR_LAST(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

@@ -67,13 +67,19 @@ def read(text):
     if m is None or m["zone"] is None or not tags_ok(m["tags"]):
         return None
     zone = timezone(offset_of(m["zone"])) if m["zone"][0] in "+-" else ZoneInfo(m["zone"])
-    local = datetime.fromisoformat(f"{m['date']}T{m['hm']}:{min(int(m['s']), 59):02d}")
+    # datetime has no year 0: read it as year 400, which has the same calendar
+    # and is as far before any zone's first transition, and take the 400 off below.
+    shift = 400 if m["date"].startswith("0000") else 0
+    date = "0400" + m["date"][4:] if shift else m["date"]
+    local = datetime.fromisoformat(f"{date}T{m['hm']}:{min(int(m['s']), 59):02d}")
     exact = m["off"] in ("Z", "z", "-00:00")
     given = timedelta(0) if exact else offset_of(m["off"])
     here = local.replace(tzinfo=timezone(given)).astimezone(zone)
     if not exact and here.utcoffset() != given:
         return None
-    out = here.replace(tzinfo=None).isoformat()
+    if here.year < shift:  # a local year before 0000, which RFC 3339 cannot write
+        return None
+    out = f"{here.year - shift:04d}" + here.replace(tzinfo=None).isoformat()[4:]
     fraction = (m["f"] or "").rstrip("0")
     size = here.utcoffset()
     minutes = (abs(size) + timedelta(seconds=30)) // timedelta(minutes=1)
@@ -84,6 +90,6 @@ def read(text):
 
 try:
     answer = read(sys.argv[1])
-except (ValueError, ZoneInfoNotFoundError):  # a month 13, or a zone the database lacks
+except (ValueError, OverflowError, ZoneInfoNotFoundError):  # a month 13, a year past 9999, an unknown zone
     answer = None
 print("null" if answer is None else answer)

@@ -10,7 +10,7 @@
     {
       "id": "rfc9557-temporal",
       "path": "../specs/rfc9557-temporal.xml",
-      "sha256": "d4cacb053d6506b0acd2b6e2f2c0dedd6a26ed28340b4e8c2fcde4ecd80e5d06"
+      "sha256": "03844836bbac36b4f2eab994c47658691adb9436754af5989379ba0d3266a6de"
     },
     {
       "id": "rfc9557",
@@ -815,6 +815,313 @@
       ],
       "expect": {
         "str": "1969-07-20T16:17:40-04:00[America/New_York]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CALENDAR-FIRST-OF-THREE",
+      "title": "three elective u-ca keys, the first one chosen",
+      "covers": ["R-FIRST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISO-ELECTIVE",
+      "title": "an elective tag this reader can process",
+      "covers": ["R-SUFFIX-TAG"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TAG-EDGES",
+      "title": "an unknown elective tag with the first and last letter and digit of each range",
+      "covers": [
+        "R-IGNORE",
+        "R-SUFFIX-KEY",
+        "R-KEY-INITIAL",
+        "R-KEY-CHAR",
+        "R-SUFFIX-VALUE",
+        "R-SUFFIX-VALUES"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-Z",
+      "title": "two unknown elective tags of one-character keys and values",
+      "covers": ["R-IGNORE", "R-SUFFIX-KEY", "R-KEY-INITIAL", "R-SUFFIX-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][z=Z][a=A]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Europe/Paris][z=Z][a=A]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T02:14:07+02:00[Europe/Paris]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZONE-Z",
+      "title": "a time zone name that starts with Z",
+      "covers": ["R-ZONE-NAME", "R-ZONE-INITIAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Zulu]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Zulu]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T00:14:07+00:00[Zulu]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZONE-DIGITS",
+      "title": "a time zone name with a hyphen and the digit zero",
+      "covers": ["R-ZONE-NAME", "R-ZONE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Etc/GMT-10]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Etc/GMT-10]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T10:14:07+10:00[Etc/GMT-10]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZONE-NINE",
+      "title": "a time zone name with the digit nine",
+      "covers": ["R-ZONE-NAME", "R-ZONE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Etc/GMT+9]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[Etc/GMT+9]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-07T15:14:07-09:00[Etc/GMT+9]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OFFSET-MAX",
+      "title": "the largest offset time zone",
+      "covers": ["R-TIME-ZONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T23:59:59+23:59[+23:59]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T23:59:59+23:59[+23:59]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T23:59:59+23:59[+23:59]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OFFSET-MIN",
+      "title": "the smallest offset time zone",
+      "covers": ["R-TIME-ZONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:00:00-23:59[-23:59]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:00:00-23:59[-23:59]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T00:00:00-23:59[-23:59]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OFFSET-NINES",
+      "title": "Z with an offset time zone whose hour and minute end in nine",
+      "covers": ["R-Z", "R-TIME-ZONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[+19:39]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[+19:39]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-08T19:53:07+19:39[+19:39]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OFFSET-WEST-MINUTES",
+      "title": "an offset west of UTC that is not whole hours",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[America/St_Johns]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "2022-07-08T00:14:07Z[America/St_Johns]"
+        }
+      ],
+      "expect": {
+        "str": "2022-07-07T21:44:07-02:30[America/St_Johns]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SUB-MINUTE-EAST",
+      "title": "an offset east of UTC that is not whole minutes",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '1930-01-01T12:00:00Z[Europe/Amsterdam]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1930-01-01T12:00:00Z[Europe/Amsterdam]"
+        }
+      ],
+      "expect": {
+        "str": "1930-01-01T12:19:32+00:20[Europe/Amsterdam]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SUB-MINUTE-HALF",
+      "title": "an offset east of UTC that ends in half a minute",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '1900-01-01T12:00:00Z[Asia/Omsk]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1900-01-01T12:00:00Z[Asia/Omsk]"
+        }
+      ],
+      "expect": {
+        "str": "1900-01-01T16:53:30+04:54[Asia/Omsk]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "YEAR-FIRST",
+      "title": "the first year of RFC 3339's grammar",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '0000-01-01T00:00:00Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "0000-01-01T00:00:00Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "0000-01-01T00:00:00+00:00[UTC]"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "YEAR-LAST",
+      "title": "the last nanosecond of RFC 3339's grammar",
+      "covers": ["R-Z"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9557-temporal.ref.py '9999-12-31T23:59:59.999999999Z[UTC]'"
+      },
+      "section": "7",
+      "sectionSource": "rfc9557-temporal",
+      "call": "zonedDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "9999-12-31T23:59:59.999999999Z[UTC]"
+        }
+      ],
+      "expect": {
+        "str": "9999-12-31T23:59:59.999999999+00:00[UTC]"
       }
     }
   ],

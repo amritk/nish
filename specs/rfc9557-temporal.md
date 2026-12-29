@@ -215,9 +215,10 @@ instant: Figure 5, both of Figure 2, Section 1.2's offset time zone and
 Section 3.3's Europe/Paris. The others cover the characters of a time
 zone name and of a tag, the critical flag on what the reader can process,
 the choice of the first calendar, both sides of a clock change, years the
-zone's rules reach only by its repeating rule, a zone offset that is not
-whole minutes, and a date the offset carries over a day, a month and a
-year. Two alternatives of the grammar have no row: a key that starts with
+zone's rules reach only by its repeating rule, zone offsets that are not
+whole minutes, the largest and smallest offset time zone, the first and last
+year RFC 3339 writes, and a date the offset carries over a day, a month and
+a year. Two alternatives of the grammar have no row: a key that starts with
 an underscore, which Section 3.2 has a recipient reject, and a part of a
 time zone name that starts with "." or "\_", since the Time Zone Database
 has no such name.
@@ -265,6 +266,21 @@ to the recipient, it restates this profile's.
 | YEAR-END | `zonedDateTimeFromOrNull("2022-12-31T23:30:00Z[Asia/Tokyo]")` | `"2023-01-01T08:30:00+09:00[Asia/Tokyo]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-12-31T23:30:00Z[Asia/Tokyo]'` | December 31 carried into the next year |
 | SUB-MINUTE | `zonedDateTimeFromOrNull("1971-01-01T12:00:00Z[Africa/Monrovia]")` | `"1971-01-01T11:15:30-00:45[Africa/Monrovia]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1971-01-01T12:00:00Z[Africa/Monrovia]'` | an offset of -00:44:30, exact in the local time and printed to the nearest minute |
 | BEFORE-1970 | `zonedDateTimeFromOrNull("1969-07-20T20:17:40Z[America/New_York]")` | `"1969-07-20T16:17:40-04:00[America/New_York]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1969-07-20T20:17:40Z[America/New_York]'` | an instant before 1970 |
+| CALENDAR-FIRST-OF-THREE | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-FIRST | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]'` | three elective u-ca keys, the first one chosen |
+| ISO-ELECTIVE | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-SUFFIX-TAG | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]'` | an elective tag this reader can process |
+| TAG-EDGES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-KEY-CHAR, R-SUFFIX-VALUE, R-SUFFIX-VALUES | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]'` | an unknown elective tag with the first and last letter and digit of each range |
+| KEY-Z | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][z=Z][a=A]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-SUFFIX-VALUE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][z=Z][a=A]'` | two unknown elective tags of one-character keys and values |
+| ZONE-Z | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Zulu]")` | `"2022-07-08T00:14:07+00:00[Zulu]"` | R-ZONE-NAME, R-ZONE-INITIAL | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Zulu]'` | a time zone name that starts with Z |
+| ZONE-DIGITS | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Etc/GMT-10]")` | `"2022-07-08T10:14:07+10:00[Etc/GMT-10]"` | R-ZONE-NAME, R-ZONE-CHAR | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Etc/GMT-10]'` | a time zone name with a hyphen and the digit zero |
+| ZONE-NINE | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Etc/GMT+9]")` | `"2022-07-07T15:14:07-09:00[Etc/GMT+9]"` | R-ZONE-NAME, R-ZONE-CHAR | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Etc/GMT+9]'` | a time zone name with the digit nine |
+| OFFSET-MAX | `zonedDateTimeFromOrNull("2022-07-08T23:59:59+23:59[+23:59]")` | `"2022-07-08T23:59:59+23:59[+23:59]"` | R-TIME-ZONE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T23:59:59+23:59[+23:59]'` | the largest offset time zone |
+| OFFSET-MIN | `zonedDateTimeFromOrNull("2022-07-08T00:00:00-23:59[-23:59]")` | `"2022-07-08T00:00:00-23:59[-23:59]"` | R-TIME-ZONE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:00:00-23:59[-23:59]'` | the smallest offset time zone |
+| OFFSET-NINES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[+19:39]")` | `"2022-07-08T19:53:07+19:39[+19:39]"` | R-Z, R-TIME-ZONE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[+19:39]'` | Z with an offset time zone whose hour and minute end in nine |
+| OFFSET-WEST-MINUTES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[America/St_Johns]")` | `"2022-07-07T21:44:07-02:30[America/St_Johns]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[America/St_Johns]'` | an offset west of UTC that is not whole hours |
+| SUB-MINUTE-EAST | `zonedDateTimeFromOrNull("1930-01-01T12:00:00Z[Europe/Amsterdam]")` | `"1930-01-01T12:19:32+00:20[Europe/Amsterdam]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1930-01-01T12:00:00Z[Europe/Amsterdam]'` | an offset east of UTC that is not whole minutes |
+| SUB-MINUTE-HALF | `zonedDateTimeFromOrNull("1900-01-01T12:00:00Z[Asia/Omsk]")` | `"1900-01-01T16:53:30+04:54[Asia/Omsk]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1900-01-01T12:00:00Z[Asia/Omsk]'` | an offset east of UTC that ends in half a minute |
+| YEAR-FIRST | `zonedDateTimeFromOrNull("0000-01-01T00:00:00Z[UTC]")` | `"0000-01-01T00:00:00+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '0000-01-01T00:00:00Z[UTC]'` | the first year of RFC 3339's grammar |
+| YEAR-LAST | `zonedDateTimeFromOrNull("9999-12-31T23:59:59.999999999Z[UTC]")` | `"9999-12-31T23:59:59.999999999+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '9999-12-31T23:59:59.999999999Z[UTC]'` | the last nanosecond of RFC 3339's grammar |
 
 # Out of Scope
 
