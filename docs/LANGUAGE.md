@@ -9242,7 +9242,7 @@ declare class Flags {
   mode: CBits<u32, 3>
 }
 
-export const describe = (h: Header, f: Flags): u32 => {
+const describe = (h: Header, f: Flags): u32 => {
   f.mode = f.mode + 1
   return f.ready === 1 ? h.length : f.mode
 }
@@ -9316,7 +9316,7 @@ declare class Event {
   data: EvKey | EvTxt
 }
 
-export const code = (e: Event): i32 => {
+const code = (e: Event): i32 => {
   const data = e.data
   return data.type === Tag.KEY ? data.key.code : 0
 }
