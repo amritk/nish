@@ -740,9 +740,7 @@ jobs:
       # FOCUS (scripts/ci-scope.mjs), since tests/run.js takes one. Every filter
       # runs whatever the one before it did, a red Test step included, and each
       # must print its summary line and pass something: a filter that names no
-      # section any more would otherwise be green for having run nothing. The
-      # sections the `quick` job ran are left to it, by the shards' own flag, so
-      # a filter may have nothing left but DELEGATED lines, which is green.
+      # section any more would otherwise be green for having run nothing.
       - name: Test the sections that read the CI files
         if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
         env:
@@ -756,7 +754,7 @@ jobs:
           teed="$(sed -n 's/.* tee=//p' "$RUNNER_TEMP/test.status" 2> /dev/null)"
           before="${before:-0}"
           teed="${teed:-0}"
-          ran='^([1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?|0 passed, 0 failed(, [0-9]+ skipped)?, [1-9][0-9]* delegated)\.$'
+          ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
           for filter in $WORDS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
             npm test -- --seed build/seed/bin/nish ${QUICK:+"--delegate-quick=$QUICK"} "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"

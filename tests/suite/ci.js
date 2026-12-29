@@ -1928,7 +1928,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
       path.join(focusDir, "npm"),
-      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  left) echo "0 passed, 0 failed, 6 delegated.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
       { mode: 0o755 }
     )
     const focusRun = (words, before = null, quick = "") => {
@@ -1953,10 +1953,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       return `${focusRan.status === 0 ? "green" : "red"} ${focusAsked.split("\n").join(" ")}`
     }
     const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none"), focusRun("a skips")]
-    // What the quick job ran is left to it, by the flag before the filter, and
-    // a filter with nothing else to run is green. With no quick job, no flag.
+    // What the quick job ran is left to it, by the flag before the filter.
+    // With no quick job, no flag.
     const leftToQuick = [
-      ["left a", "ciScope,licences"],
+      ["a", "ciScope,licences"],
       ["a", ""],
     ].map(([words, quick]) => {
       const verdict = focusRun(words, null, quick)
@@ -1999,7 +1999,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         focusStep.includes("\n          QUICK: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}\n") &&
         !/DELEGATE|--delegate-(?!quick=)|outputs\.delegate/.test(focusStep.replace(/^ *#.*$/gm, "")) &&
         leftToQuick[0] ===
-          "green left a: test -- --seed build/seed/bin/nish --delegate-quick=ciScope,licences a" &&
+          "green a: test -- --seed build/seed/bin/nish --delegate-quick=ciScope,licences a" &&
         leftToQuick[1] === "green a: test -- --seed build/seed/bin/nish a",
       `${leftToQuick.join("\n")}\n${focusStep}`
     )
