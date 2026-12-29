@@ -774,9 +774,27 @@ An array.
 
 </scalar-card>
 
+<scalar-card title="CAligned" icon="phosphor/regular/cube" href="#caligned">
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as C's `__attribute__((aligned(N)))` does, and rounds its size up to match (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
+<scalar-card title="CPacked" icon="phosphor/regular/cube" href="#cpacked">
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))` (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
 <scalar-card title="CPtr" icon="phosphor/regular/cube" href="#cptr">
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes wide (`i8*` in the IR).
+
+</scalar-card>
+
+<scalar-card title="CSized" icon="phosphor/regular/cube" href="#csized">
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct or union that is larger than the fields it lists (docs/LANGUAGE.md -> C struct layouts).
 
 </scalar-card>
 
@@ -5678,6 +5696,46 @@ interface CAddress
 | --- | --- |
 | `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
 
+### CAligned
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as
+C's `__attribute__((aligned(N)))` does, and rounds its size up to match
+(docs/LANGUAGE.md -> C struct layouts). `N` is a power of two up to 4096.
+
+```ts
+declare class Lane implements CAligned<16> {
+  x: f32;
+}
+```
+
+It never lowers an alignment: write `CPacked` beside it for that. An object
+`new Lane()` makes is aligned to `N` too.
+
+```ts
+interface CAligned<N extends number>
+```
+
+### CPacked
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))`
+(docs/LANGUAGE.md -> C struct layouts). Every field starts at the next byte,
+with no padding between fields or after the last one.
+
+```ts
+declare class Header implements CPacked {
+  tag: u8;
+  length: u32; // at byte 1
+}
+```
+
+It is written only after `implements` on a `declare class`. A field that is
+not aligned for its type is read and written byte-wise where the processor
+needs that.
+
+```ts
+interface CPacked
+```
+
 ### CPtr
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes
@@ -5710,6 +5768,24 @@ interface CPtr
 | Member | |
 | --- | --- |
 | `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
+
+### CSized
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct
+or union that is larger than the fields it lists (docs/LANGUAGE.md -> C
+struct layouts). `nish c-import` writes it when a member is left out.
+
+```ts
+declare class Event implements CAligned<8>, CSized<128> {
+  type: CAt<i32, 0>;
+}
+```
+
+`N` must hold every field and be a multiple of the class's alignment.
+
+```ts
+interface CSized<N extends number>
+```
 
 ### Console
 
@@ -6187,6 +6263,50 @@ does, in registers or on the stack.
 
 ```ts
 type ByValue<T> = T
+```
+
+### CAt
+
+`CAt<T, Offset>`: a field of a `declare class` that starts at byte `Offset`
+of the C struct (docs/LANGUAGE.md -> C struct layouts). The field is a plain
+`T` in every other way.
+
+```ts
+declare class Value implements CSized<8> {
+  whole: CAt<i64, 0>; // `union { int64_t whole; double real; }`
+  real: CAt<f64, 0>;
+}
+```
+
+Fields may overlap, which is how the members of a C union are written. A
+field that holds a pointer may not, since nothing in the struct says which
+member C wrote last. An offset holds for the target whose header it was read
+from: a struct with a pointer or a `long` in it has others on other targets.
+
+```ts
+type CAt<T, Offset extends number> = T
+```
+
+### CBits
+
+`CBits<T, N>`: a C bitfield of `N` bits, `T name : N` (docs/LANGUAGE.md -> C
+struct layouts). `T` is an integer type from `i8` to `u64`.
+
+```ts
+declare class Flags {
+  ready: CBits<u32, 1>;
+  mode: CBits<u32, 3>;
+}
+```
+
+A read gives the field's bits as a `T`, sign-extended for a signed `T`. A
+write keeps the low `N` bits of the value, as C does, and leaves the
+neighbours alone. Bitfields are packed the way the target's C compiler packs
+them. `CBits<T, N, At>` states the field's first bit instead, counted from
+the start of the struct.
+
+```ts
+type CBits<T, N extends number, At extends number = 0> = T
 ```
 
 ### HostHandle

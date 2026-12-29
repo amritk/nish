@@ -62,7 +62,7 @@ import {
   objectAlign,
   storeBits,
   structBytes,
-} from "./c-layout"
+} from "./c-fields"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
 import { Node, NodeKind } from "../syntax/nodes"

@@ -15,7 +15,7 @@ import {
   PASS_SRET,
 } from "./c-abi"
 import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
-import { objectAlign, structBytes } from "./c-layout"
+import { objectAlign, structBytes } from "./c-fields"
 import { Emitter } from "./emit"
 import { resolveTarget } from "./target"
 

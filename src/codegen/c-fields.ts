@@ -43,7 +43,7 @@ export const accessSuffix = (
 }
 
 /** The address of byte `offset` of the byte-bodied `receiver`, as an `i8*`. */
-const byteAt = (emitter: Emitter, info: StructInfo, receiver: string, offset: i32): string => {
+const structBytePointer = (emitter: Emitter, info: StructInfo, receiver: string, offset: i32): string => {
   const ty = structTypeName(info)
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 0, i64 ${offset}`)
 }
@@ -58,7 +58,7 @@ export const byteFieldPointer = (
   receiver: string,
   field: FieldInfo
 ): string => {
-  const raw = byteAt(emitter, info, receiver, field.offset)
+  const raw = structBytePointer(emitter, info, receiver, field.offset)
   const nested = field.nested
   const ty = nested !== null ? structTypeName(nested) : emitter.llvm(field.type)
   return ty === "i8" ? raw : emitter.fn.emitValue(`bitcast i8* ${raw} to ${ty}*`)
@@ -69,7 +69,7 @@ const unitBits = (field: FieldInfo): i32 => ((field.bitOffset + field.bitWidth +
 
 /** The address of the bytes a bitfield touches, as an integer of `unitBits`. */
 const bitsPointer = (emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string => {
-  const raw = byteAt(emitter, info, receiver, field.offset)
+  const raw = structBytePointer(emitter, info, receiver, field.offset)
   const bits = unitBits(field)
   return bits === 8 ? raw : emitter.fn.emitValue(`bitcast i8* ${raw} to i${bits}*`)
 }

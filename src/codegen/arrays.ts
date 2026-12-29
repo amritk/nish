@@ -51,7 +51,7 @@ import {
   isBitwiseAssignment,
 } from "./ops"
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
-import { accessSuffix, byteFieldPointer } from "./c-layout"
+import { accessSuffix, byteFieldPointer } from "./c-fields"
 import { placeAlign } from "../checker/c-layout"
 import { emitWalk } from "../features/collections/emit"
 import { RootTraces, rootTable } from "../features/module-storage/root"

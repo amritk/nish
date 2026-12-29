@@ -4,7 +4,7 @@
 // A class says them with markers `runtime/nish.d.ts` declares: `implements
 // CPacked`, `CAligned<N>` and `CSized<N>` on the class, `CAt<T, Offset>` and
 // `CBits<T, N, At>` on a field. `structs.ts` collects them through this file
-// and lays the class out here; `src/codegen/c-layout.ts` reads the offsets.
+// and lays the class out here; `src/codegen/c-fields.ts` reads the offsets.
 // A class with none of them keeps `computeLayout`'s walk.
 //
 // A marked class is laid out twice where the target is Windows: its bitfields
@@ -339,12 +339,12 @@ export const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32):
 }
 
 /** Whether any byte of `field` is part of a pointer C may follow. */
-const holdsPointer = (table: TypeTable, field: FieldInfo): boolean => {
+const carriesCPtr = (table: TypeTable, field: FieldInfo): boolean => {
   const nested = field.nested
   if (nested === null) {
     return table.stripNull(field.type) === T_CPTR
   }
-  return nested.fields.some((inner) => holdsPointer(table, inner))
+  return nested.fields.some((inner) => carriesCPtr(table, inner))
 }
 
 /**
@@ -361,7 +361,7 @@ export const checkMarkedLayout = (ctx: CheckContext, info: StructInfo, pointer: 
     return
   }
   for (const field of info.fields) {
-    if (holdsPointer(ctx.table, field)) {
+    if (carriesCPtr(ctx.table, field)) {
       const last = field.offset + fieldWidth(ctx.table, field, pointer)
       for (const other of info.fields) {
         const past = other.offset + fieldSpan(ctx.table, other, pointer)

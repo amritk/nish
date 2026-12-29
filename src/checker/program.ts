@@ -1630,7 +1630,7 @@ export class StructInfo {
    * WP99 S6: a layout class whose bytes an LLVM struct type cannot state (a
    * marker, a bitfield, a stated offset, or a nested class that is one). Its
    * body is `{ [size x i8] }`, and every access goes to `FieldInfo.offset`
-   * with the alignment that offset has (`src/codegen/c-layout.ts`).
+   * with the alignment that offset has (`src/codegen/c-fields.ts`).
    */
   byteBody: boolean
   /**

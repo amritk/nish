@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 952 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 965 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17672,4 +17672,108 @@ The message of an error contains:
 
 ```log
 `ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
+```
+
+## NL2962
+
+The message of an error contains:
+
+```log
+` places a field in a C struct, so it is written only as the whole type of a field of a `declare class`
+```
+
+## NL2963
+
+The message of an error contains:
+
+```log
+` lays out a C struct, so it is written only after `implements` on a `declare class`
+```
+
+## NL2964
+
+The message of an error contains:
+
+```log
+… must be a whole number literal from …
+```
+
+## NL2965
+
+The message of an error contains:
+
+```log
+` takes one number of bytes, e.g. `implements …
+```
+
+## NL2966
+
+The message of an error contains:
+
+```log
+The bytes of `CAligned` must be a power of two, got `
+```
+
+## NL2967
+
+The message of an error contains:
+
+```log
+`CAt` takes a field's type and its byte offset, e.g. `CAt<i32, 8>`
+```
+
+## NL2968
+
+The message of an error contains:
+
+```log
+`CBits` takes a bitfield's type, its bits and optionally its first bit in the struct, e.g. `CBits<u32, 3>`
+```
+
+## NL2969
+
+The message of an error contains:
+
+```log
+The type of a bitfield must be i8, i16, i32, i64, u8, u16, u32 or u64, got `
+```
+
+## NL2970
+
+The message of an error contains:
+
+```log
+` holds a pointer and shares its bytes with `
+```
+
+## NL2971
+
+The message of an error contains:
+
+```log
+…, and a C struct's size is a multiple of its alignment, …
+```
+
+## NL2972
+
+The message of an error contains:
+
+```log
+` lists no fields, so its layout cannot be marked: list them, or drop the markers to keep the class opaque
+```
+
+## NL2973
+
+The message of an error contains:
+
+```log
+` sits at an address that is only a multiple of …
+```
+
+## NL2974
+
+The message of an error contains:
+
+```log
+…: a C header describes a struct by its fields alone, and this layout is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs
 ```
