@@ -75,10 +75,10 @@ PASS  after the drop
 PASS  no other signals yet
 PASS  dispose in keep
 PASS  dispose frees the count too
-PASS  keep reuses the nodes
+PASS  its nodes go to the next signals
+PASS  the drop finishes after dispose
 PASS  the drop leaves their new owner alone
-PASS  and so does a write
-PASS  which is refused
+PASS  and a later write is refused
 PASS  a computed over the list
 PASS  it is kept
 PASS  set runs what reads the list
