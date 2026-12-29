@@ -1331,6 +1331,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "scripts/ci-scope.mjs,tests/ci-scope/backtest-prs.json,tests/section-reads.json",
       exempt.join("\n")
     )
+    // One file of each kind and place the check reads: a narrower pattern would
+    // find no name in the rest, and pass.
+    const kinds = [
+      "runtime/runtime-text.c",
+      "runtime/nish.h",
+      "std/math.ts",
+      "src/analysis/bounds.ts",
+      "bench/run.mjs",
+      "bench/gzip/compare/python-gzip.py",
+      "scripts/build.sh",
+      ".github/workflows/ci.yml",
+      "package.json",
+      "tests/run.js",
+    ]
+    const unreadKinds = kinds.filter((f) => !codeFiles.includes(f))
+    check(
+      "ci-scope: the read check looks in the runtime, std/, src/, bench/, the shell and Python scripts, the workflows and JSON, and not in the suite alone",
+      unreadKinds.length === 0,
+      `not looked in: ${unreadKinds.join(", ") || "none"}`
+    )
     // C's block comments have lines of prose that nothing marks, so they go whole,
     // found past the strings that may hold their opening.
     const lessBlocks = (f, text) =>

@@ -14,7 +14,10 @@ import { SECTION_LINKS } from "../suite/sections.js"
 const PLAIN = {
   // It links the runtime, as almost every section does, so its row names a unit of it.
   alpha: {
-    files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
+    files: [
+      ...["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
+      "docs/reference/codes/**",
+    ],
     lists: [],
   },
   beta: {
@@ -125,10 +128,11 @@ const TABLE = {
     added("tests/data/more/deep.txt"),
     ONLY({ sections: "beta delta gamma licences" }),
   ],
-  "a new link program: itself and the checks of any file's text, and no section that lists the programs": [
-    added("tests/link/pair/main.ts", "tests/link/pair/part.ts"),
-    ONLY({ sections: "arrowCorpus licences", links: "pair" }),
-  ],
+  "a new link program: itself and the checks of every test file's text, and no section that lists the programs":
+    [
+      added("tests/link/pair/main.ts", "tests/link/pair/part.ts"),
+      ONLY({ sections: "arrowCorpus licences", links: "pair" }),
+    ],
   "a new refused link program: the same": [
     added("tests/link/refused/main.ts", "tests/link/refused/expected.err"),
     ONLY({ sections: "arrowCorpus licences", links: "refused" }),
@@ -158,13 +162,17 @@ const TABLE = {
     [...added("docs/reference/new.md"), ...moved("docs/reference/old.md", "docs/reference/other.md")],
     ONLY({}),
   ],
+  "a new page of the reference a row names: its reader, and the sections that list every file": [
+    added("docs/reference/codes/new.md"),
+    ONLY({ sections: "alpha delta licences" }),
+  ],
   "a plan, while no row names one: none": [
     [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
     ONLY({}),
   ],
-  "a plan, once a section's row names them: that section": [
+  "a plan, once a section's row names them: that section, and for a new one those that list every file": [
     [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
-    ONLY({ sections: "gamma" }),
+    ONLY({ sections: "delta gamma licences" }),
     planned,
   ],
   "a reference file a row names: its reader": [[".refcache/lib/a.c"], ONLY({ sections: "gamma" })],
@@ -172,7 +180,11 @@ const TABLE = {
     [".refcache/lib/b.c"],
     ONLY({ sections: "gamma" }),
   ],
-  "a new reference file: those that scan every file's name too": [
+  "a new reference file a row names: the sections that list every file too": [
+    added(".refcache/lib/a.c"),
+    ONLY({ sections: "delta gamma licences" }),
+  ],
+  "a new reference file no row names: those that scan every file's name too": [
     added(".refcache/lib/b.c"),
     ONLY({ sections: "gamma licences" }),
   ],

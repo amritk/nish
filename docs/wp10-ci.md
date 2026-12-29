@@ -431,9 +431,9 @@ files:
 
 | The changed file | What it selects |
 | --- | --- |
-| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/`, `docs/reference/`) also runs the four sections that scan every file (`SCANNERS`) and those that list its directory; a new one inside them selects as an edited one does |
-| `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none |
-| a file of a new `tests/link/<name>/` | that program, and `arrowCorpus` and `licences`, which check the text of any source file; a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
+| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/`, `docs/reference/`) also runs the four sections that scan every file (`SCANNERS`) and those that list its directory; a new one inside them selects as an edited one does. A new one that a row names, there or elsewhere, runs every section that lists every file or its directory, as any new file does: a page of `docs/reference/diagnostics/` runs ten |
+| `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none. A new one also runs the sections that list its directory, and those that list every file when a row names it, `SCANNERS` when none does |
+| a file of a new `tests/link/<name>/` | that program, and `arrowCorpus` and `licences`, which check the text of every test file (a function no arrow spells, a copied notice); a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
 | `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, `ciScope`, which looks in every code file for the name of a document, and `arrowCorpus` and `licences`, which check its text, beside the `nish-cmp` job |
 | a golden case, a link program | that case or program, whatever imports it, and the sections whose row names it |
 | `tests/suite/<area>.js` | that area's sections, and every case for `cases.js` |

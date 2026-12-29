@@ -561,8 +561,10 @@ export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/
  * The directories of {@link DOCUMENTS} whose new, renamed and deleted files
  * are as unread as their old ones: no code file names one of them or lists
  * the directory but for a row that says so, which `node tests/run.js ci-scope`
- * proves. A document new anywhere else runs {@link SCANNERS}, so the proof
- * sees its name before a change to that document alone can skip.
+ * proves. One that a row does name, as `diagnostics` does its pages of
+ * `docs/reference/`, is no such file. A document new anywhere else runs
+ * {@link SCANNERS}, so the proof sees its name before a change to that
+ * document alone can skip.
  */
 export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
 
@@ -574,8 +576,10 @@ export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/referenc
 const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schema-suite/**"]
 
 /**
- * The sections that check the text of any source file: its bytes and its
- * licence headers. A file chosen by a rule of its own runs them too.
+ * The sections that check the text of every test file: `arrowCorpus` for a
+ * function no arrow spells, in the `.ts` files and in the programs the
+ * harnesses hold, and `licences` for a copied notice. A test file chosen by a
+ * rule of its own runs them too.
  */
 const TEXT_CHECKS = ["arrowCorpus", "licences"]
 
@@ -1488,17 +1492,17 @@ const referenceReaders = (file, tree, known) => {
 
 /**
  * The sections a new file runs for the listing it changes. Every section that
- * lists the whole checkout is among them, except for a document no section
- * opens and a reference file: of those sections only {@link SCANNERS} look at
- * names that are not a module's, and for {@link DOCUMENT_DIRS} not even they do.
+ * lists the whole checkout is among them, except for a file no row names
+ * (`unnamed`: a document or a reference file, since any other runs the whole
+ * suite): of those sections only {@link SCANNERS} look at names that are not a
+ * module's, and for {@link DOCUMENT_DIRS} not even they do.
  */
-const listersOf = (file, old, tree) => {
+const listersOf = (file, old, tree, unnamed) => {
   const dirs = changedListings(file, old)
-  const apart = matches(file, [...REFERENCE_DIRS, ...DOCUMENT_DIRS]) || unreadDocument(file, tree)
   const scanned = !matches(file, DOCUMENT_DIRS)
   return tree.sections.filter((key) => {
     const row = tree.rows[key]
-    const byGlob = !apart || (scanned && SCANNERS.includes(key))
+    const byGlob = !unnamed || (scanned && SCANNERS.includes(key))
     return dirs.some((dir) => (byGlob ? listsDirectory(row, dir) : (row.lists ?? []).includes(dir)))
   })
 }
@@ -1603,7 +1607,7 @@ const relatedChecks = (files, tree) => {
     const moved = file.status === "removed" || file.status === "renamed" || both.length > 1
     if (both.every((f) => unreadDocument(f, tree) && (!moved || matches(f, DOCUMENT_DIRS)))) {
       examples ||= matches(p, EXAMPLES_READS)
-      pick(p, { sections: added.has(p) ? listersOf(p, old, tree) : [] })
+      pick(p, { sections: added.has(p) ? listersOf(p, old, tree, true) : [] })
       continue
     }
     if (moved) {
@@ -1652,7 +1656,8 @@ const relatedChecks = (files, tree) => {
     if (early && own.links.length === 0 && own.sections.every((key) => SCANNERS.includes(key))) {
       return wholeSuite(`${p} is read before the first section`)
     }
-    if (selectsNothing(own)) {
+    const unnamed = selectsNothing(own)
+    if (unnamed) {
       own.sections.push(...referenceReaders(p, tree, references))
     }
     if (selectsNothing(own) && !matches(p, REFERENCE_DIRS)) {
@@ -1664,7 +1669,7 @@ const relatedChecks = (files, tree) => {
       own.sections.push(SELF_HOSTING)
     }
     if (added.has(p)) {
-      own.sections.push(...listersOf(p, old, tree))
+      own.sections.push(...listersOf(p, old, tree, unnamed))
     }
     examples ||= matches(p, EXAMPLES_READS) || tree.implicit.has(p)
     pick(p, own)
