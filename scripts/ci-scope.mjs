@@ -2201,12 +2201,16 @@ const costsOf = (tree, lanes) => {
     ofSection: (key) =>
       (sections[key] ?? shardOne / unpriced.length) +
       (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0),
+    ofCases: (names) => CASE_COST * names.length,
     capacity: (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS,
   }
 }
 
 /** A machine's lists, or an item's, with what is in them. */
 const listsWith = (lists = {}) => ({ sections: [], links: [], cases: [], words: [], cost: 0, ...lists })
+
+/** The cost no machine passes while there are fewer than `SHARDS`: a whole shard's, or the dearest item's. */
+const mostOf = (items, costs) => Math.max(costs.capacity, ...items.map((item) => item.cost))
 
 /**
  * Deals items over as few machines as their cost needs, the dearest first and
@@ -2247,6 +2251,10 @@ const sectionItem = (key, left, costs) => {
   return listsWith({ sections: [key], links, cost: costs.ofSection(key) + costs.ofLinks(links) })
 }
 
+/** The link programs no section took, an item each. */
+const programItems = (left, costs) =>
+  [...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) }))
+
 /**
  * Deals a selection over as few machines as its cost needs: none takes more
  * than a shard of the whole suite does, unless one section alone is longer.
@@ -2266,11 +2274,11 @@ const dealRelated = ({ sections, links, cases, words }, tree, lanes) => {
   const left = new Set(links)
   const items = sections.map((key) => sectionItem(key, left, costs))
   if (cases.length > 0) {
-    items.push(listsWith({ cases, cost: CASE_COST * cases.length }))
+    items.push(listsWith({ cases, cost: costs.ofCases(cases) }))
   }
-  const programs = [...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) }))
+  const programs = programItems(left, costs)
   const begun = words.length > 0 ? [listsWith({ words, cost: FOCUS_COST })] : []
-  const most = Math.max(costs.capacity, ...[...items, ...programs, ...begun].map((item) => item.cost))
+  const most = mostOf([...items, ...programs, ...begun], costs)
   return spread(programs, spread(items, begun, most), most)
 }
 
@@ -2340,15 +2348,14 @@ const SHARED_COST = 0.3
 /** Where the `test` job has the files of `dealMoved`'s lists. */
 const MOVED_DIR = "build/moved"
 
-/** A shard's arguments read back into lists: the inverse of `exactArgs`, with every case still `*`. */
-const listsOf = (args) => {
+/** A shard's arguments read back into lists: the inverse of `exactArgs`. */
+const listsOf = (args, tree) => {
   const words = args.split(" ")
-  return Object.fromEntries(
-    Object.entries(EXACT_FLAGS).map(([list, flag]) => {
-      const at = words.indexOf(flag)
-      return [list, at < 0 ? [] : words[at + 1].split(",")]
-    })
-  )
+  const [sections, links, cases] = ["sections", "links", "cases"].map((list) => {
+    const at = words.indexOf(EXACT_FLAGS[list])
+    return at < 0 ? [] : words[at + 1].split(",")
+  })
+  return { sections, links, cases: cases[0] === "*" ? [...tree.cases] : cases }
 }
 
 /**
@@ -2379,41 +2386,43 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
   const costs = costsOf(tree, lanes)
   const whole = Object.values(plan).some(({ args }) => args.startsWith("--shard "))
   const given = Object.entries(plan).map(([key, { args, words }]) => ({
-    ...(whole ? listsOf("") : listsOf(args)),
+    ...listsOf(whole ? "" : args, tree),
     number: Number(key.slice(1)),
     words: words.split(" ").filter(Boolean),
   }))
   const chosen = new Set(given.flatMap((shard) => shard.links))
   const runs = moved.filter(({ name, because }) => because !== "no key" || whole || chosen.has(name))
   const left = new Set(runs.map(({ name }) => name))
-  const caseCost = (cases) => CASE_COST * (cases[0] === "*" ? tree.cases.size : cases.length)
+  const machine = (number, items, { cases = [], words = [] } = {}) =>
+    listsWith({
+      number,
+      sections: items.flatMap((item) => item.sections),
+      links: items.flatMap((item) => item.links),
+      cases,
+      words,
+      cost: items.reduce(
+        (sum, item) => sum + item.cost,
+        costs.ofCases(cases) + (words.length > 0 ? FOCUS_COST : 0)
+      ),
+    })
+  const itemsOf = (keys) => keys.map((key) => sectionItem(key, left, costs))
   let begun = given
     .filter(({ sections, cases, words }) => sections.length + cases.length + words.length > 0)
-    .map(({ sections, cases, words, number }) => {
-      const items = sections.map((key) => sectionItem(key, left, costs))
-      const cost = items.reduce(
-        (sum, item) => sum + item.cost,
-        caseCost(cases) + (words.length > 0 ? FOCUS_COST : 0)
-      )
-      return listsWith({ sections, links: items.flatMap((item) => item.links), cases, words, number, cost })
-    })
+    .map(({ number, sections, ...rest }) => machine(number, itemsOf(sections), rest))
   if (whole) {
     const pinned = new Map(Object.values(NEEDS).flatMap((n) => n.sections.map((key) => [key, n.shard])))
-    const items = tree.sections
-      .filter((key) => !quick.includes(key))
-      .map((key) => ({ ...sectionItem(key, left, costs), at: pinned.get(key) }))
-    begun = Array.from({ length: Math.max(...pinned.values()) }, (_, i) => {
-      const own = items.filter(({ at }) => at === i + 1)
-      return listsWith({
-        sections: own.flatMap((item) => item.sections),
-        links: own.flatMap((item) => item.links),
-        number: i + 1,
-        cost: own.reduce((sum, item) => sum + item.cost, 0),
-      })
-    })
-    const others = items.filter(({ at }) => at === undefined)
-    others.push(listsWith({ cases: ["*"], cost: caseCost(["*"]) }))
-    begun = spread(others, begun, Math.max(costs.capacity, ...[...others, ...begun].map((item) => item.cost)))
+    const items = itemsOf(tree.sections.filter((key) => !quick.includes(key)))
+    const shardOf = (item) => pinned.get(item.sections[0])
+    begun = Array.from({ length: Math.max(...pinned.values()) }, (_, i) =>
+      machine(
+        i + 1,
+        items.filter((item) => shardOf(item) === i + 1)
+      )
+    )
+    const cases = [...tree.cases]
+    const others = items.filter((item) => shardOf(item) === undefined)
+    others.push(listsWith({ cases, cost: costs.ofCases(cases) }))
+    begun = spread(others, begun, mostOf([...others, ...begun], costs))
   }
   // Only its link inputs moved, so the compiler's output is the base's and it may share a program.
   const share = new Set(runs.filter(({ because }) => because === "link").map(({ name }) => name))
@@ -2427,9 +2436,8 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
       }
     }
   }
-  programs.push(...[...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) })))
-  const most = Math.max(costs.capacity, ...[...programs, ...begun].map((item) => item.cost))
-  const dealt = spread(programs, begun, most)
+  programs.push(...programItems(left, costs))
+  const dealt = spread(programs, begun, mostOf([...programs, ...begun], costs))
   const free = Array.from({ length: SHARDS }, (_, i) => i + 1).filter(
     (n) => !dealt.some((s) => s.number === n)
   )
@@ -2439,11 +2447,10 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
     .sort((a, b) => a.number - b.number)
   const next = {}
   for (const { sections, links, cases, words, number } of shards) {
-    const args = [exactArgs({ sections, links: [], cases: cases[0] === "*" ? cases : [] }, tree)].filter(
-      Boolean
-    )
+    const everyCase = cases.length === tree.cases.size
+    const args = [exactArgs({ sections, links: [], cases: everyCase ? cases : [] }, tree)].filter(Boolean)
     for (const [flag, name, names] of [
-      [EXACT_FLAGS.cases, `cases-${number}.txt`, cases[0] === "*" ? [] : cases],
+      [EXACT_FLAGS.cases, `cases-${number}.txt`, everyCase ? [] : cases],
       [EXACT_FLAGS.links, `links-${number}.txt`, links],
       ["--share", `share-${number}.txt`, links.filter((link) => share.has(link))],
     ]) {

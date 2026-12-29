@@ -1220,7 +1220,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       [
         "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
-        movedCases.wiringFailures(ciYmlText),
+        movedCases.wiringFailures(ciYmlText, ciJob),
       ],
     ]) {
       check(`ci-scope: ${name}`, wrong.length === 0, wrong.slice(0, 30).join("\n"))

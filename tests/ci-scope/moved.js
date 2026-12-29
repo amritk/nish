@@ -301,11 +301,9 @@ export const commandFailures = (script, tree) => {
  * @param {string} workflow the text of ci.yml
  * @returns {string[]} one line per failure
  */
-export const wiringFailures = (workflow) => {
-  const job = (id) =>
-    new RegExp(`\\n {2}${id}:\\n[\\s\\S]*?(?=\\n {2}[\\w-]+:\\n|$)`).exec(workflow)?.[0] ?? ""
-  const moved = job("moved")
-  const test = job("test")
+export const wiringFailures = (workflow, ciJob) => {
+  const moved = ciJob(workflow, "moved")
+  const test = ciJob(workflow, "test")
   const steps = moved.split(/\n {6}- /).slice(1)
   const stepOf = (id) => steps.find((s) => s.includes(`\n        id: ${id}\n`)) ?? ""
   const wrong = []

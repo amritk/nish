@@ -655,12 +655,13 @@ export const compareKeys = async (base, head, { links, jobs = defaultJobs() } = 
     links ?? fs.readdirSync(path.join(now.top, "tests", "link")).filter((name) => isProgram(now, name))
   const keys = {}
   const moves = await pool(names.sort(), jobs, async (name) => {
-    const { output, link, inputs, refusal, answer } = await outputKey(now, head.compiler, name)
+    const after = await outputKey(now, head.compiler, name)
+    const { output, link, refusal } = after
     keys[name] = refusal === null ? { output, link, refusal } : { refusal }
     const before = isProgram(was, name)
       ? await outputKey(was, base.compiler, name)
       : { refusal: "no such program" }
-    const move = moveOf(before, { output, link, inputs, refusal, answer })
+    const move = moveOf(before, after)
     return move && { name, ...move }
   })
   return { programs: names.length, moved: moves.filter((m) => m !== null), keys }
