@@ -43,6 +43,7 @@ An open package's work is its parent issue under the
 | [wp8-interop.md](wp8-interop.md) | Landed. The C ABI, `--emit-header`, `--emit-dts`, `--emit-napi`, wasm, the `napi` profile, and what crosses the boundary since. |
 | [wp9-optimisation.md](wp9-optimisation.md) | Landed. `--target`, `dereferenceable(24)`, PGO, the call-site reclaim, the benchmarks against C and Rust with every gap diagnosed, and what the number mode costs. |
 | [wp10-ci.md](wp10-ci.md) | Landed, and living reference: the CI jobs, the diagnostic format, the code bands of `src/diagnostics/codes.ts`, where the wall clock goes. |
+| [ci-by-output.md](ci-by-output.md) | Living record: what each stage of the CI-by-output plan measured, one heading per stage. |
 | [wp12-release.md](wp12-release.md) | Landed, and living reference: the release train, the seed and its targets, package contents, exit codes and failure modes. |
 | [wp13-differential.md](wp13-differential.md) | Landed, then frozen: differential testing against Node through frozen JavaScript rewrites and `runtime/shim.mjs`, the fuzzer, every discrepancy found. |
 | [wp14-selfhost.md](wp14-selfhost.md) | Landed (M5). Nish-0 and what it forces, the decisions D1–D5, the milestones S1–S5, and the bootstrap to a fixed point. |
