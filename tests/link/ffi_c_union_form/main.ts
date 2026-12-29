@@ -18,9 +18,6 @@ interface IsBig {
   readonly type: Tag.BIG
   big: i32
 }
-declare class Named {
-  name: CPtr
-}
 // A member C has no bytes for, one of three fields, and one that is a class.
 interface TakesText {
   readonly type: Tag.B
@@ -38,9 +35,13 @@ class IsClass {
 interface TakesNone {
   readonly type: Tag.B
 }
-interface TakesOptional {
+interface IsLoop {
   readonly type: Tag.B
-  b?: Named
+  again: Loop
+}
+declare class Loop {
+  type: i32
+  data: IsA | IsLoop
 }
 declare class Text {
   type: i32
@@ -57,10 +58,6 @@ declare class Classed {
 declare class None {
   type: i32
   data: IsA | TakesNone
-}
-declare class Optional {
-  type: i32
-  data: IsA | TakesOptional
 }
 declare class Maybe {
   type: i32

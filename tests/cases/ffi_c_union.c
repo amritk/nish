@@ -48,3 +48,6 @@ void late_fill(struct late *l, int which) {
 }
 
 int late_sum(struct late *l) { return l->kind == 1 ? l->body.a : -1; }
+
+int run(void);
+int main(void) { return run(); }

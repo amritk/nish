@@ -1,4 +1,5 @@
-// WP99 S6: what a program may not do with a C tagged union. A member that holds a pointer is not read out of another one's bytes.
+// WP99 S6: what a program may not do with a C tagged union. A member that
+// holds a pointer is not read out of another one's bytes.
 enum Tag {
   A = 1,
   B = 2,
@@ -24,8 +25,13 @@ const forge = (e: Event): void => {
 const bump = (e: Event): void => {
   e.type += 1
 }
-const spread = (e: Event): void => {
-  const copy = { ...e }
+interface Copy {
+  type: i32
+  data: IsA | IsNamed
+}
+const spread = (e: Event): Copy => {
+  const copy: Copy = { ...e }
+  return copy
 }
 
 export const main = (): i32 => 0

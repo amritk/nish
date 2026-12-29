@@ -99,7 +99,7 @@ const churn = (ev: Event, passes: i32): i32 => {
   return keys
 }
 
-export const main = (): i32 => {
+export const run = (): i32 => {
   const ev = new Event()
   ev_fill(ev, C_KEY)
   const kept = ev.data

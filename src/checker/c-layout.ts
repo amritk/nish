@@ -209,7 +209,7 @@ export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: 
     collectStructMembers(ctx, info)
     const held: FieldInfo | null = info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
     const nested: StructInfo | null = held !== null ? layoutClass(ctx.program, ctx.table, held.type) : null
-    if (held === null || held.optional || (nested === null && !isLayoutScalar(held.type))) {
+    if (held === null || (nested === null && !isLayoutScalar(held.type))) {
       ctx.error(
         at,
         `${what} is a C tagged union, and \`${info.name}\` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a \`declare class\`, an integer or a float`
