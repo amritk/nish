@@ -32,8 +32,9 @@
 // stages the regenerated files and prints their stat, and the diff is read
 // before `git commit --no-edit` finishes the merge.
 //
-// The seed that builds stage1 is the one `tests/self/goldens.js` resolves:
-// `NISH_BOOTSTRAP`, then `build/nish`.
+// Two seeds are used. `npm run build` takes `NISH_BOOTSTRAP`, then
+// `build/seed/bin/nish`, which it fetches when it is not there;
+// `tests/self/goldens.js` takes `NISH_BOOTSTRAP`, then `build/nish`.
 //
 // Exit 0 when the files are regenerated and staged, 1 when a conflict outside
 // them needs resolving or a command failed, 2 on a usage error or a working
@@ -61,7 +62,8 @@ const CORPUS = [
  *
  * - `reads`: the paths that make the files stale. What the compiler under
  *   `src/` answers is in the files of a `compiler` row, so `src/` is one.
- * - `whole`: the paths the command writes from nothing.
+ * - `whole`: the paths the command writes from nothing. A file in conflict
+ *   under one is deleted, so none may cover a file the command does not write.
  * - `partly`: the paths it writes a part of, or cannot write again.
  * - `command`: as CLAUDE.md spells it, run by bash at the root.
  * - `check`: exits non-zero on a stale file.
@@ -71,8 +73,15 @@ const CORPUS = [
  */
 export const ROWS = [
   {
-    reads: [...CORPUS.flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.args`]), "tests/self/"],
-    whole: ["tests/self/goldens/"],
+    reads: [...CORPUS.flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.args`, `${dir}/*/args`]), "tests/self/"],
+    // Not `support.txt` beside them: `tests/self/support-oracle.js` writes it,
+    // from answers recorded while stage0 could still give them.
+    whole: [
+      "tests/self/goldens/checked/",
+      "tests/self/goldens/diagnostics.txt",
+      "tests/self/goldens/symbols.txt",
+      "tests/self/goldens/types.txt",
+    ],
     partly: [],
     command: "node tests/self/goldens.js --update",
     check: "node tests/self/goldens.js",
@@ -189,7 +198,12 @@ const generate = (command) => {
   if (r.status !== 0) {
     process.stdout.write(r.stdout)
     process.stderr.write(r.stderr)
-    fail(1, `\`${command}\` exited ${r.status ?? r.signal}${merging() ? "; the merge is left open" : ""}`)
+    // With no merge open the tree was clean, so all there is to drop is what
+    // the commands before this one wrote.
+    const next = merging()
+      ? "the merge is left open"
+      : "`git restore .` drops what was written, and then this can be run again"
+    fail(1, `\`${command}\` exited ${r.status ?? r.signal}; ${next}`)
   }
   const tail = lines(r.stdout).at(-1)
   if (tail !== undefined) {
@@ -204,6 +218,17 @@ const merge = () => {
   }
   if (lines(git("status", "--porcelain", "--untracked-files=no")).length > 0) {
     fail(2, "the working tree has uncommitted changes; commit or stash them first")
+  }
+  // A generator reads an untracked source too, and what it writes from one
+  // would be staged without it.
+  const untracked = lines(git("ls-files", "--others", "--exclude-standard")).filter((file) =>
+    ROWS.some((row) => matches(file, row.reads) && !matches(file, [...row.whole, ...row.partly]))
+  )
+  if (untracked.length > 0) {
+    fail(
+      2,
+      `a generated file is made from these untracked files; commit or move them first:\n\n${untracked.map((file) => `  ${file}\n`).join("")}`
+    )
   }
   git("fetch", "origin", "main")
   // A conflict makes `git merge` exit 1, which `settleConflicts` handles, so

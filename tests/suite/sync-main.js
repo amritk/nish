@@ -11,13 +11,19 @@ import { CORPUS_DIRS } from "../self/corpus.js"
 import { buildDir, check, picks, root, selects } from "./harness.js"
 
 /**
- * What each stubbed command writes, and one file for each kind of path that
- * makes it stale. Kept apart from `ROWS`, so a path dropped there fails here.
+ * What each stubbed command writes (`out`, and `also` beside it), and one file
+ * for each kind of path that makes it stale. Kept apart from `ROWS`, so a path
+ * dropped there fails here.
  */
 const GENERATORS = {
   "node tests/self/goldens.js --update": {
     script: "tests/self/goldens.js",
     out: "tests/self/goldens/checked/a.txt",
+    also: [
+      "tests/self/goldens/diagnostics.txt",
+      "tests/self/goldens/symbols.txt",
+      "tests/self/goldens/types.txt",
+    ],
     reads: [
       "bench/a/main.ts",
       "docs/cookbook/a.args",
@@ -28,6 +34,7 @@ const GENERATORS = {
       "std/a.ts",
       "tests/cases/a.args",
       "tests/cases/a.ts",
+      "tests/cases/a/args",
       "tests/differential/corpus/a.ts",
       "tests/parser/a.ts",
       "tests/self/types.ts",
@@ -41,6 +48,7 @@ const GENERATORS = {
   "node scripts/gen-reference.mjs": {
     script: "scripts/gen-reference.mjs",
     out: "docs/reference/a.md",
+    also: ["scalar.config.json"],
     reads: [
       "docs/LANGUAGE.md",
       "runtime/nish.d.ts",
@@ -110,7 +118,7 @@ const COMPILERS = [COOKBOOK, BREAK, DEMOS]
 
 /**
  * Every generator of the fixture, the build included. It logs how it was run,
- * then answers `--check` or writes its file from the files it reads. A
+ * then answers `--check` or writes its files from the files it reads. A
  * `build/fail` that names its script makes it fail.
  */
 const STUB = `
@@ -128,28 +136,43 @@ if (fs.existsSync("build/fail") && fs.readFileSync("build/fail", "utf8") === scr
 if (script === "build") {
   process.exit(0)
 }
-const { out, reads } = Object.values(JSON.parse(fs.readFileSync("generators.json", "utf8"))).find((g) => g.script === script)
+const { out, also = [], reads } = Object.values(JSON.parse(fs.readFileSync("generators.json", "utf8"))).find((g) => g.script === script)
 const text = reads.map((file) => file + ": " + (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "none\\n")).join("")
 if (args.includes("--check")) {
-  process.exit(fs.existsSync(out) && fs.readFileSync(out, "utf8") === text ? 0 : 1)
+  process.exit([out, ...also].every((file) => fs.existsSync(file) && fs.readFileSync(file, "utf8") === text) ? 0 : 1)
 }
-fs.mkdirSync(path.dirname(out), { recursive: true })
-fs.writeFileSync(out, text)
+for (const file of [out, ...also]) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
+}
 console.log("wrote " + out)
 `
 
-/** The commands a Run cell of CLAUDE.md's "Generated files" table names. */
+/** A code span that is a command: an interpreter or the compiler with arguments, or a script by its path. */
+const COMMAND =
+  /^(?:[A-Z_]+=\S+ )*(?:(?:node|bash|sh|npm|npx|python3?|build\/nish) |\S+\.(?:sh|js|mjs|cjs|py)(?: |$))/
+
+/**
+ * The generators a Run cell of CLAUDE.md's "Generated files" table names, each
+ * once: not a command's `--check`, nor `npm run sync-main`, which runs them.
+ */
 const claudeCommands = () => {
   const text = fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8").split("\n")
   const start = text.findIndex((line) => line.startsWith("| What changed | Run |"))
   const rows = text.slice(start + 2)
-  return rows
+  const spans = rows
     .slice(
       0,
       rows.findIndex((line) => !line.startsWith("|"))
     )
     .flatMap((line) => [...line.split(" | ")[1].matchAll(/`([^`]+)`/g)].map(([, code]) => code))
-    .filter((code) => /^(?:[A-Z_]+=\S+ )*(?:node|bash|sh|npm|npx) /.test(code))
+  return [
+    ...new Set(
+      spans.filter(
+        (code) => COMMAND.test(code) && !code.endsWith(" --check") && !code.startsWith("npm run sync-main")
+      )
+    ),
+  ]
 }
 
 export const syncMainSections = () => {
@@ -168,16 +191,20 @@ export const syncMainSections = () => {
   )
   const missing = ROWS.flatMap((row) => [...row.reads, ...row.whole, ...row.partly]).filter((spec) => {
     const [head, tail] = spec.split("*")
-    return !fs.existsSync(
-      path.join(root, tail === undefined || head.endsWith("/") ? head : path.dirname(head))
-    )
+    if (tail === undefined || head.endsWith("/")) {
+      return !fs.existsSync(path.join(root, head))
+    }
+    // A glob in the middle of a name, as `runtime/page*.mjs`, has to match one.
+    const dir = path.join(root, path.dirname(head))
+    const names = fs.existsSync(dir) ? fs.readdirSync(dir) : []
+    return !names.some((name) => name.startsWith(path.basename(head)) && name.endsWith(tail))
   })
   check(
     "sync-main: every path in the table is one the repository has",
     missing.length === 0,
     `no such path: ${missing.join(", ")}`
   )
-  const corpus = [...CORPUS_DIRS, "std"].flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.args`])
+  const corpus = [...CORPUS_DIRS, "std"].flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.args`, `${dir}/*/args`])
   const self = ROWS.find((row) => row.command === SELF)
   check(
     "sync-main: the self goldens' row reads every directory tests/self/corpus.js does, and std/",
@@ -187,8 +214,10 @@ export const syncMainSections = () => {
 
   const repo = path.join(buildDir, "sync-main")
   fs.rmSync(repo, { recursive: true, force: true })
+  // Without the caller's GIT_* variables: a GIT_DIR among them would point the
+  // fixture's git at the caller's repository.
   const env = {
-    ...process.env,
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))),
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_AUTHOR_NAME: "T",
@@ -222,14 +251,16 @@ export const syncMainSections = () => {
     const at = path.join(repo, file)
     return fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null
   }
-  /** What a command's file holds when it is fresh. */
+  /** What each of a command's files holds when it is fresh. */
   const fresh = (command) =>
     GENERATORS[command].reads.map((file) => `${file}: ${read(file) ?? "none\n"}`).join("")
-  const outs = (commands) => commands.map((command) => GENERATORS[command].out)
+  const outs = (commands) =>
+    commands.flatMap((command) => [GENERATORS[command].out, ...(GENERATORS[command].also ?? [])])
+  /** The files of `commands` that are not staged fresh. */
   const notFresh = (commands) =>
-    outs(
-      commands.filter((command) => {
-        const staged = spawn("git", ["show", `:${GENERATORS[command].out}`])
+    commands.flatMap((command) =>
+      outs([command]).filter((file) => {
+        const staged = spawn("git", ["show", `:${file}`])
         return staged.status !== 0 || staged.stdout !== fresh(command)
       })
     )
@@ -243,9 +274,9 @@ export const syncMainSections = () => {
     "demos/old.html": "old\n",
     "generators.json": JSON.stringify(GENERATORS),
     "package.json": JSON.stringify({ type: "module", scripts: { build: "STUB=build node stub.mjs" } }),
-    "scalar.config.json": "{}\n",
     "scripts/sync-main.mjs": fs.readFileSync(path.join(root, "scripts", "sync-main.mjs"), "utf8"),
     "stub.mjs": STUB,
+    "tests/self/goldens/support.txt": "recorded\n",
     ...Object.fromEntries(specimens.map((file) => [file, "seed\n"])),
     ...Object.fromEntries(
       every.map((command) => {
@@ -255,7 +286,7 @@ export const syncMainSections = () => {
     ),
   }
   write(seed)
-  write(Object.fromEntries(every.map((command) => [GENERATORS[command].out, fresh(command)])))
+  write(Object.fromEntries(every.flatMap((command) => outs([command]).map((file) => [file, fresh(command)]))))
   git("init", "-q", "-b", "main")
   git("remote", "add", "origin", ".")
   git("add", "-A")
@@ -369,7 +400,12 @@ export const syncMainSections = () => {
   // A conflict in every file a command writes whole, one of them deleted on
   // one side and no longer written by its command.
   const WHOLE = [SELF, REFERENCE, BREAK, DEMOS]
-  const conflicted = (commands, text) => Object.fromEntries(outs(commands).map((file) => [file, `${text}\n`]))
+  const conflicted = (commands, text) =>
+    Object.fromEntries(
+      outs(commands)
+        .filter((file) => file !== "scalar.config.json")
+        .map((file) => [file, `${text}\n`])
+    )
   fork(
     { ...conflicted(WHOLE, "ours"), "demos/old.html": null },
     { ...conflicted(WHOLE, "theirs"), "demos/old.html": "theirs\n" }
@@ -387,9 +423,15 @@ export const syncMainSections = () => {
     `not regenerated: ${left.join(", ")}\n${shown(taken)}`
   )
 
-  // The files written in part or frozen, and one no command writes: each stops
-  // the merge, while the whole file beside them is taken out as above.
-  const BY_HAND = [...outs([DIFFERENTIAL, COOKBOOK]), "scalar.config.json", "README.md"]
+  // The files written in part or frozen, a source, and the golden beside the
+  // self goldens that their command does not write: each stops the merge, while
+  // the whole files beside them are taken out as above.
+  const BY_HAND = [
+    ...outs([DIFFERENTIAL, COOKBOOK]),
+    "scalar.config.json",
+    "README.md",
+    "tests/self/goldens/support.txt",
+  ]
   const byHand = (text) => Object.fromEntries(BY_HAND.map((file) => [file, `${text}\n`]))
   fork(
     { ...byHand("ours"), ...conflicted([SELF], "ours") },
@@ -397,12 +439,12 @@ export const syncMainSections = () => {
   )
   const stopped = sync()
   check(
-    "sync-main: a conflict in a file written in part, a frozen one or a source stops the merge, named",
+    "sync-main: a conflict in a file written in part, a frozen or recorded one or a source stops the merge, named",
     stopped.status === 1 &&
       merging() &&
       stopped.ran.length === 0 &&
       BY_HAND.every((file) => stopped.said.includes(`\n  ${file}\n`)) &&
-      !stopped.said.includes(`\n  ${GENERATORS[SELF].out}\n`) &&
+      outs([SELF]).every((file) => !stopped.said.includes(`\n  ${file}\n`)) &&
       git("diff", "--name-only", "--diff-filter=U").trim().split("\n").sort().join() ===
         [...BY_HAND].sort().join(),
     shown(stopped)
@@ -413,7 +455,11 @@ export const syncMainSections = () => {
   const due = [SELF, DIFFERENTIAL, REFERENCE, COOKBOOK]
   check(
     "sync-main: --continue regenerates every file that was in conflict, resolved by hand or taken out",
-    resumed.status === 0 && merging() && same(resumed.ran, [BUILD, ...due]) && notFresh(due).length === 0,
+    resumed.status === 0 &&
+      merging() &&
+      same(resumed.ran, [BUILD, ...due]) &&
+      notFresh(due).length === 0 &&
+      git("show", ":tests/self/goldens/support.txt") === "both\n",
     shown(resumed)
   )
 
@@ -461,6 +507,25 @@ export const syncMainSections = () => {
     )
   }
 
+  // The same with no merge to leave open, after a command that did write.
+  fork({ "std/a.ts": "ours\n" }, null)
+  write({ "build/fail": GENERATORS[REFERENCE].script })
+  const halfway = sync()
+  fs.rmSync(path.join(repo, "build", "fail"))
+  const dirty = git("status", "--porcelain")
+  git("restore", ".")
+  const again = sync()
+  check(
+    "sync-main: a command that fails with no merge open says how to drop what was written, and that works",
+    halfway.status === 1 &&
+      !merging() &&
+      dirty !== "" &&
+      halfway.said.includes("`git restore .` drops what was written") &&
+      again.status === 0 &&
+      notFresh([SELF, REFERENCE, COOKBOOK, BREAK, DEMOS]).length === 0,
+    `left:\n${dirty}\n${shown(halfway)}\nthen ${shown(again)}`
+  )
+
   // A git step that fails before there is a merge to leave open.
   fork({ "README.md": "ours\n" }, { "new.md": "theirs\n" })
   write({ "new.md": "untracked\n" })
@@ -497,6 +562,13 @@ export const syncMainSections = () => {
   )
   write({ "README.md": "uncommitted\n" })
   refused.push(["a working tree with uncommitted changes", sync(), "has uncommitted changes"])
+  fork({ "README.md": "ours\n" }, { "docs/guide.md": "theirs\n" })
+  write({ "notes.md": "untracked\n", "std/new.ts": "untracked\n" })
+  refused.push([
+    "an untracked file a generator reads",
+    sync(),
+    "commit or move them first:\n\n  std/new.ts\n",
+  ])
   for (const [what, r, why] of refused) {
     check(
       `sync-main: ${what} is refused with exit 2`,
