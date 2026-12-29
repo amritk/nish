@@ -164,7 +164,11 @@ const isSame = (buffer: TextBuffer, highlighter: Highlighter, whole: Whole): boo
 const arePartners = (buffer: TextBuffer, highlighter: Highlighter, whole: Whole, at: i32): boolean => {
   const wanted = whole.partners[at]
   const partner = highlighter.partnerOf(buffer, at)
-  return partner === (wanted < 0 ? -1 : wanted) || (wanted === -2 && buffer.byteAt(at) === 123)
+  // The `{` of a `${` is no token of its own, and has the partner of the `$`.
+  if (wanted === -2 && at > 0 && buffer.byteAt(at) === 123 && buffer.byteAt(at - 1) === 36) {
+    return partner === (whole.partners[at - 1] < 0 ? -1 : whole.partners[at - 1])
+  }
+  return partner === (wanted < 0 ? -1 : wanted)
 }
 
 const checkRandom = (t: Suite): void => {
@@ -295,6 +299,83 @@ const checkView = (t: Suite): void => {
   t.ok('leaves it as it was until then', tokens.count > 0 && tokens.kindOf(0) === TokenKind.Template)
 }
 
+// Letters that are typed while a long text is read for the first time.
+const checkTyping = (t: Suite): void => {
+  const buffer = opened(t, linesOf('a = (1)', 40000))
+  const highlighter = new Highlighter()
+  let calls: i32 = 1
+  let typed: i32 = 0
+  while (!highlighter.update(buffer, 0, 40) && calls < 100) {
+    if (calls % 3 === 0 && buffer.replace(0, 0, 'b').isOk()) {
+      typed += 1
+    }
+    calls += 1
+  }
+  t.ok('a text ends while letters are typed at its top', calls < 100 && typed > 2)
+  const extra = highlighter.linesRead - 40000
+  t.ok(`which read ${extra} lines more than it has`, extra >= typed && extra < 41 * calls)
+  t.eqI32('a bracket at its end has a partner', highlighter.partnerOf(buffer, buffer.length() - 1), buffer.length() - 3)
+
+  // One that changes the state of the lines behind it reads them again, and no more.
+  const other = opened(t, linesOf('a = (1)', 40000))
+  const half = new Highlighter()
+  half.update(other, 0, 40)
+  half.update(other, 0, 40)
+  const isOpen = other.replace(0, 0, '/*').isOk()
+  calls = 1
+  while (!half.update(other, 0, 40) && calls < 100) {
+    calls += 1
+  }
+  t.ok('a comment at its top is read to the end', isOpen && calls < 100 && half.stateOf(39999) === half.stateOf(1))
+}
+
+// An edit in lines that an edit above them left behind.
+const checkBehind = (t: Suite): void => {
+  const buffer = opened(t, linesOf('a = (1)', 10000))
+  const highlighter = new Highlighter()
+  const whole = new Whole()
+  const tokens = new LineTokens()
+  while (!highlighter.update(buffer, 5000, 5040)) {
+    // The rest is read.
+  }
+  t.ok('a comment opens at the top', buffer.replace(0, 0, '/*').isOk() && !highlighter.update(buffer, 5000, 5040))
+  t.ok('and closes', buffer.replace(0, 2, '').isOk() && !highlighter.update(buffer, 5000, 5040))
+  t.ok('a line behind it changes', buffer.replace(buffer.lineStart(5020), buffer.lineStart(5020), '`').isOk())
+  highlighter.update(buffer, 5000, 5040)
+  highlighter.tokens(buffer, 5021, tokens)
+  t.ok('and the next one with it', tokens.count > 0 && tokens.kindOf(0) === TokenKind.Template)
+  let calls: i32 = 0
+  while (!highlighter.update(buffer, 5000, 5040) && calls < 100) {
+    calls += 1
+  }
+  whole.read(buffer)
+  t.ok('the end has the states of a full read', calls < 100 && isSame(buffer, highlighter, whole))
+}
+
+// What the first line in view starts as while the walk is not there yet.
+const checkFirst = (t: Suite): void => {
+  const buffer = opened(t, linesOf('a = (1)', 10000))
+  const highlighter = new Highlighter()
+  while (!highlighter.update(buffer, 5000, 5040)) {
+    // The rest is read.
+  }
+  // The first in view is read again, because it starts after a `)` and not in plain code.
+  t.eqI32('the lines in view are read once', highlighter.linesRead, buffer.lineCount() + 1)
+  t.ok('a comment opens at the top', buffer.replace(0, 0, '/*').isOk())
+  while (!highlighter.update(buffer, 5000, 5040)) {
+    // Every line is in the comment now.
+  }
+  t.ok('it reaches the view', highlighter.isInText(5000))
+  t.ok('and closes', buffer.replace(0, 2, '').isOk() && !highlighter.update(buffer, 5000, 5040))
+  const before = buffer.lineStart(4999)
+  t.ok('the line before the view changes', buffer.replace(before, before, 'b').isOk())
+  highlighter.update(buffer, 5000, 5040)
+  t.ok('the first line in view keeps its state', highlighter.isInText(5000))
+  t.ok('another text comes', buffer.replace(0, buffer.length(), linesOf('b = [2]', 10000)).isOk())
+  highlighter.update(buffer, 5000, 5040)
+  t.ok('a line that was never read is plain code', !highlighter.isInText(5000) && !highlighter.isInText(5040))
+}
+
 // A walk ends at the tokens that a line has no room for, and does not step over them.
 const checkWalk = (t: Suite): void => {
   const commas: string[] = []
@@ -366,6 +447,12 @@ const checkPartners = (t: Suite): void => {
   const tokens = new LineTokens()
   highlighter.tokens(buffer, 99, tokens)
   t.eqI32('a line the text does not have is empty', tokens.count, 0)
+  const marked = Arena.mark()
+  let sum: i32 = 0
+  for (let at: i32 = 0; at < buffer.length(); at++) {
+    sum += highlighter.partnerOf(buffer, at) > 0 ? 1 : 0
+  }
+  t.ok('a partner allocates nothing', sum > 8 && Arena.mark() === marked)
 }
 
 export const main = (): i32 => {
@@ -374,6 +461,9 @@ export const main = (): i32 => {
   checkCosts(t)
   checkCut(t)
   checkView(t)
+  checkTyping(t)
+  checkBehind(t)
+  checkFirst(t)
   checkWalk(t)
   checkInterrupted(t)
   checkPartners(t)

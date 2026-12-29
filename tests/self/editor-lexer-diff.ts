@@ -10,7 +10,8 @@
 //   - The editor reads a line at a time, so a string or template over several lines is
 //     several tokens. Together they have to cover the compiler's token, line breaks aside.
 //   - A `${` and its `}` are tokens of their own in the editor.
-//   - The editor has keywords that are names to the compiler, such as `type`.
+//   - The editor has keywords that are names to the compiler, such as `type`: `SOFT_WORDS`.
+//     A name of any other kind has to look like that kind: see `isNameKind`.
 //   - The compiler's lexer reads a regular expression only when its parser asks for one.
 //   - The compiler splits a literal with a mistake in it, and the editor colours it whole.
 //
@@ -32,6 +33,8 @@ import {
   TOK_STRING,
   TOK_SUPER,
   TOK_TEMPLATE,
+  TOK_TEMPLATE_HEAD,
+  TOK_TEMPLATE_MIDDLE,
   TOK_TEMPLATE_TAIL,
   tokenName,
 } from "../../src/syntax/tokens"
@@ -89,16 +92,58 @@ const isBreaks = (source: string, from: i32, to: i32): boolean => {
   return true
 }
 
+// The words that are names to the compiler's lexer and can be keywords in the editor.
+const SOFT_WORDS: string =
+  " as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof using var yield "
+
+// The names that are types in the editor without a capital.
+const TYPE_WORDS: string =
+  " any bigint boolean f32 f64 i16 i32 i64 i8 never number object string symbol u16 u32 u64 u8 undefined unknown void "
+
+const isCapital = (c: i32): boolean => c >= 65 && c <= 90
+
+const hasSmall = (word: string): boolean => {
+  for (let i: i32 = 0; i < word.length; i++) {
+    if (word.charCodeAt(i) >= 97 && word.charCodeAt(i) <= 122) {
+      return true
+    }
+  }
+  return false
+}
+
+// Whether the editor can give a name of the compiler's this kind.
+const isNameKind = (source: string, start: i32, end: i32, ours: TokenKind): boolean => {
+  const word = source.slice(start, end)
+  if (ours === TokenKind.Keyword) {
+    return SOFT_WORDS.includes(` ${word} `)
+  }
+  if (ours === TokenKind.Type) {
+    const isNamed = isCapital(toI32(source.charCodeAt(start)))
+    return TYPE_WORDS.includes(` ${word} `) || (isNamed && (end - start === 1 || hasSmall(word)))
+  }
+  let after = end
+  while (after < source.length && (source.charCodeAt(after) === 32 || source.charCodeAt(after) === 9)) {
+    after += 1
+  }
+  const isCalled = after < source.length && source.charCodeAt(after) === 40
+  return ours === (isCalled ? TokenKind.FunctionName : TokenKind.Name)
+}
+
+// Whether a token of the editor's is a line of a template string of the compiler's, or the
+// `${` or the `}` at an end of it.
+const isInTemplate = (kind: i32, start: i32, end: i32, ours: TokenKind, from: i32, to: i32): boolean => {
+  if (ours === TokenKind.Template) {
+    return true
+  }
+  const isOpener =
+    (kind === TOK_TEMPLATE_HEAD || kind === TOK_TEMPLATE_MIDDLE) && from === end - 2 && to === end
+  const isCloser =
+    (kind === TOK_TEMPLATE_MIDDLE || kind === TOK_TEMPLATE_TAIL) && from === start && to === start + 1
+  return ours === TokenKind.Punctuation && (isOpener || isCloser)
+}
+
 // Whether a kind of the editor's is right for one of the compiler's that is one token there.
 const isSame = (kind: i32, ours: TokenKind): boolean => {
-  if (kind === TOK_IDENT) {
-    return (
-      ours === TokenKind.Name ||
-      ours === TokenKind.Type ||
-      ours === TokenKind.FunctionName ||
-      ours === TokenKind.Keyword
-    )
-  }
   if (kind === TOK_PRIVATE_IDENT) {
     return ours === TokenKind.Name
   }
@@ -145,11 +190,13 @@ const compare = (source: string, line: LineTokens): Outcome => {
       at += 1
       continue
     } else if (kind === TOK_STRING || (kind >= TOK_TEMPLATE && kind <= TOK_TEMPLATE_TAIL)) {
-      const wanted = kind === TOK_STRING ? TokenKind.String : TokenKind.Template
       let reached = start
       while (at < kinds.length && ends[at] <= end && isBreaks(source, reached, starts[at])) {
-        const isEdge = kinds[at] === TokenKind.Punctuation && (starts[at] === start || ends[at] === end)
-        if (kinds[at] !== wanted && !(kind !== TOK_STRING && isEdge)) {
+        const isPart =
+          kind === TOK_STRING
+            ? kinds[at] === TokenKind.String
+            : isInTemplate(kind, start, end, kinds[at], starts[at], ends[at])
+        if (!isPart) {
           break
         }
         reached = ends[at]
@@ -160,7 +207,10 @@ const compare = (source: string, line: LineTokens): Outcome => {
         return out
       }
       at -= 1
-    } else if (ends[at] !== end || !isSame(kind, kinds[at])) {
+    } else if (
+      ends[at] !== end ||
+      !(kind === TOK_IDENT ? isNameKind(source, start, end, kinds[at]) : isSame(kind, kinds[at]))
+    ) {
       out.problem = describe(lexer, start, end, ours.place(at))
       return out
     }

@@ -79,7 +79,9 @@ open in each.
 break is one token for each line here, and the `${` and the `}` of a template string
 are tokens of their own, so they have partners as other brackets do. The compiler's
 lexer leaves a regular expression to the parser. Here a `/` starts one where the token
-before does not end an expression, so one after the `)` of an `if` is read as a division.
+before does not end an expression. So one after the `)` of an `if`, or after a `}`, is read
+as a division, and what is in it as code. A backtick or a `/*` in such a one changes the
+kinds of all the lines after it.
 
 </scalar-detail>
 
@@ -96,8 +98,9 @@ until an edit changes the state.
 `Highlighter.update` compares the text with the
 one it read last, and lexes from the first line that differs until a line starts in
 the state it had before. `linesRead` counts the lines it lexed. One call lexes no more
-than `UPDATE_LINES`, those in view first, and says whether it finished. The comparison
-reads the whole text each time, so a call takes longer in a longer one.
+than `UPDATE_LINES`, and says whether it finished. Until it has, a line in view that no
+edit changed keeps the kinds it had, and one that it never read starts as plain code. The
+comparison reads the whole text each time, so a call takes longer in a longer one.
 
 </scalar-detail>
 

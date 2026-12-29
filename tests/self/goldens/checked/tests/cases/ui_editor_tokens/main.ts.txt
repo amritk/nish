@@ -202,6 +202,9 @@ const MODE_SINGLE: i32 = 3
 const MODE_TEMPLATE: i32 = 4
 const MODE_LOST: i32 = 5
 const MODE_FIRST: i32 = 6
+const MEMBER_BIT: i32 = 268435456
+const STATE_BITS: i32 = 536870911
+const FOLLOWS_BIT: i32 = 536870912
 const STATE_LEVELS: i32 = 7
 const LINE_LEVELS: i32 = 64
 const NO_BRACKET: i32 = 3 [exported]
@@ -285,24 +288,24 @@ struct LineTokens (class) size=40 align=8 exported
   method indexAt -> @nish.LineTokens.indexAt
   method startsBefore -> @nish.LineTokens.startsBefore
   method read -> @nish.LineTokens.read
-struct Highlighter (class) size=80 align=8 exported
+struct Highlighter (class) size=72 align=8 exported
   field linesRead: i32 index=0 offset=0 initialized
-  field lexer: LineLexer index=1 offset=8 readonly initialized
-  field line: u8[] index=2 offset=16 readonly
-  field old: u8[] index=3 offset=24 readonly
-  field oldLength: i32 index=4 offset=32 initialized
-  field oldLines: i32 index=5 offset=36 initialized
-  field states: i32[] index=6 offset=40 readonly
-  field opens: i32[] index=7 offset=48 readonly
-  field closes: i32[] index=8 offset=56 readonly
-  field opened: i32 index=9 offset=64 initialized
-  field closed: i32 index=10 offset=68 initialized
-  field ready: i32 index=11 offset=72 initialized
-  field settled: i32 index=12 offset=76 initialized
+  field ready: i32 index=1 offset=4 initialized
+  field lexer: LineLexer index=2 offset=8 readonly initialized
+  field line: u8[] index=3 offset=16 readonly
+  field old: u8[] index=4 offset=24 readonly
+  field oldLength: i32 index=5 offset=32 initialized
+  field oldLines: i32 index=6 offset=36 initialized
+  field states: i32[] index=7 offset=40 readonly
+  field opens: i32[] index=8 offset=48 readonly
+  field closes: i32[] index=9 offset=56 readonly
+  field opened: i32 index=10 offset=64 initialized
+  field closed: i32 index=11 offset=68 initialized
   constructor -> @nish.Highlighter.constructor
   method update -> @nish.Highlighter.update
   method tokens -> @nish.Highlighter.tokens
   method stateOf -> @nish.Highlighter.stateOf
+  method isInText -> @nish.Highlighter.isInText
   method isInTemplate -> @nish.Highlighter.isInTemplate
   method partnerOf -> @nish.Highlighter.partnerOf
   method openerBefore -> @nish.Highlighter.openerBefore
@@ -310,7 +313,9 @@ struct Highlighter (class) size=80 align=8 exported
   method open -> @nish.Highlighter.open
   method step -> @nish.Highlighter.step
   method openIn -> @nish.Highlighter.openIn
+  method follows -> @nish.Highlighter.follows
   method readLine -> @nish.Highlighter.readLine
+  method unlink -> @nish.Highlighter.unlink
   method readView -> @nish.Highlighter.readView
   method lex -> @nish.Highlighter.lex
   method isKept -> @nish.Highlighter.isKept
@@ -354,7 +359,7 @@ function isDigit(c: i32): boolean -> @nish.isDigit
 function isCapital(c: i32): boolean -> @nish.isCapital [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function isSmall(c: i32): boolean -> @nish.isSmall
+function isSmall(c: i32): boolean -> @nish.isSmall [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isBlank(c: i32): boolean -> @nish.isBlank [exported]
@@ -382,7 +387,7 @@ function typesFrom(first: i32): string -> @nish.typesFrom [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: first
   stackSites=0 stackLocals=0
-function isListed(bytes: u8[], start: i32, end: i32, list: string): boolean -> @nish.isListed
+function isListed(bytes: u8[], start: i32, end: i32, list: string): boolean -> @nish.isListed [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: end start
   calls: nish.byteIn
@@ -512,6 +517,7 @@ function LineLexer.state(this: LineLexer): u32 -> @nish.LineLexer.state [exporte
   local +6:13 open: i32 (const)
   callee +6:33 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
   local +12:11 mode: i32 (const)
+  local +13:11 flags: i32 (const)
 function LineLexer.next(this: LineLexer, bytes: u8[]): boolean -> @nish.LineLexer.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -600,8 +606,8 @@ function LineLexer.enter(this: LineLexer, at: i32): boolean -> @nish.LineLexer.e
   callee +1:14 LineLexer.token -> @nish.LineLexer.token
   callee +3:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
   callee +4:19 bufferPlus -> @nish.bufferPlus
-  callee +8:12 LineLexer.token -> @nish.LineLexer.token
-  callee +8:50 bufferPlus -> @nish.bufferPlus
+  callee +7:12 LineLexer.token -> @nish.LineLexer.token
+  callee +7:50 bufferPlus -> @nish.bufferPlus
 function LineLexer.code(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish.LineLexer.code [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -687,10 +693,10 @@ function LineLexer.operator(this: LineLexer, bytes: u8[], at: i32, c: i32): bool
   callee +22:54 byteIn -> @nish.byteIn
   callee +22:68 bufferPlus -> @nish.bufferPlus
   callee +24:22 isCloser -> @nish.isCloser
-  callee +28:42 byteIn -> @nish.byteIn
-  callee +28:56 bufferPlus -> @nish.bufferPlus
-  callee +29:12 LineLexer.token -> @nish.LineLexer.token
-  callee +29:50 bufferPlus -> @nish.bufferPlus
+  callee +26:5 LineLexer.token -> @nish.LineLexer.token
+  callee +26:43 bufferPlus -> @nish.bufferPlus
+  callee +29:42 byteIn -> @nish.byteIn
+  callee +29:56 bufferPlus -> @nish.bufferPlus
 function LineLexer.name(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish.LineLexer.name [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -709,10 +715,10 @@ function LineLexer.name(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish
   local -1:11 after: i32 (const)
   callee -1:19 byteIn -> @nish.byteIn
   callee -1:33 skipBlanks -> @nish.skipBlanks
-  callee +3:7 isListed -> @nish.isListed
-  callee +3:32 keywordsFrom -> @nish.keywordsFrom
-  callee +4:7 LineLexer.isKeyword -> @nish.LineLexer.isKeyword
-  callee +6:22 isListed -> @nish.isListed
+  callee +2:7 isListed -> @nish.isListed
+  callee +2:32 keywordsFrom -> @nish.keywordsFrom
+  callee +3:7 LineLexer.isKeyword -> @nish.LineLexer.isKeyword
+  callee +6:34 isListed -> @nish.isListed
   callee +7:14 LineLexer.token -> @nish.LineLexer.token
   callee +10:35 isListed -> @nish.isListed
   callee +10:60 typesFrom -> @nish.typesFrom
@@ -737,13 +743,15 @@ function LineLexer.isKeyword(this: LineLexer, bytes: u8[], at: i32, end: i32, af
   escaping: after at end
   calls: nish.isListed nish.isNameStart
   pointer this: size=48 writesThrough=false captured=false
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0
   stackSites=0 stackLocals=0
   callee +0:8 isListed -> @nish.isListed
   callee +20:9 isListed -> @nish.isListed
   callee +23:9 isListed -> @nish.isListed
   callee +26:9 isListed -> @nish.isListed
   callee +27:14 isNameStart -> @nish.isNameStart
+  callee +29:9 isListed -> @nish.isListed
+  callee +30:14 isNameStart -> @nish.isNameStart
 function LineLexer.constructor(this: LineLexer): void -> @nish.LineLexer.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=48 writesThrough=true captured=false
@@ -852,33 +860,37 @@ function columnAt(line: i32, family: i32): i32 -> @nish.columnAt
   callee +0:86 bufferPlus -> @nish.bufferPlus
 function Highlighter.update(this: Highlighter, buffer: TextBuffer, first: i32, last: i32): boolean -> @nish.Highlighter.update [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Highlighter.compare
+  sharedWrite: +0:7
   escaping: first last
-  calls: nish.Highlighter.compare nish.Highlighter.readLine nish.Highlighter.readView nish.TextBuffer.lineCount nish.bufferClamp nish.bufferMinus nish.bufferPlus
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.compare#0 nish.Highlighter.readView#0 nish.Highlighter.readLine#0
+  calls: nish.Highlighter.compare nish.Highlighter.follows nish.Highlighter.readLine nish.Highlighter.readView nish.TextBuffer.lineCount nish.bufferClamp nish.bufferMinus nish.bufferPlus
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.compare#0 nish.Highlighter.readView#0 nish.Highlighter.follows#0 nish.Highlighter.readLine#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.compare#1 nish.TextBuffer.lineCount#0 nish.Highlighter.readView#1 nish.Highlighter.readLine#1
   stackSites=0 stackLocals=0
-  callee +0:5 Highlighter.compare -> @nish.Highlighter.compare
-  local +1:11 count: i32 (const)
-  callee +1:19 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
-  local +2:9 budget: i32 (let)
-  local +7:11 from: i32 (const)
-  callee +7:18 bufferClamp -> @nish.bufferClamp
-  callee +7:40 bufferMinus -> @nish.bufferMinus
-  local +9:13 to: i32 (const)
-  callee +9:18 bufferClamp -> @nish.bufferClamp
-  callee +9:42 bufferClamp -> @nish.bufferClamp
-  callee +9:54 bufferPlus -> @nish.bufferPlus
-  callee +9:80 bufferMinus -> @nish.bufferMinus
-  callee +10:16 bufferMinus -> @nish.bufferMinus
-  callee +10:36 Highlighter.readView -> @nish.Highlighter.readView
-  callee +13:7 Highlighter.readLine -> @nish.Highlighter.readLine
+  callee -21:5 Highlighter.compare -> @nish.Highlighter.compare
+  local -20:11 count: i32 (const)
+  callee -20:19 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
+  local -16:9 budget: i32 (let)
+  local -14:11 from: i32 (const)
+  callee -14:18 bufferClamp -> @nish.bufferClamp
+  callee -14:40 bufferMinus -> @nish.bufferMinus
+  local -12:13 to: i32 (const)
+  callee -12:18 bufferClamp -> @nish.bufferClamp
+  callee -12:42 bufferClamp -> @nish.bufferClamp
+  callee -12:54 bufferPlus -> @nish.bufferPlus
+  callee -12:80 bufferMinus -> @nish.bufferMinus
+  callee -11:16 bufferMinus -> @nish.bufferMinus
+  callee -11:36 Highlighter.readView -> @nish.Highlighter.readView
+  local -8:13 ready: i32 (const)
+  callee -7:12 Highlighter.follows -> @nish.Highlighter.follows
+  callee -7:25 bufferPlus -> @nish.bufferPlus
+  callee -3:9 Highlighter.readLine -> @nish.Highlighter.readLine
+  callee +0:20 bufferPlus -> @nish.bufferPlus
 function Highlighter.tokens(this: Highlighter, buffer: TextBuffer, line: i32, out: LineTokens): void -> @nish.Highlighter.tokens [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.lineInto
   escaping: line
   calls: nish.Highlighter.stateOf nish.TextBuffer.lineInto nish.lexLine
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineInto#0
   pointer out: size=40 writesThrough=true captured=false passedTo=nish.lexLine#4
   stackSites=0 stackLocals=0
@@ -891,14 +903,22 @@ function Highlighter.stateOf(this: Highlighter, line: i32): u32 -> @nish.Highlig
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: line
   calls: nish._________std_ui_editor_tokens$.elementAt
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:44 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
+function Highlighter.isInText(this: Highlighter, line: i32): boolean -> @nish.Highlighter.isInText [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: line
+  calls: nish.Highlighter.stateOf
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 mode: u32 (const)
+  callee +0:18 Highlighter.stateOf -> @nish.Highlighter.stateOf
 function Highlighter.isInTemplate(this: Highlighter, line: i32): boolean -> @nish.Highlighter.isInTemplate [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: line
   calls: nish.Highlighter.stateOf
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
   stackSites=0 stackLocals=0
   callee +0:13 Highlighter.stateOf -> @nish.Highlighter.stateOf
 function Highlighter.partnerOf(this: Highlighter, buffer: TextBuffer, offset: i32): i32 -> @nish.Highlighter.partnerOf [exported method]
@@ -906,7 +926,7 @@ function Highlighter.partnerOf(this: Highlighter, buffer: TextBuffer, offset: i3
   sharedWrite: via nish.Highlighter.open
   escaping: offset
   calls: nish.Highlighter.closerAfter nish.Highlighter.open nish.Highlighter.openerBefore nish.LineLexer.next nish.TextBuffer.lineOf nish.TextBuffer.lineStart nish.bracketFamily nish.bufferPlus nish.byteIn nish.isCloser
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.openerBefore#0 nish.Highlighter.closerAfter#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.openerBefore#0 nish.Highlighter.closerAfter#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineOf#0 nish.TextBuffer.lineStart#0 nish.Highlighter.open#1 nish.Highlighter.openerBefore#1 nish.Highlighter.closerAfter#1
   stackSites=0 stackLocals=0
   local +0:11 lexer: LineLexer (const)
@@ -933,7 +953,7 @@ function Highlighter.openerBefore(this: Highlighter, buffer: TextBuffer, offset:
   sharedWrite: via nish.Highlighter.openIn
   escaping: family offset
   calls: nish.Highlighter.openIn nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.TextBuffer.lineStart nish._________std_ui_editor_tokens$.elementAt nish.bufferMinus nish.bufferPlus nish.columnAt
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.openIn#0 nish.Highlighter.openIn#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.openIn#0 nish.Highlighter.openIn#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineOf#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineStart#0 nish.Highlighter.openIn#1 nish.Highlighter.openIn#1 nish.TextBuffer.lineStart#0
   stackSites=0 stackLocals=0
   local +0:11 opens: i32[] (const)
@@ -965,7 +985,7 @@ function Highlighter.closerAfter(this: Highlighter, buffer: TextBuffer, offset: 
   sharedWrite: via nish.Highlighter.open
   escaping: family offset
   calls: nish.Highlighter.open nish.Highlighter.step nish.LineLexer.next nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.TextBuffer.lineStart nish._________std_ui_editor_tokens$.elementAt nish.bufferMinus nish.bufferPlus nish.columnAt
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.step#0
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.step#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineCount#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineStart#0 nish.Highlighter.open#1 nish.TextBuffer.lineStart#0
   stackSites=0 stackLocals=0
   local +0:11 opens: i32[] (const)
@@ -1000,7 +1020,7 @@ function Highlighter.open(this: Highlighter, buffer: TextBuffer, line: i32): voi
   sharedWrite: via nish.TextBuffer.lineInto
   escaping: line
   calls: nish.Highlighter.stateOf nish.LineLexer.begin nish.TextBuffer.lineInto
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Highlighter.stateOf#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineInto#0
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
@@ -1010,7 +1030,7 @@ function Highlighter.open(this: Highlighter, buffer: TextBuffer, line: i32): voi
 function Highlighter.step(this: Highlighter, family: i32): i32 -> @nish.Highlighter.step [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.bracketFamily nish.byteIn nish.isCloser
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 lexer: LineLexer (const)
   local +1:11 c: i32 (const)
@@ -1022,7 +1042,7 @@ function Highlighter.openIn(this: Highlighter, buffer: TextBuffer, line: i32, be
   sharedWrite: +0:5
   escaping: family line
   calls: nish.Highlighter.open nish.Highlighter.step nish.LineLexer.next nish.bufferMinus nish.bufferPlus
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.step#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.open#0 nish.Highlighter.step#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.open#1
   stackSites=0 stackLocals=0
   local -17:11 lexer: LineLexer (const)
@@ -1036,45 +1056,64 @@ function Highlighter.openIn(this: Highlighter, buffer: TextBuffer, line: i32, be
   callee -9:16 bufferPlus -> @nish.bufferPlus
   callee -4:38 bufferPlus -> @nish.bufferPlus
   callee -3:16 bufferMinus -> @nish.bufferMinus
-function Highlighter.readLine(this: Highlighter, buffer: TextBuffer, count: i32): void -> @nish.Highlighter.readLine [exported method]
+function Highlighter.follows(this: Highlighter, line: i32): boolean -> @nish.Highlighter.follows [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: line
+  calls: nish._________std_ui_editor_tokens$.elementAt
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:13 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
+function Highlighter.readLine(this: Highlighter, buffer: TextBuffer, line: i32): void -> @nish.Highlighter.readLine [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: count
-  calls: nish.Highlighter.lex nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement nish.bufferPlus
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.lex#0
+  sharedWrite: via nish.Highlighter.lex
+  escaping: line
+  calls: nish.Highlighter.lex nish.Highlighter.unlink nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement nish.bufferPlus
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.lex#0 nish.Highlighter.unlink#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.lex#1
   stackSites=0 stackLocals=0
-  local -4:11 states: i32[] (const)
-  local -4:21 ready: i32 (const)
-  local -3:11 following: i32 (const)
-  callee -3:23 Highlighter.lex -> @nish.Highlighter.lex
-  local -2:11 next: i32 (const)
-  callee -2:18 bufferPlus -> @nish.bufferPlus
-  callee -1:49 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
-  callee +3:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
-  callee +7:22 bufferPlus -> @nish.bufferPlus
+  local +0:11 states: i32[] (const)
+  local +1:11 next: i32 (const)
+  callee +1:18 bufferPlus -> @nish.bufferPlus
+  local +2:11 following: i32 (const)
+  callee +2:23 Highlighter.lex -> @nish.Highlighter.lex
+  callee +3:10 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
+  callee +5:7 Highlighter.unlink -> @nish.Highlighter.unlink
+  callee +5:19 bufferPlus -> @nish.bufferPlus
+  callee +7:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
+function Highlighter.unlink(this: Highlighter, line: i32): void -> @nish.Highlighter.unlink [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish._________std_ui_editor_tokens$.putElement
+  escaping: line
+  calls: nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 states: i32[] (const)
+  callee +1:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
+  callee +1:30 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
 function Highlighter.readView(this: Highlighter, buffer: TextBuffer, from: i32, to: i32): i32 -> @nish.Highlighter.readView [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: from to
-  calls: nish.Highlighter.lex nish._________std_ui_editor_tokens$.putElement nish.bufferMinus nish.bufferPlus
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.lex#0
-  pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.lex#1
+  sharedWrite: via nish._________std_ui_editor_tokens$.putElement
+  escaping: from
+  calls: nish.Highlighter.follows nish.Highlighter.readLine nish._________std_ui_editor_tokens$.putElement nish.bufferPlus
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.follows#0 nish.Highlighter.follows#0 nish.Highlighter.follows#0 nish.Highlighter.readLine#0
+  pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.readLine#1
   stackSites=0 stackLocals=0
-  local -10:11 states: i32[] (const)
-  callee -5:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
-  local -4:14 line: i32 (let)
-  callee -3:7 putElement -> @nish._________std_ui_editor_tokens$.putElement
-  callee -3:26 bufferPlus -> @nish.bufferPlus
-  callee -3:47 Highlighter.lex -> @nish.Highlighter.lex
-  callee +0:22 bufferPlus -> @nish.bufferPlus
-  callee +2:12 bufferMinus -> @nish.bufferMinus
+  local +0:9 read: i32 (let)
+  callee +1:10 Highlighter.follows -> @nish.Highlighter.follows
+  callee +1:33 Highlighter.follows -> @nish.Highlighter.follows
+  callee +1:46 bufferPlus -> @nish.bufferPlus
+  callee +2:7 putElement -> @nish._________std_ui_editor_tokens$.putElement
+  local +4:14 line: i32 (let)
+  callee +5:12 Highlighter.follows -> @nish.Highlighter.follows
+  callee +5:25 bufferPlus -> @nish.bufferPlus
+  callee +6:9 Highlighter.readLine -> @nish.Highlighter.readLine
+  callee +7:16 bufferPlus -> @nish.bufferPlus
 function Highlighter.lex(this: Highlighter, buffer: TextBuffer, line: i32): i32 -> @nish.Highlighter.lex [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: line
   calls: nish.Highlighter.open nish.LineLexer.next nish.LineLexer.state nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement nish.bracketFamily nish.bufferPlus nish.byteIn nish.columnAt nish.isCloser
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.open#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.open#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.Highlighter.open#1
   stackSites=0 stackLocals=0
   local -22:11 lexer: LineLexer (const)
@@ -1109,7 +1148,7 @@ function Highlighter.isKept(this: Highlighter, buffer: TextBuffer, line: i32, co
   sharedWrite: via nish.TextBuffer.lineInto
   escaping: at line
   calls: nish.TextBuffer.byteAt nish.TextBuffer.length nish.TextBuffer.lineInto nish.TextBuffer.lineStart nish.bufferMinus nish.bufferPlus nish.byteIn nish.equalBytes
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineStart#0 nish.TextBuffer.lineInto#0 nish.TextBuffer.length#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.byteAt#0
   stackSites=0 stackLocals=0
   local +0:11 old: u8[] (const)
@@ -1137,64 +1176,66 @@ function Highlighter.isKept(this: Highlighter, buffer: TextBuffer, line: i32, co
 function Highlighter.compare(this: Highlighter, buffer: TextBuffer): void -> @nish.Highlighter.compare [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: llvm.smax.i32 llvm.smin.i32 nish.Highlighter.isKept nish.Highlighter.keep nish.TextBuffer.length nish.TextBuffer.lineCount nish.TextBuffer.lineStart nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement nish.bufferMinus nish.bufferPlus nish.byteIn nish.columnAt nish.moveTail
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Highlighter.isKept#0 nish.Highlighter.isKept#0 nish.Highlighter.keep#0
+  calls: llvm.smax.i32 llvm.smin.i32 nish.Highlighter.isKept nish.Highlighter.keep nish.Highlighter.unlink nish.TextBuffer.length nish.TextBuffer.lineCount nish.TextBuffer.lineStart nish._________std_ui_editor_tokens$.elementAt nish._________std_ui_editor_tokens$.putElement nish.bufferMinus nish.bufferPlus nish.byteIn nish.columnAt nish.moveTail
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Highlighter.isKept#0 nish.Highlighter.isKept#0 nish.Highlighter.unlink#0 nish.Highlighter.keep#0
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.lineCount#0 nish.TextBuffer.length#0 nish.Highlighter.isKept#1 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineStart#0 nish.Highlighter.isKept#1 nish.Highlighter.keep#1
   stackSites=0 stackLocals=0
-  local -34:11 old: u8[] (const)
-  local -34:18 states: i32[] (const)
-  local -34:26 opens: i32[] (const)
-  local -34:33 closes: i32[] (const)
-  local -34:41 oldLength: i32 (const)
-  local -34:52 oldLines: i32 (const)
-  local -33:11 count: i32 (const)
-  callee -33:19 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
-  local -32:11 length: i32 (const)
-  callee -32:20 TextBuffer.length -> @nish.TextBuffer.length
-  local -31:11 fewer: i32 (const)
-  local -30:9 first: i32 (let)
-  callee -29:29 Highlighter.isKept -> @nish.Highlighter.isKept
-  callee -29:63 TextBuffer.lineStart -> @nish.TextBuffer.lineStart
-  local -22:9 kept: i32 (let)
-  callee -21:19 bufferMinus -> @nish.bufferMinus
-  local -20:13 line: i32 (const)
-  callee -20:20 bufferMinus -> @nish.bufferMinus
-  callee -20:39 bufferPlus -> @nish.bufferPlus
-  local -19:13 at: i32 (const)
-  callee -19:18 bufferMinus -> @nish.bufferMinus
-  callee -19:41 bufferMinus -> @nish.bufferMinus
-  callee -19:61 TextBuffer.lineStart -> @nish.TextBuffer.lineStart
-  local -18:13 isLineStart: boolean (const)
-  callee -18:37 byteIn -> @nish.byteIn
-  callee -17:28 Highlighter.isKept -> @nish.Highlighter.isKept
-  local -12:11 end: i32 (const)
-  callee -12:17 bufferMinus -> @nish.bufferMinus
-  local -11:11 oldEnd: i32 (const)
-  callee -11:20 bufferMinus -> @nish.bufferMinus
-  local -9:11 start: i32 (const)
-  callee -9:19 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
-  callee -8:5 moveTail -> @nish.moveTail
-  callee -7:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
+  local -35:11 old: u8[] (const)
+  local -35:18 states: i32[] (const)
+  local -35:26 opens: i32[] (const)
+  local -35:33 closes: i32[] (const)
+  local -35:41 oldLength: i32 (const)
+  local -35:52 oldLines: i32 (const)
+  local -34:11 count: i32 (const)
+  callee -34:19 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
+  local -33:11 length: i32 (const)
+  callee -33:20 TextBuffer.length -> @nish.TextBuffer.length
+  local -32:11 fewer: i32 (const)
+  local -31:9 first: i32 (let)
+  callee -30:29 Highlighter.isKept -> @nish.Highlighter.isKept
+  callee -30:63 TextBuffer.lineStart -> @nish.TextBuffer.lineStart
+  local -23:9 kept: i32 (let)
+  callee -22:19 bufferMinus -> @nish.bufferMinus
+  local -21:13 line: i32 (const)
+  callee -21:20 bufferMinus -> @nish.bufferMinus
+  callee -21:39 bufferPlus -> @nish.bufferPlus
+  local -20:13 at: i32 (const)
+  callee -20:18 bufferMinus -> @nish.bufferMinus
+  callee -20:41 bufferMinus -> @nish.bufferMinus
+  callee -20:61 TextBuffer.lineStart -> @nish.TextBuffer.lineStart
+  local -19:13 isLineStart: boolean (const)
+  callee -19:37 byteIn -> @nish.byteIn
+  callee -18:28 Highlighter.isKept -> @nish.Highlighter.isKept
+  local -13:11 end: i32 (const)
+  callee -13:17 bufferMinus -> @nish.bufferMinus
+  local -12:11 oldEnd: i32 (const)
+  callee -12:20 bufferMinus -> @nish.bufferMinus
+  local -10:11 start: i32 (const)
+  callee -10:19 elementAt -> @nish._________std_ui_editor_tokens$.elementAt
+  callee -9:5 moveTail -> @nish.moveTail
+  callee -9:35 bufferPlus -> @nish.bufferPlus
+  callee -8:5 putElement -> @nish._________std_ui_editor_tokens$.putElement
+  callee -7:5 moveTail -> @nish.moveTail
+  callee -7:21 columnAt -> @nish.columnAt
+  callee -7:42 columnAt -> @nish.columnAt
+  callee -7:60 columnAt -> @nish.columnAt
   callee -6:5 moveTail -> @nish.moveTail
-  callee -6:21 columnAt -> @nish.columnAt
-  callee -6:42 columnAt -> @nish.columnAt
-  callee -6:60 columnAt -> @nish.columnAt
-  callee -5:5 moveTail -> @nish.moveTail
-  callee -5:22 columnAt -> @nish.columnAt
-  callee -5:43 columnAt -> @nish.columnAt
-  callee -5:61 columnAt -> @nish.columnAt
-  local -3:11 wasDone: boolean (const)
-  local -2:11 settled: i32 (const)
-  callee -1:49 bufferPlus -> @nish.bufferPlus
-  callee -1:65 bufferMinus -> @nish.bufferMinus
-  callee +0:38 bufferPlus -> @nish.bufferPlus
-  callee +2:5 Highlighter.keep -> @nish.Highlighter.keep
+  callee -6:22 columnAt -> @nish.columnAt
+  callee -6:43 columnAt -> @nish.columnAt
+  callee -6:61 columnAt -> @nish.columnAt
+  local -4:11 past: i32 (const)
+  callee -4:18 bufferPlus -> @nish.bufferPlus
+  callee -4:43 bufferPlus -> @nish.bufferPlus
+  local -3:14 line: i32 (let)
+  callee -3:26 bufferPlus -> @nish.bufferPlus
+  callee -2:7 Highlighter.unlink -> @nish.Highlighter.unlink
+  callee +1:5 Highlighter.keep -> @nish.Highlighter.keep
 function Highlighter.keep(this: Highlighter, buffer: TextBuffer, first: i32, count: i32): void -> @nish.Highlighter.keep [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: count first
   calls: nish.TextBuffer.byteAt nish.TextBuffer.length nish.TextBuffer.lineInto nish.TextBuffer.lineStart nish.bufferPlus nish.tryCopyBytes
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.length#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.lineInto#0 nish.TextBuffer.lineStart#0 nish.TextBuffer.byteAt#0
   stackSites=0 stackLocals=0
   local -10:11 old: u8[] (const)
@@ -1217,7 +1258,7 @@ function Highlighter.keep(this: Highlighter, buffer: TextBuffer, first: i32, cou
 function Highlighter.constructor(this: Highlighter): void -> @nish.Highlighter.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.LineLexer.constructor nish_alloc_struct
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function TokenWalk.constructor(this: TokenWalk, buffer: TextBuffer, highlighter: Highlighter): void -> @nish.TokenWalk.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -1225,7 +1266,7 @@ function TokenWalk.constructor(this: TokenWalk, buffer: TextBuffer, highlighter:
   calls: nish.LineTokens.constructor nish_alloc_struct
   pointer this: size=48 writesThrough=true captured=false
   pointer buffer: size=184 writesThrough=true captured=true
-  pointer highlighter: size=80 writesThrough=true captured=true
+  pointer highlighter: size=72 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function TokenWalk.before(this: TokenWalk, offset: i32): boolean -> @nish.TokenWalk.before [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -2647,7 +2688,7 @@ function checkWords(t: Suite): void -> @checkWords
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
   calls: alone nish.Suite.eqStr
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
   stackSites=0 stackLocals=0
   callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +0:21 alone -> @alone
@@ -2656,7 +2697,13 @@ function checkWords(t: Suite): void -> @checkWords
   callee +2:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +2:26 alone -> @alone
   callee +3:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +3:21 alone -> @alone
+  callee +3:25 alone -> @alone
+  callee +4:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +4:27 alone -> @alone
+  callee +5:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +5:31 alone -> @alone
+  callee +6:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +6:21 alone -> @alone
 function manyRegExps(part: string): i32 -> @manyRegExps
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: Reader.constructor nish.lexLine nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow utf8Bytes
@@ -2672,7 +2719,7 @@ function checkRegExps(t: Suite): void -> @checkRegExps
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
   calls: Reader.constructor Reader.line alone manyRegExps nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish_date_now
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
   stackSites=1 stackLocals=1
   callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +0:35 alone -> @alone
@@ -2691,31 +2738,63 @@ function checkRegExps(t: Suite): void -> @checkRegExps
   callee +7:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +7:45 alone -> @alone
   callee +8:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +8:30 alone -> @alone
+  callee +8:51 alone -> @alone
   callee +9:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +9:48 alone -> @alone
+  callee +9:37 alone -> @alone
   callee +10:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +10:35 alone -> @alone
+  callee +10:30 alone -> @alone
   callee +11:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +11:42 alone -> @alone
-  local +13:9 from: f64 (const)
-  callee +14:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +14:45 manyRegExps -> @manyRegExps
-  callee +15:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +15:39 manyRegExps -> @manyRegExps
-  callee +16:3 Suite.ok -> @nish.Suite.ok
+  callee +11:31 alone -> @alone
+  callee +12:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +12:33 alone -> @alone
+  callee +13:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +13:40 alone -> @alone
+  callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +14:30 alone -> @alone
+  callee +15:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +15:48 alone -> @alone
+  callee +16:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +16:35 alone -> @alone
   callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +17:41 alone -> @alone
-  local +18:9 reader: Reader (const)
-  callee +18:18 new Reader -> @Reader.constructor
-  callee +19:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +19:39 Reader.line -> @Reader.line
-  callee +20:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +20:37 Reader.line -> @Reader.line
-  callee +21:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +21:32 Reader.line -> @Reader.line
-  callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +22:21 Reader.line -> @Reader.line
+  callee +17:42 alone -> @alone
+  local +19:9 from: f64 (const)
+  callee +20:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +20:45 manyRegExps -> @manyRegExps
+  callee +21:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +21:39 manyRegExps -> @manyRegExps
+  callee +22:3 Suite.ok -> @nish.Suite.ok
+  callee +23:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +23:41 alone -> @alone
+  local +24:9 reader: Reader (const)
+  callee +24:18 new Reader -> @Reader.constructor
+  callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +25:39 Reader.line -> @Reader.line
+  callee +26:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +26:37 Reader.line -> @Reader.line
+  callee +27:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +27:32 Reader.line -> @Reader.line
+  callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +28:21 Reader.line -> @Reader.line
+  callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +29:37 Reader.line -> @Reader.line
+  callee +30:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +30:48 Reader.line -> @Reader.line
+  callee +31:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +31:35 Reader.line -> @Reader.line
+  callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +32:32 Reader.line -> @Reader.line
+  callee +33:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +33:39 Reader.line -> @Reader.line
+  callee +34:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +34:24 Reader.line -> @Reader.line
+  callee +35:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +35:21 Reader.line -> @Reader.line
+  callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +36:44 Reader.line -> @Reader.line
+  callee +37:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +37:42 Reader.line -> @Reader.line
+  callee +38:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +38:32 Reader.line -> @Reader.line
 function checkStates(t: Suite): void -> @checkStates
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr

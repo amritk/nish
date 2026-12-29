@@ -36,6 +36,23 @@ PASS  a template in view does not wait
 PASS  for the lines above it
 PASS  an edit above it
 PASS  leaves it as it was until then
+PASS  a text ends while letters are typed at its top
+PASS  which read 6 lines more than it has
+PASS  a bracket at its end has a partner
+PASS  a comment at its top is read to the end
+PASS  a comment opens at the top
+PASS  and closes
+PASS  a line behind it changes
+PASS  and the next one with it
+PASS  the end has the states of a full read
+PASS  the lines in view are read once
+PASS  a comment opens at the top
+PASS  it reaches the view
+PASS  and closes
+PASS  the line before the view changes
+PASS  the first line in view keeps its state
+PASS  another text comes
+PASS  a line that was never read is plain code
 PASS  a long line is read
 PASS  a walk goes into it
 PASS  up to the last that is kept
@@ -61,4 +78,5 @@ PASS  a name
 PASS  a place before the text
 PASS  a place past it
 PASS  a line the text does not have is empty
-ui editor tokens update: 63 passed, 0 failed, 0 skipped
+PASS  a partner allocates nothing
+ui editor tokens update: 81 passed, 0 failed, 0 skipped

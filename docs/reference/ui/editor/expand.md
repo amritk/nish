@@ -45,7 +45,8 @@ They are the word, the calls and members it is part of, the expression,
 what is between the brackets, the brackets, the whole lines, those lines with the rest of
 every block that starts or ends in them, and the file. Each time it selects the smallest
 one that is larger than the selection. In a string or a comment the word comes first, then
-the text between the quotes, then all of it.
+the text between the quotes, then all of it. One that is on several lines gives the part on
+the line before the text of all of them.
 
 </scalar-detail>
 

@@ -31,7 +31,9 @@
  * break is one token for each line here, and the `${` and the `}` of a template string
  * are tokens of their own, so they have partners as other brackets do. The compiler's
  * lexer leaves a regular expression to the parser. Here a `/` starts one where the token
- * before does not end an expression, so one after the `)` of an `if` is read as a division.
+ * before does not end an expression. So one after the `)` of an `if`, or after a `}`, is read
+ * as a division, and what is in it as code. A backtick or a `/*` in such a one changes the
+ * kinds of all the lines after it.
  *
  * **What the word has no room for is plain.** It holds 7 levels of `${` and 7 open braces
  * in each. When a line ends deeper than that, the text after it is `TokenKind.Unknown`
@@ -40,8 +42,9 @@
  * **An edit costs the lines it changed.** `Highlighter.update` compares the text with the
  * one it read last, and lexes from the first line that differs until a line starts in
  * the state it had before. `linesRead` counts the lines it lexed. One call lexes no more
- * than `UPDATE_LINES`, those in view first, and says whether it finished. The comparison
- * reads the whole text each time, so a call takes longer in a longer one.
+ * than `UPDATE_LINES`, and says whether it finished. Until it has, a line in view that no
+ * edit changed keeps the kinds it had, and one that it never read starts as plain code. The
+ * comparison reads the whole text each time, so a call takes longer in a longer one.
  *
  * Nothing here allocates after the two constructors, which take about 3.5 MiB:
  * `ui_editor_tokens_update` compares `Arena.mark()` before and after a run of edits.
@@ -86,7 +89,7 @@ export enum TokenKind {
 
 // What the lexer is inside. These are the low three bits of the state. Bits 3 to 5 are how
 // many `${` are open, bit 6 is whether the last token ends an expression, and three bits
-// for each `${` after that are the braces open in it.
+// for each `${` after that are the braces open in it. `MEMBER_BIT` is the last.
 const MODE_CODE: i32 = 0
 const MODE_COMMENT: i32 = 1
 const MODE_DOUBLE: i32 = 2
@@ -94,6 +97,12 @@ const MODE_SINGLE: i32 = 3
 const MODE_TEMPLATE: i32 = 4
 const MODE_LOST: i32 = 5
 const MODE_FIRST: i32 = 6
+// Whether the last token is the dot before a member, which can be on the next line.
+const MEMBER_BIT: i32 = 0x10000000
+// All the bits of a state.
+const STATE_BITS: i32 = 0x1fffffff
+// In a `Highlighter`, that a line's state follows from the line before it.
+const FOLLOWS_BIT: i32 = 0x20000000
 // What three bits hold, for the levels and for the braces of one.
 const STATE_LEVELS: i32 = 7
 // How deep one line is followed. Deeper than the state holds, because most of what a line
@@ -158,7 +167,8 @@ const byteIn = (bytes: u8[], at: i32, end: i32): i32 =>
 const isDigit = (c: i32): boolean => c >= ZERO && c <= 57
 /** @internal Whether a byte is a capital letter. */
 export const isCapital = (c: i32): boolean => c >= 65 && c <= 90
-const isSmall = (c: i32): boolean => c >= 97 && c <= 122
+/** @internal Whether a byte is a small letter. */
+export const isSmall = (c: i32): boolean => c >= 97 && c <= 122
 /** @internal Whether a byte is white space. */
 export const isBlank = (c: i32): boolean => c === SPACE || (c >= TAB && c <= CARRIAGE_RETURN)
 
@@ -199,6 +209,8 @@ export const keywordsFrom = (first: i32): string => {
       return "switch static super"
     case 116:
       return "this true throw try type typeof"
+    case 117:
+      return "using"
     case 118:
       return "var"
     case 119:
@@ -236,8 +248,8 @@ export const typesFrom = (first: i32): string => {
   }
 }
 
-// Whether a word of the bytes is in a list with a space between its words.
-const isListed = (bytes: u8[], start: i32, end: i32, list: string): boolean => {
+/** @internal Whether a word of the bytes is in a list with a space between its words. */
+export const isListed = (bytes: u8[], start: i32, end: i32, list: string): boolean => {
   let at: i32 = start
   let isSame = true
   for (let i: i32 = 0; i < toI32(list.length); i++) {
@@ -424,13 +436,13 @@ export class LineLexer {
   /** Goes to a line: its bytes from `start` to `end`, and the state it starts in. */
   begin(start: i32, end: i32, state: u32): void {
     const { braces } = this
-    const word = toI32(state & 0xfffffff)
+    const word = toI32(state & toU32(STATE_BITS))
     this.at = start
     this.lineEnd = end
     this.mode = word & 7
     this.levels = (word >> 3) & 7
     this.isEnded = (word & 64) !== 0
-    this.isMember = false
+    this.isMember = (word & MEMBER_BIT) !== 0
     this.readTo = start
     this.noneTo = start
     let rest: i32 = word >> 7
@@ -459,7 +471,8 @@ export class LineLexer {
       packed = ((packed & 0x3ffff) << 3) | (open & 7)
     }
     const mode = this.mode === MODE_FIRST ? MODE_CODE : this.mode
-    return toU32((packed << 7) | (this.isEnded ? 64 : 0) | ((levels & 7) << 3) | (mode & 7))
+    const flags = (this.isMember ? MEMBER_BIT : toI32(0)) | (this.isEnded ? 64 : 0)
+    return toU32(flags | (packed << 7) | ((levels & 7) << 3) | (mode & 7))
   }
 
   /** Reads the next token, and answers whether there was one. */
@@ -500,6 +513,10 @@ export class LineLexer {
     this.start = start
     this.end = end
     this.at = end
+    // A comment can stand between a dot and its member.
+    if (kind !== TokenKind.Comment) {
+      this.isMember = false
+    }
     return true
   }
 
@@ -572,7 +589,6 @@ export class LineLexer {
     this.levels = bufferPlus(levels, 1)
     this.mode = MODE_CODE
     this.isEnded = false
-    this.isMember = false
     return this.token(TokenKind.Punctuation, at, bufferPlus(at, 2))
   }
 
@@ -680,10 +696,11 @@ export class LineLexer {
     if (!isStep && !(c === BANG && length === 1)) {
       this.isEnded = isCloser(c)
     }
+    this.token(TokenKind.Punctuation, at, bufferPlus(at, length))
     this.isMember =
       (c === DOT && length === 1) ||
       (c === QUESTION && length === 2 && byteIn(bytes, bufferPlus(at, 1), lineEnd) === DOT)
-    return this.token(TokenKind.Punctuation, at, bufferPlus(at, length))
+    return true
   }
 
   private name(bytes: u8[], at: i32): boolean {
@@ -692,13 +709,13 @@ export class LineLexer {
     const end = skipName(bytes, at, lineEnd)
     const first = byteIn(bytes, at, lineEnd)
     const after = byteIn(bytes, skipBlanks(bytes, end, lineEnd), lineEnd)
-    this.isMember = false
     this.isEnded = true
     if (
       isListed(bytes, at, end, keywordsFrom(first)) &&
       this.isKeyword(bytes, at, end, after, wasEnded, isMember)
     ) {
-      this.isEnded = isListed(bytes, at, end, "this true false null super")
+      // `options.default` ends an expression, as any other member does.
+      this.isEnded = isMember || isListed(bytes, at, end, "this true false null super")
       return this.token(TokenKind.Keyword, at, end)
     }
     if (!isMember) {
@@ -736,7 +753,7 @@ export class LineLexer {
         bytes,
         at,
         end,
-        "as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof var yield"
+        "as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof using var yield"
       )
     ) {
       return true
@@ -757,6 +774,9 @@ export class LineLexer {
     }
     if (isListed(bytes, at, end, "of as")) {
       return wasEnded || after === OPEN_BRACE
+    }
+    if (isListed(bytes, at, end, "using")) {
+      return isNameStart(after)
     }
     if (isListed(bytes, at, end, "type")) {
       return isNameStart(after) || after === OPEN_BRACE
@@ -889,6 +909,8 @@ const columnAt = (line: i32, family: i32): i32 => bufferPlus(bufferPlus(line, li
 export class Highlighter {
   /** How many lines it has lexed since it was made, to measure what an edit cost. */
   linesRead: i32 = 0
+  // The states up to this line's are right.
+  private ready: i32 = 0
   private readonly lexer: LineLexer = new LineLexer()
   // The line that is being read or compared.
   private readonly line: u8[] = new Array<u8>(1048576)
@@ -896,8 +918,10 @@ export class Highlighter {
   private readonly old: u8[] = new Array<u8>(1048576)
   private oldLength: i32 = 0
   private oldLines: i32 = 0
-  // The state that each line starts in.
-  private readonly states: i32[] = new Array<i32>(50000)
+  // The state that each line starts in, and after the last the one that the text ends in.
+  // A state with `FOLLOWS_BIT` is what lexing the line before it answered, from the state
+  // that has. So it is right when that one is, and so are that line's brackets below.
+  private readonly states: i32[] = new Array<i32>(50001)
   // For each line and family of brackets, how many it opens and leaves open, and how many
   // it closes that an earlier line opened. A search for a partner steps over a line by these.
   private readonly opens: i32[] = new Array<i32>(150000)
@@ -905,10 +929,6 @@ export class Highlighter {
   // The same two for the part of a line that `openIn` read last.
   private opened: i32 = 0
   private closed: i32 = 0
-  // The states before `ready` are right, that line's included. The states from `settled` on
-  // follow from each other, so they are right as soon as one of them is.
-  private ready: i32 = 0
-  private settled: i32 = 0
 
   /**
    * Reads what changed in a text since the last call. Call it after an edit, and in each
@@ -917,27 +937,34 @@ export class Highlighter {
    * @param buffer The text. It can be another one than the last time.
    * @param first The first line in view, where the first of the text is 0.
    * @param last The last line in view.
-   * @returns Whether every line's state is right. Until then the lines in view have the
-   *   state that they would have if nothing before them were open.
+   * @returns Whether every line's state is right. Until then a line in view that no edit
+   *   changed keeps the state it had, and one that was never read starts as plain code.
    */
   update(buffer: TextBuffer, first: i32, last: i32): boolean {
     this.compare(buffer)
     const count = buffer.lineCount()
-    let budget: i32 = UPDATE_LINES
     if (this.ready >= count) {
       return true
     }
+    let budget: i32 = UPDATE_LINES
     // Half of the work at most goes to the view, so that the rest always gets on.
     const from = bufferClamp(first, 0, bufferMinus(count, 1))
     if (from > this.ready) {
       const to = bufferClamp(last, from, bufferClamp(bufferPlus(from, 999), 0, bufferMinus(count, 1)))
       budget = bufferMinus(budget, this.readView(buffer, from, to))
     }
-    while (budget > 0 && this.ready < count) {
-      this.readLine(buffer, count)
-      budget -= 1
+    while (this.ready < count) {
+      const { ready } = this
+      if (!this.follows(bufferPlus(ready, 1))) {
+        if (budget <= 0) {
+          return false
+        }
+        this.readLine(buffer, ready)
+        budget -= 1
+      }
+      this.ready = bufferPlus(ready, 1)
     }
-    return this.ready >= count
+    return true
   }
 
   /**
@@ -960,7 +987,13 @@ export class Highlighter {
    * @returns What `lexLine` takes.
    */
   stateOf(line: i32): u32 {
-    return line <= 0 ? FIRST_STATE : toU32(elementAt(this.states, line) & 0xfffffff)
+    return line <= 0 ? FIRST_STATE : toU32(elementAt(this.states, line) & STATE_BITS)
+  }
+
+  /** @internal Whether a line starts in a comment, or in a string with one quote or two. */
+  isInText(line: i32): boolean {
+    const mode = this.stateOf(line) & 7
+    return mode >= toU32(MODE_COMMENT) && mode <= toU32(MODE_SINGLE)
   }
 
   /** @internal Whether a line starts in the text of a template string. */
@@ -1095,39 +1128,43 @@ export class Highlighter {
     return found
   }
 
-  // Lexes the first line that is not known to be right, and goes on past the ones whose
-  // states follow from it.
-  private readLine(buffer: TextBuffer, count: i32): void {
-    const { states, ready } = this
-    const following = this.lex(buffer, ready)
-    const next = bufferPlus(ready, 1)
-    if (next >= this.settled && next < count && elementAt(states, next) === following) {
-      this.ready = count
-      return
-    }
-    putElement(states, next, following)
-    this.ready = next
-    // The state of the next line is new, so what followed from the old one does not now.
-    if (this.settled <= next) {
-      this.settled = bufferPlus(next, 1)
-    }
+  // Whether the state of a line follows from the line before.
+  private follows(line: i32): boolean {
+    return (elementAt(this.states, line) & FOLLOWS_BIT) !== 0
   }
 
-  // Lexes the lines in view as if nothing before them were open, and answers how many.
-  private readView(buffer: TextBuffer, from: i32, to: i32): i32 {
+  // Lexes a line, and gives the next one the state that follows.
+  private readLine(buffer: TextBuffer, line: i32): void {
     const { states } = this
-    if (from >= this.settled) {
-      // They still have the states of before the edit, which are most likely right.
-      return 0
+    const next = bufferPlus(line, 1)
+    const following = this.lex(buffer, line)
+    if ((elementAt(states, next) & STATE_BITS) !== following) {
+      // What the line after it has followed from the old state.
+      this.unlink(bufferPlus(next, 1))
     }
-    putElement(states, from, MODE_CODE)
+    putElement(states, next, following | FOLLOWS_BIT)
+  }
+
+  // Says that the state of a line may not follow from the line before.
+  private unlink(line: i32): void {
+    const { states } = this
+    putElement(states, line, elementAt(states, line) & STATE_BITS)
+  }
+
+  // Lexes the lines in view whose states do not follow from each other, and answers how
+  // many. The first keeps the state it had, or has nothing open where it had none.
+  private readView(buffer: TextBuffer, from: i32, to: i32): i32 {
+    let read: i32 = 0
+    if (!this.follows(from) && !this.follows(bufferPlus(from, 1))) {
+      putElement(this.states, from, MODE_CODE)
+    }
     for (let line: i32 = from; line < to; line++) {
-      putElement(states, bufferPlus(line, 1), this.lex(buffer, line))
+      if (!this.follows(bufferPlus(line, 1))) {
+        this.readLine(buffer, line)
+        read = bufferPlus(read, 1)
+      }
     }
-    if (this.settled <= to) {
-      this.settled = bufferPlus(to, 1)
-    }
-    return bufferMinus(to, from)
+    return read
   }
 
   // Lexes one line and records its brackets. Answers the state of the next.
@@ -1155,7 +1192,7 @@ export class Highlighter {
     }
     const read = this.linesRead
     this.linesRead = read >= 0 && read < 0x3fffffff ? read + 1 : 0
-    return toI32(lexer.state() & 0xfffffff)
+    return toI32(lexer.state() & toU32(STATE_BITS))
   }
 
   // Whether a line and its break are what the old text has at a place.
@@ -1208,15 +1245,15 @@ export class Highlighter {
     const oldEnd = bufferMinus(oldLines, kept)
     // The first line that changed starts as it did, though the lines after it may take its place.
     const start = elementAt(states, first)
-    moveTail(states, oldEnd, end, kept)
+    moveTail(states, oldEnd, end, bufferPlus(kept, 1))
     putElement(states, first, start)
     moveTail(opens, columnAt(oldEnd, 0), columnAt(end, 0), columnAt(kept, 0))
     moveTail(closes, columnAt(oldEnd, 0), columnAt(end, 0), columnAt(kept, 0))
-    // The lines that were still to be read moved with the rest.
-    const wasDone = this.ready >= oldLines
-    const settled =
-      wasDone || this.settled <= oldEnd ? end : bufferPlus(end, bufferMinus(this.settled, oldEnd))
-    this.settled = Math.max(settled, bufferPlus(first, 1))
+    // The state after the first line that changed is one of these, even where it is the only one.
+    const past = bufferPlus(Math.max(end, bufferPlus(first, 1)), 1)
+    for (let line: i32 = bufferPlus(first, 1); line < past; line++) {
+      this.unlink(line)
+    }
     this.ready = Math.min(this.ready, first)
     this.keep(buffer, first, count)
   }

@@ -40,23 +40,34 @@ export const main = (): i32 => {
 <scalar-detail title="What it offers">
 
 The names in the file come first, the nearest to the cursor before the
-others, then the words of the language, then its built-in types. After a dot it offers
-only names. It knows no types, so `a.` does not say which names `a` has.
+others, then the words of the language, then its built-in types. It leaves out the words of
+TypeScript that Nish refuses, such as `var`. After a dot it offers only names. It knows no
+types, so `a.` does not say which names `a` has.
 
 </scalar-detail>
 
 <scalar-detail title="What matches">
 
-A name that starts with what is typed. A capital in what is typed can
-also stand for the next part of the name that starts with it: `gC` finds `getCount`, and
-`MB` finds `MAX_BYTES`. Capitals and small letters are different everywhere.
+A name that starts with what is typed. A capital from A to Z in what is
+typed can also stand for the next part of the name that starts with it: `gC` finds
+`getCount`, `gV` finds `getURLValue` and `MB` finds `MAX_BYTES`. Capitals and small letters
+are different everywhere.
 
 </scalar-detail>
 
 <scalar-detail title="Where it is silent">
 
 It offers nothing where no word is typed, and nothing in a
-comment, a string, a regular expression or a number.
+comment, a string, a regular expression or a number. It knows those from
+`Highlighter.update`, so it can be wrong about them until that answers true, and about a
+regular expression that the highlighter reads as a division.
+
+</scalar-detail>
+
+<scalar-detail title="What it does not read">
+
+The names after a line with more than `LINE_TOKENS` tokens, on
+the side of the cursor that the line is on, and those after that many in the line.
 
 </scalar-detail>
 

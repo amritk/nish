@@ -17,6 +17,9 @@ PASS  nothing
 PASS  a type
 PASS  a name type
 PASS  from a file
+PASS  a resource
+PASS  a name using
+PASS  one that is read
 PASS  a loop
 PASS  a regular expression
 PASS  one after a word
@@ -26,6 +29,12 @@ PASS  one after a bracket
 PASS  one after this
 PASS  one after a step
 PASS  one after a name that is there
+PASS  one after a member that is a keyword
+PASS  with a quote behind it
+PASS  an optional one
+PASS  behind a comment
+PASS  a spread is no dot
+PASS  a keyword behind a member
 PASS  one with no end
 PASS  one that the class of another hid
 PASS  one before a bracket
@@ -38,6 +47,16 @@ PASS  a line that ends a value
 PASS  is divided by the next
 PASS  one that does not
 PASS  is not
+PASS  a dot that ends a line
+PASS  is before the keyword of the next
+PASS  one before a comment
+PASS  and an empty line
+PASS  and a comment over lines
+PASS  that ends
+PASS  is too
+PASS  and a line after that divides
+PASS  a keyword that is no member
+PASS  is before a value
 PASS  the first line
 PASS  only the first
 PASS  a comment opens
@@ -87,4 +106,4 @@ PASS  has no kind
 PASS  a part of the bytes
 PASS  is of its own kind
 PASS  a line out of the bytes is what they have
-ui editor tokens: 89 passed, 0 failed, 0 skipped
+ui editor tokens: 108 passed, 0 failed, 0 skipped

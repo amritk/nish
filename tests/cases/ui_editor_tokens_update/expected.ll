@@ -3,7 +3,7 @@
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.Selection = type { i32, i32, i32 }
 %struct.TextBuffer = type { %struct.nish_array*, i32, i32, %struct.nish_array*, i32, i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i1, i1, i1, i1, double, i32, i32, i32, i1, i32, i32, double, %struct.Selection* }
-%struct.Highlighter = type { i32, %struct.LineLexer*, %struct.nish_array*, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32 }
+%struct.Highlighter = type { i32, i32, %struct.LineLexer*, %struct.nish_array*, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32 }
 %struct.LineTokens = type { i32, i1, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.LineLexer* }
 %struct.TokenWalk = type { i32, i32, i32, i32, %struct.TextBuffer*, %struct.Highlighter*, %struct.LineTokens*, i32 }
 %struct.LineLexer = type { %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
@@ -78,35 +78,53 @@
 @.str.63 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"for the lines above it\00" }, align 8
 @.str.64 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"an edit above it\00" }, align 8
 @.str.65 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"leaves it as it was until then\00" }, align 8
-@.str.66 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c",\00" }, align 8
-@.str.67 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a\0A\00" }, align 8
-@.str.68 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"\0Ab\00" }, align 8
-@.str.69 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a long line is read\00" }, align 8
-@.str.70 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a walk goes into it\00" }, align 8
-@.str.71 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"up to the last that is kept\00" }, align 8
-@.str.72 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and no further\00" }, align 8
-@.str.73 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"nor back into it\00" }, align 8
-@.str.74 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a(`${{}}`)\00" }, align 8
-@.str.75 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"many calls do not finish\00" }, align 8
-@.str.76 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"and the last leaves the states of a full read\00" }, align 8
-@.str.77 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"with its partners\00" }, align 8
-@.str.78 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"f(a, [\0A  \22(\22, `${ {b} }`, // )\0A], (c)\0A)\0A}(\00" }, align 8
-@.str.79 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"before the first read there are none\00" }, align 8
-@.str.80 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a text is read\00" }, align 8
-@.str.81 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a bracket closed three lines on\00" }, align 8
-@.str.82 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"and back\00" }, align 8
-@.str.83 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a square one\00" }, align 8
-@.str.84 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a dollar\00" }, align 8
-@.str.85 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"its brace\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"a brace in it\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"one in a string is none\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"one that nothing opens\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"one that nothing closes\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a name\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a place before the text\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a place past it\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"a line the text does not have is empty\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"ui editor tokens update\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [47 x i8] } { i64 46, [47 x i8] c"a text ends while letters are typed at its top\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"which read \00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c" lines more than it has\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"a bracket at its end has a partner\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"a comment at its top is read to the end\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a comment opens at the top\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and closes\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a line behind it changes\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"and the next one with it\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"the end has the states of a full read\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the lines in view are read once\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"it reaches the view\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"the line before the view changes\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"the first line in view keeps its state\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"another text comes\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"b = [2]\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a line that was never read is plain code\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c",\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a\0A\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"\0Ab\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a long line is read\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a walk goes into it\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"up to the last that is kept\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and no further\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"nor back into it\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a(`${{}}`)\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"many calls do not finish\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"and the last leaves the states of a full read\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"with its partners\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"f(a, [\0A  \22(\22, `${ {b} }`, // )\0A], (c)\0A)\0A}(\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"before the first read there are none\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a text is read\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a bracket closed three lines on\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"and back\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a square one\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a dollar\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"its brace\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"a brace in it\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"one in a string is none\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"one that nothing opens\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"one that nothing closes\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a name\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a place before the text\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a place past it\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"a line the text does not have is empty\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a partner allocates nothing\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"ui editor tokens update\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -171,23 +189,26 @@ declare noundef i32 @nish.TextBuffer.stepAt(%struct.TextBuffer* noundef nonnull 
 declare noundef i32 @nish.TextBuffer.recordAt(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #3
 declare void @nish.TextBuffer.dropOldest(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #1
 declare void @nish.TextBuffer.forget(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #1
-declare void @nish.Highlighter.constructor(%struct.Highlighter* noundef nonnull noalias align 8 dereferenceable(80) nocapture) #1
-declare noundef zeroext i1 @nish.Highlighter.update(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.Highlighter.tokens(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
-declare noundef i32 @nish.Highlighter.stateOf(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #3
-declare noundef zeroext i1 @nish.Highlighter.isInTemplate(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #3
-declare noundef i32 @nish.Highlighter.partnerOf(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
-declare noundef i32 @nish.Highlighter.openerBefore(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Highlighter.closerAfter(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.Highlighter.open(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
-declare noundef i32 @nish.Highlighter.step(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #3
-declare noundef i32 @nish.Highlighter.openIn(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.Highlighter.readLine(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
-declare noundef i32 @nish.Highlighter.readView(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Highlighter.lex(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.Highlighter.isKept(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.Highlighter.compare(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture) #0
-declare void @nish.Highlighter.keep(%struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Highlighter.constructor(%struct.Highlighter* noundef nonnull noalias align 8 dereferenceable(72) nocapture) #1
+declare noundef zeroext i1 @nish.Highlighter.update(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Highlighter.tokens(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
+declare noundef i32 @nish.Highlighter.stateOf(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Highlighter.isInText(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Highlighter.isInTemplate(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Highlighter.partnerOf(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
+declare noundef i32 @nish.Highlighter.openerBefore(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.Highlighter.closerAfter(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Highlighter.open(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
+declare noundef i32 @nish.Highlighter.step(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Highlighter.openIn(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.Highlighter.follows(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare void @nish.Highlighter.readLine(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
+declare void @nish.Highlighter.unlink(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #1
+declare noundef i32 @nish.Highlighter.readView(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.Highlighter.lex(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.Highlighter.isKept(%struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.Highlighter.compare(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture) #0
+declare void @nish.Highlighter.keep(%struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.LineTokens.constructor(%struct.LineTokens* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #1
 declare noundef i32 @nish.LineTokens.startOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
 declare noundef i32 @nish.LineTokens.endOf(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #3
@@ -196,7 +217,7 @@ declare noundef i32 @nish.LineTokens.indexAt(%struct.LineTokens* noundef nonnull
 declare noundef i32 @nish.LineTokens.startsBefore(%struct.LineTokens* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #4
 declare noundef i32 @nish.LineTokens.read(%struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.lexLine(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef, %struct.LineTokens* noundef nonnull align 8 dereferenceable(40) nocapture) #0
-declare void @nish.TokenWalk.constructor(%struct.TokenWalk* noundef nonnull noalias align 8 dereferenceable(48) nocapture, %struct.TextBuffer* noundef nonnull align 8 dereferenceable(184), %struct.Highlighter* noundef nonnull align 8 dereferenceable(80)) #1
+declare void @nish.TokenWalk.constructor(%struct.TokenWalk* noundef nonnull noalias align 8 dereferenceable(48) nocapture, %struct.TextBuffer* noundef nonnull align 8 dereferenceable(184), %struct.Highlighter* noundef nonnull align 8 dereferenceable(72)) #1
 declare noundef zeroext i1 @nish.TokenWalk.before(%struct.TokenWalk* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.TokenWalk.after(%struct.TokenWalk* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.TokenWalk.next(%struct.TokenWalk* noundef nonnull align 8 dereferenceable(48) nocapture) #0
@@ -1278,7 +1299,7 @@ entry:
   ret void
 }
 
-define internal noundef zeroext i1 @isSame(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(80) nocapture %highlighter, %struct.Whole* noundef nonnull readonly align 8 dereferenceable(56) nocapture %whole) #0 {
+define internal noundef zeroext i1 @isSame(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull readonly align 8 dereferenceable(72) nocapture %highlighter, %struct.Whole* noundef nonnull readonly align 8 dereferenceable(56) nocapture %whole) #0 {
 entry:
   %i.addr = alloca i32, align 4
   store i32 0, i32* %i.addr, align 4
@@ -1331,7 +1352,7 @@ for.end:
   ret i1 true
 }
 
-define internal noundef zeroext i1 @arePartners(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture %highlighter, %struct.Whole* noundef nonnull readonly align 8 dereferenceable(56) nocapture %whole, i32 noundef %at) #0 {
+define internal noundef zeroext i1 @arePartners(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture %highlighter, %struct.Whole* noundef nonnull readonly align 8 dereferenceable(56) nocapture %whole, i32 noundef %at) #0 {
 entry:
   %wanted.addr = alloca i32, align 4
   %partner.addr = alloca i32, align 4
@@ -1356,40 +1377,88 @@ bounds.ok:
   store i32 %10, i32* %wanted.addr, align 4
   %11 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %highlighter, %struct.TextBuffer* %buffer, i32 %at)
   store i32 %11, i32* %partner.addr, align 4
-  %12 = load i32, i32* %partner.addr, align 4
-  %13 = load i32, i32* %wanted.addr, align 4
-  %14 = icmp slt i32 %13, 0
-  br i1 %14, label %cond.true, label %cond.false
+  %12 = load i32, i32* %wanted.addr, align 4
+  %13 = icmp eq i32 %12, -2
+  br i1 %13, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %14 = icmp sgt i32 %at, 0
+  br label %land.end.2
+
+land.end.2:
+  %15 = phi i1 [ false, %bounds.ok ], [ %14, %land.rhs.2 ]
+  br i1 %15, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %16 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %buffer, i32 %at)
+  %17 = icmp eq i32 %16, 123
+  br label %land.end.1
+
+land.end.1:
+  %18 = phi i1 [ false, %land.end.2 ], [ %17, %land.rhs.1 ]
+  br i1 %18, label %land.rhs, label %land.end
+
+land.rhs:
+  %19 = sub nsw i32 %at, 1
+  %20 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %buffer, i32 %19)
+  %21 = icmp eq i32 %20, 36
+  br label %land.end
+
+land.end:
+  %22 = phi i1 [ false, %land.end.1 ], [ %21, %land.rhs ]
+  br i1 %22, label %if.then, label %if.end
+
+if.then:
+  %23 = load i32, i32* %partner.addr, align 4
+  %24 = getelementptr inbounds %struct.Whole, %struct.Whole* %whole, i32 0, i32 4
+  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !24
+  %26 = sub nsw i32 %at, 1
+  %27 = sext i32 %26 to i64
+  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 2
+  %29 = load i8*, i8** %28, align 8, !alias.scope !8, !noalias !9, !tbaa !15
+  %30 = bitcast i8* %29 to i32*
+  %31 = getelementptr inbounds i32, i32* %30, i64 %27
+  %32 = load i32, i32* %31, align 4, !alias.scope !9, !noalias !8, !tbaa !27
+  %33 = icmp slt i32 %32, 0
+  br i1 %33, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %15 = load i32, i32* %wanted.addr, align 4
+  %34 = getelementptr inbounds %struct.Whole, %struct.Whole* %whole, i32 0, i32 4
+  %35 = load %struct.nish_array*, %struct.nish_array** %34, align 8, !tbaa !24
+  %36 = sub nsw i32 %at, 1
+  %37 = sext i32 %36 to i64
+  %38 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %35, i64 0, i32 2
+  %39 = load i8*, i8** %38, align 8, !alias.scope !8, !noalias !9, !tbaa !15
+  %40 = bitcast i8* %39 to i32*
+  %41 = getelementptr inbounds i32, i32* %40, i64 %37
+  %42 = load i32, i32* %41, align 4, !alias.scope !9, !noalias !8, !tbaa !27
   br label %cond.end
 
 cond.end:
-  %16 = phi i32 [ -1, %cond.true ], [ %15, %cond.false ]
-  %17 = icmp eq i32 %12, %16
-  br i1 %17, label %lor.end, label %lor.rhs
+  %43 = phi i32 [ -1, %cond.true ], [ %42, %cond.false ]
+  %44 = icmp eq i32 %23, %43
+  ret i1 %44
 
-lor.rhs:
-  %18 = load i32, i32* %wanted.addr, align 4
-  %19 = icmp eq i32 %18, -2
-  br i1 %19, label %land.rhs, label %land.end
+if.end:
+  %45 = load i32, i32* %partner.addr, align 4
+  %46 = load i32, i32* %wanted.addr, align 4
+  %47 = icmp slt i32 %46, 0
+  br i1 %47, label %cond.true.1, label %cond.false.1
 
-land.rhs:
-  %20 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %buffer, i32 %at)
-  %21 = icmp eq i32 %20, 123
-  br label %land.end
+cond.true.1:
+  br label %cond.end.1
 
-land.end:
-  %22 = phi i1 [ false, %lor.rhs ], [ %21, %land.rhs ]
-  br label %lor.end
+cond.false.1:
+  %48 = load i32, i32* %wanted.addr, align 4
+  br label %cond.end.1
 
-lor.end:
-  %23 = phi i1 [ true, %cond.end ], [ %22, %land.end ]
-  ret i1 %23
+cond.end.1:
+  %49 = phi i32 [ -1, %cond.true.1 ], [ %48, %cond.false.1 ]
+  %50 = icmp eq i32 %45, %49
+  ret i1 %50
 }
 
 define internal void @checkRandom(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
@@ -1730,7 +1799,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @costOf(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull align 8 dereferenceable(80) nocapture %highlighter, i32 noundef %from, i32 noundef %to, i8* noundef nonnull noalias readonly align 8 %text) #0 {
+define internal noundef i32 @costOf(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture %buffer, %struct.Highlighter* noundef nonnull align 8 dereferenceable(72) nocapture %highlighter, i32 noundef %from, i32 noundef %to, i8* noundef nonnull noalias readonly align 8 %text) #0 {
 entry:
   %start.addr = alloca i32, align 4
   %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
@@ -2194,6 +2263,577 @@ land.end.2:
   ret void
 }
 
+define internal void @checkTyping(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %buffer.addr = alloca %struct.TextBuffer*, align 8
+  %highlighter.addr = alloca %struct.Highlighter*, align 8
+  %Highlighter.obj = alloca %struct.Highlighter, align 8
+  %calls.addr = alloca i32, align 4
+  %typed.addr = alloca i32, align 4
+  %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %extra.addr = alloca i32, align 4
+  %other.addr = alloca %struct.TextBuffer*, align 8
+  %half.addr = alloca %struct.Highlighter*, align 8
+  %Highlighter.obj.1 = alloca %struct.Highlighter, align 8
+  %isOpen.addr = alloca i1, align 1
+  %nish_result.i32.en$BufferError.obj.1 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %0 = call i64 @nish_arena_mark()
+  %1 = call i8* @linesOf(i8* bitcast ({ i64, [8 x i8] }* @.str.27 to i8*), i32 40000)
+  %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
+  %3 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %2)
+  store %struct.TextBuffer* %3, %struct.TextBuffer** %buffer.addr, align 8
+  call void @nish.Highlighter.constructor(%struct.Highlighter* %Highlighter.obj)
+  store %struct.Highlighter* %Highlighter.obj, %struct.Highlighter** %highlighter.addr, align 8
+  store i32 1, i32* %calls.addr, align 4
+  store i32 0, i32* %typed.addr, align 4
+  br label %while.cond
+
+while.cond:
+  %4 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %5 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %6 = call i1 @nish.Highlighter.update(%struct.Highlighter* %4, %struct.TextBuffer* %5, i32 0, i32 40)
+  %7 = xor i1 %6, true
+  br i1 %7, label %land.rhs, label %land.end
+
+land.rhs:
+  %8 = load i32, i32* %calls.addr, align 4
+  %9 = icmp slt i32 %8, 100
+  br label %land.end
+
+land.end:
+  %10 = phi i1 [ false, %while.cond ], [ %9, %land.rhs ]
+  br i1 %10, label %while.body, label %while.end
+
+while.body:
+  %11 = load i32, i32* %calls.addr, align 4
+  %12 = srem i32 %11, 3
+  %13 = icmp eq i32 %12, 0
+  br i1 %13, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %14 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %15 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %14, i32 0, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*))
+  %16 = extractvalue { i1, i32, i32 } %15, 0
+  %17 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  store i1 %16, i1* %17, align 1
+  %18 = extractvalue { i1, i32, i32 } %15, 1
+  %19 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 1
+  store i32 %18, i32* %19, align 4
+  %20 = extractvalue { i1, i32, i32 } %15, 2
+  %21 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 2
+  store i32 %20, i32* %21, align 4
+  %22 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  %23 = load i1, i1* %22, align 1
+  %24 = call i1 @llvm.expect.i1(i1 %23, i1 true)
+  br label %land.end.1
+
+land.end.1:
+  %25 = phi i1 [ false, %while.body ], [ %24, %land.rhs.1 ]
+  br i1 %25, label %if.then, label %if.end
+
+if.then:
+  %26 = load i32, i32* %typed.addr, align 4
+  %27 = add nsw i32 %26, 1
+  store i32 %27, i32* %typed.addr, align 4
+  br label %if.end
+
+if.end:
+  %28 = load i32, i32* %calls.addr, align 4
+  %29 = add nsw i32 %28, 1
+  store i32 %29, i32* %calls.addr, align 4
+  br label %while.cond
+
+while.end:
+  %30 = load i32, i32* %calls.addr, align 4
+  %31 = icmp slt i32 %30, 100
+  br i1 %31, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %32 = load i32, i32* %typed.addr, align 4
+  %33 = icmp sgt i32 %32, 2
+  br label %land.end.2
+
+land.end.2:
+  %34 = phi i1 [ false, %while.end ], [ %33, %land.rhs.2 ]
+  %35 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [47 x i8] }* @.str.66 to i8*), i1 %34)
+  %36 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %37 = getelementptr inbounds %struct.Highlighter, %struct.Highlighter* %36, i32 0, i32 0
+  %38 = load i32, i32* %37, align 4, !tbaa !38
+  %39 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %38, i32 40000)
+  %40 = extractvalue { i32, i1 } %39, 0
+  %41 = extractvalue { i32, i1 } %39, 1
+  br i1 %41, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %40, i32* %extra.addr, align 4
+  %42 = load i32, i32* %extra.addr, align 4
+  %43 = call i8* @nish_str_from_i32(i32 %42)
+  %44 = call i8* @nish_str_concat(i8* bitcast ({ i64, [12 x i8] }* @.str.67 to i8*), i8* %43)
+  %45 = call i8* @nish_str_concat(i8* %44, i8* bitcast ({ i64, [24 x i8] }* @.str.68 to i8*))
+  %46 = load i32, i32* %extra.addr, align 4
+  %47 = load i32, i32* %typed.addr, align 4
+  %48 = icmp sge i32 %46, %47
+  br i1 %48, label %land.rhs.3, label %land.end.3
+
+land.rhs.3:
+  %49 = load i32, i32* %extra.addr, align 4
+  %50 = load i32, i32* %calls.addr, align 4
+  %51 = mul nsw i32 41, %50
+  %52 = icmp slt i32 %49, %51
+  br label %land.end.3
+
+land.end.3:
+  %53 = phi i1 [ false, %ovf.ok ], [ %52, %land.rhs.3 ]
+  %54 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* %45, i1 %53)
+  %55 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %56 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %57 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %58 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %57)
+  %59 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %58, i32 1)
+  %60 = extractvalue { i32, i1 } %59, 0
+  %61 = extractvalue { i32, i1 } %59, 1
+  br i1 %61, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %62 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %55, %struct.TextBuffer* %56, i32 %60)
+  %63 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %64 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %63)
+  %65 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %64, i32 3)
+  %66 = extractvalue { i32, i1 } %65, 0
+  %67 = extractvalue { i32, i1 } %65, 1
+  br i1 %67, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  %68 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [35 x i8] }* @.str.69 to i8*), i32 %62, i32 %66)
+  %69 = call i64 @nish_arena_mark()
+  %70 = call i8* @linesOf(i8* bitcast ({ i64, [8 x i8] }* @.str.27 to i8*), i32 40000)
+  %71 = call i8* @nish_arena_keep(i64 %69, i8* %70)
+  %72 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %71)
+  store %struct.TextBuffer* %72, %struct.TextBuffer** %other.addr, align 8
+  call void @nish.Highlighter.constructor(%struct.Highlighter* %Highlighter.obj.1)
+  store %struct.Highlighter* %Highlighter.obj.1, %struct.Highlighter** %half.addr, align 8
+  %73 = load %struct.Highlighter*, %struct.Highlighter** %half.addr, align 8
+  %74 = load %struct.TextBuffer*, %struct.TextBuffer** %other.addr, align 8
+  %75 = call i1 @nish.Highlighter.update(%struct.Highlighter* %73, %struct.TextBuffer* %74, i32 0, i32 40)
+  %76 = load %struct.Highlighter*, %struct.Highlighter** %half.addr, align 8
+  %77 = load %struct.TextBuffer*, %struct.TextBuffer** %other.addr, align 8
+  %78 = call i1 @nish.Highlighter.update(%struct.Highlighter* %76, %struct.TextBuffer* %77, i32 0, i32 40)
+  %79 = load %struct.TextBuffer*, %struct.TextBuffer** %other.addr, align 8
+  %80 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %79, i32 0, i32 0, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
+  %81 = extractvalue { i1, i32, i32 } %80, 0
+  %82 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  store i1 %81, i1* %82, align 1
+  %83 = extractvalue { i1, i32, i32 } %80, 1
+  %84 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 1
+  store i32 %83, i32* %84, align 4
+  %85 = extractvalue { i1, i32, i32 } %80, 2
+  %86 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 2
+  store i32 %85, i32* %86, align 4
+  %87 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  %88 = load i1, i1* %87, align 1
+  %89 = call i1 @llvm.expect.i1(i1 %88, i1 true)
+  store i1 %89, i1* %isOpen.addr, align 1
+  store i32 1, i32* %calls.addr, align 4
+  br label %while.cond.1
+
+while.cond.1:
+  %90 = load %struct.Highlighter*, %struct.Highlighter** %half.addr, align 8
+  %91 = load %struct.TextBuffer*, %struct.TextBuffer** %other.addr, align 8
+  %92 = call i1 @nish.Highlighter.update(%struct.Highlighter* %90, %struct.TextBuffer* %91, i32 0, i32 40)
+  %93 = xor i1 %92, true
+  br i1 %93, label %land.rhs.4, label %land.end.4
+
+land.rhs.4:
+  %94 = load i32, i32* %calls.addr, align 4
+  %95 = icmp slt i32 %94, 100
+  br label %land.end.4
+
+land.end.4:
+  %96 = phi i1 [ false, %while.cond.1 ], [ %95, %land.rhs.4 ]
+  br i1 %96, label %while.body.1, label %while.end.1
+
+while.body.1:
+  %97 = load i32, i32* %calls.addr, align 4
+  %98 = add nsw i32 %97, 1
+  store i32 %98, i32* %calls.addr, align 4
+  br label %while.cond.1
+
+while.end.1:
+  %99 = load i1, i1* %isOpen.addr, align 1
+  br i1 %99, label %land.rhs.6, label %land.end.6
+
+land.rhs.6:
+  %100 = load i32, i32* %calls.addr, align 4
+  %101 = icmp slt i32 %100, 100
+  br label %land.end.6
+
+land.end.6:
+  %102 = phi i1 [ false, %while.end.1 ], [ %101, %land.rhs.6 ]
+  br i1 %102, label %land.rhs.5, label %land.end.5
+
+land.rhs.5:
+  %103 = load %struct.Highlighter*, %struct.Highlighter** %half.addr, align 8
+  %104 = call i32 @nish.Highlighter.stateOf(%struct.Highlighter* %103, i32 39999)
+  %105 = load %struct.Highlighter*, %struct.Highlighter** %half.addr, align 8
+  %106 = call i32 @nish.Highlighter.stateOf(%struct.Highlighter* %105, i32 1)
+  %107 = icmp eq i32 %104, %106
+  br label %land.end.5
+
+land.end.5:
+  %108 = phi i1 [ false, %land.end.6 ], [ %107, %land.rhs.5 ]
+  %109 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [40 x i8] }* @.str.70 to i8*), i1 %108)
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 1)
+  unreachable
+}
+
+define internal void @checkBehind(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %buffer.addr = alloca %struct.TextBuffer*, align 8
+  %highlighter.addr = alloca %struct.Highlighter*, align 8
+  %Highlighter.obj = alloca %struct.Highlighter, align 8
+  %whole.addr = alloca %struct.Whole*, align 8
+  %Whole.obj = alloca %struct.Whole, align 8
+  %tokens.addr = alloca %struct.LineTokens*, align 8
+  %LineTokens.obj = alloca %struct.LineTokens, align 8
+  %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %nish_result.i32.en$BufferError.obj.1 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %nish_result.i32.en$BufferError.obj.2 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %calls.addr = alloca i32, align 4
+  %0 = call i64 @nish_arena_mark()
+  %1 = call i8* @linesOf(i8* bitcast ({ i64, [8 x i8] }* @.str.27 to i8*), i32 10000)
+  %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
+  %3 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %2)
+  store %struct.TextBuffer* %3, %struct.TextBuffer** %buffer.addr, align 8
+  call void @nish.Highlighter.constructor(%struct.Highlighter* %Highlighter.obj)
+  store %struct.Highlighter* %Highlighter.obj, %struct.Highlighter** %highlighter.addr, align 8
+  call void @Whole.constructor(%struct.Whole* %Whole.obj)
+  store %struct.Whole* %Whole.obj, %struct.Whole** %whole.addr, align 8
+  call void @nish.LineTokens.constructor(%struct.LineTokens* %LineTokens.obj)
+  store %struct.LineTokens* %LineTokens.obj, %struct.LineTokens** %tokens.addr, align 8
+  br label %while.cond
+
+while.cond:
+  %4 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %5 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %6 = call i1 @nish.Highlighter.update(%struct.Highlighter* %4, %struct.TextBuffer* %5, i32 5000, i32 5040)
+  %7 = xor i1 %6, true
+  br i1 %7, label %while.body, label %while.end
+
+while.body:
+  br label %while.cond
+
+while.end:
+  %8 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %9 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %8, i32 0, i32 0, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
+  %10 = extractvalue { i1, i32, i32 } %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  store i1 %10, i1* %11, align 1
+  %12 = extractvalue { i1, i32, i32 } %9, 1
+  %13 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 1
+  store i32 %12, i32* %13, align 4
+  %14 = extractvalue { i1, i32, i32 } %9, 2
+  %15 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 2
+  store i32 %14, i32* %15, align 4
+  %16 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  %17 = load i1, i1* %16, align 1
+  %18 = call i1 @llvm.expect.i1(i1 %17, i1 true)
+  br i1 %18, label %land.rhs, label %land.end
+
+land.rhs:
+  %19 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %20 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %21 = call i1 @nish.Highlighter.update(%struct.Highlighter* %19, %struct.TextBuffer* %20, i32 5000, i32 5040)
+  %22 = xor i1 %21, true
+  br label %land.end
+
+land.end:
+  %23 = phi i1 [ false, %while.end ], [ %22, %land.rhs ]
+  %24 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.71 to i8*), i1 %23)
+  %25 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %26 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %25, i32 0, i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.15 to i8*))
+  %27 = extractvalue { i1, i32, i32 } %26, 0
+  %28 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  store i1 %27, i1* %28, align 1
+  %29 = extractvalue { i1, i32, i32 } %26, 1
+  %30 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 1
+  store i32 %29, i32* %30, align 4
+  %31 = extractvalue { i1, i32, i32 } %26, 2
+  %32 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 2
+  store i32 %31, i32* %32, align 4
+  %33 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  %34 = load i1, i1* %33, align 1
+  %35 = call i1 @llvm.expect.i1(i1 %34, i1 true)
+  br i1 %35, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %36 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %37 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %38 = call i1 @nish.Highlighter.update(%struct.Highlighter* %36, %struct.TextBuffer* %37, i32 5000, i32 5040)
+  %39 = xor i1 %38, true
+  br label %land.end.1
+
+land.end.1:
+  %40 = phi i1 [ false, %land.end ], [ %39, %land.rhs.1 ]
+  %41 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.72 to i8*), i1 %40)
+  %42 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %43 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %44 = call i32 @nish.TextBuffer.lineStart(%struct.TextBuffer* %43, i32 5020)
+  %45 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %46 = call i32 @nish.TextBuffer.lineStart(%struct.TextBuffer* %45, i32 5020)
+  %47 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %42, i32 %44, i32 %46, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %48 = extractvalue { i1, i32, i32 } %47, 0
+  %49 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 0
+  store i1 %48, i1* %49, align 1
+  %50 = extractvalue { i1, i32, i32 } %47, 1
+  %51 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 1
+  store i32 %50, i32* %51, align 4
+  %52 = extractvalue { i1, i32, i32 } %47, 2
+  %53 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 2
+  store i32 %52, i32* %53, align 4
+  %54 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 0
+  %55 = load i1, i1* %54, align 1
+  %56 = call i1 @llvm.expect.i1(i1 %55, i1 true)
+  %57 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.73 to i8*), i1 %56)
+  %58 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %59 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %60 = call i1 @nish.Highlighter.update(%struct.Highlighter* %58, %struct.TextBuffer* %59, i32 5000, i32 5040)
+  %61 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %62 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %63 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  call void @nish.Highlighter.tokens(%struct.Highlighter* %61, %struct.TextBuffer* %62, i32 5021, %struct.LineTokens* %63)
+  %64 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %65 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %64, i32 0, i32 0
+  %66 = load i32, i32* %65, align 4, !tbaa !30
+  %67 = icmp sgt i32 %66, 0
+  br i1 %67, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %68 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
+  %69 = call i32 @nish.LineTokens.kindOf(%struct.LineTokens* %68, i32 0)
+  %70 = icmp eq i32 %69, 7
+  br label %land.end.2
+
+land.end.2:
+  %71 = phi i1 [ false, %land.end.1 ], [ %70, %land.rhs.2 ]
+  %72 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.74 to i8*), i1 %71)
+  store i32 0, i32* %calls.addr, align 4
+  br label %while.cond.1
+
+while.cond.1:
+  %73 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %74 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %75 = call i1 @nish.Highlighter.update(%struct.Highlighter* %73, %struct.TextBuffer* %74, i32 5000, i32 5040)
+  %76 = xor i1 %75, true
+  br i1 %76, label %land.rhs.3, label %land.end.3
+
+land.rhs.3:
+  %77 = load i32, i32* %calls.addr, align 4
+  %78 = icmp slt i32 %77, 100
+  br label %land.end.3
+
+land.end.3:
+  %79 = phi i1 [ false, %while.cond.1 ], [ %78, %land.rhs.3 ]
+  br i1 %79, label %while.body.1, label %while.end.1
+
+while.body.1:
+  %80 = load i32, i32* %calls.addr, align 4
+  %81 = add nsw i32 %80, 1
+  store i32 %81, i32* %calls.addr, align 4
+  br label %while.cond.1
+
+while.end.1:
+  %82 = load %struct.Whole*, %struct.Whole** %whole.addr, align 8
+  %83 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @Whole.read(%struct.Whole* %82, %struct.TextBuffer* %83)
+  %84 = load i32, i32* %calls.addr, align 4
+  %85 = icmp slt i32 %84, 100
+  br i1 %85, label %land.rhs.4, label %land.end.4
+
+land.rhs.4:
+  %86 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %87 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %88 = load %struct.Whole*, %struct.Whole** %whole.addr, align 8
+  %89 = call i1 @isSame(%struct.TextBuffer* %86, %struct.Highlighter* %87, %struct.Whole* %88)
+  br label %land.end.4
+
+land.end.4:
+  %90 = phi i1 [ false, %while.end.1 ], [ %89, %land.rhs.4 ]
+  %91 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.75 to i8*), i1 %90)
+  ret void
+}
+
+define internal void @checkFirst(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %buffer.addr = alloca %struct.TextBuffer*, align 8
+  %highlighter.addr = alloca %struct.Highlighter*, align 8
+  %Highlighter.obj = alloca %struct.Highlighter, align 8
+  %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %nish_result.i32.en$BufferError.obj.1 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %before.addr = alloca i32, align 4
+  %nish_result.i32.en$BufferError.obj.2 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %nish_result.i32.en$BufferError.obj.3 = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %0 = call i64 @nish_arena_mark()
+  %1 = call i8* @linesOf(i8* bitcast ({ i64, [8 x i8] }* @.str.27 to i8*), i32 10000)
+  %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
+  %3 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %2)
+  store %struct.TextBuffer* %3, %struct.TextBuffer** %buffer.addr, align 8
+  call void @nish.Highlighter.constructor(%struct.Highlighter* %Highlighter.obj)
+  store %struct.Highlighter* %Highlighter.obj, %struct.Highlighter** %highlighter.addr, align 8
+  br label %while.cond
+
+while.cond:
+  %4 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %5 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %6 = call i1 @nish.Highlighter.update(%struct.Highlighter* %4, %struct.TextBuffer* %5, i32 5000, i32 5040)
+  %7 = xor i1 %6, true
+  br i1 %7, label %while.body, label %while.end
+
+while.body:
+  br label %while.cond
+
+while.end:
+  %8 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %9 = getelementptr inbounds %struct.Highlighter, %struct.Highlighter* %8, i32 0, i32 0
+  %10 = load i32, i32* %9, align 4, !tbaa !38
+  %11 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %12 = call i32 @nish.TextBuffer.lineCount(%struct.TextBuffer* %11)
+  %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 1)
+  %14 = extractvalue { i32, i1 } %13, 0
+  %15 = extractvalue { i32, i1 } %13, 1
+  br i1 %15, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %16 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.76 to i8*), i32 %10, i32 %14)
+  %17 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %18 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %17, i32 0, i32 0, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
+  %19 = extractvalue { i1, i32, i32 } %18, 0
+  %20 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  store i1 %19, i1* %20, align 1
+  %21 = extractvalue { i1, i32, i32 } %18, 1
+  %22 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 1
+  store i32 %21, i32* %22, align 4
+  %23 = extractvalue { i1, i32, i32 } %18, 2
+  %24 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 2
+  store i32 %23, i32* %24, align 4
+  %25 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  %26 = load i1, i1* %25, align 1
+  %27 = call i1 @llvm.expect.i1(i1 %26, i1 true)
+  %28 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.71 to i8*), i1 %27)
+  br label %while.cond.1
+
+while.cond.1:
+  %29 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %30 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %31 = call i1 @nish.Highlighter.update(%struct.Highlighter* %29, %struct.TextBuffer* %30, i32 5000, i32 5040)
+  %32 = xor i1 %31, true
+  br i1 %32, label %while.body.1, label %while.end.1
+
+while.body.1:
+  br label %while.cond.1
+
+while.end.1:
+  %33 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %34 = call i1 @nish.Highlighter.isInText(%struct.Highlighter* %33, i32 5000)
+  %35 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.77 to i8*), i1 %34)
+  %36 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %37 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %36, i32 0, i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.15 to i8*))
+  %38 = extractvalue { i1, i32, i32 } %37, 0
+  %39 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  store i1 %38, i1* %39, align 1
+  %40 = extractvalue { i1, i32, i32 } %37, 1
+  %41 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 1
+  store i32 %40, i32* %41, align 4
+  %42 = extractvalue { i1, i32, i32 } %37, 2
+  %43 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 2
+  store i32 %42, i32* %43, align 4
+  %44 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.1, i32 0, i32 0
+  %45 = load i1, i1* %44, align 1
+  %46 = call i1 @llvm.expect.i1(i1 %45, i1 true)
+  br i1 %46, label %land.rhs, label %land.end
+
+land.rhs:
+  %47 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %48 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %49 = call i1 @nish.Highlighter.update(%struct.Highlighter* %47, %struct.TextBuffer* %48, i32 5000, i32 5040)
+  %50 = xor i1 %49, true
+  br label %land.end
+
+land.end:
+  %51 = phi i1 [ false, %while.end.1 ], [ %50, %land.rhs ]
+  %52 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.72 to i8*), i1 %51)
+  %53 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %54 = call i32 @nish.TextBuffer.lineStart(%struct.TextBuffer* %53, i32 4999)
+  store i32 %54, i32* %before.addr, align 4
+  %55 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %56 = load i32, i32* %before.addr, align 4
+  %57 = load i32, i32* %before.addr, align 4
+  %58 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %55, i32 %56, i32 %57, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*))
+  %59 = extractvalue { i1, i32, i32 } %58, 0
+  %60 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 0
+  store i1 %59, i1* %60, align 1
+  %61 = extractvalue { i1, i32, i32 } %58, 1
+  %62 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 1
+  store i32 %61, i32* %62, align 4
+  %63 = extractvalue { i1, i32, i32 } %58, 2
+  %64 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 2
+  store i32 %63, i32* %64, align 4
+  %65 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.2, i32 0, i32 0
+  %66 = load i1, i1* %65, align 1
+  %67 = call i1 @llvm.expect.i1(i1 %66, i1 true)
+  %68 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.78 to i8*), i1 %67)
+  %69 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %70 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %71 = call i1 @nish.Highlighter.update(%struct.Highlighter* %69, %struct.TextBuffer* %70, i32 5000, i32 5040)
+  %72 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %73 = call i1 @nish.Highlighter.isInText(%struct.Highlighter* %72, i32 5000)
+  %74 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.79 to i8*), i1 %73)
+  %75 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %76 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %77 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %76)
+  %78 = call i64 @nish_arena_mark()
+  %79 = call i8* @linesOf(i8* bitcast ({ i64, [8 x i8] }* @.str.81 to i8*), i32 10000)
+  %80 = call i8* @nish_arena_keep(i64 %78, i8* %79)
+  %81 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %75, i32 0, i32 %77, i8* %80)
+  %82 = extractvalue { i1, i32, i32 } %81, 0
+  %83 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.3, i32 0, i32 0
+  store i1 %82, i1* %83, align 1
+  %84 = extractvalue { i1, i32, i32 } %81, 1
+  %85 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.3, i32 0, i32 1
+  store i32 %84, i32* %85, align 4
+  %86 = extractvalue { i1, i32, i32 } %81, 2
+  %87 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.3, i32 0, i32 2
+  store i32 %86, i32* %87, align 4
+  %88 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj.3, i32 0, i32 0
+  %89 = load i1, i1* %88, align 1
+  %90 = call i1 @llvm.expect.i1(i1 %89, i1 true)
+  %91 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.80 to i8*), i1 %90)
+  %92 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %93 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %94 = call i1 @nish.Highlighter.update(%struct.Highlighter* %92, %struct.TextBuffer* %93, i32 5000, i32 5040)
+  %95 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %96 = call i1 @nish.Highlighter.isInText(%struct.Highlighter* %95, i32 5000)
+  %97 = xor i1 %96, true
+  br i1 %97, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %98 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %99 = call i1 @nish.Highlighter.isInText(%struct.Highlighter* %98, i32 5040)
+  %100 = xor i1 %99, true
+  br label %land.end.1
+
+land.end.1:
+  %101 = phi i1 [ false, %land.end ], [ %100, %land.rhs.1 ]
+  %102 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.82 to i8*), i1 %101)
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
 define internal void @checkWalk(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
   %commas.addr = alloca %struct.nish_array*, align 8
@@ -2239,7 +2879,7 @@ push.store:
   %12 = load i8*, i8** %11, align 8, !alias.scope !8, !noalias !9, !tbaa !15
   %13 = bitcast i8* %12 to i8**
   %14 = getelementptr inbounds i8*, i8** %13, i64 %7
-  store i8* bitcast ({ i64, [2 x i8] }* @.str.66 to i8*), i8** %14, align 8, !alias.scope !9, !noalias !8, !tbaa !17
+  store i8* bitcast ({ i64, [2 x i8] }* @.str.83 to i8*), i8** %14, align 8, !alias.scope !9, !noalias !8, !tbaa !17
   %15 = add i64 %7, 1
   store i64 %15, i64* %6, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %16 = trunc i64 %15 to i32
@@ -2340,18 +2980,18 @@ join.next:
 join.end:
   %66 = load i8*, i8** %join.p, align 8
   store i8 0, i8* %66, align 1
-  %67 = call i8* @nish_str_concat(i8* bitcast ({ i64, [3 x i8] }* @.str.67 to i8*), i8* %44)
-  %68 = call i8* @nish_str_concat(i8* %67, i8* bitcast ({ i64, [3 x i8] }* @.str.68 to i8*))
+  %67 = call i8* @nish_str_concat(i8* bitcast ({ i64, [3 x i8] }* @.str.84 to i8*), i8* %44)
+  %68 = call i8* @nish_str_concat(i8* %67, i8* bitcast ({ i64, [3 x i8] }* @.str.85 to i8*))
   %69 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %68)
   store %struct.TextBuffer* %69, %struct.TextBuffer** %buffer.addr, align 8
-  %70 = call i8* @nish_alloc_struct(i64 80)
+  %70 = call i8* @nish_alloc_struct(i64 72)
   %71 = bitcast i8* %70 to %struct.Highlighter*
   call void @nish.Highlighter.constructor(%struct.Highlighter* %71)
   store %struct.Highlighter* %71, %struct.Highlighter** %highlighter.addr, align 8
   %72 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %73 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %74 = call i1 @nish.Highlighter.update(%struct.Highlighter* %72, %struct.TextBuffer* %73, i32 0, i32 3)
-  %75 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.69 to i8*), i1 %74)
+  %75 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.86 to i8*), i1 %74)
   %76 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %77 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   call void @nish.TokenWalk.constructor(%struct.TokenWalk* %TokenWalk.obj, %struct.TextBuffer* %76, %struct.Highlighter* %77)
@@ -2378,7 +3018,7 @@ land.rhs:
 
 land.end:
   %87 = phi i1 [ false, %land.end.1 ], [ %86, %land.rhs ]
-  %88 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.70 to i8*), i1 %87)
+  %88 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.87 to i8*), i1 %87)
   %89 = load %struct.TokenWalk*, %struct.TokenWalk** %walk.addr, align 8
   %90 = add nsw i32 8192, 1
   %91 = call i1 @nish.TokenWalk.after(%struct.TokenWalk* %89, i32 %90)
@@ -2394,11 +3034,11 @@ land.rhs.2:
 
 land.end.2:
   %97 = phi i1 [ false, %land.end ], [ %96, %land.rhs.2 ]
-  %98 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.71 to i8*), i1 %97)
+  %98 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.88 to i8*), i1 %97)
   %99 = load %struct.TokenWalk*, %struct.TokenWalk** %walk.addr, align 8
   %100 = call i1 @nish.TokenWalk.next(%struct.TokenWalk* %99)
   %101 = xor i1 %100, true
-  %102 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.72 to i8*), i1 %101)
+  %102 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.89 to i8*), i1 %101)
   %103 = load %struct.TokenWalk*, %struct.TokenWalk** %walk.addr, align 8
   %104 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %105 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %104)
@@ -2413,7 +3053,7 @@ land.rhs.3:
 
 land.end.3:
   %110 = phi i1 [ false, %land.end.2 ], [ %109, %land.rhs.3 ]
-  %111 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.73 to i8*), i1 %110)
+  %111 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.90 to i8*), i1 %110)
   ret void
 }
 
@@ -2442,7 +3082,7 @@ entry:
   store i32 40961, i32* %0, align 4, !tbaa !4
   store %struct.Rng* %Rng.obj, %struct.Rng** %rng.addr, align 8
   %1 = call i64 @nish_arena_mark()
-  %2 = call i8* @linesOf(i8* bitcast ({ i64, [11 x i8] }* @.str.74 to i8*), i32 5000)
+  %2 = call i8* @linesOf(i8* bitcast ({ i64, [11 x i8] }* @.str.91 to i8*), i32 5000)
   %3 = call i8* @nish_arena_keep(i64 %1, i8* %2)
   %4 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %3)
   store %struct.TextBuffer* %4, %struct.TextBuffer** %buffer.addr, align 8
@@ -2681,11 +3321,11 @@ for.inc:
 for.end:
   %109 = load i32, i32* %unfinished.addr, align 4
   %110 = icmp sgt i32 %109, 50
-  %111 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.75 to i8*), i1 %110)
+  %111 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.92 to i8*), i1 %110)
   %112 = load i1, i1* %isRight.addr, align 1
-  %113 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [46 x i8] }* @.str.76 to i8*), i1 %112)
+  %113 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [46 x i8] }* @.str.93 to i8*), i1 %112)
   %114 = load i1, i1* %isPaired.addr, align 1
-  %115 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.77 to i8*), i1 %114)
+  %115 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.94 to i8*), i1 %114)
   ret void
 
 ovf.fail:
@@ -2700,74 +3340,77 @@ entry:
   %Highlighter.obj = alloca %struct.Highlighter, align 8
   %tokens.addr = alloca %struct.LineTokens*, align 8
   %LineTokens.obj = alloca %struct.LineTokens, align 8
-  %0 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.78 to i8*))
+  %marked.addr = alloca i64, align 8
+  %sum.addr = alloca i32, align 4
+  %at.addr = alloca i32, align 4
+  %0 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.95 to i8*))
   store %struct.TextBuffer* %0, %struct.TextBuffer** %buffer.addr, align 8
   call void @nish.Highlighter.constructor(%struct.Highlighter* %Highlighter.obj)
   store %struct.Highlighter* %Highlighter.obj, %struct.Highlighter** %highlighter.addr, align 8
   %1 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %2 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %3 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %1, %struct.TextBuffer* %2, i32 1)
-  %4 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.79 to i8*), i32 %3, i32 -1)
+  %4 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.96 to i8*), i32 %3, i32 -1)
   %5 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %6 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %7 = call i1 @nish.Highlighter.update(%struct.Highlighter* %5, %struct.TextBuffer* %6, i32 0, i32 10)
-  %8 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.80 to i8*), i1 %7)
+  %8 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.97 to i8*), i1 %7)
   %9 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %10 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %11 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %9, %struct.TextBuffer* %10, i32 1)
-  %12 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.81 to i8*), i32 %11, i32 38)
+  %12 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.98 to i8*), i32 %11, i32 38)
   %13 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %14 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %15 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %13, %struct.TextBuffer* %14, i32 38)
-  %16 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.82 to i8*), i32 %15, i32 1)
+  %16 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.99 to i8*), i32 %15, i32 1)
   %17 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %18 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %19 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %17, %struct.TextBuffer* %18, i32 5)
-  %20 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.83 to i8*), i32 %19, i32 31)
+  %20 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.100 to i8*), i32 %19, i32 31)
   %21 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %22 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %23 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %21, %struct.TextBuffer* %22, i32 31)
-  %24 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.82 to i8*), i32 %23, i32 5)
+  %24 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.99 to i8*), i32 %23, i32 5)
   %25 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %26 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %27 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %25, %struct.TextBuffer* %26, i32 15)
-  %28 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.84 to i8*), i32 %27, i32 22)
+  %28 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.101 to i8*), i32 %27, i32 22)
   %29 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %30 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %31 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %29, %struct.TextBuffer* %30, i32 16)
-  %32 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.85 to i8*), i32 %31, i32 22)
+  %32 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.102 to i8*), i32 %31, i32 22)
   %33 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %34 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %35 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %33, %struct.TextBuffer* %34, i32 22)
-  %36 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.82 to i8*), i32 %35, i32 15)
+  %36 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.99 to i8*), i32 %35, i32 15)
   %37 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %38 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %39 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %37, %struct.TextBuffer* %38, i32 18)
-  %40 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.86 to i8*), i32 %39, i32 20)
+  %40 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.103 to i8*), i32 %39, i32 20)
   %41 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %42 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %43 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %41, %struct.TextBuffer* %42, i32 10)
-  %44 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.87 to i8*), i32 %43, i32 -1)
+  %44 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.104 to i8*), i32 %43, i32 -1)
   %45 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %46 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %47 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %45, %struct.TextBuffer* %46, i32 40)
-  %48 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.88 to i8*), i32 %47, i32 -1)
+  %48 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.105 to i8*), i32 %47, i32 -1)
   %49 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %50 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %51 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %49, %struct.TextBuffer* %50, i32 41)
-  %52 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.89 to i8*), i32 %51, i32 -1)
+  %52 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.106 to i8*), i32 %51, i32 -1)
   %53 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %54 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %55 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %53, %struct.TextBuffer* %54, i32 0)
-  %56 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.90 to i8*), i32 %55, i32 -1)
+  %56 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.107 to i8*), i32 %55, i32 -1)
   %57 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %58 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %59 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %57, %struct.TextBuffer* %58, i32 -1)
-  %60 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.91 to i8*), i32 %59, i32 -1)
+  %60 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.108 to i8*), i32 %59, i32 -1)
   %61 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
   %62 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %63 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %61, %struct.TextBuffer* %62, i32 100)
-  %64 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.92 to i8*), i32 %63, i32 -1)
+  %64 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.109 to i8*), i32 %63, i32 -1)
   call void @nish.LineTokens.constructor(%struct.LineTokens* %LineTokens.obj)
   store %struct.LineTokens* %LineTokens.obj, %struct.LineTokens** %tokens.addr, align 8
   %65 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
@@ -2777,7 +3420,61 @@ entry:
   %68 = load %struct.LineTokens*, %struct.LineTokens** %tokens.addr, align 8
   %69 = getelementptr inbounds %struct.LineTokens, %struct.LineTokens* %68, i32 0, i32 0
   %70 = load i32, i32* %69, align 4, !tbaa !30
-  %71 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.93 to i8*), i32 %70, i32 0)
+  %71 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.110 to i8*), i32 %70, i32 0)
+  %72 = call i64 @nish_arena_mark()
+  store i64 %72, i64* %marked.addr, align 8
+  store i32 0, i32* %sum.addr, align 4
+  store i32 0, i32* %at.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %73 = load i32, i32* %at.addr, align 4
+  %74 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %75 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %74)
+  %76 = icmp slt i32 %73, %75
+  br i1 %76, label %for.body, label %for.end
+
+for.body:
+  %77 = load i32, i32* %sum.addr, align 4
+  %78 = load %struct.Highlighter*, %struct.Highlighter** %highlighter.addr, align 8
+  %79 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %80 = load i32, i32* %at.addr, align 4
+  %81 = call i32 @nish.Highlighter.partnerOf(%struct.Highlighter* %78, %struct.TextBuffer* %79, i32 %80)
+  %82 = icmp sgt i32 %81, 0
+  br i1 %82, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %83 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %84 = add nsw i32 %77, %83
+  store i32 %84, i32* %sum.addr, align 4
+  br label %for.inc
+
+for.inc:
+  %85 = load i32, i32* %at.addr, align 4
+  %86 = add nsw i32 %85, 1
+  store i32 %86, i32* %at.addr, align 4
+  br label %for.cond
+
+for.end:
+  %87 = load i32, i32* %sum.addr, align 4
+  %88 = icmp sgt i32 %87, 8
+  br i1 %88, label %land.rhs, label %land.end
+
+land.rhs:
+  %89 = call i64 @nish_arena_mark()
+  %90 = load i64, i64* %marked.addr, align 8
+  %91 = icmp eq i64 %89, %90
+  br label %land.end
+
+land.end:
+  %92 = phi i1 [ false, %for.end ], [ %91, %land.rhs ]
+  %93 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.111 to i8*), i1 %92)
   ret void
 }
 
@@ -2786,7 +3483,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %Suite.obj = alloca %struct.Suite, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [24 x i8] }* @.str.94 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [24 x i8] }* @.str.112 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @checkRandom(%struct.Suite* %0)
@@ -2797,15 +3494,21 @@ entry:
   %3 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @checkView(%struct.Suite* %3)
   %4 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @checkWalk(%struct.Suite* %4)
+  call void @checkTyping(%struct.Suite* %4)
   %5 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @checkInterrupted(%struct.Suite* %5)
+  call void @checkBehind(%struct.Suite* %5)
   %6 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @checkPartners(%struct.Suite* %6)
+  call void @checkFirst(%struct.Suite* %6)
   %7 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %8 = call i32 @nish.Suite.done(%struct.Suite* %7)
+  call void @checkWalk(%struct.Suite* %7)
+  %8 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkInterrupted(%struct.Suite* %8)
+  %9 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @checkPartners(%struct.Suite* %9)
+  %10 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %11 = call i32 @nish.Suite.done(%struct.Suite* %10)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %8
+  ret i32 %11
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
@@ -2862,7 +3565,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !34 = !{}
 !35 = !{i64 24}
 !36 = !{i64 8}
-!37 = !{!"Highlighter", !2, i64 0, !18, i64 8, !18, i64 16, !18, i64 24, !2, i64 32, !2, i64 36, !18, i64 40, !18, i64 48, !18, i64 56, !2, i64 64, !2, i64 68, !2, i64 72, !2, i64 76}
+!37 = !{!"Highlighter", !2, i64 0, !2, i64 4, !18, i64 8, !18, i64 16, !18, i64 24, !2, i64 32, !2, i64 36, !18, i64 40, !18, i64 48, !18, i64 56, !2, i64 64, !2, i64 68}
 !38 = !{!37, !2, i64 0}
 !39 = !{!"Selection", !2, i64 0, !2, i64 4, !2, i64 8}
 !40 = !{!39, !2, i64 0}

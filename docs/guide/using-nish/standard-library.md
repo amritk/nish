@@ -3947,7 +3947,8 @@ export function main(): number {
 Call `update` after each edit, with the lines in view, and in each frame until it
 answers true. It lexes from the first line that changed until a line starts as it did
 before, and at most 2,000 lines a call. The other two read what it left, so call it
-before them.
+before them. Until it answers true they can be wrong about what is a comment or a
+string.
 
 `expand` goes from the word to the calls and members round it, the expression, what is
 between the brackets, the brackets, the lines, the block and the file. It does not know
@@ -3955,7 +3956,8 @@ which operator binds more tightly, so from `b` in `a * b + c` it selects all of 
 
 `complete` puts the nearest names in the file first, then keywords and built-in types.
 `gC` finds `getCount`. It knows no types, so after a dot it offers the names in the file
-and not the fields of that object. When few names match it reads the whole file.
+and not the fields of that object. When few names match it reads the whole file,
+but not past a line with more than 8,192 tokens (`LINE_TOKENS`).
 
 ## `nish/credential`
 

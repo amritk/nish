@@ -106,10 +106,23 @@ const checkWords = (t: Suite): void => {
   check(t, 'a string that is not closed', "x = 'one t^wo", 3, "two ~ one two ~ 'one two")
   check(t, 'a quote of another kind in one', `x = "'t^wo'"`, 3, `two ~ 'two' ~ "'two'"`)
   check(t, 'a string that ends in another quote', `x = 't^wo"`, 2, `two ~ two"`)
-  check(t, 'a string from the line before', "x = 'a \\\nt^wo'", 2, "two ~ two'")
+  check(t, 'a string from the line before', "x = 'a \\\nt^wo'", 3, "two ~ a \\\ntwo ~ 'a \\\ntwo'")
+  check(t, 'one in double quotes', 'x = "a \\\nt^wo \\\nb" + c', 4, 'two ~ two \\ ~ a \\\ntwo \\\nb ~ "a \\\ntwo \\\nb"')
+  check(t, 'from its first line', "x = 'a^b \\\ntwo' + c", 4, "ab ~ ab \\ ~ ab \\\ntwo ~ 'ab \\\ntwo'")
+  check(t, 'one with an end of two bytes', "x = 'a \\\r\nt^wo'", 3, "two ~ a \\\r\ntwo ~ 'a \\\r\ntwo'")
+  check(t, 'one beside another', "x = 'a \\\nb' + 'c \\\nt^wo'", 3, "two ~ c \\\ntwo ~ 'c \\\ntwo'")
+  check(t, 'one that no quote ends', "x = 'a \\\nt^wo\nb", 3, "two ~ a \\\ntwo ~ 'a \\\ntwo")
   check(t, 'an empty string', 'x = "^"', 1, '""')
   check(t, 'a word in a comment', 'x // one t^wo\ny', 3, 'two ~ // one two ~ x // one two')
-  check(t, 'a word in a comment of two lines', '/* a\n b^c */ d', 3, 'bc ~  bc */ ~  bc */ d')
+  check(t, 'a word in a comment of two lines', '/* a\n b^c */ d', 4, 'bc ~  bc */ ~ /* a\n bc */ ~ /* a\n bc */ d')
+  check(t, 'in the middle of three', 'x\n/* one\n t^wo\n three */\ny', 4, 'two ~  two ~ /* one\n two\n three */ ~ x\n/* one\n two\n three */\ny')
+  check(t, 'in the first of three', '/* o^ne\n two\n three */\ny', 3, 'one ~ /* one ~ /* one\n two\n three */')
+  check(t, 'with an empty line in it', '/* one\n\n t^wo\n\n three */\ny', 3, 'two ~  two ~ /* one\n\n two\n\n three */')
+  check(t, 'on an empty line of one', '/* one\n^\n three */\ny', 2, '/* one\n\n three */ ~ /* one\n\n three */\ny')
+  check(t, 'one with ends of two bytes', '/* one\r\n t^wo */\r\ny', 3, 'two ~  two */ ~ /* one\r\n two */')
+  check(t, 'one beside another', '/* a\n */\n/* b\n t^wo */', 3, 'two ~  two */ ~ /* b\n two */')
+  check(t, 'one that nothing ends', 'x\n/* one\n t^wo\n', 3, 'two ~  two ~ /* one\n two')
+  check(t, 'two words on two lines of one', 'x /* o^ne\n t^wo */ y', 2, '/* one\n two */ ~ x /* one\n two */ y')
   check(t, 'a regular expression', 'x = /ab^c+/g', 2, 'abc ~ /abc+/g')
   check(t, 'the whole text stays', '^abc^', 1, '')
   check(t, 'an empty text stays', '^', 1, '')
@@ -266,6 +279,41 @@ const checkShrink = (t: Suite): void => {
   t.ok('a step allocates nothing', isFree)
 }
 
+// Checks that no step from the `^` up to the whole text allocates, nor one back.
+const checkFree = (t: Suite, name: string, marked: string): void => {
+  const parts = partsOf(marked)
+  const buffer = opened(t, parts.join(''))
+  const highlighter = new Highlighter()
+  highlighter.update(buffer, 0, 100)
+  const expander = new Expander(buffer, highlighter)
+  const selection = new Selection()
+  selection.place(toI32(parts[0].length))
+  const before = Arena.mark()
+  let steps: i32 = 0
+  while (steps < 100 && expander.expand(selection)) {
+    steps += 1
+  }
+  const isWhole = selection.start() === 0 && selection.end() === buffer.length()
+  while (expander.shrink(selection)) {
+    // Back to the cursor.
+  }
+  const isFree = Arena.mark() === before
+  t.ok(`${name}: up to the whole text`, isWhole && steps > 2)
+  t.ok(`${name}: allocates nothing`, isFree)
+}
+
+const checkArena = (t: Suite): void => {
+  checkFree(t, 'a template', 'x = f(`a ${b + c^c}\n d` + e)\ny')
+  checkFree(t, 'a string', 'x = "one t^wo" + 1\ny')
+  checkFree(t, 'a string over lines', "x = 'a \\\nt^wo' + 1\ny")
+  checkFree(t, 'a comment over lines', 'x /* a\n\nb^c */\ny')
+  checkFree(t, 'a type argument', 'x = f<A, m.B^b>(1)\ny')
+  checkFree(t, 'type arguments', 'x = new M^m<A<B>>(1).c\ny')
+  checkFree(t, 'a block', FUNCTION)
+  checkFree(t, 'an end of two bytes', 'if (a) {\r\n  b^b = 1\r\n}\r\ny')
+  checkFree(t, 'letters that are not ASCII', 'x = "é 😀" + ét^é\ny')
+}
+
 const piecesOf = (): string[] => [
   '(', ')', '[', ']', '{', '}', '${', '`', '"', "'", '<', '>', '>>', '.', '...', '?.', '+', '-', '++', '!',
   ' ', '\n', '\n', ', ', '; ', ' = ', '=>', 'a', 'b1', 'é', 'new ', ' as ', '1.5', '//', '/*', '*/', '/', '\\',
@@ -330,6 +378,7 @@ export const main = (): i32 => {
   checkTemplates(t)
   checkBrackets(t)
   checkShrink(t)
+  checkArena(t)
   checkRandom(t)
   return t.done()
 }

@@ -27,7 +27,8 @@
  * what is between the brackets, the brackets, the whole lines, those lines with the rest of
  * every block that starts or ends in them, and the file. Each time it selects the smallest
  * one that is larger than the selection. In a string or a comment the word comes first, then
- * the text between the quotes, then all of it.
+ * the text between the quotes, then all of it. One that is on several lines gives the part on
+ * the line before the text of all of them.
  *
  * **It reads tokens, not a program.** So it works in a text that does not parse, and it does
  * not know what binds more tightly: from `b` in `a * b + c` it goes to all of it. An
@@ -219,7 +220,8 @@ export class Expander {
    *
    * @param selection What is selected.
    * @returns Whether it changed. It does not when the selection is not the one that `expand`
-   *   or `shrink` made last.
+   *   or `shrink` made last. It compares offsets and not the text, so after an edit that
+   *   leaves the same offsets selected it goes back to offsets of the text before the edit.
    */
   shrink(selection: Selection): boolean {
     const { buffer, anchors, heads } = this
@@ -269,6 +271,9 @@ export class Expander {
         const end = walk.before(to) && walk.end > to ? walk.end : to
         this.offer(start, end)
       }
+      if (walk.after(from)) {
+        this.overLines()
+      }
       return
     }
     const { kind, start, end } = walk
@@ -284,7 +289,44 @@ export class Expander {
     if (kind === TokenKind.String || kind === TokenKind.Template) {
       this.textIn(start, end, kind === TokenKind.Template)
     }
-    this.offer(start, end)
+    // A line of a string has a quote at one end at most, so the text of all the lines is next.
+    if (!this.overLines() || kind === TokenKind.Comment) {
+      this.offer(start, end)
+    }
+  }
+
+  // The comment or the string that the token is a line of, and the text between the quotes.
+  // Whether it is on more lines than that one. It moves the walk.
+  private overLines(): boolean {
+    const { highlighter, walk } = this
+    const { kind, start, end } = walk
+    if (kind !== TokenKind.Comment && kind !== TokenKind.String) {
+      return false
+    }
+    let first: i32 = start
+    let line: i32 = walk.line
+    while (highlighter.isInText(line) && walk.previous() && walk.line < line) {
+      first = walk.start
+      line = walk.line
+    }
+    let last: i32 = end
+    let hasNext: boolean = walk.after(start)
+    line = walk.line
+    while (hasNext) {
+      hasNext = walk.next() && walk.line > line && highlighter.isInText(walk.line)
+      if (hasNext) {
+        last = walk.end
+        line = walk.line
+      }
+    }
+    if (first === start && last === end) {
+      return false
+    }
+    if (kind === TokenKind.String) {
+      this.textIn(first, last, false)
+    }
+    this.offer(first, last)
+    return true
   }
 
   private wordIn(start: i32, end: i32): void {
@@ -544,7 +586,17 @@ export class Expander {
   // Goes from an opening bracket to the one that closes it.
   private skipAhead(c: i32): boolean {
     const { buffer, highlighter, walk } = this
-    const closer = highlighter.closerAfter(buffer, walk.end, bracketFamily(c))
+    const { end, line } = walk
+    const family = bracketFamily(c)
+    // Most are closed on their line, and the walk has the tokens of that.
+    let level: i32 = 1
+    while (level > 0 && walk.next() && walk.line === line) {
+      level = bufferPlus(level, this.bracketStep(family))
+    }
+    if (level <= 0) {
+      return true
+    }
+    const closer = highlighter.closerAfter(buffer, end, family)
     return closer >= 0 && walk.after(closer)
   }
 
@@ -558,9 +610,27 @@ export class Expander {
     if (role !== Role.Closer) {
       return true
     }
-    const family = bracketFamily(buffer.byteAt(walk.start))
-    const opener = highlighter.openerBefore(buffer, walk.start, family)
+    const { start, line } = walk
+    const family = bracketFamily(buffer.byteAt(start))
+    let level: i32 = 1
+    while (level > 0 && walk.previous() && walk.line === line) {
+      level = bufferMinus(level, this.bracketStep(family))
+    }
+    if (level <= 0) {
+      return buffer.byteAt(walk.start) !== OPEN_BRACE
+    }
+    const opener = highlighter.openerBefore(buffer, start, family)
     return opener >= 0 && buffer.byteAt(opener) !== OPEN_BRACE && walk.after(opener)
+  }
+
+  // Whether the token opens a bracket of a family, 1, or closes one, -1.
+  private bracketStep(family: i32): i32 {
+    const { buffer, walk } = this
+    const c = buffer.byteAt(walk.start)
+    if (walk.kind !== TokenKind.Punctuation || bracketFamily(c) !== family) {
+      return 0
+    }
+    return isCloser(c) ? -1 : 1
   }
 
   // Goes from the `<` of type arguments to their `>`.

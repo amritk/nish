@@ -36,7 +36,7 @@ const checkFixture = (t: Suite): void => {
   const top = 'let counter = 0\nconst getCount = (): i32 => counter\n'
   check(t, 'cou offers counter', `${top}cou^`, 'counter')
   check(t, 'gC offers getCount', `${top}gC^`, 'getCount')
-  check(t, 'c offers names, then words', `${top}c^`, 'counter const case class continue catch')
+  check(t, 'c offers names, then words', `${top}c^`, 'counter const case class continue')
   check(t, 'nothing typed', `${top}^`, '')
   check(t, 'nothing typed after a space', `${top}cou ^`, '')
   check(t, 'before a word', `${top}^cou`, '')
@@ -66,20 +66,36 @@ const checkSilent = (t: Suite): void => {
 }
 
 const checkOrder = (t: Suite): void => {
-  check(t, 'the nearest first', 'v1 v2 v3 v^ v4 v5\nv6', 'v3 v4 v2 v5 v1 v6 var void')
-  check(t, 'the one before wins a tie', 'v1 v^ v2', 'v1 v2 var void')
-  check(t, 'each name once', 'v1 v2 v1 v^ v1 v2', 'v1 v2 var void')
-  check(t, 'over the lines', 'v1\n\n\nv2\nv^\n\nv3\n', 'v2 v3 v1 var void')
-  check(t, 'distance is from the ends', 'v_long v^    v2', 'v_long v2 var void')
+  check(t, 'the nearest first', 'v1 v2 v3 v^ v4 v5\nv6', 'v3 v4 v2 v5 v1 v6 void')
+  check(t, 'the one before wins a tie', 'v1 v^ v2', 'v1 v2 void')
+  check(t, 'each name once', 'v1 v2 v1 v^ v1 v2', 'v1 v2 void')
+  check(t, 'over the lines', 'v1\n\n\nv2\nv^\n\nv3\n', 'v2 v3 v1 void')
+  check(t, 'distance is from the ends', 'v_long v^    v2', 'v_long v2 void')
   check(t, 'every kind of name', 'class Vat {}\nVoid()\nV^', 'Void Vat')
-  check(t, 'a type of the file is there once', 'let a: string\ns^', 'string switch static super symbol')
-  check(t, 'words, then types', 'u^', 'u8 u32 u64 u16 undefined unknown')
+  check(t, 'a type of the file is there once', 'let a: string\ns^', 'string switch')
+  check(t, 'words, then types', 'u^', 'using u8 u32 u64 u16')
   check(t, 'a word that a word starts with', 'as^', 'async')
   check(t, 'a whole word', 'let counter = 0\ncounter^', '')
-  check(t, 'a word of the language', 'in^', 'interface instanceof')
+  check(t, 'a word of the language', 'in^', 'interface')
   check(t, 'a word that is called', 'getCount()\ngetC^()', 'getCount')
-  check(t, 'a word in the file is no name', 'catch\nc^', 'const case class continue catch')
+  check(t, 'a word in the file is no name', 'catch\nc^', 'const case class continue')
   check(t, 'a letter that no word starts with', 'z^', '')
+}
+
+// Each word that a letter offers. One that the compiler refuses in every program is not among them.
+const checkEachWord = (t: Suite): void => {
+  const offered: string[] = []
+  const letters = 'abcdefghijklmnopqrstuvwxyz'
+  for (let i: i32 = 0; i < toI32(letters.length); i++) {
+    const buffer = opened(t, letters.slice(i, i + 1))
+    const highlighter = new Highlighter()
+    highlighter.update(buffer, 0, 1)
+    const completer = new Completer(buffer, highlighter)
+    completer.complete(1)
+    offered.push(namesOf(completer))
+  }
+  t.eqStr('the words of each letter', offered.join('|'),
+    'as async await|break boolean|const case class continue|default do declare|else export extends enum|for function false from f64 f32|||if import implements interface i32 i64 i16 i8|||let||new null number|of|private public protected||return readonly|switch string|this true type|using u8 u32 u64 u16|void|while|||')
 }
 
 const checkMembers = (t: Suite): void => {
@@ -87,10 +103,18 @@ const checkMembers = (t: Suite): void => {
   check(t, 'after a dot', `${top}a.c^`, 'counter')
   check(t, 'after a dot and a line', `${top}a\n  .c^`, 'counter')
   check(t, 'after ?.', `${top}a?.c^`, 'counter')
-  check(t, 'after ...', `${top}[...c^`, 'counter const case class continue catch')
-  check(t, 'after a colon', `${top}a ? b : c^`, 'counter const case class continue catch')
-  check(t, 'after a number that ends in a dot', `${top}1. c^`, 'counter const case class continue catch')
-  check(t, 'after text that ends in a dot', `${top}"."c^`, 'counter const case class continue catch')
+  check(t, 'after ...', `${top}[...c^`, 'counter const case class continue')
+  check(t, 'after a colon', `${top}a ? b : c^`, 'counter const case class continue')
+  check(t, 'after a dot and a comment', `${top}a./* x */c^`, 'counter')
+  check(t, 'after a dot, blanks and two comments', `${top}a. /* x */ /* y */ c^`, 'counter')
+  check(t, 'after a dot and a comment that ends its line', `${top}a. // hi\nc^`, 'counter')
+  check(t, 'after a dot and a comment over lines', `${top}a. /* x\n\n y */ c^`, 'counter')
+  check(t, 'after ?. and a comment', `${top}a?. /* x */ c^`, 'counter')
+  check(t, 'after ... and a comment', `${top}[... /* x */ c^`, 'counter const case class continue')
+  check(t, 'after a comment that ends in a dot', `${top}/* x. */ c^`, 'counter const case class continue')
+  check(t, 'after a line comment that ends in a dot', `${top}// x.\nc^`, 'counter const case class continue')
+  check(t, 'after a number that ends in a dot', `${top}1. c^`, 'counter const case class continue')
+  check(t, 'after text that ends in a dot', `${top}"."c^`, 'counter const case class continue')
 }
 
 const checkMatches = (t: Suite): void => {
@@ -102,6 +126,11 @@ const checkMatches = (t: Suite): void => {
   check(t, 'two parts', 'getAllCounts getAll\ngAC^', 'getAllCounts')
   check(t, 'parts out of order', 'getAllCounts\ngCA^', '')
   check(t, 'small letters and parts', 'getAllCounts\ngetAC^', 'getAllCounts')
+  check(t, 'the first capital of several', 'getURLValue\ngV^', 'getURLValue')
+  check(t, 'and of the rest', 'getURLValue\ngUV^', 'getURLValue')
+  check(t, 'several in the middle', 'parseHTMLString\npS^', 'parseHTMLString')
+  check(t, 'several in another', 'toJSONString\ntS^', 'toJSONString')
+  check(t, 'a letter inside of several', 'getURLValue\ngL^', '')
   check(t, 'after an underscore', 'MAX_BYTES MAX_LINES\nMB^', 'MAX_BYTES')
   check(t, 'a capital that starts no part', 'MAX_BYTES\nMX^', '')
   check(t, 'a capital that is next', 'MAX_BYTES\nMAX^', 'MAX_BYTES')
@@ -184,6 +213,7 @@ export const main = (): i32 => {
   checkFixture(t)
   checkSilent(t)
   checkOrder(t)
+  checkEachWord(t)
   checkMembers(t)
   checkMatches(t)
   checkWord(t)

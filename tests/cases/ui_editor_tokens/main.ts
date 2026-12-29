@@ -96,6 +96,9 @@ const checkWords = (t: Suite): void => {
   t.eqStr('a type', alone('type A = B'), 'keyword:type type:A = type:B')
   t.eqStr('a name type', alone('type = from.of'), 'name:type = name:from . name:of')
   t.eqStr('from a file', alone("export { a } from 'b'"), "keyword:export { name:a } keyword:from string:'b'")
+  t.eqStr('a resource', alone('using a = b'), 'keyword:using name:a = name:b')
+  t.eqStr('a name using', alone('const using = 1'), 'keyword:const name:using = number:1')
+  t.eqStr('one that is read', alone('using.a + using'), 'name:using . name:a + name:using')
   t.eqStr('a loop', alone('for (const of of from)'), 'keyword:for ( keyword:const name:of keyword:of name:from )')
 }
 
@@ -121,6 +124,12 @@ const checkRegExps = (t: Suite): void => {
   t.eqStr('one after this', alone('this / b / c'), 'keyword:this / name:b / name:c')
   t.eqStr('one after a step', alone('a++ / b / c'), 'name:a ++ / name:b / name:c')
   t.eqStr('one after a name that is there', alone('a! / b / c'), 'name:a ! / name:b / name:c')
+  t.eqStr('one after a member that is a keyword', alone('a.default / 2 // b/*'), 'name:a . keyword:default / number:2 comment:// b/*')
+  t.eqStr('with a quote behind it', alone('a.default / `b/c`'), 'name:a . keyword:default / template:`b/c`')
+  t.eqStr('an optional one', alone('a?.class / b / c'), 'name:a ?. keyword:class / name:b / name:c')
+  t.eqStr('behind a comment', alone('a. /* x */ case / b / c'), 'name:a . comment:/* x */ keyword:case / name:b / name:c')
+  t.eqStr('a spread is no dot', alone('...typeof /b/'), '... keyword:typeof regexp:/b/')
+  t.eqStr('a keyword behind a member', alone('a.b in /c/'), 'name:a . name:b keyword:in regexp:/c/')
   t.eqStr('one with no end', alone('= /a'), '= / name:a')
   t.eqStr('one that the class of another hid', alone('(/[(/a/'), '( / [ ( regexp:/a/')
   t.eqStr('one before a bracket', alone('(/[(/a/['), '( / [ ( regexp:/a/ [')
@@ -136,6 +145,16 @@ const checkRegExps = (t: Suite): void => {
   t.eqStr('is divided by the next', reader.line('/ b / c'), '/ name:b / name:c')
   t.eqStr('one that does not', reader.line('='), '=')
   t.eqStr('is not', reader.line('/ b / c'), 'regexp:/ b / name:c')
+  t.eqStr('a dot that ends a line', reader.line('a.'), 'name:a .')
+  t.eqStr('is before the keyword of the next', reader.line('case / b / c'), 'keyword:case / name:b / name:c')
+  t.eqStr('one before a comment', reader.line('a. // b'), 'name:a . comment:// b')
+  t.eqStr('and an empty line', reader.line(''), '')
+  t.eqStr('and a comment over lines', reader.line('/* c'), 'comment:/* c')
+  t.eqStr('that ends', reader.line('d */'), 'comment:d */')
+  t.eqStr('is too', reader.line('case'), 'keyword:case')
+  t.eqStr('and a line after that divides', reader.line('/ b / c'), '/ name:b / name:c')
+  t.eqStr('a keyword that is no member', reader.line('case'), 'keyword:case')
+  t.eqStr('is before a value', reader.line('/ b / c'), 'regexp:/ b / name:c')
 }
 
 const checkStates = (t: Suite): void => {

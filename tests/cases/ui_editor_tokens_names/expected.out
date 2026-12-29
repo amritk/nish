@@ -76,6 +76,7 @@ PASS  a word in the file is no name: the count
 PASS  a word in the file is no name
 PASS  a letter that no word starts with: the count
 PASS  a letter that no word starts with
+PASS  the words of each letter
 PASS  after a dot: the count
 PASS  after a dot
 PASS  after a dot and a line: the count
@@ -86,6 +87,22 @@ PASS  after ...: the count
 PASS  after ...
 PASS  after a colon: the count
 PASS  after a colon
+PASS  after a dot and a comment: the count
+PASS  after a dot and a comment
+PASS  after a dot, blanks and two comments: the count
+PASS  after a dot, blanks and two comments
+PASS  after a dot and a comment that ends its line: the count
+PASS  after a dot and a comment that ends its line
+PASS  after a dot and a comment over lines: the count
+PASS  after a dot and a comment over lines
+PASS  after ?. and a comment: the count
+PASS  after ?. and a comment
+PASS  after ... and a comment: the count
+PASS  after ... and a comment
+PASS  after a comment that ends in a dot: the count
+PASS  after a comment that ends in a dot
+PASS  after a line comment that ends in a dot: the count
+PASS  after a line comment that ends in a dot
 PASS  after a number that ends in a dot: the count
 PASS  after a number that ends in a dot
 PASS  after text that ends in a dot: the count
@@ -106,6 +123,16 @@ PASS  parts out of order: the count
 PASS  parts out of order
 PASS  small letters and parts: the count
 PASS  small letters and parts
+PASS  the first capital of several: the count
+PASS  the first capital of several
+PASS  and of the rest: the count
+PASS  and of the rest
+PASS  several in the middle: the count
+PASS  several in the middle
+PASS  several in another: the count
+PASS  several in another
+PASS  a letter inside of several: the count
+PASS  a letter inside of several
 PASS  after an underscore: the count
 PASS  after an underscore
 PASS  a capital that starts no part: the count
@@ -152,4 +179,4 @@ PASS  what is typed is longer: the count
 PASS  what is typed is longer
 PASS  it finds names all over
 PASS  a completion allocates nothing
-ui editor tokens names: 154 passed, 0 failed, 0 skipped
+ui editor tokens names: 181 passed, 0 failed, 0 skipped

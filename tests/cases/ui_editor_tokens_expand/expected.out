@@ -36,12 +36,38 @@ PASS  a string that ends in another quote
 PASS  a string that ends in another quote: and back
 PASS  a string from the line before
 PASS  a string from the line before: and back
+PASS  one in double quotes
+PASS  one in double quotes: and back
+PASS  from its first line
+PASS  from its first line: and back
+PASS  one with an end of two bytes
+PASS  one with an end of two bytes: and back
+PASS  one beside another
+PASS  one beside another: and back
+PASS  one that no quote ends
+PASS  one that no quote ends: and back
 PASS  an empty string
 PASS  an empty string: and back
 PASS  a word in a comment
 PASS  a word in a comment: and back
 PASS  a word in a comment of two lines
 PASS  a word in a comment of two lines: and back
+PASS  in the middle of three
+PASS  in the middle of three: and back
+PASS  in the first of three
+PASS  in the first of three: and back
+PASS  with an empty line in it
+PASS  with an empty line in it: and back
+PASS  on an empty line of one
+PASS  on an empty line of one: and back
+PASS  one with ends of two bytes
+PASS  one with ends of two bytes: and back
+PASS  one beside another
+PASS  one beside another: and back
+PASS  one that nothing ends
+PASS  one that nothing ends: and back
+PASS  two words on two lines of one
+PASS  two words on two lines of one: and back
 PASS  a regular expression
 PASS  a regular expression: and back
 PASS  the whole text stays
@@ -235,8 +261,26 @@ PASS  a step for each bracket and one for the name
 PASS  it goes back as far as it says
 PASS  and forgets the oldest
 PASS  a step allocates nothing
+PASS  a template: up to the whole text
+PASS  a template: allocates nothing
+PASS  a string: up to the whole text
+PASS  a string: allocates nothing
+PASS  a string over lines: up to the whole text
+PASS  a string over lines: allocates nothing
+PASS  a comment over lines: up to the whole text
+PASS  a comment over lines: allocates nothing
+PASS  a type argument: up to the whole text
+PASS  a type argument: allocates nothing
+PASS  type arguments: up to the whole text
+PASS  type arguments: allocates nothing
+PASS  a block: up to the whole text
+PASS  a block: allocates nothing
+PASS  an end of two bytes: up to the whole text
+PASS  an end of two bytes: allocates nothing
+PASS  letters that are not ASCII: up to the whole text
+PASS  letters that are not ASCII: allocates nothing
 PASS  each step in a random text is larger
 PASS  the last is the text
 PASS  and they go back to the cursor
 PASS  there are many
-ui editor tokens expand: 241 passed, 0 failed, 0 skipped
+ui editor tokens expand: 285 passed, 0 failed, 0 skipped

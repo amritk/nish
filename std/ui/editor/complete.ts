@@ -21,15 +21,22 @@
  *     }
  *
  * **What it offers.** The names in the file come first, the nearest to the cursor before the
- * others, then the words of the language, then its built-in types. After a dot it offers
- * only names. It knows no types, so `a.` does not say which names `a` has.
+ * others, then the words of the language, then its built-in types. It leaves out the words of
+ * TypeScript that Nish refuses, such as `var`. After a dot it offers only names. It knows no
+ * types, so `a.` does not say which names `a` has.
  *
- * **What matches.** A name that starts with what is typed. A capital in what is typed can
- * also stand for the next part of the name that starts with it: `gC` finds `getCount`, and
- * `MB` finds `MAX_BYTES`. Capitals and small letters are different everywhere.
+ * **What matches.** A name that starts with what is typed. A capital from A to Z in what is
+ * typed can also stand for the next part of the name that starts with it: `gC` finds
+ * `getCount`, `gV` finds `getURLValue` and `MB` finds `MAX_BYTES`. Capitals and small letters
+ * are different everywhere.
  *
  * **Where it is silent.** It offers nothing where no word is typed, and nothing in a
- * comment, a string, a regular expression or a number.
+ * comment, a string, a regular expression or a number. It knows those from
+ * `Highlighter.update`, so it can be wrong about them until that answers true, and about a
+ * regular expression that the highlighter reads as a division.
+ *
+ * **What it does not read.** The names after a line with more than `LINE_TOKENS` tokens, on
+ * the side of the cursor that the line is on, and those after that many in the line.
  *
  * It reads the file outwards from the cursor until it has `MAX_NAMES`, so it reads all of
  * a file where fewer names match. Call it when the word changes, not in each frame. Nothing
@@ -38,7 +45,16 @@
  */
 import { equalBytes } from "../../bytes"
 import { bufferMinus, bufferPlus, TextBuffer } from "./buffer"
-import { Highlighter, isCapital, keywordsFrom, TokenKind, TokenWalk, typesFrom } from "./tokens"
+import {
+  Highlighter,
+  isCapital,
+  isListed,
+  isSmall,
+  keywordsFrom,
+  TokenKind,
+  TokenWalk,
+  typesFrom,
+} from "./tokens"
 
 /** The most names that one `Completer.complete` offers. */
 export const MAX_NAMES: i32 = 20
@@ -48,6 +64,10 @@ export const NAME_BYTES: i32 = 128
 
 const SPACE: i32 = 32
 const DOT: i32 = 46
+
+// The words that have a colour and are not offered, because Nish refuses every use of them.
+const REFUSED: string =
+  "abstract any bigint catch delete finally in instanceof never object static super symbol throw try typeof undefined unknown var yield"
 
 // Whether a token is a word, and not a number, a text or a sign.
 const isWord = (kind: TokenKind): boolean =>
@@ -113,6 +133,9 @@ export class Completer {
     }
     this.from = from
     this.to = to
+    while (hasUp && up.kind === TokenKind.Comment) {
+      hasUp = up.previous()
+    }
     const isMember = hasUp && this.isDot()
     let hasDown: boolean = down.after(to)
     while (this.count < MAX_NAMES && (hasUp || hasDown)) {
@@ -205,14 +228,21 @@ export class Completer {
     for (let i: i32 = 0; i < toI32(list.length); i++) {
       const c = toI32(list.charCodeAt(i))
       if (c === SPACE) {
-        this.keep(length)
+        this.keepWord(length)
         length = 0
       } else {
         this.putByte(length, c)
         length = bufferPlus(length, 1)
       }
     }
-    this.keep(length)
+    this.keepWord(length)
+  }
+
+  private keepWord(length: i32): void {
+    const start = placeOf(this.count, 0)
+    if (!isListed(this.names, start, bufferPlus(start, length), REFUSED)) {
+      this.keep(length)
+    }
   }
 
   // Keeps the name that `putByte` wrote, when it is one to offer and there is room.
@@ -243,14 +273,20 @@ export class Completer {
     return true
   }
 
-  // Where the next part of the name starts with a capital after a place, or its length.
+  // Where the next part of the name starts with a capital after a place, or its length. The
+  // last capital of a run starts one where a small letter follows it: the `V` of `URLValue`.
   private partFrom(offset: i32, length: i32, c: i32): i32 {
     const { count } = this
     let isStart = false
     let at: i32 = offset
-    while (at < length && !(isStart && this.nameByte(count, at) === c)) {
+    while (at < length) {
+      const next = bufferPlus(at, 1)
+      const isPart = isStart || (next < length && isSmall(this.nameByte(count, next)))
+      if (isPart && this.nameByte(count, at) === c) {
+        break
+      }
       isStart = !isCapital(this.nameByte(count, at))
-      at = bufferPlus(at, 1)
+      at = next
     }
     return at
   }
