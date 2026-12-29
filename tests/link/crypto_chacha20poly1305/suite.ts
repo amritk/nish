@@ -558,8 +558,10 @@ export const runSuite = (): i32 => {
   );
 
   // --- Poly1305 at the 64-bit words' carries ------------------------------------
-  // No RFC 8439 vector tells these carries from ones that are off by one. The
-  // tags are those of the Python cryptography package 50.0.1 (OpenSSL).
+  // Each of these fails for a carry computed off by one that every RFC 8439
+  // vector here lets through. The second also fails when the fold's carry is
+  // lost: its last block multiplies that bit back into the tag. The tags are
+  // those of the Python cryptography package 50.0.1 (OpenSSL).
   tagBoth(
     t,
     "word carries: a carry out of a full middle word is one, not two",
@@ -571,8 +573,9 @@ export const runSuite = (): i32 => {
     t,
     "word carries: the fold's carry runs through a full middle word",
     "0500000000000000000000000000000000000000000000000000000000000000",
-    "00000000000000000000000000000000faffffffffffffffffffffffffffffff",
-    "0a000000000000000000000000000000"
+    "00000000000000000000000000000000faffffffffffffffffffffffffffffff" +
+    "00000000000000000000000000000000",
+    "4b000000000000000000000000000000"
   );
   tagBoth(
     t,
