@@ -38,3 +38,7 @@ adapter passed all ten at both levels.
 | `corrupt-record` | `row_of` loses its `d <= sz` bound | 1, AddressSanitizer |
 | `cursor-reuse` | `shape_empty` keeps the old generation | 74 |
 | `feed-fetches` | A seek to the row before descends from the root | 11 |
+
+The section itself, at `-O0`, fails on each of the ten bugs. That took three
+runs: planted together, the `feed-fetches` bug removes the path the `seek-cold`
+bug is in, and the `huge-pages` bug stops `huge-pages-asan` first.
