@@ -48,6 +48,7 @@ import {
   shardJob,
   summarise,
 } from "./suite/harness.js"
+import { ciCostSections } from "./suite/ci-cost.js"
 import {
   fileSections,
   fnrefWasiSections,
@@ -351,5 +352,6 @@ netHttp2TlsClockSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+ciCostSections()
 
 summarise()
