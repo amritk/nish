@@ -1719,6 +1719,299 @@ export class Text {
   }
 }
 
+// The last number a stamp can be.
+const LAST_STAMP: i32 = 2147483647
+
+/** Says whether `ListSignal.retain` keeps an item. */
+export type Keep<C, T> = (ctx: C, item: T) => boolean
+
+/**
+ * A list an app edits, whose readers run again when it changes. Each item has a
+ * stamp, so a reader can tell which items are new without comparing them.
+ *
+ * `T` is a class or a string. To keep numbers, wrap them in a class, because
+ * `at` answers `T | null` and a number cannot be null.
+ */
+export class ListSignal<T> {
+  /** The number of items. It changes only when the length does, so code that needs only the length reads this. */
+  readonly count: Ref<i32>
+  /**
+   * A number that every change to the list raises, until `epoch` moves. The other
+   * reads follow it. No stamp is above it, so an item whose stamp is above the
+   * version a reader saw last is new to that reader, or was written since.
+   */
+  readonly version: Ref<i32>
+  private readonly items: T[] = []
+  // The stamp of each item, with its bits turned over while `retain` is about to drop it.
+  private readonly stamps: i32[] = []
+  private starts: i32 = 0
+  private retaining: boolean = false
+
+  /**
+   * Makes an empty list, which belongs to what `signal` says.
+   *
+   * @param rt - the graph.
+   * @param used - how many stamps count as given already. Tests use it to reach
+   *   the last one.
+   */
+  constructor(rt: Rt, used: i32 = 0) {
+    const none: i32 = 0
+    this.count = signal(rt, none).ref
+    this.version = signal(rt, used > none ? used : none).ref
+  }
+
+  /**
+   * The number of items. The computed or effect that is running runs again when
+   * the list changes in any way: `count.get()` follows the length alone.
+   *
+   * @returns the length: after dispose, the last one, and nothing is recorded.
+   */
+  length(): i32 {
+    this.follow()
+    return toI32(this.items.length)
+  }
+
+  /**
+   * One item. The computed or effect that is running runs again when the list
+   * changes.
+   *
+   * @param i - its index.
+   * @returns the item, or `null` when `i` is out of range.
+   */
+  at(i: i32): T | null {
+    this.follow()
+    const { items } = this
+    if (i < 0 || i >= toI32(items.length)) {
+      return null
+    }
+    return items[i]
+  }
+
+  /**
+   * The stamp of one item: a number that no other item of this list has had
+   * since `epoch` last moved. A write gives the item it writes a new one, and
+   * the stamp stays with the item when the item moves. So an item whose stamp a
+   * reader has seen is the same item, and nobody wrote it since.
+   *
+   * @param i - the item's index.
+   * @returns the stamp, or 0 when `i` is out of range.
+   */
+  stamp(i: i32): i32 {
+    this.follow()
+    const s = at(this.stamps, i)
+    return s < 0 ? ~s : s
+  }
+
+  /**
+   * How many times the stamps started again from 1, which they do after about
+   * two thousand million changes. A reader that keeps stamps forgets them when this
+   * moves.
+   *
+   * @returns 0 until the first time.
+   */
+  epoch(): i32 {
+    this.follow()
+    return this.starts
+  }
+
+  /**
+   * Adds an item at the end. Nothing changes after dispose, while a computed
+   * runs, or inside the function that `retain` calls. That is so for every
+   * write of a list, and those with an answer say so.
+   *
+   * @param item - the item.
+   */
+  push(item: T): void {
+    this.insert(toI32(this.items.length), item)
+  }
+
+  /**
+   * Puts an item in the place of another. It counts as a change even when both
+   * are the same object, so this is also how to say that an item's fields changed.
+   *
+   * @param i - the index to write.
+   * @param item - the item to put there.
+   * @returns `false`, and nothing changes, when `i` is out of range or the list
+   *   takes no writes.
+   */
+  set(i: i32, item: T): boolean {
+    const { items } = this
+    if (!this.writable() || i < 0 || i >= toI32(items.length)) {
+      return false
+    }
+    const s = this.nextStamp()
+    setAt(items, i, item)
+    setAt(this.stamps, i, s)
+    this.wrote()
+    return true
+  }
+
+  /**
+   * Adds an item before the one at `i`. It moves every item after it, so
+   * building a list is `push`.
+   *
+   * @param i - the new item's index: the length adds it at the end.
+   * @param item - the item.
+   * @returns `false`, and nothing changes, when `i` is out of range or the list
+   *   takes no writes.
+   */
+  insert(i: i32, item: T): boolean {
+    const { items, stamps } = this
+    const n = toI32(items.length)
+    if (!this.writable() || i < 0 || i > n) {
+      return false
+    }
+    const s = this.nextStamp()
+    items.push(item)
+    stamps.push(s)
+    for (let j = n; j > i && j > 0; j = j - 1) {
+      this.move(j - 1, j)
+    }
+    setAt(items, i, item)
+    setAt(stamps, i, s)
+    this.wrote()
+    return true
+  }
+
+  /**
+   * Takes one item out. It moves every item after it, so removing many is
+   * `retain`, which goes over the list once.
+   *
+   * @param i - the item's index.
+   * @returns `false`, and nothing changes, when `i` is out of range or the list
+   *   takes no writes.
+   */
+  remove(i: i32): boolean {
+    const n = toI32(this.items.length)
+    if (!this.writable() || i < 0 || i >= n) {
+      return false
+    }
+    for (let j = i + 1; j < n; j = j + 1) {
+      this.move(j, j - 1)
+    }
+    this.cut(n - 1)
+    return true
+  }
+
+  /**
+   * Keeps the items that `keep` answers `true` for, in their order, and drops
+   * the others. While it runs, `keep` can read the list, which still holds every
+   * item, and cannot write it.
+   *
+   * @param ctx - what `keep` is given beside the item.
+   * @param keep - called once for each item, from the first to the last.
+   * @returns how many items were dropped: 0 when the list takes no writes.
+   */
+  retain<C>(ctx: C, keep: Keep<C, T>): i32 {
+    if (!this.writable()) {
+      return 0
+    }
+    const { items, stamps } = this
+    const n = toI32(items.length)
+    // Marked first and moved after, so that `keep` never reads a half-moved list.
+    this.retaining = true
+    for (let i: i32 = 0; i < n && i < toI32(items.length); i = i + 1) {
+      if (!keep(ctx, items[i])) {
+        setAt(stamps, i, ~at(stamps, i))
+      }
+    }
+    this.retaining = false
+    let kept: i32 = 0
+    for (let i: i32 = 0; i < n; i = i + 1) {
+      if (at(stamps, i) > 0) {
+        this.move(i, kept)
+        kept = kept + 1
+      }
+    }
+    if (kept < n) {
+      this.cut(kept)
+    }
+    return n - kept
+  }
+
+  /** Takes every item out. An empty list does not change. */
+  clear(): void {
+    if (this.writable() && this.items.length > 0) {
+      this.cut(0)
+    }
+  }
+
+  /**
+   * Frees the list's nodes. It keeps the items it has, and takes no more writes.
+   *
+   * @returns `false` when it was disposed before, or while a computed runs.
+   */
+  dispose(): boolean {
+    this.count.dispose()
+    return this.version.dispose()
+  }
+
+  private follow(): void {
+    this.version.get()
+  }
+
+  private writable(): boolean {
+    const { version } = this
+    return !this.retaining && version.rt.writable(version.node, version.gen)
+  }
+
+  private move(from: i32, to: i32): void {
+    const { items } = this
+    if (from >= 0 && from < toI32(items.length)) {
+      setAt(items, to, items[from])
+      setAt(this.stamps, to, at(this.stamps, from))
+    }
+  }
+
+  // Drops the items from `n` on.
+  private cut(n: i32): void {
+    const { items, stamps } = this
+    while (items.length > 0 && toI32(items.length) > n) {
+      items.pop()
+    }
+    while (stamps.length > 0 && toI32(stamps.length) > n) {
+      stamps.pop()
+    }
+    this.nextStamp()
+    this.wrote()
+  }
+
+  // The version is the last stamp given, so one number runs out and not two. A
+  // write that gives no item a stamp uses one up.
+  private nextStamp(): i32 {
+    const { version, stamps } = this
+    const last = version.value
+    if (last < LAST_STAMP) {
+      version.value = last + 1
+      return last + 1
+    }
+    const n = toI32(stamps.length)
+    for (let i: i32 = 0; i < n; i = i + 1) {
+      setAt(stamps, i, i + 1)
+    }
+    this.starts = up(this.starts)
+    version.value = plus(n, 1)
+    return version.value
+  }
+
+  // One batch, so that an effect that reads both runs once. Each node is asked
+  // for, because the function that `retain` calls can dispose the list.
+  private wrote(): void {
+    const { count, version } = this
+    const { rt } = version
+    const n = toI32(this.items.length)
+    rt.begin()
+    if (count.value !== n && rt.writable(count.node, count.gen)) {
+      count.value = n
+      rt.changed(count.node)
+    }
+    if (rt.writable(version.node, version.gen)) {
+      rt.changed(version.node)
+    }
+    rt.end()
+  }
+}
+
 /** An effect. It runs when it is made, and again after a value it read changes. `Store.effect` makes one. */
 export class Effect {
   private readonly rt: Rt

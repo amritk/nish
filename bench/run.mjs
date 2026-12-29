@@ -1293,6 +1293,10 @@ const STD_COUNTED = [
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
   },
   {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops a quarter, as many pushes, 64 writes, and an insert and a remove near the end a round",
+  },
+  {
     name: "std-ui-node",
     what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
   },

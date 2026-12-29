@@ -1,0 +1,76 @@
+PASS  an empty list
+PASS  push adds at the end
+PASS  length and count
+PASS  at out of range
+PASS  stamp out of range
+PASS  the epoch starts at 0
+PASS  set
+PASS  set gives a new stamp
+PASS  set of the same item
+PASS  set of the same item gives a new stamp
+PASS  set out of range
+PASS  insert out of range
+PASS  remove out of range
+PASS  a refused write moves nothing
+PASS  a refused write changes nothing
+PASS  insert first
+PASS  insert first moves the stamps
+PASS  insert in the middle
+PASS  insert in the middle moves the stamps
+PASS  insert at the length
+PASS  insert at the length
+PASS  remove first
+PASS  remove first moves the stamps
+PASS  remove in the middle
+PASS  remove in the middle moves the stamps
+PASS  remove last
+PASS  remove last
+PASS  a removed stamp is not given again
+PASS  count follows
+PASS  clear
+PASS  clear of an empty list moves nothing
+PASS  clear does not start the stamps again
+PASS  retain drops the first and the last
+PASS  retain moves the stamps
+PASS  retain moves the count
+PASS  retain that keeps all
+PASS  a dropped stamp is not given again
+PASS  retain drops the middle
+PASS  retain in the middle
+PASS  retain drops all
+PASS  retain asks each item once
+PASS  keep reads the whole list
+PASS  keep cannot write the list
+PASS  the list after that
+PASS  the list takes writes again
+PASS  keep disposes the list
+PASS  the drop is finished
+PASS  and nothing after it
+PASS  the last stamps
+PASS  the epoch has not moved
+PASS  one write more
+PASS  the stamps start again
+PASS  the epoch moves
+PASS  and go on
+PASS  the epoch stays
+PASS  a drop at the end
+PASS  a drop starts them again too
+PASS  with none given twice
+PASS  a start below 0 is 0
+PASS  a computed over the list
+PASS  it is kept
+PASS  set runs what reads the list
+PASS  set does not run what reads the count
+PASS  set makes the computed again
+PASS  push runs both
+PASS  an effect over the count and the version runs once
+PASS  a refused write runs nothing
+PASS  many writes in a handler run a reader once
+PASS  and it sees the last
+PASS  a computed writes nothing
+PASS  a list of strings
+PASS  a disposed count leaves the list
+PASS  after dispose nothing is written
+PASS  after dispose the items stay
+PASS  after close nothing is written
+signals_list: 75 passed, 0 failed, 0 skipped

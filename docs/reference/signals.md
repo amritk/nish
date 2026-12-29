@@ -10,6 +10,8 @@ import {
   Derive,
   Effect,
   Handler,
+  Keep,
+  ListSignal,
   Ref,
   Rt,
   Scope,
@@ -81,6 +83,12 @@ An effect.
 <scalar-card title="Handler" icon="phosphor/regular/cube" href="#handler">
 
 A function an event calls.
+
+</scalar-card>
+
+<scalar-card title="List​Signal" icon="phosphor/regular/cube" href="#listsignal">
+
+A list an app edits, whose readers run again when it changes.
 
 </scalar-card>
 
@@ -220,6 +228,35 @@ class Handler
 | --- | --- |
 | `dispose(): boolean` | Frees the handler. |
 | `fire(): boolean` | Runs the handler, then the effects its writes made due. |
+
+### ListSignal
+
+A list an app edits, whose readers run again when it changes. Each item has a
+stamp, so a reader can tell which items are new without comparing them.
+
+`T` is a class or a string. To keep numbers, wrap them in a class, because
+`at` answers `T | null` and a number cannot be null.
+
+```ts
+class ListSignal<T>
+```
+
+| Member | |
+| --- | --- |
+| `new ListSignal<T>(rt: Rt, used: i32 = 0)` | Makes an empty list, which belongs to what `signal` says. |
+| `readonly count: Ref<i32>` | The number of items. It changes only when the length does, so code that needs only the length reads this. |
+| `readonly version: Ref<i32>` | A number that every change to the list raises, until `epoch` moves. The other reads follow it. No stamp is above it, so an item whose stamp is above the version a reader saw last is new to that reader, or was written since. |
+| `at(i: i32): T \| null` | One item. The computed or effect that is running runs again when the list changes. |
+| `clear(): void` | Takes every item out. An empty list does not change. |
+| `dispose(): boolean` | Frees the list's nodes. It keeps the items it has, and takes no more writes. |
+| `epoch(): i32` | How many times the stamps started again from 1, which they do after about two thousand million changes. A reader that keeps stamps forgets them when this moves. |
+| `insert(i: i32, item: T): boolean` | Adds an item before the one at `i`. It moves every item after it, so building a list is `push`. |
+| `length(): i32` | The number of items. The computed or effect that is running runs again when the list changes in any way: `count.get()` follows the length alone. |
+| `push(item: T): void` | Adds an item at the end. Nothing changes after dispose, while a computed runs, or inside the function that `retain` calls. That is so for every write of a list, and those with an answer say so. |
+| `remove(i: i32): boolean` | Takes one item out. It moves every item after it, so removing many is `retain`, which goes over the list once. |
+| `retain<C>(ctx: C, keep: Keep<C, T>): i32` | Keeps the items that `keep` answers `true` for, in their order, and drops the others. While it runs, `keep` can read the list, which still holds every item, and cannot write it. |
+| `set(i: i32, item: T): boolean` | Puts an item in the place of another. It counts as a change even when both are the same object, so this is also how to say that an item's fields changed. |
+| `stamp(i: i32): i32` | The stamp of one item: a number that no other item of this list has had since `epoch` last moved. A write gives the item it writes a new one, and the stamp stays with the item when the item moves. So an item whose stamp a reader has seen is the same item, and nobody wrote it since. |
 
 ### Ref
 
@@ -388,6 +425,14 @@ A computed's function: answers a number or a boolean from its context, and only 
 
 ```ts
 type Derive<C, T> = { (ctx: C): T }
+```
+
+### Keep
+
+Says whether `ListSignal.retain` keeps an item.
+
+```ts
+type Keep<C, T> = { (ctx: C, item: T): boolean }
 ```
 
 ### Updater

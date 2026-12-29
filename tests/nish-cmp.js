@@ -35342,6 +35342,7 @@ const DECLARED = [
     "tests/cases/signals_effects/main.ts",
     "tests/cases/signals_graph/main.ts",
     "tests/cases/signals_guards/main.ts",
+    "tests/cases/signals_list/main.ts",
     "tests/cases/signals_misuse/main.ts",
     "tests/cases/signals_regress/main.ts",
     "tests/cases/signals_scopes/main.ts",
@@ -35349,6 +35350,7 @@ const DECLARED = [
     "tests/cases/signals_text/main.ts",
     "tests/cases/signals_upstream/main.ts",
     "bench/std-signals.ts",
+    "bench/std-signals-list.ts",
   ].map((program) => ({
     program,
     file: "exit",
