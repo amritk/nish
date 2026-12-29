@@ -2,8 +2,8 @@
 
 [Box3D](https://github.com/erincatto/box3d) is a physics engine written in C.
 This page drops a stack of sixteen boxes on a floor and lets Box3D move them.
-Nobody wrote any C for it, or any bindings: `nish c-import` writes the bindings
-from Box3D's own header each time the page is built.
+Nobody wrote any C for it: `nish c-import` writes the bindings from Box3D's own
+header each time the page is built, all but [three functions](#how-it-is-bound).
 
 The same scene is also built as a native program. Both print where every box
 ended, and the two agree to the last bit.
@@ -75,8 +75,8 @@ struct can name it.
 
 | | |
 | --- | --- |
-| `page.wasm` | 541,075 bytes, 230,578 gzipped |
-| one step, averaged over the first 100 | about 50 us |
+| `page.wasm` | 541,203 bytes, 230,607 gzipped |
+| one step, averaged over the first 100 | 60 to 90 us |
 
 Measured on 2026-12-29 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 2.10GHz`, clang 18.1.3, at the commit that added this page. There was no
@@ -87,16 +87,16 @@ costs far less.
 Each run below is 11 rounds, and a round plays the 100 steps 100 times. The two
 sides that take turns in a round are the same page, so the gap between their
 medians is what the machine cannot tell apart. The machine was shared and noisy,
-and moved by a third from one run to the next, which is why the figure above is
-a round one:
+and moved by half from one run to the next, which is why the figure above is a
+range:
 
 | Run | A | Spread | B | Spread | A against B |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 43.29 us | 36.4% | 43.19 us | 35.9% | 0.2% |
-| 2 | 56.99 us | 2.2% | 56.96 us | 2.6% | 0.1% |
-| 3 | 45.37 us | 38.0% | 47.22 us | 73.4% | 4.1% |
-| 4 | 59.64 us | 74.7% | 58.52 us | 79.5% | 1.9% |
-| 5 | 57.93 us | 29.1% | 57.38 us | 28.2% | 1.0% |
+| 1 | 68.30 us | 35.6% | 63.97 us | 40.5% | 6.3% |
+| 2 | 78.08 us | 35.5% | 71.10 us | 32.9% | 8.9% |
+| 3 | 66.26 us | 53.8% | 68.06 us | 52.1% | 2.7% |
+| 4 | 58.25 us | 48.8% | 59.51 us | 55.8% | 2.2% |
+| 5 | 87.36 us | 56.7% | 83.74 us | 67.5% | 4.1% |
 
 `node examples/box3d-page/run.mjs --time 11` measures it on yours.
 

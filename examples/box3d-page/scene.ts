@@ -26,7 +26,7 @@ const BOXES: i32 = 16
 /** Where each box's centre is: x, y and z, the lowest box's first. */
 export const places = new Float32Array(48)
 
-/** The first two shapes Box3D said had touched, as boxes counted from 0, with -1 for the floor. */
+/** The first two shapes Box3D said had touched, as boxes counted from 0, with -1 for the floor and -2 for neither. */
 export const touched = new Int32Array(2)
 
 /** The step in which those two touched, counted from 1, or 0 while nothing has. */
@@ -49,6 +49,7 @@ const names: Names[] = new Array<Names>(1)
 const bodyIndexes = new Int32Array(16)
 const bodyGenerations: u16[] = new Array<u16>(16)
 const shapeIndexes = new Int32Array(16)
+const floorIndex = new Int32Array(1)
 
 const world = (): b3WorldId => {
   const id = new b3WorldId()
@@ -113,8 +114,14 @@ export const drop = (): boolean => {
   const floorDef = b3DefaultBodyDef()
   floorDef.position.y = -0.5
   const floor = b3CreateBody(world(), floorDef)
-  b3CreateHullShape(floor, shape, slab)
+  if (floor.index1 === 0) {
+    return false
+  }
+  floorIndex[0] = b3CreateHullShape(floor, shape, slab).index1
   b3DestroyHull(slab)
+  if (floorIndex[0] === 0) {
+    return false
+  }
 
   const cube = b3CreateHull(corners(0.5, 0.5, 0.5), 8, 8)
   if (cube === null) {
@@ -128,20 +135,26 @@ export const drop = (): boolean => {
     def.position.x = i % 2 === 0 ? 0.02 : -0.02
     def.position.y = 0.6 + toF32(i) * 1.1
     const body = b3CreateBody(world(), def)
+    if (body.index1 === 0) {
+      return false
+    }
     names[0].bodyWorld = body.world0
     bodyIndexes[i] = body.index1
     bodyGenerations[i] = body.generation
     shapeIndexes[i] = b3CreateHullShape(body, shape, cube).index1
+    if (shapeIndexes[i] === 0) {
+      return false
+    }
   }
   b3DestroyHull(cube)
   read()
   return true
 }
 
-/** Which box the shape id at `from` in `ids` names, or -1 for the floor. An id opens with its index. */
+/** Which box the shape id at `from` in `ids` names, -1 for the floor, or -2 for neither. An id opens with its index. */
 const boxAt = (ids: u8[], from: integer<0, 8>): i32 => {
   if (ids.length < 12) {
-    return -1
+    return -2
   }
   const index =
     toI32(ids[from]) |
@@ -153,7 +166,7 @@ const boxAt = (ids: u8[], from: integer<0, 8>): i32 => {
       return i
     }
   }
-  return -1
+  return index === floorIndex[0] ? -1 : -2
 }
 
 /** Keeps the first pair of shapes that Box3D reports as having begun to touch. */

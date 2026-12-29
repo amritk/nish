@@ -6,8 +6,9 @@
 #   examples/box3d-page/fetch.sh --into <dir>      put it there instead
 #
 # The archive is checked against its sha256 before anything unpacks it. One that
-# does not match stops the script and changes nothing. To move the pin, change the
-# commit and the digest together.
+# does not match stops the script and changes nothing. A directory that holds
+# something else is never replaced. To move the pin, change the commit and the
+# digest together.
 set -eu
 
 # Box3D, MIT licensed. The digest is of the archive GitHub makes of the commit.
@@ -42,6 +43,11 @@ sha256() {
 
 if [ -z "$archive" ] && [ -f "$into/.sha256" ] && [ "$(cat "$into/.sha256")" = "$pin" ]; then
   exit 0
+fi
+
+# The copy that is there is about to be replaced, so it has to be one this script made.
+if [ -e "$into" ] && [ ! -f "$into/.sha256" ] && [ -n "$(ls -A "$into")" ]; then
+  fail "$into holds something other than a fetched Box3D, so it was left alone"
 fi
 
 # Beside $into, so the last step is a rename and a run that is stopped halfway

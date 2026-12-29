@@ -55,6 +55,15 @@ export const runPageBox3dChecks = ({ root, nish, out, env, check, shown }) => {
   )
   fs.mkdirSync(into, { recursive: true })
   fs.writeFileSync(path.join(into, "LICENSE"), "the copy that was there\n")
+  const spared = fetch()
+  check(
+    "page-box3d: a directory the script did not make is refused before the archive is looked at",
+    spared.status === 1 &&
+      spared.stderr.includes("so it was left alone") &&
+      fs.readdirSync(into).join() === "LICENSE",
+    shown(spared)
+  )
+  fs.writeFileSync(path.join(into, ".sha256"), "an earlier pin\n")
   const kept = fetch()
   check(
     "page-box3d: a refused archive leaves the copy already there alone",
