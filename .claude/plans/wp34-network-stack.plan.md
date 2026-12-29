@@ -43,18 +43,18 @@ stages:
     title: WP34 S28 — pgAsyncConnect keeps about 10 KB per connect in its caller's memory
     goal: A program that reconnects a PgAsyncPool connection thousands of times from one loop in main holds its resident set flat, whether the connect works, is refused or fails its handshake.
     verification: node tests/run.js std_postgres_async && npm run check && npm run lint && node scripts/security-scope.mjs
-    status: pending
+    status: completed
     issue: 1325
     todos:
       - id: s28-test
         content: Add a tests/link case that measures the resident set across thousands of connects (refused, and accepted then released with reusable false), and show it fails on main, since Arena.used does not see the growth — see WP34 S28
-        status: pending
+        status: completed
       - id: s28-fix
         content: Make pgAsyncConnect reuse or free what one connect allocates, with every copy of the password and proof material still wiped — see WP34 S28
-        status: pending
+        status: completed
       - id: s28-record
         content: Record the finding in docs/security/postgres.md with its before and after figures, update its count in docs/security/README.md and the memory notes in the module header and the guide — see WP34 S28
-        status: pending
+        status: completed
   - id: s27-batcher-collide
     title: WP34 S27 — PgBatcher per-key cost for colliding int keys stays flat
     goal: From 1,024 to 65,536 colliding int keys the per-key cost stays flat within the noise band with no other workload slower than its band, the guide says so without an exception, and the guide points at the live conduit scenario.
@@ -81,15 +81,15 @@ stages:
     title: WP34 S29 — queries per second in the PostgreSQL Measured lines
     goal: bench/README.md's PostgreSQL section gives queries per second with median, IQR and band for every workload from one full 12-round run, one Measured line per workload, and says the server sets that figure.
     verification: node docs/check-links.mjs && npm run lint
-    status: pending
+    status: completed
     issue: 948
     todos:
       - id: s29-run
         content: Run bench/postgres/run.mjs for the full 12 rounds against PostgreSQL 18 and keep its whole output — see WP34 S29
-        status: pending
+        status: completed
       - id: s29-readme
         content: Replace the figures table and the prose that quotes it with that run's, qps IQR and band included, and add one Measured line per workload — see WP34 S29
-        status: pending
+        status: completed
   - id: s30-conduit-carrier
     title: WP34 S30 — the guide's carrier runs the Conduit article list
     goal: Built as the s27-conduit todo of S27, because both edit the same guide page; the pull request closes issue 947 too.
@@ -111,6 +111,7 @@ All 24 of 24 roadmap stages have landed (the crypto kernels, TLS 1.3 server and 
 - **2026-12-21, owner (#1165):** lower the collider cost (a smaller probe bound, a seeded hash or another strategy) and re-measure 1,024 to 65,536 keys, with the in-scope cleanups. The PR carries an interleaved before and after table with no workload slower than its band, and the guide's "flat" line is made true by the fix rather than qualified.
 - **2026-12-21, owner (#947):** point the guide at the live `conduit` scenario. The carrier keeps its `pg_sleep` query and gets no new route.
 - **2026-12-25, refinement:** S30 is built inside S27, because both edit `docs/guide/using-nish/postgres.md`. S28 merges before S27 starts, because both edit the guide page and the security record, and may both edit `std/net/postgres.ts`. S29 is independent.
+- **2026-12-29, refinement (main at b7bcd356):** S28 (#4082) and S29 (#4071) are merged, so S27 is the only stage left and waits for nothing. `tests/shard-costs.json` and `tests/runner-costs.json` leave its `Owns`, because #4422 and #4381 are changing them: the stage does not re-measure costs. It may still add the entry that registers a file it creates. Goal, scope, criteria and the decisions above are unchanged.
 
 **Shared (append-only):** none
 
@@ -156,9 +157,9 @@ So a connect keeps about 10 KB whether or not it works, and the query and the ba
 - `scripts/ci-scope.mjs` names `std/postgres.ts`, which moved to `std/net/`, so `postgres-live` may not run on this pull request. Run `node tests/postgres/live/run.mjs` against PostgreSQL 18 by hand and give its summary line in the PR body. The script itself is outside this stage.
 
 ## WP34 S27 — PgBatcher per-key cost for colliding int keys stays flat
-Issues #1165 and #947. **Owns:** `std/net/postgres.ts`, `tests/link/std_postgres_batch*/**`, `tests/postgres/live/live.ts`, `tests/postgres/live/run.mjs`, `tests/postgres/live/expected/**`, `bench/postgres/batch-scale.mjs`, `bench/postgres/batch-scale.ts`, `tests/std-panics.json`, `tests/suite/link.js`, `tests/suite/net.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `tests/nish-cmp/pg-batcher-collide.js`, `docs/guide/using-nish/postgres.md`, `docs/security/postgres.md`, `docs/security/README.md`
+Issues #1165 and #947. **Owns:** `std/net/postgres.ts`, `tests/link/std_postgres_batch*/**`, `tests/postgres/live/live.ts`, `tests/postgres/live/run.mjs`, `tests/postgres/live/expected/**`, `bench/postgres/batch-scale.mjs`, `bench/postgres/batch-scale.ts`, `tests/std-panics.json`, `tests/suite/link.js`, `tests/suite/net.js`, `tests/nish-cmp/pg-batcher-collide.js`, `docs/guide/using-nish/postgres.md`, `docs/security/postgres.md`, `docs/security/README.md`
 
-**Depends on:** s28-async-reconnect-leak merged.
+**Depends on:** nothing. S28 merged as #4082 on 2026-12-26.
 
 On main at 61011739, PostgreSQL 18.6, `bench/postgres/batch-scale.mjs` put the per-key wall time from 1,024 to 65,536 keys at 1.13x for spread keys, 1.48x for dense ranges and 2.30x for colliding ones (2,799 to 6,428 ns, band 35 percent). Each request probes at most `PG_BATCH_PROBES` (1024) slots, so the cost is linear, not flat.
 
