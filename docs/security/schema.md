@@ -134,7 +134,7 @@ Tests:
 
 ## Accepted limits
 
-Not counted in the index row.
+Not counted as findings.
 
 - **A long enough chain of `$ref`s runs out of stack.** Generating a module calls
   itself once for each `$ref` that leads to a map and not to a class: 5,000 in a

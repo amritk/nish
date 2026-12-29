@@ -116,7 +116,6 @@ docs/reference/term-probe.md 2
 docs/reference/text.md 1
 docs/reference/threads.md 1
 docs/reference/yaml-lines.md 1
-docs/security/README.md 16
 docs/security/async.md 2
 docs/security/bytes.md 7
 docs/security/c-import.md 15

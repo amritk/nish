@@ -40,8 +40,8 @@ Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
 and CI-10, both Low). Six more
 properties of the threat model, each Low, are recorded as accepted under
-[Accepted limits](#accepted-limits) (CI-A1 to CI-A4, CI-A9 and CI-A10) and are not counted in
-the index row; three of a C callback (CI-A5 to CI-A7) are under
+[Accepted limits](#accepted-limits) (CI-A1 to CI-A4, CI-A9 and CI-A10) and are not
+counted as findings; three of a C callback (CI-A5 to CI-A7) are under
 [A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
 host (CI-A8) is under
 [A C host links a Nish library](#a-c-host-links-a-nish-library).
