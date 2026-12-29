@@ -84,7 +84,8 @@ export const quickCostFailures = (root, dealt) => {
   const measured = run(shard, quick)
   if (measured.status === 0) {
     const costs = JSON.parse(measured.stdout)
-    for (const key of ["cSymbols", "diagnostics", "licences", "performance"]) {
+    // The last one ends where `ci-scope` starts, 90 seconds before the job's summary line.
+    for (const key of ["cSymbols", "diagnostics", "licences", "performance", sections.at(-1).key]) {
       if (costs[key] !== 7) {
         wrong.push(`${key}: ${costs[key]} s, not the 7 the quick job's log gives it`)
       }

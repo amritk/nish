@@ -16,7 +16,7 @@ import { small } from "./related.js"
 const JUDGES = [
   ...[".github/workflows/ci.yml", ".github/actions/apt-install/action.yml", "package-lock.json"],
   ...["scripts/build.sh", "scripts/fetch-seed.sh", "scripts/output-moved.mjs", "tests/link-groups.js"],
-  ...["tests/link-results.js", "tests/output-key.js", "tests/suite/harness.js", "tests/suite/link.js"],
+  ...["tests/link-results.js", "tests/output-key.js", "tests/suite/harness.js"],
 ]
 
 const asFiles = (names) => names.map((name) => ({ path: name, status: "modified" }))
@@ -69,10 +69,25 @@ export const compareFailures = (ciScope, tree) => {
       wrong.push(`${judge} alone: ${alone.links.length} of ${tree.links.size} programs`)
     }
   }
+  // The loop over the programs: compared like any other, with one program in ten beside.
+  const loop = "tests/suite/link.js"
+  const tenth = [...tree.links].sort().filter((_, i) => i % 10 === 0)
+  for (const [files, sample] of [
+    [[loop], true],
+    [[loop, "std/sha256.ts"], true],
+    [[loop, "tests/pool.js"], true],
+    [["std/sha256.ts"], false],
+  ]) {
+    const got = asked(files)
+    const chosen = got.suite.everything !== null || tenth.every((name) => got.suite.links.includes(name))
+    if (got.compare !== true || got.sample !== sample || (sample && !chosen)) {
+      wrong.push(`${files}: compare is ${got.compare}, sample ${got.sample}, chosen ${chosen}`)
+    }
+  }
   return wrong
 }
 
-/** Over `small`: the plan, what moved, and the plan, the files and the names left out of it. */
+/** Over `small`: the plan, what moved, the plan, the files and the names left out of it, and whether it samples. */
 const DEALS = {
   "a moved program scope did not choose runs": [
     { s1: shard("--sections alpha --links pair") },
@@ -116,6 +131,22 @@ const DEALS = {
     { "links-1.txt": "pair solo", "share-1.txt": "pair solo", "links-2.txt": "json_text" },
     "",
   ],
+  "the loop changed: the sample runs beside what moved": [
+    { s1: shard("--sections alpha --links json_text") },
+    because("output", "solo"),
+    { s1: "--sections alpha --links @build/moved/links-1.txt" },
+    { "links-1.txt": "json_text solo" },
+    "",
+    true,
+  ],
+  "a program of the sample that moved runs once": [
+    { s1: shard("--links json_text") },
+    because("output", "json_text"),
+    { s1: "--links @build/moved/links-1.txt" },
+    { "links-1.txt": "json_text" },
+    "",
+    true,
+  ],
 }
 
 /**
@@ -135,8 +166,8 @@ export const dealFailures = (ciScope, tree) => {
   // Shards with room, so what a case deals beside a section is not split off for its size.
   const roomy = { ...small, costs: { ...small.costs, shardOne: 1800 } }
   const from = { tree: roomy, quick: [], lanes: {}, groups: { g: ["pair", "solo", "json_text"] }, least: 2 }
-  for (const [name, [plan, moved, args, files, left]] of Object.entries(DEALS)) {
-    const got = ciScope.dealMoved(plan, moved, from)
+  for (const [name, [plan, moved, args, files, left, sample]] of Object.entries(DEALS)) {
+    const got = ciScope.dealMoved(plan, moved, { ...from, sample })
     expect(
       name,
       {
@@ -215,11 +246,12 @@ export const dealFailures = (ciScope, tree) => {
 /**
  * What is wrong with `ci-scope.mjs --moved`, the command the `moved` job runs.
  *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {string} script the script's path
  * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the repository
  * @returns {string[]} one line per failure
  */
-export const commandFailures = (script, tree) => {
+export const commandFailures = (ciScope, script, tree) => {
   const wrong = []
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-moved-"))
   const [first, second, third] = tree.links
@@ -272,6 +304,61 @@ export const commandFailures = (script, tree) => {
       "9 compared with the base commit's: 2 for the test shards to run, 6 skipped because their key is the base's, 1 skipped with no key"
     if (!got.summary.includes(counts)) {
       wrong.push(`the summary says ${got.summary}`)
+    }
+    // The first name in order is one of the sample's, whatever moved.
+    const least = [...tree.links].sort()[0]
+    const sampled = run(JSON.stringify({ programs: 9, moved: [], keys: {} }), {
+      SCOPE: JSON.stringify({ ...scope, sample: "true" }),
+    })
+    const extra = Math.ceil(tree.links.size / 10)
+    if (!sampled.summary.includes(`${extra} more run as the sample a change to tests/suite/link.js takes`)) {
+      wrong.push(`with a sample the summary says ${sampled.summary}`)
+    }
+    if (!fs.readFileSync(path.join(dir, "links-2.txt"), "utf8").split("\n").includes(least)) {
+      wrong.push(`${least} is not dealt as part of the sample`)
+    }
+    // One of the sample that moved is counted with what moved, not again.
+    const both = run(JSON.stringify({ programs: 9, moved: because("output", least), keys: {} }), {
+      SCOPE: JSON.stringify({ ...scope, sample: "true" }),
+    })
+    for (const said of ["1 for the test shards to run", `${extra - 1} more run as the sample`]) {
+      if (!both.summary.includes(said)) {
+        wrong.push(`with a program of the sample moved the summary says ${both.summary}, not ${said}`)
+      }
+    }
+    // What `scope` writes for the job to read: whether there is a sample, and the
+    // plan of a run that compares, which is not the one of a run that does not.
+    for (const [file, sample] of [
+      ["tests/suite/link.js", true],
+      ["std/json.ts", false],
+    ]) {
+      const changed = path.join(dir, "files.txt")
+      const output = path.join(dir, "scope")
+      fs.writeFileSync(changed, file)
+      fs.rmSync(output, { force: true })
+      spawnSync(process.execPath, [script, "--files", changed], {
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_HEAD_REF: "",
+          NISH_CI_SCOPE: "",
+          PR_LABELS: "[]",
+          GITHUB_STEP_SUMMARY: "",
+          GITHUB_OUTPUT: output,
+        },
+        timeout: 60_000,
+      })
+      const written = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n") : []
+      const { suite, lanes } = ciScope.decide({ event: "pull_request", files: [{ path: file }], tree })
+      const planOf = (compare) => JSON.stringify(ciScope.planTests(suite, lanes, tree, compare).plan)
+      if (planOf(true) === planOf(false)) {
+        wrong.push(`${file} has the same plan whether or not the run compares, so it shows nothing`)
+      }
+      for (const line of ["compare=true", `sample=${sample}`, `plan=${planOf(true)}`]) {
+        if (!written.includes(line)) {
+          wrong.push(`a change to ${file} does not write ${line.slice(0, 300)}`)
+        }
+      }
     }
     // No plan at all, so the shards are `scope`'s.
     for (const [name, text, env] of [
@@ -326,7 +413,7 @@ export const wiringFailures = (workflow, ciJob) => {
   }
   const from = steps.findIndex((s) => s.includes("\n        id: base\n"))
   const guarded = from < 0 ? [] : steps.slice(from)
-  wants("the steps from the base commit's tree on are found", guarded.length === 6)
+  wants("the steps from the base commit's tree on are found", guarded.length === 7)
   for (const step of guarded) {
     wants(`a failure passes: ${step.split("\n")[0]}`, step.includes("\n        continue-on-error: true\n"))
   }
@@ -355,5 +442,40 @@ export const wiringFailures = (workflow, ciJob) => {
   ]) {
     wants(name, test.includes(text))
   }
+  // What one side writes is what the other reads: the base commit's tree and
+  // compiler, `scope`'s answer, the list, and the artifact it travels in.
+  const downloads = test.split(/\n {6}- /).find((s) => s.includes("actions/download-artifact@")) ?? ""
+  const list = "build/moved/compared.json"
+  for (const [name, step, line] of [
+    ["the base commit's tree", stepOf("base"), 'echo "tree=$tree"; '],
+    ["the base compiler's tree", stepOf("base-link"), "BASE: ${{ steps.base.outputs.tree }}\n"],
+    ["the base compiler", stepOf("base-link"), '--link "$BASE/build/nish" --seed "$SEED"\n'],
+    ["the compared tree", stepOf("compare"), "BASE: ${{ steps.base.outputs.tree }}\n"],
+    [
+      "the comparison",
+      stepOf("compare"),
+      `run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out ${list}\n`,
+    ],
+    ["scope's answer", stepOf("deal"), "SCOPE: ${{ toJSON(needs.scope.outputs) }}\n"],
+    ["the dealt list", stepOf("deal"), `run: node scripts/ci-scope.mjs --moved ${list}\n`],
+    ["the uploaded name", stepOf("upload"), "\n          name: moved-programs\n"],
+    ["the uploaded path", stepOf("upload"), "\n          path: build/moved/\n"],
+    ["the downloaded name", downloads, "\n          name: moved-programs\n"],
+    ["the downloaded path", downloads, "\n          path: build/moved\n"],
+    ["when it is downloaded", downloads, "\n        if: needs.moved.outputs.plan != ''\n"],
+    ["the keys a shard reads", test, ` --link-keys ${list})\n`],
+  ]) {
+    wants(`${name} is as the other side has it`, step.includes(line))
+  }
+  const says = steps.at(-1) ?? ""
+  wants(
+    "a run without a list says so in its summary",
+    says.includes("\n        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}\n") &&
+      says.includes('echo "::warning ') &&
+      says.includes('echo "$said" >> "$GITHUB_STEP_SUMMARY"')
+  )
+  const limits = steps.map((s) => Number(/\n {8}timeout-minutes: (\d+)\n/.exec(s)?.[1] ?? 0))
+  const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(moved)?.[1] ?? 0)
+  wants("the job's limit is above its steps'", limits.reduce((sum, n) => sum + n, 0) < whole)
   return wrong
 }

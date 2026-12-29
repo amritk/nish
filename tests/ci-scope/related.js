@@ -213,9 +213,9 @@ const TABLE = {
     ["tests/suite/cases.js"],
     ONLY({ sections: "beta", cases: "one one.v2 two" }),
   ],
-  "the link programs' area: every program": [
+  "the link programs' area: one in ten": [
     ["tests/suite/link.js"],
-    ONLY({ sections: "gamma", links: "json_text net_echo pair refused solo" }),
+    ONLY({ sections: "gamma", links: "json_text" }),
   ],
   "a section added: its file's sections, and the one that checks the calls": [
     ["tests/run.js", "tests/suite/first.js"],
@@ -361,6 +361,33 @@ export const listsOf = (args, tree) => {
     lists[flag].push(...(names === "*" ? tree[flag] : names.split(",")))
   }
   return lists
+}
+
+/**
+ * What is wrong with the order a selection is dealt in. A run that compares has
+ * its sections on machines of their own number, ahead of those only the link
+ * programs need, which the `moved` job can then leave out. A run that compares
+ * nothing is dealt as one list, the dearest item first, whatever it is.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const orderFailures = ({ planTests }) => {
+  const tree = { ...small, costs: { ...small.costs, link: { pair: 100, solo: 100 }, alpha: 60 } }
+  const suite = {
+    ...{ everything: null, closed: false, examples: false, why: [] },
+    ...{ sections: ["alpha"], links: ["pair", "solo"], cases: [], words: [] },
+  }
+  const dealt = (...compare) => {
+    const { shards, plan } = planTests(suite, {}, tree, ...compare)
+    return shards.map((n) => plan[`s${n}`].args).join(" | ")
+  }
+  const plain = "--links pair | --links solo | --sections alpha"
+  const wants = { "nothing said": [[], plain], "no comparison": [[false], plain] }
+  wants["a comparison"] = [[true], "--sections alpha | --links pair | --links solo"]
+  return Object.entries(wants)
+    .filter(([, [compare, want]]) => dealt(...compare) !== want)
+    .map(([name, [compare, want]]) => `${name}: got ${dealt(...compare)}, want ${want}`)
 }
 
 /** What is wrong with a selection's shards: each name has to run once, in a shard or in the quick job, a section's own link programs with it. */

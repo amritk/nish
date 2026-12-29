@@ -87,9 +87,9 @@
 #       core for src/ and runtime/, the whole suite over nine for the harness
 #       and any file nothing is known to read, and none for a path the suite
 #       never reads. Of the link programs, `moved` then leaves the ones whose
-#       compiled output and link inputs are the base commit's. The jobs that
-#       build or compare the compiler are off for a change outside src/ and
-#       runtime/.
+#       compiled output and link inputs are the base commit's. The other jobs
+#       that build or compare the compiler are off for a change outside src/
+#       and runtime/.
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
@@ -231,6 +231,9 @@ jobs:
       # Whether the `moved` job runs: `true` when the change can move what a
       # link program compiles to and the link programs were chosen by it.
       compare: ${{ steps.scope.outputs.compare }}
+      # Whether it adds the one program in ten that a change to the loop over
+      # them runs, moved or not.
+      sample: ${{ steps.scope.outputs.sample }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
       shards: ${{ steps.scope.outputs.shards }}
@@ -366,7 +369,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.compare != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # More than its steps' own limits add up to: a job cancelled here is a red
+    # one, where a step that runs out of time only leaves no list.
+    timeout-minutes: 80
     outputs:
       # `shards` and `plan` as `scope` gives them, over the programs that
       # moved: the plan names the files of the `moved-programs` artifact.
@@ -440,6 +445,7 @@ jobs:
       - name: Restore the base commit's compiler
         if: steps.base.outputs.key != ''
         continue-on-error: true
+        timeout-minutes: 3
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
@@ -462,7 +468,7 @@ jobs:
         id: compare
         if: steps.base-link.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 25
         env:
           BASE: ${{ steps.base.outputs.tree }}
         run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out build/moved/compared.json
@@ -471,6 +477,7 @@ jobs:
         id: deal
         if: steps.compare.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 2
         env:
           SCOPE: ${{ toJSON(needs.scope.outputs) }}
         run: node scripts/ci-scope.mjs --moved build/moved/compared.json
@@ -480,6 +487,7 @@ jobs:
         id: upload
         if: steps.deal.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: moved-programs
@@ -487,6 +495,15 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+
+      # The job is green without a list, so this is what says there is none.
+      - name: Say so when there is no list
+        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}
+        continue-on-error: true
+        run: |
+          said="No list of the link programs that moved: the comparison with the base commit failed or ran out of time, so the test shards run the programs the scope job selected."
+          echo "::warning title=No list of moved link programs::$said"
+          echo "$said" >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/9)
@@ -591,7 +608,7 @@ jobs:
         # change.
         os: [ubuntu-latest] # , macos-latest -- see the four checks above
         # `npm test` is split nine ways by `--shard` (tests/run.js, "Shards"):
-        # in a run of everything, shard 1 runs the sections after the
+        # by number, shard 1 runs the sections after the
         # tests/link programs that are not dealt (`DEALT_SECTIONS`), shard 2
         # the `simd` group some steps below read, and the programs and the other sections are dealt by their
         # cost in tests/shard-costs.json so that the nine finish together.
@@ -807,8 +824,9 @@ jobs:
             link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
 
       # ARGS is this shard's share: `--shard N/9` of the whole suite, or the
-      # exact names of the related sections, link programs and cases dealt to
-      # it, some of them in files the `moved` job wrote. DELEGATE is the next
+      # exact names of the sections, link programs and cases dealt to it: the
+      # related ones, or the whole suite's where the `moved` job dealt it
+      # again. Some are in files that job wrote. DELEGATE is the next
       # four flags, each only while the job it hands a check to runs too.
       #
       # `--seed` rather than NISH_BOOTSTRAP: the variable also turns on

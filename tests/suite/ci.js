@@ -49,6 +49,7 @@ import {
   snakeKeys,
   picks,
 } from "./harness.js"
+import { readGroups, SHARE_MIN } from "../link-groups.js"
 import { leftToShare } from "./link.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
 
@@ -1191,6 +1192,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.tableFailures(ciScope),
       ],
       [
+        "a run that compares nothing is dealt the dearest first, and one that compares has its sections first",
+        related.orderFailures(ciScope),
+      ],
+      [
         "only a change to the compiler or the runtime turns the compiler's jobs on",
         related.laneFailures(ciScope),
       ],
@@ -1216,7 +1221,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
-        movedCases.commandFailures(path.join(root, "scripts/ci-scope.mjs"), tree),
+        movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
         "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
@@ -2297,10 +2302,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g),
     ].map((m) => m[1])
     // What `scope` writes besides a lane, and `why`, which no job reads.
-    const notLanes = "rows quick compare shards plan delegate delegate_ir examples runner".split(" ")
+    const notLanes = "rows quick compare sample shards plan delegate delegate_ir examples runner".split(" ")
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, quick, compare, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      "ci-scope: the scope job outputs every lane, rows, quick, compare, sample, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
       [...lanes, ...notLanes].every((l) => outputs.includes(l)) &&
         outputs.length === lanes.length + notLanes.length &&
         read.every((u) => outputs.includes(u)) &&
@@ -3191,6 +3196,49 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [...left].join() === "new",
       [...left].join()
     )
+    // The whole path of a shared program through the pool, where its own steps
+    // meet its tests' records: an `opt` that refuses the shared program's
+    // modules leaves every one of its tests passing.
+    const sharedCase =
+      "link-results: a run whose shared program fails a check of its own keeps none of the tests in it, though each passed"
+    if (HAS_OPT) {
+      const bin = path.join(scratch, "bin")
+      const file = path.join(scratch, "shared.json")
+      fs.mkdirSync(bin)
+      fs.writeFileSync(
+        path.join(bin, "opt"),
+        `#!/bin/sh
+case "$*" in *link-groups*) echo "refused for the test" >&2; exit 1 ;; esac
+PATH="\${PATH#*:}" exec opt "$@"
+`,
+        { mode: 0o755 }
+      )
+      const members = Object.values(readGroups())[0].slice(0, SHARE_MIN)
+      const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` }
+      delete env.NISH_SKIP_REPORT
+      const lists = ["--links", members.join(), "--share", members.join()]
+      const run = spawnSync(process.execPath, ["tests/run.js", ...lists, "--link-results", file], {
+        cwd: root,
+        encoding: "utf8",
+        env,
+        timeout: 300_000,
+      })
+      const passed = members.filter((name) => run.stdout.includes(`PASS  link/${name}: `)).length
+      const keptThere = fs.existsSync(file)
+        ? Object.keys(JSON.parse(fs.readFileSync(file, "utf8")).entries)
+        : null
+      check(
+        sharedCase,
+        run.status === 1 &&
+          passed === SHARE_MIN &&
+          /^FAIL {2}link\/shared-\w+: opt /m.test(run.stdout) &&
+          run.stdout.includes(`${SHARE_MIN} not kept (${SHARE_MIN}: a check of its shared program`) &&
+          keptThere?.length === 0,
+        `exit ${run.status}, ${passed} passed, kept ${keptThere?.join()}\n${run.stdout.slice(-3000)}${run.stderr}`
+      )
+    } else {
+      skip(sharedCase, "opt is not installed")
+    }
     fs.rmSync(scratch, { recursive: true, force: true })
 
     // ci.yml: only a pull request's run restores and saves, every run passes the

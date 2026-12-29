@@ -29,20 +29,24 @@
  *     the core count; and the variables a build or a run reads (`ENV_KEYS`,
  *     and every `NISH_*`).
  *
- * **What is never kept**, so always run: a record with a failed check, or no
+ * **What is never kept**: a record with a failed check, or no
  * check, or a log line (an `--update` run writes goldens); a program a later
  * section reads the output of (`never`, `LINK_READ_LATER` in
- * tests/suite/harness.js); and a program with no output key.
+ * tests/suite/harness.js); and a program with no output key. Each is built
+ * again by every run that selects it.
  *
  * **A test that passed in a shared program** (`--share`) is kept as `shared`,
  * and replays only for a run that names it in `--share` too. Its record has the
  * checks on its run and none on its own modules: `llvm-as` and `opt` read the
- * shared program's, which the compiler optimises as a whole. A run that would
- * build it alone still does, and its record then stands for both kinds of run.
- * `keepShared` keeps the tests of one shared program together or not at all: a
- * failure of that program is in no test's record, and one test's failure there
- * may need the others beside it, so with the others replayed neither would be
- * seen again.
+ * shared program's, which the compiler optimises as a whole. A run that does not
+ * name it there still builds it alone, and its record then stands for both kinds
+ * of run. One that names it does not, though the rest of its group be too few to
+ * share a program with.
+ * `keepShared` keeps none of a shared program's tests when a check of that
+ * program, or of one test in it, failed: a failure of the program is in no
+ * test's record, and one test's failure there may need the others beside it, so
+ * with the others replayed neither would be seen again. A test with no output
+ * key is left out alone.
  *
  * **Age.** A record replays for `MAX_AGE_MS` after the run that built it,
  * and a replay carries that time forward unchanged, so the clock (a

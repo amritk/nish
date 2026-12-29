@@ -234,8 +234,9 @@ A lane's empty or missing output runs it, and a missing `shards` fails the
 run. If `scope` itself fails, GitHub skips the jobs that need it, and
 `ci-gate` fails on that. No step and no `runs-on` asks again whether its job
 was selected; the steps of `test` read only what their shard is to run
-(`plan`, `rest`, `delegate` and `shards`), with `plan` and `shards` from
-`moved` when it wrote them. `node tests/run.js ci-scope`
+(`plan`, `rest`, `delegate` and `shards`). The lists of `plan` and the count in
+`shards` come from `moved` when it wrote them; a step's `if:` reads the needs in
+`scope`'s, which `moved` leaves on the same shard. `node tests/run.js ci-scope`
 evaluates every one of those `if:`s with each output off in turn and requires
 the jobs they skip to be the ones `unselected`, which the gate reads, names.
 
@@ -474,13 +475,15 @@ with goodput's row, whose five transfers must every one complete as well.
 
 ### The related checks
 
-A pull request runs the sections, golden cases and link programs that read a
-file it changes, on as few machines as they need. Until 2026-12-25 it ran the
+A pull request runs the sections and golden cases that read a file it changes,
+on as few machines as they need, and of the link programs that do, the
+[ones that moved](#only-the-link-programs-that-moved). Until 2026-12-25 it ran the
 whole suite, nine machines and some 140 runner-minutes, unless every file was
 one the suite never reads.
 
 `relatedChecks` in `scripts/ci-scope.mjs` takes the union over the changed
-files:
+files. A link program the table selects runs only if it moved, unless the
+`moved` job is off or gave no list:
 
 | The changed file | What it selects |
 | --- | --- |
@@ -552,8 +555,9 @@ a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
 `--shard`, so a section that runs only in shard 1 of a whole run still runs
 wherever it is dealt; the check proves that every selected name is on one shard
 and no more, or in the [quick job](#quick-checks-before-the-shards) and on no
-shard. The whole suite keeps `--shard <i>/9`. A plan too long for a job
-output runs the whole suite.
+shard. The whole suite keeps `--shard <i>/9`, unless `moved` deals it again as
+exact lists ([below](#only-the-link-programs-that-moved)). A plan too long for a
+job output runs the whole suite.
 
 **The steps beside a shard** (Wine, the AVX2 kernels' lines, the browser, the
 `landlock` probe and the rest) ask `plan` whether the shard has the need
@@ -608,7 +612,8 @@ The part was chosen from the 420 pull request runs that failed between
   named under "What it misses".
 - **`nish-cmp`** stays, on one row. It compiles every link program with the
   compiler of the pull request's base commit and with this one and compares the
-  two, which is what the link programs left out would first show.
+  two. The `moved` job makes a like comparison to choose what runs, and this one
+  fails on a difference nobody declared.
 - **`bootstrap`** is deferred. The `test` job builds `src/` with the seed, so a
   construct the seed lacks still fails there, and for a change to `src/` or
   `std/` the self-hosting section proves the fixed point itself while the row is
@@ -629,9 +634,9 @@ sample holds.
 **What it misses.** From the same runs, these failures on a change to `src/` or
 `runtime/` would now show on the Release PR instead: two of the `emit-ts` corpus
 (from a change outside `src/emit-ts/`), the playground's browser checks,
-`realtime-bench`, a gfx page check, and the link programs `net_handler_bomb`
-(four, which may be a flake), `thread_task_own_writes`,
-`class_import_rename_unbound_type` and `cross_link`. More of the Release PR's
+`realtime-bench` and a gfx page check. A link program such a change breaks runs
+on the pull request when its compiled output or link inputs moved. One without
+an output key runs only when a changed path selects it. More of the Release PR's
 runs will be red than before, and the fix is then found from a day's merges and
 not from one. Ask for everything with the `ci:full` label when a change is one
 to be careful with.
@@ -743,16 +748,17 @@ them. The key covers:
   (`JUDGES`), the two package files and `nish-capabilities.lock.json`, and the
   suite's flags other than the ones that only place work (`PLACING_FLAGS`).
 
-**Never kept**, so always run: a program with a failed check, no check or a log
+**Never kept**, so built by every run that selects it: a program with a failed check, no check or a log
 line, one whose output a later section reads (`LINK_READ_LATER`), and one with
 no output key. A record replays for a week (`MAX_AGE_MS`) from the run that
 built it. A replay carries that time forward, so the clock (a certificate's
 validity, a date) is checked at least weekly.
 
 **A program that passed in a shared one** (`--share`) is kept as `shared`, and
-replays only where the run would share it again. The programs of one shared
-build are kept together or not at all: one test's failure may need the others
-beside it, and a replay of the rest would hide it.
+replays only where the run would share it again. When a check of a shared build,
+or of one test in it, fails, none of its tests is kept: the failure may need the
+others beside it, and a replay of the rest would hide it. A test with no output
+key is left out alone.
 
 In CI, each `test` shard restores its file from the Actions cache on a **pull
 request only**, and only a pull request's run saves one: a cache is scoped to
@@ -760,9 +766,8 @@ the ref that saved it, so a pull request reads its own earlier pushes and no
 other's. The file is saved after red and cancelled runs too, since only passing
 records are in it and the suite writes it whole by a rename. The shard does not
 compute the keys: the `moved` job did, and hands them over with `--link-keys`.
-A shard with no keys from it neither replays nor keeps a record. Computing them
-in the shard took 214 s for 80 programs on 4 cores against 190 s without, and
-shard 1 of a whole-suite run has no minutes to spare.
+A shard with no keys from it neither replays nor keeps a record: a key is a
+compile of the whole program, which every run would then pay for once more.
 
 The Release PR's dispatched run and the release never restore a file, so they
 build every program: a key that missed a read fails there.
@@ -787,9 +792,10 @@ the same. The `moved` job finds the ones that do not.
 
 It builds the base commit's compiler and this one's, or takes them from the
 cache, and asks for the output key of every program in both checkouts
-(`node tests/output-key.js`). Both sides are made on one machine, about 11
-minutes of 4 cores. That does not fit in `quick`, so it is a job beside it, and
-`test` waits for both. Its last step, `node scripts/ci-scope.mjs --moved <file>`,
+(`node tests/output-key.js`). Both sides are made on one machine. One side took
+303 s with four jobs on 4 cores
+([measured](ci-by-output.md#which-link-programs-a-change-moves)), so two do not
+fit in `quick`: it is a job beside it, and `test` waits for both. Its last step, `node scripts/ci-scope.mjs --moved <file>`,
 deals the shards again (`dealMoved`):
 
 | The program | Runs |
@@ -804,7 +810,9 @@ The sections, golden cases and filters stay on the shard `scope` gave them,
 because the steps of `test` go by them. A shard left with nothing is dropped
 (`drop`), and one the programs need is added (`more`). When `scope` chose the
 whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
-every program. The names travel as files in the `moved-programs` artifact, which
+every program. A run dealt that way does not check the floor on how many
+functions the `--emit-panics` oracle read (`tests/suite/cases.js`), so the
+Release PR alone does. The names travel as files in the `moved-programs` artifact, which
 `--links @<file>` and `--share @<file>` read, because a job's outputs cannot
 hold them.
 
@@ -813,10 +821,13 @@ hold them.
 - the Release PR and the `ci:full` label, which run the whole suite;
 - a change to what builds, runs, keys or lists a link program (`KEY_JUDGES` in
   `scripts/ci-scope.mjs`), such as `ci.yml`, `scripts/build.sh` or
-  `tests/output-key.js`. It selects every program, and `moved` is not created;
+  `tests/output-key.js`. It selects every program, and `moved` is not created.
+  `tests/suite/link.js` is not one: its change is compared like any other, and
+  one link program in ten (`LINK_SAMPLE`) runs beside the ones that moved;
 - a base compiler that does not build, or a list that is missing: the job's
-  steps from the base commit's tree on may fail, its outputs are then empty, and
-  `test` reads `scope`'s. `moved` failing outright has the same effect on
+  steps from the base commit's tree on may fail or run out of time, its outputs
+  are then empty, and `test` reads `scope`'s. The job is green then, and its
+  summary and a warning say that it gave no list. `moved` failing outright has the same effect on
   `test`, and turns `ci-gate` red.
 
 The job's summary counts the programs to run, those skipped because their key is
@@ -854,7 +865,7 @@ to the job has to fit, or the slowest one goes back to the shards.
 **In the job or in a shard, never both and never neither.** `QUICK` in
 `scripts/ci-scope.mjs` names the sections. `planTests` takes the ones a change
 selects out of the shards' deal and writes them as the output `quick`. When the
-whole suite runs, the shards have `--shard <i>/9` and no list to leave them out
+whole suite runs by shard number, the shards have no list to leave them out
 of, so they are passed `--delegate-quick=<keys>`: the suite then skips those
 sections and prints a `DELEGATED` line for each. The step that runs the `FOCUS`
 filters gets the same flag, because `ci.yml` and `third-party-licence` select

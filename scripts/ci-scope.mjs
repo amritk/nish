@@ -1354,10 +1354,16 @@ export const RUNTIME_AREAS = [
 /**
  * The files that hold the loop over every golden case and the loop over every
  * link program. A change to the first runs every case, which is four minutes
- * of one machine. The second is one of {@link KEY_JUDGES}.
+ * of one machine. The programs are most of an hour, and a change to
+ * their file is nearly always to a section beside the loop, so it runs one in
+ * {@link LINK_SAMPLE}: enough to fail on a loop that is broken.
  */
 const CASES_AREA = "tests/suite/cases.js"
 const LINK_AREA = "tests/suite/link.js"
+const LINK_SAMPLE = 10
+
+/** The link programs a change to {@link LINK_AREA} runs, whether or not they moved. */
+const linkSample = (tree) => [...tree.links].sort().filter((_, i) => i % LINK_SAMPLE === 0)
 
 /**
  * What decides how a link program is built, run, keyed or listed. A key says
@@ -1376,7 +1382,6 @@ const KEY_JUDGES = [
   "tests/link-results.js",
   "tests/output-key.js",
   "tests/suite/harness.js",
-  LINK_AREA,
 ]
 
 /** What a link program is compiled from or linked with: a change here may move one no list names. */
@@ -1668,6 +1673,9 @@ const relatedChecks = (files, tree) => {
     if (p === CASES_AREA) {
       own.cases.push(...tree.cases)
     }
+    if (p === LINK_AREA) {
+      own.links.push(...linkSample(tree))
+    }
     if (p.startsWith("tests/suite/") && tree.areas[p]?.length === 0) {
       return wholeSuite(`${p} holds no section this script can name`, true)
     }
@@ -1733,13 +1741,14 @@ const related = (lists) =>
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
  * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean}}
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
  *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does;
  *   `runner` is whether the `runner` job does, which only a run of everything selects;
  *   `compare` is whether the `moved` job lists the link programs that differ from the base's,
- *   for the shards to run in place of the ones `suite` names
+ *   for the shards to run in place of the ones `suite` names; `sample` is whether they run one
+ *   in ten beside them, because the loop over the programs changed
  */
 export const decide = (change) => {
   const { full, lanes, everything } = byReadSet(change)
@@ -1754,6 +1763,7 @@ export const decide = (change) => {
       suite: wholeSuite(full, true),
       runner: everything,
       compare: false,
+      sample: false,
     }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
@@ -1768,6 +1778,7 @@ export const decide = (change) => {
       suite: { ...withQuick(suite), examples: true },
       runner: false,
       compare: false,
+      sample: false,
     }
   }
   suite.examples ||= jobs.includes("examples")
@@ -1806,6 +1817,7 @@ export const decide = (change) => {
     suite,
     runner: false,
     compare: comparesLinks(paths, suite),
+    sample: paths.includes(LINK_AREA),
   }
 }
 
@@ -2260,16 +2272,17 @@ const programItems = (left, costs) =>
  * than a shard of the whole suite does, unless one section alone is longer.
  *
  * Each shard has exact lists and no `--shard`, so nothing in it depends on
- * the shard's number. The sections go first, on machines of their own number,
- * so that a machine only the link programs need is one the `moved` job can
- * leave out (`dealMoved`).
+ * the shard's number. Where the `moved` job deals again, the sections go
+ * first, on machines of their own number, so that a machine only the link
+ * programs need is one it can leave out (`dealMoved`).
  *
  * @param {Selection} selection `relatedChecks`' answer, not one of everything
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
+ * @param {boolean} compare `decide`'s `compare`
  * @returns {ReturnType<typeof listsWith>[]} each shard's lists
  */
-const dealRelated = ({ sections, links, cases, words }, tree, lanes) => {
+const dealRelated = ({ sections, links, cases, words }, tree, lanes, compare) => {
   const costs = costsOf(tree, lanes)
   const left = new Set(links)
   const items = sections.map((key) => sectionItem(key, left, costs))
@@ -2279,7 +2292,9 @@ const dealRelated = ({ sections, links, cases, words }, tree, lanes) => {
   const programs = programItems(left, costs)
   const begun = words.length > 0 ? [listsWith({ words, cost: FOCUS_COST })] : []
   const most = mostOf([...items, ...programs, ...begun], costs)
-  return spread(programs, spread(items, begun, most), most)
+  return compare
+    ? spread(programs, spread(items, begun, most), most)
+    : spread([...items, ...programs], begun, most)
 }
 
 /** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
@@ -2311,9 +2326,10 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
  * @param {Selection} suite `decide`'s `suite`
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
+ * @param {boolean} [compare] `decide`'s `compare`
  * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>, quick: string[]}} the plan
  */
-export const planTests = (suite, lanes, tree = checkout) => {
+export const planTests = (suite, lanes, tree = checkout, compare = false) => {
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
@@ -2333,7 +2349,7 @@ export const planTests = (suite, lanes, tree = checkout) => {
   }
   const quick = QUICK.filter((key) => suite.sections.includes(key))
   const dealt = plan(
-    dealRelated(withoutSections(suite, quick), tree, lanes).map((lists) => ({
+    dealRelated(withoutSections(suite, quick), tree, lanes, compare).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
       needs: needsOf(lists.sections),
@@ -2362,8 +2378,8 @@ const listsOf = (args, tree) => {
  * Deals the shards again once the `moved` job knows which link programs
  * differ from the base's. The sections, golden cases and filters stay on the
  * shard `scope` gave them, whose steps go by `scope`'s `needs`; the programs
- * are the moved ones, whatever `scope` chose, and those with no key that it
- * did choose. So their list alone decides how many machines there are beside
+ * are the moved ones, whatever `scope` chose, those with no key that it did
+ * choose, and the sample a change to the loop over them runs. So their list alone decides how many machines there are beside
  * the ones the sections need. A plan of the whole suite is dealt as exact
  * lists, since `--shard` runs every program.
  *
@@ -2375,10 +2391,12 @@ const listsOf = (args, tree) => {
  * @param {Record<string, boolean>} from.lanes `decide`'s `lanes`
  * @param {Record<string, string[]>} from.groups the programs that may share one, by group
  * @param {number} from.least the fewest programs that share one
- * @returns {{shards: number[], plan: typeof plan, files: Record<string, string[]>, left: string[]}} the new
- *   plan, the lists its arguments name by file, and the programs with no key that `scope` had not chosen
+ * @param {boolean} [from.sample] `decide`'s `sample`
+ * @returns {{shards: number[], plan: typeof plan, files: Record<string, string[]>, left: string[], sampled: string[]}}
+ *   the new plan, the lists its arguments name by file, the programs with no key that `scope` had not
+ *   chosen, and the ones of the sample that did not move
  */
-export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) => {
+export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least, sample = false }) => {
   const stray = moved.find(({ name }) => !tree.links.has(name))
   if (stray) {
     throw new Error(`the moved list names ${stray.name}, which is no link program`)
@@ -2392,7 +2410,8 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
   }))
   const chosen = new Set(given.flatMap((shard) => shard.links))
   const runs = moved.filter(({ name, because }) => because !== "no key" || whole || chosen.has(name))
-  const left = new Set(runs.map(({ name }) => name))
+  const sampled = sample ? linkSample(tree).filter((name) => !moved.some((m) => m.name === name)) : []
+  const left = new Set([...runs.map(({ name }) => name), ...sampled])
   const machine = (number, items, { cases = [], words = [] } = {}) =>
     listsWith({
       number,
@@ -2466,6 +2485,7 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
     plan: next,
     files,
     left: moved.filter((m) => !runs.includes(m)).map((m) => m.name),
+    sampled,
   }
 }
 
@@ -2493,11 +2513,11 @@ const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare }) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare, sample }) => {
   // `windows-native` runs the programs a section of the suite builds.
   const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
-  const planned = planTests(suite, written)
+  const planned = planTests(suite, written, checkout, compare)
   const { shards, plan, quick } = planned
   const sharded = withoutSections(suite, quick)
   const { examples } = suite
@@ -2544,6 +2564,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare
     `plan=${JSON.stringify(plan)}`,
     // A matrix the `moved` job adds shards to must not start out empty.
     `compare=${compare && shards.length > 0}`,
+    `sample=${sample}`,
     `delegate=${delegateFlags(written, quick)}`,
     `delegate_ir=${delegateIr(planned)}`,
     `examples=${examples}`,
@@ -2592,6 +2613,7 @@ const emitMoved = async (file, scope) => {
     lanes,
     groups: readGroups(),
     least: SHARE_MIN,
+    sample: scope.sample === "true",
   })
   for (const [name, names] of Object.entries(dealt.files)) {
     fs.writeFileSync(path.join(path.dirname(file), name), `${names.join("\n")}\n`)
@@ -2611,8 +2633,11 @@ const emitMoved = async (file, scope) => {
     "### Link programs that moved",
     "",
     `${programs} compared with the base commit's: ${moved.length - dealt.left.length} for the test shards to run, ` +
-      `${programs - moved.length} skipped because their key is the base's, ` +
+      `${programs - moved.length - dealt.sampled.length} skipped because their key is the base's, ` +
       `${dealt.left.length} skipped with no key because no changed path selects them.`,
+    ...(dealt.sampled.length > 0
+      ? [`${dealt.sampled.length} more run as the sample a change to ${LINK_AREA} takes.`]
+      : []),
     "",
     "| Why it may run | Programs |",
     "| --- | --- |",
