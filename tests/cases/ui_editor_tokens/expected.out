@@ -84,6 +84,40 @@ PASS  and one with no space
 PASS  and the cast of one
 PASS  a loop over a match
 PASS  and one after get
+PASS  the of of a loop, and its variable
+PASS  a cast of await
+PASS  a cast that is awaited
+PASS  the word typeof before of
+PASS  a cast of type
+PASS  a loop of using
+PASS  a type named of
+PASS  a generic type named T
+PASS  a variable named using
+PASS  a test of type
+PASS  a check of type
+PASS  an interface named of
+PASS  a loop after a member const
+PASS  a loop after a member get
+PASS  a loop after a pattern
+PASS  an object type
+PASS  override /* c */ of<T>(a: T)
+PASS  get /* get */ of (a)
+PASS  of /= 2 // by
+PASS  if (b) of /= 2 // by
+PASS  as /= 2 // by
+PASS  if (b) as /= 2 // by
+PASS  in /= 2 // by
+PASS  if (b) in /= 2 // by
+PASS  instanceof /= 2 // by
+PASS  if (b) instanceof /= 2 // by
+PASS  one more of
+PASS  a generic type named of
+PASS  a method of after a brace
+PASS  a method as with a space
+PASS  a method static
+PASS  a class type
+PASS  a loop on two lines
+PASS  as that ends a line
 PASS  the first line
 PASS  only the first
 PASS  a comment opens
@@ -133,4 +167,4 @@ PASS  has no kind
 PASS  a part of the bytes
 PASS  is of its own kind
 PASS  a line out of the bytes is what they have
-ui editor tokens: 135 passed, 0 failed, 0 skipped
+ui editor tokens: 169 passed, 0 failed, 0 skipped
