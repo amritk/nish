@@ -31623,6 +31623,13 @@
         "tests/link/std_json_tokenizer/common.ts"
       ]
     },
+    "jsonViews": {
+      "files": [
+        "docs/json-views.md",
+        "src/features/json/typed.ts",
+        "tests/speed-link.txt"
+      ]
+    },
     "licences": {
       "files": [
         ".claude/hooks/*.mjs",

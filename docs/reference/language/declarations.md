@@ -3103,6 +3103,16 @@ class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
 signature reaches keeps its function-typed field
 (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
 `fnref_sidecar_wasm32`), since no host is handed one to store into.
+Every export of the root package is host-visible, not only the entry's, so
+an export two of its modules share is refused too. Where only such an
+export lets a host reach the reference, the message goes on to name it and
+its file
+(`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+`tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+does not when the entry's own signature reaches it
+(`fnref_host_export_hint_entry`), where neither would help, or under
+`--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+with no `export` is public too.
 `--emit-header` follows the same rule
 (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
 its header lists every class's layout, and spells the field as the
