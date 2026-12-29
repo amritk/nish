@@ -22,6 +22,7 @@ import {
   stopwatch,
   twoFixes,
 } from "../suite-budget.js"
+import { SHARE_MIN, readGroups } from "../link-groups.js"
 import { DEALT_SECTIONS, HAS_OPT, buildDir, check, linkTests, picks, root, selects, skip } from "./harness.js"
 import { KEYED_SECTIONS } from "./sections.js"
 
@@ -201,14 +202,16 @@ const LATE = 1000
 
 /**
  * A run of the suite in CI, on a clock that jumps by `LATE` just before it prints
- * each of `late`, the starts of lines, and before it reads the file `lateRead`.
+ * each of `late`, the starts of lines, and each time it reads one of the files
+ * `lateReads`. A link program's checks read its `expected.code` when it has run.
  * `bin` holds commands that stand before the real ones, and `env` is added to
  * the environment.
  */
-const suiteRun = (args, late, { bin, seed, lateRead = "", env = {} }) => {
+const suiteRun = (args, late, { bin, seed, lateReads = [], env = {} }) => {
   const clock = `
     import fs from "node:fs"
     const late = new Set(${JSON.stringify(late)})
+    const lateReads = new Set(${JSON.stringify(lateReads)})
     const [now, log, read] = [performance.now.bind(performance), console.log, fs.readFileSync]
     let jumped = 0
     performance.now = () => now() + jumped
@@ -222,7 +225,7 @@ const suiteRun = (args, late, { bin, seed, lateRead = "", env = {} }) => {
       log(...said)
     }
     fs.readFileSync = (file, ...how) => {
-      jumped += file === ${JSON.stringify(lateRead)} ? ${LATE * 1000} : 0
+      jumped += lateReads.has(file) ? ${LATE * 1000} : 0
       return read(file, ...how)
     }`
   const inherited = { ...process.env }
@@ -256,6 +259,9 @@ const suiteRun = (args, late, { bin, seed, lateRead = "", env = {} }) => {
   }
 }
 
+/** The file whose reading makes the link program `name` late, once it is built. */
+const ranFile = (name) => path.join(root, "tests", "link", name, "expected.code")
+
 /** Whole runs of the suite, each of a few cheap pieces, held to the budget as CI's jobs are. */
 const wiredChecks = (costs, runner) => {
   if (process.platform !== "linux" || process.arch !== "x64" || !HAS_OPT) {
@@ -266,12 +272,14 @@ const wiredChecks = (costs, runner) => {
   const bin = path.join(dir, "bin")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(bin, { recursive: true })
-  const [late, quick, shared, broken] = [
+  // `alone` is in no group, so it builds its own program with `--share` as without.
+  const [late, quick, alone, broken] = [
     "alias_export_nullable",
     "alias_export_result",
     "arr_bounds_returned_import",
     "arr_find_mask",
   ]
+  const together = Object.values(readGroups())[0].slice(0, SHARE_MIN)
   // An `opt` that refuses one program's modules, and no wasm-ld, which leaves fnrefWasi one SKIP line.
   const stand = (tool, when) =>
     fs.writeFileSync(
@@ -291,25 +299,38 @@ const wiredChecks = (costs, runner) => {
     "PASS  reject_any_param: ",
     "PASS  cases: clearing a case's state",
     "SKIP  skipped: fnref_generic_alias: ",
-    `PASS  link/${late}: `,
-    `PASS  link/${shared}: `,
-    `PASS  link/${broken}: `,
+    // The report of a program that has ended waits for this long.
+    `PASS  link/${quick}: `,
     "PASS  security-counts: every",
   ]
+  const share = [...together, alone]
+  // One program at a time: the clock is every program's that is under way.
   const run = suiteRun(
     [
+      ...["--jobs", "1"],
       ...["--sections", "fileFixtures,caseReaders,fnrefWasi,securityCounts", "--cases", "reject_any_param"],
-      ...["--links", [quick, late, shared, broken].join(), "--share", shared, ...kept],
+      ...["--links", [quick, late, broken, ...share].join(), "--share", share.join(), ...kept],
     ],
     lates,
-    { bin, seed }
+    { bin, seed, lateReads: [late, broken, together[0], alone].map(ranFile) }
   )
   const starts = lates.filter((start) => run.stdout.includes(`\n${start}`))
   check(
-    "suite-budget: a run of the suite fails the sections and the link program that are over, and no other piece",
-    isDeepStrictEqual(run.over.toSorted(), ["caseReaders", `link/${late}`, "securityCounts"]) &&
-      starts.length === lates.length,
+    "suite-budget: a run of the suite fails the sections and the link programs that are over, and no other piece",
+    isDeepStrictEqual(run.over.toSorted(), [
+      "caseReaders",
+      `link/${late}`,
+      `link/${alone}`,
+      "securityCounts",
+    ]) && starts.length === lates.length,
     `over: ${run.over.join(", ")}\nlate lines printed: ${starts.join(" | ")}\n${run.shown}`
+  )
+  check(
+    "suite-budget: a program that ran only in one it shares is not held to it, though it was late",
+    run.stdout.includes(`link groups: ${SHARE_MIN} test(s) in 1 shared program(s)`) &&
+      run.stdout.includes(`\nPASS  link/${together[0]}: `) &&
+      !run.over.includes(`link/${together[0]}`),
+    run.shown
   )
   const own = run.failed.filter((name) => name.startsWith(`link/${broken}: opt `)).length
   check(
@@ -330,7 +351,7 @@ const wiredChecks = (costs, runner) => {
   const again = suiteRun(
     ["--sections", "securityCounts", "--links", [late, quick].join(), ...kept],
     [`PASS  link/${quick}: `, "PASS  security-counts: every"],
-    { bin, seed, lateRead: keptFile }
+    { bin, seed, lateReads: [keptFile] }
   )
   check(
     "suite-budget: the next run builds a program that was over again, and holds it to its own time",
@@ -366,14 +387,18 @@ const wiredChecks = (costs, runner) => {
   // One whose own seconds are more than the table's, which reads 0 for it. The
   // run keeps no results, so there is no file to take it out of.
   const itself = "crypto_x25519"
-  const alone = suiteRun(["--sections", "", "--links", itself], [`PASS  link/${itself}: `], { bin, seed })
+  const byItself = suiteRun(["--sections", "", "--links", itself], [], {
+    bin,
+    seed,
+    lateReads: [ranFile(itself)],
+  })
   check(
     "suite-budget: a run of the suite holds a link program to its own seconds when they are the most",
     runner.link[itself] > costs.link[itself] &&
-      isDeepStrictEqual(alone.over, [`link/${itself}`]) &&
-      alone.failed[0].includes(`, its row says ${runner.link[itself]} `) &&
-      alone.stdout.includes(" passed, 1 failed"),
-    `rows ${costs.link[itself]} and ${runner.link[itself]}: when the first is the most, name another program here\n${alone.shown}`
+      isDeepStrictEqual(byItself.over, [`link/${itself}`]) &&
+      byItself.failed[0].includes(`, its row says ${runner.link[itself]} `) &&
+      byItself.stdout.includes(" passed, 1 failed"),
+    `rows ${costs.link[itself]} and ${runner.link[itself]}: when the first is the most, name another program here\n${byItself.shown}`
   )
 
   const counted = "PASS  security-counts: every"
@@ -445,7 +470,6 @@ export const suiteBudgetSections = () => {
     seconds,
     passed: 1,
     failed: 0,
-    judged: true,
     ...more,
   })
   const over = (pieces) => overBudget(pieces, tables).over.map((p) => p.key)
@@ -473,13 +497,32 @@ export const suiteBudgetSections = () => {
     ["a section is not held to a link program's row", piece("shown", OVER + 1), true],
     ["a piece with a failed check is not judged", piece("big", 1000, { failed: 1 }), false],
     ["a piece that passed nothing is not judged", piece("big", 1000, { passed: 0 }), false],
-    ["a piece whose time is not its own is not judged", piece("big", 1000, { judged: false }), false],
   ]
   for (const [what, p, fails] of answers) {
     check(
       `suite-budget: ${what}`,
       (over([p]).length === 1) === fails,
       JSON.stringify(overBudget([p], tables))
+    )
+  }
+
+  /**
+   * What green runs took, which no limit may come down to: [what, its row then,
+   * the seconds that have to pass]. The figures are of those runs, so a row
+   * that moves later does not move them.
+   */
+  const green = [
+    ["the section furthest past its row, and half as much again", 189, 503.9 * 1.5],
+    ["a section that had no row", 0, 50.1],
+    ["the slowest link program, were it new", 0, 80.6],
+  ]
+  for (const [what, row, seconds] of green) {
+    const run = { ...tables, costs: { link: {}, measured: row } }
+    const { nearest } = overBudget([piece("measured", seconds)], run)
+    check(
+      `suite-budget: the limits pass what green runs took: ${what}`,
+      seconds <= nearest.limit,
+      `${said(nearest)}: TIMES or OVER is too low for an honest run`
     )
   }
 
@@ -553,89 +596,64 @@ export const suiteBudgetSections = () => {
   )
 
   const clocked = made()
-  clocked.line(true)
+  const line = (at, ok) => () => {
+    clocked.at(at)
+    clocked.line(ok)
+  }
+  line(0, true)()
   clocked.at(10)
   clocked.section("a")
-  clocked.starts("one")
-  clocked.starts("two")
-  clocked.at(14)
-  clocked.line(true)
+  line(14, true)()
   clocked.at(16)
-  clocked.link("one", true, () => {
-    clocked.at(20)
-    clocked.line(true)
-  })
-  clocked.at(21)
-  clocked.link("two", false, () => {
-    clocked.at(29)
-    clocked.line(false)
-  })
-  clocked.at(30)
+  const slow = clocked.building("slow")
+  clocked.at(17)
+  const behind = clocked.building("behind")
+  clocked.at(18)
+  behind()
+  clocked.at(19)
+  behind()
+  clocked.at(26)
+  slow()
+  clocked.link("slow", line(27, true))
+  clocked.link("behind", line(29, false))
+  clocked.link("replayed", line(30, true))
+  clocked.at(31)
   clocked.section("b")
-  clocked.at(33)
+  clocked.at(34)
   clocked.section("a")
-  clocked.at(40)
-  clocked.line(true)
-  clocked.link("three", true, () => {
-    clocked.at(42)
-    clocked.line(true)
-  })
-  clocked.at(50)
+  line(41, true)()
+  clocked.rest(line(50, false))
+  clocked.at(51)
   clocked.section("silent")
   clocked.at(55)
-  clocked.link("four", true, () => {
-    clocked.at(56)
-    clocked.line(true)
-  })
+  clocked.link("replayed", line(56, true))
   clocked.at(58)
-  clocked.line(false)
-  clocked.section("c")
-  clocked.at(60)
-  clocked.line(true)
-  clocked.at(61)
-  clocked.rest(() => {
-    clocked.at(70)
-    clocked.line(false)
-  })
-  const other = made()
-  other.section("last")
-  other.at(4)
-  other.line(true)
-  other.at(9)
-  other.starts("serial")
-  other.at(12)
-  other.link("serial", true, () => {
-    other.at(13)
-    other.line(true)
-  })
-  const unprinted = made()
-  unprinted.section("to the end")
-  unprinted.at(3)
-  unprinted.line(true)
-  unprinted.at(9)
-  const timed = [...clocked.end(), ...other.end(), ...unprinted.end()].map((p) => [
-    p.key,
-    p.link,
-    p.seconds,
-    p.passed,
-    p.failed,
-    p.judged,
-  ])
+  clocked.section("to the end")
+  line(60, true)()
+  clocked.at(63)
+  const timed = clocked.end().map((p) => [p.key, p.link, p.seconds, p.passed, p.failed])
   check(
-    "suite-budget: a section lasts to the next one and adds up, a program from the line before its first, or its start if that is later, to its last, and what follows either is not its",
-    isDeepStrictEqual(timed, [
-      ["a", false, 4 + 7, 2, 0, true],
-      ["one", true, 20 - 14, 1, 0, true],
-      ["two", true, 29 - 20, 0, 1, false],
-      ["b", false, 3, 0, 0, true],
-      ["three", true, 42 - 40, 1, 0, true],
-      ["silent", false, 0, 0, 0, true],
-      ["four", true, 56 - 50, 1, 0, true],
-      ["c", false, 60 - 58, 1, 0, true],
-      ["last", false, 4, 1, 0, true],
-      ["serial", true, 13 - 9, 1, 0, true],
-      ["to the end", false, 9, 1, 0, true],
-    ]),
+    "suite-budget: a section lasts to the next one, to its last line or to the run's end, and adds up",
+    isDeepStrictEqual(
+      timed.filter(([, link]) => !link),
+      [
+        ["a", false, 14 - 10 + (41 - 34), 2, 0],
+        ["b", false, 34 - 31, 0, 0],
+        ["silent", false, 0, 0, 0],
+        ["to the end", false, 63 - 58, 1, 0],
+      ]
+    ),
+    JSON.stringify(timed)
+  )
+  check(
+    "suite-budget: a link program lasts from its build to its last check, whatever holds its report, and a replayed one is no piece",
+    isDeepStrictEqual(
+      timed.filter(([, link]) => link),
+      [
+        ["slow", true, 26 - 16, 1, 0],
+        ["behind", true, 19 - 17, 0, 1],
+      ]
+    ),
     JSON.stringify(timed)
   )
 

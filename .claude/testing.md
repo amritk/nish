@@ -596,7 +596,8 @@ checks hold it to that, and neither needs an approval to change:
   `tests/suite-budget.js` for a section over 10 s that is not dealt between
   shards. One that takes more than 4 times its row *and* more than 90 s over it
   fails. A piece with no row (a short section, or a program newer than the last
-  refit) is held to 90 s.
+  refit) is held to 90 s. A link program's time is its own, from the start of
+  its build to its last check, whatever ran beside it.
 - **The total.** `TOTAL` in `tests/suite/suite-budget.js` is what the rows added
   up to when they were last measured, plus 5%. The `suiteBudget` section fails
   when they add up to more.
@@ -604,8 +605,10 @@ checks hold it to that, and neither needs an approval to change:
 The first is enforced in CI alone, on the Linux x64 `test` shards and the
 `quick` job, because the rows are seconds of those runners. It never fails a
 run on your machine, a run with a one-word filter, a piece with a failed check
-of its own, a piece that was skipped, or a link program whose time was shared
-or replayed.
+of its own, or a piece that was skipped. Nor does it judge a link program that
+built nothing of its own: one that was replayed, or that ran only inside a
+program it shares with others. A slowdown in one of those shows when it next
+builds alone.
 
 When it fails:
 

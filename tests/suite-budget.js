@@ -15,10 +15,12 @@ import fs from "node:fs"
 
 /**
  * A piece fails when it takes more than `TIMES` its row and more than `OVER`
- * seconds past it. The two are set from eighteen whole green runs, cut into pieces
- * as the harness cuts them: the furthest any piece went was 2.7 times its row,
- * two thirds of the way to its limit, and the next 61% of the way. That leaves
- * half as much again for a slower runner; 3 times and 45 s would leave a tenth.
+ * seconds past it. The sections of eighteen whole green runs and the link
+ * programs' own times in four set the two. The furthest a section went was 2.7
+ * times its row, two thirds of the way to its limit, which leaves half as much
+ * again for a slower runner; 3 times would leave a tenth. The slowest link
+ * program took 80.6 s, so a new one like it passes before it has a row; at 45 s
+ * it would not.
  */
 export const TIMES = 4
 export const OVER = 90
@@ -114,19 +116,19 @@ export const rowOf = ({ link, key }, { costs, runner, args }) => {
 const limitOf = (seconds) => Math.max(TIMES * seconds, seconds + OVER)
 
 /**
- * Times the pieces of a run from the lines it prints, as
- * `scripts/shard-costs.mjs` does from a log. A section lasts from where it
- * starts to where the next one does, and one that starts again adds up. Link
- * programs are reported in order, each when the ones before it have been, so a
- * program lasts from the line before its first to its last, or from where it
- * started when that is later, as it is for one that runs after the pool
- * (`LINK_SERIAL`): never more than it ran for.
+ * Times the pieces of a run. A section lasts from where it starts to where the
+ * next one does, or to its last line when a link program's come next, and one
+ * that starts again adds up. A link program lasts from the start of its own
+ * build to its last check, however late it is reported: the reports are in
+ * order, so a slow program holds back those that ended after it. One that was
+ * replayed, or ran only in a program it shares, built nothing of its own: it
+ * has no time and is no piece.
  *
  * @param {() => number} now the clock, in seconds
  */
 export const stopwatch = (now) => {
   const pieces = new Map()
-  const started = new Map()
+  const took = new Map()
   let open = null
   let printed = now()
   const close = (at) => {
@@ -135,31 +137,32 @@ export const stopwatch = (now) => {
       open = null
     }
   }
-  const start = (link, key, from, judged) => {
-    const id = `${link ? "link/" : ""}${key}`
-    const piece = pieces.get(id) ?? { link, key, seconds: 0, passed: 0, failed: 0, judged }
-    pieces.set(id, piece)
-    open = { piece, from }
-  }
   return {
     /** The section `key` starts. */
     section: (key) => {
       const at = now()
       close(at)
-      start(false, key, at, true)
+      const piece = pieces.get(key) ?? { link: false, key, seconds: 0, passed: 0, failed: 0 }
+      pieces.set(key, piece)
+      open = { piece, from: at }
       // One that prints nothing before a link program gives it all its time.
       printed = at
     },
-    /** The link program `name` starts to build. */
-    starts: (name) => {
-      started.set(name, now())
+    /** The build of the link program `name` starts. Call what this returns after each check of it. */
+    building: (name) => {
+      const from = now()
+      return () => took.set(name, now() - from)
     },
-    /** `report` prints the lines of the link program `name`; `judged` is false when its time is not its own. */
-    link: (name, judged, report) => {
+    /** `report` prints the lines of the link program `name`. */
+    link: (name, report) => {
       close(printed)
-      start(true, name, Math.max(printed, started.get(name) ?? printed), judged)
+      if (took.has(name)) {
+        const piece = { link: true, key: name, seconds: took.get(name), passed: 0, failed: 0 }
+        pieces.set(`link/${name}`, piece)
+        open = { piece }
+      }
       report()
-      close(printed)
+      open = null
     },
     /** `report` prints lines that have no row: the open piece ended at its last line. */
     rest: (report) => {
@@ -192,7 +195,7 @@ export const stopwatch = (now) => {
  */
 export const overBudget = (pieces, run) => {
   const judged = pieces
-    .filter((p) => p.judged && p.failed === 0 && p.passed > 0)
+    .filter((p) => p.failed === 0 && p.passed > 0)
     .map((p) => {
       const row = rowOf(p, run)
       return { ...p, row, limit: limitOf(row.seconds) }

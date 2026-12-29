@@ -1692,11 +1692,12 @@ const MODULE_JOBS = Math.max(1, Math.floor(defaultJobs() / LINK_JOBS))
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
 
-/** The steps of one record, with the `expect` that adds a check to them. */
-const openSteps = () => {
+/** The steps of one record, with the `expect` that adds a check to them and then calls `checked`. */
+const openSteps = (checked) => {
   const steps = []
   const expect = (label, ok, detail) => {
     steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
+    checked?.()
   }
   return { steps, expect }
 }
@@ -1902,8 +1903,7 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
-  watch.starts(name)
-  const { steps, expect } = openSteps()
+  const { steps, expect } = openSteps(watch.building(name))
   const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
   const side = (f) => path.join(dir, f)
@@ -2268,9 +2268,7 @@ export const reportLink = (record) => {
     )
     replayedLinks.push(record.name)
   }
-  // A replayed program did not run, and one from a shared program did not pay for its build.
-  const judged = !record.replayed && !SHARE.has(record.name)
-  reportCase(record, (print) => watch.link(record.name, judged, print))
+  reportCase(record, (print) => watch.link(record.name, print))
   if (record.irDelegated) {
     irDelegated++
   }
