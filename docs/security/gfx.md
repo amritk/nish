@@ -38,6 +38,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
 | `runtime/page-gfx-advice.mjs` | The sentence a viewer whose browser cannot run the game reads (WP111 S15), imported once WebGPU has answered nothing |
+| `runtime/page-gfx-help.mjs` | The screen the same viewer sees: how to turn WebGPU on in their browser, or which browsers run it. A page imports it after a refusal; every word is set as text, and the user agent picks among fixed words and is never shown |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
 | `examples/gfx/demos/web/_headers` | The headers Cloudflare sends with every path of the gallery at demos.nishlang.com (WP89 S21): COOP, COEP, CORP, `nosniff`, a referrer policy and cache lifetimes |
 | `runtime/page-gpu.mjs` | `nish/page/gpu` (WP89 S7): the host functions `std/gpu/web.ts` declares for a `--target wasm32` build, over the browser's WebGPU objects in `HostTable`s, the device's error queue, and `runGpu`, which opens the adapter and device before the program runs |
