@@ -197,7 +197,8 @@ function that itself returns a `Result` whose error arm accepts `E`
 (`` `orReturn()` propagates the error, so `main` must return a `Result<T, E>`
 (it returns i32) ``, and `` `orReturn()` would propagate IoError but `read`
 returns Result<i32, string> ``), and not in the arguments of a later call of
-an `awaitAll` ([Async functions](declarations.md#async-functions-async-and-await), NL2962). A
+an `awaitAll` or a `raceAll`
+([Async functions](declarations.md#async-functions-async-and-await), NL2962). A
 function that propagates a callee's failure therefore has to admit it in its own
 signature. There is no implicit error conversion — Rust's `From<E>` needs a
 trait and Nish has none — so a mismatch is named rather than papered over;

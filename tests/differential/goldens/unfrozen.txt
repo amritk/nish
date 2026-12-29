@@ -205,6 +205,7 @@ cases/async_lend added after R6: no rewriter to freeze it with
 cases/async_lowered added after R6: no rewriter to freeze it with
 cases/async_main added after R6: no rewriter to freeze it with
 cases/async_mark_text added after R6: no rewriter to freeze it with
+cases/async_race_all added after R6: no rewriter to freeze it with
 cases/async_result added after R6: no rewriter to freeze it with
 cases/async_sleep added after R6: no rewriter to freeze it with
 cases/async_sleep_spawn_string added after R6: no rewriter to freeze it with

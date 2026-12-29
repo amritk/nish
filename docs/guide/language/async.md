@@ -106,7 +106,7 @@ several calls at once, or start one without waiting, use `nish:async`.
 
 ## `awaitAll` and `spawn`
 
-The built-in module `nish:async` holds these two and the waits below, each
+The built-in module `nish:async` holds these and the waits below, each
 available only through the import:
 
 - `awaitAll(f(x), g(y))` runs two to eight calls together and waits for all of
@@ -116,6 +116,8 @@ available only through the import:
   hold large arrays or strings across an `await` cannot disturb each other.
   When every call answers a `Result`, the first to fail
   [cancels the others](#when-one-call-fails).
+- `raceAll(f(x), g(y))` takes the same calls and cancels the rest when the
+  [first one ends](#the-first-to-end).
 - `spawn(f(x))` starts `f` as a task of its own and does not wait for it.
   Nothing reads its answer, so `f` answers `void`, or a `Result` it reports
   itself.
@@ -210,6 +212,47 @@ export const main = async (): Promise<i32> => {
   return r.isOk() ? 0 : 1;
 };
 ```
+
+### The first to end
+
+`raceAll` runs two to eight calls together and cancels the others as soon as
+one of them ends. It answers which one that was, then every call's answer:
+
+<!-- nish:ok -->
+```ts
+import { raceAll, sleep } from "nish:async";
+
+const lookup = async (ms: i32): Promise<string> => {
+  const slept = await sleep(ms);
+  return slept ? "found" : "gave up";
+};
+
+const expires = async (ms: i32): Promise<boolean> => {
+  return await sleep(ms);
+};
+
+export const main = async (): Promise<void> => {
+  const [first, answer, expired] = await raceAll(lookup(60000), expires(10));
+  if (first === 1) {
+    console.log(`timed out: ${answer}, ${expired}`);   // timed out: gave up, true
+  }
+};
+```
+
+- The first name is the position of the call that ended first, an `i32` counted
+  from 0. The rest are the answers, one name per call, and they may differ in
+  type.
+- A race against a timer is a timeout. `sleep` is a wait and not one of your
+  `async` functions, so it goes inside one, as `expires` shows.
+- Ending is what wins. A call that answers `Err` first wins the race.
+- Every call still runs to its own `return`, and is
+  [told, not stopped](#when-one-call-fails), as in an `awaitAll` that cancels.
+  The answer of a call that lost is what it returned once it was told.
+- A call that never waits ends before the calls after it start. It wins unless
+  a call before it has already ended, and the calls after it still run, with
+  `cancelled()` already `true`.
+- When two calls end at the same moment, the one written first wins.
+- `orReturn()` in a later call's arguments is refused here too (NL2962).
 
 ## Waiting on a timer or a socket
 
@@ -666,9 +709,10 @@ its output runs on Node's own and resumes in Node's order, as listed above.
 `awaitAll` is `Promise.all` (unless every call answers a `Result`), `sleep` is a
 `setTimeout`, and the written `entry.ts` waits for every task `spawn` started
 before it exits, so none is cut off; only the order of what spawned tasks print
-can differ ([Back to TypeScript](../using-nish/to-typescript.md)). A program
-that waits on a socket with `readable` or `writable` cannot be written out that
+can differ ([Back to TypeScript](../using-nish/to-typescript.md)).
+
+A program that waits on a socket with `readable` or `writable` cannot be written out that
 way yet, and `nish --emit-ts` refuses it (NL4017); so does one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, imports `WaitOutcome`, or has an `awaitAll` whose every call
-answers a `Result` (NL4018).
+`cancelAfter`, imports `WaitOutcome`, or has a `raceAll`, or an `awaitAll` whose
+every call answers a `Result` (NL4018).

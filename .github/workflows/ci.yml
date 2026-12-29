@@ -1759,6 +1759,11 @@ jobs:
           BASE: ${{ steps.base.outputs.tree }}
         run: |
           set -o pipefail
+          # A log that lost its tail may have lost refused rows with it (#3858).
+          if ! grep -Eq '^nish-cmp: [0-9]+/[0-9]+ programs agree ' "$RUNNER_TEMP/nish-cmp.log"; then
+            echo "::error title=nish-cmp log lost its tail::nish-cmp.log has no summary line, so the refused programs it names may not be all of them"
+            exit 1
+          fi
           mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' "$RUNNER_TEMP/nish-cmp.log")
           if [ "${#refused[@]}" -eq 0 ]; then
             echo "nish-cmp: no program was refused by both, so the IR-only pass has nothing more to compare"

@@ -1588,7 +1588,8 @@ function that itself returns a `Result` whose error arm accepts `E`
 (`` `orReturn()` propagates the error, so `main` must return a `Result<T, E>`
 (it returns i32) ``, and `` `orReturn()` would propagate IoError but `read`
 returns Result<i32, string> ``), and not in the arguments of a later call of
-an `awaitAll` ([Async functions](#async-functions-async-and-await), NL2962). A
+an `awaitAll` or a `raceAll`
+([Async functions](#async-functions-async-and-await), NL2962). A
 function that propagates a callee's failure therefore has to admit it in its own
 signature. There is no implicit error conversion — Rust's `From<E>` needs a
 trait and Nish has none — so a mismatch is named rather than papered over;
@@ -5064,17 +5065,19 @@ const run = async (): Promise<void> => {
   Inside another expression — an argument, a condition, an operand, a
   compound assignment — it would hold a value across the wait, and is NL2642
   (`reject_async_await_nested`, `_condition`, `_compound`); a `for`
-  initializer is not a declaration statement, for `awaitAll` too
+  initializer is not a declaration statement, for `awaitAll` and `raceAll` too
   (`reject_async_await_all_for`). Bind the answer to a `const` first.
 - **A call to an `async` function is awaited where it is made**, or handed to
-  `spawn` or `awaitAll`. Anything else would make a promise a value:
+  `spawn`, `awaitAll` or `raceAll`. Anything else would make a promise a value:
   `` `load` is `async`: a call to it is awaited where it is made `` (NL2645,
   `reject_async_unawaited_call`, `reject_async_unawaited_argument`).
-  `.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`), and `for await` is
+  `.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`;
+  `Promise.race` names `raceAll` too, `reject_async_promise_race`), though either one
+  under an `await` is NL2643, which names neither join, and `for await` is
   `` `for await` is not supported here `` (NL2133,
   `reject_for_await_template`, `tests/wordings/nl2133_for_await`).
-- **`nish:async` exports `spawn` and `awaitAll`**, reached only through the
-  import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
+- **`nish:async` exports `spawn`, `awaitAll` and `raceAll`**, reached only
+  through the import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
   it; it takes a direct call to an `async` function (NL2644), and since
   nothing reads its answer, `f` answers `void` or a `Result` it reports
   itself (NL2646, `reject_async_spawn_answer`). `awaitAll(f(x), g(y))` waits
@@ -5091,14 +5094,33 @@ const run = async (): Promise<void> => {
   The error types may differ. The join still waits for every call and binds
   every answer. An `Ok` cancels nothing, and neither does a join where any call
   answers something other than a `Result`.
-- **A call the join cancels is told, not stopped**: a
+- **`raceAll(f(x), g(y))` cancels the others when the first call ends**, and
+  says which it was: `const [i, a, b] = await raceAll(f(x), g(y))` binds the
+  position of the call that ended first, an `i32` counted from 0, and then
+  every answer in order (`async_race_all`, `tests/link/async_race_all`). It
+  takes two to eight direct calls, whose answers may differ in type. Ending is
+  what wins, whatever the answer, so a call that ends with `Err` wins too.
+- **A `raceAll` still waits for every call**, so the answer of a call that lost
+  is what it returned once told. Two calls that end in the same turn of the
+  task go to the lower position. A call that ends without waiting ends
+  before a later one starts, so it wins unless an earlier one has already ended;
+  the later one still runs, cancelled.
+- **Any other shape of `raceAll` is NL2963**: one not destructured, one call,
+  nine, a count of names that is not one more than the calls, a hole, or an
+  object pattern (`reject_async_race_all_bare`, `_one`, `_nine`, `_names`,
+  `_names_over`, `_hole`, `_object`).
+- **A race against `sleep` is a timeout.** `sleep` is a wait and not a call to
+  an `async` function, so it is raced from inside one:
+  `async function expires(ms: i32): Promise<boolean> { return await sleep(ms) }`
+  (`tests/link/async_race_all`).
+- **A call a join cancels is told, not stopped**: a
   `sleep`, `readable` or `writable` it has pending answers `false` and a
   bounded wait `WaitOutcome.Cancelled`, its later waits answer the same at
   once, `cancelled()` is true in it and in every call it awaits, and it runs on
   to its own `return`. A call that had ended keeps its answer, and so does a
   wait that had already fired. A call that ends with `Err` before a later one
-  starts cancels that one too, which then runs with `cancelled()` true from its
-  first statement.
+  starts cancels that one too, as any end does in a `raceAll`; it then runs with
+  `cancelled()` true from its first statement.
 - **The cancel stays inside the join.** It reaches the calls of the join
   and what they await: not the caller, not a call joined elsewhere, and not a
   task a call `spawn`ed, even one that returns before the `await` it holds. A
@@ -5106,10 +5128,11 @@ const run = async (): Promise<void> => {
   reads its spawner's cancel (all three
   `tests/link/async_lane_spawn`). A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
-- **`orReturn()` is refused in the arguments of every call of an `awaitAll` but
-  the first** (NL2962, `reject_async_await_all_or_return`,
-  `reject_async_await_all_or_return_plain`): it would return with the earlier
-  calls started and nothing left to wait for them. Bind the value on a line
+- **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
+  a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
+  `reject_async_await_all_or_return_plain`,
+  `reject_async_race_all_or_return`): it would return with the earlier calls
+  started and nothing left to wait for them. Bind the value on a line
   before the join. In the first call's arguments nothing has started, and
   inside an arrow it returns from the arrow, so both are kept
   (`async_await_all_or_return`).
@@ -5258,8 +5281,8 @@ const run = async (): Promise<void> => {
 - **Each spawned task has a region of its own**, entered whenever the task
   runs and freed when it finishes, so what a task allocates is given back
   when it ends, not when `main` does (`tests/link/async_region_per_task`).
-- **Each `awaitAll` call has a region of its own**, made before it first
-  runs and entered whenever it runs. When the call finishes, what it allocated joins the
+- **Each call of an `awaitAll` or a `raceAll` has a region of its own**, made
+  before it first runs and entered whenever it runs. When the call finishes, what it allocated joins the
   caller's memory, so an answer that points into it (a `string`, an array, a
   class) stays readable, and is given back when the caller's would be. So two
   calls that each hold memory across an `await` never free or overwrite each
@@ -5461,10 +5484,12 @@ Node counterpart a task can await, so a program that calls either is `--emit-ts
 cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, imports `WaitOutcome`, or joins calls that all answer a `Result`
-with `awaitAll`, since a Node promise is not a task the executor can cancel
+`cancelAfter`, imports `WaitOutcome`, joins calls that all answer a `Result`
+with `awaitAll`, or calls `raceAll`, since a Node promise is not a task the
+executor can cancel
 (NL4018, `tests/emit-ts/async/refused-cancel`,
-`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`).
+`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`,
+`tests/emit-ts/async/refused-race-all`).
 A program whose spawned tasks print in an interleaving prints the same lines in
 another order (`async_spawn`, the `order` row of
 `tests/differential/emit-ts-known.txt`).
@@ -10284,9 +10309,10 @@ Refused, each with its own diagnostic and test:
 | `var [a] = xs`, `var { x } = p`, `for (var [a] of rows)` | NL1036 `` `var` is forbidden; use `let` or `const` ``, as for `var a` | `reject_destructure_var_array`, `reject_destructure_var_object`, `reject_destructure_var_for_of` |
 | `using [a] = xs`, `using { s } = scope()` | none of its own: as in TypeScript, `using` binds only a plain name, so `using [a]` reads a variable named `using` and `using {` is a syntax error | `reject_destructure_using_array`, `reject_destructure_using_object` |
 
-A pattern over `await` is refused with ``A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name``
+A pattern over `await` is refused with ``A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name``
 (`nl2193_destructuring_local`), but for the answers of
-`const [a, b] = await awaitAll(f(x), g(y))`
+`const [a, b] = await awaitAll(f(x), g(y))` and of
+`const [i, a, b] = await raceAll(f(x), g(y))`
 ([Async functions](#async-functions-async-and-await)).
 
 ### Expression statements
@@ -11705,7 +11731,7 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](reference/nish-async.md)** exports `spawn`, `awaitAll`,
-`sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
+`raceAll`, `sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
 `taskId`, `cancel`, `cancelled`, `cancelAfter`, `lend`, `WaitOutcome`.
 They are **reached only through the import**
 ([Async functions](#async-functions-async-and-await)).
@@ -13469,7 +13495,7 @@ also free the builders its callee left, and the key does not list those calls.
 | `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
 | an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
 | a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
-| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn`, `awaitAll` or `raceAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`, `reject_builder_race_all_maker`) |
 | a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
 | an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
@@ -22833,11 +22859,11 @@ messages are exact for the cases cited; other entries quote the checker
 - **`export default function ()`**: `Functions must be named`
   (`reject_fn_anonymous`)
 - **a destructuring pattern as a parameter or a module constant, over
-  `await` but for `const [a, b] = await awaitAll(…)`, or with a default, a
-  rest, a nested pattern or a computed key**:
+  `await` but for `const [a, b] = await awaitAll(…)` and
+  `const [i, a, b] = await raceAll(…)`, or with a default, a rest, a nested pattern or a computed key**:
   `Destructured constants are not supported` /
   `Destructured parameters are not supported` /
-  ``A pattern may destructure an `await` only of `awaitAll(...)` …`` /
+  ``A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)` …`` /
   NL2773 to NL2785
   (`reject_const_destructured`, `reject_param_destructured`,
   `reject_destructure_*`; [Destructuring declarations](#destructuring-declarations))
