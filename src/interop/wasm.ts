@@ -55,9 +55,11 @@ import {
   withoutHandles,
 } from "./abi"
 import { crossesMemories } from "../codegen/emit"
+import { seedsHashKey } from "../features/collections/emit"
 import { takesRange } from "../codegen/builtins"
 import { StringSet } from "../support/map"
 import { HOST_IMPORT_MODULE } from "../features/module-storage/page"
+import { isFreestandingWasmBuild } from "../checker/visibility"
 import { unwrapParens } from "../codegen/util"
 import { basename, dirname, relativePath, resolvePath } from "../support/paths"
 import { elementStride, FunctionSig, inlineElementStruct } from "../checker/program"
@@ -1039,11 +1041,11 @@ const sharedCopy = (compilation: Compilation): string => (compilation.opts.threa
  * frames instead of the trap. `linkOf` is the import object of a program
  * with no host module; `importsOf` adds the import beside `host`.
  *
- * A module built with `--profile wasm` imports nothing, so the extra entry
+ * A module built with `--profile wasm` never imports `nish.panic`, so the extra entry
  * in its import object is never read and its panics stay traps, which
  * `guarded` turns into a dead module all the same.
  */
-const panicLoader = (hosts: boolean, shared: string): string[] => {
+const panicLoader = (hosts: boolean, seeded: boolean, shared: string): string[] => {
   const lines: string[] = []
   lines.push(
     "/** A panic inside the module: `kind` names it, `site` indexes `<module>.wasm.sites.json`, or is -1. */"
@@ -1156,7 +1158,7 @@ const panicLoader = (hosts: boolean, shared: string): string[] => {
   lines.push("")
   if (!hosts) {
     lines.push("/** The import object the module links against: the page's own, and the panic import. */")
-    lines.push("const linkOf = (imports, state) => ({ ...imports, nish: { panic: panicOf(state) } });")
+    lines.push(`const linkOf = (imports, state) => ({ ...imports, nish: ${guardedNamespace(seeded)} });`)
     lines.push("")
   }
   return lines
@@ -1316,6 +1318,33 @@ const stringInLoader = (guard: boolean, cross: boolean, shared: boolean): string
  */
 export const loaderGuarded = (compilation: Compilation): boolean => compilation.guardsPanics()
 
+/** Whether a function of `functions` hashes a `Map` or `Set` key under a random key. */
+const anySeedsHashKey = (table: TypeTable, functions: FunctionSig[]): boolean =>
+  functions.some((sig) => seedsHashKey(table, sig))
+
+/**
+ * Whether the program has a `Map` or `Set` whose keys are hashed under a
+ * random key, which the module asks its host for (`seedFromHost` in
+ * `src/features/collections/emit.ts`). A program whose only such table is in
+ * code the emitter leaves out has a loader that answers an import the module
+ * does not have. The loader of any other program, or of a compile for the host
+ * or for WASI, does not mention it.
+ */
+const seedsHashKeys = (compilation: Compilation): boolean =>
+  isFreestandingWasmBuild(compilation.opts) &&
+  compilation.modules.some((unit) => anySeedsHashKey(compilation.table, unit.checker.program.functions))
+
+/** `entropy`, the loader's answer to `nish.entropy`: one random 32-bit word, or a throw. */
+const entropyLoader = (): string[] => [
+  "/** The `nish.entropy` import: one random word of the key the module hashes its map keys under. */",
+  "const entropy = () => crypto.getRandomValues(new Uint32Array(1))[0];",
+  "",
+]
+
+/** The `nish` namespace a guarded loader links: the panic import, and the entropy one where `seeded`. */
+const guardedNamespace = (seeded: boolean): string =>
+  seeded ? "{ panic: panicOf(state), entropy }" : "{ panic: panicOf(state) }"
+
 export const generateWasmLoader = (
   compilation: Compilation,
   external: ExternalFunction[],
@@ -1348,10 +1377,13 @@ export const generateWasmLoader = (
   // the guard around each export and the re-entry flag share (`panicLoader`).
   const hosts = hostFunctions(compilation)
   const guard = loaderGuarded(compilation)
+  const seeded = seedsHashKeys(compilation)
   const params = hosts.length > 0 ? "source, imports" : "source, imports = {}"
   let linked = "imports"
   if (guard) {
     linked = hosts.length > 0 ? "importsOf(imports, state)" : "linkOf(imports, state)"
+  } else if (seeded) {
+    linked = "linkOf(imports)"
   }
   const bound = guard ? ", state" : ""
   lines.push(`export async function load(${params}) {`)
@@ -1380,11 +1412,18 @@ export const generateWasmLoader = (
   lines.push(`  return exportsOf(new WebAssembly.Instance(module, ${linked})${bound});`)
   lines.push("}")
   lines.push("")
+  if (seeded) {
+    pushAll(lines, entropyLoader())
+  }
   if (guard) {
-    pushAll(lines, panicLoader(hosts.length > 0, sharedCopy(compilation)))
+    pushAll(lines, panicLoader(hosts.length > 0, seeded, sharedCopy(compilation)))
+  } else if (seeded) {
+    lines.push("/** The import object the module links against: the page's own, and the entropy import. */")
+    lines.push("const linkOf = (imports) => ({ ...imports, nish: { entropy } });")
+    lines.push("")
   }
   if (hosts.length > 0) {
-    pushAll(lines, hostImportsOf(table, hosts, sharedCopy(compilation)))
+    pushAll(lines, hostImportsOf(table, hosts, seeded, sharedCopy(compilation)))
   }
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
@@ -1400,8 +1439,10 @@ export const generateWasmLoader = (
   if (guard) {
     lines.push("  state.memory = raw.memory;")
   }
-  if (compilation.opts.linksC) {
-    // Only a module whose C has constructors exports it (`scripts/build.sh`).
+  if (compilation.opts.linksC || seeded) {
+    // Only a module linked with C that has a constructor, the hash key's
+    // included, exports it (`scripts/build.sh`); in any other the linker runs
+    // them before each export.
     lines.push("  raw._initialize?.();")
   }
   if (guard) {
@@ -1673,7 +1714,7 @@ const hostResult = (table: TypeTable, sig: FunctionSig, call: string): string =>
  * A missing or non-function export is a `TypeError` at load, before the
  * module runs, rather than a call that fails later.
  */
-const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], shared: string): string[] => {
+const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], seeded: boolean, shared: string): string[] => {
   const lines: string[] = []
   lines.push("/**")
   lines.push(" * The import object the module links against: the page's host functions under")
@@ -1748,7 +1789,7 @@ const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], shared: string): 
   }
   lines.push("  return {")
   lines.push("    ...imports,")
-  lines.push("    nish: { panic: panicOf(state) },")
+  lines.push(`    nish: ${guardedNamespace(seeded)},`)
   lines.push("    host: {")
   pushAll(lines, entries)
   lines.push("    },")

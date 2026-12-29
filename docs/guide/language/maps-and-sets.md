@@ -14,7 +14,11 @@ status 1 before any of its code runs. `--emit-panics` lists this as a
 [`map-seed`](../../reference/language/semantics-decisions/panic-sites.md) site at the hash call in
 `std/collections.ts`, once for each key type that uses a secret, with
 `"allowed": true`, so `--deny-panics` accepts it. An `f64`, `f32` or class key
-uses no secret and has no site. The full rules are in the reference under [`Map` and `Set`](../../reference/language/builtins.md#map-and-set).
+uses no secret and has no site.
+
+A `--target wasm32` module asks
+[its page](../using-nish/interop.md#maps-and-sets-in-a-page) for the secret
+instead. The full rules are in the reference under [`Map` and `Set`](../../reference/language/builtins.md#map-and-set).
 
 ## Making and filling one
 

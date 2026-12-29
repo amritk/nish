@@ -572,7 +572,7 @@ nish: { panic(kind: number, site: number, msg: number, len: number, a: number, b
 - **Cost:** none to a program without module storage or a host module. To
   one with them, an `i32` argument per panic call, in wasm builds only. The
   import exists only under `--profile wasm-host`. A module built with
-  `--profile wasm` imports nothing, as hand-written hosts that pass `{}`
+  `--profile wasm` does not import it, as hand-written hosts that pass `{}`
   expect: each panic is a bare trap with no message or site. For a program
   with module storage or a host module the generated loader still marks the
   module dead on that trap; any other program's loader is unchanged.
