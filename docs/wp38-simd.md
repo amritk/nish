@@ -1185,6 +1185,10 @@ rotates land. **Poly1305 is declined**: a C copy of the Nish code is within
 the band of it (−2.5% to +3.9%), so the Nish 26-bit limbs are not what a
 kernel would beat, and a vector Poly1305 would be a different algorithm with
 its own constant-time record, for at most the half of the AEAD that is left.
+WP41 S3 has since changed the Nish limbs themselves: on x86-64 and AArch64 they
+are 64 bits wide, on `mulHigh`
+([wp41-mul-high.md](wp41-mul-high.md#s3-poly1305-on-64-bit-limbs)), so the C
+copy this paragraph timed is a copy of the code wasm32 and Node still run.
 
 **Shipped.** `runtime/runtime-chacha20.c` takes `chacha20XorInto`'s
 keystream for a window of 256 bytes or more: eight blocks a step in AVX2

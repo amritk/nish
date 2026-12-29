@@ -231,9 +231,11 @@ Montgomery ladder, the check following each call into the field functions.
 The 255-step loop that drives the ladder, the inversion and the encodings
 remain discipline.
 
-`tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, one block,
-the final reduction with `s`, and the tag compare. The ChaCha20 rounds and
-the loops that drive both halves remain discipline.
+`tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, its
+block and the final reduction with `s`, each for the 26-bit and the 64-bit
+limbs, the tag compare, the ChaCha20 rounds, the keystream XOR and the
+whole-block loops. Poly1305's padded tail and the seal and open drivers remain
+discipline.
 
 `tests/cases/ct_asm_aes`: one full bitsliced round, one GHASH multiply and
 the tag compare. Packing, the key schedule and the loops over blocks

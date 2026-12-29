@@ -1,6 +1,8 @@
 %struct.nish_array = type { i64, i64, i8* }
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare extern_weak void @nish_panic_overflow(i32 noundef) #4
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
 
 define internal noundef i32 @ctChacha20Word(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, i32 noundef %at) #0 {
 entry:
@@ -2128,39 +2130,682 @@ while.end:
   ret void
 }
 
+define void @ctPoly1305Blocks26(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end, i64 noundef %high) #3 {
+entry:
+  %at.addr = alloca i32, align 4
+  store i32 0, i32* %at.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %0 = load i32, i32* %at.addr, align 4
+  %1 = icmp slt i32 %0, %end
+  br i1 %1, label %for.body, label %for.end
+
+for.body:
+  %2 = load i32, i32* %at.addr, align 4
+  call void @ctPoly1305Block(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %2, i64 %high)
+  br label %for.inc
+
+for.inc:
+  %3 = load i32, i32* %at.addr, align 4
+  %4 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %3, i32 16)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %5, i32* %at.addr, align 4
+  br label %for.cond
+
+for.end:
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define void @ctPoly1305Clamp64(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %key, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %r) #1 {
+entry:
+  %hi.addr = alloca i64, align 8
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %2 = trunc i64 %1 to i32
+  %3 = icmp slt i32 %2, 3
+  br i1 %3, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %4 = call i64 @ctPoly1305Le64(%struct.nish_array* %key, i32 8)
+  %5 = sext i32 268435452 to i64
+  %6 = shl i64 %5, 32
+  %7 = or i64 %6, 268435452
+  %8 = and i64 %4, %7
+  store i64 %8, i64* %hi.addr, align 8
+  %9 = call i64 @ctPoly1305Le64(%struct.nish_array* %key, i32 0)
+  %10 = sext i32 268435452 to i64
+  %11 = shl i64 %10, 32
+  %12 = or i64 %11, 268435455
+  %13 = and i64 %9, %12
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %15 = load i8*, i8** %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %16 = bitcast i8* %15 to i64*
+  %17 = getelementptr inbounds i64, i64* %16, i64 0
+  store i64 %13, i64* %17, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %18 = load i64, i64* %hi.addr, align 8
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %21 = bitcast i8* %20 to i64*
+  %22 = getelementptr inbounds i64, i64* %21, i64 1
+  store i64 %18, i64* %22, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %23 = load i64, i64* %hi.addr, align 8
+  %24 = load i64, i64* %hi.addr, align 8
+  %25 = lshr i64 %24, 2
+  %26 = add i64 %23, %25
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %28 = load i8*, i8** %27, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %29 = bitcast i8* %28 to i64*
+  %30 = getelementptr inbounds i64, i64* %29, i64 2
+  store i64 %26, i64* %30, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  ret void
+}
+
+define void @ctPoly1305Blocks64(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end, i64 noundef %high) #3 {
+entry:
+  %r0.addr = alloca i64, align 8
+  %r1.addr = alloca i64, align 8
+  %s1.addr = alloca i64, align 8
+  %h0.addr = alloca i64, align 8
+  %h1.addr = alloca i64, align 8
+  %h2.addr = alloca i64, align 8
+  %at.addr = alloca i32, align 4
+  %lo.addr = alloca i64, align 8
+  %hi.addr = alloca i64, align 8
+  %k0.addr = alloca i64, align 8
+  %k1.addr = alloca i64, align 8
+  %k2.addr = alloca i64, align 8
+  %p0.addr = alloca i64, align 8
+  %d0.addr = alloca i64, align 8
+  %c0.addr = alloca i64, align 8
+  %e0.addr = alloca i64, align 8
+  %p1.addr = alloca i64, align 8
+  %t1.addr = alloca i64, align 8
+  %c1.addr = alloca i64, align 8
+  %e1.addr = alloca i64, align 8
+  %d1.addr = alloca i64, align 8
+  %c2.addr = alloca i64, align 8
+  %d2.addr = alloca i64, align 8
+  %fold.addr = alloca i64, align 8
+  %c3.addr = alloca i64, align 8
+  %c4.addr = alloca i64, align 8
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %2 = trunc i64 %1 to i32
+  %3 = icmp slt i32 %2, 3
+  br i1 %3, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 0
+  %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %6 = trunc i64 %5 to i32
+  %7 = icmp slt i32 %6, 3
+  br label %lor.end
+
+lor.end:
+  %8 = phi i1 [ true, %entry ], [ %7, %lor.rhs ]
+  br i1 %8, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %10 = load i8*, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = bitcast i8* %10 to i64*
+  %12 = getelementptr inbounds i64, i64* %11, i64 0
+  %13 = load i64, i64* %12, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %13, i64* %r0.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %15 = load i8*, i8** %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %16 = bitcast i8* %15 to i64*
+  %17 = getelementptr inbounds i64, i64* %16, i64 1
+  %18 = load i64, i64* %17, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %18, i64* %r1.addr, align 8
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %r, i64 0, i32 2
+  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %21 = bitcast i8* %20 to i64*
+  %22 = getelementptr inbounds i64, i64* %21, i64 2
+  %23 = load i64, i64* %22, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %23, i64* %s1.addr, align 8
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %25 = load i8*, i8** %24, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %26 = bitcast i8* %25 to i64*
+  %27 = getelementptr inbounds i64, i64* %26, i64 0
+  %28 = load i64, i64* %27, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %28, i64* %h0.addr, align 8
+  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %30 = load i8*, i8** %29, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %31 = bitcast i8* %30 to i64*
+  %32 = getelementptr inbounds i64, i64* %31, i64 1
+  %33 = load i64, i64* %32, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %33, i64* %h1.addr, align 8
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %35 = load i8*, i8** %34, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %36 = bitcast i8* %35 to i64*
+  %37 = getelementptr inbounds i64, i64* %36, i64 2
+  %38 = load i64, i64* %37, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %38, i64* %h2.addr, align 8
+  store i32 0, i32* %at.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %39 = load i32, i32* %at.addr, align 4
+  %40 = icmp slt i32 %39, %end
+  br i1 %40, label %for.body, label %for.end
+
+for.body:
+  %41 = load i32, i32* %at.addr, align 4
+  %42 = call i64 @ctPoly1305Le64(%struct.nish_array* %m, i32 %41)
+  store i64 %42, i64* %lo.addr, align 8
+  %43 = load i32, i32* %at.addr, align 4
+  %44 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %43, i32 8)
+  %45 = extractvalue { i32, i1 } %44, 0
+  %46 = extractvalue { i32, i1 } %44, 1
+  br i1 %46, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %47 = call i64 @ctPoly1305Le64(%struct.nish_array* %m, i32 %45)
+  store i64 %47, i64* %hi.addr, align 8
+  %48 = load i64, i64* %h0.addr, align 8
+  %49 = load i64, i64* %lo.addr, align 8
+  %50 = add i64 %48, %49
+  store i64 %50, i64* %h0.addr, align 8
+  %51 = load i64, i64* %h0.addr, align 8
+  %52 = load i64, i64* %lo.addr, align 8
+  %53 = icmp ult i64 %51, %52
+  br i1 %53, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %54 = phi i64 [ 1, %cond.true ], [ 0, %cond.false ]
+  store i64 %54, i64* %k0.addr, align 8
+  %55 = load i64, i64* %h1.addr, align 8
+  %56 = load i64, i64* %k0.addr, align 8
+  %57 = add i64 %55, %56
+  store i64 %57, i64* %h1.addr, align 8
+  %58 = load i64, i64* %h1.addr, align 8
+  %59 = load i64, i64* %k0.addr, align 8
+  %60 = icmp ult i64 %58, %59
+  br i1 %60, label %cond.true.1, label %cond.false.1
+
+cond.true.1:
+  br label %cond.end.1
+
+cond.false.1:
+  br label %cond.end.1
+
+cond.end.1:
+  %61 = phi i64 [ 1, %cond.true.1 ], [ 0, %cond.false.1 ]
+  store i64 %61, i64* %k1.addr, align 8
+  %62 = load i64, i64* %h1.addr, align 8
+  %63 = load i64, i64* %hi.addr, align 8
+  %64 = add i64 %62, %63
+  store i64 %64, i64* %h1.addr, align 8
+  %65 = load i64, i64* %h1.addr, align 8
+  %66 = load i64, i64* %hi.addr, align 8
+  %67 = icmp ult i64 %65, %66
+  br i1 %67, label %cond.true.2, label %cond.false.2
+
+cond.true.2:
+  br label %cond.end.2
+
+cond.false.2:
+  br label %cond.end.2
+
+cond.end.2:
+  %68 = phi i64 [ 1, %cond.true.2 ], [ 0, %cond.false.2 ]
+  store i64 %68, i64* %k2.addr, align 8
+  %69 = load i64, i64* %h2.addr, align 8
+  %70 = load i64, i64* %k1.addr, align 8
+  %71 = add i64 %69, %70
+  %72 = load i64, i64* %k2.addr, align 8
+  %73 = add i64 %71, %72
+  %74 = add i64 %73, %high
+  store i64 %74, i64* %h2.addr, align 8
+  %75 = load i64, i64* %h1.addr, align 8
+  %76 = load i64, i64* %s1.addr, align 8
+  %77 = mul i64 %75, %76
+  store i64 %77, i64* %p0.addr, align 8
+  %78 = load i64, i64* %h0.addr, align 8
+  %79 = load i64, i64* %r0.addr, align 8
+  %80 = mul i64 %78, %79
+  %81 = load i64, i64* %p0.addr, align 8
+  %82 = add i64 %80, %81
+  store i64 %82, i64* %d0.addr, align 8
+  %83 = load i64, i64* %d0.addr, align 8
+  %84 = load i64, i64* %p0.addr, align 8
+  %85 = icmp ult i64 %83, %84
+  br i1 %85, label %cond.true.3, label %cond.false.3
+
+cond.true.3:
+  br label %cond.end.3
+
+cond.false.3:
+  br label %cond.end.3
+
+cond.end.3:
+  %86 = phi i64 [ 1, %cond.true.3 ], [ 0, %cond.false.3 ]
+  store i64 %86, i64* %c0.addr, align 8
+  %87 = load i64, i64* %h0.addr, align 8
+  %88 = load i64, i64* %r0.addr, align 8
+  %89 = zext i64 %87 to i128
+  %90 = zext i64 %88 to i128
+  %91 = mul i128 %89, %90
+  %92 = lshr i128 %91, 64
+  %93 = trunc i128 %92 to i64
+  %94 = load i64, i64* %h1.addr, align 8
+  %95 = load i64, i64* %s1.addr, align 8
+  %96 = zext i64 %94 to i128
+  %97 = zext i64 %95 to i128
+  %98 = mul i128 %96, %97
+  %99 = lshr i128 %98, 64
+  %100 = trunc i128 %99 to i64
+  %101 = add i64 %93, %100
+  %102 = load i64, i64* %c0.addr, align 8
+  %103 = add i64 %101, %102
+  store i64 %103, i64* %e0.addr, align 8
+  %104 = load i64, i64* %h1.addr, align 8
+  %105 = load i64, i64* %r0.addr, align 8
+  %106 = mul i64 %104, %105
+  store i64 %106, i64* %p1.addr, align 8
+  %107 = load i64, i64* %h0.addr, align 8
+  %108 = load i64, i64* %r1.addr, align 8
+  %109 = mul i64 %107, %108
+  %110 = load i64, i64* %p1.addr, align 8
+  %111 = add i64 %109, %110
+  store i64 %111, i64* %t1.addr, align 8
+  %112 = load i64, i64* %t1.addr, align 8
+  %113 = load i64, i64* %p1.addr, align 8
+  %114 = icmp ult i64 %112, %113
+  br i1 %114, label %cond.true.4, label %cond.false.4
+
+cond.true.4:
+  br label %cond.end.4
+
+cond.false.4:
+  br label %cond.end.4
+
+cond.end.4:
+  %115 = phi i64 [ 1, %cond.true.4 ], [ 0, %cond.false.4 ]
+  store i64 %115, i64* %c1.addr, align 8
+  %116 = load i64, i64* %h2.addr, align 8
+  %117 = load i64, i64* %s1.addr, align 8
+  %118 = mul i64 %116, %117
+  %119 = load i64, i64* %e0.addr, align 8
+  %120 = add i64 %118, %119
+  store i64 %120, i64* %e1.addr, align 8
+  %121 = load i64, i64* %t1.addr, align 8
+  %122 = load i64, i64* %e1.addr, align 8
+  %123 = add i64 %121, %122
+  store i64 %123, i64* %d1.addr, align 8
+  %124 = load i64, i64* %d1.addr, align 8
+  %125 = load i64, i64* %e1.addr, align 8
+  %126 = icmp ult i64 %124, %125
+  br i1 %126, label %cond.true.5, label %cond.false.5
+
+cond.true.5:
+  br label %cond.end.5
+
+cond.false.5:
+  br label %cond.end.5
+
+cond.end.5:
+  %127 = phi i64 [ 1, %cond.true.5 ], [ 0, %cond.false.5 ]
+  store i64 %127, i64* %c2.addr, align 8
+  %128 = load i64, i64* %h2.addr, align 8
+  %129 = load i64, i64* %r0.addr, align 8
+  %130 = mul i64 %128, %129
+  %131 = load i64, i64* %h0.addr, align 8
+  %132 = load i64, i64* %r1.addr, align 8
+  %133 = zext i64 %131 to i128
+  %134 = zext i64 %132 to i128
+  %135 = mul i128 %133, %134
+  %136 = lshr i128 %135, 64
+  %137 = trunc i128 %136 to i64
+  %138 = add i64 %130, %137
+  %139 = load i64, i64* %h1.addr, align 8
+  %140 = load i64, i64* %r0.addr, align 8
+  %141 = zext i64 %139 to i128
+  %142 = zext i64 %140 to i128
+  %143 = mul i128 %141, %142
+  %144 = lshr i128 %143, 64
+  %145 = trunc i128 %144 to i64
+  %146 = add i64 %138, %145
+  %147 = load i64, i64* %c1.addr, align 8
+  %148 = add i64 %146, %147
+  %149 = load i64, i64* %c2.addr, align 8
+  %150 = add i64 %148, %149
+  store i64 %150, i64* %d2.addr, align 8
+  %151 = load i64, i64* %d2.addr, align 8
+  %152 = lshr i64 %151, 2
+  %153 = mul i64 %152, 5
+  store i64 %153, i64* %fold.addr, align 8
+  %154 = load i64, i64* %d0.addr, align 8
+  %155 = load i64, i64* %fold.addr, align 8
+  %156 = add i64 %154, %155
+  store i64 %156, i64* %h0.addr, align 8
+  %157 = load i64, i64* %h0.addr, align 8
+  %158 = load i64, i64* %fold.addr, align 8
+  %159 = icmp ult i64 %157, %158
+  br i1 %159, label %cond.true.6, label %cond.false.6
+
+cond.true.6:
+  br label %cond.end.6
+
+cond.false.6:
+  br label %cond.end.6
+
+cond.end.6:
+  %160 = phi i64 [ 1, %cond.true.6 ], [ 0, %cond.false.6 ]
+  store i64 %160, i64* %c3.addr, align 8
+  %161 = load i64, i64* %d1.addr, align 8
+  %162 = load i64, i64* %c3.addr, align 8
+  %163 = add i64 %161, %162
+  store i64 %163, i64* %h1.addr, align 8
+  %164 = load i64, i64* %h1.addr, align 8
+  %165 = load i64, i64* %c3.addr, align 8
+  %166 = icmp ult i64 %164, %165
+  br i1 %166, label %cond.true.7, label %cond.false.7
+
+cond.true.7:
+  br label %cond.end.7
+
+cond.false.7:
+  br label %cond.end.7
+
+cond.end.7:
+  %167 = phi i64 [ 1, %cond.true.7 ], [ 0, %cond.false.7 ]
+  store i64 %167, i64* %c4.addr, align 8
+  %168 = load i64, i64* %d2.addr, align 8
+  %169 = and i64 %168, 3
+  %170 = load i64, i64* %c4.addr, align 8
+  %171 = add i64 %169, %170
+  store i64 %171, i64* %h2.addr, align 8
+  br label %for.inc
+
+for.inc:
+  %172 = load i32, i32* %at.addr, align 4
+  %173 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %172, i32 16)
+  %174 = extractvalue { i32, i1 } %173, 0
+  %175 = extractvalue { i32, i1 } %173, 1
+  br i1 %175, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  store i32 %174, i32* %at.addr, align 4
+  br label %for.cond
+
+for.end:
+  %176 = load i64, i64* %h0.addr, align 8
+  %177 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %178 = load i8*, i8** %177, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %179 = bitcast i8* %178 to i64*
+  %180 = getelementptr inbounds i64, i64* %179, i64 0
+  store i64 %176, i64* %180, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %181 = load i64, i64* %h1.addr, align 8
+  %182 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %183 = load i8*, i8** %182, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %184 = bitcast i8* %183 to i64*
+  %185 = getelementptr inbounds i64, i64* %184, i64 1
+  store i64 %181, i64* %185, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %186 = load i64, i64* %h2.addr, align 8
+  %187 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %188 = load i8*, i8** %187, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %189 = bitcast i8* %188 to i64*
+  %190 = getelementptr inbounds i64, i64* %189, i64 2
+  store i64 %186, i64* %190, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define void @ctPoly1305Finish64(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %key, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %tag) #1 {
+entry:
+  %h0.addr = alloca i64, align 8
+  %h1.addr = alloca i64, align 8
+  %g0.addr = alloca i64, align 8
+  %c0.addr = alloca i64, align 8
+  %g1.addr = alloca i64, align 8
+  %c1.addr = alloca i64, align 8
+  %keep.addr = alloca i64, align 8
+  %s0.addr = alloca i64, align 8
+  %f0.addr = alloca i64, align 8
+  %c2.addr = alloca i64, align 8
+  %f1.addr = alloca i64, align 8
+  %i.addr = alloca i32, align 4
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %2 = trunc i64 %1 to i32
+  %3 = icmp slt i32 %2, 3
+  br i1 %3, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %tag, i64 0, i32 0
+  %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %6 = trunc i64 %5 to i32
+  %7 = icmp slt i32 %6, 16
+  br label %lor.end
+
+lor.end:
+  %8 = phi i1 [ true, %entry ], [ %7, %lor.rhs ]
+  br i1 %8, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %10 = load i8*, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = bitcast i8* %10 to i64*
+  %12 = getelementptr inbounds i64, i64* %11, i64 0
+  %13 = load i64, i64* %12, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %13, i64* %h0.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %15 = load i8*, i8** %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %16 = bitcast i8* %15 to i64*
+  %17 = getelementptr inbounds i64, i64* %16, i64 1
+  %18 = load i64, i64* %17, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i64 %18, i64* %h1.addr, align 8
+  %19 = load i64, i64* %h0.addr, align 8
+  %20 = add i64 %19, 5
+  store i64 %20, i64* %g0.addr, align 8
+  %21 = load i64, i64* %g0.addr, align 8
+  %22 = icmp ult i64 %21, 5
+  br i1 %22, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %23 = phi i64 [ 1, %cond.true ], [ 0, %cond.false ]
+  store i64 %23, i64* %c0.addr, align 8
+  %24 = load i64, i64* %h1.addr, align 8
+  %25 = load i64, i64* %c0.addr, align 8
+  %26 = add i64 %24, %25
+  store i64 %26, i64* %g1.addr, align 8
+  %27 = load i64, i64* %g1.addr, align 8
+  %28 = load i64, i64* %c0.addr, align 8
+  %29 = icmp ult i64 %27, %28
+  br i1 %29, label %cond.true.1, label %cond.false.1
+
+cond.true.1:
+  br label %cond.end.1
+
+cond.false.1:
+  br label %cond.end.1
+
+cond.end.1:
+  %30 = phi i64 [ 1, %cond.true.1 ], [ 0, %cond.false.1 ]
+  store i64 %30, i64* %c1.addr, align 8
+  %31 = sext i32 0 to i64
+  %32 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %33 = load i8*, i8** %32, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %34 = bitcast i8* %33 to i64*
+  %35 = getelementptr inbounds i64, i64* %34, i64 2
+  %36 = load i64, i64* %35, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %37 = load i64, i64* %c1.addr, align 8
+  %38 = add i64 %36, %37
+  %39 = lshr i64 %38, 2
+  %40 = sub i64 %31, %39
+  store i64 %40, i64* %keep.addr, align 8
+  %41 = call i64 @ctPoly1305Le64(%struct.nish_array* %key, i32 16)
+  store i64 %41, i64* %s0.addr, align 8
+  %42 = load i64, i64* %keep.addr, align 8
+  %43 = load i64, i64* %g0.addr, align 8
+  %44 = load i64, i64* %h0.addr, align 8
+  %45 = call i64 asm "", "=r,0"(i64 %42) readnone nounwind
+  %46 = and i64 %43, %45
+  %47 = xor i64 %45, -1
+  %48 = and i64 %44, %47
+  %49 = or i64 %46, %48
+  %50 = load i64, i64* %s0.addr, align 8
+  %51 = add i64 %49, %50
+  store i64 %51, i64* %f0.addr, align 8
+  %52 = load i64, i64* %f0.addr, align 8
+  %53 = load i64, i64* %s0.addr, align 8
+  %54 = icmp ult i64 %52, %53
+  br i1 %54, label %cond.true.2, label %cond.false.2
+
+cond.true.2:
+  br label %cond.end.2
+
+cond.false.2:
+  br label %cond.end.2
+
+cond.end.2:
+  %55 = phi i64 [ 1, %cond.true.2 ], [ 0, %cond.false.2 ]
+  store i64 %55, i64* %c2.addr, align 8
+  %56 = load i64, i64* %keep.addr, align 8
+  %57 = load i64, i64* %g1.addr, align 8
+  %58 = load i64, i64* %h1.addr, align 8
+  %59 = call i64 asm "", "=r,0"(i64 %56) readnone nounwind
+  %60 = and i64 %57, %59
+  %61 = xor i64 %59, -1
+  %62 = and i64 %58, %61
+  %63 = or i64 %60, %62
+  %64 = call i64 @ctPoly1305Le64(%struct.nish_array* %key, i32 24)
+  %65 = add i64 %63, %64
+  %66 = load i64, i64* %c2.addr, align 8
+  %67 = add i64 %65, %66
+  store i64 %67, i64* %f1.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  %68 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %tag, i64 0, i32 2
+  %69 = load i8*, i8** %68, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  br label %for.cond
+
+for.cond:
+  %70 = load i32, i32* %i.addr, align 4
+  %71 = icmp slt i32 %70, 8
+  br i1 %71, label %for.body, label %for.end
+
+for.body:
+  %72 = load i32, i32* %i.addr, align 4
+  %73 = sext i32 %72 to i64
+  %74 = load i64, i64* %f0.addr, align 8
+  %75 = load i32, i32* %i.addr, align 4
+  %76 = mul nsw i32 8, %75
+  %77 = sext i32 %76 to i64
+  %78 = and i64 %77, 63
+  %79 = lshr i64 %74, %78
+  %80 = trunc i64 %79 to i8
+  %81 = bitcast i8* %69 to i8*
+  %82 = getelementptr inbounds i8, i8* %81, i64 %73
+  store i8 %80, i8* %82, align 1, !alias.scope !4, !noalias !3, !tbaa !12
+  %83 = load i32, i32* %i.addr, align 4
+  %84 = add nsw i32 8, %83
+  %85 = sext i32 %84 to i64
+  %86 = load i64, i64* %f1.addr, align 8
+  %87 = load i32, i32* %i.addr, align 4
+  %88 = mul nsw i32 8, %87
+  %89 = sext i32 %88 to i64
+  %90 = and i64 %89, 63
+  %91 = lshr i64 %86, %90
+  %92 = trunc i64 %91 to i8
+  %93 = bitcast i8* %69 to i8*
+  %94 = getelementptr inbounds i8, i8* %93, i64 %85
+  store i8 %92, i8* %94, align 1, !alias.scope !4, !noalias !3, !tbaa !12
+  br label %for.inc
+
+for.inc:
+  %95 = load i32, i32* %i.addr, align 4
+  %96 = add nsw i32 %95, 1
+  store i32 %96, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  ret void
+}
+
+define void @ctPoly1305Blocks(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %m, i32 noundef %end, i1 noundef zeroext %whole) #3 {
+entry:
+  br i1 true, label %if.then, label %if.else
+
+if.then:
+  br i1 %whole, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %0 = phi i64 [ 1, %cond.true ], [ 0, %cond.false ]
+  call void @ctPoly1305Blocks64(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %end, i64 %0)
+  br label %if.end
+
+if.else:
+  br i1 %whole, label %cond.true.1, label %cond.false.1
+
+cond.true.1:
+  %1 = sext i32 16777216 to i64
+  br label %cond.end.1
+
+cond.false.1:
+  br label %cond.end.1
+
+cond.end.1:
+  %2 = phi i64 [ %1, %cond.true.1 ], [ 0, %cond.false.1 ]
+  call void @ctPoly1305Blocks26(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %m, i32 %end, i64 %2)
+  br label %if.end
+
+if.end:
+  ret void
+}
+
 define void @ctPoly1305AbsorbWhole(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, i32 noundef %len) #3 {
 entry:
   %whole.addr = alloca i32, align 4
   %end.addr = alloca i32, align 4
-  %off.addr = alloca i32, align 4
   %0 = ashr i32 %len, 4
   %1 = and i32 %0, 134217727
   store i32 %1, i32* %whole.addr, align 4
   %2 = load i32, i32* %whole.addr, align 4
   %3 = mul nsw i32 16, %2
   store i32 %3, i32* %end.addr, align 4
-  store i32 0, i32* %off.addr, align 4
-  br label %for.cond
-
-for.cond:
-  %4 = load i32, i32* %off.addr, align 4
-  %5 = load i32, i32* %end.addr, align 4
-  %6 = icmp slt i32 %4, %5
-  br i1 %6, label %for.body, label %for.end
-
-for.body:
-  %7 = load i32, i32* %off.addr, align 4
-  %8 = sext i32 16777216 to i64
-  call void @ctPoly1305Block(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %buf, i32 %7, i64 %8)
-  br label %for.inc
-
-for.inc:
-  %9 = load i32, i32* %off.addr, align 4
-  %10 = add nsw i32 %9, 16
-  store i32 %10, i32* %off.addr, align 4
-  br label %for.cond
-
-for.end:
+  %4 = load i32, i32* %end.addr, align 4
+  call void @ctPoly1305Blocks(%struct.nish_array* %h, %struct.nish_array* %r, %struct.nish_array* %buf, i32 %4, i1 true)
   ret void
 }
 
@@ -2280,6 +2925,7 @@ attributes #0 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #3 = { nounwind "probe-stack"="inline-asm" }
+attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!19, !20, !21, !22, !23}
 !0 = !{!"nish array"}

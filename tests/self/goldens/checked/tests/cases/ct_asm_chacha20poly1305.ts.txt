@@ -12,126 +12,126 @@ import wipe from "nish:secret" -> generic function wipe
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 34:10 uncheckedGet from "nish:unsafe"
-unsafe import 34:24 uncheckedSet from "nish:unsafe"
-unsafe import 34:38 wrappingAdd from "nish:unsafe"
-unsafe call 37:16 uncheckedGet (node 35)
-unsafe call 37:48 uncheckedGet (node 46)
-unsafe call 37:66 wrappingAdd (node 51)
-unsafe call 37:102 uncheckedGet (node 65)
-unsafe call 37:120 wrappingAdd (node 70)
-unsafe call 37:157 uncheckedGet (node 84)
-unsafe call 37:175 wrappingAdd (node 89)
-unsafe call 41:16 uncheckedGet (node 119)
-unsafe call 42:12 uncheckedGet (node 130)
-unsafe call 42:30 wrappingAdd (node 135)
-unsafe call 43:12 uncheckedGet (node 149)
-unsafe call 43:30 wrappingAdd (node 154)
-unsafe call 44:12 uncheckedGet (node 168)
-unsafe call 44:30 wrappingAdd (node 173)
-unsafe call 45:12 uncheckedGet (node 187)
-unsafe call 45:30 wrappingAdd (node 192)
-unsafe call 46:12 uncheckedGet (node 206)
-unsafe call 46:30 wrappingAdd (node 211)
-unsafe call 47:12 uncheckedGet (node 225)
-unsafe call 47:30 wrappingAdd (node 230)
-unsafe call 48:12 uncheckedGet (node 244)
-unsafe call 48:30 wrappingAdd (node 249)
-unsafe call 54:3 uncheckedSet (node 324)
-unsafe call 55:3 uncheckedSet (node 334)
-unsafe call 56:3 uncheckedSet (node 347)
-unsafe call 57:3 uncheckedSet (node 366)
-unsafe call 58:3 uncheckedSet (node 379)
-unsafe call 63:37 wrappingAdd (node 441)
-unsafe call 64:19 uncheckedGet (node 453)
-unsafe call 65:19 uncheckedGet (node 470)
-unsafe call 66:19 uncheckedGet (node 490)
-unsafe call 67:19 uncheckedGet (node 516)
-unsafe call 68:19 uncheckedGet (node 536)
-unsafe call 70:19 uncheckedGet (node 556)
-unsafe call 71:19 uncheckedGet (node 568)
-unsafe call 72:19 uncheckedGet (node 580)
-unsafe call 73:19 uncheckedGet (node 592)
-unsafe call 74:19 uncheckedGet (node 604)
-unsafe call 95:3 uncheckedSet (node 822)
-unsafe call 96:3 uncheckedSet (node 832)
-unsafe call 97:3 uncheckedSet (node 848)
-unsafe call 98:3 uncheckedSet (node 858)
-unsafe call 99:3 uncheckedSet (node 868)
-unsafe call 103:17 uncheckedGet (node 905)
-unsafe call 104:17 uncheckedGet (node 917)
-unsafe call 105:17 uncheckedGet (node 929)
-unsafe call 106:17 uncheckedGet (node 941)
-unsafe call 107:17 uncheckedGet (node 953)
-unsafe call 137:3 uncheckedSet (node 1216)
-unsafe call 138:3 uncheckedSet (node 1228)
-unsafe call 139:3 uncheckedSet (node 1242)
-unsafe call 140:3 uncheckedSet (node 1256)
-unsafe call 142:3 uncheckedSet (node 1302)
-unsafe call 143:3 uncheckedSet (node 1314)
-unsafe call 144:3 uncheckedSet (node 1328)
-unsafe call 145:3 uncheckedSet (node 1342)
-unsafe call 147:3 uncheckedSet (node 1388)
-unsafe call 148:3 uncheckedSet (node 1400)
-unsafe call 149:3 uncheckedSet (node 1414)
-unsafe call 150:3 uncheckedSet (node 1428)
-unsafe call 152:3 uncheckedSet (node 1474)
-unsafe call 153:3 uncheckedSet (node 1486)
-unsafe call 154:3 uncheckedSet (node 1500)
-unsafe call 155:3 uncheckedSet (node 1514)
-unsafe call 160:11 uncheckedGet (node 1558)
-unsafe call 160:34 uncheckedGet (node 1564)
-unsafe call 161:11 uncheckedGet (node 1575)
-unsafe call 161:34 uncheckedGet (node 1581)
-unsafe call 161:55 wrappingAdd (node 1586)
-unsafe call 162:11 uncheckedGet (node 1598)
-unsafe call 162:34 uncheckedGet (node 1604)
-unsafe call 162:55 wrappingAdd (node 1609)
-unsafe call 163:11 uncheckedGet (node 1621)
-unsafe call 163:34 uncheckedGet (node 1627)
-unsafe call 163:55 wrappingAdd (node 1632)
-unsafe call 164:11 uncheckedGet (node 1644)
-unsafe call 164:34 uncheckedGet (node 1650)
-unsafe call 164:55 wrappingAdd (node 1655)
-unsafe call 165:11 uncheckedGet (node 1667)
-unsafe call 165:34 uncheckedGet (node 1673)
-unsafe call 165:55 wrappingAdd (node 1678)
-unsafe call 166:11 uncheckedGet (node 1690)
-unsafe call 166:34 uncheckedGet (node 1696)
-unsafe call 166:55 wrappingAdd (node 1701)
-unsafe call 167:11 uncheckedGet (node 1713)
-unsafe call 167:34 uncheckedGet (node 1719)
-unsafe call 167:55 wrappingAdd (node 1724)
-unsafe call 168:11 uncheckedGet (node 1736)
-unsafe call 168:34 uncheckedGet (node 1742)
-unsafe call 168:55 wrappingAdd (node 1747)
-unsafe call 169:11 uncheckedGet (node 1759)
-unsafe call 169:34 uncheckedGet (node 1765)
-unsafe call 169:55 wrappingAdd (node 1770)
-unsafe call 170:11 uncheckedGet (node 1782)
-unsafe call 170:35 uncheckedGet (node 1788)
-unsafe call 170:56 wrappingAdd (node 1793)
-unsafe call 171:11 uncheckedGet (node 1805)
-unsafe call 171:35 uncheckedGet (node 1811)
-unsafe call 171:56 wrappingAdd (node 1816)
-unsafe call 172:11 uncheckedGet (node 1828)
-unsafe call 172:35 uncheckedGet (node 1834)
-unsafe call 172:56 wrappingAdd (node 1839)
-unsafe call 173:11 uncheckedGet (node 1851)
-unsafe call 173:35 uncheckedGet (node 1857)
-unsafe call 173:56 wrappingAdd (node 1862)
-unsafe call 174:11 uncheckedGet (node 1874)
-unsafe call 174:35 uncheckedGet (node 1880)
-unsafe call 174:56 wrappingAdd (node 1885)
-unsafe call 175:11 uncheckedGet (node 1897)
-unsafe call 175:35 uncheckedGet (node 1903)
-unsafe call 175:56 wrappingAdd (node 1908)
-unsafe call 353:34 uncheckedGet (node 3346)
-unsafe call 354:5 uncheckedSet (node 3359)
-unsafe call 354:31 uncheckedGet (node 3369)
-unsafe call 361:5 uncheckedSet (node 3419)
-unsafe call 362:13 uncheckedGet (node 3429)
-unsafe call 362:39 uncheckedGet (node 3438)
+unsafe import 44:10 uncheckedGet from "nish:unsafe"
+unsafe import 44:24 uncheckedSet from "nish:unsafe"
+unsafe import 44:38 wrappingAdd from "nish:unsafe"
+unsafe call 47:16 uncheckedGet (node 35)
+unsafe call 47:48 uncheckedGet (node 46)
+unsafe call 47:66 wrappingAdd (node 51)
+unsafe call 47:102 uncheckedGet (node 65)
+unsafe call 47:120 wrappingAdd (node 70)
+unsafe call 47:157 uncheckedGet (node 84)
+unsafe call 47:175 wrappingAdd (node 89)
+unsafe call 51:16 uncheckedGet (node 119)
+unsafe call 52:12 uncheckedGet (node 130)
+unsafe call 52:30 wrappingAdd (node 135)
+unsafe call 53:12 uncheckedGet (node 149)
+unsafe call 53:30 wrappingAdd (node 154)
+unsafe call 54:12 uncheckedGet (node 168)
+unsafe call 54:30 wrappingAdd (node 173)
+unsafe call 55:12 uncheckedGet (node 187)
+unsafe call 55:30 wrappingAdd (node 192)
+unsafe call 56:12 uncheckedGet (node 206)
+unsafe call 56:30 wrappingAdd (node 211)
+unsafe call 57:12 uncheckedGet (node 225)
+unsafe call 57:30 wrappingAdd (node 230)
+unsafe call 58:12 uncheckedGet (node 244)
+unsafe call 58:30 wrappingAdd (node 249)
+unsafe call 64:3 uncheckedSet (node 324)
+unsafe call 65:3 uncheckedSet (node 334)
+unsafe call 66:3 uncheckedSet (node 347)
+unsafe call 67:3 uncheckedSet (node 366)
+unsafe call 68:3 uncheckedSet (node 379)
+unsafe call 73:37 wrappingAdd (node 441)
+unsafe call 74:19 uncheckedGet (node 453)
+unsafe call 75:19 uncheckedGet (node 470)
+unsafe call 76:19 uncheckedGet (node 490)
+unsafe call 77:19 uncheckedGet (node 516)
+unsafe call 78:19 uncheckedGet (node 536)
+unsafe call 80:19 uncheckedGet (node 556)
+unsafe call 81:19 uncheckedGet (node 568)
+unsafe call 82:19 uncheckedGet (node 580)
+unsafe call 83:19 uncheckedGet (node 592)
+unsafe call 84:19 uncheckedGet (node 604)
+unsafe call 105:3 uncheckedSet (node 822)
+unsafe call 106:3 uncheckedSet (node 832)
+unsafe call 107:3 uncheckedSet (node 848)
+unsafe call 108:3 uncheckedSet (node 858)
+unsafe call 109:3 uncheckedSet (node 868)
+unsafe call 113:17 uncheckedGet (node 905)
+unsafe call 114:17 uncheckedGet (node 917)
+unsafe call 115:17 uncheckedGet (node 929)
+unsafe call 116:17 uncheckedGet (node 941)
+unsafe call 117:17 uncheckedGet (node 953)
+unsafe call 147:3 uncheckedSet (node 1216)
+unsafe call 148:3 uncheckedSet (node 1228)
+unsafe call 149:3 uncheckedSet (node 1242)
+unsafe call 150:3 uncheckedSet (node 1256)
+unsafe call 152:3 uncheckedSet (node 1302)
+unsafe call 153:3 uncheckedSet (node 1314)
+unsafe call 154:3 uncheckedSet (node 1328)
+unsafe call 155:3 uncheckedSet (node 1342)
+unsafe call 157:3 uncheckedSet (node 1388)
+unsafe call 158:3 uncheckedSet (node 1400)
+unsafe call 159:3 uncheckedSet (node 1414)
+unsafe call 160:3 uncheckedSet (node 1428)
+unsafe call 162:3 uncheckedSet (node 1474)
+unsafe call 163:3 uncheckedSet (node 1486)
+unsafe call 164:3 uncheckedSet (node 1500)
+unsafe call 165:3 uncheckedSet (node 1514)
+unsafe call 170:11 uncheckedGet (node 1558)
+unsafe call 170:34 uncheckedGet (node 1564)
+unsafe call 171:11 uncheckedGet (node 1575)
+unsafe call 171:34 uncheckedGet (node 1581)
+unsafe call 171:55 wrappingAdd (node 1586)
+unsafe call 172:11 uncheckedGet (node 1598)
+unsafe call 172:34 uncheckedGet (node 1604)
+unsafe call 172:55 wrappingAdd (node 1609)
+unsafe call 173:11 uncheckedGet (node 1621)
+unsafe call 173:34 uncheckedGet (node 1627)
+unsafe call 173:55 wrappingAdd (node 1632)
+unsafe call 174:11 uncheckedGet (node 1644)
+unsafe call 174:34 uncheckedGet (node 1650)
+unsafe call 174:55 wrappingAdd (node 1655)
+unsafe call 175:11 uncheckedGet (node 1667)
+unsafe call 175:34 uncheckedGet (node 1673)
+unsafe call 175:55 wrappingAdd (node 1678)
+unsafe call 176:11 uncheckedGet (node 1690)
+unsafe call 176:34 uncheckedGet (node 1696)
+unsafe call 176:55 wrappingAdd (node 1701)
+unsafe call 177:11 uncheckedGet (node 1713)
+unsafe call 177:34 uncheckedGet (node 1719)
+unsafe call 177:55 wrappingAdd (node 1724)
+unsafe call 178:11 uncheckedGet (node 1736)
+unsafe call 178:34 uncheckedGet (node 1742)
+unsafe call 178:55 wrappingAdd (node 1747)
+unsafe call 179:11 uncheckedGet (node 1759)
+unsafe call 179:34 uncheckedGet (node 1765)
+unsafe call 179:55 wrappingAdd (node 1770)
+unsafe call 180:11 uncheckedGet (node 1782)
+unsafe call 180:35 uncheckedGet (node 1788)
+unsafe call 180:56 wrappingAdd (node 1793)
+unsafe call 181:11 uncheckedGet (node 1805)
+unsafe call 181:35 uncheckedGet (node 1811)
+unsafe call 181:56 wrappingAdd (node 1816)
+unsafe call 182:11 uncheckedGet (node 1828)
+unsafe call 182:35 uncheckedGet (node 1834)
+unsafe call 182:56 wrappingAdd (node 1839)
+unsafe call 183:11 uncheckedGet (node 1851)
+unsafe call 183:35 uncheckedGet (node 1857)
+unsafe call 183:56 wrappingAdd (node 1862)
+unsafe call 184:11 uncheckedGet (node 1874)
+unsafe call 184:35 uncheckedGet (node 1880)
+unsafe call 184:56 wrappingAdd (node 1885)
+unsafe call 185:11 uncheckedGet (node 1897)
+unsafe call 185:35 uncheckedGet (node 1903)
+unsafe call 185:56 wrappingAdd (node 1908)
+unsafe call 452:34 uncheckedGet (node 4213)
+unsafe call 453:5 uncheckedSet (node 4226)
+unsafe call 453:31 uncheckedGet (node 4236)
+unsafe call 460:5 uncheckedSet (node 4286)
+unsafe call 461:13 uncheckedGet (node 4296)
+unsafe call 461:39 uncheckedGet (node 4305)
 const CT_POLY1305_HIGH_BIT: i32 = 16777216
 function ctChacha20Word(buf: u8[], at: i32): u32 -> @ctChacha20Word
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -293,18 +293,107 @@ function ctChacha20XorInto(state: u32[], src: u8[], srcAt: i32, len: i32, dst: u
   local +3:13 word: u32 (const)
   local +22:15 k: i32 (let)
   callee +34:3 wipe<u32[]> -> @nish.wipe$arr.u32
-function ctPoly1305AbsorbWhole(h: u64[], r: u64[], buf: u8[], len: i32): void -> @ctPoly1305AbsorbWhole [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+function ctPoly1305Blocks26(h: u64[], r: u64[], m: u8[], end: i32, high: u64): void -> @ctPoly1305Blocks26 [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ctPoly1305Block
-  calls: ctPoly1305Block
+  escaping: high
+  calls: ctPoly1305Block nish_panic_overflow
   pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Block#0
   pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Block#1
-  pointer buf: size=0 writesThrough=false captured=false passedTo=ctPoly1305Block#2
+  pointer m: size=0 writesThrough=false captured=false passedTo=ctPoly1305Block#2
+  stackSites=0 stackLocals=0
+  local +0:12 at: i32 (let)
+  callee +1:5 ctPoly1305Block -> @ctPoly1305Block
+function ctPoly1305Clamp64(key: u8[], r: u64[]): void -> @ctPoly1305Clamp64 [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: ctPoly1305Le64
+  pointer key: size=0 writesThrough=false captured=false passedTo=ctPoly1305Le64#0 ctPoly1305Le64#0
+  pointer r: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:9 hi: u64 (const)
+  callee -1:19 ctPoly1305Le64 -> @ctPoly1305Le64
+  callee +0:10 ctPoly1305Le64 -> @ctPoly1305Le64
+function ctPoly1305Blocks64(h: u64[], r: u64[], m: u8[], end: i32, high: u64): void -> @ctPoly1305Blocks64 [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: ctPoly1305Le64 nish_panic_overflow
+  pointer h: size=0 writesThrough=true captured=false
+  pointer r: size=0 writesThrough=false captured=false
+  pointer m: size=0 writesThrough=false captured=false passedTo=ctPoly1305Le64#0 ctPoly1305Le64#0
+  stackSites=0 stackLocals=0
+  local -37:9 r0: u64 (const)
+  local -37:14 r1: u64 (const)
+  local -37:18 s1: u64 (const)
+  local -36:7 h0: u64 (let)
+  local -35:7 h1: u64 (let)
+  local -34:7 h2: u64 (let)
+  local -33:12 at: i32 (let)
+  local -32:11 lo: u64 (const)
+  callee -32:21 ctPoly1305Le64 -> @ctPoly1305Le64
+  local -31:11 hi: u64 (const)
+  callee -31:21 ctPoly1305Le64 -> @ctPoly1305Le64
+  local -29:11 k0: u64 (const)
+  local -27:11 k1: u64 (const)
+  local -25:11 k2: u64 (const)
+  local -20:11 p0: u64 (const)
+  local -19:11 d0: u64 (const)
+  local -18:11 c0: u64 (const)
+  local -17:11 e0: u64 (const)
+  local -16:11 p1: u64 (const)
+  local -15:11 t1: u64 (const)
+  local -14:11 c1: u64 (const)
+  local -13:11 e1: u64 (const)
+  local -12:11 d1: u64 (const)
+  local -11:11 c2: u64 (const)
+  local -10:11 d2: u64 (const)
+  local -7:11 fold: u64 (const)
+  local -5:11 c3: u64 (const)
+  local -3:11 c4: u64 (const)
+function ctPoly1305Finish64(h: u64[], key: u8[], tag: u8[]): void -> @ctPoly1305Finish64 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: ctPoly1305Le64
+  pointer h: size=0 writesThrough=false captured=false
+  pointer key: size=0 writesThrough=false captured=false passedTo=ctPoly1305Le64#0 ctPoly1305Le64#0
+  pointer tag: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:9 h0: u64 (const)
+  local -12:14 h1: u64 (const)
+  local -11:9 g0: u64 (const)
+  local -10:9 c0: u64 (const)
+  local -9:9 g1: u64 (const)
+  local -8:9 c1: u64 (const)
+  local -7:9 keep: u64 (const)
+  local -5:9 s0: u64 (const)
+  callee -5:19 ctPoly1305Le64 -> @ctPoly1305Le64
+  local -4:9 f0: u64 (const)
+  local -3:9 c2: u64 (const)
+  local -2:9 f1: u64 (const)
+  callee -2:44 ctPoly1305Le64 -> @ctPoly1305Le64
+  local -1:12 i: i32 (let)
+function ctPoly1305Blocks(h: u64[], r: u64[], m: u8[], end: i32, whole: boolean): void -> @ctPoly1305Blocks [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ctPoly1305Blocks64
+  escaping: end
+  calls: ctPoly1305Blocks26 ctPoly1305Blocks64
+  pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Blocks64#0 ctPoly1305Blocks26#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#1 ctPoly1305Blocks26#1
+  pointer m: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks64#2 ctPoly1305Blocks26#2
+  stackSites=0 stackLocals=0
+  callee +0:5 ctPoly1305Blocks64 -> @ctPoly1305Blocks64
+  callee +2:5 ctPoly1305Blocks26 -> @ctPoly1305Blocks26
+function ctPoly1305AbsorbWhole(h: u64[], r: u64[], buf: u8[], len: i32): void -> @ctPoly1305AbsorbWhole [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ctPoly1305Blocks
+  calls: ctPoly1305Blocks
+  pointer h: size=0 writesThrough=true captured=false passedTo=ctPoly1305Blocks#0
+  pointer r: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=ctPoly1305Blocks#2
   stackSites=0 stackLocals=0
   local +0:9 whole: i32 (const)
   local +1:9 end: i32 (const)
-  local +2:12 off: i32 (let)
-  callee +3:5 ctPoly1305Block -> @ctPoly1305Block
+  callee +2:3 ctPoly1305Blocks -> @ctPoly1305Blocks
 function ctChacha20XorIntoToZero(keystream: u32[], dst: u8[]): void -> @ctChacha20XorIntoToZero [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

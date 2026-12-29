@@ -1856,7 +1856,7 @@ export const cryptoChecksSections = () => {
             : `${blocks.length} blocks, ${stray.length} unlike the module's loop body:\n${stray[0] ?? ""}\n--- module:\n${loopBody}`
         )
 
-        // ct_asm_chacha20poly1305's loop copies are the module's text with a `ct`
+        // ct_asm_chacha20poly1305's loop and 64-bit-limb copies are the module's text with a `ct`
         // prefix and an `export`, so a module edit the copy misses fails here, not
         // silently. `ctPoly1305AbsorbWhole` is the head of poly1305Absorb up to the
         // end of its whole-blocks loop; the padded tail stays discipline.
@@ -1871,7 +1871,16 @@ export const cryptoChecksSections = () => {
             new RegExp(`\\nconst ${name} = (?:[^\\n]*\\{\\n[\\s\\S]*?\\n\\}\\n|[^\\n]*[^{\\n]\\n)`)
           )?.[0]
         const drifted = []
-        for (const name of ["chacha20Rotl", "chacha20Core", "chacha20XorInto"]) {
+        for (const name of [
+          "chacha20Rotl",
+          "chacha20Core",
+          "chacha20XorInto",
+          "poly1305Blocks26",
+          "poly1305Clamp64",
+          "poly1305Blocks64",
+          "poly1305Finish64",
+          "poly1305Blocks",
+        ]) {
           const copy = bodyOf(chachaFixture, name)
           if (copy === undefined || copy !== bodyOf(chachaSource, name)) {
             drifted.push(name)
