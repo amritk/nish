@@ -63,7 +63,6 @@ const build = (nishc) => {
     path.join(root, "scripts", "build.sh"),
     ...units.sort().map((f) => path.join(ir, f)),
     path.join(root, "runtime", "runtime-wasm.c"),
-    path.join(here, "..", "hashkey-wasm.c"),
     "-o",
     path.join(out, "openapi-table.wasm"),
     ...link,
