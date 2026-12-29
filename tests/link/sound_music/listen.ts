@@ -1,5 +1,6 @@
 // What a world plays, kept to be measured.
 import { SoundWorld } from "nish/sound/mixer"
+import { sampleAt } from "../sound_measure"
 
 /** The samples `world` gives the left ear in the next `frames`, or a few more: it mixes 128 at a time. */
 export const heard = (world: SoundWorld, frames: i32): f32[] => {
@@ -12,4 +13,13 @@ export const heard = (world: SoundWorld, frames: i32): f32[] => {
     }
   }
   return out
+}
+
+/** The most two sounds differ by from `from` up to `to`. */
+export const apart = (a: f32[], b: f32[], from: i32, to: i32): f64 => {
+  let far: f64 = 0.0
+  for (let i = from; i < to; i++) {
+    far = Math.max(far, Math.abs(sampleAt(a, i) - sampleAt(b, i)))
+  }
+  return far
 }

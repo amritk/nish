@@ -10291,3 +10291,76 @@ build exports the function and has no `main`. The sound comes from:
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `da1c44416` builds, before the
 modules existed.
+
+## WP112 S8: what a whole song costs beside 64 voices
+
+`bench/sound-music.ts` with any argument prints what
+[`nish/sound/music` and `nish/sound/instruments`](guide/using-nish/game-sound.md#music-that-follows-the-game)
+cost: the nanoseconds a stereo frame takes to mix in four scenes, and the time to
+make each instrument and to write the song. The song has seven tracks, one for
+each instrument, in four layers. The 64 other voices are placed in the world and
+move all the time, so each is heard through the ears of `nish/sound/ears`, which
+is the dearest way to mix one:
+
+```sh
+nish bench/sound-music.ts --profile speed --allow-panics --link /tmp/sound-music
+cp /tmp/sound-music /tmp/sound-music-copy
+taskset -c 2 /tmp/sound-music time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `b7bcd3561`.
+
+| scene, ns a frame | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| nothing playing | 4.96 | 3.88 to 6.83 | 4.99 | 3.87 to 9.38 | +0.6 % |
+| the song, 12 voices heard on average | 65.4 | 51.3 to 93.9 | 65.5 | 51.5 to 104.9 | +0.1 % |
+| 64 moving voices | 375 | 293 to 414 | 380 | 293 to 662 | +1.3 % |
+| 64 moving voices and the song | 367 | 292 to 631 | 374 | 288 to 638 | +1.8 % |
+
+| made once, as a game loads | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| the bass, ms | 4.74 | 3.68 to 5.43 | 4.73 | 3.68 to 6.09 | -0.2 % |
+| the plucked string, ms | 3.77 | 2.97 to 4.34 | 3.79 | 2.98 to 4.82 | +0.6 % |
+| the pad, ms | 12.32 | 9.62 to 14.23 | 12.24 | 9.61 to 14.63 | -0.6 % |
+| the lead, ms | 5.16 | 4.06 to 6.14 | 5.17 | 4.04 to 6.39 | +0.1 % |
+| the electric piano, ms | 8.91 | 6.99 to 12.99 | 8.91 | 6.96 to 12.57 | +0.0 % |
+| the bells, ms | 2.03 | 1.60 to 2.44 | 2.04 | 1.59 to 2.51 | +0.5 % |
+| the drum kit, ms | 3.87 | 3.01 to 5.47 | 3.87 | 3.07 to 5.32 | -0.0 % |
+| the song's text, us | 27.6 | 20.2 to 128.9 | 25.1 | 20.4 to 33.0 | -9.3 % |
+
+The machine is shared, so the spreads are wide and a gap between two rows that
+lies inside them says nothing. The third and fourth scenes are such a pair: the
+mixer hears 64 voices at the most, so a song beside 64 others takes some of
+their places instead of adding to them.
+
+The budget is 3 % of one core for 64 voices, a room and a full song, which is
+625 ns a frame at 48,000 frames a second. The fourth scene takes 367 ns, or
+1.8 %. Its slowest round of 42, at 638 ns, is over by 2 %. `nish/sound` has no
+room yet, so this does not count one. What is left for it is about 258 ns a
+frame.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one note: `new SoundWorld()`, `add` of 128 samples, `playNote` and one `mix`.
+- one song: a bass, a `Song` of one track, one section and one pattern, then
+  `play`, `update` and one `mix`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one note | 50,616 | 45,256 | 27,525 |
+| one song | 120,960 | 117,200 | 66,530 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files, and the second row's two native ones, are byte for byte what the compiler
+at `b7bcd3561` builds, before the modules existed. The second row's wasm file is
+the same size there.

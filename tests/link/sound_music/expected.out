@@ -31,7 +31,8 @@ PASS  a kit rendered 800 samples a frame is the one rendered at once
 PASS  an instrument says when the bank had no room
 PASS  the notes that had no room are no sound, and the others play
 PASS  a note that is not rendered yet has no sound
-PASS  a range past the ends is held to them, and a length that is no number is a second
+PASS  a range past the ends is held to them
+PASS  a length that is no number is a second
 PASS  a length is held to a tenth of a second to ten
 PASS  a note that is not one
 PASS  a note with no octave
@@ -45,6 +46,7 @@ PASS  a note too high
 PASS  an empty pattern
 PASS  a bar with no steps
 PASS  five steps in four beats
+PASS  more steps than a bar can have
 PASS  more bars than the section
 PASS  a track that is not there
 PASS  a letter that is not ASCII
@@ -103,9 +105,16 @@ PASS  a rest does not reach back
 PASS  a rest silences every note of a chord
 PASS  and does not click
 PASS  a bass plays one note at a time
+PASS  the notes of one step on a bass sound together
 PASS  a pad plays as many as are written
 PASS  a closed hat ends an open one
 PASS  another drum does not
+PASS  32 notes of one track ring at once
+PASS  stop ends every one of 32 notes
+PASS  a rest ends every one of 32 notes
+PASS  play ends every one of 32 notes
+PASS  stop ends the notes of a song that has played 320
+PASS  the first of 32 bass notes started at once still sounds
 PASS  a pattern that is not text is placed
 PASS  a bar written while the other plays is heard, and nothing past its end is
 PASS  an instrument that is not rendered is silent
@@ -115,10 +124,14 @@ PASS  a section that is not there is refused
 PASS  the section stays to the end of its bar
 PASS  the last section asked for starts on the next bar, and goes on
 PASS  a change asked for one frame before the bar makes it
+PASS  going to the section that plays starts it from its first bar
 PASS  a section goes on to the one that follows it, which goes round
 PASS  a stinger that is not there is refused
 PASS  a stinger plays now when no section does, and once
 PASS  a stinger plays over the top from the next beat
+PASS  a stinger asked for again plays on to the beat it starts again on
+PASS  a stinger keeps its last note in the frame it starts again in
+PASS  stop ends a stinger, and one that waits to start again
 PASS  a layer that is not there is refused
 PASS  a layer changes at once when nothing plays
 PASS  a layer at 0 is silent
@@ -131,4 +144,4 @@ PASS  a song's layers start at the one asked for
 PASS  layers past the last are held to the last
 PASS  and the world still plays
 PASS  a quiet note is heard among 64 louder effects
-nish/sound/music: 133 passed, 0 failed, 0 skipped
+nish/sound/music: 146 passed, 0 failed, 0 skipped

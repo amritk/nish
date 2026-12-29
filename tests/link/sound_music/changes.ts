@@ -4,8 +4,8 @@ import { Drum, drumKit, Instrument, Timbre } from "nish/sound/instruments"
 import { SOUND_HEARD, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Music, Song } from "nish/sound/music"
 import { Suite } from "nish/testing"
-import { clickSize, peakOf, sampleAt } from "../sound_measure"
-import { heard } from "./listen"
+import { clickSize, peakOf } from "../sound_measure"
+import { apart, heard } from "./listen"
 import { Twin, USUAL } from "./twin"
 
 /** At 120 a beat is 24,000 frames and a bar 96,000. */
@@ -51,6 +51,14 @@ const sections = (t: Suite): void => {
   twin.expect(12.0 * BEAT, Drum.Ride, USUAL)
   twin.run(13.0 * BEAT)
   t.ok("a change asked for one frame before the bar makes it", twin.same() && music.section() === "c")
+
+  const same = roads()
+  same.music.play("a")
+  same.expect(0.0, Drum.Kick, USUAL)
+  same.run(5.0 * BEAT)
+  same.music.goTo("a")
+  same.run(8.0 * BEAT + 1.0)
+  t.ok("going to the section that plays starts it from its first bar", same.music.bar() === 0)
 }
 
 const following = (t: Suite): void => {
@@ -97,6 +105,75 @@ const stingers = (t: Suite): void => {
   over.expect(4.0 * BEAT, Drum.Kick, USUAL)
   over.run(6.0 * BEAT)
   t.ok("a stinger plays over the top from the next beat", over.same())
+}
+
+/** A stinger asked for again while it plays, and one that is stopped. */
+const stingingAgain = (t: Suite): void => {
+  const stung = (tune: string): Twin => {
+    const world = new SoundWorld(480000)
+    const kit = drumKit()
+    kit.renderAll(world)
+    const song = new Song(120.0)
+    const made =
+      song.track("kit", kit, "drums").isOk() &&
+      song.section("a", 1).isOk() &&
+      song.part("a", "kit", "k . . .").isOk() &&
+      song.stinger("win", kit, "drums", tune).isOk()
+    return new Twin(world, made ? song : new Song(120.0))
+  }
+  const short = "t l r s . . . ."
+  const twin = stung(short)
+  const { music } = twin
+  music.play("a")
+  twin.expect(0.0, Drum.Kick, USUAL)
+  twin.run(100.0)
+  music.sting("win")
+  twin.expect(BEAT, Drum.HighTom, USUAL)
+  twin.run(BEAT + 100.0)
+  // The second half of this beat is still the first time round.
+  music.sting("win")
+  twin.run(BEAT + 5000.0)
+  music.sting("win")
+  twin.expect(1.5 * BEAT, Drum.LowTom, USUAL)
+  twin.expect(2.0 * BEAT, Drum.HighTom, USUAL)
+  twin.expect(2.5 * BEAT, Drum.LowTom, USUAL)
+  twin.expect(3.0 * BEAT, Drum.Ride, USUAL)
+  twin.expect(3.5 * BEAT, Drum.Snare, USUAL)
+  twin.expect(4.0 * BEAT, Drum.Kick, USUAL)
+  twin.run(7.0 * BEAT)
+  t.ok("a stinger asked for again plays on to the beat it starts again on", twin.same())
+
+  // One slow frame that holds the last note of the first time round and the beat it starts again on.
+  let late = "t"
+  for (let i: i32 = 1; i < 96; i++) {
+    late = `${late} ${i === 23 ? "l" : "."}`
+  }
+  const slow = stung(late)
+  slow.music.play("a")
+  slow.expect(0.0, Drum.Kick, USUAL)
+  slow.run(100.0)
+  slow.music.sting("win")
+  slow.expect(BEAT, Drum.HighTom, USUAL)
+  slow.run(BEAT + 100.0)
+  slow.music.sting("win")
+  slow.run(2.0 * BEAT - 2000.0)
+  slow.expect(2.0 * BEAT - 1000.0, Drum.LowTom, USUAL)
+  slow.expect(2.0 * BEAT, Drum.HighTom, USUAL)
+  slow.step(4000)
+  slow.expect(3.0 * BEAT - 1000.0, Drum.LowTom, USUAL)
+  slow.expect(4.0 * BEAT, Drum.Kick, USUAL)
+  slow.run(5.0 * BEAT)
+  t.ok("a stinger keeps its last note in the frame it starts again in", slow.same())
+
+  const ended = stung(short)
+  ended.music.sting("win")
+  ended.run(100.0)
+  ended.music.sting("win")
+  ended.music.stop()
+  ended.run(1200.0)
+  ended.peak = 0.0
+  ended.run(4.0 * BEAT)
+  t.ok("stop ends a stinger, and one that waits to start again", ended.peak === 0.0)
 }
 
 /** A drum layer brought in over two beats: silent before, then exactly as if it had always been in. */
@@ -204,17 +281,14 @@ const fight = (song: boolean): f32[] => {
 const crowded = (t: Suite): void => {
   const without = fight(false)
   const having = fight(true)
-  let most: f64 = 0.0
-  for (let i: i32 = 0; i < 4800; i++) {
-    most = Math.max(most, Math.abs(sampleAt(having, i) - sampleAt(without, i)))
-  }
-  t.ok("a quiet note is heard among 64 louder effects", most > 0.002)
+  t.ok("a quiet note is heard among 64 louder effects", apart(having, without, 0, 4800) > 0.002)
 }
 
 export const changes = (t: Suite): void => {
   sections(t)
   following(t)
   stingers(t)
+  stingingAgain(t)
   layers(t)
   clicks(t)
   shifting(t)

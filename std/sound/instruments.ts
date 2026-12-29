@@ -80,7 +80,7 @@ export enum Drum {
   Clap,
   /** The hi-hat, closed: short. */
   Hat,
-  /** The hi-hat, open: it rings until a closed one stops it. */
+  /** The hi-hat, open: it rings. `nish/sound/music` ends it at the next closed one of the same track. */
   OpenHat,
   /** The larger tom. */
   LowTom,
@@ -153,7 +153,7 @@ const semitones = (n: f64): f64 => Math.exp((n * Math.log(2.0)) / 12.0)
  * @param note the note's number, with 60 for C4
  * @returns the pitch
  */
-export const noteHz = (note: i32): f64 => 440.0 * Math.exp(((toF64(note) - 69.0) * Math.log(2.0)) / 12.0)
+export const noteHz = (note: i32): f64 => 440.0 * semitones(toF64(note) - 69.0)
 
 /**
  * The note number a drum has in the drum kit.
@@ -161,28 +161,7 @@ export const noteHz = (note: i32): f64 => 440.0 * Math.exp(((toF64(note) - 69.0)
  * @param drum which drum
  * @returns its number, from 0
  */
-export const drumNote = (drum: Drum): i32 => {
-  switch (drum) {
-    case Drum.Kick:
-      return 0
-    case Drum.Snare:
-      return 1
-    case Drum.Clap:
-      return 2
-    case Drum.Hat:
-      return 3
-    case Drum.OpenHat:
-      return 4
-    case Drum.LowTom:
-      return 5
-    case Drum.HighTom:
-      return 6
-    case Drum.Ride:
-      return 7
-    default:
-      return 8
-  }
-}
+export const drumNote = (drum: Drum): i32 => enumOrdinal(drum)
 
 /** How long each drum rings, in seconds, by note number. */
 const drumSeconds = (note: i32): f64 => {
@@ -220,19 +199,23 @@ const tailOf = (timbre: Timbre): f64 => {
   }
 }
 
-/** The pitches a struck bell or cymbal rings at. */
-const modePitches = (timbre: Timbre, hz: f64): f64[] =>
-  timbre === Timbre.Bells
-    ? [hz, hz * 2.756, hz * 5.404, hz * 8.933]
-    : [2710.0, 3340.0, 4130.0, 5270.0, 5980.0, 7110.0, 8420.0, 9650.0]
-
-const modeDecays = (timbre: Timbre, seconds: f64): f64[] =>
-  timbre === Timbre.Bells
-    ? [seconds * 1.4, seconds * 0.7, seconds * 0.35, seconds * 0.2]
-    : [seconds, seconds * 1.1, seconds, seconds * 0.9, seconds, seconds * 0.8, seconds * 0.8, seconds * 0.7]
-
-const modeLevels = (timbre: Timbre): f64[] =>
-  timbre === Timbre.Bells ? [1.0, 0.4, 0.22, 0.1] : [0.5, 0.7, 0.6, 0.9, 0.7, 1.0, 0.8, 0.6]
+/** What a struck bell or cymbal rings with: its pitches, how long each lasts and how loud it is. */
+const modesFor = (timbre: Timbre, hz: f64, seconds: f64): Modes => {
+  if (timbre === Timbre.Bells) {
+    return new Modes(
+      SOUND_RATE,
+      [hz, hz * 2.756, hz * 5.404, hz * 8.933],
+      [seconds * 1.4, seconds * 0.7, seconds * 0.35, seconds * 0.2],
+      [1.0, 0.4, 0.22, 0.1]
+    )
+  }
+  return new Modes(
+    SOUND_RATE,
+    [2710.0, 3340.0, 4130.0, 5270.0, 5980.0, 7110.0, 8420.0, 9650.0],
+    [seconds, seconds * 1.1, seconds, seconds * 0.9, seconds, seconds * 0.8, seconds * 0.8, seconds * 0.7],
+    [0.5, 0.7, 0.6, 0.9, 0.7, 1.0, 0.8, 0.6]
+  )
+}
 
 /** One note being worked out, a few blocks at a time. */
 class Maker {
@@ -272,12 +255,7 @@ class Maker {
     if (timbre === Timbre.Pluck) {
       this.pluck.strike(hz, 1.0, seconds * 1.4, 0.35)
     }
-    this.modes = new Modes(
-      SOUND_RATE,
-      modePitches(timbre, hz),
-      modeDecays(timbre, seconds),
-      modeLevels(timbre)
-    )
+    this.modes = modesFor(timbre, hz, seconds)
     if (drums || timbre === Timbre.Bells) {
       this.modes.strike(1.0)
     }
@@ -509,7 +487,7 @@ export class Instrument {
 
   /**
    * An instrument with nothing rendered yet. Each four notes of its range take
-   * `seconds` of the bank, so two octaves of 1.5 seconds take 9 of its 60.
+   * `seconds` of the bank, so 24 notes of 1.5 seconds take 9 of its 60.
    *
    * @param timbre what it sounds like. For `Timbre.Drums` the rest is ignored:
    *   `drumKit` is the short way to say it
@@ -552,9 +530,10 @@ export class Instrument {
    * the bank. Call it while the game loads, once a frame until it says there
    * is no more.
    *
-   * @param world the mixer to put the notes in: the same one every time
+   * @param world the mixer to put the notes in: the same one every time. The
+   *   instrument plays there and nowhere else
    * @param samples how much to do, in samples of sound; at least one block of
-   *   64 is done
+   *   64 is done, and at most what is left of one note
    * @returns true while there is more to do
    */
   render(world: SoundWorld, samples: i32): boolean {
@@ -585,10 +564,11 @@ export class Instrument {
   }
 
   /**
-   * Work out every note now. A second of sound takes about a hundredth of one,
-   * so this is for a program that has nothing to draw meanwhile.
+   * Work out every note now. Ten seconds of sound take around a hundredth of
+   * one, so this is for a program that has nothing to draw meanwhile.
    *
-   * @param world the mixer to put the notes in
+   * @param world the mixer to put the notes in, where the instrument plays. An
+   *   instrument that is done already adds nothing to a second one
    * @returns false when the bank had no room for some of them
    */
   renderAll(world: SoundWorld): boolean {

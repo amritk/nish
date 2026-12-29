@@ -4,7 +4,7 @@ import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Bar, Music, Pattern, REST, Song } from "nish/sound/music"
 import { Suite } from "nish/testing"
 import { clickSize, peakOf, sampleAt } from "../sound_measure"
-import { heard } from "./listen"
+import { apart, heard } from "./listen"
 import { frameOf, Twin, USUAL } from "./twin"
 
 const TEN_MINUTES: f64 = 28800000.0
@@ -127,15 +127,6 @@ const loudest = (xs: f32[], from: i32, to: i32): f64 => {
   return most
 }
 
-/** The most two sounds differ by from `from` up to `to`. */
-const apart = (a: f32[], b: f32[], from: i32, to: i32): f64 => {
-  let far: f64 = 0.0
-  for (let i = from; i < to; i++) {
-    far = Math.max(far, Math.abs(sampleAt(a, i) - sampleAt(b, i)))
-  }
-  return far
-}
-
 const cutting = (t: Suite): void => {
   // A rest at the second beat, frame 24000. A stop takes 240 frames, and starts within 128 of its place.
   const chords = (): Instrument => new Instrument(Timbre.Pad, 57, 64, 3.0)
@@ -152,6 +143,9 @@ const cutting = (t: Suite): void => {
   t.ok("a bass plays one note at a time", apart(two, second, 24400, 48000) === 0.0 && peakOf(second) > 0.1)
   const pads = playedBy(chords(), "A3 E4 . .", 48000)
   const alone = playedBy(chords(), ". E4 . .", 48000)
+  const both = playedBy(bass(), "A1+A2 . . .", 48000)
+  const upper = playedBy(bass(), "A2 . . .", 48000)
+  t.ok("the notes of one step on a bass sound together", apart(both, upper, 9600, 24000) > 0.05)
   t.ok("a pad plays as many as are written", apart(pads, alone, 24400, 48000) > 0.05)
 
   const open = playedBy(drumKit(), "o k . . . . . .", 24000)
@@ -160,6 +154,80 @@ const cutting = (t: Suite): void => {
   t.ok("a closed hat ends an open one", apart(closed, hat, 12400, 24000) === 0.0 && peakOf(hat) > 0.05)
   const kick = playedBy(drumKit(), ". k . . . . . .", 24000)
   t.ok("another drum does not", apart(open, kick, 12400, 24000) > 0.001)
+}
+
+/** One bar of sixteen times `step`, for more notes than a hand has fingers. */
+const sixteen = (step: string): string => {
+  let text = step
+  for (let i: i32 = 1; i < 16; i++) {
+    text = `${text} ${step}`
+  }
+  return text
+}
+
+/** Tracks that have started far more notes than ring in a usual song. */
+const crowds = (t: Suite): void => {
+  const pad = new Instrument(Timbre.Pad, 57, 64, 8.0)
+  const world = new SoundWorld(960000)
+  pad.renderAll(world)
+  const song = new Song(120.0)
+  const made =
+    song.track("p", pad, "l").isOk() &&
+    song.section("a", 2).isOk() &&
+    song.part("a", "p", `${sixteen("A3+E4")} | - . . .`).isOk() &&
+    song.section("b", 1).isOk() &&
+    song.part("b", "p", ".").isOk()
+  const music = new Music(world, song)
+  music.play("a")
+  for (let i: i32 = 0; i < 90000; i += 128) {
+    music.update(128)
+    heard(world, 128)
+  }
+  t.ok("32 notes of one track ring at once", made && world.voiceCount() === 32)
+  music.stop()
+  heard(world, 1024)
+  t.ok("stop ends every one of 32 notes", world.voiceCount() === 0)
+
+  music.play("a")
+  for (let i: i32 = 0; i < 97024; i += 128) {
+    music.update(128)
+    heard(world, 128)
+  }
+  t.ok("a rest ends every one of 32 notes", world.voiceCount() === 0)
+
+  music.play("a")
+  music.update(90000)
+  heard(world, 90000)
+  music.play("b")
+  heard(world, 1024)
+  t.ok("play ends every one of 32 notes", world.voiceCount() === 0)
+
+  // Ten bars of notes that end by themselves, more of them than the world has voices.
+  const short = new Instrument(Timbre.Pad, 57, 64, 1.0)
+  short.renderAll(world)
+  const long = new Song(120.0)
+  const looped = long.track("p", short, "l").isOk() && long.section("a", 1).isOk() && long.part("a", "p", sixteen("A3+E4")).isOk()
+  const round = new Music(world, long)
+  round.play("a")
+  for (let i: i32 = 0; i < 960000; i += 128) {
+    round.update(128)
+    heard(world, 128)
+  }
+  const rang = world.voiceCount()
+  round.stop()
+  heard(world, 1024)
+  t.ok("stop ends the notes of a song that has played 320", looped && rang > 8 && world.voiceCount() === 0)
+
+  // The whole bar is asked for at once, so nothing can end before it is mixed.
+  const bass = new Instrument(Timbre.Bass, 33, 45, 1.0)
+  const other = new SoundWorld(960000)
+  bass.renderAll(other)
+  const low = new Song(120.0)
+  const written = low.track("b", bass, "l").isOk() && low.section("a", 2).isOk() && low.part("a", "b", sixteen("A1")).isOk()
+  const line = new Music(other, low)
+  line.play("a")
+  line.update(192000)
+  t.ok("the first of 32 bass notes started at once still sounds", written && peakOf(heard(other, 5000)) > 0.1)
 }
 
 /** Notes a program writes as the song plays, into bars it uses again. */
@@ -210,7 +278,7 @@ const silences = (t: Suite): void => {
   other.play("a")
   const before = world.refused()
   other.update(96000)
-  t.ok("a world with no voice left refuses the notes and counts them", again && world.refused() >= before)
+  t.ok("a world with no voice left refuses the notes and counts them", again && before === 1 && world.refused() === 5)
 }
 
 export const sequencer = (t: Suite): void => {
@@ -219,6 +287,7 @@ export const sequencer = (t: Suite): void => {
   missing(t)
   starting(t)
   cutting(t)
+  crowds(t)
   placing(t)
   silences(t)
 }

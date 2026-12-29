@@ -16,7 +16,7 @@ import {
 import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { heard } from "./listen"
+import { apart, heard } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -169,10 +169,7 @@ const played = (samples: i32): f32[] => {
 const rendering = (t: Suite): void => {
   const whole = played(480000)
   const slices = played(800)
-  let far: f64 = 0.0
-  for (let i: i32 = 0; i < toI32(whole.length); i++) {
-    far = Math.max(far, Math.abs(sampleAt(whole, i) - sampleAt(slices, i)))
-  }
+  const far = apart(whole, slices, 0, toI32(whole.length))
   t.ok("a kit rendered 800 samples a frame is the one rendered at once", far === 0.0 && peakOf(whole) > 0.1)
 
   // Room for one note of a second and not for two.
@@ -190,8 +187,13 @@ const rendering = (t: Suite): void => {
   const odd = new Instrument(Timbre.Pluck, 2000000000, -2000000000, NAN)
   const world = new SoundWorld(480000)
   t.ok(
-    "a range past the ends is held to them, and a length that is no number is a second",
+    "a range past the ends is held to them",
     odd.lowest === HIGHEST_NOTE && odd.highest === HIGHEST_NOTE && odd.renderAll(world)
+  )
+  const timeless = (): Instrument => new Instrument(Timbre.Pluck, 60, 60, NAN)
+  t.ok(
+    "a length that is no number is a second",
+    timeless().renderAll(new SoundWorld(50000)) && !timeless().renderAll(new SoundWorld(46000))
   )
   t.ok(
     "a length is held to a tenth of a second to ten",

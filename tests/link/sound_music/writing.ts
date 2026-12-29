@@ -37,6 +37,11 @@ const refusals = (t: Suite): void => {
   t.eqStr("an empty pattern", wrote("bass", ""), "road, bass, bar 1, position 0: the bar is empty; write . for a bar with nothing new")
   t.eqStr("a bar with no steps", wrote("bass", "A1 |"), "road, bass, bar 2, position 4: the bar is empty; write . for a bar with nothing new")
   t.eqStr("five steps in four beats", wrote("bass", ". . . . ."), "road, bass, bar 1, position 0: 5 steps do not divide a bar of 4 beats evenly")
+  let many = "."
+  for (let i: i32 = 1; i < 200; i++) {
+    many = `${many} .`
+  }
+  t.eqStr("more steps than a bar can have", wrote("bass", many), "road, bass, bar 1, position 0: 200 steps do not divide a bar of 4 beats evenly")
   t.eqStr("more bars than the section", wrote("bass", ".|.|.|."), "road, bass: 4 bars are more than the section's 3")
   t.eqStr("a track that is not there", wrote("brass", "."), `road: the song has no track "brass"`)
   t.eqStr("a letter that is not ASCII", wrote("bass", ". \u00e94"), `road, bass, bar 1, position 2: "\u00e94" is not a note`)

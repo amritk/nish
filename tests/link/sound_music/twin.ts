@@ -84,7 +84,8 @@ export class Twin {
     }
   }
 
-  private step(frames: i32, updated: boolean): void {
+  /** Mix both worlds by one frame of the game, of at most 4,096 samples. */
+  step(frames: i32, updated: boolean = true): void {
     const { other, due, played } = this
     if (updated) {
       this.music.update(frames)

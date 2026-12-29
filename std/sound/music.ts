@@ -37,9 +37,10 @@
  * - `.` for nothing new: the note before rings on;
  * - `-` for silence: the track's notes stop there.
  *
- * `!` after a note makes it louder and `?` makes it quieter. A bass or a lead
- * plays one note at a time, so its next note ends the one before, and a closed
- * hi-hat ends an open one.
+ * `!` after a note makes it louder and `?` makes it quieter. The next note of a
+ * bass or a lead ends what the track played before it, and a closed hi-hat ends
+ * an open one of the same track. Notes written together sound together on every
+ * instrument.
  *
  * Text is read once, when it is given. A mistake is refused with a `SongError`
  * that names the section, the track and the place in the text. Nothing fails
@@ -57,7 +58,7 @@
  * Pure: no capability, no I/O and no clock but the world's count of frames.
  */
 import { Drum, drumNote, Instrument, Timbre } from "nish/sound/instruments"
-import { SOUND_LAYERS, SOUND_NO_SOUND, SOUND_NO_VOICE, SoundWorld } from "nish/sound/mixer"
+import { SOUND_LAYERS, SOUND_NO_SOUND, SOUND_NO_VOICE, SOUND_VOICES, SoundWorld } from "nish/sound/mixer"
 
 /**
  * How finely a beat is divided. A note's `start` counts these, so an eighth
@@ -76,9 +77,6 @@ const QUIET: f64 = 0.45
 /** The most bars a section or a pattern has. */
 const LONGEST: i32 = 256
 
-/** The notes of one track that can still be cut short. Older ones ring out. */
-const HELD: i32 = 16
-
 /** The shortest a layer takes to come or go, in frames: 20 ms, too slow to click. */
 const SHORTEST_FADE: f64 = 960.0
 
@@ -95,20 +93,12 @@ const within = (x: f64, low: f64, high: f64, other: f64): f64 => {
   return x < low ? low : other
 }
 
-/** Hold a whole number to 0 to `high`. */
-const held = (n: i32, high: i32): i32 => {
-  if (n < 0) {
-    return 0
+/** Hold a whole number to `low` to `high`. */
+const held = (n: i32, low: i32, high: i32): i32 => {
+  if (n < low) {
+    return low
   }
   return n > high ? high : n
-}
-
-/** Hold a number of beats to what a bar can have. */
-const beatsIn = (beats: i32): i32 => {
-  if (beats < 1) {
-    return 1
-  }
-  return beats > 16 ? 16 : beats
 }
 
 /** Why a song could not be written as asked. */
@@ -428,7 +418,7 @@ class Reader {
   private steps(from: i32, to: i32): i32 {
     let count: i32 = 0
     let gap = true
-    for (let i = from; i < to && count <= this.size; i = after(i)) {
+    for (let i = from; i < to; i = after(i)) {
       const space = isGap(byteAt(this.text, i))
       if (gap && !space) {
         count = after(count)
@@ -541,7 +531,7 @@ export class Song {
    */
   constructor(tempo: f64, beats: i32 = 4) {
     this.tempo = within(tempo, 20.0, 400.0, 120.0)
-    this.beats = beatsIn(beats)
+    this.beats = held(beats, 1, 16)
   }
 
   /**
@@ -781,6 +771,16 @@ export class Song {
   }
 
   /**
+   * How many layers the song uses. When it plays from the world's layer 0, a
+   * second song at the same time can take the layers from this one on.
+   *
+   * @returns the number, 0 to 16
+   */
+  layerCount(): i32 {
+    return toI32(this.layers.length)
+  }
+
+  /**
    * The number of a section, counted in the order they were added.
    *
    * @param name the section
@@ -824,12 +824,18 @@ class Line {
   private readonly song: Song
   private readonly world: SoundWorld
   private pattern: Pattern
-  private readonly held: Sounding[] = []
+  /**
+   * The notes that sound, in its first `used` places. There is one for every
+   * voice of the world, so a note that can still be heard always has a place.
+   */
+  private readonly ringing: Sounding[] = []
+  private used: i32 = 0
   private readonly layer: i32
   private readonly step: f64
   private bar: i32 = 0
   private next: i32 = 0
-  private slot: i32 = 0
+  /** The frame a stinger that plays starts again on; less than 0 when it does not. */
+  private again: f64 = -1.0
   private readonly single: boolean
   private on: boolean = false
 
@@ -842,8 +848,8 @@ class Line {
     this.step = framesPerStep(song)
     const timbre = player.instrument.timbre
     this.single = timbre === Timbre.Bass || timbre === Timbre.Lead
-    for (let i: i32 = 0; i < HELD; i++) {
-      this.held.push(new Sounding())
+    for (let i: i32 = 0; i < SOUND_VOICES; i++) {
+      this.ringing.push(new Sounding())
     }
   }
 
@@ -859,7 +865,34 @@ class Line {
     this.origin = origin
     this.from = from
     this.next = 0
+    this.again = -1.0
     this.on = true
+  }
+
+  /** Play a stinger from the frame `at`. One that plays goes on until then. */
+  strike(at: f64): void {
+    if (this.on) {
+      this.again = at
+    } else {
+      this.enter(this.pattern, 0, at, 0.0)
+    }
+  }
+
+  /** Start every note of a stinger that falls before the frame `end`. */
+  run(now: f64, end: f64): void {
+    const { again } = this
+    if (again >= 0.0 && again < end) {
+      this.roll(now, again)
+      this.enter(this.pattern, 0, again, 0.0)
+    }
+    this.roll(now, end)
+  }
+
+  private roll(now: f64, end: f64): void {
+    this.play(now, end)
+    while (this.turn(end)) {
+      this.play(now, end)
+    }
   }
 
   /** Go on to the pattern's next bar, or rest after its last, once this one ends before `end`. */
@@ -911,13 +944,13 @@ class Line {
   private start(pitch: i32, level: f64, at: f64): void {
     const { world, player } = this
     if (pitch === REST) {
-      this.cutAll(at)
+      this.cut(REST, at)
       return
     }
     if (this.single) {
-      this.cutAll(at)
+      this.cut(REST, at)
     } else if (player.instrument.timbre === Timbre.Drums && pitch === drumNote(Drum.Hat)) {
-      this.cutPitch(drumNote(Drum.OpenHat), at)
+      this.cut(drumNote(Drum.OpenHat), at)
     }
     const sound = player.instrument.soundOf(pitch)
     if (sound === SOUND_NO_SOUND) {
@@ -930,59 +963,60 @@ class Line {
     }
     // In a loud fight the tune keeps its notes, and one distant sound more is left out.
     world.setPriority(voice, 1)
-    const slot = this.slot
-    if (slot < 0 || slot >= toI32(this.held.length)) {
+    const { ringing, used } = this
+    if (used < 0 || used >= toI32(ringing.length)) {
       return
     }
-    const taken = this.held[slot]
-    if (taken.cut >= 0.0) {
-      world.stop(taken.voice)
-    }
-    taken.start = at
-    taken.cut = -1.0
-    taken.voice = voice
-    taken.pitch = pitch
-    this.slot = slot + 1 < HELD ? slot + 1 : 0
+    const note = ringing[used]
+    note.start = at
+    note.cut = -1.0
+    note.voice = voice
+    note.pitch = pitch
+    this.used = after(used)
   }
 
-  /** Cut every note that started before the frame `at`. The notes of one chord start together. */
-  private cutAll(at: f64): void {
-    for (const note of this.held) {
-      if (note.voice !== SOUND_NO_VOICE && note.cut < 0.0 && note.start < at) {
+  /**
+   * Cut the notes of one pitch that started before the frame `at`, or every
+   * note for `REST`, which no note that sounds has. The notes of one chord
+   * start together, so they do not cut each other.
+   */
+  private cut(pitch: i32, at: f64): void {
+    const { ringing, used } = this
+    for (let i: i32 = 0; i < used && i < toI32(ringing.length); i++) {
+      const note = ringing[i]
+      if ((pitch === REST || note.pitch === pitch) && note.cut < 0.0 && note.start < at) {
         note.cut = at
       }
     }
   }
 
-  private cutPitch(pitch: i32, at: f64): void {
-    for (const note of this.held) {
-      if (note.voice !== SOUND_NO_VOICE && note.pitch === pitch && note.cut < 0.0 && note.start < at) {
-        note.cut = at
-      }
-    }
-  }
-
-  /** Stop the notes whose cut has come. */
+  /** Stop the notes whose cut has come, and let go of those that have ended. */
   settle(now: f64): void {
-    for (const note of this.held) {
+    const { ringing, used, world } = this
+    let kept: i32 = 0
+    for (let i: i32 = 0; i < used && i < toI32(ringing.length); i++) {
+      const note = ringing[i]
       if (note.cut >= 0.0 && now >= note.cut) {
-        this.world.stop(note.voice)
-        note.voice = SOUND_NO_VOICE
-        note.cut = -1.0
+        world.stop(note.voice)
+      } else if (world.playing(note.voice) && kept >= 0 && kept < toI32(ringing.length)) {
+        // The two change places, so that no place is lost.
+        ringing[i] = ringing[kept]
+        ringing[kept] = note
+        kept++
       }
     }
+    this.used = kept
   }
 
   /** Stop every note now. */
   hush(): void {
     this.on = false
-    for (const note of this.held) {
-      if (note.voice !== SOUND_NO_VOICE) {
-        this.world.stop(note.voice)
-        note.voice = SOUND_NO_VOICE
-      }
-      note.cut = -1.0
+    this.again = -1.0
+    const { ringing, used } = this
+    for (let i: i32 = 0; i < used && i < toI32(ringing.length); i++) {
+      this.world.stop(ringing[i].voice)
     }
+    this.used = 0
   }
 }
 
@@ -1029,16 +1063,9 @@ export class Music {
     this.step = framesPerStep(song)
     const nothing = new Pattern([])
     // The highest layer the song can start at with its own last one still there.
-    let top: i32 = SOUND_LAYERS - 1
-    for (const track of song.tracks) {
-      const room = SOUND_LAYERS - 1 - (track.layer & 15)
-      top = room < top ? room : top
-    }
-    for (const stinger of song.stingers) {
-      const room = SOUND_LAYERS - 1 - (stinger.player.layer & 15)
-      top = room < top ? room : top
-    }
-    const first = held(firstLayer, top)
+    const used = song.layerCount()
+    const top = used > 0 && used <= SOUND_LAYERS ? SOUND_LAYERS - used : SOUND_LAYERS - 1
+    const first = held(firstLayer, 0, top)
     this.first = first
     for (const track of song.tracks) {
       const layer = shifted(first, track.layer)
@@ -1070,7 +1097,8 @@ export class Music {
 
   /**
    * Go to a section when the bar that plays ends. The last one asked for
-   * before then is the one that plays. When nothing plays, it starts now.
+   * before then is the one that plays, from its first bar, and so is the
+   * section that plays already. When no section plays, this is `play`.
    *
    * @param section the section
    * @returns false when the song has no such section, and then nothing changes
@@ -1107,8 +1135,8 @@ export class Music {
    * @param gain its gain, 0 to 1,000. A layer keeps the gain the world has for
    *   it, which is 1 until something changes it
    * @param beats how long it takes. It takes this long, or as much longer as
-   *   the next beat is away, and 20 ms or more. When nothing plays there is no
-   *   beat to wait for, and 0 is at once. Held to 0 to 1,024
+   *   the next beat is away, and 20 ms or more. When no section plays there is
+   *   no beat to wait for, and 0 is at once. Held to 0 to 1,024
    * @returns false when the song has no such layer
    */
   fade(layer: string, gain: f64, beats: f64): boolean {
@@ -1125,21 +1153,20 @@ export class Music {
   }
 
   /**
-   * Play a stinger over the top, from the next beat, or now when nothing
-   * plays. One that is playing already starts again there.
+   * Play a stinger over the top, from the next beat, or now when no section
+   * plays. One that is playing already goes on until there and starts again.
    *
    * @param stinger the stinger
    * @returns false when the song has no such stinger
    */
   sting(stinger: string): boolean {
     const extras = this.extras
-    const stingers = this.song.stingers
     const i = this.song.stingerNamed(stinger)
-    if (i < 0 || i >= toI32(extras.length) || i >= toI32(stingers.length)) {
+    if (i < 0 || i >= toI32(extras.length)) {
       return false
     }
     const at = this.at < 0 ? this.soonest() : this.beatAt(this.soonest())
-    extras[i].enter(stingers[i].pattern, 0, at, 0.0)
+    extras[i].strike(at)
     return true
   }
 
@@ -1155,16 +1182,13 @@ export class Music {
    */
   update(frames: i32): void {
     const now = this.world.now()
-    const end = now + toF64(held(frames, 2880000))
+    const end = now + toF64(held(frames, 0, 2880000))
     for (const line of this.lines) {
       line.settle(now)
     }
     for (const line of this.extras) {
       line.settle(now)
-      line.play(now, end)
-      while (line.turn(end)) {
-        line.play(now, end)
-      }
+      line.run(now, end)
     }
     this.until = end
     const size = toF64(barSteps(this.song.beats))
@@ -1184,7 +1208,7 @@ export class Music {
   /**
    * The section that plays.
    *
-   * @returns its name, or `""` when nothing plays
+   * @returns its name, or `""` when no section plays
    */
   section(): string {
     const { at } = this
@@ -1195,7 +1219,7 @@ export class Music {
   /**
    * The bar that plays.
    *
-   * @returns its number in the section, from 0; -1 when nothing plays
+   * @returns its number in the section, from 0; -1 when no section plays
    */
   bar(): i32 {
     return this.at < 0 ? -1 : this.atBar
@@ -1205,7 +1229,8 @@ export class Music {
    * How far into the bar the world is, for a game that moves with the music.
    *
    * @returns the beats since the bar started, with their fraction; 0 when
-   *   nothing plays
+   *   no section plays. Once a bar is mixed to its end it is all of the
+   *   bar's beats, because the next bar starts in `update`
    */
   beat(): f64 {
     if (this.at < 0) {

@@ -670,3 +670,164 @@ A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
 does. If your page must run without SIMD, keep to about 32 voices with a place,
 or use the speakers.
+
+## Music that follows the game
+
+`nish/sound/music` plays songs you write in code. A song has **tracks**, each an
+instrument in a named layer, and **sections**, each a number of bars with a
+pattern for every track that plays in it. The music goes round its section, or
+on to the one `follow` names, until the game asks for something else:
+
+<!-- nish:ok -->
+```ts
+import { drumKit, Instrument, Timbre } from "nish/sound/instruments"
+import { SoundWorld } from "nish/sound/mixer"
+import { Music, Song, SongError } from "nish/sound/music"
+
+const FRAMES: i32 = 800 // a sixtieth of a second
+
+const write = (bass: Instrument, bells: Instrument, kit: Instrument): Result<Song, SongError> => {
+  const song = new Song(120.0)
+  song.track("bass", bass, "calm").orReturn()
+  song.track("drums", kit, "fight", 0.8).orReturn()
+  song.stinger("win", bells, "top", "C5 E5 G5 C6!").orReturn()
+
+  song.section("road", 2).orReturn()
+  song.part("road", "bass", "A1 . A1 C2 . . E2 . | G1 . . G1 . B1 . .").orReturn()
+  song.part("road", "drums", "k h s h | k k s h+o").orReturn()
+
+  song.section("boss", 1).orReturn()
+  song.part("boss", "bass", "A1! A1 A2 A1 A1 A1 G1 G1").orReturn()
+  song.part("boss", "drums", "k+x h s h k k s o").orReturn()
+  return Ok(song)
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const bass = new Instrument(Timbre.Bass, 28, 52, 1.0) // E1 to E3, a second each
+  const bells = new Instrument(Timbre.Bells, 72, 84, 2.0)
+  const kit = drumKit()
+  bass.renderAll(world)
+  bells.renderAll(world)
+  kit.renderAll(world)
+
+  const written = write(bass, bells, kit)
+  if (written.isErr()) {
+    console.log(written.error.message)
+    return 1
+  }
+  const music = new Music(world, written.value)
+  music.fade("fight", 0.0, 0.0) // no drums yet
+  music.play("road")
+
+  const out = new Float32Array(1600) // left, right, left, right, ...
+  for (let frame: i32 = 0; frame < 240; frame++) {
+    if (frame === 60) {
+      music.fade("fight", 1.0, 2.0) // the drums come in over two beats
+      music.goTo("boss") // when this bar ends
+      music.sting("win") // on the next beat
+    }
+    if (frame % 60 === 30) {
+      console.log(`frame ${frame}: ${music.section()}, bar ${music.bar()}, beat ${music.beat()}`)
+    }
+    music.update(FRAMES)
+    world.mix(out, FRAMES)
+  }
+  return 0
+}
+```
+
+```
+frame 30: road, bar 0, beat 1
+frame 90: road, bar 0, beat 3
+frame 150: boss, bar 0, beat 1
+frame 210: boss, bar 0, beat 3
+```
+
+The game asked for the fight at frame 60. The boss section came in at frame
+120, where the bar ended, and the tune never broke.
+
+| Call | What it does | When |
+| --- | --- | --- |
+| `play(section)` | starts a section from its first bar | now |
+| `goTo(section)` | changes section | when this bar ends |
+| `fade(layer, gain, beats)` | brings a layer in or out | from now, and there on a beat |
+| `sting(name)` | plays a short tune over the top | on the next beat |
+| `stop()` | stops the song and its stingers | now |
+
+When no section plays there is no beat to wait for. `goTo` and `sting` then start
+now, and `fade` takes just the beats you gave.
+
+Call `update` just before every `mix`, with the same number of frames. It starts
+each note at its own place inside that mix, worked out from the start of the
+song, so a slow frame rate does not make the tune uneven. Music shares the 64
+voices the mixer lets you hear with every other sound, and
+[an exact start needs one of them free](#buses-music-and-layers).
+
+### Writing a pattern
+
+`|` divides the bars and spaces divide a bar into equal steps, so eight steps
+are eighth notes when a bar has four beats:
+
+| Step | Meaning |
+| --- | --- |
+| `A1`, `F#3`, `Bb2` | a note: a letter, a sharp or flat, and an octave. `C4` is middle C |
+| `k` `s` `c` | drums: kick, snare, clap |
+| `h` `o` `r` `x` | closed hi-hat, open hi-hat, ride, crash |
+| `l` `t` | low tom, high tom |
+| `C3+E3+G3`, `k+h` | several at once |
+| `.` | nothing new: the note before rings on |
+| `-` | silence |
+| `!` or `?` after a note | louder, or quieter |
+
+A pattern shorter than its section starts again. `song.swing(0.5)` makes the
+second of each pair of eighth notes late, and `song.swing(1.0)` as late as a
+shuffle.
+
+A mistake in the text is found when you add it, not while the music plays. The
+error names the section, the track, the bar and the place in the text:
+
+<!-- nish:ok -->
+```ts
+import { Instrument, Timbre } from "nish/sound/instruments"
+import { Song, SongError } from "nish/sound/music"
+
+const write = (bass: Instrument): Result<Song, SongError> => {
+  const song = new Song(120.0)
+  song.track("bass", bass, "calm").orReturn()
+  song.section("road", 1).orReturn()
+  song.part("road", "bass", "A1 . H2 .").orReturn()
+  return Ok(song)
+}
+
+export const main = (): i32 => {
+  const written = write(new Instrument(Timbre.Bass, 28, 52, 1.0))
+  if (written.isErr()) {
+    console.log(written.error.message)
+  }
+  return 0
+}
+```
+
+```
+road, bass, bar 1, position 5: "H2" is not a note
+```
+
+### Instruments
+
+`nish/sound/instruments` has seven: `Bass`, `Pluck`, `Pad`, `Lead`,
+`ElectricPiano`, `Bells`, and the drums, which `drumKit` makes. They are worked
+out by the program, so there are no files to load. Each pitched one covers the
+range of notes you give it, and works out one note in every four.
+
+`renderAll` does that at once. To keep a loading screen moving, call
+`render(world, 48000)` once a frame instead, until it answers false: each call
+makes a second of sound at the most. A note that is not made yet plays nothing.
+
+An instrument belongs to the `SoundWorld` it was first rendered into, so make
+new ones for a new world. Every four notes of its range take one ringing time
+of the 60 seconds a `SoundWorld` has room for, so 24 notes of 1.5 seconds take 9. `renderAll` answers false when the room ran out.
+
+Every call and its limits are in the references for
+[`nish/sound/music`](../../reference/sound/music.md) and
+[`nish/sound/instruments`](../../reference/sound/instruments.md).
