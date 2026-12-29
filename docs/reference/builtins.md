@@ -6280,8 +6280,10 @@ declare class Value implements CSized<8> {
 
 Fields may overlap, which is how the members of a C union are written. A
 field that holds a pointer may not, since nothing in the struct says which
-member C wrote last. An offset holds for the target whose header it was read
-from: a struct with a pointer or a `long` in it has others on other targets.
+member C wrote last. A union whose tag says so is one field instead, typed
+as a discriminated union of the members. An offset holds for the target whose
+header it was read from: a struct with a pointer or a `long` in it has others
+on other targets.
 
 ```ts
 type CAt<T, Offset extends number> = T
