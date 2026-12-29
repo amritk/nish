@@ -150,15 +150,8 @@ const outputSections = () => {
   })
 }
 
-export const abiConformanceSections = () => {
-  if (!dealtHere("abiConformance")) {
-    return
-  }
-  if (!HAS_CLANG) {
-    skip("abi-conformance: clang not found")
-    return
-  }
-  outputSections()
+/** The calls of a table of structs, held to clang's functions and run through them. */
+const shapeSections = () => {
   // The chosen shapes name what the classification can get wrong. The random
   // ones, the same on every run, mix them where nobody thought to.
   for (const [name, table] of [
@@ -261,6 +254,17 @@ export const abiConformanceSections = () => {
       )
     } else {
       skip(`abi-conformance: ${name}: the wasm32 round trip needs wasm-ld and a WASI sysroot`)
+    }
+  }
+}
+
+export const abiConformanceSections = () => {
+  if (dealtHere("abiConformance")) {
+    if (HAS_CLANG) {
+      outputSections()
+      shapeSections()
+    } else {
+      skip("abi-conformance: clang not found")
     }
   }
 }
