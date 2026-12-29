@@ -179,9 +179,10 @@ the same noise twice.
 
 For the sounds most games need, you do not have to join the parts yourself.
 `nish/sound/foley` makes footsteps, hits, scrapes and breaks, and
-`nish/sound/effects` makes the short sounds a game answers with. Each call
-returns one whole sound as a new `f32[]`, so call it while the game loads and
-play the result later, as with the bell above.
+`nish/sound/effects` makes the short sounds a game answers with.
+[`nish/sound/guns`](#guns-grenades-and-a-bomb) makes gunfire and explosions, and
+puts a shot in the world. Each call returns one whole sound as a new `f32[]`, so
+call it while the game loads and play the result later, as with the bell above.
 
 The last number of every call is a **seed**. The same seed gives the same sound
 every time. Another seed gives another sound of the same kind, as two real steps
@@ -670,3 +671,142 @@ A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
 does. If your page must run without SIMD, keep to about 32 voices with a place,
 or use the speakers.
+
+## Guns, grenades and a bomb
+
+`nish/sound/guns` makes gunfire and what goes with it. `GunSound` starts as one
+of six guns: `Pistol`, `Smg`, `Rifle`, `Sniper`, `Shotgun` or `MachineGun`. Every
+setting is a field that you can change. Set `suppressed` for a gun with a
+suppressor, `indoors` for one fired in a room, and `distance` for one far away.
+`gunShot` then makes the shot, and another seed makes another shot of the same
+gun:
+
+<!-- nish:ok -->
+```ts
+import {
+  Bomb,
+  bomb,
+  bombBeepGap,
+  Grenade,
+  grenade,
+  Gun,
+  GunSound,
+  gunHandling,
+  gunShot,
+  Handling,
+  handlingSeconds
+} from "nish/sound/guns"
+
+const RATE: i32 = 48000
+
+export const main = (): i32 => {
+  const sound = new GunSound(Gun.Rifle)
+  const open = gunShot(RATE, sound, 1)
+  sound.suppressed = true
+  const quiet = gunShot(RATE, sound, 1)
+  console.log(`a shot of ${open.length} samples, and ${quiet.length} suppressed`)
+
+  // A sound for a hand to match: the animation knows how long it is.
+  const reload = gunHandling(RATE, Handling.MagazineIn, 1)
+  console.log(`a magazine goes in: ${reload.length} samples, ${handlingSeconds(Handling.MagazineIn)} s`)
+
+  // A flash grenade is a bang, and a ringing for whoever was near it.
+  const bang = grenade(RATE, Grenade.Flash, 1)
+  const ringing = grenade(RATE, Grenade.Ringing, 1)
+  console.log(`a flash: ${bang.length} samples, and ${ringing.length} of ringing`)
+
+  // The bomb beeps faster as its 40 seconds run out.
+  const beep = bomb(RATE, Bomb.Beep, 1)
+  console.log(`a beep of ${beep.length} samples`)
+  console.log(`the next is after ${bombBeepGap(40.0, 40.0)} s, and near the end ${bombBeepGap(0.0, 40.0)} s`)
+  return 0
+}
+```
+
+```
+a shot of 60480 samples, and 60480 suppressed
+a magazine goes in: 19200 samples, 0.4 s
+a flash: 72000 samples, and 240000 of ringing
+a beep of 5760 samples
+the next is after 1 s, and near the end 0.1 s
+```
+
+`Handling` has the sounds of the hands: dry fire, a magazine out and in, a bolt,
+a slide, a pump, a draw, and the empty cases that fall. `Grenade` has high
+explosive, a flash and smoke, and `Bomb` has the beep, planting, defusing and the
+blast. `bulletCrack`, `bulletWhiz` and `ricochet` make the sounds of a bullet.
+All of them start and end in silence, and none goes above 0.95.
+
+### A shot in the world
+
+A fast bullet makes two bangs. It flies faster than sound and drags a crack
+along with it, so someone far down its path hears the crack first. The blast of
+the gun comes after, from where the gun is. The further away the gun is, the
+longer the time between the two.
+
+`shotInWorld` plays both in a [`SoundWorld`](#sounds-in-a-place), at the right
+times and places. Tell it where the gun is, which way it points, how far the
+bullet flies before it hits something, and where the listener is. A `WorldGun`
+is a gun made ready for one world: four takes of its shot, so that a burst does
+not sound stuck, and its crack and whiz. Make it at start-up. This program puts
+a sniper 300 metres away and prints when each bang is heard:
+
+<!-- nish:ok -->
+```ts
+import { Gun, GunSound, shotInWorld, WorldGun } from "nish/sound/guns"
+import { SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  // At start-up: how the gun sounds, and then four takes of it in the world.
+  const sound = new GunSound(Gun.Sniper)
+  sound.tail = 0.4
+  const sniper = new WorldGun(world, sound, 1)
+
+  // The listener stands 300 metres off, and the shot goes past 10 metres to one side.
+  world.listen(0.0, 1.7, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  // From (10, 1.7, -300), flying towards +z for 600 metres.
+  shotInWorld(world, sniper, 10.0, 1.7, -300.0, 0.0, 0.0, 1.0, 600.0, 0.0, 1.7, 0.0, 0.0)
+
+  // Listen for a second and a half, and say when each bang begins.
+  const out = new Float32Array(256) // left, right, left, right, ...
+  let heard: f64 = -1.0
+  for (let k: i32 = 0; k < 560; k++) {
+    world.mix(out, 128)
+    let peak: f32 = 0.0
+    for (const sample of out) {
+      peak = Math.max(peak, Math.abs(sample))
+    }
+    if (peak > 0.02) {
+      const seconds = (toF64(k) * 128.0) / 48000.0
+      // A new bang, and not more of the last one.
+      if (seconds > heard + 0.2) {
+        console.log(`a bang after ${Math.round(seconds * 100.0)} hundredths of a second`)
+      }
+      heard = seconds
+    }
+  }
+  return 0
+}
+```
+
+```
+a bang after 35 hundredths of a second
+a bang after 85 hundredths of a second
+```
+
+A bullet that passes within 5 metres of the listener is also heard to whiz. A
+bullet slower than sound, such as the pistol's, has no crack. To change that, set
+`bulletSpeed` in the `GunSound` before you make the `WorldGun`.
+
+The bullet is taken to fly straight and at one speed. Whenever you give the world
+a lead with `setLead`, give the same number to the gun's `lead`. Without it, the
+crack of a bullet that passes near can come at the wrong time. `shotInWorld` does
+not know your walls. When something is in the way, call `occlude` with the voice
+it returns, which is the blast's.
+
+To listen to any sound in the library, build
+[`examples/sound/wav.ts`](https://github.com/amritk/nish/blob/main/examples/sound/wav.ts)
+and give it the name of a sound. It writes a WAV file that any player opens. The
+[`nish/sound/guns` reference](../../reference/sound/guns.md) lists every gun,
+sound and field with its range.

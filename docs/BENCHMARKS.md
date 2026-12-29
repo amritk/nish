@@ -10291,3 +10291,76 @@ build exports the function and has no `main`. The sound comes from:
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `da1c44416` builds, before the
 modules existed.
+
+## WP112 S5: what a gunshot, a grenade and a bomb cost
+
+`bench/sound-guns.ts` with any argument prints what each kind of sound in
+[`nish/sound/guns`](guide/using-nish/game-sound.md#guns-grenades-and-a-bomb)
+costs in nanoseconds a sample, and beside it the dearest gun, grenade or part of
+that kind:
+
+```sh
+nish bench/sound-guns.ts --profile speed --allow-panics --link /tmp/sound-guns
+cp /tmp/sound-guns /tmp/sound-guns-copy
+taskset -c 2 /tmp/sound-guns time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.60GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `b7bcd356`. A first run of 7 rounds was set aside,
+because its A-vs-A reached 23 %.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `gunShot`, every gun | 24.08 | 21.23 to 32.95 | 23.82 | 21.55 to 34.91 | -1.1 % |
+| `gunShot`, dearest | 26.93 | 23.56 to 38.74 | 28.19 | 24.03 to 46.04 | +4.7 % |
+| suppressed, every gun | 35.16 | 31.66 to 51.59 | 33.49 | 31.79 to 45.40 | -4.8 % |
+| suppressed, dearest | 37.86 | 32.97 to 54.84 | 36.40 | 33.27 to 58.86 | -3.8 % |
+| far away, every gun | 36.43 | 34.08 to 50.71 | 35.89 | 34.39 to 52.42 | -1.5 % |
+| far away, dearest | 39.78 | 36.11 to 56.85 | 38.13 | 36.09 to 65.06 | -4.1 % |
+| indoors, every gun | 28.81 | 25.36 to 43.54 | 26.90 | 25.50 to 45.33 | -6.6 % |
+| indoors, dearest | 37.31 | 31.75 to 53.85 | 34.26 | 31.27 to 59.02 | -8.2 % |
+| `gunHandling`, every kind | 19.39 | 18.44 to 32.50 | 19.70 | 18.44 to 35.07 | +1.6 % |
+| `gunHandling`, dearest: a casing | 37.86 | 35.33 to 66.05 | 37.96 | 35.47 to 70.87 | +0.3 % |
+| `grenade`, every kind | 22.47 | 20.53 to 33.47 | 21.72 | 20.29 to 37.66 | -3.3 % |
+| `grenade`, dearest: high explosive | 34.50 | 31.74 to 54.70 | 35.21 | 31.34 to 54.32 | +2.1 % |
+| `bomb`, every kind | 27.32 | 24.19 to 39.17 | 26.19 | 23.89 to 40.94 | -4.1 % |
+| `bomb`, dearest | 45.55 | 33.59 to 53.38 | 36.47 | 33.04 to 55.03 | -19.9 % |
+| bullets, every kind | 30.21 | 26.51 to 55.80 | 28.67 | 26.25 to 47.71 | -5.1 % |
+| bullets, dearest: a ricochet | 39.51 | 34.01 to 71.37 | 37.00 | 33.58 to 63.37 | -6.4 % |
+
+The machine was noisy: some rounds took twice as long as others, so no row is
+good to better than about 10 %, and the dearest bomb sound to about 20 %. A row
+whose dearest changed from round to round names none.
+
+The budget is 2 ms for one second of gun at 48,000 samples a second, which is
+41.7 ns a sample. By its median, the dearest open shot takes 1.35 ms a second of
+sound, and the dearest suppressed, far or indoor one at most 1.91 ms. The dearest
+bomb sound is the one row with a median above that figure, on one side of the
+two: 2.19 ms a second of sound against 1.75 ms. All of this happens as a game
+loads. A shot in the world plays takes that were made before.
+
+What the module adds to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one shot: `gunShot(48000, new GunSound(Gun.Rifle), 1)`.
+- one blast: `bomb(48000, Bomb.Blast, 1)`.
+- a shot in the world: a `SoundWorld`, a `WorldGun`, one `shotInWorld` and one
+  `mix` of 128 frames.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one shot | 31,464 | 29,720 | 17,361 |
+| one blast | 29,464 | 28,808 | 11,754 |
+| a shot in the world | 76,560 | 66,848 | 45,144 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `b7bcd356` builds, before the
+module existed.
