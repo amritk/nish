@@ -63,7 +63,8 @@ rule.
 
 | Job | Runner | What it does |
 | --- | --- | --- |
-| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`, `libc++-18-dev-wasm32`, `libc++abi-18-dev-wasm32`) | one row per shard in `scope`'s `shards` output: nine for the whole suite, fewer or none for a pull request that reads less ([the related checks](#the-related-checks)). `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --shard <i>/9` ([shards](#shards-and-time-limits)), or that shard's exact lists, with the `--delegate-…` flags `scope` gives: `--delegate-bench-timing` always, `--delegate-fixed-point` and `--delegate-sanitizers` only while `bootstrap` and `fuzz-smoke` run. Then the steps whose need `plan` gives the shard: the ones that read the `simd` group's drivers and kernel lines and, beside the `bench` section, the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
+| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`, `libc++-18-dev-wasm32`, `libc++abi-18-dev-wasm32`) | one row per shard in `scope`'s `shards` output: nine for the whole suite, fewer or none for a pull request that reads less ([the related checks](#the-related-checks)). `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --shard <i>/9` ([shards](#shards-and-time-limits)), or that shard's exact lists, with the `--delegate-…` flags `scope` gives: `--delegate-bench-timing` always, `--delegate-quick=<keys>` naming the sections `quick` ran, `--delegate-fixed-point` and `--delegate-sanitizers` only while `bootstrap` and `fuzz-smoke` run. Then the steps whose need `plan` gives the shard: the ones that read the `simd` group's drivers and kernel lines and, beside the `bench` section, the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
+| `quick` | Ubuntu, LLVM 18 from apt | the sections of the suite that catch bookkeeping, run before any `test` shard or `nish-cmp` job starts ([quick checks](#quick-checks-before-the-shards)). Not created when `scope` selects none of them |
 | `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. Created when the whole suite runs, or a changed file is one it reads ([the related checks](#the-related-checks)) |
 | `test (macos-latest)` | — | **commented out** of the matrix, on four named checks (below). `bootstrap` has had darwin rows since the 0.4.0 seeds, `runtime-net` runs the network runtime on a mac; `nish-cmp` is Linux-only |
 | `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing. Created only when `bootstrap` or a `nish-cmp` job is selected |
@@ -72,7 +73,7 @@ rule.
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only when a run asks for everything**: on a pull request with the `ci:full` label, on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on a `ci:full` run, on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3` ([shards](#shards-and-time-limits)), which links and runs each program. While `test` runs the whole suite, `scope` adds `--delegate-ir-checks` (`delegate_ir`), which delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
-| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `shards` list, the `plan` of what each shard runs, and the flags `delegate` and `delegate_ir` pass on |
+| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `quick` list of sections, the `shards` list, the `plan` of what each shard runs, and the flags `delegate` and `delegate_ir` pass on |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless `scope` succeeded, each job it selected succeeded and every other one was skipped ([below](#scoped-lanes)) |
 | `lint` | Ubuntu | `npm ls --package-lock-only`, `npm run check` (`tsc`, once a push: it ran in all eight `test` shards before), `npm run lint` (filenames and Biome), `npm run lint:dead` (knip), `shellcheck -S warning` over the repository's shell scripts, and `node docs/check-links.mjs` |
 
@@ -219,11 +220,12 @@ wrote, so GitHub skips it before it takes a machine:
 | Job | Its `if:` reads |
 | --- | --- |
 | a lane's job | `needs.scope.outputs.<lane> != 'false'` |
-| `test` | `shards != '[]'`, since GitHub refuses an empty matrix; its matrix is `fromJSON(needs.scope.outputs.shards)` |
+| `quick` | `quick != '[]'` |
+| `test` | `shards != '[]'`, since GitHub refuses an empty matrix, and that `quick` succeeded or was skipped; its matrix is `fromJSON(needs.scope.outputs.shards)` |
 | `examples` | `examples != 'false'` |
 | `runner` | `runner != 'false'`; `scope` writes `false` on a pull request without `ci:full` |
 | `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
-| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them |
+| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them; `nish-cmp` also that `quick` succeeded or was skipped |
 | `windows-native` | the `windows` lane, which `scope` writes as `false` unless the whole suite runs: the job runs the programs one of its shards linked |
 
 A lane's empty or missing output runs it, and a missing `shards` fails the
@@ -364,7 +366,8 @@ suite never reads and this page now runs:
   for every job that uses it. An edit to the `seeds` job, or to a
   `.github/seed-*` file, runs the jobs that take their rows from it, every row;
 - the sections of `tests/run.js` that read these files (`FOCUS`: `ci.yml`,
-  `wp12`, `wp19` and `third-party-licence`), on one machine. The other shards
+  `wp12`, `wp19` and `third-party-licence`), on one machine, less the sections
+  the [`quick` job](#quick-checks-before-the-shards) ran. The other shards
   are not created, and `examples` only when the edit is to that job.
 
 Two things that leaves to the Release PR, or to `ci:full`. An edit to the
@@ -545,7 +548,8 @@ a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
 `words` (filters for a second run) and `needs`. A shard with lists gets no
 `--shard`, so a section that runs only in shard 1 of a whole run still runs
 wherever it is dealt; the check proves that every selected name is on one shard
-and no more. The whole suite keeps `--shard <i>/9`. A plan too long for a job
+and no more, or in the [quick job](#quick-checks-before-the-shards) and on no
+shard. The whole suite keeps `--shard <i>/9`. A plan too long for a job
 output runs the whole suite.
 
 **The steps beside a shard** (Wine, the AVX2 kernels' lines, the browser, the
@@ -777,6 +781,50 @@ that only place work, a variable no run reads and a file no program reads), pins
 flag and save to the above. `scripts/shard-costs.mjs` refuses a log with a
 `REPLAY` line, whose programs cost nothing: refit the costs from the Release
 PR's dispatched runs.
+
+### Quick checks before the shards
+
+By hand count, about 29 of 45 sampled `test` failures were bookkeeping: a pinned
+value, a count or a list nobody updated. Each was found after a shard of 15 to
+20 minutes. The `quick` job runs most of the sections that find them, and `test`
+and `nish-cmp` wait for it. No other job does.
+
+| Section | Seconds in `tests/shard-costs.json` | Where it runs |
+| --- | --- | --- |
+| `licences` | 60 | `quick` |
+| `ciScope` | not dealt; about 50 measured | `quick` |
+| `performance` | 40 | `quick` |
+| `cSymbols` | 25 | `quick` |
+| `diagnostics` | 21 | `quick` |
+| `sectionReads` | not dealt; 8 measured | `quick` |
+| `stdPanics` | 221 | a shard: dropped first |
+| `sizeBudgets` | 80 | a shard: dropped second |
+
+**The limit is 8 minutes, set-up included.** The job's first run
+([52515701668](https://github.com/amritk/nish/actions/runs/52515701668)) took
+7 min 56 s with all six sections: 182 s to reach the Test step, 134 s of it the
+compiler's build, and 288 s of tests. A run that finds the compiler in the cache
+saves most of those 134 s. In a 4-core cloud session the six sections took
+276 s, and 332 s with `sizeBudgets` as well, which does not fit. A section added
+to the job has to fit, or the slowest one goes back to the shards.
+`timeout-minutes` is 15, which ends a hung job and is not the limit.
+
+**In the job or in a shard, never both and never neither.** `QUICK` in
+`scripts/ci-scope.mjs` names the sections. `planTests` takes the ones a change
+selects out of the shards' deal and writes them as the output `quick`. When the
+whole suite runs, the shards have `--shard <i>/9` and no list to leave them out
+of, so they are passed `--delegate-quick=<keys>`: the suite then skips those
+sections and prints a `DELEGATED` line for each. The step that runs the `FOCUS`
+filters gets the same flag, because `ci.yml` and `third-party-licence` select
+`ciScope` and `licences` as well. The flag counts only in CI. `node tests/run.js
+ci-scope` asks the suite itself which sections all nine shards and the filters
+run, and fails on one that runs in both places or in neither.
+
+**A skipped `quick`.** The job is skipped when a change selects none of its
+sections. GitHub skips a job whose need was skipped, so the `if:` of the two
+jobs that wait says to run when `scope` succeeded and `quick` succeeded or was
+skipped. `ci-gate` accepts a skipped `quick` only when `scope` selected none of
+its sections. Failed, cancelled, or skipped with sections selected, it is red.
 
 ### Shards and time limits
 

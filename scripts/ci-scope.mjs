@@ -1726,7 +1726,7 @@ export const decide = (change) => {
     return { full, lanes, rows: "all", deferred: [], suite: wholeSuite(full, true), runner: everything }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-  const suite = select(change)
+  let suite = select(change)
   const jobs = paths.some(editsJobs) ? (change.jobs ?? null) : []
   if (jobs === null) {
     return {
@@ -1734,11 +1734,14 @@ export const decide = (change) => {
       lanes: Object.fromEntries(LANES.map((l) => [l.name, true])),
       rows: "all",
       deferred: [],
-      suite: { ...suite, examples: true },
+      suite: { ...withQuick(suite), examples: true },
       runner: false,
     }
   }
   suite.examples ||= jobs.includes("examples")
+  if (jobs.includes("quick")) {
+    suite = withQuick(suite)
+  }
   const deferred = []
   for (const lane of LANES) {
     const spare = (p) => inertFor(lane, p) || (matches(p, COMPILER_FREE) && !matches(p, lane.harness))
@@ -1792,13 +1795,15 @@ const WINDOWS_SECTION = "sqliteLink"
  * of this same job, so it always does.
  *
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
+ * @param {string[]} quick the sections the `quick` job of this run has (`planTests`)
  * @returns {string} the flags, separated by spaces
  */
-export const delegateFlags = (lanes) =>
+export const delegateFlags = (lanes, quick) =>
   [
     ...(lanes.bootstrap ? ["--delegate-fixed-point"] : []),
     ...(lanes.fuzz ? ["--delegate-sanitizers"] : []),
     "--delegate-bench-timing",
+    ...(quick.length > 0 ? [`--delegate-quick=${quick.join(",")}`] : []),
   ].join(" ")
 
 /**
@@ -1940,6 +1945,7 @@ export const unselected = (outputs) => {
   return [
     ...LANES.filter((l) => off(l.name)).flatMap((l) => l.jobs),
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
+    ...(outputs?.quick === "[]" ? ["quick"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
     ...(off("examples") ? ["examples"] : []),
     ...(off("runner") ? ["runner"] : []),
@@ -2106,6 +2112,18 @@ export const NEEDS = {
   bench: { sections: ["bench"], shard: 1 },
 }
 
+/**
+ * The sections the `quick` job runs, by key: the ones most bookkeeping
+ * mistakes fail, which the `test` shards and `nish-cmp` wait for. The job has
+ * eight minutes, set-up included (docs/wp10-ci.md, "Quick checks before the
+ * shards", has what each costs and which sections did not fit). No shard runs
+ * one of these: neither its share of the plan nor its `FOCUS` filters.
+ */
+export const QUICK = ["cSymbols", "ciScope", "diagnostics", "licences", "performance", "sectionReads"]
+
+/** A selection with every section of `QUICK`, for a change to the job itself. */
+const withQuick = (suite) => ({ ...suite, sections: [...new Set([...suite.sections, ...QUICK])].sort() })
+
 /** The names of `NEEDS` that some sections have. */
 export const needsOf = (sections) =>
   Object.keys(NEEDS).filter((n) => NEEDS[n].sections.some((s) => sections.includes(s)))
@@ -2202,38 +2220,49 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
 /**
  * What the `test` job runs: its shards, and for each, by its number (`s1`),
  * the arguments of its suite run (empty for none), the filters it runs one at
- * a time beside that, and the names of `NEEDS` ci.yml's steps go by.
+ * a time beside that, and the names of `NEEDS` ci.yml's steps go by. And the
+ * sections the `quick` job runs before it: those of `QUICK` the change
+ * selects, which no shard is dealt.
  *
  * @param {Selection} suite `decide`'s `suite`
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
- * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>}} the plan
+ * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>, quick: string[]}} the plan
  */
 export const planTests = (suite, lanes, tree = checkout) => {
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
   })
-  const whole = () =>
-    plan(
+  const whole = () => ({
+    ...plan(
       Array.from({ length: SHARDS }, (_, i) => ({
         args: `--shard ${i + 1}/${SHARDS}`,
         words: "",
         needs: Object.keys(NEEDS).filter((n) => NEEDS[n].shard === i + 1),
       }))
-    )
+    ),
+    quick: QUICK,
+  })
   if (suite.everything !== null) {
     return whole()
   }
+  const quick = QUICK.filter((key) => suite.sections.includes(key))
   const dealt = plan(
-    dealRelated(suite, tree, lanes).map((lists) => ({
+    dealRelated(withoutSections(suite, quick), tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
       needs: needsOf(lists.sections),
     }))
   )
-  return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : dealt
+  return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : { ...dealt, quick }
 }
+
+/** A selection less some sections. */
+const withoutSections = (suite, keys) => ({
+  ...suite,
+  sections: suite.sections.filter((key) => !keys.includes(key)),
+})
 
 /**
  * Whether a selection runs any section, program or case, not only filters.
@@ -2258,7 +2287,8 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
   const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
   const planned = planTests(suite, written)
-  const { shards, plan } = planned
+  const { shards, plan, quick } = planned
+  const sharded = withoutSections(suite, quick)
   const { examples } = suite
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
@@ -2270,14 +2300,21 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
       `deferred: ${[...deferredOff, ...(rows === "native" ? ["the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"] : [])].join(", ")}; ${DEFERRED}`
     )
   }
+  if (suite.everything === null && quick.length > 0) {
+    parts.push(`the quick job runs ${quick.join(", ")}`)
+  }
   if (suite.everything !== null && suite.everything !== full) {
     parts.push(`the test shards run the whole suite: ${suite.everything}`)
-  } else if (focused(suite)) {
+  } else if (focused(sharded)) {
     parts.push(`the test shards skip but for ${focusWords}`)
-  } else if (!runsSuite(suite)) {
-    parts.push("the test shards skip: no row of tests/section-reads.json names a changed path")
+  } else if (!runsSuite(sharded)) {
+    parts.push(
+      quick.length > 0
+        ? "the test shards skip: nothing else reads a changed path"
+        : "the test shards skip: no row of tests/section-reads.json names a changed path"
+    )
   } else if (suite.everything === null) {
-    parts.push(`the test shards run only what reads a changed path: ${related(suite)}`)
+    parts.push(`the test shards run only what reads a changed path: ${related(sharded)}`)
   }
   if (lanes.windows && !built) {
     parts.push("windows skips all the same: it runs the programs a shard of the suite builds")
@@ -2291,9 +2328,10 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
   const lines = [
     ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
+    `quick=${JSON.stringify(quick)}`,
     `shards=${JSON.stringify(shards)}`,
     `plan=${JSON.stringify(plan)}`,
-    `delegate=${delegateFlags(written)}`,
+    `delegate=${delegateFlags(written, quick)}`,
     `delegate_ir=${delegateIr(planned)}`,
     `examples=${examples}`,
     `runner=${runner}`,
@@ -2312,7 +2350,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
     }
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\n${chosen.length > 0 ? `What each changed file runs:\n\n${chosen.join("\n")}\n\n` : ""}Seed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
+      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nQuick sections: ${quick.join(", ") || "none"}\n\nTest shards: ${shards.join(", ") || "none"}\n\n${chosen.length > 0 ? `What each changed file runs:\n\n${chosen.join("\n")}\n\n` : ""}Seed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
     )
   }
   console.log(lines.join("\n"))
