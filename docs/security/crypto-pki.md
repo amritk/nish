@@ -257,6 +257,17 @@ Tests are named by their exact check strings: the program's in
 the program and watching the named checks fail. For PKI-R2, removing the rule
 made the program hang until it was killed.
 
+The findings with a severity, and the state of each:
+
+| Id | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| PKI-R6 | Low | [The size cap follows the read, and a type check precedes the open](#pki-r6-low-the-size-cap-follows-the-read-and-a-type-check-precedes-the-open) | Accepted. |
+| PKI-R7 | Low | [The macOS Keychain is not read](#pki-r7-low-the-macos-keychain-is-not-read) | Fixed by WP75 S2. |
+| PKI-R8 | Low | [The `skipped` count stops at a cap](#pki-r8-low-fixed-the-skipped-count-stops-at-a-cap) | Fixed. |
+| PKI-R10 | Low | [The store readers' bounds are untested](#pki-r10-low-open-the-store-readers-bounds-are-untested) | Open. |
+| PKI-R11 | Low | [The Windows store's trust settings are not consulted](#pki-r11-low-the-windows-stores-trust-settings-are-not-consulted) | Accepted. |
+| PKI-R12 | High | [On Windows the defaults read `C:\etc\ssl`, which any user can plant](#pki-r12-high-fixed-on-windows-the-defaults-read-cetcssl-which-any-user-can-plant) | Fixed. |
+
 ### PKI-R1: the work of one load is bounded
 
 A file over `PKI_ROOTS_MAX_FILE_BYTES` (16 MiB, about eighty times a full
@@ -979,6 +990,29 @@ commands in the header of `tests/link/crypto_pki/fixtures.ts`. The f64 twin
 Tests are named by their exact check strings: the program's in
 `tests/link/crypto_pki/expected.out`, and the harness's in `tests/run.js`.
 
+The findings with a severity, and the state of each:
+
+| Id | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| PKI-17 | Medium | [Revocation is not checked](#pki-17-medium-revocation-is-not-checked) | Open. |
+| PKI-18 | Medium | [A root's own name constraints bind the path](#pki-18-medium-fixed-a-roots-own-name-constraints-bind-the-path) | Fixed. |
+| PKI-19 | Low | [Certificate policies are not processed](#pki-19-low-certificate-policies-are-not-processed) | Open. |
+| PKI-20 | Low | [Names are compared byte for byte](#pki-20-low-names-are-compared-byte-for-byte) | Open. |
+| PKI-21 | Low | [A root is checked as an issuer](#pki-21-low-fixed-a-root-is-checked-as-an-issuer) | Fixed. |
+| PKI-22 | Low | [An issuer carries its key identifiers](#pki-22-low-fixed-an-issuer-carries-its-key-identifiers) | Fixed. |
+| PKI-23 | Low | [The leaf keeps a server's profile](#pki-23-low-fixed-the-leaf-keeps-a-servers-profile) | Fixed. |
+| PKI-24 | Low | [A key is whole bytes, and the leaf's is a server's](#pki-24-low-fixed-a-key-is-whole-bytes-and-the-leafs-is-a-servers) | Fixed. |
+| PKI-25 | Low | [Six chains limbo accepts are refused](#pki-25-low-six-chains-limbo-accepts-are-refused) | Open. |
+| PKI-26 | Low | [An extension marked against RFC 5280 §4.2 was accepted](#pki-26-low-fixed-an-extension-marked-against-rfc-5280-42-was-accepted) | Fixed. |
+| PKI-27 | Low | [The authorityKeyIdentifier's issuer fields and authorityInfoAccess are decoded](#pki-27-low-fixed-the-authoritykeyidentifiers-issuer-fields-and-authorityinfoaccess-are-decoded) | Fixed. |
+| PKI-28 | Low | [A wildcard was not checked against the Public Suffix List](#pki-28-low-fixed-a-wildcard-was-not-checked-against-the-public-suffix-list) | Fixed. |
+| PKI-29 | Informational | [A common name the subjectAltName lacks is not refused](#pki-29-informational-a-common-name-the-subjectaltname-lacks-is-not-refused) | Open. |
+| PKI-30 | Low | [A leaf without extKeyUsage is accepted](#pki-30-low-a-leaf-without-extkeyusage-is-accepted) | Open. |
+| PKI-31 | Low | [A dNSName subtree with a leading period is not refused](#pki-31-low-a-dnsname-subtree-with-a-leading-period-is-not-refused) | Open. |
+| PKI-32 | Low | [A root without a subjectKeyIdentifier anchors a path](#pki-32-low-a-root-without-a-subjectkeyidentifier-anchors-a-path) | Open. |
+| PKI-33 | Low | [An excluded IPv4 subtree holds the mapped form of its addresses](#pki-33-low-fixed-an-excluded-ipv4-subtree-holds-the-mapped-form-of-its-addresses) | Fixed. |
+| PKI-34 | Low | [A dNSName subtree that is not a name refuses the chain](#pki-34-low-fixed-a-dnsname-subtree-that-is-not-a-name-refuses-the-chain) | Fixed. |
+
 #### PKI-1: the work of one call is bounded
 
 Every bound in [the table](#bounds) is checked before the work it limits,
@@ -1539,6 +1573,8 @@ Each fails closed, under a check this record keeps on purpose:
   chain, whether or not a name of that form is on it (PKI-12).
 - `rfc5280::validity::notafter-fractional`: a certificate is expired a
   millisecond after its notAfter (PKI-7).
+
+<a id="pki-26-low-fixed-an-extension-marked-against-rfc-5280-42-was-accepted"></a>
 
 #### PKI-26 (Low, fixed): an extension marked against RFC 5280 §4.2 was accepted
 

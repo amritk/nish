@@ -1039,7 +1039,7 @@ existing row. Recording it again is a separate change.
 
 The decoder reads attacker input. The typed-layer record,
 `docs/security/json.md`, covers `std/json-typed.ts`, `src/features/json/typed.ts` and
-`src/features/json/emit.ts` (its index row, `docs/security/README.md:50`). The S1 and S2
+`src/features/json/emit.ts` (the JSON row of `docs/security/README.md`). The S1 and S2
 PRs each update it in the same PR, with a finding row per new surface and the
 test that pins it.
 
