@@ -47,6 +47,7 @@ import { resolveTarget } from "../../codegen/target"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
+import { annotationTexts, tagNote } from "./annotations"
 import {
   COMPANION_MARKER,
   WRAPPER_LINES,
@@ -1013,6 +1014,19 @@ const scalarBytes = (type: string): i32 => {
 /** How the nullable refusal names a buffer: its own array type when it has one. */
 const nonNullBuffer = (element: string): string => (element.length > 0 ? `a \`${element}[]\`` : "an array")
 
+/** What `Importer.noteRecords` holds for an annotation that is not on a field. */
+const NOTE_LOOSE = -1
+const NOTE_COPY = -2
+
+/** What `text`, an annotation the header wrote, is called in a message. */
+const shownNote = (text: string): string => {
+  if (text.length > 80) return "a `nish:` annotation"
+  for (let i = 0; i < text.length; i++) {
+    if (!isPrintable(text.charCodeAt(i))) return "a `nish:` annotation"
+  }
+  return `the annotation \`${text}\``
+}
+
 /**
  * A member of a struct or union as C reaches it: one of a C11 anonymous member
  * is the outer struct's own, at its offset from the start of that struct.
@@ -1030,11 +1044,62 @@ class CMember {
   shared: boolean
   /** Why the class leaves it out, or empty. */
   left: string = ""
+  /** The union it is, as an index into `Importer.records`, when the header tags that union, or -1. */
+  union: i32 = -1
+  /** What the module writes for that union, once `Importer.taggedType` has read it. */
+  tagged: CTagged | null = null
 
   constructor(name: string, type: string, shared: boolean) {
     this.name = name
     this.type = type
     this.shared = shared
+  }
+}
+
+/** The value of an enumerator that fits an `i32`. */
+class CInteger {
+  value: i32
+
+  constructor(value: i32) {
+    this.value = value
+  }
+}
+
+/** One member of a tagged union, for one value of its tag. */
+class CVariant {
+  /** The member, at the offset of the union. */
+  member: CMember
+  /** The enumerator the tag has while the member is there, and its value. */
+  value: string
+  code: i32
+  /** The member's Nish type. */
+  type: string
+  /** A pointer or an array, which an interface cannot hold, so a class of one field holds it. */
+  held: boolean
+
+  constructor(member: CMember, value: string, code: i32, type: string, held: boolean) {
+    this.member = member
+    this.value = value
+    this.code = code
+    this.type = type
+    this.held = held
+  }
+}
+
+/** A union whose header says, member by member, which value of a field beside it means that member. */
+class CTagged {
+  /** The field beside the union that holds the tag. */
+  field: string
+  variants: CVariant[]
+  /** The members no variant stands for, and why, for the report. */
+  lostNames: string[]
+  lostWhys: string[]
+
+  constructor(field: string) {
+    this.field = field
+    this.variants = []
+    this.lostNames = []
+    this.lostWhys = []
   }
 }
 
@@ -1102,8 +1167,15 @@ class CRecord {
   opaque: boolean = false
   /** The handle class that owns a pointer to it, as an index into `Importer.handles`, or -1. */
   handle: i32 = -1
+  /** For a union, the field its header says holds the tag, or empty. */
+  tagField: string = ""
+  /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
+  tagMembers: i32[]
+  tagValues: string[]
 
   constructor() {
+    this.tagMembers = []
+    this.tagValues = []
     this.fieldNames = []
     this.fieldTypes = []
     this.unnamed = []
@@ -1582,6 +1654,19 @@ export class Importer {
 
   /** Per `OwnershipAttr` of the JSON dump, in order, the function it is on. */
   ownMarks: i32[]
+  /** The `AnnotateAttr` nodes of the declaration being read, in order. */
+  itemNotes: i32[]
+  /** Where that declaration's annotations start in `noteRecords` and `noteFields`. */
+  noteBase: i32 = 0
+  /**
+   * Per `AnnotateAttr` of the JSON dump, in order, the record and the field it
+   * is on: `NOTE_LOOSE` for one on anything else, `NOTE_COPY` for one clang
+   * copied from a member of an anonymous union.
+   */
+  noteRecords: i32[]
+  noteFields: i32[]
+  /** The names the header gives something, which a class named after a field may not take. */
+  takenNames: StringSet
   /** The handle classes `decideHandles` makes. */
   handles: HandleClass[]
   /** The names, types and result `functionDecl` last wrote. */
@@ -1597,6 +1682,10 @@ export class Importer {
 
   constructor(triple: string, headerAbs: string) {
     this.ownMarks = []
+    this.itemNotes = []
+    this.noteRecords = []
+    this.noteFields = []
+    this.takenNames = new StringSet()
     this.wrappers = new StringBuilder()
     this.handles = []
     this.lastNames = []
@@ -2030,6 +2119,7 @@ export class Importer {
       if (node < 0) {
         break
       }
+      this.noteAnnotations()
       this.trackLoc(this.member(node, "loc"))
       this.file = this.boundFile(this.curFile)
       if (this.file >= 0) {
@@ -2049,13 +2139,52 @@ export class Importer {
   }
 
   /**
-   * Reads what each `OwnershipAttr` the JSON dump counted says, which only
-   * clang's text dump spells. The two dumps list the same declarations in the
-   * same order, so the marks pair by position; a count that differs would pair
-   * a mark with another function, and stops the import.
+   * Lists the `AnnotateAttr` nodes of the declaration just parsed. The parser
+   * numbers a value once it has read all of it, and no annotation holds
+   * another, so the numbers rise in the order clang lists them.
+   */
+  noteAnnotations(): void {
+    this.noteBase = toI32(this.noteRecords.length)
+    this.itemNotes = []
+    const values = toI32(this.doc.kinds.length)
+    let any = false
+    for (let v = 0; v < values && !any; v++) {
+      any = this.doc.kind(v) === CJ_STRING && this.doc.stringEquals(v, "AnnotateAttr")
+    }
+    if (!any) {
+      return
+    }
+    for (let v = 0; v < values; v++) {
+      if (this.doc.kind(v) === CJ_OBJECT && this.kindIs(v, "AnnotateAttr")) {
+        this.itemNotes.push(v)
+        this.noteRecords.push(NOTE_LOOSE)
+        this.noteFields.push(0)
+      }
+    }
+  }
+
+  /** Says that the annotation at node `at` is on field `field` of record `record`. */
+  claimNote(at: i32, record: i32, field: i32): void {
+    const note = this.itemNotes.indexOf(at)
+    if (note < 0) {
+      return
+    }
+    const i = this.noteBase + note
+    if (i >= 0 && i < this.noteRecords.length && i < this.noteFields.length) {
+      this.noteRecords[i] = record
+      this.noteFields[i] = field
+    }
+  }
+
+  /**
+   * Reads what each `OwnershipAttr` and each `AnnotateAttr` the JSON dump
+   * counted says, which only clang's text dump spells. The two dumps list the
+   * same declarations in the same order, so the marks pair by position; a count
+   * that differs would pair a mark with another declaration, and stops the
+   * import.
    */
   readOwnership(): void {
-    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+    if (this.failure.length > 0 || (this.ownMarks.length === 0 && this.noteRecords.length === 0)) {
       return
     }
     const argv = this.clangArgs()
@@ -2072,7 +2201,12 @@ export class Importer {
       this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
       return
     }
-    const marks = ownershipMarks(clangText(run.out))
+    const dump = clangText(run.out)
+    this.applyNotes(dump)
+    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+      return
+    }
+    const marks = ownershipMarks(dump)
     if (marks === null || marks.length !== this.ownMarks.length) {
       this.fail(`cannot read the ownership attributes clang lists for ${this.headerAbs}`, 1)
       return
@@ -2083,6 +2217,62 @@ export class Importer {
         this.funcs[at].own.add(marks[i])
       }
     }
+  }
+
+  /** Gives each union its tag, from the text dump `dump` spells the annotations in. */
+  applyNotes(dump: string): void {
+    if (this.noteRecords.length === 0) {
+      return
+    }
+    const texts = annotationTexts(dump)
+    if (texts === null || texts.length !== this.noteRecords.length) {
+      this.fail(`cannot read the annotations clang lists for ${this.headerAbs}`, 1)
+      return
+    }
+    for (let i = 0; i < texts.length && i < this.noteRecords.length && i < this.noteFields.length; i++) {
+      const record = this.noteRecords[i]
+      if (record !== NOTE_COPY && texts[i].startsWith("nish:")) {
+        const why = this.applyNote(texts[i], record, this.noteFields[i])
+        if (why.length > 0) {
+          this.fail(`${shownNote(texts[i])} in ${this.headerAbs} ${why}`, 1)
+          return
+        }
+      }
+    }
+  }
+
+  /** Reads the annotation `text` on field `field` of record `record`, and answers why it cannot, or empty. */
+  applyNote(text: string, record: i32, field: i32): string {
+    const note = tagNote(text)
+    if (note === null) {
+      return "is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"
+    }
+    if (record < 0 || record >= this.records.length || !this.records[record].isUnion) {
+      return "is not on a member of a union"
+    }
+    if (this.enumerator(note.value) === null) {
+      return "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"
+    }
+    const r = this.records[record]
+    if (r.tagField.length > 0 && r.tagField !== note.field) {
+      return `names another tag than \`${r.tagField}\`, which a member before it names`
+    }
+    r.tagField = note.field
+    r.tagMembers.push(field)
+    r.tagValues.push(note.value)
+    return ""
+  }
+
+  /** The value of the enumerator `name`, or `null` when the header has none an `i32` holds. */
+  enumerator(name: string): CInteger | null {
+    for (const e of this.enums) {
+      const i = toI32(e.constNames.indexOf(name))
+      if (i >= 0 && i < e.constValues.length && i < e.constWhys.length && e.constWhys[i].length === 0) {
+        const value = e.constValues[i]
+        return value >= -2147483648 && value <= 2147483647 ? new CInteger(toI32(value)) : null
+      }
+    }
+    return null
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -2592,10 +2782,19 @@ export class Importer {
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
+          if (this.kindIs(at, "AnnotateAttr")) {
+            this.claimNote(at, index, toI32(r.fieldNames.length) - 1)
+          }
           r.fieldAligned = r.fieldAligned || this.kindIs(at, "AlignedAttr")
           if (r.layout.length === 0 && (this.kindIs(at, "AlignedAttr") || this.kindIs(at, "PackedAttr"))) {
             r.layout = `${this.kindIs(at, "AlignedAttr") ? "AlignedAttr" : "PackedAttr"} on field \`${r.fieldNames[r.fieldNames.length - 1]}\``
           }
+        }
+      } else if (this.kindIs(child, "IndirectFieldDecl")) {
+        // clang repeats here what the member of the anonymous union carries.
+        const attrs = this.inner(child)
+        for (let j = 0; j < this.count(attrs); j++) {
+          this.claimNote(this.doc.at(attrs, j), NOTE_COPY, 0)
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)

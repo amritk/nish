@@ -1,0 +1,80 @@
+// What a header says to Nish in `__attribute__((annotate("nish:...")))`, for
+// `nish c-import` (WP99 D11).
+//
+// clang's JSON dump writes an `AnnotateAttr` node without its text, so
+// `src/tools/c-import/c-import.ts` counts those nodes there and reads what they
+// say from clang's text dump of the same header, in the same order. A line this
+// file cannot read, or a count that differs, stops the import: a tag paired
+// with another member would copy the wrong bytes.
+import { splitByte } from "../../support/strings"
+import { isIdent, trimSpaces } from "./c-import"
+
+/** What clang's text dump calls an annotation, up to its address. */
+const NODE = "AnnotateAttr 0x"
+
+/** Whether only the tree clang draws stands between the start of the line and `at`. */
+const startsNode = (dump: string, at: i32): boolean => {
+  let i = at - 1
+  while (i >= 0 && i < dump.length) {
+    const c = dump.charCodeAt(i)
+    if (c === 10) return true
+    if (c !== 32 && c !== 124 && c !== 96 && c !== 45) return false
+    i--
+  }
+  return true
+}
+
+/** Where the text of the annotation on `line` starts, or -1 when the line shows none. */
+const textStart = (line: string): i32 => {
+  const plain = line.indexOf('> "')
+  const inherited = line.indexOf('> Inherited "')
+  if (inherited >= 0 && (plain < 0 || inherited < plain)) return inherited + 13
+  return plain < 0 ? -1 : plain + 3
+}
+
+/**
+ * The text of each annotation in clang's text dump, in the order clang lists
+ * them. `null` when a line does not have the form this reads.
+ */
+export const annotationTexts = (dump: string): string[] | null => {
+  const texts: string[] = []
+  let from = 0
+  while (true) {
+    const at = dump.indexOf(NODE, from)
+    if (at < 0) return texts
+    if (!startsNode(dump, at)) {
+      from = at + 1
+      continue
+    }
+    const newline = dump.indexOf("\n", at)
+    const end = newline < 0 ? dump.length : newline
+    const line = dump.slice(at, end)
+    const open = textStart(line)
+    if (open < 0 || !line.endsWith('"') || line.length - 1 < open) return null
+    texts.push(line.slice(open, line.length - 1))
+    from = end
+  }
+}
+
+/** `nish:tag(field, VALUE)`: the member is there while `field` holds `VALUE`. */
+export class TagNote {
+  /** The field beside the union that says which member it holds. */
+  field: string
+  /** The enumerator that field has while this member is there. */
+  value: string
+
+  constructor(field: string, value: string) {
+    this.field = field
+    this.value = value
+  }
+}
+
+/** The tag `text` names, or `null` when it is not a `nish:tag` this can read. */
+export const tagNote = (text: string): TagNote | null => {
+  if (!text.startsWith("nish:tag(") || !text.endsWith(")")) return null
+  const parts = splitByte(text.slice(9, text.length - 1), 44)
+  if (parts.length !== 2) return null
+  const field = trimSpaces(parts[0])
+  const value = trimSpaces(parts[1])
+  return isIdent(field) && isIdent(value) ? new TagNote(field, value) : null
+}

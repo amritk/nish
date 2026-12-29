@@ -507,6 +507,18 @@ export const checkMarkedLayout = (ctx: CheckContext, info: StructInfo, pointer: 
     return
   }
   for (const field of info.fields) {
+    const tag = field.tagBy
+    if (
+      tag !== null &&
+      tag.offset < field.offset + fieldWidth(ctx.table, field, pointer) &&
+      field.offset < tag.offset + fieldSpan(ctx.table, tag, pointer)
+    ) {
+      ctx.error(
+        field.decl.children[0],
+        `Field \`${field.name}\` of \`declare class ${info.name}\` is a C tagged union and shares its bytes with its tag \`${tag.name}\`, so writing one would overwrite the other: C keeps the tag beside the union`
+      )
+      return
+    }
     // A tag that says a pointer is there is held as the pointer is.
     if (carriesCPtr(ctx.table, field) || tagsPointer(ctx.table, info, field)) {
       const last = field.offset + fieldWidth(ctx.table, field, pointer)
