@@ -9,14 +9,14 @@ export const CALLS: i32[] = new Array<i32>(1)
 declare function hashSeedHalf(integer: i32, half: i32): i32
 
 /** `hashSeedHalf`, for the page. */
-export function keyHalf(integer: i32, half: i32): i32 {
+export const keyHalf = (integer: i32, half: i32): i32 => {
   return hashSeedHalf(integer, half)
 }
 
 const same = (x: i32): i32 => x
 
 /** Copies `xs` through the pool, and counts the copy as keys.ts's `distinct` does. */
-export function distinct(xs: i32[]): i32 {
+export const distinct = (xs: i32[]): i32 => {
   const copy = new Array<i32>(xs.length)
   parallelMapInto(xs, copy, same)
   const texts = new Set<string>()

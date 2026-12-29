@@ -8,12 +8,12 @@ export const CALLS: i32[] = new Array<i32>(1)
 declare function hashSeedHalf(integer: i32, half: i32): i32
 
 /** `hashSeedHalf`, for the page. */
-export function keyHalf(integer: i32, half: i32): i32 {
+export const keyHalf = (integer: i32, half: i32): i32 => {
   return hashSeedHalf(integer, half)
 }
 
 /** How many different numbers `xs` holds, or -1 where counting by text and by number disagree. */
-export function distinct(xs: i32[]): i32 {
+export const distinct = (xs: i32[]): i32 => {
   const texts = new Set<string>()
   const numbers = new Map<i64, i32>()
   for (const x of xs) {
