@@ -188,6 +188,18 @@ const checkPlaces = (t: Suite, name: string, befores: string[], afters: string[]
   t.eqStr(name, wrong, '')
 }
 
+// Whether a line that follows another one starts with some kinds.
+const startsWith = (reader: Reader, prior: string, line: string, kinds: string): boolean => {
+  reader.line(prior)
+  return reader.line(line).startsWith(kinds)
+}
+
+// Whether a line that follows another one has a kind in it.
+const hasKind = (reader: Reader, prior: string, line: string, kind: string): boolean => {
+  reader.line(prior)
+  return reader.line(line).includes(kind)
+}
+
 // A loop's variable can have any of these names, and the `of` after it is the operator.
 const checkLoops = (t: Suite): void => {
   const names = [
@@ -200,10 +212,10 @@ const checkLoops = (t: Suite): void => {
   for (const start of ['const', 'let']) {
     for (const name of names) {
       for (const after of [' a', '(a)', ' (a)', '[a]', ' [a]']) {
-        reader.line('}')
-        const kinds = reader.line(`for (${start} ${name} of${after})`)
-        if (wrong === '' && !kinds.startsWith(`keyword:for ( keyword:${start} name:${name} keyword:of `)) {
-          wrong = `${start} ${name} of${after}`
+        const line = `for (${start} ${name} of${after})`
+        const kinds = `keyword:for ( keyword:${start} name:${name} keyword:of `
+        if (wrong === '' && !startsWith(reader, '}', line, kinds)) {
+          wrong = line
         }
       }
     }
@@ -229,15 +241,23 @@ const checkNearby = (t: Suite): void => {
   t.eqStr('a loop after a pattern', alone('{ get } of (b)'), '{ name:get } keyword:of ( name:b )')
   t.eqStr('an object type', alone('type { a }'), 'keyword:type { name:a }')
   const reader = new Reader()
-  for (const comment of ['override /* c */ of<T>(a: T)', 'get /* get */ of (a)']) {
-    reader.line('}')
-    t.eqBool(comment, reader.line(comment).includes('keyword:of'), false)
+  let wrong: string = ''
+  for (const line of ['override /* c */ of<T>(a: T)', 'get /* get */ of (a)']) {
+    if (wrong === '' && hasKind(reader, '}', line, 'keyword:of')) {
+      wrong = line
+    }
   }
-  for (const word of ['of', 'as', 'in', 'instanceof']) {
-    reader.line('a = 1')
-    t.eqBool(`${word} /= 2 // by`, reader.line(`${word} /= 2 // by`).includes('regexp:'), false)
-    t.eqBool(`if (b) ${word} /= 2 // by`, reader.line(`if (b) ${word} /= 2 // by`).includes('regexp:'), false)
+  t.eqStr('a method after a comment', wrong, '')
+  wrong = ''
+  for (const start of ['', 'if (b) ']) {
+    for (const word of ['of', 'as', 'in', 'instanceof']) {
+      const line = `${start}${word} /= 2 // by`
+      if (wrong === '' && hasKind(reader, 'a = 1', line, 'regexp:')) {
+        wrong = line
+      }
+    }
   }
+  t.eqStr('a division that assigns', wrong, '')
   t.eqStr('one more of', alone('if (a) of++'), 'keyword:if ( name:a ) name:of ++')
   t.eqStr('a generic type named of', alone('type of<A> = A'), 'keyword:type name:of < type:A > = type:A')
   // More limits that the header names.
