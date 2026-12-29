@@ -1281,9 +1281,9 @@ and an arrow may read a local it captures but never
 assign it (NL2586, [Function parameters](declarations.md#function-parameters)), so no loop
 that compiles stores through any of them. A loop that holds a
 labelled statement or a labelled `break` or `continue` anywhere in its body
-is one the pass gives up on: it keeps the checker's widened state. Only a
-build with `--compat` or `--compat=labels` accepts such a loop
-([`labels`](semantics-decisions/the-compatibility-dialect.md#labels)).
+is one the pass gives up on: it keeps the checker's widened state. Only the
+compatibility dialect's [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) feature (`--compat` or
+`--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
 **Across a sidecar.** A union has no C spelling yet, so a function exported
 through `--emit-header` or `--emit-napi` whose parameter or return holds a
