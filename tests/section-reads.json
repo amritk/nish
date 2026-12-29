@@ -46713,6 +46713,23 @@
         "tests/link/crypto_wycheproof/**"
       ]
     },
+    "pageBox3d": {
+      "files": [
+        "examples/box3d-page/*.mjs",
+        "examples/box3d-page/box3d.overrides.json",
+        "examples/box3d-page/fetch.sh",
+        "examples/box3d-page/native.ts",
+        "examples/box3d-page/package.json",
+        "examples/box3d-page/scene.ts",
+        "runtime/*.c",
+        "runtime/nish.h",
+        "runtime/page-libc/**",
+        "runtime/wasm-memories.mjs",
+        "scripts/build.sh",
+        "std/math.ts",
+        "tests/speed-link.txt"
+      ]
+    },
     "pageC": {
       "files": [
         "docs/guide/using-nish/c-in-a-page.md",
