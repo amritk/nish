@@ -7,6 +7,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { openLinkGroups, readGroups } from "../link-groups.js"
 import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -27,6 +28,7 @@ import {
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
+  SHARE,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
