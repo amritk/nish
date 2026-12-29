@@ -19,8 +19,9 @@ allocation) on attacker input. Low: hardening and documentation drift.
 ## Areas
 
 The rows carry no counts, so two pull requests that each add a record do not
-edit one line. `node scripts/security-counts.mjs` counts the findings fixed and
-open, by severity, from the records themselves.
+edit one line. A new row goes beside the rows of its area, not at the end, where
+two of them would conflict. `node scripts/security-counts.mjs` counts the
+findings fixed and open, by severity, from the records themselves.
 
 | Area | Record | Scope |
 | --- | --- | --- |
@@ -265,6 +266,8 @@ not list.
   disposition.** The disposition opens with one of `Fixed`, `Open`, `Holds`,
   `Accepted`, `Decided`, `Closed`, `Recorded`, `Mitigated`, `Narrowed` or
   `Superseded`. `node scripts/security-counts.mjs --check` refuses any other.
+  `Decided and fixed` counts as fixed, and `Recorded open` and `Fixed in part`
+  count as open.
 - **A record states the commit its `file:line` anchors are at.** A row
   rewritten after that commit names the commit its own anchors are at, rather
   than moving them silently (CG-5).

@@ -55,6 +55,7 @@ export const securityCountsSections = () => {
         ["A-13", "None (a property)", "Fixed."],
         ["A-14", "Informational", "Open."],
         ["A-15", "High if it failed", "Fixed."],
+        ["A-16", "Medium", "**Fixed in part.** The rest is open."],
       ]),
       "b.md": `${table(
         [
@@ -66,9 +67,9 @@ export const securityCountsSections = () => {
     }
     const counted = run(good)
     for (const [label, expected] of [
-      ["a.md", "a.md  1 / 0 / 1 / 1 (3)  0 / 1 / 0 / 1 (2)"],
+      ["a.md", "a.md  1 / 0 / 1 / 1 (3)  0 / 1 / 1 / 1 (3)"],
       ["b.md", "b.md  0 / 0 / 0 / 1 (1)  0 / 0 / 0 / 1 (1)"],
-      ["Total", "Total  1 / 0 / 1 / 2 (4)  0 / 1 / 0 / 2 (3)"],
+      ["Total", "Total  1 / 0 / 1 / 2 (4)  0 / 1 / 1 / 2 (4)"],
     ]) {
       check(
         `security-counts: counts ${label} by state and severity`,
@@ -128,14 +129,12 @@ export const securityCountsSections = () => {
         refused.status === 1 && refused.stderr.includes(problem),
         refused.stdout + refused.stderr
       )
-      if (what === "another opening word") {
-        const printed = run({ "r.md": text })
-        check(
-          "security-counts: a count that leaves a row out says so",
-          printed.status === 0 && printed.stderr.startsWith("1 rows are not counted"),
-          printed.stdout + printed.stderr
-        )
-      }
     }
+    const printed = run({ "r.md": table([["X-1", "Low", "Reviewed."]]) })
+    check(
+      "security-counts: a count that leaves a row out says so",
+      printed.status === 0 && printed.stderr.startsWith("1 rows are not counted"),
+      printed.stdout + printed.stderr
+    )
   }
 }

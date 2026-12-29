@@ -12,7 +12,7 @@
 // the state:
 //
 //   fixed       Fixed, Closed, "Decided and fixed"
-//   open        Open, "Recorded open"
+//   open        Open, "Recorded open", "Fixed in part"
 //   neither     Holds, Accepted, Decided, Recorded, Mitigated, Narrowed, Superseded
 //
 // A severity of `None` or `Informational`, and a conditional one ("High if it
@@ -54,7 +54,7 @@ const problems = []
 /** The findings of one record: each id's severity, and whether it is fixed, open or neither. */
 const readRecord = (name) => {
   const findings = new Map()
-  const headed = []
+  const headed = new Map()
   let header = null
   const lines = fs.readFileSync(path.join(securityDir, name), "utf8").split("\n")
   for (const [index, line] of lines.entries()) {
@@ -62,7 +62,7 @@ const readRecord = (name) => {
     // Only the table is counted, so a finding written as a section needs a row too.
     const section = /^#+ ([A-Z][A-Z0-9]*-[A-Z]?\d+) \((?:Critical|High|Medium|Low)\b/.exec(line)
     if (section) {
-      headed.push({ id: section[1], where })
+      headed.set(section[1], where)
     }
     if (!line.startsWith("|")) {
       header = null
@@ -99,10 +99,10 @@ const readRecord = (name) => {
       continue
     }
     let state = "neither"
-    if (/^(?:Fixed|Closed|Decided and fixed)\b/.test(disposition)) {
-      state = "fixed"
-    } else if (/^(?:Open|Recorded open)\b/.test(disposition)) {
+    if (/^(?:Open|Recorded open|Fixed in part)\b/.test(disposition)) {
       state = "open"
+    } else if (/^(?:Fixed|Closed|Decided and fixed)\b/.test(disposition)) {
+      state = "fixed"
     }
     const counted = SEVERITIES.includes(severity) && !/^\w+ if\b/.test(row[1])
     const finding = { severity: counted ? severity : null, state }
@@ -112,7 +112,7 @@ const readRecord = (name) => {
     }
     findings.set(id, finding)
   }
-  for (const { id, where } of headed) {
+  for (const [id, where] of headed) {
     if (!findings.has(id)) {
       problems.push(`${where}: ${id} is a finding with no row in a findings table (\`Id\`, \`Severity\`, …)`)
     }
