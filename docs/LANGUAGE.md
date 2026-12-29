@@ -1854,8 +1854,10 @@ interop block).
 booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
-unpacks a result. A `Result` held by pointer still does not cross either JS
-boundary: it is arena memory the next call may recycle.
+unpacks a result. A `Result` held by pointer is arena memory the next call may
+recycle, so it does not cross to Node, and it crosses to a page as one shape
+only: the result `Result<string, E>`, which the wasm loader copies out before
+it releases the arena (below).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
@@ -1870,9 +1872,25 @@ never holds module memory; an invalid sequence becomes U+FFFD. With two
 memories, the default for a page module
 ([Host modules](#host-modules-the-functions-a-page-supplies)), it decodes the
 copy the module makes in the exchange area; with `--memories 1`, the string
-itself, straight out of the arena. A `string | null`, a `string[]` and a class
-that holds a string are still left out of the `.d.ts` and the loader, each with
-its reason. Text can also cross through module storage, with no allocation:
+itself, straight out of the arena.
+
+**An export that may have no string to answer returns `string | null` or
+`Result<string, E>`.** The page gets `string | null`, where the empty string
+is not `null`, and `{ ok: true, value: string }` or `{ ok: false, error: E }`,
+decoded before the mark is released as a bare string is (`tests/run.js`,
+section `wasm-fallible`).
+
+`E` is any type that is a result the loader carries: a number of any width, a
+ranged integer, a `boolean` (`true` or `false` here, not the `0` or `1` a bare
+`boolean` result is), a `string`, a typed array or a host handle. An `E` that
+is itself a `Result` or a `T | null` keeps the export out of the loader. So do
+`string | null` and `Result<string, E>` as parameters, and a `Result` held by
+pointer whose value is not a `string`.
+
+A `string[]` and a class that holds a string are left out of the `.d.ts` and
+the loader in either position, each with its reason.
+
+Text can also cross through module storage, with no allocation:
 the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
 `textRead(buf, n)` answers `null` for an `n` that is
@@ -18846,6 +18864,12 @@ The call is not marked when:
   (`Arena.mark`, `Arena.used`), which the earlier release would make answer a
   smaller number;
 - the call is not the whole of the `return`.
+
+One marked call still costs a frame a level. An export of a `--profile wasm-host`
+module over two memories that answers text or a typed array names the value to
+the runtime just before its `ret`, after the call. Such an export that calls
+itself 200,000 deep overflows the stack. Recurse in a function you do not export,
+and let the export call it.
 
 This changes how much stack a recursion costs and when memory is reused, never
 what a value holds. Turning the recursion into an actual loop is the optimiser's

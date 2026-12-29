@@ -11415,6 +11415,18 @@
         "docs/wp92-signals"
       ]
     },
+    "codeReservations": {
+      "files": [
+        ".claude/plans/*.plan.md",
+        "package.json",
+        "scripts/codes-registry.js",
+        "scripts/gen-diagnostic-codes.mjs",
+        "src/diagnostics/codes.ts"
+      ],
+      "lists": [
+        ".claude/plans"
+      ]
+    },
     "computedSkip": {
       "files": [
         "docs/AI.md",
@@ -12017,6 +12029,7 @@
     },
     "diagnostics": {
       "files": [
+        ".claude/plans/*.plan.md",
         "docs/AI.md",
         "docs/reference/diagnostics/**",
         "docs/security/**",
@@ -21647,6 +21660,7 @@
         "tests/wordings/wordings_lib.ts"
       ],
       "lists": [
+        ".claude/plans",
         "runtime",
         "runtime/gfx",
         "std",
@@ -46562,6 +46576,29 @@
         "tests/driver.c"
       ]
     },
+    "outputKey": {
+      "files": [
+        "package.json",
+        "runtime/**",
+        "scripts/build.sh",
+        "scripts/output-moved.mjs",
+        "std/**",
+        "tests/allow-panics.js",
+        "tests/link-results.js",
+        "tests/output-key.js",
+        "tests/panics-oracle.js",
+        "tests/pool.js",
+        "tests/self/compiler-cache.js",
+        "tests/self/corpus.js",
+        "tests/self/seed.js",
+        "tests/speed-link.txt",
+        "tests/stdio.js",
+        "tests/suite-source.js",
+        "tests/suite/harness.js",
+        "tests/suite/sections.js",
+        "tests/verify-memo.js"
+      ]
+    },
     "p256Seams": {
       "files": [
         "docs/AI.md",
@@ -57304,6 +57341,8 @@
         "tests/host-import/text/**",
         "tests/host-import/unimported/**",
         "tests/host-import/wasm-memories/crossings.ts",
+        "tests/host-import/wasm-memories/fallible-page/**",
+        "tests/host-import/wasm-memories/fallible.ts",
         "tests/host-import/wasm-memories/hosted/**",
         "tests/host-window/**",
         "tests/link/std_collate/fixtures.ts",

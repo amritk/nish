@@ -118,9 +118,11 @@ export const KEYED_SECTIONS = [
   "tiers",
   "pageC",
   "pageJolt",
+  "outputKey",
   "linkGroups",
   "syncMain",
   "ciCost",
+  "codeReservations",
 ]
 
 /**

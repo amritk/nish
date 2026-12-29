@@ -102,6 +102,17 @@ it might be fine.
   [`evidence.md`](./evidence.md#instruction-counts) → "Instruction counts").
 - A stage that retires a negative test confirms the test is really retired
   (the form now compiles) and not just renamed.
+- **A stage that adds diagnostics reserves their codes**, so that another stage
+  built at the same time does not take them. The body of the plan has one line
+  for each such stage, unwrapped and in exactly this form, with the stage's id:
+
+  ```markdown
+  **Reserves codes:** NL2956, NL2957 (stage id)
+  ```
+
+  Take the codes from the last line `node scripts/gen-diagnostic-codes.mjs`
+  prints: the next in each band that neither `src/diagnostics/codes.ts` nor a
+  plan holds. The line stays when the stage is done.
 
 ### Decisions
 
@@ -119,9 +130,11 @@ it might be fine.
 ```bash
 node -e 'const y=require("yaml");const s=require("fs").readFileSync(process.argv[1],"utf8");y.parse(s.split(/^---$/m)[1])' .claude/plans/<slug>.plan.md
 node docs/check-links.mjs
+node scripts/gen-diagnostic-codes.mjs --check
 ```
 
-Both exit 0.
+All exit 0. The last fails when two lines reserve one code, or when a
+`Reserves codes` line is not in the form above.
 
 ## Record the result
 

@@ -498,6 +498,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
 `std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,
 `std-ui-editor-text` for `nish/ui/editor/buffer`, `nish/ui/editor/commands` and `nish/ui/editor/moves` over 50,000 lines (run by itself with `start`, `middle` or `end`, it times one edit there),
+`std-ui-editor-tokens` for `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete` over 2,000 lines (run by itself with `update`, `view`, `complete`, `miss` or `expand`, it times that alone, and over 33,000 lines with `large` after it),
 `await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, `std-json-schema` for `nish/json-schema`'s `compile` and `validate` over 64 orders of which 16 are invalid, `std-json-schema-file` for `nish/json-schema-file`'s `compileFile` of a schema split over three YAML and two JSON files under a root, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.

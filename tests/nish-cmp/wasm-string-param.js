@@ -288,8 +288,6 @@ const otherReason = [
   "bench/sha256/main.ts",
   "docs/cookbook/mem-builder.ts",
   "tests/cases/mem_read_bytes_scope.ts",
-  "tests/cases/mem_read_import_scope.ts",
-  "tests/cases/mem_read_scope.ts",
   "tests/cases/res_export.ts",
   "tests/link/alias_export_result/main.ts",
   "tests/link/error_cross_module/main.ts",
