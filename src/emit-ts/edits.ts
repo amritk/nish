@@ -70,6 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
+import { cancelsOnErr } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -150,11 +151,11 @@ const WAIT_REFUSAL: string =
   "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native"
 
 /**
- * The message the bounded waits and the cancellation calls of `nish:async`
- * carry: Node's timers and promises have no task a cancel could reach.
+ * The message the bounded waits, the cancellation calls and a join that
+ * cancels carry: Node's timers and promises have no task a cancel could reach.
  */
 export const CANCEL_REFUSAL: string =
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
@@ -311,8 +312,6 @@ export class Walk {
   inInstance: boolean
   /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
   failureModule: boolean
-  /** The second or a later instance of one template is being walked: its refusals were already recorded. */
-  repeat: boolean
   /**
    * The records row met a copy or a zero in an `untyped` body that only an
    * instance's types could settle, so the body is refused (NL4014) or stubbed.
@@ -365,7 +364,6 @@ export class Walk {
     this.inInstance = false
     this.failureModule = false
     this.untyped = false
-    this.repeat = false
     this.instanceChoice = false
     this.choiceNodes = []
     this.choiceTexts = []
@@ -604,12 +602,18 @@ export class Walk {
     this.preludes.push(statement)
   }
 
-  /** Refuse the module at `node`, once even when a generic body is walked per instance. */
+  /**
+   * Refuse the module at `node`, once for a node of a generic body however many
+   * of its instances refuse it: any one of them may be the only one that does.
+   */
   refuse(node: Node, message: string): void {
-    if (!this.repeat) {
-      this.refusedAt.push(node)
-      this.refusals.push(message)
+    for (const at of this.refusedAt) {
+      if (at.id === node.id) {
+        return
+      }
     }
+    this.refusedAt.push(node)
+    this.refusals.push(message)
   }
 
   /** Record the first internal error; the driver turns it into the compiler's internal-error exit. */
@@ -730,6 +734,10 @@ const observe = (walk: Walk, node: Node): string => {
     return ""
   }
   if (isExecutorCall(name) && name !== "async.sleep") {
+    walk.refuse(node, CANCEL_REFUSAL)
+    return ""
+  }
+  if (name === "async.awaitAll" && cancelsOnErr(program, walk.table, node.children[1].children)) {
     walk.refuse(node, CANCEL_REFUSAL)
     return ""
   }
@@ -1393,12 +1401,10 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
     walk.effects = effects
     program.enterInstance(walk.instances[k])
     walk.inInstance = true
-    walk.repeat = !first
     out.texts[slot] = ""
     out.changed[slot] = false
     changedText(walk, node, out, slot)
     walk.inInstance = false
-    walk.repeat = false
     program.leaveInstance()
     if (walk.temps > tempsAfter) {
       tempsAfter = walk.temps

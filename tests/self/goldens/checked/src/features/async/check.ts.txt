@@ -4354,9 +4354,11 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   stackSites=0 stackLocals=0
 import CheckContext from "../../checker/context" -> struct CheckContext
 import checkExpression from "../../checker/expressions" -> function @checkExpression
+import resultMethodName from "../../codegen/result" -> function @resultMethodName
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import BuiltinExport from "../../checker/nish-modules" -> struct BuiltinExport
 import AwaitEdge from "../../checker/program" -> struct AwaitEdge
+import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import recordRegionCall from "../region/rules" -> function @recordRegionCall
 import Scope from "../../checker/symbols" -> struct Scope
@@ -4366,12 +4368,14 @@ import T_I32 from "../../checker/types" -> const T_I32
 import T_I64 from "../../checker/types" -> const T_I64
 import T_STRING from "../../checker/types" -> const T_STRING
 import T_VOID from "../../checker/types" -> const T_VOID
+import TypeTable from "../../checker/types" -> struct TypeTable
 import isNumeric from "../../checker/types" -> function @isNumeric
 import Node from "../../syntax/nodes" -> struct Node
 import isPlainSlot from "../../syntax/nodes" -> function @isPlainSlot
 const AWAIT_ALL_MIN: i32 = 2
 const AWAIT_ALL_MAX: i32 = 8
 const AWAIT_ALL_FORM: string = "`awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls"
+const AWAIT_ALL_OR_RETURN: string = "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`"
 const AWAIT_SITE_MESSAGE: string = "`await` stands at the top of a statement — an expression statement, a declaration's initializer, a `return` or the right side of `=` — and not inside another expression, which would hold a value across the wait"
 const AWAIT_CALL_MESSAGE: string = "`await(...)` outside an `async` function is a call to a function named `await`, and there is none: `await` is written inside an `async` function, before its call, `await f(x)`" [exported]
 const LEND_SHAPE: string = "one object or array, its spawner's memory, which a task reads in place and answers as it was given"
@@ -4676,6 +4680,17 @@ function isAwaitAllShape(decl: Node): boolean -> @isAwaitAllShape [exported]
   local +9:9 init: Node (const)
   callee +9:16 unwrapParens -> @unwrapParens
   callee +10:67 directCall -> @directCall
+function cancelsOnErr(program: CheckedProgram, table: TypeTable, calls: Node[]): boolean -> @cancelsOnErr [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.isResult nish_panic_index unwrapParens
+  pointer program: size=1152 writesThrough=false captured=false
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer calls: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 call: Node (const)
+  local +1:11 callee: FunctionSig | null (const)
+  callee +1:40 unwrapParens -> @unwrapParens
+  callee +2:29 TypeTable.isResult -> @TypeTable.isResult
 function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): string -> @awaitPatternMessage [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: directCall nish_panic_index nish_str_concat nish_str_eq unwrapParens
@@ -4690,11 +4705,22 @@ function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): stri
   local +7:7 awaitAll: boolean (let)
   local +8:14 imp: ImportBinding (const)
   local +19:14 slot: Node (const)
+function orReturnIn(ctx: CheckContext, node: Node): Node | null -> @orReturnIn
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: nish_str_eq orReturnIn resultMethodName
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=orReturnIn#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=resultMethodName#2
+  stackSites=0 stackLocals=0
+  callee +0:38 resultMethodName -> @resultMethodName
+  local +3:14 child: Node (const)
+  local +4:11 found: Node | null (const)
+  callee +4:19 orReturnIn -> @orReturnIn
 function checkAwaitAllDeclaration(ctx: CheckContext, decl: Node, scope: Scope): i32[] | null -> @checkAwaitAllDeclaration [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.error CheckedProgram.builtinImport Scope.lookup asyncBuiltinOf checkTakenCall directCall directCallMessage nish_array_grow nish_panic_index nish_str_eq recordAwait recordRegionCall refuseAwaitHere unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 refuseAwaitHere#0 CheckContext.error#0 CheckContext.error#0 checkTakenCall#0 recordAwait#0
+  calls: CheckContext.error CheckedProgram.builtinImport Scope.lookup asyncBuiltinOf checkTakenCall directCall directCallMessage nish_array_grow nish_panic_index nish_str_eq orReturnIn recordAwait recordRegionCall refuseAwaitHere unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 refuseAwaitHere#0 CheckContext.error#0 CheckContext.error#0 checkTakenCall#0 orReturnIn#0 CheckContext.error#0 recordAwait#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 checkTakenCall#2
   stackSites=0 stackLocals=0
@@ -4719,8 +4745,11 @@ function checkAwaitAllDeclaration(ctx: CheckContext, decl: Node, scope: Scope): 
   callee +13:22 directCallMessage -> @directCallMessage
   local +16:11 callee: FunctionSig | null (const)
   callee +16:20 checkTakenCall -> @checkTakenCall
-  callee +20:5 recordAwait -> @recordAwait
-  callee +21:5 recordRegionCall -> @recordRegionCall
+  local +21:11 early: Node | null (const)
+  callee +21:51 orReturnIn -> @orReturnIn
+  callee +23:7 CheckContext.error -> @CheckContext.error
+  callee +26:5 recordAwait -> @recordAwait
+  callee +27:5 recordRegionCall -> @recordRegionCall
 function AwaitCycle.constructor(this: AwaitCycle, fn: FunctionSig, site: Node, message: string): void -> @AwaitCycle.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: fn message site

@@ -150,6 +150,12 @@ export const main = async (): Promise<i32> => {
 };
 ```
 
+`title` answers a `string`, so both run to their end. When every call answers a
+`Result`, as `awaitAll(fetch(a), fetch(b))` does, the first fetch to fail
+[cancels the other](../language/async.md#when-one-call-fails), and a fetch
+cancelled while it waits answers `HTTP_E_CANCELLED`. A response with an error
+status, such as 404, is not a failure: that fetch answers `Ok`.
+
 `fetch` answers a `Result`: a `FetchResponse` or a `FetchError`, whose `code`
 is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `message`
 is its name and sentence, such as `refused: could not connect to 127.0.0.1

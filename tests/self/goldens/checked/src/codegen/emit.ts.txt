@@ -6546,7 +6546,7 @@ function emitProgram(unit: AnalysisUnit, table: TypeTable, opts: Options, runtim
   pointer runtime: size=16 writesThrough=true captured=true passedTo=Emitter.constructor#4
   pointer facts: size=24 writesThrough=true captured=true passedTo=Emitter.constructor#5
   pointer libraries: size=0 writesThrough=false captured=false passedTo=Emitter.constructor#6
-  pointer registry: size=64 writesThrough=true captured=true
+  pointer registry: size=80 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 emitter: Emitter (const)
   callee +0:19 new Emitter -> @Emitter.constructor

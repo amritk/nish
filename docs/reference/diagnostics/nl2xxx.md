@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 952 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 953 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17672,4 +17672,12 @@ The message of an error contains:
 
 ```log
 `ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
+```
+
+## NL2962
+
+The message of an error contains:
+
+```log
+`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`
 ```

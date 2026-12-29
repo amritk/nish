@@ -79,7 +79,9 @@ TypeScript's syntax, with these restrictions:
   dropped, so its `T` must be `void` or a `Result` the program logs.
 - **`awaitAll(f(a), g(b))` waits for a fixed number of calls at once.** This
   is WP24 §9.3's fixed-arity join: two to eight calls, each answer bound to a
-  name of its own (`const [user, orders] = awaitAll(...)`). An array of
+  name of its own (`const [user, orders] = awaitAll(...)`). When every call
+  answers a `Result`, the first `Err` cancels the others
+  ([WP103](wp103-async-outcomes.md)). An array of
   promises (WP24's A4) stays out.
 - **No recursion through `async`.** A cycle in the call graph that runs
   through an `await` is refused. This is Rust's rule without `Box::pin`. It

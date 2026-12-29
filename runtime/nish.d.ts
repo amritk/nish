@@ -6127,7 +6127,8 @@ declare module "nish:string" {
  * **Under `--emit-ts`.** `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
  * is `Promise.all` over its calls, and `spawn` starts its task without
  * awaiting it and keeps it, for the launcher to wait on before it exits. The
- * output resumes in Node's order, not the native one.
+ * output resumes in Node's order, not the native one. An `awaitAll` whose
+ * every call answers a `Result` cancels calls, which Node cannot, and is NL4018.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#async-functions-async-and-await
  */
@@ -6147,6 +6148,10 @@ declare module "nish:async" {
    * `const [a, b] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
    *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
+   *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
    * @returns The answers, in the order the calls are written.
@@ -6156,6 +6161,10 @@ declare module "nish:async" {
    * Wait for three calls at once. It is awaited into one name per call,
    * `const [a, b, c] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6167,6 +6176,10 @@ declare module "nish:async" {
    * Wait for four calls at once. It is awaited into one name per call,
    * `const [a, b, c, d] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6184,6 +6197,10 @@ declare module "nish:async" {
    * Wait for five calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6203,6 +6220,10 @@ declare module "nish:async" {
    * Wait for six calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6224,6 +6245,10 @@ declare module "nish:async" {
    * Wait for seven calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f, g] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6247,6 +6272,10 @@ declare module "nish:async" {
    * Wait for eight calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f, g, h] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
