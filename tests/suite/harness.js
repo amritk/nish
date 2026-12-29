@@ -1395,16 +1395,11 @@ export const DEALT_SECTIONS = {
   },
   uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
-// An exact run deals the sections it names, and their own filters all pass.
-if (EXACT !== null) {
-  for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
-    section.selected = picks(key)
-  }
+// An exact run has no filter, so every section above is selected until here.
+for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
+  section.selected &&= picks(key)
 }
 for (const key of DELEGATE_QUICK) {
-  if (Object.hasOwn(DEALT_SECTIONS, key)) {
-    DEALT_SECTIONS[key].selected = false
-  }
   delegate(DEALT_SECTIONS[key]?.name ?? `the ${key} section`, "the quick job of this run")
 }
 

@@ -355,7 +355,7 @@ const summary = (s) => {
 }
 
 /** The names each `--sections`, `--links` and `--cases` of some arguments has. */
-const listsOf = (args, tree) => {
+export const listsOf = (args, tree) => {
   const lists = { sections: [], links: [], cases: [] }
   for (const [, flag, names] of args.matchAll(/--(sections|links|cases) (\S+)/g)) {
     lists[flag].push(...(names === "*" ? tree[flag] : names.split(",")))

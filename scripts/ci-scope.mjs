@@ -2230,22 +2230,24 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
  * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>, quick: string[]}} the plan
  */
 export const planTests = (suite, lanes, tree = checkout) => {
-  const quick = QUICK.filter((key) => suite.everything !== null || suite.sections.includes(key))
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
   })
-  const whole = () =>
-    plan(
+  const whole = () => ({
+    ...plan(
       Array.from({ length: SHARDS }, (_, i) => ({
         args: `--shard ${i + 1}/${SHARDS}`,
         words: "",
         needs: Object.keys(NEEDS).filter((n) => NEEDS[n].shard === i + 1),
       }))
-    )
+    ),
+    quick: QUICK,
+  })
   if (suite.everything !== null) {
-    return { ...whole(), quick }
+    return whole()
   }
+  const quick = QUICK.filter((key) => suite.sections.includes(key))
   const dealt = plan(
     dealRelated(withoutSections(suite, quick), tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
@@ -2253,7 +2255,7 @@ export const planTests = (suite, lanes, tree = checkout) => {
       needs: needsOf(lists.sections),
     }))
   )
-  return JSON.stringify(dealt).length > PLAN_LIMIT ? { ...whole(), quick: QUICK } : { ...dealt, quick }
+  return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : { ...dealt, quick }
 }
 
 /** A selection less some sections. */

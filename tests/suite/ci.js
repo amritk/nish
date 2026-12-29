@@ -4329,50 +4329,42 @@ export const workflowPermissionsSections = async () => {
     const testJobIf =
       "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' }}"
 
+    /** What a pull request that modifies one file runs: `planTests`'s answer and the lanes that are on. */
+    const planOf = (file, jobs = []) => {
+      const files = [{ path: file, status: "modified" }]
+      const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files, jobs, tree })
+      return { on, ...ciScope.planTests(suite, on, tree) }
+    }
+
     // `--delegate-quick=<keys>` (DELEGATE_QUICK): the shards leave those sections
     // to the `quick` job, which is honest only while that job runs the same list,
     // can fail, and stands before the shards. So one plan gives both, and every
     // key names a section the suite has.
     {
+      const { listsOf } = await import("../ci-scope/related.js")
       const quickJob = ciJob(ciYmlText, "quick")
       const quickStep = stepsOf(quickJob).find((st) => /npm test -- /.test(st)) ?? ""
-      const change = (file, jobs = []) => {
-        const { suite, lanes: on } = ciScope.decide({
-          event: "pull_request",
-          files: [{ path: file, status: "modified" }],
-          jobs,
-          tree,
-        })
-        return { on, chosen: suite, ...ciScope.planTests(suite, on, tree) }
-      }
       const quickPlans = {
-        "the suite's harness": [change("tests/suite/harness.js"), ciScope.QUICK],
+        "the suite's harness": [planOf("tests/suite/harness.js"), ciScope.QUICK],
         "the compiler": [
-          change("src/cli.ts"),
+          planOf("src/cli.ts"),
           ciScope.QUICK.filter((key) => ciScope.COMPILER_CORE.includes(key)),
         ],
-        "the quick job": [change(".github/workflows/ci.yml", ["quick"]), ciScope.QUICK],
-        "a note nothing reads": [change("docs/x.md"), []],
+        "the quick job": [planOf(".github/workflows/ci.yml", ["quick"]), ciScope.QUICK],
+        "a note nothing reads": [planOf("docs/x.md"), []],
       }
-      const quickWrong = Object.entries(quickPlans).flatMap(
-        ([name, [{ on, chosen, shards, plan, quick }, want]]) => {
-          const flags = ciScope.delegateFlags(on, quick).split(" ")
-          const left = flags.filter((f) => f.startsWith("--delegate-quick"))
-          const dealt = shards.flatMap((n) =>
-            (/--sections (\S+)/.exec(plan[`s${n}`].args)?.[1] ?? "").split(",")
-          )
-          const all = chosen.everything !== null
-          return [
-            ...(quick.join() === want.join() ? [] : [`${name}: quick runs ${quick.join() || "nothing"}`]),
-            ...(left.join() === (want.length > 0 ? `--delegate-quick=${want.join()}` : "")
-              ? []
-              : [`${name}: the shards leave out ${left.join() || "nothing"}`]),
-            ...(all || !quick.some((key) => dealt.includes(key))
-              ? []
-              : [`${name}: a shard runs a quick section`]),
-          ]
-        }
-      )
+      const quickWrong = Object.entries(quickPlans).flatMap(([name, [{ on, shards, plan, quick }, want]]) => {
+        const flags = ciScope.delegateFlags(on, quick).split(" ")
+        const left = flags.filter((f) => f.startsWith("--delegate-quick"))
+        const dealt = shards.flatMap((n) => listsOf(plan[`s${n}`].args, tree).sections)
+        return [
+          ...(quick.join() === want.join() ? [] : [`${name}: quick runs ${quick.join() || "nothing"}`]),
+          ...(left.join() === (want.length > 0 ? `--delegate-quick=${want.join()}` : "")
+            ? []
+            : [`${name}: the shards leave out ${left.join() || "nothing"}`]),
+          ...(quick.some((key) => dealt.includes(key)) ? [`${name}: a shard runs a quick section`] : []),
+        ]
+      })
       const unknownKeys = ciScope.QUICK.filter((key) => !sectionKeys(root).includes(key))
       const quickWiring = {
         "the job can be skipped or pass without its sections": !laneJob(
@@ -4510,11 +4502,6 @@ export const workflowPermissionsSections = async () => {
         return new Set(args).size === 9 && args.every((a) => /^--shard [1-9]\/9$/.test(a))
           ? tree.links
           : new Set(args.flatMap((a) => (/--links (\S+)/.exec(a)?.[1] ?? "").split(",")))
-      }
-      const planOf = (file) => {
-        const files = [{ path: file, status: "modified" }]
-        const { suite, lanes } = ciScope.decide({ event: "pull_request", files, jobs: [], tree })
-        return ciScope.planTests(suite, lanes, tree)
       }
       // The flag has to go with a run of everything, or runtime-net never saves the work.
       const plans = {
