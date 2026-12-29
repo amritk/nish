@@ -135,7 +135,7 @@ const makerOf = (type: ThemeTokenType): string => {
 }
 
 /** What its maker takes after the path to make `token` again. */
-const valueOf = (token: ThemeToken): string => {
+const argumentsOf = (token: ThemeToken): string => {
   const typography = token.typography
   if (token.type === ThemeTokenType.Color) {
     return `${hexColor(token.color)}, ${token.alpha}`
@@ -157,7 +157,7 @@ const valueOf = (token: ThemeToken): string => {
 
 /** The expression that makes `token` again. */
 const tokenOf = (token: ThemeToken): string =>
-  `${makerOf(token.type)}(${quoted(token.path)}, ${valueOf(token)})`
+  `${makerOf(token.type)}(${quoted(token.path)}, ${argumentsOf(token)})`
 
 /** What the module imports to make `tokens`: a name it does not use would be a lint error for its reader. */
 const importsOf = (tokens: ThemeToken[]): string[] => {
