@@ -13,17 +13,20 @@ parts are built to. What a class may hold is
 [Typed JSON](LANGUAGE.md#typed-json-nishjson-typed)'s to say.
 
 The words are a copy, and none of them is a pointer into the module's memory.
-Every byte offset counts from the start of the JSON, so the page must not
-change those bytes while it uses the document.
+Every byte offset counts from the first byte of the array the decoder was
+given, as `errorAt` does, so a decoder that started part-way into its array
+changes no offset. The page keeps that whole array, and must not change its
+bytes while it uses the document.
 
 ## Words and rows
 
 - **A row is a run of words, named by the index of its first word.** Another
   row holds that index to point at it.
 - **Every row the decoder writes starts at an even index,** after a zero word
-  where it has to. A two-word value stands at an even distance from its row's
-  start, so every 8-byte value is at an even index, and a `Float64Array` or a
-  `BigInt64Array` over the same buffer reads it.
+  where it has to. An `f64`, an `i64` or a `u64` stands at an even distance
+  from its row's start, so it is at an even index, and a `Float64Array` or a
+  `BigInt64Array` over the same buffer reads it. A string slot is two separate
+  `i32`s, and in a map it can start at an odd index.
 - **Words 0, 1 and 2 are zero, always.** They make two rows that nobody
   writes: row 0 is `null` or an empty list, and row 1 is an empty map. Read as
   a list, row 0 has a count of 0. Read as a map, row 1 has a count of 0 and an
@@ -31,6 +34,8 @@ change those bytes while it uses the document.
 - **A row, a count and a string's length word are never negative** as decoded,
   so a negative one always marks [an edit or a default string](#slots-that-point-into-the-side-array).
   A number's own words and a flags word can be negative and mean nothing by it.
+- **A record with no slots has a row all the same:** an index like any other,
+  never 0, with no words there to read.
 
 ## The header
 
@@ -41,23 +46,32 @@ change those bytes while it uses the document.
 | 4 to 7 | map key | The 128-bit key of [every map's hash index](#a-maps-hash-index) in this table, lowest word first. |
 | 8 | root | The root record's row; 0 when a strict decode failed. |
 | 9 | `code` | What the decode answered: `JSON_DECODE_OK`, or why a strict decode failed. |
-| 10 | `errorAt` | The byte offset of that failure; -1 when there was none. |
+| 10 | `errorAt` | The decoder's own `errorAt`. A strict decode's is the byte offset of its failure. Under `coerce` it is that of the first problem, a repair or a stop. -1 when there was none. |
 | 11 | `stopped` | Under `coerce`, the code that reading stopped at; `JSON_DECODE_OK` when it read the whole input. |
 | 12 | repair count | Under `coerce`, how many repairs were made, logged or not. |
 | 13 | repair log | The row of a count, then four words for each repair the log kept: offset, code, keyword, action. 0 when it kept none. |
 
-The first row the decoder writes is at 14. Words 11 to 13 are what
-`JsonCoerceDecoder` answers ([`std/json-typed.ts`](../std/json-typed.ts)), and
-are zero for a class without `coerce`.
+The first row the decoder writes is at 14. Words 11 to 13 are `stopped`,
+`repairCount` and the repair log of `JsonCoerceDecoder`
+([`std/json-typed.ts`](../std/json-typed.ts)), and are zero for a class without
+`coerce`. The table does not carry the decoder's `reason` or `failedKeyword`.
 
-**The layout hash** is a 32-bit FNV-1a over the root class: each field's name,
-its key on the wire, its kind, its slot and its default string, then the same
-for each class the field reaches. A kind includes what the slot's meaning
-rests on: whether it is nullable, the members of an enum and the variants of a
-union, in order. A class reached a second time adds only its number in the
-walk, which is what ends the walk of a recursive class. The compiler writes
-one value into the wasm and into the views, so a view refuses a table from
-another build, such as a stale cached `.wasm` beside a new `.mjs`.
+**The layout hash** is a 32-bit FNV-1a over the root class. For each field it
+takes in all that a reader's words rest on:
+
+- its name, and its key on the wire;
+- its kind, its exact type (an array's item type and a map's value type
+  included), and whether it is nullable;
+- the place of its slot in the record, and of its bit if it has one;
+- its default string, if it has one;
+- an enum's members and their values, and a union's variants and their tags,
+  in the order their indexes count.
+
+The same follows for each class the field reaches. A class reached a second
+time adds only its number in the walk, which is what ends the walk of a
+recursive class. The compiler writes one value into the wasm and into the
+views, so a view refuses a table from another build, such as a stale cached
+`.wasm` beside a new `.mjs`.
 
 ## A record
 
@@ -93,9 +107,17 @@ none. "Items" are what follows a count.
 | `JSON_FIELD_ENUM` | an enum, numeric or string | 1 | The member's index in declaration order; of two members with one number, the first. |
 | `JSON_FIELD_ENUM_ARRAY` | an array of an enum | 1 | The row of a count, then one member index per item. |
 | `JSON_FIELD_MAP` | `Map<string, V>` | 1 | [A map's row](#a-map). |
-| `JSON_FIELD_UNION` | a tagged union | 1 | The row of two words: the variant's index in the order the union names them, then that variant's record's row. |
-| `JSON_FIELD_UNION_ARRAY` | an array of a tagged union | 1 | The row of a count, then one union row per item. |
+| `JSON_FIELD_UNION` | a tagged union | 1 | The row of two words: [the variant's index](#a-unions-variant-index), then that variant's record's row. |
+| `JSON_FIELD_UNION_ARRAY` | an array of a tagged union | 1 | The row of a count, then one word per item: the index of that item's own two-word row, as a tagged union's slot holds. |
 | `JSON_FIELD_TAG` | a variant's tag | 0 | Nothing: the variant's index says it. |
+
+### A union's variant index
+
+The index counts the variants from 0 in the order `variantsOf`
+([`src/checker/types.ts`](../src/checker/types.ts)) gives them, which is not
+the order the program writes them in: the compiler sorts a union's variants, so
+that `A | B` and `B | A` are one type. The decoder and the views must both take
+the order from there.
 
 ### A string slot
 
@@ -131,7 +153,7 @@ the entry's number plus one, counted from the first entry, and 0 is empty.
 The hash is the one a `Map<string, V>` uses
 ([`src/features/collections/emit.ts`](../src/features/collections/emit.ts)):
 SipHash-1-3 under the program's own random key, its two halves XORed to 32
-bits, over the key's unescaped UTF-8 bytes. Two spellings of one key, one with
+bits and a result of 0 moved to 1, over the key's unescaped UTF-8 bytes. Two spellings of one key, one with
 an escape, therefore find the same entry. The views compute the hash in
 JavaScript with pairs of 32-bit numbers, from the key in the header.
 
@@ -152,7 +174,7 @@ write it.
 | nullable map | Row 0 is `null`, and row 1 is still an empty map. |
 | nullable `string`, `JsonRaw` or `JsonNumber` | Offset 0 with length 0 is `null`. An empty string's offset is never 0, because its quote comes before it. |
 | `optional` | The slot of a missing key holds [the field's default](#defaults-that-are-not-in-the-json). |
-| `presence` | As `optional`, plus the presence field's own flags bit, read as a `boolean`. |
+| `presence` | The presence field has a flags bit of its own, read as a `boolean`: whether the key was given. The recorded field's slot does not change, and a missing key is still an error in a strict class unless the field is `optional` too. `toObject` and `toJSON` leave the presence field out, because it is never on the wire. |
 | `rename`, `ref` | No word changes. The views use the field's name, and `toObject` and `toJSON` use the key on the wire. |
 | `unwrap` | The record is laid out as usual. `toObject` and `toJSON` write its one field's value, as `jsonEncode` does. |
 | `rest` | The field is a map of `JsonRaw`, laid out as any map. `toObject` and `toJSON` write its entries among the class's own keys, as `jsonEncode` does. |
@@ -206,14 +228,20 @@ slot that held the row into the side array.
   each `i64` and `u64` as a `bigint`. A map's keys and a `rest` field's are set
   as own properties, so a `__proto__` key changes no prototype.
 - **`toJSON()` gives the same object with `i64` and `u64` as numbers.** It
-  throws a `RangeError` for a value beyond 2^53 or below -2^53, so
-  `JSON.stringify(view)` never silently loses an integer's digits.
-- **Raw text is parsed by both.** A `JsonRaw` or `JsonNumber` becomes what
-  `JSON.parse` makes of its text, which holds a number to an `f64`'s precision.
-  The view's own property gives the text.
-- **Both stop with a `RangeError` past `JSON_WRITER_MAX_DEPTH` levels** (64, in
-  [`std/json.ts`](../std/json.ts)), because an edit can make a value hold
-  itself.
+  throws a `RangeError` for one beyond 2^53 or below -2^53, so
+  `JSON.stringify(view)` never silently loses the digits of either type.
+- **Raw text is parsed by both, and can lose digits there.** A `JsonRaw` or
+  `JsonNumber` becomes what `JSON.parse` makes of its text, which holds a
+  number to an `f64`'s precision: `9007199254740993` becomes
+  `9007199254740992`, with no error. The view's own property gives the text,
+  with every digit.
+- **Both stop with a `RangeError` at the 65th open object or array,** where
+  `jsonEncode` stops (`JSON_WRITER_MAX_DEPTH` in
+  [`std/json.ts`](../std/json.ts)). An edit can make a value hold itself, and
+  this is what ends that walk. It also refuses a document that decoded from
+  deeper than 64 levels, which the decoder allows up to its own limit of 128 by
+  default; the views still read one. As in `jsonEncode`, what is open inside a
+  raw text does not count.
 
 ## Limits
 
