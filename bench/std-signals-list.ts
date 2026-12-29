@@ -1,5 +1,5 @@
 // A list signal (`ListSignal` in std/signals.ts) under an instruction count. A
-// round drops one item in four from a list of 10,000 with one `retain`, adds as
+// round drops about 4,000 items from a list of 10,000 with one `retain`, adds as
 // many at the end, writes 64 items, and inserts one item near the end and takes it
 // out again. One effect reads the stamps of 16 items. So a `retain` that moves an
 // item more than once shows here, and so does a write that moves items it need
@@ -40,7 +40,7 @@ const update = (_rt: Rt, n: i32): boolean => {
   return s === null ? false : s.update(n)
 }
 
-/** Keeps three items in four, and other ones each round. */
+/** Drops the ids of one remainder of 4, another one each round. New rows make some more common. */
 const keepRow = (b: Board, row: Row): boolean => ((row.id ^ b.round) & 3) !== 0
 
 const look = (b: Board): void => {

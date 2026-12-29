@@ -1,7 +1,7 @@
 // std/signals: `ListSignal`. A list is compared as text, each item with its stamp
 // after it, so a stamp that is reused, kept by `set` or left behind by a move
 // shows. It runs in both number modes, so each literal that has to be an i32 says so.
-import { ListSignal, Ref, Rt, Store } from 'nish/signals'
+import { ListSignal, Ref, Rt, Signal, signal, Store } from 'nish/signals'
 import { Suite } from 'nish/testing'
 
 const SUITE = new Array<Suite | null>(1)
@@ -173,6 +173,98 @@ const retains = (rt: Rt): void => {
   expect('and nothing after it', !gone.remove(0))
 }
 
+// Each reads the list in one way only, so each has to follow it by itself.
+const readAt = (c: Cx): i32 => {
+  c.reads = bump(c.reads)
+  return c.list.at(0) === null ? 0 : 1
+}
+
+const readStamp = (c: Cx): i32 => {
+  c.reads = bump(c.reads)
+  return c.list.stamp(0)
+}
+
+const readEpoch = (c: Cx): i32 => {
+  c.reads = bump(c.reads)
+  return c.list.epoch()
+}
+
+const follows = (s: Store<Cx>, c: Cx): void => {
+  const one = s.computedI32(c, readAt)
+  const two = s.computedI32(c, readStamp)
+  const three = s.computedI32(c, readEpoch)
+  expect('one read each', one.get() === 1 && two.get() === 1 && three.get() === 0 && c.reads === 3)
+  c.list.set(0, new Row('A'))
+  expect('at follows the list', one.get() === 1 && c.reads === 4)
+  expect('stamp follows the list', two.get() === 5 && c.reads === 5)
+  expect('epoch follows the list', three.get() === 0 && c.reads === 6)
+}
+
+const logDrop = (c: Cx): void => {
+  if (c.mark.get() === 1) {
+    c.wrote = c.list.insert(0, new Row('log'))
+  }
+}
+
+const markFirst = (c: Cx, row: Row): boolean => {
+  c.mark.set(1)
+  return row.name !== 'a'
+}
+
+const sumOther = (c: Cx): i32 => {
+  c.mark.get()
+  c.others = bump(c.others)
+  const { one, two } = c
+  if (one !== null && two !== null) {
+    return one.get() === 0 && two.get() === 0 ? 1 : 2
+  }
+  return 0
+}
+
+const readOther = (c: Cx): i32 => {
+  const { total } = c
+  return total === null ? -1 : total.get()
+}
+
+// Frees the list's two nodes and takes both again, for signals of its own.
+const reuse = (c: Cx, row: Row): boolean => {
+  if (row.name === 'a') {
+    expect('dispose in keep', c.list.dispose())
+    expect('dispose frees the count too', !c.list.count.dispose())
+    const none: i32 = 0
+    c.one = signal(c.rt, none).ref
+    c.two = signal(c.rt, none).ref
+    c.mark.set(1)
+    readOther(c)
+  }
+  return row.name === 'd'
+}
+
+const effectsOfKeep = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  s.effect(c, logDrop)
+  expect('retain while an effect waits', c.list.retain(c, markFirst) === 1)
+  expect('an effect of keep can write the list', c.wrote)
+  same('after the drop', c.list, 'log6 b2 c3 d4')
+
+  const freed = new Cx(rt)
+  freed.total = s.computedI32(freed, sumOther)
+  expect('no other signals yet', readOther(freed) === 0 && freed.others === 1)
+  expect('keep reuses the nodes', freed.list.retain(freed, reuse) === 3)
+  expect('the drop leaves their new owner alone', readOther(freed) === 1 && freed.others === 2)
+  freed.list.push(new Row('x'))
+  expect('and so does a write', readOther(freed) === 1 && freed.others === 2)
+  same('which is refused', freed.list, 'd4')
+}
+
+// a2147483646 b2147483647
+const nearEnd = (rt: Rt): ListSignal<Row> => {
+  const list = new ListSignal<Row>(rt, 2147483645)
+  list.push(new Row('a'))
+  list.push(new Row('b'))
+  return list
+}
+
 const renumbers = (rt: Rt): void => {
   const list = new ListSignal<Row>(rt, 2147483644)
   list.push(new Row('a'))
@@ -195,6 +287,23 @@ const renumbers = (rt: Rt): void => {
   short.push(new Row('c'))
   same('with none given twice', short, 'b1 c3')
 
+  // One write away from the last stamp, with two items: each kind of write.
+  const added = nearEnd(rt)
+  added.push(new Row('c'))
+  same('push starts them again', added, 'a1 b2 c3')
+  expect('push moves the epoch', added.epoch() === 1)
+  const put = nearEnd(rt)
+  expect('insert at the end of the stamps', put.insert(0, new Row('c')) && put.epoch() === 1)
+  same('insert starts them again', put, 'c3 a1 b2')
+  const kept = nearEnd(rt)
+  expect('retain at the end of the stamps', kept.retain(new Drop('a'), notIn) === 1 && kept.epoch() === 1)
+  same('retain starts them again', kept, 'b1')
+  const none = nearEnd(rt)
+  none.clear()
+  expect('clear moves the epoch', none.epoch() === 1)
+  none.push(new Row('c'))
+  same('clear starts them again', none, 'c2')
+
   const odd = new ListSignal<Row>(rt, -5)
   odd.push(new Row('a'))
   same('a start below 0 is 0', odd, 'a1')
@@ -204,6 +313,11 @@ class Cx {
   readonly rt: Rt
   readonly list: ListSignal<Row>
   readonly words: ListSignal<string>
+  readonly mark: Signal<i32>
+  one: Ref<i32> | null = null
+  two: Ref<i32> | null = null
+  reads: i32 = 0
+  others: i32 = 0
   total: Ref<i32> | null = null
   wrote: boolean = false
   totals: i32 = 0
@@ -216,6 +330,8 @@ class Cx {
     this.rt = rt
     this.list = four(rt)
     this.words = new ListSignal<string>(rt)
+    const none: i32 = 0
+    this.mark = signal(rt, none)
   }
 }
 
@@ -314,6 +430,8 @@ export const main = (): i32 => {
   moves(rt)
   retains(rt)
   renumbers(rt)
+  follows(s, new Cx(rt))
+  effectsOfKeep(rt, s)
   const c = new Cx(rt)
   reruns(rt, s, c)
   ends(rt, c)

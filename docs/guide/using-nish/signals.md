@@ -292,9 +292,9 @@ dropped 1
   the length does: `set` above printed no new count.
 - A write gives the item it writes a new stamp, and a stamp moves with its item.
   So `insert` printed one mail, although the other two moved.
-- Every change raises `version`, and no stamp is above it. Stamps start again
-  from 1 after about two thousand million changes, and then `epoch()` moves:
-  forget the stamps you kept, as `showNew` does.
+- A change raises `version`, and no stamp is above it. After about two thousand
+  million changes both start again from a low number and `epoch()` moves: forget
+  the stamps you kept, as `showNew` does.
 - The list does not see a field written inside an item. Call `set` with the same
   object to say that it changed.
 - `insert` and `remove` move every item after the index. To take out many, call
@@ -302,8 +302,8 @@ dropped 1
 - An index out of range is no error: `at` answers `null`, `stamp` answers 0, and
   a write answers `false`.
 
-The items are objects or strings, because `at` answers `T | null` and a number
-cannot be `null`. Keep numbers in a class:
+An item has to be of a type that can be `null`, such as a class or a string,
+because `at` answers `T | null`. Keep numbers in a class:
 
 <!-- nish:ok -->
 ```ts

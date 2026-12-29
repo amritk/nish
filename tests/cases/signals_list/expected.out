@@ -56,7 +56,29 @@ PASS  the epoch stays
 PASS  a drop at the end
 PASS  a drop starts them again too
 PASS  with none given twice
+PASS  push starts them again
+PASS  push moves the epoch
+PASS  insert at the end of the stamps
+PASS  insert starts them again
+PASS  retain at the end of the stamps
+PASS  retain starts them again
+PASS  clear moves the epoch
+PASS  clear starts them again
 PASS  a start below 0 is 0
+PASS  one read each
+PASS  at follows the list
+PASS  stamp follows the list
+PASS  epoch follows the list
+PASS  retain while an effect waits
+PASS  an effect of keep can write the list
+PASS  after the drop
+PASS  no other signals yet
+PASS  dispose in keep
+PASS  dispose frees the count too
+PASS  keep reuses the nodes
+PASS  the drop leaves their new owner alone
+PASS  and so does a write
+PASS  which is refused
 PASS  a computed over the list
 PASS  it is kept
 PASS  set runs what reads the list
@@ -73,4 +95,4 @@ PASS  a disposed count leaves the list
 PASS  after dispose nothing is written
 PASS  after dispose the items stay
 PASS  after close nothing is written
-signals_list: 75 passed, 0 failed, 0 skipped
+signals_list: 97 passed, 0 failed, 0 skipped

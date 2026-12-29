@@ -1729,8 +1729,8 @@ export type Keep<C, T> = (ctx: C, item: T) => boolean
  * A list an app edits, whose readers run again when it changes. Each item has a
  * stamp, so a reader can tell which items are new without comparing them.
  *
- * `T` is a class or a string. To keep numbers, wrap them in a class, because
- * `at` answers `T | null` and a number cannot be null.
+ * `T` is a type that can be `null`, such as a class or a string. To keep numbers,
+ * wrap them in a class, because `at` answers `T | null`.
  */
 export class ListSignal<T> {
   /** The number of items. It changes only when the length does, so code that needs only the length reads this. */
@@ -1896,7 +1896,8 @@ export class ListSignal<T> {
   /**
    * Keeps the items that `keep` answers `true` for, in their order, and drops
    * the others. While it runs, `keep` can read the list, which still holds every
-   * item, and cannot write it.
+   * item, and cannot write it. The call is one batch: an effect that a write in
+   * `keep` makes due runs after the drop, when the list takes writes again.
    *
    * @param ctx - what `keep` is given beside the item.
    * @param keep - called once for each item, from the first to the last.
@@ -1909,6 +1910,10 @@ export class ListSignal<T> {
     const { items, stamps } = this
     const n = toI32(items.length)
     // Marked first and moved after, so that `keep` never reads a half-moved list.
+    // The batch holds back the effects of what `keep` writes: a write that one
+    // made to this list would be refused, and the effect would not run again.
+    const { rt } = this.version
+    rt.begin()
     this.retaining = true
     for (let i: i32 = 0; i < n && i < toI32(items.length); i = i + 1) {
       if (!keep(ctx, items[i])) {
@@ -1926,6 +1931,7 @@ export class ListSignal<T> {
     if (kept < n) {
       this.cut(kept)
     }
+    rt.end()
     return n - kept
   }
 
@@ -1937,7 +1943,8 @@ export class ListSignal<T> {
   }
 
   /**
-   * Frees the list's nodes. It keeps the items it has, and takes no more writes.
+   * Frees the list's nodes. It keeps the items it has, and takes no more
+   * writes. A `retain` whose function calls this still finishes its drop.
    *
    * @returns `false` when it was disposed before, or while a computed runs.
    */

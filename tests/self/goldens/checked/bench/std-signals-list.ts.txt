@@ -2079,14 +2079,16 @@ function ListSignal<Row>.retain<Board>(this: ListSignal<Row>, ctx: Board, keep: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: keep
-  calls: $ref.1.fr2.$Board.$Row.bool.6 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.at nish.setAt$i32
+  calls: $ref.1.fr2.$Board.$Row.bool.6 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.Rt.begin nish.Rt.end nish.at nish.setAt$i32
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.ListSignal$$Row.writable#0 nish.ListSignal$$Row.move#0 nish.ListSignal$$Row.cut#0
   pointer ctx: size=16 writesThrough=false captured=false passedTo=$ref.1.fr2.$Board.$Row.bool.6#1
   stackSites=0 stackLocals=0
-  callee -6:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
-  local -3:11 items: Row[] (const)
-  local -3:20 stamps: i32[] (const)
-  local -2:11 n: i32 (const)
+  callee -10:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
+  local -7:11 items: Row[] (const)
+  local -7:20 stamps: i32[] (const)
+  local -6:11 n: i32 (const)
+  local -2:11 rt: Rt (const)
+  callee -1:5 Rt.begin -> @nish.Rt.begin
   local +1:14 i: i32 (let)
   callee +2:12 $ref.1.fr2.$Board.$Row.bool.6 -> @$ref.1.fr2.$Board.$Row.bool.6
   callee +3:9 setAt<i32> -> @nish.setAt$i32
@@ -2096,6 +2098,7 @@ function ListSignal<Row>.retain<Board>(this: ListSignal<Row>, ctx: Board, keep: 
   callee +9:11 at -> @nish.at
   callee +10:9 ListSignal<Row>.move -> @nish.ListSignal$$Row.move
   callee +15:7 ListSignal<Row>.cut -> @nish.ListSignal$$Row.cut
+  callee +17:5 Rt.end -> @nish.Rt.end
 function setAt<i32>(a: i32[], i: i32, v: i32): void -> @nish.setAt$i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

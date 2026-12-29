@@ -311,13 +311,6 @@ struct Ref<boolean> (class) size=24 align=8 exported
   method peek -> @nish.Ref$bool.peek
   method read -> @nish.Ref$bool.read
   method dispose -> @nish.Ref$bool.dispose
-struct Signal<TextBuf> (class) size=8 align=8 exported
-  field ref: Ref<TextBuf> index=0 offset=0 readonly
-  constructor -> @nish.Signal$$TextBuf.constructor
-  method get -> @nish.Signal$$TextBuf.get
-  method peek -> @nish.Signal$$TextBuf.peek
-  method set -> @nish.Signal$$TextBuf.set
-  method dispose -> @nish.Signal$$TextBuf.dispose
 struct Signal<i32> (class) size=8 align=8 exported
   field ref: Ref<i32> index=0 offset=0 readonly
   constructor -> @nish.Signal$i32.constructor
@@ -325,6 +318,13 @@ struct Signal<i32> (class) size=8 align=8 exported
   method peek -> @nish.Signal$i32.peek
   method set -> @nish.Signal$i32.set
   method dispose -> @nish.Signal$i32.dispose
+struct Signal<TextBuf> (class) size=8 align=8 exported
+  field ref: Ref<TextBuf> index=0 offset=0 readonly
+  constructor -> @nish.Signal$$TextBuf.constructor
+  method get -> @nish.Signal$$TextBuf.get
+  method peek -> @nish.Signal$$TextBuf.peek
+  method set -> @nish.Signal$$TextBuf.set
+  method dispose -> @nish.Signal$$TextBuf.dispose
 function at(a: i32[], i: i32): i32 -> @nish.at
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
@@ -1833,7 +1833,7 @@ function Cells<Cx, i32>.make(this: Cells<Cx, i32>, rt: Rt, store: i32, kind: i32
   calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Cx nish.setAt$$Ref$i32 nish.setAt$bool nish.setAt$fr1.$Cx.i32 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -1906,7 +1906,7 @@ function Cells<Cx, f64>.make(this: Cells<Cx, f64>, rt: Rt, store: i32, kind: i32
   calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Cx nish.setAt$$Ref$f64 nish.setAt$bool nish.setAt$fr1.$Cx.f64 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -1979,7 +1979,7 @@ function Cells<Cx, boolean>.make(this: Cells<Cx, boolean>, rt: Rt, store: i32, k
   calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Cx nish.setAt$$Ref$bool nish.setAt$bool nish.setAt$fr1.$Cx.bool nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -2025,7 +2025,7 @@ function Store<Cx>.computedI32(this: Store<Cx>, c: Cx, f: (Cx) => i32): Ref<i32>
   escaping: f
   calls: nish.Cells$$Cx$i32.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Cx$i32.make#4
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Cells$$Cx$i32.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Cx, i32>.make -> @nish.Cells$$Cx$i32.make
 function Store<Cx>.computedF64(this: Store<Cx>, c: Cx, f: (Cx) => f64): Ref<f64> -> @nish.Store$$Cx.computedF64 [exported method instance]
@@ -2034,7 +2034,7 @@ function Store<Cx>.computedF64(this: Store<Cx>, c: Cx, f: (Cx) => f64): Ref<f64>
   escaping: f
   calls: nish.Cells$$Cx$f64.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Cx$f64.make#4
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Cells$$Cx$f64.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Cx, f64>.make -> @nish.Cells$$Cx$f64.make
 function Store<Cx>.computedBool(this: Store<Cx>, c: Cx, f: (Cx) => boolean): Ref<boolean> -> @nish.Store$$Cx.computedBool [exported method instance]
@@ -2043,7 +2043,7 @@ function Store<Cx>.computedBool(this: Store<Cx>, c: Cx, f: (Cx) => boolean): Ref
   escaping: f
   calls: nish.Cells$$Cx$bool.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Cx$bool.make#4
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Cells$$Cx$bool.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Cx, boolean>.make -> @nish.Cells$$Cx$bool.make
 function Store<Cx>.computedStr(this: Store<Cx>, c: Cx, f: (Cx, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Cx.computedStr [exported method instance]
@@ -2052,7 +2052,7 @@ function Store<Cx>.computedStr(this: Store<Cx>, c: Cx, f: (Cx, TextBuf) => void)
   escaping: f
   calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Cx.node nish.Store$$Cx.spareText nish.setAt$$Cx nish.setAt$$Ref$$TextBuf nish.setAt$fr2.$Cx.$TextBuf.void nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.node#0 nish.Store$$Cx.spareText#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Cx>.node -> @nish.Store$$Cx.node
@@ -2079,7 +2079,7 @@ function Store<Cx>.act(this: Store<Cx>, kind: i32, c: Cx, f: (Cx) => void): i32 
   escaping: f kind
   calls: nish.Rt.slotOf nish.Store$$Cx.node nish.setAt$$Cx nish.setAt$fr1.$Cx.void
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.node#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.setAt$$Cx#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Cx>.node -> @nish.Store$$Cx.node
@@ -2093,7 +2093,7 @@ function Store<Cx>.effect(this: Store<Cx>, c: Cx, f: (Cx) => void): Effect -> @n
   escaping: f
   calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Cx.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.act#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.act#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Cx>.act -> @nish.Store$$Cx.act
@@ -2106,7 +2106,7 @@ function Store<Cx>.handler(this: Store<Cx>, c: Cx, f: (Cx) => void): Handler -> 
   escaping: f
   calls: nish.Handler.constructor nish.Store$$Cx.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.act#2
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.act#2
   stackSites=0 stackLocals=0
   callee +0:12 new Handler -> @nish.Handler.constructor
   callee +0:33 Store<Cx>.act -> @nish.Store$$Cx.act
@@ -2127,7 +2127,7 @@ function Store<Cx>.repoint(this: Store<Cx>, ctx: Cx[], n: i32, c: Cx): boolean -
   calls: nish.Rt.invalidate nish.Rt.slotOf
   pointer this: size=96 writesThrough=false captured=false
   pointer ctx: size=0 writesThrough=true captured=false
-  pointer c: size=64 writesThrough=true captured=true
+  pointer c: size=96 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:11 i: i32 (const)
   callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
@@ -2138,7 +2138,7 @@ function Store<Cx>.setCtxI32(this: Store<Cx>, r: Ref<i32>, c: Cx): boolean -> @n
   calls: nish.Store$$Cx.mine nish.Store$$Cx.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.mine#0 nish.Store$$Cx.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Cx>.mine -> @nish.Store$$Cx.mine
   callee +0:60 Store<Cx>.repoint -> @nish.Store$$Cx.repoint
@@ -2148,7 +2148,7 @@ function Store<Cx>.setCtxF64(this: Store<Cx>, r: Ref<f64>, c: Cx): boolean -> @n
   calls: nish.Store$$Cx.mine nish.Store$$Cx.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.mine#0 nish.Store$$Cx.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Cx>.mine -> @nish.Store$$Cx.mine
   callee +0:60 Store<Cx>.repoint -> @nish.Store$$Cx.repoint
@@ -2158,7 +2158,7 @@ function Store<Cx>.setCtxBool(this: Store<Cx>, r: Ref<boolean>, c: Cx): boolean 
   calls: nish.Store$$Cx.mine nish.Store$$Cx.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.mine#0 nish.Store$$Cx.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Cx>.mine -> @nish.Store$$Cx.mine
   callee +0:61 Store<Cx>.repoint -> @nish.Store$$Cx.repoint
@@ -2168,7 +2168,7 @@ function Store<Cx>.setCtxStr(this: Store<Cx>, r: Ref<TextBuf>, c: Cx): boolean -
   calls: nish.Store$$Cx.mine nish.Store$$Cx.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.mine#0 nish.Store$$Cx.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Cx>.mine -> @nish.Store$$Cx.mine
   callee +0:61 Store<Cx>.repoint -> @nish.Store$$Cx.repoint
@@ -2206,6 +2206,40 @@ function Store<Cx>.update(this: Store<Cx>, n: i32): boolean -> @nish.Store$$Cx.u
   callee +12:14 Cells<Cx, boolean>.update -> @nish.Cells$$Cx$bool.update
   callee +15:14 Store<Cx>.updateText -> @nish.Store$$Cx.updateText
   callee +18:7 $ref.1.fr1.$Cx.void.5 -> @$ref.1.fr1.$Cx.void.5
+function Signal<i32>.constructor(this: Signal<i32>, ref: Ref<i32>): void -> @nish.Signal$i32.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: ref
+  pointer this: size=8 writesThrough=true captured=false
+  pointer ref: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function Signal<i32>.get(this: Signal<i32>): i32 -> @nish.Signal$i32.get [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Ref$i32.get
+  calls: nish.Ref$i32.get
+  pointer this: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Ref<i32>.get -> @nish.Ref$i32.get
+function Signal<i32>.peek(this: Signal<i32>): i32 -> @nish.Signal$i32.peek [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Signal<i32>.set(this: Signal<i32>, v: i32): boolean -> @nish.Signal$i32.set [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: v
+  calls: nish.Rt.changed nish.Rt.writable
+  pointer this: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 r: Ref<i32> (const)
+  callee -4:10 Rt.writable -> @nish.Rt.writable
+  callee +1:7 Rt.changed -> @nish.Rt.changed
+function Signal<i32>.dispose(this: Signal<i32>): boolean -> @nish.Signal$i32.dispose [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Ref$i32.dispose
+  calls: nish.Ref$i32.dispose
+  pointer this: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Ref<i32>.dispose -> @nish.Ref$i32.dispose
 function Signal<TextBuf>.constructor(this: Signal<TextBuf>, ref: Ref<TextBuf>): void -> @nish.Signal$$TextBuf.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: ref
@@ -2241,52 +2275,20 @@ function Signal<TextBuf>.dispose(this: Signal<TextBuf>): boolean -> @nish.Signal
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Ref<TextBuf>.dispose -> @nish.Ref$$TextBuf.dispose
-function Signal<i32>.constructor(this: Signal<i32>, ref: Ref<i32>): void -> @nish.Signal$i32.constructor [exported constructor instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: ref
-  pointer this: size=8 writesThrough=true captured=false
-  pointer ref: size=24 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-function Signal<i32>.get(this: Signal<i32>): i32 -> @nish.Signal$i32.get [exported method instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Ref$i32.get
-  calls: nish.Ref$i32.get
-  pointer this: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:12 Ref<i32>.get -> @nish.Ref$i32.get
-function Signal<i32>.peek(this: Signal<i32>): i32 -> @nish.Signal$i32.peek [exported method instance]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function Signal<i32>.set(this: Signal<i32>, v: i32): boolean -> @nish.Signal$i32.set [exported method instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: v
-  calls: nish.Rt.changed nish.Rt.writable
-  pointer this: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local -5:11 r: Ref<i32> (const)
-  callee -4:10 Rt.writable -> @nish.Rt.writable
-  callee +1:7 Rt.changed -> @nish.Rt.changed
-function Signal<i32>.dispose(this: Signal<i32>): boolean -> @nish.Signal$i32.dispose [exported method instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Ref$i32.dispose
-  calls: nish.Ref$i32.dispose
-  pointer this: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:12 Ref<i32>.dispose -> @nish.Ref$i32.dispose
 function ListSignal<Row>.retain<Drop>(this: ListSignal<Row>, ctx: Drop, keep: (Drop, Row) => boolean): i32 -> @nish.ListSignal$$Row.retain$$Drop [exported method instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: keep
-  calls: $ref.1.fr2.$Drop.$Row.bool.6 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.at nish.setAt$i32
+  calls: $ref.1.fr2.$Drop.$Row.bool.6 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.Rt.begin nish.Rt.end nish.at nish.setAt$i32
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.ListSignal$$Row.writable#0 nish.ListSignal$$Row.move#0 nish.ListSignal$$Row.cut#0
   pointer ctx: size=8 writesThrough=false captured=false passedTo=$ref.1.fr2.$Drop.$Row.bool.6#1
   stackSites=0 stackLocals=0
-  callee -6:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
-  local -3:11 items: Row[] (const)
-  local -3:20 stamps: i32[] (const)
-  local -2:11 n: i32 (const)
+  callee -10:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
+  local -7:11 items: Row[] (const)
+  local -7:20 stamps: i32[] (const)
+  local -6:11 n: i32 (const)
+  local -2:11 rt: Rt (const)
+  callee -1:5 Rt.begin -> @nish.Rt.begin
   local +1:14 i: i32 (let)
   callee +2:12 $ref.1.fr2.$Drop.$Row.bool.6 -> @$ref.1.fr2.$Drop.$Row.bool.6
   callee +3:9 setAt<i32> -> @nish.setAt$i32
@@ -2296,18 +2298,21 @@ function ListSignal<Row>.retain<Drop>(this: ListSignal<Row>, ctx: Drop, keep: (D
   callee +9:11 at -> @nish.at
   callee +10:9 ListSignal<Row>.move -> @nish.ListSignal$$Row.move
   callee +15:7 ListSignal<Row>.cut -> @nish.ListSignal$$Row.cut
+  callee +17:5 Rt.end -> @nish.Rt.end
 function ListSignal<Row>.retain<Peek>(this: ListSignal<Row>, ctx: Peek, keep: (Peek, Row) => boolean): i32 -> @nish.ListSignal$$Row.retain$$Peek [exported method instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: keep
-  calls: $ref.1.fr2.$Peek.$Row.bool.7 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.at nish.setAt$i32
+  calls: $ref.1.fr2.$Peek.$Row.bool.7 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.Rt.begin nish.Rt.end nish.at nish.setAt$i32
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.ListSignal$$Row.writable#0 nish.ListSignal$$Row.move#0 nish.ListSignal$$Row.cut#0
   pointer ctx: size=24 writesThrough=true captured=false passedTo=$ref.1.fr2.$Peek.$Row.bool.7#1
   stackSites=0 stackLocals=0
-  callee -6:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
-  local -3:11 items: Row[] (const)
-  local -3:20 stamps: i32[] (const)
-  local -2:11 n: i32 (const)
+  callee -10:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
+  local -7:11 items: Row[] (const)
+  local -7:20 stamps: i32[] (const)
+  local -6:11 n: i32 (const)
+  local -2:11 rt: Rt (const)
+  callee -1:5 Rt.begin -> @nish.Rt.begin
   local +1:14 i: i32 (let)
   callee +2:12 $ref.1.fr2.$Peek.$Row.bool.7 -> @$ref.1.fr2.$Peek.$Row.bool.7
   callee +3:9 setAt<i32> -> @nish.setAt$i32
@@ -2317,6 +2322,41 @@ function ListSignal<Row>.retain<Peek>(this: ListSignal<Row>, ctx: Peek, keep: (P
   callee +9:11 at -> @nish.at
   callee +10:9 ListSignal<Row>.move -> @nish.ListSignal$$Row.move
   callee +15:7 ListSignal<Row>.cut -> @nish.ListSignal$$Row.cut
+  callee +17:5 Rt.end -> @nish.Rt.end
+function signal<i32>(rt: Rt, value: i32): Signal<i32> -> @nish.signal$i32 [exported instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via nish.Rt.node
+  escaping: value
+  calls: nish.Ref$i32.constructor nish.Rt.node nish.Signal$i32.constructor nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Ref$i32.constructor#1 nish.Rt.node#0
+  stackSites=0 stackLocals=0
+  callee +0:3 new Signal<i32> -> @nish.Signal$i32.constructor
+  callee +0:17 new Ref<i32> -> @nish.Ref$i32.constructor
+  callee +0:32 Rt.node -> @nish.Rt.node
+function ListSignal<Row>.retain<Cx>(this: ListSignal<Row>, ctx: Cx, keep: (Cx, Row) => boolean): i32 -> @nish.ListSignal$$Row.retain$$Cx [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: keep
+  calls: $ref.1.fr2.$Cx.$Row.bool.8 nish.ListSignal$$Row.cut nish.ListSignal$$Row.move nish.ListSignal$$Row.writable nish.Rt.begin nish.Rt.end nish.at nish.setAt$i32
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.ListSignal$$Row.writable#0 nish.ListSignal$$Row.move#0 nish.ListSignal$$Row.cut#0
+  pointer ctx: size=96 writesThrough=true captured=false passedTo=$ref.1.fr2.$Cx.$Row.bool.8#1
+  stackSites=0 stackLocals=0
+  callee -10:10 ListSignal<Row>.writable -> @nish.ListSignal$$Row.writable
+  local -7:11 items: Row[] (const)
+  local -7:20 stamps: i32[] (const)
+  local -6:11 n: i32 (const)
+  local -2:11 rt: Rt (const)
+  callee -1:5 Rt.begin -> @nish.Rt.begin
+  local +1:14 i: i32 (let)
+  callee +2:12 $ref.1.fr2.$Cx.$Row.bool.8 -> @$ref.1.fr2.$Cx.$Row.bool.8
+  callee +3:9 setAt<i32> -> @nish.setAt$i32
+  callee +3:27 at -> @nish.at
+  local +7:9 kept: i32 (let)
+  local +8:14 i: i32 (let)
+  callee +9:11 at -> @nish.at
+  callee +10:9 ListSignal<Row>.move -> @nish.ListSignal$$Row.move
+  callee +15:7 ListSignal<Row>.cut -> @nish.ListSignal$$Row.cut
+  callee +17:5 Rt.end -> @nish.Rt.end
 function setAt<i32>(a: i32[], i: i32, v: i32): void -> @nish.setAt$i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2341,16 +2381,6 @@ function signal<TextBuf>(rt: Rt, value: TextBuf): Signal<TextBuf> -> @nish.signa
   callee +0:3 new Signal<TextBuf> -> @nish.Signal$$TextBuf.constructor
   callee +0:17 new Ref<TextBuf> -> @nish.Ref$$TextBuf.constructor
   callee +0:32 Rt.node -> @nish.Rt.node
-function signal<i32>(rt: Rt, value: i32): Signal<i32> -> @nish.signal$i32 [exported instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Rt.node
-  escaping: value
-  calls: nish.Ref$i32.constructor nish.Rt.node nish.Signal$i32.constructor nish_alloc_struct
-  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Ref$i32.constructor#1 nish.Rt.node#0
-  stackSites=0 stackLocals=0
-  callee +0:3 new Signal<i32> -> @nish.Signal$i32.constructor
-  callee +0:17 new Ref<i32> -> @nish.Ref$i32.constructor
-  callee +0:32 Rt.node -> @nish.Rt.node
 function setAt<Row>(a: Row[], i: i32, v: Row): void -> @nish.setAt$$Row [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2372,7 +2402,7 @@ function setAt<Cx>(a: Cx[], i: i32, v: Cx): void -> @nish.setAt$$Cx [instance]
   escaping: i v
   calls: nish_array_grow
   pointer a: size=0 writesThrough=true captured=false
-  pointer v: size=64 writesThrough=true captured=true
+  pointer v: size=96 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(Cx) => i32>(a: ((Cx) => i32)[], i: i32, v: (Cx) => i32): void -> @nish.setAt$fr1.$Cx.i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -2459,33 +2489,38 @@ function $ref.1.fr2.$Rt.i32.bool.0($t: i32, $a0: Rt, $a1: i32): boolean -> @$ref
   callee +0:1 never -> @nish.never
 function $ref.1.fr1.$Cx.i32.1($t: i32, $a0: Cx): i32 -> @$ref.1.fr1.$Cx.i32.1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via total
+  sharedWrite: via readAt
   escaping: $t
-  calls: total writer
-  pointer $a0: size=64 writesThrough=true captured=false passedTo=total#0 writer#0
+  calls: readAt readEpoch readStamp sumOther total writer
+  pointer $a0: size=96 writesThrough=true captured=false passedTo=readAt#0 readStamp#0 readEpoch#0 sumOther#0 total#0 writer#0
   stackSites=0 stackLocals=0
+  callee +0:1 readAt -> @readAt
+  callee +0:1 readStamp -> @readStamp
+  callee +0:1 readEpoch -> @readEpoch
+  callee +0:1 sumOther -> @sumOther
   callee +0:1 total -> @total
   callee +0:1 writer -> @writer
 function $ref.1.fr1.$Cx.f64.2($t: i32, $a0: Cx): f64 -> @$ref.1.fr1.$Cx.f64.2
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$Cx.bool.3($t: i32, $a0: Cx): boolean -> @$ref.1.fr1.$Cx.bool.3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr2.$Cx.$TextBuf.void.4($t: i32, $a0: Cx, $a1: TextBuf): void -> @$ref.1.fr2.$Cx.$TextBuf.void.4
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=96 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$Cx.void.5($t: i32, $a0: Cx): void -> @$ref.1.fr1.$Cx.void.5
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via onList
+  sharedWrite: via logDrop
   escaping: $t
-  calls: many onBoth onCount onList
-  pointer $a0: size=64 writesThrough=true captured=false passedTo=onList#0 onCount#0 onBoth#0 many#0
+  calls: logDrop many onBoth onCount onList
+  pointer $a0: size=96 writesThrough=true captured=false passedTo=logDrop#0 onList#0 onCount#0 onBoth#0 many#0
   stackSites=0 stackLocals=0
+  callee +0:1 logDrop -> @logDrop
   callee +0:1 onList -> @onList
   callee +0:1 onCount -> @onCount
   callee +0:1 onBoth -> @onBoth
@@ -2507,6 +2542,16 @@ function $ref.1.fr2.$Peek.$Row.bool.7($t: i32, $a0: Peek, $a1: Row): boolean -> 
   stackSites=0 stackLocals=0
   callee +0:1 nosy -> @nosy
   callee +0:1 lastOnly -> @lastOnly
+function $ref.1.fr2.$Cx.$Row.bool.8($t: i32, $a0: Cx, $a1: Row): boolean -> @$ref.1.fr2.$Cx.$Row.bool.8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via markFirst
+  escaping: $t
+  calls: markFirst reuse
+  pointer $a0: size=96 writesThrough=true captured=false passedTo=markFirst#0 reuse#0
+  pointer $a1: size=8 writesThrough=false captured=false passedTo=markFirst#1 reuse#1
+  stackSites=0 stackLocals=0
+  callee +0:1 markFirst -> @markFirst
+  callee +0:1 reuse -> @reuse
 module std/testing.ts [package nish]
 const TESTING_EXCERPT: i32 = 200
 const TESTING_I32_MAX: i32 = 2147483647
@@ -2693,6 +2738,8 @@ function Suite.done(this: Suite): i32 -> @nish.Suite.done [exported method]
 import ListSignal from "nish/signals" -> generic class ListSignal
 import Ref from "nish/signals" -> generic class Ref
 import Rt from "nish/signals" -> struct Rt
+import Signal from "nish/signals" -> generic class Signal
+import signal from "nish/signals" -> generic function signal
 import Store from "nish/signals" -> generic class Store
 import Suite from "nish/testing" -> struct Suite
 const SUITE: Suite | null[] = new Array<Suite | null>(1)
@@ -2709,17 +2756,22 @@ struct Peek (class) size=24 align=8
   field refused: boolean index=2 offset=16 initialized
   field asked: i32 index=3 offset=20 initialized
   constructor -> @Peek.constructor
-struct Cx (class) size=64 align=8
+struct Cx (class) size=96 align=8
   field rt: Rt index=0 offset=0 readonly
   field list: ListSignal<Row> index=1 offset=8 readonly
   field words: ListSignal<string> index=2 offset=16 readonly
-  field total: Ref<i32> | null index=3 offset=24 initialized
-  field wrote: boolean index=4 offset=32 initialized
-  field totals: i32 index=5 offset=36 initialized
-  field lists: i32 index=6 offset=40 initialized
-  field counts: i32 index=7 offset=44 initialized
-  field boths: i32 index=8 offset=48 initialized
-  field seen: string index=9 offset=56 initialized
+  field mark: Signal<i32> index=3 offset=24 readonly
+  field one: Ref<i32> | null index=4 offset=32 initialized
+  field two: Ref<i32> | null index=5 offset=40 initialized
+  field reads: i32 index=6 offset=48 initialized
+  field others: i32 index=7 offset=52 initialized
+  field total: Ref<i32> | null index=8 offset=56 initialized
+  field wrote: boolean index=9 offset=64 initialized
+  field totals: i32 index=10 offset=68 initialized
+  field lists: i32 index=11 offset=72 initialized
+  field counts: i32 index=12 offset=76 initialized
+  field boths: i32 index=13 offset=80 initialized
+  field seen: string index=14 offset=88 initialized
   constructor -> @Cx.constructor
 function expect(name: string, ok: boolean): void -> @expect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -2993,12 +3045,154 @@ function retains(rt: Rt): void -> @retains
   callee +25:3 same -> @same
   callee +26:3 expect -> @expect
   callee +26:35 ListSignal<Row>.remove -> @nish.ListSignal$$Row.remove
+function readAt(c: Cx): i32 -> @readAt
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: bump nish.ListSignal$$Row.at
+  pointer c: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:13 bump -> @bump
+  callee +1:10 ListSignal<Row>.at -> @nish.ListSignal$$Row.at
+function readStamp(c: Cx): i32 -> @readStamp
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: bump nish.ListSignal$$Row.stamp
+  pointer c: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:13 bump -> @bump
+  callee +1:10 ListSignal<Row>.stamp -> @nish.ListSignal$$Row.stamp
+function readEpoch(c: Cx): i32 -> @readEpoch
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: bump nish.ListSignal$$Row.epoch
+  pointer c: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:13 bump -> @bump
+  callee +1:10 ListSignal<Row>.epoch -> @nish.ListSignal$$Row.epoch
+function follows(s: Store<Cx>, c: Cx): void -> @follows
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Store$$Cx.computedI32
+  calls: Row.constructor expect nish.ListSignal$$Row.set nish.Ref$i32.get nish.Store$$Cx.computedI32 nish_alloc_struct
+  pointer s: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.computedI32#0 nish.Store$$Cx.computedI32#0 nish.Store$$Cx.computedI32#0
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.computedI32#1 nish.Store$$Cx.computedI32#1 nish.Store$$Cx.computedI32#1
+  stackSites=0 stackLocals=0
+  local +0:9 one: Ref<i32> (const)
+  callee +0:15 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  local +1:9 two: Ref<i32> (const)
+  callee +1:15 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  local +2:9 three: Ref<i32> (const)
+  callee +2:17 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  callee +3:3 expect -> @expect
+  callee +3:27 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +3:46 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +3:65 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +4:3 ListSignal<Row>.set -> @nish.ListSignal$$Row.set
+  callee +4:17 new Row -> @Row.constructor
+  callee +5:3 expect -> @expect
+  callee +5:33 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +6:3 expect -> @expect
+  callee +6:36 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +7:3 expect -> @expect
+  callee +7:36 Ref<i32>.get -> @nish.Ref$i32.get
+function logDrop(c: Cx): void -> @logDrop
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: Row.constructor nish.ListSignal$$Row.insert nish.Signal$i32.get nish_alloc_struct
+  pointer c: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -1:7 Signal<i32>.get -> @nish.Signal$i32.get
+  callee +0:15 ListSignal<Row>.insert -> @nish.ListSignal$$Row.insert
+  callee +0:32 new Row -> @Row.constructor
+function markFirst(c: Cx, row: Row): boolean -> @markFirst
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Signal$i32.set
+  calls: nish.Signal$i32.set nish_str_eq
+  pointer c: size=96 writesThrough=false captured=false
+  pointer row: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 Signal<i32>.set -> @nish.Signal$i32.set
+function sumOther(c: Cx): i32 -> @sumOther
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: bump nish.Ref$i32.get nish.Signal$i32.get
+  pointer c: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -1:3 Signal<i32>.get -> @nish.Signal$i32.get
+  callee +0:14 bump -> @bump
+  local +1:9 one: Ref<i32> | null (const)
+  local +1:16 two: Ref<i32> | null (const)
+  callee +3:12 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +3:31 Ref<i32>.get -> @nish.Ref$i32.get
+function readOther(c: Cx): i32 -> @readOther
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Ref$i32.get
+  calls: nish.Ref$i32.get
+  pointer c: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 total: Ref<i32> | null (const)
+  callee +1:32 Ref<i32>.get -> @nish.Ref$i32.get
+function reuse(c: Cx, row: Row): boolean -> @reuse
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: expect nish.ListSignal$$Row.dispose nish.Ref$i32.dispose nish.Signal$i32.set nish.signal$i32 nish_str_eq readOther
+  pointer c: size=96 writesThrough=true captured=false passedTo=readOther#0
+  pointer row: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee -3:5 expect -> @expect
+  callee -3:31 ListSignal<Row>.dispose -> @nish.ListSignal$$Row.dispose
+  callee -2:5 expect -> @expect
+  callee -2:44 Ref<i32>.dispose -> @nish.Ref$i32.dispose
+  local -1:11 none: i32 (const)
+  callee +0:13 signal<i32> -> @nish.signal$i32
+  callee +1:13 signal<i32> -> @nish.signal$i32
+  callee +2:5 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +3:5 readOther -> @readOther
+function effectsOfKeep(rt: Rt, s: Store<Cx>): void -> @effectsOfKeep
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Cx.constructor
+  calls: Cx.constructor Row.constructor expect nish.ListSignal$$Row.push nish.ListSignal$$Row.retain$$Cx nish.Store$$Cx.computedI32 nish.Store$$Cx.effect nish_alloc_struct readOther same
+  pointer rt: size=288 writesThrough=true captured=true passedTo=Cx.constructor#1 Cx.constructor#1
+  pointer s: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.effect#0 nish.Store$$Cx.computedI32#0
+  stackSites=0 stackLocals=0
+  local +0:9 c: Cx (const)
+  callee +0:13 new Cx -> @Cx.constructor
+  callee +1:3 Store<Cx>.effect -> @nish.Store$$Cx.effect
+  callee +2:3 expect -> @expect
+  callee +2:42 ListSignal<Row>.retain<Cx> -> @nish.ListSignal$$Row.retain$$Cx
+  callee +3:3 expect -> @expect
+  callee +4:3 same -> @same
+  local +6:9 freed: Cx (const)
+  callee +6:17 new Cx -> @Cx.constructor
+  callee +7:17 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  callee +8:3 expect -> @expect
+  callee +8:34 readOther -> @readOther
+  callee +9:3 expect -> @expect
+  callee +9:35 ListSignal<Row>.retain<Cx> -> @nish.ListSignal$$Row.retain$$Cx
+  callee +10:3 expect -> @expect
+  callee +10:51 readOther -> @readOther
+  callee +11:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +11:19 new Row -> @Row.constructor
+  callee +12:3 expect -> @expect
+  callee +12:33 readOther -> @readOther
+  callee +13:3 same -> @same
+function nearEnd(rt: Rt): ListSignal<Row> -> @nearEnd
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via nish.ListSignal$$Row.constructor
+  calls: Row.constructor nish.ListSignal$$Row.constructor nish.ListSignal$$Row.push nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.ListSignal$$Row.constructor#1
+  stackSites=0 stackLocals=0
+  local +0:9 list: ListSignal<Row> (const)
+  callee +0:16 new ListSignal<Row> -> @nish.ListSignal$$Row.constructor
+  callee +1:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +1:13 new Row -> @Row.constructor
+  callee +2:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +2:13 new Row -> @Row.constructor
 function renumbers(rt: Rt): void -> @renumbers
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ListSignal$$Row.constructor
-  calls: Row.constructor expect nish.ListSignal$$Row.constructor nish.ListSignal$$Row.epoch nish.ListSignal$$Row.push nish.ListSignal$$Row.remove nish.ListSignal$$Row.set nish_alloc_struct same
-  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.ListSignal$$Row.constructor#1 nish.ListSignal$$Row.constructor#1 nish.ListSignal$$Row.constructor#1
-  stackSites=3 stackLocals=3
+  calls: Drop.constructor Row.constructor expect nearEnd nish.ListSignal$$Row.clear nish.ListSignal$$Row.constructor nish.ListSignal$$Row.epoch nish.ListSignal$$Row.insert nish.ListSignal$$Row.push nish.ListSignal$$Row.remove nish.ListSignal$$Row.retain$$Drop nish.ListSignal$$Row.set nish_alloc_struct same
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.ListSignal$$Row.constructor#1 nish.ListSignal$$Row.constructor#1 nearEnd#0 nearEnd#0 nearEnd#0 nearEnd#0 nish.ListSignal$$Row.constructor#1
+  stackSites=4 stackLocals=3
   local +0:9 list: ListSignal<Row> (const)
   callee +0:16 new ListSignal<Row> -> @nish.ListSignal$$Row.constructor
   callee +1:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
@@ -3034,21 +3228,52 @@ function renumbers(rt: Rt): void -> @renumbers
   callee +18:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
   callee +18:14 new Row -> @Row.constructor
   callee +19:3 same -> @same
-  local +21:9 odd: ListSignal<Row> (const)
-  callee +21:15 new ListSignal<Row> -> @nish.ListSignal$$Row.constructor
-  callee +22:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
-  callee +22:12 new Row -> @Row.constructor
-  callee +23:3 same -> @same
+  local +22:9 added: ListSignal<Row> (const)
+  callee +22:17 nearEnd -> @nearEnd
+  callee +23:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +23:14 new Row -> @Row.constructor
+  callee +24:3 same -> @same
+  callee +25:3 expect -> @expect
+  callee +25:34 ListSignal<Row>.epoch -> @nish.ListSignal$$Row.epoch
+  local +26:9 put: ListSignal<Row> (const)
+  callee +26:15 nearEnd -> @nearEnd
+  callee +27:3 expect -> @expect
+  callee +27:45 ListSignal<Row>.insert -> @nish.ListSignal$$Row.insert
+  callee +27:59 new Row -> @Row.constructor
+  callee +27:76 ListSignal<Row>.epoch -> @nish.ListSignal$$Row.epoch
+  callee +28:3 same -> @same
+  local +29:9 kept: ListSignal<Row> (const)
+  callee +29:16 nearEnd -> @nearEnd
+  callee +30:3 expect -> @expect
+  callee +30:45 ListSignal<Row>.retain<Drop> -> @nish.ListSignal$$Row.retain$$Drop
+  callee +30:57 new Drop -> @Drop.constructor
+  callee +30:88 ListSignal<Row>.epoch -> @nish.ListSignal$$Row.epoch
+  callee +31:3 same -> @same
+  local +32:9 none: ListSignal<Row> (const)
+  callee +32:16 nearEnd -> @nearEnd
+  callee +33:3 ListSignal<Row>.clear -> @nish.ListSignal$$Row.clear
+  callee +34:3 expect -> @expect
+  callee +34:35 ListSignal<Row>.epoch -> @nish.ListSignal$$Row.epoch
+  callee +35:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +35:13 new Row -> @Row.constructor
+  callee +36:3 same -> @same
+  local +38:9 odd: ListSignal<Row> (const)
+  callee +38:15 new ListSignal<Row> -> @nish.ListSignal$$Row.constructor
+  callee +39:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
+  callee +39:12 new Row -> @Row.constructor
+  callee +40:3 same -> @same
 function Cx.constructor(this: Cx, rt: Rt): void -> @Cx.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via four
   escaping: rt
-  calls: four nish.ListSignal$str.constructor nish_alloc_struct
-  pointer this: size=64 writesThrough=true captured=false
-  pointer rt: size=288 writesThrough=true captured=true passedTo=four#0 nish.ListSignal$str.constructor#1
+  calls: four nish.ListSignal$str.constructor nish.signal$i32 nish_alloc_struct
+  pointer this: size=96 writesThrough=true captured=false
+  pointer rt: size=288 writesThrough=true captured=true passedTo=four#0 nish.ListSignal$str.constructor#1 nish.signal$i32#0
   stackSites=0 stackLocals=0
   callee +0:17 four -> @four
   callee +1:18 new ListSignal<string> -> @nish.ListSignal$str.constructor
+  local +2:11 none: i32 (const)
+  callee +3:17 signal<i32> -> @nish.signal$i32
 function update(_rt: Rt, n: i32): boolean -> @update
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Store$$Cx.update
@@ -3062,7 +3287,7 @@ function total(c: Cx): i32 -> @total
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: bump nish.ListSignal$$Row.length
-  pointer c: size=64 writesThrough=true captured=false
+  pointer c: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:14 bump -> @bump
   callee +1:10 ListSignal<Row>.length -> @nish.ListSignal$$Row.length
@@ -3070,7 +3295,7 @@ function onList(c: Cx): void -> @onList
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: bump show
-  pointer c: size=64 writesThrough=true captured=false
+  pointer c: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:13 bump -> @bump
   callee +1:12 show -> @show
@@ -3078,7 +3303,7 @@ function onCount(c: Cx): void -> @onCount
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: bump nish.Ref$i32.get
-  pointer c: size=64 writesThrough=true captured=false
+  pointer c: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:3 Ref<i32>.get -> @nish.Ref$i32.get
   callee +0:14 bump -> @bump
@@ -3086,7 +3311,7 @@ function onBoth(c: Cx): void -> @onBoth
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: bump nish.Ref$i32.get
-  pointer c: size=64 writesThrough=true captured=false
+  pointer c: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -2:3 Ref<i32>.get -> @nish.Ref$i32.get
   callee -1:3 Ref<i32>.get -> @nish.Ref$i32.get
@@ -3095,7 +3320,7 @@ function many(c: Cx): void -> @many
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ListSignal$$Row.push
   calls: Drop.constructor Row.constructor nish.ListSignal$$Row.push nish.ListSignal$$Row.remove nish.ListSignal$$Row.retain$$Drop nish.ListSignal$$Row.set nish_alloc_struct
-  pointer c: size=64 writesThrough=false captured=false
+  pointer c: size=96 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
   callee +0:15 new Row -> @Row.constructor
@@ -3108,7 +3333,7 @@ function writer(c: Cx): i32 -> @writer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: Row.constructor nish.ListSignal$$Row.clear nish.ListSignal$$Row.constructor nish.ListSignal$$Row.dispose nish.ListSignal$$Row.length nish.ListSignal$$Row.push nish.ListSignal$$Row.remove nish.ListSignal$$Row.set nish_alloc_struct
-  pointer c: size=64 writesThrough=true captured=false
+  pointer c: size=96 writesThrough=true captured=false
   stackSites=1 stackLocals=0
   callee -2:3 ListSignal<Row>.push -> @nish.ListSignal$$Row.push
   callee -2:15 new Row -> @Row.constructor
@@ -3125,7 +3350,7 @@ function reruns(rt: Rt, s: Store<Cx>, c: Cx): void -> @reruns
   calls: Row.constructor expect nish.Handler.fire nish.ListSignal$$Row.push nish.ListSignal$$Row.set nish.Ref$i32.get nish.Store$$Cx.computedI32 nish.Store$$Cx.effect nish.Store$$Cx.handler nish_alloc_struct nish_str_eq
   pointer rt: size=288 writesThrough=false captured=false
   pointer s: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.computedI32#0 nish.Store$$Cx.effect#0 nish.Store$$Cx.effect#0 nish.Store$$Cx.effect#0 nish.Store$$Cx.handler#0 nish.Store$$Cx.computedI32#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Cx.computedI32#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.handler#1 nish.Store$$Cx.computedI32#1
+  pointer c: size=96 writesThrough=true captured=true passedTo=nish.Store$$Cx.computedI32#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.effect#1 nish.Store$$Cx.handler#1 nish.Store$$Cx.computedI32#1
   stackSites=0 stackLocals=0
   local +0:9 sum: Ref<i32> (const)
   callee +0:15 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
@@ -3163,7 +3388,7 @@ function ends(rt: Rt, c: Cx): void -> @ends
   sharedWrite: via nish.ListSignal$str.push
   calls: Row.constructor bump expect nish.ListSignal$$Row.clear nish.ListSignal$$Row.length nish.ListSignal$$Row.push nish.ListSignal$str.clear nish.ListSignal$str.dispose nish.ListSignal$str.length nish.ListSignal$str.push nish.ListSignal$str.remove nish.ListSignal$str.set nish.ListSignal$str.stamp nish.Ref$i32.dispose nish.Rt.close nish_alloc_struct nish_str_eq word
   pointer rt: size=288 writesThrough=true captured=false passedTo=nish.Rt.close#0
-  pointer c: size=64 writesThrough=false captured=false
+  pointer c: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 list: ListSignal<Row> (const)
   local +0:17 words: ListSignal<string> (const)
@@ -3196,7 +3421,7 @@ function ends(rt: Rt, c: Cx): void -> @ends
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: Cx.constructor ends moves nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct reads renumbers reruns retains writes
+  calls: Cx.constructor effectsOfKeep ends follows moves nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct reads renumbers reruns retains writes
   stackSites=0 stackLocals=0
   local -1:9 t: Suite (const)
   callee -1:13 new Suite -> @nish.Suite.constructor
@@ -3210,8 +3435,11 @@ function main(): i32 -> @nish_main [exported entry]
   callee +6:3 moves -> @moves
   callee +7:3 retains -> @retains
   callee +8:3 renumbers -> @renumbers
-  local +9:9 c: Cx (const)
-  callee +9:13 new Cx -> @Cx.constructor
-  callee +10:3 reruns -> @reruns
-  callee +11:3 ends -> @ends
-  callee +12:10 Suite.done -> @nish.Suite.done
+  callee +9:3 follows -> @follows
+  callee +9:14 new Cx -> @Cx.constructor
+  callee +10:3 effectsOfKeep -> @effectsOfKeep
+  local +11:9 c: Cx (const)
+  callee +11:13 new Cx -> @Cx.constructor
+  callee +12:3 reruns -> @reruns
+  callee +13:3 ends -> @ends
+  callee +14:10 Suite.done -> @nish.Suite.done

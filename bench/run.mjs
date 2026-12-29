@@ -1294,7 +1294,7 @@ const STD_COUNTED = [
   },
   {
     name: "std-signals-list",
-    what: "a list signal of 10,000 items: one retain that drops a quarter, as many pushes, 64 writes, and an insert and a remove near the end a round",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
   },
   {
     name: "std-ui-node",
