@@ -1,5 +1,7 @@
 // The scene again, as a native program: the same steps, and the same lines as
 // run.mjs prints. build.mjs compiles it beside the native bindings.
+//
+// smoke: skip needs the bindings build.mjs writes; node tests/run.js page-box3d builds and runs it
 import { drop, movedAt, places, step, touched, touchedAt } from "./scene"
 
 export const main = (): i32 => {

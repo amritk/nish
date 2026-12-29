@@ -64,7 +64,7 @@ const sysroot = path.resolve(found)
 
 const start = promisify(execFile)
 
-/** Runs a program to its end. */
+/** Runs a program to its end, and throws with what it printed if it fails. */
 const run = async (command, args) => {
   try {
     await start(command, args, {
@@ -73,7 +73,9 @@ const run = async (command, args) => {
       maxBuffer: 64 * 1024 * 1024,
     })
   } catch (error) {
-    fail(`${path.basename(command)} failed\n${(error.stdout ?? "") + (error.stderr ?? "") || error.message}`)
+    throw new Error(
+      `${path.basename(command)} failed\n${(error.stdout ?? "") + (error.stderr ?? "") || error.message}`
+    )
   }
 }
 
@@ -179,7 +181,12 @@ const fetched = spawnSync("bash", [path.join(here, "fetch.sh")], { stdio: "inher
 if (fetched.status !== 0) {
   fail("Box3D was not fetched")
 }
-await Promise.all([buildPage(), buildNative(), ...(drawn ? [buildSite()] : [])])
+// Every build ends before a failure is reported, so none is left writing into build/.
+const builds = await Promise.allSettled([buildPage(), buildNative(), ...(drawn ? [buildSite()] : [])])
+const failures = builds.filter((build) => build.status === "rejected")
+if (failures.length > 0) {
+  fail(failures.map((build) => build.reason.message).join("\n"))
+}
 const page = readFileSync(path.join(out, "page.wasm"))
 process.stdout.write(
   `build/page.wasm: ${page.length} bytes, ${gzipSync(page, { level: 9 }).length} gzipped\n`
