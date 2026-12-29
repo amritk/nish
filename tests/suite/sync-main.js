@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { ROWS } from "../../scripts/sync-main.mjs"
+import { CORPUS_DIRS } from "../self/corpus.js"
 import { buildDir, check, picks, root, selects } from "./harness.js"
 
 /**
@@ -176,6 +177,13 @@ export const syncMainSections = () => {
     missing.length === 0,
     `no such path: ${missing.join(", ")}`
   )
+  const corpus = [...CORPUS_DIRS, "std"].flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.args`])
+  const self = ROWS.find((row) => row.command === SELF)
+  check(
+    "sync-main: the self goldens' row reads every directory tests/self/corpus.js does, and std/",
+    [...self.reads].sort().join("\n") === [...corpus, "tests/self/"].sort().join("\n"),
+    `the corpus is:\n${corpus.join("\n")}\nthe row reads:\n${self.reads.join("\n")}`
+  )
 
   const repo = path.join(buildDir, "sync-main")
   fs.rmSync(repo, { recursive: true, force: true })
@@ -219,17 +227,17 @@ export const syncMainSections = () => {
     GENERATORS[command].reads.map((file) => `${file}: ${read(file) ?? "none\n"}`).join("")
   const outs = (commands) => commands.map((command) => GENERATORS[command].out)
   const notFresh = (commands) =>
-    commands
-      .filter((command) => {
+    outs(
+      commands.filter((command) => {
         const staged = spawn("git", ["show", `:${GENERATORS[command].out}`])
         return staged.status !== 0 || staged.stdout !== fresh(command)
       })
-      .map((command) => GENERATORS[command].out)
+    )
 
   const every = Object.keys(GENERATORS)
   const specimens = [...new Set(every.flatMap((command) => GENERATORS[command].reads))].sort()
   fs.mkdirSync(repo, { recursive: true })
-  write({
+  const seed = {
     ".gitignore": "build/\n",
     "README.md": "readme\n",
     "demos/old.html": "old\n",
@@ -245,7 +253,8 @@ export const syncMainSections = () => {
         return [script, script.endsWith(".sh") ? `STUB=${script} exec node stub.mjs "$@"\n` : STUB]
       })
     ),
-  })
+  }
+  write(seed)
   write(Object.fromEntries(every.map((command) => [GENERATORS[command].out, fresh(command)])))
   git("init", "-q", "-b", "main")
   git("remote", "add", "origin", ".")
@@ -284,13 +293,11 @@ export const syncMainSections = () => {
       .sort()
       .join("\n") === [...commands].sort().join("\n")
   const shown = (r) => `exit ${r.status}, ran:\n${r.ran.join("\n")}\nsaid:\n${r.said}`
-  const withBuild = (commands) =>
-    commands.some((command) => COMPILERS.includes(command)) ? [BUILD, ...commands] : commands
 
   // A merge that stales each row: main moves one file and leaves what is made
   // from it as it was, and the branch touches none of it.
   for (const file of specimens) {
-    fork({ "README.md": "ours\n" }, { [file]: `${git("show", `seed:${file}`)}\n` })
+    fork({ "README.md": "ours\n" }, { [file]: `${seed[file]}\n` })
     const r = sync()
     const due = every.filter((command) => GENERATORS[command].reads.includes(file))
     const builds = due.some((command) => COMPILERS.includes(command))
@@ -299,7 +306,7 @@ export const syncMainSections = () => {
       `sync-main: a merge that moves ${file} regenerates and stages what is made from it, and nothing else`,
       r.status === 0 &&
         merging() &&
-        same(r.ran, withBuild(due)) &&
+        same(r.ran, builds ? [BUILD, ...due] : due) &&
         (!builds || r.ran[0] === BUILD) &&
         stale.length === 0,
       `stale: ${stale.join(", ")}\n${shown(r)}`

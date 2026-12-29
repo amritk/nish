@@ -56,7 +56,8 @@ const CORPUS = [
 
 /**
  * Every generated file. In a path, `*` stands for any run of characters, `/`
- * included, and a trailing `/` for everything under the directory.
+ * included (unlike `scripts/ci-scope.mjs`'s globs), and a trailing `/` for
+ * everything under the directory.
  *
  * - `reads`: the paths that make the files stale. What the compiler under
  *   `src/` answers is in the files of a `compiler` row, so `src/` is one.
@@ -226,7 +227,7 @@ const settleConflicts = () => {
     }
     process.stdout.write(`sync-main: ${regenerate.length} conflicted generated file(s) left to regenerate\n`)
   }
-  const real = unmerged.filter((file) => !matches(file, whole))
+  const real = unmerged.filter((file) => !regenerate.includes(file))
   if (real.length > 0) {
     fail(
       1,
