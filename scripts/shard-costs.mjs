@@ -562,6 +562,17 @@ const measureShard = (lines, shard, shards, linkCount, named) => {
         "measure the Release PR's dispatched runs, which build every program"
     )
   }
+  // Nor is the gap of a program built with others in one (`--share`): one build
+  // stands before all of their checks.
+  const shared = lines
+    .map((l) => Number(/^link groups: (\d+) test/.exec(l.body)?.[1] ?? 0))
+    .reduce((sum, n) => sum + n, 0)
+  if (shared > 0) {
+    fail(
+      `shard ${shard}/${shards} built ${shared} link program(s) in shared ones, so their seconds are not their cost; ` +
+        "measure a run without --share"
+    )
+  }
   const delegated = delegations(lines)
   const owned = sections.filter((s) => !delegated.has(s.name))
   const find = (re, start, to) => findCheck(lines, re, start, to)
