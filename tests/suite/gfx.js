@@ -670,6 +670,66 @@ export const gfxMat4AllocSections = () => {
         : shown(built)
     )
   }
+
+  // --- nish/sound/ambience: a bed allocates nothing once it is made ---
+  // A game fills every bed every frame, so std/sound/ambience.ts says that only a
+  // constructor allocates. This follows every call its public methods and `feed` make
+  // through the IR of the modules it is made of, as tests/link/sound_ambience compiles
+  // them, and fails on one that reaches the allocator or leaves for anything but an
+  // LLVM intrinsic, `nish_floor` or its start-up call.
+  if (!only || "sound_ambience_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_ambience_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_ambience", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["ambience.ll", "parts.ll", "mixer.ll", "ears.ll", "random.ll"].map((name) =>
+      path.join(dir, name)
+    )
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    // Every public method of every exported class, so a bed added later is read too.
+    let owner = ""
+    const starts = fs
+      .readFileSync(path.join(root, "std", "sound", "ambience.ts"), "utf8")
+      .split("\n")
+      .flatMap((line) => {
+        owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
+        const method = /^ {2}(\w+)\(/.exec(line)?.[1]
+        return owner === "" || method === undefined || method === "constructor"
+          ? []
+          : [`nish.${owner}.${method}`]
+      })
+    // `feed` is one function for each kind of bed it was called with.
+    const feeds = [...bodies.keys()].filter((name) => /\bfeed\b/.test(name))
+    const reached = new Set([...starts, ...feeds])
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init"].includes(to)) {
+          continue
+        }
+        // The inlined allocator is defined in the module, so it is named here.
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/ambience: only a constructor allocates",
+      read && starts.length >= 17 && feeds.length > 0 && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read, ${feeds.length} of them feed; not defined: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {

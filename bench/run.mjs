@@ -1148,6 +1148,10 @@ const STD_COUNTED = [
     name: "sound-foley",
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
+  {
+    name: "sound-ambience",
+    what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",

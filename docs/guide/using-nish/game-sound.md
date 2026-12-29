@@ -670,3 +670,119 @@ A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
 does. If your page must run without SIMD, keep to about 32 voices with a place,
 or use the speakers.
+
+## A place that is never silent
+
+`nish/sound/ambience` makes the sounds that go on all the time: `Wind`, `Rain`,
+`Stream`, `Fire`, `Thunder`, `Machine` (a hum), `Vent` (moving air) and
+`Battle` (a fight far away). They are worked out as they play, so there is no
+recording to load and no loop for the player to notice.
+
+Each of these is a **bed**. Make it once, with a seed. `set` says how strong it
+is and what it is like, both from 0 to 1. Then call `feed` before each `mix`,
+and it keeps a live voice supplied. A stream is over there, so it has one voice.
+Rain is all around, so it has two, one on each side of the listener:
+
+<!-- nish:ok -->
+```ts
+import { feed, Rain, Stream } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const stream = new Stream(SOUND_RATE, 1)
+  const rainLeft = new Rain(SOUND_RATE, 2)
+  const rainRight = new Rain(SOUND_RATE, 3) // another seed
+
+  const overThere = world.playLive(12.0, 0.0, -5.0, 4.0)
+  const left = world.playLive(-1.0, 0.0, 0.0, 0.5)
+  const right = world.playLive(1.0, 0.0, 0.0, 0.5)
+
+  stream.set(0.8, 0.5) // fast, and neither shallow nor deep
+  const out = new Float32Array(1600) // 800 frames, left and right
+  for (let step: i32 = 0; step < 60; step++) {
+    // A storm comes in over one second.
+    const storm = toF64(step) / 60.0
+    rainLeft.set(storm, 0.7)
+    rainRight.set(storm, 0.7)
+
+    feed(stream, world, overThere, 800)
+    feed(rainLeft, world, left, 800)
+    feed(rainRight, world, right, 800)
+    world.mix(out, 800)
+  }
+  console.log(`it is raining: ${world.playing(left) && world.playing(right)}`)
+  return 0
+}
+```
+
+```
+it is raining: true
+```
+
+Give the two sides different seeds. With one seed they are the same sound twice,
+and the player hears one point in the middle instead of rain all around. When the
+listener moves, move both voices along with `moveTo`.
+
+You can call `set` as often as you like. The bed moves to its new loudness over
+its next 128 samples, so even a jump from silence to full strength does not
+click. At strength 0 a bed falls silent, apart from a thunderclap you ask for
+yourself.
+
+| Bed | The second number of `set` |
+| --- | --- |
+| `Wind` | gust: how much it comes and goes |
+| `Rain` | size: from drizzle to big drops |
+| `Stream` | depth: from a trickle over stones to a deep river |
+| `Fire` | crackle: how much it spits |
+| `Thunder` | distance, in metres: far thunder is duller and rumbles for longer |
+| `Machine` | load: how hard it works. Its pitch is the last number of `new Machine` |
+| `Vent` | narrow: from an open grille to a thin gap |
+
+`Thunder` strikes by itself, as often as its strength says. To follow a flash
+that your game draws, leave the strength at 0 and call `strike(distance)`. It is
+heard at once, so call it about 3 seconds after the flash for each kilometre.
+
+### A battle far away
+
+`Battle` has no sound of its own. It plays sounds from your bank in bursts,
+each from its own place near the spot you name. Tell it which sounds, and how
+many metres from the spot a burst can be. Then call `play` before each `mix`:
+
+<!-- nish:ok -->
+```ts
+import { Battle } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Decay, multiplyInto, Noise } from "nish/sound/parts"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const shot = new Array<f32>(9600)
+  const curve = new Array<f32>(9600)
+  const fade = new Decay(SOUND_RATE, 0.1)
+  new Noise(SOUND_RATE, 1).brown(shot)
+  fade.strike(1.0)
+  fade.fill(curve)
+  multiplyInto(shot, curve)
+
+  const battle = new Battle(1, [world.add(shot)], 150.0)
+  battle.set(0.7, 0.5) // busy, with bursts of a middling length
+  const out = new Float32Array(1600)
+  let most: i32 = 0
+  for (let step: i32 = 0; step < 600; step++) {
+    battle.play(world, 800.0, 0.0, -300.0, 300.0, 800)
+    world.mix(out, 800)
+    most = Math.max(most, world.voiceCount())
+  }
+  console.log(`shots were fired: ${most > 0}`)
+  return 0
+}
+```
+
+```
+shots were fired: true
+```
+
+All eight at full strength take about half of one percent of a core to make on a
+server processor. The [`nish/sound/ambience` reference](../../reference/sound/ambience.md)
+gives every range.

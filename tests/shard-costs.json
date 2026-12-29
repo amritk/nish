@@ -1574,6 +1574,7 @@
     "simd_deny_panics_in_scope": 0,
     "simd_deny_panics_unguarded": 0,
     "simd_parallel_capture": 0.2,
+    "sound_ambience": 10,
     "sound_effects": 0.3,
     "sound_foley": 0.3,
     "sound_mixer": 0.3,
