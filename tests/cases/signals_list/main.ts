@@ -86,13 +86,13 @@ const moves = (rt: Rt): void => {
   same('insert first moves the stamps', list, 'f5 a1 b2 c3 d4')
   expect('insert in the middle', list.insert(2, new Row('m')))
   same('insert in the middle moves the stamps', list, 'f5 a1 m6 b2 c3 d4')
-  expect('insert at the length', list.insert(6, new Row('l')))
+  expect('insert takes the length', list.insert(6, new Row('l')))
   same('insert at the length', list, 'f5 a1 m6 b2 c3 d4 l7')
   expect('remove first', list.remove(0))
   same('remove first moves the stamps', list, 'a1 m6 b2 c3 d4 l7')
   expect('remove in the middle', list.remove(2))
   same('remove in the middle moves the stamps', list, 'a1 m6 c3 d4 l7')
-  expect('remove last', list.remove(4))
+  expect('remove takes the last', list.remove(4))
   same('remove last', list, 'a1 m6 c3 d4')
   list.push(new Row('n'))
   same('a removed stamp is not given again', list, 'a1 m6 c3 d4 n11')
@@ -116,6 +116,14 @@ class Drop {
 
 const notIn = (d: Drop, row: Row): boolean => !d.names.includes(row.name)
 
+// Tries each write. The indexes are good, so only the list itself can refuse.
+const refuses = (list: ListSignal<Row>): boolean => {
+  const row = new Row('x')
+  list.push(row)
+  list.clear()
+  return !list.set(0, row) && !list.insert(0, row) && !list.remove(0) && list.retain(new Drop('abcd'), notIn) === 0
+}
+
 class Peek {
   readonly list: ListSignal<Row>
   seen: string = ''
@@ -128,13 +136,9 @@ class Peek {
 }
 
 const nosy = (p: Peek, row: Row): boolean => {
-  const { list } = p
   p.asked = bump(p.asked)
-  p.seen = show(list)
-  list.push(new Row('x'))
-  list.clear()
-  const wrote = list.set(0, row) || list.insert(0, row) || list.remove(0) || list.retain(new Drop('abcd'), notIn) !== 0
-  p.refused = p.refused && !wrote
+  p.seen = show(p.list)
+  p.refused = refuses(p.list) && p.refused
   return row.name === 'c'
 }
 
@@ -170,7 +174,8 @@ const retains = (rt: Rt): void => {
   const gone = four(rt)
   expect('keep disposes the list', gone.retain(new Peek(gone), lastOnly) === 3)
   same('the drop is finished', gone, 'd4')
-  expect('and nothing after it', !gone.remove(0))
+  expect('and nothing after it', refuses(gone))
+  same('which keeps the item', gone, 'd4')
 }
 
 // Each reads the list in one way only, so each has to follow it by itself.
@@ -208,6 +213,28 @@ const logDrop = (c: Cx): void => {
 
 const markFirst = (c: Cx, row: Row): boolean => {
   c.mark.set(1)
+  return row.name !== 'a'
+}
+
+class Maker {
+  readonly store: Store<Cx>
+  readonly cx: Cx
+
+  constructor(store: Store<Cx>, cx: Cx) {
+    this.store = store
+    this.cx = cx
+  }
+}
+
+const tryWrites = (c: Cx): void => {
+  c.reads = bump(c.reads)
+  c.wrote = !refuses(c.list)
+}
+
+const makesEffect = (m: Maker, row: Row): boolean => {
+  if (row.name === 'b') {
+    m.store.effect(m.cx, tryWrites)
+  }
   return row.name !== 'a'
 }
 
@@ -252,6 +279,12 @@ const effectsOfKeep = (rt: Rt, s: Store<Cx>): void => {
   expect('retain while an effect waits', c.list.retain(c, markFirst) === 1)
   expect('an effect of keep can write the list', c.wrote)
   same('after the drop', c.list, 'log6 b2 c3 d4')
+
+  const made = new Cx(rt)
+  made.wrote = true
+  expect('retain that makes an effect', made.list.retain(new Maker(s, made), makesEffect) === 1)
+  expect('an effect made in keep runs at once and cannot write', made.reads === 1 && !made.wrote)
+  same('the list has the drop alone', made.list, 'b2 c3 d4')
 
   const freed = new Cx(rt)
   freed.total = s.computedI32(freed, sumOther)
@@ -374,9 +407,7 @@ const many = (c: Cx): void => {
 }
 
 const writer = (c: Cx): i32 => {
-  c.list.push(new Row('x'))
-  c.list.clear()
-  c.wrote = c.list.set(0, new Row('x')) || c.list.remove(0) || c.list.dispose()
+  c.wrote = !refuses(c.list) || c.list.dispose()
   return new ListSignal<Row>(c.rt).length()
 }
 
@@ -401,6 +432,7 @@ const reruns = (rt: Rt, s: Store<Cx>, c: Cx): void => {
   expect('many writes in a handler run a reader once', c.lists === 4 && c.counts === 3 && c.boths === 4)
   expect('and it sees the last', c.seen === 'B9 d4 e6 e7')
   expect('a computed writes nothing', s.computedI32(c, writer).get() === 0 && !c.wrote && c.lists === 4)
+  same('and the list is as it was', c.list, 'B9 d4 e6 e7')
 }
 
 const ends = (rt: Rt, c: Cx): void => {
@@ -413,13 +445,15 @@ const ends = (rt: Rt, c: Cx): void => {
   list.clear()
   expect('a disposed count leaves the list', c.lists === bump(before) && list.length() === 0)
   words.dispose()
-  words.push('x')
-  words.clear()
-  expect('after dispose nothing is written', !words.set(0, 'x') && !words.remove(0) && !words.dispose())
-  expect('after dispose the items stay', words.length() === 2 && word(words, 0) === 'ada')
+  expect('after dispose the strings stay', words.length() === 2 && word(words, 0) === 'ada')
+  const gone = four(rt)
+  expect('dispose', gone.dispose() && !gone.dispose())
+  expect('after dispose nothing is written', refuses(gone))
+  same('after dispose the items stay', gone, 'a1 b2 c3 d4')
+  const open = four(rt)
   rt.close()
-  list.push(new Row('x'))
-  expect('after close nothing is written', list.length() === 0)
+  expect('after close nothing is written', refuses(open))
+  same('after close the items stay', open, 'a1 b2 c3 d4')
 }
 
 export const main = (): i32 => {

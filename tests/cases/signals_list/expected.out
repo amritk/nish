@@ -17,13 +17,13 @@ PASS  insert first
 PASS  insert first moves the stamps
 PASS  insert in the middle
 PASS  insert in the middle moves the stamps
-PASS  insert at the length
+PASS  insert takes the length
 PASS  insert at the length
 PASS  remove first
 PASS  remove first moves the stamps
 PASS  remove in the middle
 PASS  remove in the middle moves the stamps
-PASS  remove last
+PASS  remove takes the last
 PASS  remove last
 PASS  a removed stamp is not given again
 PASS  count follows
@@ -46,6 +46,7 @@ PASS  the list takes writes again
 PASS  keep disposes the list
 PASS  the drop is finished
 PASS  and nothing after it
+PASS  which keeps the item
 PASS  the last stamps
 PASS  the epoch has not moved
 PASS  one write more
@@ -72,6 +73,9 @@ PASS  epoch follows the list
 PASS  retain while an effect waits
 PASS  an effect of keep can write the list
 PASS  after the drop
+PASS  retain that makes an effect
+PASS  an effect made in keep runs at once and cannot write
+PASS  the list has the drop alone
 PASS  no other signals yet
 PASS  dispose in keep
 PASS  dispose frees the count too
@@ -90,9 +94,13 @@ PASS  a refused write runs nothing
 PASS  many writes in a handler run a reader once
 PASS  and it sees the last
 PASS  a computed writes nothing
+PASS  and the list is as it was
 PASS  a list of strings
 PASS  a disposed count leaves the list
+PASS  after dispose the strings stay
+PASS  dispose
 PASS  after dispose nothing is written
 PASS  after dispose the items stay
 PASS  after close nothing is written
-signals_list: 97 passed, 0 failed, 0 skipped
+PASS  after close the items stay
+signals_list: 105 passed, 0 failed, 0 skipped

@@ -1,7 +1,7 @@
 /**
  * `nish/signals` — reactive state for a native program: signals an app writes,
  * computeds derived from them, effects that run again when something they read
- * changed, and handlers an event calls.
+ * changed, lists that stamp what is written, and handlers an event calls.
  *
  *     import { Rt, signal, Signal, Store, TextBuf } from "nish/signals"
  *

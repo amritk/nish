@@ -302,6 +302,11 @@ dropped 1
   That function can read the list and cannot write it.
 - An index out of range is no error: `at` answers `null`, `stamp` answers 0, and
   a write answers `false`.
+- `dispose()` frees the list's place in the graph. The list keeps its items and
+  takes no more writes.
+- A computed cannot write a list either. A refused `set`, `insert` or `remove`
+  answers `false` and a refused `retain` answers 0, but `push` and `clear` answer
+  nothing, so they give no sign.
 
 An item has to be of a type that can be `null`, such as a class or a string,
 because `at` answers `T | null`. Keep numbers in a class:

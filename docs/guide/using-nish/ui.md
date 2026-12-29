@@ -252,6 +252,9 @@ $ nish run rows-ui.ts
   its text and its place.
 - `count` changes only when the length does, so writing an item with `set`
   leaves the height alone.
+- `pixels` answers 0 from `MOST_ITEMS` items on, so a list that long has no
+  height here. Raise the limit for a longer one: the height in pixels has to fit
+  an `i32`.
 - Every write to the list works out the titles of the rows in view again. A row
   whose title comes out the same is left alone, as `Item 500` was here.
 
