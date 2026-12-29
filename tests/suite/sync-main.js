@@ -514,11 +514,14 @@ export const syncMainSections = () => {
   fs.rmSync(path.join(repo, "build", "fail"))
   const dirty = git("status", "--porcelain")
   git("restore", ".")
-  // A new file the failed run wrote, where the self goldens' row both reads and writes.
-  write({ "tests/self/goldens/checked/new.txt": "left\n" })
+  // New files a failed run wrote, where a row both reads and writes: whole, and in part.
+  write({
+    "tests/self/goldens/checked/new.txt": "left\n",
+    "tests/differential/goldens/new.txt": "left\n",
+  })
   const again = sync()
   check(
-    "sync-main: a command that fails with no merge open says how to drop what was written, and that works",
+    "sync-main: a command that fails with no merge open says how to put back what was rewritten, and that works",
     halfway.status === 1 &&
       !merging() &&
       dirty !== "" &&

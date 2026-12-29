@@ -6104,6 +6104,152 @@
       "labels": [],
       "runs": [
         {
+          "id": 44169124868,
+          "headSha": "e6d9f954c1452ca81d01deb2dcdfaa36d02a688a",
+          "conclusion": "success",
+          "failed": []
+        }
+      ],
+      "lastRunFailed": []
+    },
+    {
+      "number": 1687,
+      "title": "docs(roadmap): propose WP48 again as 32-bit references for linked classes",
+      "mergedAt": "2026-11-17T20:41:33Z",
+      "note": "The runs of the heads before the last. They also held edits to src/ and runtime/runtime.c that the merge dropped, so files is what those heads changed (compare main...headSha).",
+      "files": [
+        {
+          "path": "THIRD_PARTY_NOTICES.md",
+          "status": "modified"
+        },
+        {
+          "path": "bench/README.md",
+          "status": "modified"
+        },
+        {
+          "path": "bench/goose/LICENSE",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/README.md",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/bintrees.ts",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/records.ts",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/run.mjs",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/strlist.ts",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/tree.ts",
+          "status": "added"
+        },
+        {
+          "path": "bench/goose/words.ts",
+          "status": "added"
+        },
+        {
+          "path": "bench/wp48-refs/README.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/MASTER_PLAN.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/roadmap/index.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/roadmap/wp48-ref32-classes.md",
+          "status": "added"
+        },
+        {
+          "path": "docs/wp48-ref32-classes.md",
+          "status": "added"
+        },
+        {
+          "path": "docs/wp60-dyn-dispatch.md",
+          "status": "modified"
+        },
+        {
+          "path": "runtime/runtime.c",
+          "status": "modified"
+        },
+        {
+          "path": "scalar.config.json",
+          "status": "modified"
+        },
+        {
+          "path": "src/emit-arrays.ts",
+          "status": "modified"
+        },
+        {
+          "path": "src/emit-control.ts",
+          "status": "modified"
+        },
+        {
+          "path": "tests/cases/arr_append_range.ll",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range.out",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range.ts",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range_panic.c",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range_panic.ll",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range_panic.out",
+          "status": "added"
+        },
+        {
+          "path": "tests/cases/arr_append_range_panic.ts",
+          "status": "added"
+        },
+        {
+          "path": "tests/nish-cmp.js",
+          "status": "modified"
+        },
+        {
+          "path": "tests/self/goldens/checked/src/emit-arrays.ts.txt",
+          "status": "modified"
+        },
+        {
+          "path": "tests/self/goldens/checked/src/emit-control.ts.txt",
+          "status": "modified"
+        },
+        {
+          "path": "tests/self/goldens/checked/tests/cases/arr_append_range.ts.txt",
+          "status": "added"
+        },
+        {
+          "path": "tests/self/goldens/checked/tests/cases/arr_append_range_panic.ts.txt",
+          "status": "added"
+        }
+      ],
+      "labels": [],
+      "runs": [
+        {
           "id": 43985607918,
           "headSha": "c9a971c3eb65e79f48866070eb78d74cf95041ad",
           "conclusion": "failure",
@@ -6133,12 +6279,6 @@
             "test (ubuntu-latest, shard 5/8)",
             "test (ubuntu-latest, shard 7/8)"
           ]
-        },
-        {
-          "id": 44169124868,
-          "headSha": "e6d9f954c1452ca81d01deb2dcdfaa36d02a688a",
-          "conclusion": "success",
-          "failed": []
         }
       ],
       "lastRunFailed": []
