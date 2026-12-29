@@ -167,7 +167,7 @@ when there is one.
   number its plan reserves, or else the next free number in its band that no plan
   reserves, and a number is never moved or handed out twice.
   `node scripts/gen-diagnostic-codes.mjs` prints those free numbers; its `--check`
-  validates the format and that every code is unique and reserved once, and
+  validates the format and that no code is used twice or reserved twice, and
   `npm test` runs it. The driver's whole-program
   refusals carry codes like any other: a function two modules both define is
   NL3024–NL3027 (exported or private; each across the program or within one
@@ -247,14 +247,14 @@ this does not happen silently.
 ([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
 `test (…, shard N/9)` rows CI created: as many as the sections and cases a
 changed file selects need, with the link programs whose output or link inputs
-moved or could not be compared, so nine, fewer or none. The step summaries of
-`scope` and `moved` say why
+moved (one with no output key: if a changed path selects it), so nine, fewer or
+none. The step summaries of `scope` and `moved` say why
 ([the related checks](docs/wp10-ci.md#the-related-checks),
 [the programs that moved](docs/wp10-ci.md#only-the-link-programs-that-moved)).
 The shards start after the `quick` job, which runs the cheap sections, so a red
-`quick` leaves the shards skipped, not proved. Read each shard's
-summary as you would a local one — no `DEGRADED:` banner, no skip outside the
-environmental ones below — because green rows with skips in them have proved no
+`quick` leaves the shards skipped, not proved. Read the summary
+of `quick` and of each shard as you would a local one — no `DEGRADED:` banner, no
+skip outside the environmental ones below — because green rows with skips in them have proved no
 more than one degraded local run. A shard's summary also
 ends `…, K delegated.`: the checks dealt to the other shards or to `quick`, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
@@ -384,8 +384,8 @@ it is not there yet:
   `npm run sync-main`, which merges, regenerates every generated file the merge
   moved and stages them without committing, then read the staged diff, re-check
   with `node scripts/gen-diagnostic-codes.mjs --check` that no code of yours is
-  now taken, run `npm run check` and `node tests/run.js self` plus your change's own prefix,
-  and push; CI is the full gate. A pure merge of `main` carries nothing else.
+  now in the registry twice (it does not see one a plan has since reserved), run
+  `npm run check` and `node tests/run.js self` plus your change's own prefix, and push; CI is the full gate. A pure merge of `main` carries nothing else.
 - **A review** → implement the small, local asks and push; reply with a proposal
   for the large ones. Resolve the threads you addressed.
 

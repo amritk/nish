@@ -439,14 +439,15 @@ built with `SQLITE_THREADSAFE=2`, where alone they run on one built with 0.
 
 Two hours cannot show a trend, and these do not test the plan's target of 2
 machine hours a merge. The section records what there was to see on the day the
-last CI stage merged, and gives the command that answers the question a week later.
+output check merged, and gives the command that answers the question a week later.
 
 The output check (o6, #4420) merged on 2026-12-29 at 18:11:47 UTC. This is the
 report from 18:11:50 to 19:58:37, 1 hour 47 minutes, beside the
-[baseline](#what-ci-cost-from-21-to-28-december-2026):
+[baseline](#what-ci-cost-from-21-to-28-december-2026). It was read at 19:58:37, so the
+same command now counts the runs that were still going then in full:
 
 ```sh
-node scripts/ci-cost.mjs --since 2026-12-29T18:11:50Z
+node scripts/ci-cost.mjs --since 2026-12-29T18:11:50Z --until 2026-12-29T19:58:37Z
 ```
 
 | Figure | Eight days before | 1 h 47 min after |
@@ -483,8 +484,8 @@ Two things in them are worth watching over the week:
 
 - **`moved` chose few programs.** In both runs of #4421 it compared 2,387 link
   programs with the base commit's and left 47 for the shards. It skipped 1,399
-  because their output and link inputs were the base's, and 941 because no
-  changed path selects them.
+  because their output and link inputs were the base's, and 941 because
+  they have no key and no changed path selects them.
 - **`moved` is not free.** It took 15 minutes in the first of those runs and 21
   in the second, and the shards wait for it.
 
@@ -497,4 +498,5 @@ node scripts/ci-cost.mjs --since 2026-12-30 --until 2027-01-06 --record ci-after
 
 Like the baseline it can need more requests than GitHub allows in an hour. If it
 exits 1, run it again an hour later and it goes on from the file. The plan's own
-pull requests are in both periods, because the script counts every run.
+pull requests opened on 29 December, which is in neither period. Only what is left of
+them after midnight UTC, a run or a merge, counts in the second.
