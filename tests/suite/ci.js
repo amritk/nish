@@ -2004,6 +2004,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       const { shards, plan: parts, examples } = outputs
       return {
         said: `${eventRan.status} ${shards} ${examples} ${partsOf(parts)}`.trim(),
+        quick: outputs.quick,
         off: ciScope.unselected(outputs),
         rows: outputs.rows,
       }
@@ -2018,15 +2019,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       { length: 9 },
       (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${needsOfShard(i + 1).join()}`
     ).join("; ")}`.trim()
+    const plansRun = suiteOf(plan, "pull_request")
     const written = {
-      plans: suiteOf(plan, "pull_request").said,
+      plans: `${plansRun.quick} ${plansRun.said}`,
       harness: suiteOf(["tests/suite/harness.js"], "pull_request").said,
       ci: suiteOf(["package.json"], "pull_request").said,
     }
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
-      "ci-scope: scope writes shard 1 with the two sections that read the plans for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
-      written.plans === "0 [1] false s1: --sections diagnostics,codeReservations /  /" &&
+      "ci-scope: scope gives the two sections that read the plans to the quick job and shard 1 for a plans-only pull request, writes nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
+      written.plans === '["diagnostics"] 0 [1] false s1: --sections codeReservations /  /' &&
         written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
