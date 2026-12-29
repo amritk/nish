@@ -1,0 +1,4792 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc5321-json-format-email",
+  "source": {
+    "title": "SMTP Mailboxes for nish/json-format",
+    "main": "rfc5321-json-format-email",
+    "sha256": "7f4a4693e173de6a55fd4911fd1f9c32b283aa8f111951cb2835fb09a5619863"
+  },
+  "sources": [
+    {
+      "id": "rfc5321-json-format-email",
+      "path": "../specs/rfc5321-json-format-email.xml"
+    },
+    {
+      "id": "rfc5321",
+      "rfc": 5321,
+      "path": "../rfcs/rfc5321.txt",
+      "file": "rfcs/rfc5321.txt",
+      "sha256": "7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-MAILBOX",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Mailbox = Local-part \"@\" ( Domain / address-literal )"
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isEmail MUST answer false unless the whole string is a Mailbox inside the lengths below, and true when it also passes the rules of Section 7."
+    },
+    {
+      "id": "R-LOCAL",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Local-part = Dot-string / Quoted-string"
+    },
+    {
+      "id": "R-LOCAL-DOTS",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Dot-string = Atom *(\".\" Atom)"
+    },
+    {
+      "id": "R-ATEXT",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Atom = 1*atext"
+    },
+    {
+      "id": "R-QUOTED",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Quoted-string = DQUOTE *QcontentSMTP DQUOTE"
+    },
+    {
+      "id": "R-PAIR",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "quoted-pairSMTP = %d92 %d32-126"
+    },
+    {
+      "id": "R-QTEXT",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "qtextSMTP = %d32-33 / %d35-91 / %d93-126"
+    },
+    {
+      "id": "R-LOCAL-LENGTH",
+      "source": "rfc5321",
+      "section": "4.5.3.1.1",
+      "level": "DEFINITION",
+      "quote": "The maximum total length of a user name or other local-part is 64 octets."
+    },
+    {
+      "id": "R-DOMAIN",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Domain = sub-domain *(\".\" sub-domain)"
+    },
+    {
+      "id": "R-SUB-DOMAIN",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "sub-domain = Let-dig [Ldh-str]"
+    },
+    {
+      "id": "R-LDH",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "Ldh-str = *( ALPHA / DIGIT / \"-\" ) Let-dig"
+    },
+    {
+      "id": "R-DOMAIN-LENGTH",
+      "source": "rfc5321",
+      "section": "4.5.3.1.2",
+      "level": "DEFINITION",
+      "quote": "The maximum total length of a domain name or number is 255 octets."
+    },
+    {
+      "id": "R-LITERAL",
+      "source": "rfc5321",
+      "section": "4.1.2",
+      "level": "DEFINITION",
+      "quote": "address-literal = \"[\" ( IPv4-address-literal / IPv6-address-literal / General-address-literal ) \"]\""
+    },
+    {
+      "id": "R-V4",
+      "source": "rfc5321",
+      "section": "4.1.3",
+      "level": "DEFINITION",
+      "quote": "IPv4-address-literal = Snum 3(\".\" Snum)"
+    },
+    {
+      "id": "R-V6",
+      "source": "rfc5321",
+      "section": "4.1.3",
+      "level": "DEFINITION",
+      "quote": "IPv6-address-literal = \"IPv6:\" IPv6-addr"
+    },
+    {
+      "id": "R-GENERAL",
+      "source": "rfc5321",
+      "section": "4.1.3",
+      "level": "DEFINITION",
+      "quote": "General-address-literal = Standardized-tag \":\" 1*dcontent"
+    },
+    {
+      "id": "R-DCONTENT",
+      "source": "rfc5321",
+      "section": "4.1.3",
+      "level": "DEFINITION",
+      "quote": "dcontent = %d33-90 / ; Printable US-ASCII %d94-126 ; excl. \"[\", \"\\\", \"]\""
+    },
+    {
+      "id": "R-SNUM-ZERO",
+      "section": "7",
+      "level": "MUST",
+      "quote": "isEmail MUST answer false when a number of an IPv4 address has more than one digit and starts with 0."
+    },
+    {
+      "id": "R-V6-TAG",
+      "section": "7",
+      "level": "MUST",
+      "quote": "isEmail MUST answer false when an address literal starts with the tag IPv6:, in any case, and no IPv6 address follows it."
+    },
+    {
+      "id": "R-HOST",
+      "section": "7",
+      "level": "MUST",
+      "quote": "isEmail MUST answer false when a domain name is longer than 253 characters, has a label longer than 63, or has a label with hyphens third and fourth that is not an xn-- label with two characters or more after its last hyphen."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isEmail",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "M-PLAIN",
+      "title": "a dot string of one atom",
+      "covers": ["R-LOCAL", "R-MAILBOX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-DOTS",
+      "title": "three atoms",
+      "covers": ["R-LOCAL-DOTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe.q.smith@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe.q.smith@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-ATEXT",
+      "title": "the marks an atom may hold",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"!#$%&\\u0027*+-/=?^_{}~@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "!#$%&'*+-/=?^_{}~@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-EDGES",
+      "title": "the first and last letters and digits",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"azAZ09@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "azAZ09@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-DOT-FIRST",
+      "title": "a dot first",
+      "covers": ["R-LOCAL-DOTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\".joe@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": ".joe@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-DOT-LAST",
+      "title": "a dot last",
+      "covers": ["R-LOCAL-DOTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe.@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe.@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-DOT-TWICE",
+      "title": "two dots together",
+      "covers": ["R-LOCAL-DOTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe..smith@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe..smith@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-NO-LOCAL",
+      "title": "no local part",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-NO-AT",
+      "title": "no @",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-NO-DOMAIN",
+      "title": "no domain",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-AT-TWICE",
+      "title": "two @",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@smith@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@smith@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-SPACE",
+      "title": "a space in an atom",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe smith@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe smith@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-UTF8",
+      "title": "letters outside ASCII",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"jösé@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "jösé@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-ANGLE",
+      "title": "in angle brackets",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"<joe@example.com>\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "<joe@example.com>"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-NAME",
+      "title": "with a display name",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"Joe <joe@example.com>\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "Joe <joe@example.com>"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-COMMENT",
+      "title": "a comment",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe(smith)@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe(smith)@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-SPACE-AT",
+      "title": "a space before the @",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe @example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe @example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-AT-SPACE",
+      "title": "a space after the @",
+      "covers": ["R-MAILBOX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@ example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@ example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LOCAL-64",
+      "title": "a local part of 64 characters",
+      "covers": ["R-LOCAL-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LOCAL-65",
+      "title": "a local part of 65 characters",
+      "covers": ["R-LOCAL-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-JOE",
+      "title": "the local part of Section 4.1.2's example",
+      "covers": ["R-QUOTED", "R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"Joe\\\\,Smith\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"Joe\\,Smith\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED",
+      "title": "a space in a quoted string",
+      "covers": ["R-LOCAL", "R-QUOTED", "R-QTEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"joe smith\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"joe smith\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-AT",
+      "title": "an @ in a quoted string",
+      "covers": ["R-QUOTED", "R-QTEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"joe@smith\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"joe@smith\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-EMPTY",
+      "title": "an empty quoted string",
+      "covers": ["R-QUOTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-EDGES",
+      "title": "the first and last character of each range",
+      "covers": ["R-QTEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\" !#[]~\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\" !#[]~\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-QUOTE",
+      "title": "a quoted quote",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"a\\\\\\\"b\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"a\\\"b\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-BACKSLASH",
+      "title": "a quoted backslash",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"a\\\\\\\\\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"a\\\\\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-PAIR-EDGES",
+      "title": "the first and last character a pair may hold",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\\\\ \\\\~\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"\\ \\~\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-LETTERS",
+      "title": "a quoted letter",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\\\\a\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"\\a\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-UTF8",
+      "title": "a letter outside ASCII in a quoted string",
+      "covers": ["R-QTEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"é\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"é\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-PAIR-UTF8",
+      "title": "a quoted letter outside ASCII",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\\\\é\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"\\é\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-OPEN",
+      "title": "no closing quote",
+      "covers": ["R-QUOTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"joe@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"joe@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-ONE",
+      "title": "one quote",
+      "covers": ["R-QUOTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-CUT",
+      "title": "a backslash and nothing after it",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"\\\\\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"\\"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-ESCAPED-END",
+      "title": "a quoted closing quote",
+      "covers": ["R-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"a\\\\\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"a\\\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-INSIDE",
+      "title": "a quote inside an atom",
+      "covers": ["R-ATEXT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"a\\\"b\\\"@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "a\"b\"@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-AFTER",
+      "title": "an atom after a quoted string",
+      "covers": ["R-QUOTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"a\\\"b@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"a\"b@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-DOT",
+      "title": "a quoted string in a dot string",
+      "covers": ["R-QUOTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"a\\\".b@example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"a\".b@example.com"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-64",
+      "title": "a quoted string of 64 characters with its quotes",
+      "covers": ["R-LOCAL-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\\\"@a\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"@a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-QUOTED-65",
+      "title": "one of 65",
+      "covers": ["R-LOCAL-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"\\\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\\\"@a\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"@a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-255",
+      "title": "an address literal of 255 characters with its brackets",
+      "covers": ["R-DOMAIN-LENGTH", "R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[a:ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[a:ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-256",
+      "title": "one of 256",
+      "covers": ["R-DOMAIN-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[a:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[a:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V4",
+      "title": "the literal of Section 4.1.3's example",
+      "covers": ["R-LITERAL", "R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[123.255.37.2]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[123.255.37.2]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6",
+      "title": "an IPv6 address literal",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:db8::1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:db8::1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6-CASE",
+      "title": "the tag in another case",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[iPV6:::1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[iPV6:::1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6-NO-TAG",
+      "title": "an IPv6 address with no tag",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[::1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6-EMPTY",
+      "title": "the tag and no address",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6-TEXT",
+      "title": "the tag and no IPv6 address",
+      "covers": ["R-V6-TAG"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-V6-V4",
+      "title": "the tag and an IPv4 address",
+      "covers": ["R-V6-TAG"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-TAG-JPV6",
+      "title": "another first letter, and so another tag",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[JPv6:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[JPv6:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-TAG-IQV6",
+      "title": "another second letter",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IQv6:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IQv6:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-TAG-IPW6",
+      "title": "another third letter",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPw6:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPw6:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-TAG-IPV7",
+      "title": "another digit",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv7:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv7:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-TAG-IPV66",
+      "title": "another digit after it",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv66:zzz]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv66:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL",
+      "title": "a general literal with the ends of each range of its content",
+      "covers": ["R-GENERAL", "R-DCONTENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[x-tag:!Z^~]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[x-tag:!Z^~]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-HYPHEN",
+      "title": "a tag that ends in a hyphen",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag-:x]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag-:x]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-HYPHEN-FIRST",
+      "title": "a tag that starts with one, as Ldh-str may",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[-tag:x]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[-tag:x]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-NO-TAG",
+      "title": "no tag",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[:x]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[:x]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-NO-COLON",
+      "title": "a tag alone",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-NO-CONTENT",
+      "title": "no content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-SPACE",
+      "title": "a space in the content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:a b]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:a b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-OPEN",
+      "title": "the character after Z in the content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:a[b]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:a[b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-CLOSE",
+      "title": "a closing bracket in the content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:a]b]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:a]b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-BACKSLASH",
+      "title": "a backslash in the content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:a\\\\b]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:a\\b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-UTF8",
+      "title": "a letter outside ASCII in the content",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[tag:é]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[tag:é]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-GENERAL-UNDERSCORE",
+      "title": "an underscore in the tag",
+      "covers": ["R-GENERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[t_g:x]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[t_g:x]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-EMPTY",
+      "title": "an empty literal",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-CUT",
+      "title": "an opening bracket alone",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-OPEN",
+      "title": "no closing bracket",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.4\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-CLOSE",
+      "title": "no opening bracket",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-AFTER",
+      "title": "a letter after the closing bracket",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.4]a\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.4]a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M-LITERAL-SPACE",
+      "title": "a space inside the brackets",
+      "covers": ["R-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[ 1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[ 1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-ZEROS",
+      "title": "every part at its least value",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[0.0.0.0]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[0.0.0.0]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-ONES",
+      "title": "every part at its greatest value",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[255.255.255.255]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[255.255.255.255]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-WIDTHS",
+      "title": "parts of one, two and three digits",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.20.199.249]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.20.199.249]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-TENS",
+      "title": "a zero that is not the first digit",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[10.90.100.109]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[10.90.100.109]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-256-FIRST",
+      "title": "256 in the first part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[256.0.0.1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[256.0.0.1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-256-LAST",
+      "title": "256 in the last part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.0.0.256]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.0.0.256]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-999",
+      "title": "three nines",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.999.0.1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.999.0.1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-FOUR-DIGITS",
+      "title": "a part of four digits",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.1000.0.1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.1000.0.1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-FOUR-LAST",
+      "title": "a last part of four digits",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.0.0.1000]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.0.0.1000]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-LEAD-FIRST",
+      "title": "a leading zero in the first part",
+      "covers": ["R-V4", "R-SNUM-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[01.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[01.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-LEAD-LAST",
+      "title": "a leading zero in the last part",
+      "covers": ["R-V4", "R-SNUM-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.04]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.04]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-LEAD-THREE",
+      "title": "a leading zero before two digits",
+      "covers": ["R-V4", "R-SNUM-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.034.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.034.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-ZERO-ZERO",
+      "title": "two zeros",
+      "covers": ["R-V4", "R-SNUM-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.00.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.00.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-THREE",
+      "title": "three parts",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-FIVE",
+      "title": "five parts",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.4.5]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.4.5]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-ONE",
+      "title": "one number",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[16909060]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[16909060]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-DOT-FIRST",
+      "title": "an empty first part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[.1.2.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[.1.2.3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-DOT-TWICE",
+      "title": "an empty second part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1..2.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1..2.3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-DOT-LAST",
+      "title": "an empty last part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-DOT-AFTER",
+      "title": "a dot after the fourth part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3.4.]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3.4.]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-COMMA",
+      "title": "commas for the dots",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1,2,3,4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1,2,3,4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-SLASH",
+      "title": "the character before 0",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[1.2.3./]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.2.3./]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-HEX",
+      "title": "a hexadecimal part",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[0x1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[0x1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-SIGN",
+      "title": "a sign",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[+1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[+1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-PREFIX",
+      "title": "a prefix length after",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[10.0.0.0/8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[10.0.0.0/8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-FULL",
+      "title": "the first example of the preferred form",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:ABCD:EF01:2345:6789:ABCD:EF01:2345:6789]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:ABCD:EF01:2345:6789:ABCD:EF01:2345:6789]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-SHORT-FIELDS",
+      "title": "the second, with no leading zeros",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:DB8:0:0:8:800:200C:417A]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:DB8:0:0:8:800:200C:417A]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MULTICAST",
+      "title": "the multicast address in full",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:FF01:0:0:0:0:0:0:101]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:FF01:0:0:0:0:0:0:101]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-LOOPBACK-FULL",
+      "title": "the loopback address in full",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:0:0:0:0:0:0:0:1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:0:0:0:0:0:0:0:1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-UNSPECIFIED-FULL",
+      "title": "the unspecified address in full",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:0:0:0:0:0:0:0:0]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:0:0:0:0:0:0:0:0]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-UNICAST",
+      "title": "the unicast address compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:DB8::8:800:200C:417A]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:DB8::8:800:200C:417A]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MULTICAST-SHORT",
+      "title": "the multicast address compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:FF01::101]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:FF01::101]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-LOOPBACK",
+      "title": "the loopback address compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-UNSPECIFIED",
+      "title": "the unspecified address compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MIXED",
+      "title": "the first example of the mixed form",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:0:0:0:0:0:0:13.1.68.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:0:0:0:0:0:0:13.1.68.3]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MIXED-FFFF",
+      "title": "the second",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:0:0:0:0:0:FFFF:129.144.52.38]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:0:0:0:0:0:FFFF:129.144.52.38]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MIXED-SHORT",
+      "title": "the first, compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::13.1.68.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::13.1.68.3]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MIXED-FFFF-SHORT",
+      "title": "the second, compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::FFFF:129.144.52.38]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::FFFF:129.144.52.38]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-LOWER",
+      "title": "lower-case digits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:db8::8:800:200c:417a]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:db8::8:800:200c:417a]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-LEADING-ZEROS",
+      "title": "four digits in every field",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:0db8:0000:0000:0008:0800:200c:417a]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:0db8:0000:0000:0008:0800:200c:417a]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TRAILING",
+      "title": "trailing zeros compressed",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:db8::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:db8::]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-ONE-LAST",
+      "title": ":: for one group at the end",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7::]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-ONE-FIRST",
+      "title": ":: for one group at the start",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::2:3:4:5:6:7:8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-ONE-MIDDLE",
+      "title": ":: for one group in the middle",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3::5:6:7:8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3::5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-MIXED-ONE",
+      "title": ":: for one group before four decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5::1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5::1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-SEVEN",
+      "title": "seven groups",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-NINE",
+      "title": "nine groups",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:8:9]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:8:9]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TEN",
+      "title": "ten groups",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:8:9:a]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:8:9:a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-EIGHT-AND",
+      "title": "eight groups and ::, which must stand for one or more",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:8::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:8::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-EIGHT-MIDDLE",
+      "title": "eight groups around ::",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4::5:6:7:8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4::5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-EIGHT-FIRST",
+      "title": "eight groups after ::",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1:2:3:4:5:6:7:8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1:2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TWICE",
+      "title": ":: twice",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1::2::3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1::2::3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TWICE-ENDS",
+      "title": ":: at both ends",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TRIPLE",
+      "title": "three colons",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6::::1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6::::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-TRIPLE-END",
+      "title": "three colons at the end",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-COLON",
+      "title": "one colon",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-COLON-FIRST",
+      "title": "an empty first field",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6::1:2:3:4:5:6:7]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6::1:2:3:4:5:6:7]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-COLON-LAST",
+      "title": "an empty last field",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-COLON-NINTH",
+      "title": "a colon after eight groups",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:8:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:8:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-COLON-AFTER",
+      "title": "an empty last field after ::",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1::2:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1::2:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-FIVE-DIGITS",
+      "title": "a field of five digits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:12345::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:12345::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-FIVE-LAST",
+      "title": "a last field of five digits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::12345]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::12345]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-FIVE-ZERO",
+      "title": "five digits whose value fits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::00001]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::00001]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-G",
+      "title": "the letter after f",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::g]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::g]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-G-UPPER",
+      "title": "the letter after F",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::G]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::G]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-AT",
+      "title": "the character before A",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::@]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::@]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-BACKTICK-NEXT",
+      "title": "the character before 0",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::/]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::/]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-SEMICOLON",
+      "title": "a semicolon for a colon",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1;2:3:4:5:6:7:8]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1;2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-ONE-FIELD",
+      "title": "one field",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-SEVEN",
+      "title": "seven groups and four decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6:7:1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6:7:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-FIVE",
+      "title": "five groups and four decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-SIX-AND",
+      "title": "six groups, :: and four decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1:2:3:4:5:6::1.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1:2:3:4:5:6::1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-FIRST",
+      "title": "decimal bytes that are not the low-order ones",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:1.2.3.4::]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:1.2.3.4::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-MIDDLE",
+      "title": "decimal bytes before a group",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.4:5]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.4:5]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-256",
+      "title": "a decimal value of more than 8 bits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.256]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.256]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-256-FIRST",
+      "title": "the same in the first",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::256.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::256.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-THREE",
+      "title": "three decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-FIVE-BYTES",
+      "title": "five decimal bytes",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.4.5]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.4.5]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-ZERO",
+      "title": "a leading zero in a decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::01.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::01.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-ZERO-LAST",
+      "title": "a leading zero in the last decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.04]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.04]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-HEX",
+      "title": "a hexadecimal digit in a decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::a.2.3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::a.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-DOTS",
+      "title": "an empty decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1..3.4]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1..3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-LONG",
+      "title": "a decimal byte of four digits",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.1000]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.1000]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-ZEROS",
+      "title": "decimal bytes of zero",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::0.0.0.0]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::0.0.0.0]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-ONES",
+      "title": "decimal bytes at their greatest value",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::255.255.255.255]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::255.255.255.255]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-NO-BYTE",
+      "title": "the character after 9 for a decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.:]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-SLASH",
+      "title": "the character before 0 for a decimal byte",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3./]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3./]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-ZONE",
+      "title": "a zone, which RFC 4291 does not have",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:fe80::1%eth0]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:fe80::1%eth0]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-PREFIX",
+      "title": "a prefix of Section 2.3, which is no address",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:2001:db8::/32]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:2001:db8::/32]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-BRACKETS",
+      "title": "in the brackets of a URI",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:[::1]]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:[::1]]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-FULLWIDTH",
+      "title": "a fullwidth digit one, which is no digit of the grammar",
+      "covers": ["R-V6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::１]\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::１]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DOMAIN",
+      "title": "three labels",
+      "covers": ["R-DOMAIN", "R-SUB-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@www.example.com\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@www.example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-ONE",
+      "title": "one label",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@localhost\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@localhost"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-LETTER",
+      "title": "one letter",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-UPPER",
+      "title": "upper case",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@WWW.EXAMPLE.COM\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@WWW.EXAMPLE.COM"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DIGIT-FIRST",
+      "title": "a label that starts with a digit",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@3com.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@3com.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DIGIT-LABEL",
+      "title": "a label that is all digits",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@411.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@411.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DIGIT-LAST",
+      "title": "a label that ends with a digit",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example9\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example9"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN",
+      "title": "hyphens inside labels",
+      "covers": ["R-DOMAIN", "R-SUB-DOMAIN", "R-LDH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a-b.c-d-e.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a-b.c-d-e.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHENS",
+      "title": "hyphens third and fourth, with one before them",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a---b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a---b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHENS-LATER",
+      "title": "hyphens fourth and fifth",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@abc--d.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@abc--d.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-THIRD",
+      "title": "a hyphen third alone",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@ab-c.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@ab-c.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-FOURTH",
+      "title": "a hyphen fourth alone",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@abc-d.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@abc-d.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-63",
+      "title": "a label of 63 characters",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-64",
+      "title": "a label of 64 characters",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-64-LAST",
+      "title": "a last label of 64 characters",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-253",
+      "title": "a name of 253 characters",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-254",
+      "title": "a name of 254 characters",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DOT",
+      "title": "a dot",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@.\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@."
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DOT-FIRST",
+      "title": "an empty first label",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DOT-LAST",
+      "title": "a dot after the last label, which the root's name has",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example."
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-DOT-TWICE",
+      "title": "an empty label",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a..example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a..example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-FIRST",
+      "title": "a hyphen first",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@-a.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@-a.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-LAST",
+      "title": "a hyphen last",
+      "covers": ["R-DOMAIN", "R-LDH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a-.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a-.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-END",
+      "title": "a hyphen last in the name",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.a-\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example.a-"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-HYPHEN-TOP",
+      "title": "a hyphen first in the last label",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.-a\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example.-a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-UNDERSCORE",
+      "title": "an underscore",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a_b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a_b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-SPACE",
+      "title": "a space",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-PORT",
+      "title": "a port",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example:80\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example:80"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-SLASH",
+      "title": "the character before 0",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a/b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a/b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-BRACE",
+      "title": "the character after z",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a{b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a{b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-COMMA",
+      "title": "a comma",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@a,b.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@a,b.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-UMLAUT",
+      "title": "a letter outside ASCII",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@bücher.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@bücher.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN",
+      "title": "a label with the xn-- prefix",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--9n2bp8q.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--9n2bp8q.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-UPPER",
+      "title": "the same in upper case",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@XN--9N2BP8Q.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@XN--9N2BP8Q.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-MIXED",
+      "title": "the prefix in mixed case",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xN--bcher-kva.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xN--bcher-kva.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-TWO",
+      "title": "two characters after the last hyphen",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--a-ab.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--a-ab.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-ONE",
+      "title": "one character after the last hyphen",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--ab-a.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--ab-a.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-ONE-ONLY",
+      "title": "the prefix and one character",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--a.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--a.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-SHORT",
+      "title": "the prefix and two characters",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--ab.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--ab.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XN-BARE",
+      "title": "the prefix alone, which ends in a hyphen",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xn--.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xn--.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-AB",
+      "title": "another reserved label",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@ab--cd.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@ab--cd.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XM",
+      "title": "a reserved label with the right first letter",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xm--cd.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xm--cd.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-YN",
+      "title": "a reserved label with the right second letter",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@yn--cd.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@yn--cd.example"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-RESERVED-LAST",
+      "title": "a reserved last label",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@example.ab--cd\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@example.ab--cd"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-TAB",
+      "title": "a tab is refused between quotes, with or without a backslash",
+      "covers": ["R-QTEXT", "R-PAIR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["alpha", "digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "\""
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "\t"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "\""
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "\\\t"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ATOM",
+      "title": "every character of atext is an atom alone and among letters",
+      "covers": ["R-ATEXT"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            "!",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "*",
+            "+",
+            "-",
+            "/",
+            "=",
+            "?",
+            "^",
+            "_",
+            "`",
+            "{",
+            "|",
+            "}",
+            "~",
+            "a",
+            "z",
+            "A",
+            "Z",
+            "0",
+            "9"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 6,
+          "alphabet": ["alpha", "digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isEmail",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "str": "@example.com"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isEmail",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "var": "b"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "."
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "@example.com"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-NO-ATOM",
+      "title": "a character outside atext is refused in an atom",
+      "covers": ["R-ATEXT"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "(",
+            ")",
+            ",",
+            ":",
+            ";",
+            "<",
+            ">",
+            "@",
+            "[",
+            "]",
+            "\\"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "a"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "b@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-QUOTED",
+      "title": "printable text without a quote or a backslash may stand between quotes",
+      "covers": ["R-QUOTED", "R-QTEXT"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 40,
+          "alphabet": [
+            " ",
+            "!",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "/",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        }
+      ],
+      "assert": {
+        "call": "isEmail",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "\""
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "str": "\"@example.com"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-PAIR",
+      "title": "a backslash quotes any printable character",
+      "covers": ["R-PAIR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["ascii-printable"]
+        }
+      ],
+      "assert": {
+        "call": "isEmail",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "\"\\"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "str": "\"@example.com"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-CONTENT",
+      "title": "the content of a general literal is any printable character but a space, a bracket and a backslash",
+      "covers": ["R-GENERAL"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 20,
+          "alphabet": [
+            "!",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "/",
+            "0",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        }
+      ],
+      "assert": {
+        "call": "isEmail",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "joe@[tag:"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "str": "]"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format; see specs/rfc2673-json-format-ipv4.md."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format; see specs/rfc4291-json-format-ipv6.md."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format; see specs/rfc1123-json-format-hostname.md."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ]
+}
