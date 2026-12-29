@@ -62,10 +62,10 @@ Writes `n` in decimal, as a template literal formats it.
 
 <scalar-callout type="info">
 
-A string crosses out of a module as an export's result or a host import's
-argument, but an export cannot take one: the page writes text into a `u8[]`
-the module declares as module storage and passes the byte count. These are
-the module's halves of both directions:
+An export takes and answers a `string` directly, for one allocation and one
+copy a call. A page that sends text every frame writes it into a `u8[]` the
+module declares as module storage instead, and passes the byte count. These
+are the module's halves of both directions:
 
 </scalar-callout>
 
