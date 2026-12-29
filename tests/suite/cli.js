@@ -1757,10 +1757,9 @@ export const cliChecksSections = () => {
         addDts
       )
       check(
-        "strings.d.ts comments out every string function",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS"
-        ) && !/^\s*pick\(/m.test(stringsDts),
+        "strings.d.ts declares every string function",
+        stringsDts.includes("  pick(flag: boolean, a: string, b: string): string;") &&
+          !stringsDts.includes("not exported to JS"),
         stringsDts
       )
       for (const stem of ["add", "strings"]) {
@@ -3338,11 +3337,11 @@ export const main = (): i32 => {
       // The regression guard, and the general one: a `.d.ts` may not promise a function
       // its loader omits. Before the fix `interop-unsigned.mjs` had none of these ten.
       // The expected count is spelled out so a generator that started declaring nothing
-      // could not pass this by having nothing to miss (strings.d.ts really declares none:
-      // every one of its functions is commented out).
+      // could not pass this by having nothing to miss. It takes in `nish_reset_arena` and
+      // `nish_free_arena` where the module links the arena, as the three of `strings` do.
       for (const [stem, declares] of [
         ["add", 1],
-        ["strings", 0],
+        ["strings", 5],
         ["arrays", 9],
         ["res_wasm", 3],
         ["interop-unsigned", 10],
@@ -3362,10 +3361,9 @@ export const main = (): i32 => {
           `declared ${declaredExports.length}, expected ${declares}; declared but not loaded: ${missing.join(", ")}`
         )
       }
-      // Both halves of the skip message. No corpus program has a function whose
-      // arguments all cross and whose *result* does not, so that one is written here.
-      // A `string` result crosses since WP50 stage 4, so `spell` is declared and
-      // `names`, whose `string[]` result still needs the full runtime, is skipped.
+      // Both halves of the skip message: `names`, whose `string[]` result needs the full
+      // runtime, and `among`, whose second argument does. A `string` crosses either way
+      // (WP50 stage 4, WP97 S10), so `spell` is declared.
       const skipSrc = path.join(interopDir, "skip_reasons.ts")
       fs.writeFileSync(
         skipSrc,
@@ -3394,6 +3392,7 @@ export const main = (): i32 => {
           "  }",
           "  return n;",
           "};",
+          "export const among = (name: string, names: string[]): boolean => names.indexOf(name) >= 0;",
           "export const widest = (names: string[]): i32 => {",
           "  return names.length;",
           "};",
@@ -3405,14 +3404,14 @@ export const main = (): i32 => {
       const skipMjs = skippedDts.status === 0 ? fs.readFileSync(sidecar("skip_reasons", "mjs"), "utf8") : ""
       check(
         "a skipped function names the argument or the result, and the type, that stopped it",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS: argument 2 (a) is `string`,"
+        skipDts.includes(
+          "  // among(name: string, names: string[]): boolean  -- not exported to JS: argument 2 (names) is `string[]`,"
         ) &&
           skipDts.includes(
             "  // names(n: number): string[]  -- not exported to JS: the result is `string[]`,"
           ) &&
           skipDts.includes("  spell(n: number): string;"),
-        stringsDts + skipDts
+        skipDts
       )
       check(
         "an element type with no typed array is still declined, and named (boolean[], string[])",

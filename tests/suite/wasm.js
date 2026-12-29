@@ -1294,6 +1294,156 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- wasm-string-param: a page passes a string to an export (WP97 S10) ------
+    // tests/link/wasm_string_param built for wasm32 and driven through its loader:
+    // format.ts has the plain loader, main.ts the guarded one with root storage,
+    // page.ts the guarded one under a fixed `--memory` and under `--threads`.
+    if (!only || "wasm-string-param".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`wasm-string-param: ${why}`)
+      } else {
+        const fixture = path.join(linkDir, "wasm_string_param")
+        const base = path.join(buildDir, "wasm-string-param")
+        fs.rmSync(base, { recursive: true, force: true })
+        const runtimeWasm = "runtime/runtime-wasm.c"
+        const builds = []
+        for (const m of ["1", "2"]) {
+          const memories = ["--memories", m]
+          const over = m === "1" ? "over one memory" : "over two memories"
+          builds.push(
+            {
+              mode: "plain",
+              stem: "format",
+              over,
+              compile: memories,
+              link: memories,
+              checks: 16 + 2 * Number(m),
+            },
+            { mode: "guarded", stem: "main", over, compile: memories, link: memories, checks: 3 + Number(m) },
+            {
+              mode: "fixed",
+              stem: "page",
+              over,
+              compile: memories,
+              link: [...memories, "--memory", "4"],
+              checks: 2,
+            }
+          )
+        }
+        builds.push({
+          mode: "threads",
+          stem: "page",
+          over: "over a shared memory",
+          compile: ["--threads"],
+          link: ["--threads"],
+          units: ["runtime/runtime-parallel.c"],
+          checks: 1,
+        })
+        for (const { mode, stem, over, compile, link, units = [], checks } of builds) {
+          const dir = path.join(base, `${mode} ${over}`.replaceAll(" ", "-"))
+          fs.mkdirSync(dir, { recursive: true })
+          for (const name of ["format.ts", "main.ts", "page.ts"]) {
+            fs.copyFileSync(path.join(fixture, name), path.join(dir, name))
+          }
+          const at = (name) => path.join(dir, name)
+          const compiled = spawnNish(
+            [
+              at(`${stem}.ts`),
+              "--allow-panics",
+              "--target",
+              "wasm32",
+              ...compile,
+              "--emit-dts",
+              at(`${stem}.d.ts`),
+              "-o",
+              at("out") + "/",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000 }
+          )
+          const linked =
+            compiled.status === 0
+              ? wasmHostLink(
+                  [
+                    ...fs
+                      .readdirSync(at("out"))
+                      .filter((name) => name.endsWith(".ll"))
+                      .map((name) => at(path.join("out", name))),
+                    runtimeWasm,
+                    ...units,
+                  ],
+                  ["-o", at(`${stem}.wasm`), "--profile", "wasm-host", ...link]
+                )
+              : compiled
+          check(
+            `wasm-string-param ${mode} ${over}: ${stem}.ts, whose exports take strings, compiles and links`,
+            linked.status === 0,
+            shown(linked)
+          )
+          if (linked.status === 0) {
+            relayDatagram(
+              `wasm-string-param ${mode} ${over}`,
+              ["..", "link", "wasm_string_param", "drive.mjs"],
+              [dir, mode],
+              "the driver runs every check",
+              checks
+            )
+          }
+        }
+
+        // The reasons a string is still left out inside another type, and the
+        // helper named only where an export takes one.
+        const plain = path.join(base, "plain-over-two-memories")
+        const dts = fs.existsSync(path.join(plain, "format.d.ts"))
+          ? fs.readFileSync(path.join(plain, "format.d.ts"), "utf8")
+          : ""
+        const runtimeReason = "which needs the Nish runtime the freestanding wasm profile does not include"
+        check(
+          "wasm-string-param: the .d.ts declares each string argument, and leaves out `string | null`, `string[]` and a class that holds a string with the reason it gave before",
+          dts.includes("  format(path: string, source: string): string;") &&
+            dts.includes(
+              `// maybe(s: string | null): number  -- not exported to JS: argument 1 (s) is \`string | null\`, ${runtimeReason}`
+            ) &&
+            dts.includes(
+              `// many(names: string[]): number  -- not exported to JS: argument 1 (names) is \`string[]\`, ${runtimeReason}`
+            ) &&
+            dts.includes(
+              `// tagged(tag: Tag): string  -- not exported to JS: argument 1 (tag) is \`Tag\`, ${runtimeReason}`
+            ),
+          dts
+        )
+        const label = path.join(base, "label")
+        fs.mkdirSync(label, { recursive: true })
+        fs.copyFileSync(path.join(root, "examples", "label.ts"), path.join(label, "label.ts"))
+        const labelled = spawnNish(
+          [
+            path.join(label, "label.ts"),
+            ...optOutArgs("examples/label.ts"),
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            path.join(label, "label.d.ts"),
+            "-o",
+            path.join(label, "label.ll"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        const labelText =
+          labelled.status === 0
+            ? ["label.ll", "label.mjs"]
+                .map((name) => fs.readFileSync(path.join(label, name), "utf8"))
+                .join("\n")
+            : ""
+        check(
+          "wasm-string-param: a module whose exports only answer strings names no nish_string_from and its loader makes no encoder",
+          labelText.includes("nish_string_out") &&
+            !labelText.includes("nish_string_from") &&
+            !labelText.includes("TextEncoder"),
+          shown(labelled)
+        )
+      }
+    }
+
     // WP59 S3: `--memories 1|2` spells NISH_WASM_MEMORIES as a flag, on `nish` and
     // on scripts/build.sh, and wins over the variable. 2 is the default for a
     // wasm32 page module; 1 is the one-memory module Safari runs, byte for byte
@@ -2333,8 +2483,8 @@ export const wasiLinksSections = async () => {
             { arena: true, crosses: true },
           ],
           // It carries neither a standard module's exports nor an export whose signature it
-          // skips (a string argument, an array with no typed array, a class, a callback, a nullable
-          // type), so neither links a helper
+          // skips (an array with no typed array, one of strings included, a class, a callback, a
+          // nullable type), so neither links a helper
           // (`library` has the arena because `base64Encode` allocates in it).
           [
             "library",
@@ -2346,7 +2496,7 @@ export const wasiLinksSections = async () => {
           ],
           [
             "skipped",
-            "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n",
+            'export const same = (n: i32): i32 => n\nexport const len = (s: string[]): i32 => s.length\nexport const up = (s: string | null): string => (s === null ? "" : s)\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string[]): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n',
             ["same", "5"],
             "[5,5]",
             { arena: false, crosses: false },
@@ -2382,7 +2532,7 @@ export const wasiLinksSections = async () => {
           // The loader counts the range of an export it does not carry (`len`).
           [
             "unlisted",
-            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string, n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
+            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string[], n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
             ["put", "3"],
             "[3,3]",
             { arena: true, crosses: true },
@@ -4269,10 +4419,10 @@ export const wasiLinksSections = async () => {
           )
           const dts = fs.readFileSync(at("main.d.ts"), "utf8")
           check(
-            "host-import-text: an export taking a string is left out, the .d.ts saying the page writes module storage instead",
-            dts.includes(
-              "// takes(s: string): number  -- not exported to JS: argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`)"
-            ) && dts.includes("label(n: number): string;"),
+            "host-import-text: the .d.ts declares an export's string argument and its string result as `string`",
+            dts.includes("  takes(s: string): number;") &&
+              dts.includes("  label(n: number): string;") &&
+              !dts.includes("not exported to JS"),
             dts
           )
           const linked = wasmHostLink(
@@ -4319,8 +4469,8 @@ export const wasiLinksSections = async () => {
               shown(run)
             )
             check(
-              "host-import-text: an export's string result is a JS string, the empty one included",
-              lines[7] === 'label "#-7 é\u{1D11E}" fixed "constant" nothing "" takes undefined',
+              "host-import-text: an export's string result is a JS string, the empty one included, and an export takes one",
+              lines[7] === 'label "#-7 é\u{1D11E}" fixed "constant" nothing "" takes 6',
               shown(run)
             )
             check(
