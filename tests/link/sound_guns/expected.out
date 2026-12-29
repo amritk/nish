@@ -1,0 +1,217 @@
+PASS  shotgun: clean samples, quiet at both ends
+PASS  shotgun: peaks within a millisecond
+PASS  shotgun: takes match in loudness within 1 dB
+PASS  shotgun: one seed is one sound
+PASS  shotgun: two seeds are two sounds
+PASS  shotgun: no more low sound than the gun before
+PASS  sniper: clean samples, quiet at both ends
+PASS  sniper: peaks within a millisecond
+PASS  sniper: takes match in loudness within 1 dB
+PASS  sniper: one seed is one sound
+PASS  sniper: two seeds are two sounds
+PASS  sniper: no more low sound than the gun before
+PASS  machine gun: clean samples, quiet at both ends
+PASS  machine gun: peaks within a millisecond
+PASS  machine gun: takes match in loudness within 1 dB
+PASS  machine gun: one seed is one sound
+PASS  machine gun: two seeds are two sounds
+PASS  machine gun: no more low sound than the gun before
+PASS  rifle: clean samples, quiet at both ends
+PASS  rifle: peaks within a millisecond
+PASS  rifle: takes match in loudness within 1 dB
+PASS  rifle: one seed is one sound
+PASS  rifle: two seeds are two sounds
+PASS  rifle: no more low sound than the gun before
+PASS  smg: clean samples, quiet at both ends
+PASS  smg: peaks within a millisecond
+PASS  smg: takes match in loudness within 1 dB
+PASS  smg: one seed is one sound
+PASS  smg: two seeds are two sounds
+PASS  smg: no more low sound than the gun before
+PASS  pistol: clean samples, quiet at both ends
+PASS  pistol: peaks within a millisecond
+PASS  pistol: takes match in loudness within 1 dB
+PASS  pistol: one seed is one sound
+PASS  pistol: two seeds are two sounds
+PASS  pistol: no more low sound than the gun before
+PASS  shotgun: suppressed is 15 dB quieter
+PASS  shotgun: suppressed loses the highs most
+PASS  shotgun: the highs fall with the distance
+PASS  shotgun: the onset spreads with the distance
+PASS  shotgun: a room is another sound, and a clean one
+PASS  shotgun: suppressed and far are clean
+PASS  sniper: suppressed is 15 dB quieter
+PASS  sniper: suppressed loses the highs most
+PASS  sniper: the highs fall with the distance
+PASS  sniper: the onset spreads with the distance
+PASS  sniper: a room is another sound, and a clean one
+PASS  sniper: suppressed and far are clean
+PASS  machine gun: suppressed is 15 dB quieter
+PASS  machine gun: suppressed loses the highs most
+PASS  machine gun: the highs fall with the distance
+PASS  machine gun: the onset spreads with the distance
+PASS  machine gun: a room is another sound, and a clean one
+PASS  machine gun: suppressed and far are clean
+PASS  rifle: suppressed is 15 dB quieter
+PASS  rifle: suppressed loses the highs most
+PASS  rifle: the highs fall with the distance
+PASS  rifle: the onset spreads with the distance
+PASS  rifle: a room is another sound, and a clean one
+PASS  rifle: suppressed and far are clean
+PASS  smg: suppressed is 15 dB quieter
+PASS  smg: suppressed loses the highs most
+PASS  smg: the highs fall with the distance
+PASS  smg: the onset spreads with the distance
+PASS  smg: a room is another sound, and a clean one
+PASS  smg: suppressed and far are clean
+PASS  pistol: suppressed is 15 dB quieter
+PASS  pistol: suppressed loses the highs most
+PASS  pistol: the highs fall with the distance
+PASS  pistol: the onset spreads with the distance
+PASS  pistol: a room is another sound, and a clean one
+PASS  pistol: suppressed and far are clean
+PASS  handling 0: its documented length
+PASS  handling 0: every take is that long
+PASS  handling 0: no click at either end
+PASS  handling 0: two seeds are two sounds
+PASS  handling 1: its documented length
+PASS  handling 1: every take is that long
+PASS  handling 1: no click at either end
+PASS  handling 1: two seeds are two sounds
+PASS  handling 2: its documented length
+PASS  handling 2: every take is that long
+PASS  handling 2: no click at either end
+PASS  handling 2: two seeds are two sounds
+PASS  handling 3: its documented length
+PASS  handling 3: every take is that long
+PASS  handling 3: no click at either end
+PASS  handling 3: two seeds are two sounds
+PASS  handling 4: its documented length
+PASS  handling 4: every take is that long
+PASS  handling 4: no click at either end
+PASS  handling 4: two seeds are two sounds
+PASS  handling 5: its documented length
+PASS  handling 5: every take is that long
+PASS  handling 5: no click at either end
+PASS  handling 5: two seeds are two sounds
+PASS  handling 6: its documented length
+PASS  handling 6: every take is that long
+PASS  handling 6: no click at either end
+PASS  handling 6: two seeds are two sounds
+PASS  handling 7: its documented length
+PASS  handling 7: every take is that long
+PASS  handling 7: no click at either end
+PASS  handling 7: two seeds are two sounds
+PASS  handling 8: its documented length
+PASS  handling 8: every take is that long
+PASS  handling 8: no click at either end
+PASS  handling 8: two seeds are two sounds
+PASS  grenade 0: its documented length
+PASS  grenade 0: clean, and that long
+PASS  grenade 1: its documented length
+PASS  grenade 1: clean, and that long
+PASS  grenade 2: its documented length
+PASS  grenade 2: clean, and that long
+PASS  grenade 3: its documented length
+PASS  grenade 3: clean, and that long
+PASS  bomb 0: its documented length
+PASS  bomb 0: clean, and that long
+PASS  bomb 1: its documented length
+PASS  bomb 1: clean, and that long
+PASS  bomb 2: its documented length
+PASS  bomb 2: clean, and that long
+PASS  bomb 3: its documented length
+PASS  bomb 3: clean, and that long
+PASS  ringing: at 4,000 Hz
+PASS  ringing: falls 60 dB in its 5 s
+PASS  bomb blast: more than half of it is under 120 Hz
+PASS  a flash has less low sound than an explosive
+PASS  bomb beep: at 2,000 Hz
+PASS  beeps are a second apart when the fuse is lit
+PASS  beeps are halfway at half of the fuse
+PASS  beeps are a tenth of a second apart at the end
+PASS  more left than the fuse is the whole fuse
+PASS  less than nothing left is nothing left
+PASS  no fuse is one of 40 s
+PASS  a fuse that is not a number is one of 40 s
+PASS  time left that is not a number is nothing left
+PASS  crack: clean
+PASS  crack: peaks within a millisecond
+PASS  whiz: clean
+PASS  whiz: loudest 0.08 s in
+PASS  ricochet: clean
+PASS  ricochet: its whine falls
+PASS  crack: 0.15 s
+PASS  whiz: 0.3 s
+PASS  ricochet: 0.8 s
+PASS  ricochet: two seeds are two sounds
+PASS  every setting at NaN
+PASS  every setting at Infinity
+PASS  every setting at -Infinity
+PASS  every setting at -1
+PASS  every setting at 1e+300
+PASS  every setting at 0
+PASS  a rate of 0 is 48,000
+PASS  a rate of -1 is 48,000
+PASS  a rate of 999 is 48,000
+PASS  a rate of 1000001 is 48,000
+PASS  a rate of -2147483648 is 48,000
+PASS  a rate of 2147483647 is 48,000
+PASS  guns at 1000 samples a second
+PASS  guns at 8000 samples a second
+PASS  guns at 44100 samples a second
+PASS  guns at 96000 samples a second
+PASS  every seed gives a sound
+PASS  lead 0, 100 m down and 3 m aside: the crack comes first
+PASS  lead 0, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 0, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 0, 300 m down and 40 m aside: the crack comes first
+PASS  lead 0, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 0, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 0, 8 m down and fired now: the crack comes first
+PASS  lead 0, 8 m down and fired now: the gap is the geometry's, ±1 ms
+PASS  lead 0, 8 m down and fired now: the blast waits no longer than the lead
+PASS  lead 1200, 100 m down and 3 m aside: the crack comes first
+PASS  lead 1200, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 1200, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 1200, 300 m down and 40 m aside: the crack comes first
+PASS  lead 1200, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 1200, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 1200, 8 m down and fired now: the crack comes first
+PASS  lead 1200, 8 m down and fired now: the gap is the geometry's, ±1 ms
+PASS  lead 1200, 8 m down and fired now: the blast waits no longer than the lead
+PASS  lead 4800, 100 m down and 3 m aside: the crack comes first
+PASS  lead 4800, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 4800, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 4800, 300 m down and 40 m aside: the crack comes first
+PASS  lead 4800, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
+PASS  lead 4800, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 4800, 8 m down and fired now: the crack comes first
+PASS  lead 4800, 8 m down and fired now: the gap is the geometry's, ±1 ms
+PASS  lead 4800, 8 m down and fired now: the blast waits no longer than the lead
+PASS  a direction of any length: the crack comes first
+PASS  a direction of any length: the gap is the geometry's, ±1 ms
+PASS  a direction of any length: the blast waits no longer than the lead
+PASS  a bullet hardly faster than sound: the crack comes first
+PASS  a bullet hardly faster than sound: the gap is the geometry's, ±1 ms
+PASS  a bullet hardly faster than sound: the blast waits no longer than the lead
+PASS  whiz: loudest as the bullet passes
+PASS  a near miss is a blast, a crack and a whiz
+PASS  past 5 m there is no whiz
+PASS  within 5 m there is
+PASS  a bullet slower than sound does not crack
+PASS  a bullet that stops short is a blast alone
+PASS  a reach that is not a number is a blast alone
+PASS  a bullet that never stops
+PASS  behind the gun there is only the blast
+PASS  no direction is a blast alone
+PASS  a direction that is not a number is a blast alone
+PASS  beside the muzzle the shock does not pass
+PASS  the shooter hears the blast alone
+PASS  a start that is not a number is now
+PASS  a lead that is not a number is the usual one
+PASS  a burst is four takes
+PASS  and then the first again
+PASS  the crack and the whiz are two more
+PASS  a world with no room
+sound_guns: 216 passed, 0 failed, 0 skipped

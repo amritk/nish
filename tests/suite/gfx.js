@@ -670,6 +670,119 @@ export const gfxMat4AllocSections = () => {
         : shown(built)
     )
   }
+
+  // --- nish/sound/guns: firing a loaded gun allocates nothing ---
+  // A game calls `shotInWorld` while it plays, so std/sound/guns.ts says it does
+  // not allocate. This follows every call it makes through the IR of the module
+  // and of the mixer, as the two above do.
+  if (!only || "sound_guns_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_guns_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_guns", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["guns.ll", "mixer.ll"].map((name) => path.join(dir, name))
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const reached = new Set(["nish.shotInWorld"])
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init"].includes(to)) {
+          continue
+        }
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    // It starts a voice in the mixer, so a walk that never left guns.ll read too little.
+    const world = [...reached].some((name) => name.startsWith("nish.SoundWorld."))
+    check(
+      "nish/sound/guns: shotInWorld allocates nothing",
+      read && bodies.has("nish.shotInWorld") && world && outside.length === 0,
+      read ? `${[...reached].join(", ")} read; ${outside.join(", ") || "no call allocates"}` : shown(built)
+    )
+  }
+
+  // --- examples/sound/wav.ts writes every sound it names, and refuses what it cannot ---
+  // It is the way to hear a sound outside a game, and it writes files, so the
+  // smoke suite skips it. Every name it prints is written here, and each file is
+  // read back: its header, its length, and samples that are not silence.
+  if (!only || "sound_wav".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("examples/sound/wav.ts: every sound is written", "clang not found")
+    } else {
+      const dir = path.join(buildDir, "sound_wav")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const exe = path.join(dir, "wav")
+      const built = spawnNish([path.join(root, "examples", "sound", "wav.ts"), "--link", exe], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const wav = (...args) => spawnSync(exe, args, { cwd: dir, encoding: "utf8" })
+      const list = built.status === 0 ? wav() : built
+      const names = list.status === 0 ? list.stdout.trim().split("\n").slice(1) : []
+      const file = path.join(dir, "out.wav")
+      /** What is wrong with the file one name writes, or "" for a good one. */
+      const faultOf = (name) => {
+        fs.rmSync(file, { force: true })
+        const ran = wav(name, file, "3")
+        if (ran.status !== 0 || !fs.existsSync(file)) {
+          return `${name}: exit ${ran.status} ${ran.stderr}`
+        }
+        const bytes = fs.readFileSync(file)
+        if (bytes.length < 46) {
+          return `${name}: ${bytes.length} bytes`
+        }
+        const head = [
+          bytes.toString("latin1", 0, 4) === "RIFF",
+          bytes.readUInt32LE(4) === bytes.length - 8,
+          bytes.toString("latin1", 8, 16) === "WAVEfmt ",
+          bytes.readUInt32LE(16) === 16,
+          bytes.readUInt16LE(20) === 1,
+          bytes.readUInt16LE(22) === 1,
+          bytes.readUInt32LE(24) === 48000,
+          bytes.readUInt32LE(28) === 96000,
+          bytes.readUInt16LE(32) === 2,
+          bytes.readUInt16LE(34) === 16,
+          bytes.toString("latin1", 36, 40) === "data",
+          bytes.readUInt32LE(40) === bytes.length - 44,
+        ]
+        const loud = bytes.subarray(44).some((byte) => byte !== 0)
+        return head.every(Boolean) && loud
+          ? ""
+          : `${name}: header ${head.map(Number).join("")}, ${loud ? "sound" : "silence"}`
+      }
+      const faults = names.map(faultOf).filter((fault) => fault !== "")
+      check(
+        "examples/sound/wav.ts: every sound it names is written as a WAV file",
+        names.length >= 143 && new Set(names).size === names.length && faults.length === 0,
+        `${names.length} names; ${faults.join("; ") || shown(list)}`
+      )
+      // Each row: the arguments, and the exit status the file's header gives them.
+      const refused = [
+        [["no-such-sound", file], 2],
+        [["rifle"], 2],
+        [["rifle", file, "x"], 2],
+        [["rifle", file, "1.5"], 2],
+        [["rifle", file, "99999999999"], 2],
+        [["rifle", path.join(dir, "missing", "out.wav")], 1],
+      ].map(([args, want]) => [args.join(" "), want, built.status === 0 ? wav(...args).status : null])
+      check(
+        "examples/sound/wav.ts: a bad name, seed or path has its documented exit status",
+        refused.every(([, want, got]) => got === want),
+        refused.map(([args, want, got]) => `${args}: exit ${got}, want ${want}`).join("; ")
+      )
+    }
+  }
 }
 
 export const gfxPageScopeSections = () => {
