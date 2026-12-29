@@ -223,7 +223,8 @@ jobs:
       # `seeds` job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # The sections the `quick` job runs, a JSON list: those of QUICK in
-      # scripts/ci-scope.mjs the change selects, or `[]`. No shard has one.
+      # scripts/ci-scope.mjs the change selects, or `[]`. No shard runs
+      # one, in its own share or for a FOCUS filter.
       quick: ${{ steps.scope.outputs.quick }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
@@ -317,9 +318,9 @@ jobs:
           NISH_REQUIRE_ATTESTATION: "1"
         run: bash scripts/fetch-seed.sh
 
-      # This job saves a miss, so that the shards and `nish-cmp`, which start
-      # after it, copy the compiler. The first shard still saves the miss of a
-      # run that skips this job.
+      # This job saves a miss, so that the shards, which start after it, copy
+      # the compiler. The first shard still saves the miss of a run that skips
+      # this job.
       - name: The compiler under test
         timeout-minutes: 10
         uses: ./.github/actions/compiler-cache
@@ -615,9 +616,10 @@ jobs:
       # every shard, and the same binary as the last run whose src/, std/, seed
       # and toolchain were these: tests/self/compiler-cache.js keys it on all
       # of them, and the Test step below copies it rather than linking again.
-      # The first shard that runs saves a miss, and it alone, since they all
-      # build the same bytes; `fuzz-smoke` and `postgres-live` read the same key
-      # and save nothing.
+      # The `quick` job, which ran before this one, has saved a miss. When that
+      # job is skipped the first shard that runs saves it, and no other shard,
+      # since they all build the same bytes; `fuzz-smoke` and `postgres-live`
+      # read the same key and save nothing.
       - name: The compiler under test
         uses: ./.github/actions/compiler-cache
         with:
@@ -684,7 +686,8 @@ jobs:
       # tests/run.js fails if this job stops running on a dispatch.
       #
       # `--delegate-quick=<key>,...` names the sections the `quick` job ran
-      # before this one started, which no shard runs again.
+      # before this one started, which no shard runs again. The filters' step
+      # below takes this flag too, and none of the others.
       #
       # `--link-results`: the tests/link programs' records, kept between runs
       # by everything each one reads (tests/link-results.js, and
@@ -737,12 +740,15 @@ jobs:
       # FOCUS (scripts/ci-scope.mjs), since tests/run.js takes one. Every filter
       # runs whatever the one before it did, a red Test step included, and each
       # must print its summary line and pass something: a filter that names no
-      # section any more would otherwise be green for having run nothing.
+      # section any more would otherwise be green for having run nothing. The
+      # sections the `quick` job ran are left to it, by the shards' own flag, so
+      # a filter may have nothing left but DELEGATED lines, which is green.
       - name: Test the sections that read the CI files
         if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
         env:
           WASI_SYSROOT: /usr
           WORDS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words }}
+          QUICK: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}
         run: |
           set +e
           failed=0
@@ -750,10 +756,10 @@ jobs:
           teed="$(sed -n 's/.* tee=//p' "$RUNNER_TEMP/test.status" 2> /dev/null)"
           before="${before:-0}"
           teed="${teed:-0}"
-          ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
+          ran='^([1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?|0 passed, 0 failed(, [0-9]+ skipped)?, [1-9][0-9]* delegated)\.$'
           for filter in $WORDS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
-            npm test -- --seed build/seed/bin/nish "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
+            npm test -- --seed build/seed/bin/nish ${QUICK:+"--delegate-quick=$QUICK"} "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
             status=("${PIPESTATUS[@]}")
             cat "$RUNNER_TEMP/focus.log" >> "$RUNNER_TEMP/test.log"
             [ "${status[0]}" = 0 ] || failed="${status[0]}"

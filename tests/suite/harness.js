@@ -690,7 +690,8 @@ export const SHARE = (() => {
  * The sections `--delegate-quick=<key>,<key>` leaves to the `quick` job of the
  * same CI run, which `test` waits for (`QUICK` in scripts/ci-scope.mjs). No
  * shard reaches one, and each shard says so in a DELEGATED line. One flag
- * argument, so that its value is never read as a filter.
+ * argument, so that its value is never read as a filter. It counts only in CI,
+ * as `--delegate-sanitizers` does: elsewhere no `quick` job has run them.
  */
 const DELEGATE_QUICK = (() => {
   const flag = "--delegate-quick"
@@ -704,7 +705,7 @@ const DELEGATE_QUICK = (() => {
     )
     process.exit(2)
   }
-  return new Set(keys)
+  return new Set(process.env.GITHUB_ACTIONS === "true" ? keys : [])
 })()
 /** Whether the run may reach the section `key`: not one left to `quick`, nor one an exact run leaves out. */
 export const picks = (key) => !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))

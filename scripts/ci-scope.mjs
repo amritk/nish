@@ -2117,7 +2117,7 @@ export const NEEDS = {
  * mistakes fail, which the `test` shards and `nish-cmp` wait for. The job has
  * eight minutes, set-up included (docs/wp10-ci.md, "Quick checks before the
  * shards", has what each costs and which sections did not fit). No shard runs
- * one of these.
+ * one of these: neither its share of the plan nor its `FOCUS` filters.
  */
 export const QUICK = ["cSymbols", "ciScope", "diagnostics", "licences", "performance", "sectionReads"]
 

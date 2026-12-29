@@ -220,11 +220,12 @@ wrote, so GitHub skips it before it takes a machine:
 | Job | Its `if:` reads |
 | --- | --- |
 | a lane's job | `needs.scope.outputs.<lane> != 'false'` |
-| `test` | `shards != '[]'`, since GitHub refuses an empty matrix; its matrix is `fromJSON(needs.scope.outputs.shards)` |
+| `quick` | `quick != '[]'` |
+| `test` | `shards != '[]'`, since GitHub refuses an empty matrix, and that `quick` succeeded or was skipped; its matrix is `fromJSON(needs.scope.outputs.shards)` |
 | `examples` | `examples != 'false'` |
 | `runner` | `runner != 'false'`; `scope` writes `false` on a pull request without `ci:full` |
 | `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
-| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them |
+| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them; `nish-cmp` also that `quick` succeeded or was skipped |
 | `windows-native` | the `windows` lane, which `scope` writes as `false` unless the whole suite runs: the job runs the programs one of its shards linked |
 
 A lane's empty or missing output runs it, and a missing `shards` fails the
@@ -365,7 +366,8 @@ suite never reads and this page now runs:
   for every job that uses it. An edit to the `seeds` job, or to a
   `.github/seed-*` file, runs the jobs that take their rows from it, every row;
 - the sections of `tests/run.js` that read these files (`FOCUS`: `ci.yml`,
-  `wp12`, `wp19` and `third-party-licence`), on one machine. The other shards
+  `wp12`, `wp19` and `third-party-licence`), on one machine, less the sections
+  the [`quick` job](#quick-checks-before-the-shards) ran. The other shards
   are not created, and `examples` only when the edit is to that job.
 
 Two things that leaves to the Release PR, or to `ci:full`. An edit to the
@@ -784,8 +786,8 @@ PR's dispatched runs.
 
 By hand count, about 29 of 45 sampled `test` failures were bookkeeping: a pinned
 value, a count or a list nobody updated. Each was found after a shard of 15 to
-20 minutes. The `quick` job runs the sections that find them, and `test` and
-`nish-cmp` wait for it. No other job does.
+20 minutes. The `quick` job runs most of the sections that find them, and `test`
+and `nish-cmp` wait for it. No other job does.
 
 | Section | Seconds in `tests/shard-costs.json` | Where it runs |
 | --- | --- | --- |
@@ -798,12 +800,12 @@ value, a count or a list nobody updated. Each was found after a shard of 15 to
 | `stdPanics` | 221 | a shard: dropped first |
 | `sizeBudgets` | 80 | a shard: dropped second |
 
-**The limit is 8 minutes, set-up included.** The six sections took 276 s in a
-4-core cloud session with the compiler already built. The three `test` rows of
-[run 52500702709](https://github.com/amritk/nish/actions/runs/52500702709) took
-133, 166 and 185 s to reach their Test step, the compiler's build included, so
-the job is about 7 to 7.7 minutes. With `sizeBudgets` as well the sections took
-332 s, which is past 8 minutes on two of those three machines. A section added
+**The limit is 8 minutes, set-up included.** The job's first run
+([52515701668](https://github.com/amritk/nish/actions/runs/52515701668)) took
+7 min 56 s with all six sections: 182 s to reach the Test step, 134 s of it the
+compiler's build, and 288 s of tests. A run that finds the compiler in the cache
+saves most of those 134 s. In a 4-core cloud session the six sections took
+276 s, and 332 s with `sizeBudgets` as well, which does not fit. A section added
 to the job has to fit, or the slowest one goes back to the shards.
 `timeout-minutes` is 15, which ends a hung job and is not the limit.
 
@@ -812,9 +814,11 @@ to the job has to fit, or the slowest one goes back to the shards.
 selects out of the shards' deal and writes them as the output `quick`. When the
 whole suite runs, the shards have `--shard <i>/9` and no list to leave them out
 of, so they are passed `--delegate-quick=<keys>`: the suite then skips those
-sections and prints a `DELEGATED` line for each. `node tests/run.js ci-scope`
-asks the suite itself which sections all nine shards run, and fails on one that
-runs in both places or in neither.
+sections and prints a `DELEGATED` line for each. The step that runs the `FOCUS`
+filters gets the same flag, because `ci.yml` and `third-party-licence` select
+`ciScope` and `licences` as well. The flag counts only in CI. `node tests/run.js
+ci-scope` asks the suite itself which sections all nine shards and the filters
+run, and fails on one that runs in both places or in neither.
 
 **A skipped `quick`.** The job is skipped when a change selects none of its
 sections. GitHub skips a job whose need was skipped, so the `if:` of the two
