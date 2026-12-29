@@ -598,8 +598,9 @@ const [i, a, b] = await raceAll(f(x), g(y))
   the others. An `Err` wins like any other answer.
 - It binds the winner's position, from 0, as an `i32`, then every answer in
   written order. A loser's answer is what it returned after it was cancelled.
-- A call that finishes without waiting wins before a later one starts. The
-  later ones still start, cancelled, as above.
+- A call that finishes without waiting wins before a later one starts, unless
+  an earlier one has already finished. The later ones still start, cancelled, as
+  above.
 - When two lanes finish in one poll, the lower position wins, because
   `emitLanePoll` polls in that order. The winner is written once.
 - A race against `sleep` is a timeout around the other calls. `sleep` is a wait

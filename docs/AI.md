@@ -1338,8 +1338,8 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   Anywhere inside a larger expression is `NL2642`, so bind first:
   `const n = await load(1); console.log(n);`.
 - An `async` call that is not awaited is `NL2645`: a promise is never a value.
-  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`), no `for await`
-  (`NL2133`).
+  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`, or
+  `NL2643` under an `await`), no `for await` (`NL2133`).
 - Several at once: `import { awaitAll, spawn } from "nish:async"`, then
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
   each, `NL2647`). When every call answers a `Result`, the first `Err` cancels

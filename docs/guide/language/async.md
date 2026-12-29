@@ -248,8 +248,9 @@ export const main = async (): Promise<void> => {
 - Every call still runs to its own `return`, and is
   [told, not stopped](#when-one-call-fails), as in an `awaitAll` that cancels.
   The answer of a call that lost is what it returned once it was told.
-- A call that never waits wins before the calls after it start. They still run,
-  with `cancelled()` already `true`.
+- A call that never waits ends before the calls after it start. It wins unless
+  a call before it has already ended, and the calls after it still run, with
+  `cancelled()` already `true`.
 - When two calls end at the same moment, the one written first wins.
 - `orReturn()` in a later call's arguments is refused here too (NL2962).
 

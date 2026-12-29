@@ -9,6 +9,7 @@ tie: 0; a; b; -1
 timeout: timed out; answer cancelled after it started; true
 in time: answered; answer; false
 failure: 0; refused; b cancelled after it started
+first argument: 1; 1; 2, then not one
 turn 0: 0; 10; 20
 turn 1: 1; 10; 20
 turn 2: 0; 10; 20
@@ -17,4 +18,5 @@ sibling: 1 of 1 and 2; sibling
 eight: 7; 1 2 0.5 true five 6 refused 8
 generic: 1 of 1.5 and 2.5; 0 of p and q
 cancelled task: 0; a cancelled after it started; b cancelled after it started; cancelled() true
+already cancelled: 0; c cancelled before it started; d cancelled before it started
 main: sleeps true

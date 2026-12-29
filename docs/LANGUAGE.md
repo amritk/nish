@@ -5072,7 +5072,8 @@ const run = async (): Promise<void> => {
   `` `load` is `async`: a call to it is awaited where it is made `` (NL2645,
   `reject_async_unawaited_call`, `reject_async_unawaited_argument`).
   `.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`;
-  `Promise.race` names `raceAll` too, `reject_async_promise_race`), and `for await` is
+  `Promise.race` names `raceAll` too, `reject_async_promise_race`), though either one
+  under an `await` is NL2643, which names neither join, and `for await` is
   `` `for await` is not supported here `` (NL2133,
   `reject_for_await_template`, `tests/wordings/nl2133_for_await`).
 - **`nish:async` exports `spawn`, `awaitAll` and `raceAll`**, reached only
@@ -5101,8 +5102,9 @@ const run = async (): Promise<void> => {
   what wins, whatever the answer, so a call that ends with `Err` wins too.
 - **A `raceAll` still waits for every call**, so the answer of a call that lost
   is what it returned once told. Two calls that end in the same turn of the
-  task go to the lower position. A call that ends without waiting wins before a
-  later one starts; the later one still runs.
+  task go to the lower position. A call that ends without waiting ends
+  before a later one starts, so it wins unless an earlier one has already ended;
+  the later one still runs, cancelled.
 - **Any other shape of `raceAll` is NL2963**: one not destructured, one call,
   nine, a count of names that is not one more than the calls, a hole, or an
   object pattern (`reject_async_race_all_bare`, `_one`, `_nine`, `_names`,

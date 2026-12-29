@@ -49,6 +49,8 @@ async function cancelledTask(): Promise<void> {
   spawn(cancels(taskId()))
   const [i, a, b] = await raceAll(waits("a", 60000), waits("b", 60000))
   console.log(`cancelled task: ${i}; ${a}; ${b}; cancelled() ${cancelled()}`)
+  const [j, c, d] = await raceAll(waits("c", 60000), waits("d", 60000))
+  console.log(`already cancelled: ${j}; ${c}; ${d}`)
 }
 
 /** A race against a sleep is a timeout. */
@@ -63,6 +65,17 @@ async function timeout(): Promise<void> {
 async function failure(): Promise<void> {
   const [i, a, b] = await raceAll(fails(1), waits("b", 60000))
   console.log(`failure: ${i}; ${a.isErr() ? a.error : "ok"}; ${b}`)
+}
+
+const parse = (text: string): Result<i32, string> => (text === "1" ? Ok(1) : Err("not one"))
+
+/**
+ * `orReturn()` is kept in the first call's arguments, which run before any call
+ * starts: `"2"` returns from here with neither call made.
+ */
+async function firstArgument(text: string): Promise<Result<string, string>> {
+  const [i, a, b] = await raceAll(late(parse(text).orReturn(), 60000), late(2, 1))
+  return Ok(`${i}; ${a}; ${b}`)
 }
 
 /** Each turn of a loop is a race of its own, with a winner of its own. */
@@ -106,6 +119,9 @@ export async function main(): Promise<i32> {
   await tie()
   await timeout()
   await failure()
+  const kept = await firstArgument("1")
+  const left = await firstArgument("2")
+  console.log(`first argument: ${kept.unwrapOr("returned")}, then ${left.isErr() ? left.error : "raced"}`)
   await loops()
   await nested()
   await sibling()
