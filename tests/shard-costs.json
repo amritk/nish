@@ -2105,6 +2105,7 @@
   "netLimits": 128,
   "sandboxGrants": 16,
   "wasiLinks": 59,
+  "wasmSymbols": 25,
   "wasmHost": 50,
   "persist": 51,
   "wasmPages": 18,
@@ -2118,6 +2119,5 @@
   "netReadSplit": 32,
   "uiPrograms": 150,
   "pageC": 20,
-  "pageJolt": 60,
-  "wasmSymbols": 25
+  "pageJolt": 60
 }
