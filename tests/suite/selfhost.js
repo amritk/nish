@@ -4638,6 +4638,46 @@ export const selfHostingSections = async () => {
       )
     }
 
+    // The editor's lexer (`std/ui/editor/tokens.ts`) against the compiler's, over every
+    // program that is in this repository, the refused ones too. The files with what the
+    // comparison lets through are pinned, because a division that the editor coloured as a
+    // regular expression would be let through as one.
+    const differ = path.join(buildDir, "self", "editor_lexer_diff")
+    const linked = spawnNish(
+      [path.join(root, "tests", "self", "editor-lexer-diff.ts"), "--link", differ, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (check("tests/self/editor-lexer-diff.ts links", linked.status === 0, linked.stderr)) {
+      const programs = ["tests/cases", "std", "src"].flatMap((dir) =>
+        fs
+          .readdirSync(path.join(root, dir), { recursive: true })
+          .filter((name) => name.endsWith(".ts"))
+          .map((name) => `${dir}/${name}`)
+      )
+      const run = spawnSync(differ, programs, { cwd: root, encoding: "utf8" })
+      const [regExps = "", mistakes = "", total = ""] = run.stdout.trim().split("\n").slice(-3)
+      check(
+        `std/ui/editor/tokens.ts agrees with src/syntax/lexer.ts (${total})`,
+        run.status === 0 && programs.length > 5000,
+        `${run.stdout}${run.stderr}`
+      )
+      const refused = regExps.split(" ").slice(2)
+      check(
+        "std/ui/editor/tokens.ts reads a regular expression only in the cases that are refused for one",
+        refused.sort().join(" ") === "tests/cases/reject_regex.ts tests/cases/reject_regex_class.ts",
+        regExps
+      )
+      const others = mistakes
+        .split(" ")
+        .slice(1)
+        .filter((name) => !/^tests\/cases\/reject_(leading_zero|separator|surrogate_escape)_/.test(name))
+      check(
+        "a literal the compiler splits is in a case that is refused for it",
+        others.length === 0,
+        others.join("\n")
+      )
+    }
+
     // S2: the same shape one level up. Every positive program in the corpus
     // must parse to the tree the `typescript` parser builds, span for span;
     // the files the oracle skips are the forbidden constructs Nish-0 has
