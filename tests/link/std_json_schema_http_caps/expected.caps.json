@@ -19,14 +19,14 @@
               "witnesses": {
                 "clock": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:182:18", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:192:18", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -35,16 +35,16 @@
                 ],
                 "env": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:185:37", "calls": "FetchSyncClient.constructor" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:194:37", "calls": "FetchSyncClient.constructor" },
                   { "function": "FetchSyncClient.constructor", "at": "std/net/fetch.ts:687:31", "calls": "httpClientEnvProxies" },
                   { "function": "httpClientEnvProxies", "at": "std/net/fetch.ts:2491:24", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -53,15 +53,15 @@
                 ],
                 "net": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:187:5", "calls": "FetchSyncClient.close" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:196:5", "calls": "FetchSyncClient.close" },
                   { "function": "FetchSyncClient.close", "at": "std/net/fetch.ts:764:7", "calls": "netClose" }
                 ],
                 "unsafe": [
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
@@ -78,15 +78,15 @@
                 "clock": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:182:18", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:192:18", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -96,17 +96,17 @@
                 "env": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:185:37", "calls": "FetchSyncClient.constructor" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:194:37", "calls": "FetchSyncClient.constructor" },
                   { "function": "FetchSyncClient.constructor", "at": "std/net/fetch.ts:687:31", "calls": "httpClientEnvProxies" },
                   { "function": "httpClientEnvProxies", "at": "std/net/fetch.ts:2491:24", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -116,16 +116,16 @@
                 "net": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:187:5", "calls": "FetchSyncClient.close" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:196:5", "calls": "FetchSyncClient.close" },
                   { "function": "FetchSyncClient.close", "at": "std/net/fetch.ts:764:7", "calls": "netClose" }
                 ],
                 "unsafe": [
                   { "function": "main", "at": "main.ts:17:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:14:10", "calls": "SchemaHttpLoader.compile" },
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
@@ -8431,8 +8431,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-http.ts:232:36", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:244:34", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema-http.ts:233:36", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:245:34", "allowed": true }
               ]
             },
             {
@@ -8441,13 +8441,13 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "net", "unsafe"],
               "witnesses": {
                 "clock": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:182:18", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:192:18", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -8455,15 +8455,15 @@
                   { "function": "httpClientTlsStart", "at": "std/net/fetch.ts:2667:5", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:185:37", "calls": "FetchSyncClient.constructor" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:194:37", "calls": "FetchSyncClient.constructor" },
                   { "function": "FetchSyncClient.constructor", "at": "std/net/fetch.ts:687:31", "calls": "httpClientEnvProxies" },
                   { "function": "httpClientEnvProxies", "at": "std/net/fetch.ts:2491:24", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -8471,20 +8471,20 @@
                   { "function": "HttpClientOwn.load", "at": "std/net/fetch.ts:2603:19", "calls": "readFileSync" }
                 ],
                 "net": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:187:5", "calls": "FetchSyncClient.close" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:196:5", "calls": "FetchSyncClient.close" },
                   { "function": "FetchSyncClient.close", "at": "std/net/fetch.ts:764:7", "calls": "netClose" }
                 ],
                 "unsafe": [
-                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:186:22", "calls": "SchemaHttpLoader.complete" },
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.compile", "at": "std/json-schema-http.ts:195:22", "calls": "SchemaHttpLoader.complete" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "divide", "at": "std/json-schema-http.ts:182:18", "proven": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:185:37", "allowed": true }
+                { "kind": "divide", "at": "std/json-schema-http.ts:192:18", "proven": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:194:37", "allowed": true }
               ]
             },
             {
@@ -8493,14 +8493,14 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "net", "unsafe"],
               "witnesses": {
                 "clock": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:283:24", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:281:24", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -8508,9 +8508,9 @@
                   { "function": "httpClientTlsStart", "at": "std/net/fetch.ts:2667:5", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:37", "calls": "FetchSyncClient.loadTrust" },
@@ -8519,9 +8519,9 @@
                   { "function": "pkiLoadSystemRoots", "at": "std/crypto/pki-roots.ts:492:5", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -8529,24 +8529,23 @@
                   { "function": "HttpClientOwn.load", "at": "std/net/fetch.ts:2603:19", "calls": "readFileSync" }
                 ],
                 "net": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:722:7", "calls": "FetchSyncClient.drop" },
                   { "function": "FetchSyncClient.drop", "at": "std/net/fetch.ts:1602:7", "calls": "netClose" }
                 ],
                 "unsafe": [
-                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:207:22", "calls": "SchemaHttpLoader.load" },
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.complete", "at": "std/json-schema-http.ts:211:33", "calls": "SchemaHttpLoader.load" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-http.ts:206:37", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:209:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:212:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:212:22", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema-http.ts:210:37", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:213:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:213:22", "allowed": true }
               ]
             },
             {
@@ -8562,10 +8561,10 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "net", "unsafe"],
               "witnesses": {
                 "clock": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:283:24", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:281:24", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -8573,7 +8572,7 @@
                   { "function": "httpClientTlsStart", "at": "std/net/fetch.ts:2667:5", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:37", "calls": "FetchSyncClient.loadTrust" },
@@ -8582,7 +8581,7 @@
                   { "function": "pkiLoadSystemRoots", "at": "std/crypto/pki-roots.ts:492:5", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -8590,34 +8589,36 @@
                   { "function": "HttpClientOwn.load", "at": "std/net/fetch.ts:2603:19", "calls": "readFileSync" }
                 ],
                 "net": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:722:7", "calls": "FetchSyncClient.drop" },
                   { "function": "FetchSyncClient.drop", "at": "std/net/fetch.ts:1602:7", "calls": "netClose" }
                 ],
                 "unsafe": [
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-http.ts:276:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:276:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:280:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:280:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json-schema-http.ts:283:24", "proven": true },
-                { "kind": "divide", "at": "std/json-schema-http.ts:283:24", "proven": true },
-                { "kind": "overflow", "at": "std/json-schema-http.ts:284:25", "proven": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:286:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:286:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json-schema-http.ts:288:24", "proven": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:292:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:292:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:295:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:295:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:299:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:299:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json-schema-http.ts:301:28", "proven": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:302:12", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema-http.ts:274:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:274:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:278:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:278:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json-schema-http.ts:281:24", "proven": true },
+                { "kind": "divide", "at": "std/json-schema-http.ts:281:24", "proven": true },
+                { "kind": "overflow", "at": "std/json-schema-http.ts:282:25", "proven": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:284:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:284:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json-schema-http.ts:286:24", "proven": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:290:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:290:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:293:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:293:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:297:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:297:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:300:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:300:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json-schema-http.ts:302:28", "proven": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:303:12", "allowed": true }
               ]
             },
             {
@@ -8626,7 +8627,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-http.ts:220:32", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema-http.ts:221:32", "allowed": true }
               ]
             },
             {
@@ -8635,12 +8636,12 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "net", "unsafe"],
               "witnesses": {
                 "clock": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:283:24", "calls": "monotonicNanos" }
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:281:24", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:864:12", "calls": "FetchSyncClient.secure" },
@@ -8648,8 +8649,8 @@
                   { "function": "httpClientTlsStart", "at": "std/net/fetch.ts:2667:5", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:37", "calls": "FetchSyncClient.loadTrust" },
@@ -8658,8 +8659,8 @@
                   { "function": "pkiLoadSystemRoots", "at": "std/crypto/pki-roots.ts:492:5", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:737:40", "calls": "FetchSyncClient.exchange" },
                   { "function": "FetchSyncClient.exchange", "at": "std/net/fetch.ts:782:12", "calls": "FetchSyncClient.open" },
                   { "function": "FetchSyncClient.open", "at": "std/net/fetch.ts:840:57", "calls": "FetchSyncClient.loadOwn" },
@@ -8667,22 +8668,22 @@
                   { "function": "HttpClientOwn.load", "at": "std/net/fetch.ts:2603:19", "calls": "readFileSync" }
                 ],
                 "net": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:722:7", "calls": "FetchSyncClient.drop" },
                   { "function": "FetchSyncClient.drop", "at": "std/net/fetch.ts:1602:7", "calls": "netClose" }
                 ],
                 "unsafe": [
-                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:268:25", "calls": "SchemaHttpLoader.fetch" },
-                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:290:38", "calls": "FetchSyncClient.fetch" },
+                  { "function": "SchemaHttpLoader.load", "at": "std/json-schema-http.ts:266:25", "calls": "SchemaHttpLoader.fetch" },
+                  { "function": "SchemaHttpLoader.fetch", "at": "std/json-schema-http.ts:288:38", "calls": "FetchSyncClient.fetch" },
                   { "function": "FetchSyncClient.fetch", "at": "std/net/fetch.ts:726:23", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-http.ts:261:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:262:9", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:266:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-http.ts:266:18", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema-http.ts:259:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:260:9", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:264:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-http.ts:264:18", "allowed": true }
               ]
             }
           ]

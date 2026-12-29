@@ -77,15 +77,22 @@ path is the one in the reference, not that of a redirect, and the
 
 </scalar-detail>
 
+A relative reference in a document is resolved against the URL the document
+was asked for at, or the `$id` in it, and not against the one a redirect led
+to. Where the two differ, name the final URL, or give the document an `$id` that
+is a whole URL.
+
 <scalar-callout type="warning">
 
 **Limits.** One `compile` fetches at most `maxFetches` documents and
 `maxBytes` bytes over all of them, and no fetch goes on past `timeoutMs`
-milliseconds after `compile` began. A redirect is not counted as a fetch, nor
-its body as bytes. The compiler's own limits, on patterns and on the work of
-one compile, hold over all the documents together, and each is held to what
-`JsonDocument` takes with the default `JsonLimits`: 262,144 values, 64 levels,
-1,048,576 bytes in a string and 256 in the text of a number.
+milliseconds after `compile` began. Finding a host and connecting to it have
+10 seconds of that at most. A redirect is not counted as a fetch, nor its body
+as bytes, but a redirect whose `Content-Length` is over `maxBytes` fails. The
+compiler's own limits, on patterns and on the work of one compile, hold over
+all the documents together, and each is held to what `JsonDocument` takes with
+the default `JsonLimits`: 262,144 values, 64 levels, 1,048,576 bytes in a
+string and 256 in the text of a number.
 
 </scalar-callout>
 
@@ -96,7 +103,10 @@ to fetch it again.
 <scalar-detail title="Errors">
 
 An error can hold the address a name resolved to, a private one
-included. Do not show it to whoever wrote the schema.
+included. Do not show it to whoever wrote the schema. It also holds the whole
+URL a reference stands for, a password or a token in it included, so take care
+where it is logged. A user name and password in a URL are not sent to the
+server.
 
 </scalar-detail>
 
