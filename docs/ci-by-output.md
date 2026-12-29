@@ -462,3 +462,8 @@ which passed on 2026-12-29:
 Set-up is 5.9% of the total. Halving the number of machines saves half of it,
 about 3%. The rest of the 15% has to come from two shards running at once taking
 less time than the same two one after the other.
+
+**It was not built.** Two shards at once took 31% less time than the same two one
+after the other, but shard 1's job is already over 20 minutes in most runs. The
+rounds and the reasons are in
+[wp10-ci.md](wp10-ci.md#two-shards-on-one-machine).
