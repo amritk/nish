@@ -93,12 +93,15 @@ const sha = (data) => crypto.createHash("sha256").update(data).digest("hex")
 
 const posix = (p) => p.split(path.sep).join("/")
 
-/** Every file and symbolic link under `dir`, sorted, relative to it. */
-const entriesUnder = (dir) =>
+/**
+ * Every file and symbolic link under `dir`, sorted, relative to it. Node's own
+ * recursive listing goes through a link to a directory, and through one that
+ * points at its own parent until the kernel refuses the path.
+ */
+const entriesUnder = (dir, under = "") =>
   fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((e) => !e.isDirectory())
-    .map((e) => posix(path.relative(dir, path.join(e.parentPath, e.name))))
+    .readdirSync(path.join(dir, under), { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? entriesUnder(dir, `${under}${e.name}/`) : [under + e.name]))
     .sort()
 
 /**

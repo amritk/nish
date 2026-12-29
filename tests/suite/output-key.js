@@ -40,6 +40,11 @@ const PROGRAMS = {
   "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n',
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
+  // Each of these files changes the compiles the harness makes.
+  "strict/main.ts": MAIN,
+  "strict/strict": "",
+  "strict/closed-world": "",
+  "strict/expected.caps.json": "{}\n",
   "sqlite/main.ts":
     'import { openDatabase, OPEN_READWRITE } from "nish/sqlite"\n\nexport const main = (): void => {\n' +
     '  const db = openDatabase(":memory:", OPEN_READWRITE)\n  console.log(db.isOk() ? 1 : 0)\n}\n',
@@ -94,6 +99,7 @@ const makeTree = (top) => {
     fs.writeFileSync(path.join(top, rel), text)
   }
   fs.symlinkSync("../../../examples/data.txt", path.join(top, "tests/link/portable/linked.txt"))
+  fs.symlinkSync(".", path.join(top, "tests/link/portable/itself"))
   fs.mkdirSync(path.join(top, "build"))
   fs.copyFileSync(NISH, path.join(top, "build", "nish"))
 }
@@ -155,6 +161,24 @@ const EDITS = [
     "portable",
     "output",
     (t) => t.write("build/moved", wrapped('*" --warn-portability "*', "echo moved"), 0o755),
+  ],
+  [
+    "the compiler's answer to --emit-capabilities",
+    "strict",
+    "output",
+    (t) => t.write("build/moved", wrapped('*" --emit-capabilities "*', "echo moved >&2"), 0o755),
+  ],
+  [
+    "the compiler's answer to --emit-panics for a closed world",
+    "strict",
+    "output",
+    (t) => t.write("build/moved", wrapped('*" --link "*" --emit-panics "*', "echo moved >&2"), 0o755),
+  ],
+  [
+    "the compiler's answer to --allow-panics, for a program built without it",
+    "strict",
+    null,
+    (t) => t.write("build/moved", wrapped('*" --allow-panics "*', "echo moved >&2"), 0o755),
   ],
   [
     "a file the compiler writes",
@@ -290,7 +314,7 @@ export const outputKeySections = async () => {
   makeTree(base)
   const nish = (top) => path.join(top, "build", "nish")
 
-  const names = ["prog", "wasm", "sent", "portable", "sqlite"]
+  const names = ["prog", "wasm", "sent", "portable", "strict", "sqlite"]
   const keys = await pool(names, defaultJobs(), (name) => outputKey(base, nish(base), name))
   const before = Object.fromEntries(names.map((name, i) => [name, keys[i]]))
   for (const name of names) {
