@@ -138,6 +138,9 @@ export class Dirty {
   // How many frames there were, so that `nish/ui/paint` notices one it missed.
   /** @internal */
   frames: f64 = 0
+  // How many times there was a layout, of which a frame has several with `afterLayout`.
+  /** @internal */
+  rounds: f64 = 0
   /**
    * Called at the first mark after a frame. It does nothing until a runner sets
    * it. Set it before the first node is made, or draw a frame after: a mark that
@@ -292,6 +295,12 @@ export class Dirty {
     return this.layoutDirty.length > 0 || this.shifted.length > 0
   }
 
+  // How high the last layout made a node, before it was rounded to the pixels of the screen.
+  /** @internal */
+  tall(n: UiNode): f64 {
+    return this.places.tall(n.id)
+  }
+
   // Lays out what the handlers of `afterLayout` mark, until they mark nothing.
   private settle(): void {
     const { followers } = this
@@ -324,6 +333,7 @@ export class Dirty {
 
   private layout(): void {
     const places = this.places
+    this.rounds += 1
     empty(this.moved)
     // The trees first: one of them may reach a box that is queued as well.
     for (const n of this.layoutDirty) {

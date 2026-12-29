@@ -592,6 +592,11 @@ export class Layout {
     return larger(this.got(id, BOX) - this.edges(id, 0), 0)
   }
 
+  /** The height of a box, before it is rounded to the pixels of the screen. @internal */
+  tall(id: i32): f64 {
+    return this.got(id, BOX + 1)
+  }
+
   private got(id: i32, what: i32): f64 {
     return read(this.results, cell(id, RESULTS, what))
   }
