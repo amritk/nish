@@ -118,6 +118,10 @@ const FROM_CWD = {
   added: ["main.ts", 'readFileSync("./" + name)\n'],
   chdir: ["main.ts", 'process.chdir("..")\n'],
   "after-note": ["main.ts", '/* note */ readdirSync(".")\n'],
+  // `from` ends a string here, so the quote after it closes one and no import starts.
+  "after-from": ["main.ts", 'readdirSync(flag ? "copied from" : ".")\n'],
+  "after-from-line": ["main.ts", 'export const at = ["copied from", "."]\n'],
+  "after-from-end": ["main.ts", 'export const at = flag ? "copied from" : "."\n'],
   module: ["read.ts", 'readdirSync(".")\n'],
   mjs: ["read.mjs", 'readdir(".")\n'],
   opendir: ["probe.c", 'opendir(".");\n'],

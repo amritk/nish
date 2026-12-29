@@ -238,12 +238,22 @@ export const withoutLists = (text) =>
  * and without the comments that begin a line, which read nothing. Only the
  * import's own string goes and only the comment itself, as the rest of either
  * line may read a file.
+ *
+ * A string can end in the word `from`, and then the quote after it closes one.
+ * An import's string is the last thing on its line but for a `;` or a comment,
+ * and what stands between two strings never is, so any other `from` stays. In a
+ * generator, whose strings are lines of a program, `\n` or the quote that closes
+ * the string ends that line. An import that stays without need costs the program
+ * its key at worst.
  */
 const withoutImports = (text) =>
   text
     .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, "")
     .replace(/^[ \t]*\/\/.*$/gm, "")
-    .replace(/\bfrom[ \t]*(["']).*?\1|^[ \t]*import[ \t]*(["']).*?\2|^[ \t]*#[ \t]*include[ \t]*".*?"/gm, "")
+    .replace(
+      /\bfrom[ \t]*(["'])(?:(?!\1).)*\1(?=[ \t]*;?[ \t]*(?:$|\/[/*]|\\n|["'`],?$))|^[ \t]*import[ \t]*(["']).*?\2|^[ \t]*#[ \t]*include[ \t]*".*?"/gm,
+      ""
+    )
 
 /**
  * The paths that the relative strings of one file name, or null when one of them
