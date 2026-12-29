@@ -15,8 +15,15 @@
 import { declaresType } from "./annotations"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { CheckContext } from "./context"
-import { CheckedProgram, FieldInfo, StructInfo } from "./program"
-import { fieldAlign, fieldWidth, roundUpTo } from "./structs"
+import { CheckedProgram, FieldInfo, STRUCT_INTERFACE, StructInfo } from "./program"
+import {
+  collectStructMembers,
+  fieldAlign,
+  fieldWidth,
+  isLayoutScalar,
+  layoutClass,
+  roundUpTo,
+} from "./structs"
 import { T_CPTR, T_I16, T_I32, T_I64, T_I8, T_U16, T_U32, T_U64, T_U8, TypeTable } from "./types"
 import { unwrapParens } from "../codegen/util"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -183,6 +190,122 @@ export const readCBits = (ctx: CheckContext, field: FieldInfo, args: Node): bool
   return true
 }
 
+/**
+ * Fills `field.tagged` for a field whose type is a union, C's tagged union:
+ * each variant is an interface of two fields, the tag and what the C member
+ * holds. False once it has refused the field. The interfaces are ordinary
+ * ones, so a program narrows, builds and keeps them as it does any other
+ * union's; only the field's own bytes have C's layout.
+ */
+export const collectTaggedField = (ctx: CheckContext, owner: StructInfo, field: FieldInfo, at: Node): boolean => {
+  const what = `Field \`${field.name}\` of \`declare class ${owner.name}\``
+  const tags = ctx.table.tagsOf(field.type)
+  const variants = ctx.table.variantsOf(field.type)
+  for (const variant of variants) {
+    const info = ctx.program.structByType(variant)
+    if (info === null) {
+      return false
+    }
+    collectStructMembers(ctx, info)
+    const held = info.fields.length === 2 && info.kind === STRUCT_INTERFACE ? info.fields[1] : null
+    const nested = held !== null ? layoutClass(ctx.program, ctx.table, held.type) : null
+    if (held === null || held.optional || (nested === null && !isLayoutScalar(held.type))) {
+      ctx.error(
+        at,
+        `${what} is a C tagged union, and \`${info.name}\` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a \`declare class\`, an integer or a float`
+      )
+      return false
+    }
+    const payload = new FieldInfo(held.name, held.type, held.decl)
+    if (nested !== null) {
+      if (nested.laying) {
+        ctx.error(
+          at,
+          `${what} embeds \`${nested.name}\` in itself: a C struct cannot contain itself by value`
+        )
+        return false
+      }
+      collectStructMembers(ctx, nested)
+      payload.nested = nested
+    }
+    field.tagged.push(payload)
+  }
+  for (const tag of tags) {
+    field.tagValues.push(ctx.table.memberValue(tag))
+  }
+  return true
+}
+
+/** Whether a tag field of type `type` can hold every value in `values`. */
+const holdsValues = (type: i32, values: i32[]): boolean => {
+  if (type === T_I32) {
+    return true
+  }
+  let least = 0
+  let most = 2147483647
+  if (type === T_I8) {
+    least = -128
+    most = 127
+  } else if (type === T_I16) {
+    least = -32768
+    most = 32767
+  } else if (type === T_U8) {
+    most = 255
+  } else if (type === T_U16) {
+    most = 65535
+  } else if (type !== T_U32) {
+    return false
+  }
+  return values.every((value) => value >= least && value <= most)
+}
+
+/**
+ * Finds the field each tagged union of `info` is told apart by: the one of
+ * the same class with the name its variants give their tag. Each union needs
+ * a tag of its own, since a write to a union sets its tag.
+ */
+export const resolveTagFields = (ctx: CheckContext, info: StructInfo): void => {
+  const taken: FieldInfo[] = []
+  for (const field of info.fields) {
+    if (field.tagged.length > 0) {
+      const name = ctx.table.tagNameOf(field.type)
+      let found: FieldInfo | null = null
+      for (const other of info.fields) {
+        if (other.name === name && other.cLength < 0 && other.bitWidth < 0) {
+          found = other
+        }
+      }
+      if (found === null || !holdsValues(found.type, field.tagValues)) {
+        ctx.error(
+          field.decl.children[0],
+          `Field \`${field.name}\` of \`declare class ${info.name}\` is a C tagged union, and nothing says which member it holds: its variants' tag is \`${name}\`, so the class needs a field \`${name}\` whose integer type, of at most 32 bits, holds every tag value`
+        )
+      } else if (taken.includes(found)) {
+        ctx.error(
+          field.decl.children[0],
+          `Field \`${field.name}\` of \`declare class ${info.name}\` shares its tag \`${name}\` with another union: a write to one union sets its tag, which would change what the other holds`
+        )
+      } else {
+        taken.push(found)
+        field.tagBy = found
+      }
+    }
+  }
+}
+
+/** Whether any byte of `field` is part of a pointer C may follow. */
+const carriesCPtr = (table: TypeTable, field: FieldInfo): boolean => {
+  const nested = field.nested
+  if (nested === null) {
+    return table.stripNull(field.type) === T_CPTR || field.tagged.some((payload) => carriesCPtr(table, payload))
+  }
+  return nested.fields.some((inner) => carriesCPtr(table, inner))
+}
+
+/** Whether `field` is the tag of a C union of `info` one of whose members holds a pointer. */
+export const tagsPointer = (table: TypeTable, info: StructInfo, field: FieldInfo): boolean =>
+  info.fields.some((other) => other.tagBy === field && carriesCPtr(table, other))
+
 /** Bytes from `field.offset` that the field's bytes or bits touch. */
 const fieldSpan = (table: TypeTable, field: FieldInfo, pointer: i32): i32 =>
   field.bitWidth >= 0 ? (field.bitOffset + field.bitWidth + 7) >> 3 : fieldWidth(table, field, pointer)
@@ -197,7 +320,7 @@ export const needsByteBody = (info: StructInfo): boolean => {
   }
   for (const field of info.fields) {
     const nested = field.nested
-    if (field.cOffset >= 0 || field.bitWidth >= 0 || (nested !== null && nested.byteBody)) {
+    if (field.cOffset >= 0 || field.bitWidth >= 0 || field.tagged.length > 0 || (nested !== null && nested.byteBody)) {
       return true
     }
   }
@@ -265,6 +388,10 @@ export const layoutMarked = (table: TypeTable, info: StructInfo, pointer: i32, m
     }
     if (next > end) {
       end = next
+    }
+    // Every member of a C union starts where the union does.
+    for (const payload of field.tagged) {
+      payload.offset = field.offset
     }
   }
   info.align = align
@@ -338,15 +465,6 @@ export const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32):
   }
 }
 
-/** Whether any byte of `field` is part of a pointer C may follow. */
-const carriesCPtr = (table: TypeTable, field: FieldInfo): boolean => {
-  const nested = field.nested
-  if (nested === null) {
-    return table.stripNull(field.type) === T_CPTR
-  }
-  return nested.fields.some((inner) => carriesCPtr(table, inner))
-}
-
 /**
  * Refuses a marked layout C could not have: one of no fields, a stated size
  * its fields do not fit or its alignment does not divide, and a pointer that
@@ -361,7 +479,8 @@ export const checkMarkedLayout = (ctx: CheckContext, info: StructInfo, pointer: 
     return
   }
   for (const field of info.fields) {
-    if (carriesCPtr(ctx.table, field)) {
+    // A tag that says a pointer is there is held as the pointer is.
+    if (carriesCPtr(ctx.table, field) || tagsPointer(ctx.table, info, field)) {
       const last = field.offset + fieldWidth(ctx.table, field, pointer)
       for (const other of info.fields) {
         const past = other.offset + fieldSpan(ctx.table, other, pointer)

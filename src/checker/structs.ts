@@ -37,9 +37,11 @@ import {
   cBitsArguments,
   cBitsForm,
   checkMarkedLayout,
+  collectTaggedField,
   layoutMarked,
   needsByteBody,
   readCBits,
+  resolveTagFields,
   takeLayoutMarker,
 } from "./c-layout"
 import { CheckContext } from "./context"
@@ -153,6 +155,13 @@ export const fieldAlign = (table: TypeTable, field: FieldInfo, pointer: i32): i3
   if (nested !== null) {
     return nested.align
   }
+  if (field.tagged.length > 0) {
+    let most = 1 // WP99 S6: a C union is as aligned as its strictest member
+    for (const payload of field.tagged) {
+      most = Math.max(most, fieldAlign(table, payload, pointer))
+    }
+    return most
+  }
   if (field.cLength >= 0) {
     return table.alignWithPointer(field.type, pointer) // WP66 S4: C aligns `T h[N]` as one `T`
   }
@@ -178,6 +187,13 @@ export const fieldWidth = (table: TypeTable, field: FieldInfo, pointer: i32): i3
   const nested = field.nested
   if (nested !== null) {
     return nested.size
+  }
+  if (field.tagged.length > 0) {
+    let most = 0 // WP99 S6: a C union holds its largest member
+    for (const payload of field.tagged) {
+      most = Math.max(most, fieldWidth(table, payload, pointer))
+    }
+    return most
   }
   if (field.cLength >= 0) {
     return field.cLength * table.alignWithPointer(field.type, pointer) // WP66 S4: `N` elements, no padding between
@@ -1729,7 +1745,7 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
 }
 
 /** The scalar types a C struct layout's field may have: C's fixed-width integers and floats. */
-const isLayoutScalar = (t: i32): boolean =>
+export const isLayoutScalar = (t: i32): boolean =>
   t === T_I32 ||
   t === T_I64 ||
   t === T_I8 ||
@@ -1925,6 +1941,15 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
       return
     }
     collectStructMembers(ctx, nested)
+  } else if (bits === null && ctx.table.isUnion(type)) {
+    const tagged = new FieldInfo(name, type, decl)
+    tagged.index = owner.fields.length
+    tagged.cOffset = offset
+    if (collectTaggedField(ctx, owner, tagged, written)) {
+      owner.fieldIndex.set(name, owner.fields.length)
+      owner.fields.push(tagged)
+    }
+    return
   } else if (!isLayoutScalar(type) && ctx.table.stripNull(type) !== T_CPTR) {
     const target = compactClassOf(ctx, type)
     if (target !== null) {
@@ -2000,6 +2025,7 @@ const collectLayoutMembers = (ctx: CheckContext, info: StructInfo): void => {
       )
     }
   }
+  resolveTagFields(ctx, info)
   info.byteBody = needsByteBody(info)
   computeLayout(ctx, info)
   if (info.byteBody) {

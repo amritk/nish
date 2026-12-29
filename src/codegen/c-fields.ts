@@ -181,6 +181,11 @@ const relayout = (emitter: Emitter, info: StructInfo): void => {
     if (nested !== null) {
       relayout(emitter, nested)
     }
+    for (const payload of field.tagged) {
+      if (payload.nested !== null) {
+        relayout(emitter, payload.nested)
+      }
+    }
   }
   layoutMarked(emitter.table, info, emitter.pointerBytes(), true)
 }

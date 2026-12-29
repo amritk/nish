@@ -63,6 +63,7 @@ import {
   storeBits,
   structBytes,
 } from "./c-fields"
+import { loadCUnion, storeCUnion } from "./c-union"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -224,7 +225,7 @@ const compactInstance = (emitter: Emitter, info: StructInfo): boolean =>
   info.compact && info.align < 8 && emitter.opts.compactLinks
 
 /** `info.size` bytes from the arena, as a `%struct.X*`. */
-const arenaObject = (emitter: Emitter, info: StructInfo): string => {
+export const arenaObject = (emitter: Emitter, info: StructInfo): string => {
   const raw = compactInstance(emitter, info)
     ? emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_ref")}(i64 ${info.size})`)
     : structBytes(emitter, info)
@@ -589,7 +590,10 @@ export const emitPropertyAccess = (emitter: Emitter, expr: Node): string => {
   if (field !== null) {
     const inLoop = unwrapParens(expr.children[0]).kind === NodeKind.This && emitter.inLoopSource(expr)
     const place = placeAlign(emitter.program, emitter.table, expr.children[0], info)
-    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop, place)
+    const object = emitter.emitExpression(expr.children[0])
+    return field.tagged.length > 0
+      ? loadCUnion(emitter, info, object, field, place)
+      : loadField(emitter, info, object, field, inLoop, place)
   }
   process.exit(
     internalErrorFor(`emitter: unknown field \`${expr.text}\` on \`${info.name}\``, emitter.opts.json)
@@ -711,7 +715,11 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
       finishReceiver(emitter, kept)
       return value
     }
-    storeField(emitter, info, receiver, field, value, place)
+    if (field.tagged.length > 0) {
+      storeCUnion(emitter, info, receiver, field, value, place)
+    } else {
+      storeField(emitter, info, receiver, field, value, place)
+    }
     finishReceiver(emitter, kept)
     return value
   }

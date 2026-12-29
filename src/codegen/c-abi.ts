@@ -1,4 +1,4 @@
-import { StructInfo } from "../checker/program"
+import { FieldInfo, StructInfo } from "../checker/program"
 import { roundUpTo } from "../checker/structs"
 import { TypeTable } from "../checker/types"
 
@@ -365,12 +365,14 @@ const holdsWide = (info: StructInfo): boolean => {
   }
   for (const field of info.fields) {
     const nested = field.nested
-    if (nested !== null && nested.align >= 16) {
+    if ((nested !== null && nested.align >= 16) || field.tagged.some((payload) => wideMember(payload))) {
       return true
     }
   }
   return false
 }
+
+const wideMember = (payload: FieldInfo): boolean => payload.nested !== null && payload.nested.align >= 16
 
 /**
  * Whether the struct is one scalar that fills it, nested or in an array of one
@@ -383,7 +385,7 @@ const isOneScalar = (info: StructInfo, leaves: CLeaf[]): boolean =>
 const holdsPlaced = (info: StructInfo): boolean => {
   for (const field of info.fields) {
     const nested = field.nested
-    if (field.cOffset >= 0 || (nested !== null && holdsPlaced(nested))) {
+    if (field.cOffset >= 0 || field.tagged.length > 0 || (nested !== null && holdsPlaced(nested))) {
       return true
     }
   }
@@ -416,27 +418,45 @@ const addLeaves = (
   placed: boolean
 ): void => {
   for (const field of info.fields) {
-    const at = base + field.offset
-    const nested = field.nested
-    if (nested !== null) {
-      addLeaves(leaves, table, nested, at, pointer, placed && at % nested.align === 0)
-      continue
-    }
-    const type = table.llvmType(field.type)
-    const width = table.widthWithPointer(field.type, pointer)
-    if (field.bitWidth >= 0) {
-      leaves.push(
-        new CLeaf(type, at, (field.bitOffset + field.bitWidth + 7) / 8, width, placed, field.bitOffset)
-      )
-      continue
-    }
-    const aligned = placed && at % width === 0
-    const count = field.cLength < 0 ? 1 : field.cLength
-    let k = 0
-    while (k < count) {
-      leaves.push(new CLeaf(type, at + k * width, width, width, aligned, -1))
-      k = k + 1
-    }
+    addFieldLeaves(leaves, table, field, base, pointer, placed)
+  }
+}
+
+/** The scalars of one field; a tagged union's are those of every member, at the same bytes. */
+const addFieldLeaves = (
+  leaves: CLeaf[],
+  table: TypeTable,
+  field: FieldInfo,
+  base: i32,
+  pointer: i32,
+  placed: boolean
+): void => {
+  for (const payload of field.tagged) {
+    addFieldLeaves(leaves, table, payload, base, pointer, placed)
+  }
+  if (field.tagged.length > 0) {
+    return
+  }
+  const at = base + field.offset
+  const nested = field.nested
+  if (nested !== null) {
+    addLeaves(leaves, table, nested, at, pointer, placed && at % nested.align === 0)
+    return
+  }
+  const type = table.llvmType(field.type)
+  const width = table.widthWithPointer(field.type, pointer)
+  if (field.bitWidth >= 0) {
+    leaves.push(
+      new CLeaf(type, at, (field.bitOffset + field.bitWidth + 7) / 8, width, placed, field.bitOffset)
+    )
+    return
+  }
+  const aligned = placed && at % width === 0
+  const count = field.cLength < 0 ? 1 : field.cLength
+  let k = 0
+  while (k < count) {
+    leaves.push(new CLeaf(type, at + k * width, width, width, aligned, -1))
+    k = k + 1
   }
 }
 

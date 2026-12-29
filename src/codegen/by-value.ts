@@ -273,6 +273,11 @@ const declareBody = (emitter: Emitter, info: StructInfo): void => {
     if (nested !== null) {
       declareBody(emitter, nested)
     }
+    for (const payload of field.tagged) {
+      if (payload.nested !== null) {
+        declareBody(emitter, payload.nested)
+      }
+    }
   }
   emitter.module.addTypeDecl(structBodyLine(emitter, info))
 }

@@ -1354,6 +1354,17 @@ export class FieldInfo {
    */
   bitOffset: i32
   /**
+   * WP99 S6: on a C tagged union, a `declare class` field whose type is a
+   * union of interfaces, the payload each variant holds in the union's bytes:
+   * in `TypeTable.variantsOf`'s order, one field at offset 0 with the
+   * variant's second field's name and type. Empty on every other field.
+   */
+  tagged: FieldInfo[]
+  /** The value of `tagBy` that selects each entry of `tagged`. */
+  tagValues: i32[]
+  /** The field of the same class whose value says which of `tagged` is there, or `null`. */
+  tagBy: FieldInfo | null
+  /**
    * The class a `new` initializer constructs (`child: Leaf = new Leaf(0)`),
    * set once every constructor's signature is known
    * (`resolveNewInitializers` in `src/checker/structs.ts`); `null` for any other
@@ -1387,6 +1398,9 @@ export class FieldInfo {
     this.cOffset = -1
     this.bitWidth = -1
     this.bitOffset = 0
+    this.tagged = []
+    this.tagValues = []
+    this.tagBy = null
     this.type = type
     this.index = 0
     this.offset = 0
