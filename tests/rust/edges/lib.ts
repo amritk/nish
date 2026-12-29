@@ -137,7 +137,7 @@ export class Slot {
     return this.port.id
   }
   /** Beside a second one, which may have a pointer already. */
-  take(other: Slot): void {
+  adopt(other: Slot): void {
     this.port.peer = other.port.peer
   }
   /** Beside the handle itself. */
@@ -165,7 +165,7 @@ export const newMark = (id: i32): Mark => new Mark(id)
 export const slotId = (slot: Slot): i32 => slot.id()
 export const fillSlot = (line: Line, slot: Slot): void => line.fill(slot)
 export const fillRack = (line: Line, rack: Rack): void => line.fill(rack.slot)
-export const moveSlot = (to: Slot, from: Slot): void => to.take(from)
+export const moveSlot = (to: Slot, from: Slot): void => to.adopt(from)
 /** What it opens may hold what `slot` has. */
 export const openSlot = (slot: Slot): Line => new Line(slot.id())
 export const tryOpenSlot = (slot: Slot): Result<Line, string> => Ok(new Line(slot.id()))
@@ -256,6 +256,140 @@ export const fillFault = (line: Line, fault: Fault): boolean => fault.slot.ok &&
 export const fillCrate = (line: Line, crate: Crate): i32 => line.id ^ crate.extent.depth
 export const fillShelf = (line: Line, shelf: Shelf): i32 => line.id ^ shelf.slots.size
 export const fillIndex = (line: Line, index: Index): i32 => line.id ^ index.ids.size
+
+/**
+ * An error with a place, which every `Error` can stand for: an interface shows
+ * its own fields, and `findCause` answers the class again.
+ */
+export class Snag implements Error {
+  readonly name: string = "Snag"
+  readonly message: string = "snagged"
+  readonly cause: Error | null = null
+  readonly slot: Slot
+  constructor(id: i32) {
+    this.slot = new Slot(id)
+  }
+}
+/** Leaves `line`'s pointer in the `Snag` that `e` is or wraps. */
+const fillError = (line: Line, e: Error): void => {
+  const snag: Snag | null = findCause(e)
+  if (snag !== null) {
+    line.fill(snag.slot)
+  }
+}
+/** Where an `Error` can be in an object. */
+export class Log {
+  last: Error
+  constructor(last: Error) {
+    this.last = last
+  }
+}
+export class Trace {
+  last: Error | null = null
+}
+export class Batch {
+  readonly all: Error[]
+  constructor(all: Error[]) {
+    this.all = all
+  }
+}
+export class Attempt {
+  readonly end: Result<i32, Error>
+  constructor(end: Result<i32, Error>) {
+    this.end = end
+  }
+}
+export class Box<T> {
+  readonly value: T
+  constructor(value: T) {
+    this.value = value
+  }
+}
+export class Parcel {
+  readonly box: Box<Error>
+  constructor(box: Box<Error>) {
+    this.box = box
+  }
+}
+export class Diary {
+  readonly logs: Map<string, Log>
+  constructor(log: Log) {
+    this.logs = new Map<string, Log>()
+    this.logs.set("a", log)
+  }
+}
+export const newError = (id: i32): Error => new Snag(id)
+export const newLog = (id: i32): Log => new Log(new Snag(id))
+export const newTrace = (): Trace => new Trace()
+export const newBatch = (id: i32): Batch => new Batch([new Snag(id)])
+export const newAttempt = (id: i32): Attempt => new Attempt(Err(newError(id)))
+export const newBox = (id: i32): Box<Error> => new Box<Error>(new Snag(id))
+export const newParcel = (id: i32): Parcel => new Parcel(new Box<Error>(new Snag(id)))
+export const newDiary = (id: i32): Diary => new Diary(new Log(new Snag(id)))
+export const noteError = (line: Line, e: Error): void => fillError(line, e)
+export const noteMaybeError = (line: Line, e: Error | null): void => {
+  if (e !== null) {
+    fillError(line, e)
+  }
+}
+export const noteLog = (line: Line, log: Log): void => fillError(line, log.last)
+export const noteTrace = (line: Line, trace: Trace): void => {
+  const snag = new Snag(line.id)
+  fillError(line, snag)
+  trace.last = snag
+}
+export const noteBatch = (line: Line, batch: Batch): void => fillError(line, batch.all[0])
+export const noteAttempt = (line: Line, attempt: Attempt): void => {
+  const end = attempt.end
+  if (!end.ok) {
+    fillError(line, end.error)
+  }
+}
+export const noteBox = (line: Line, box: Box<Error>): void => fillError(line, box.value)
+export const noteParcel = (line: Line, parcel: Parcel): void => fillError(line, parcel.box.value)
+export const noteDiary = (line: Line, diary: Diary): void => {
+  const log = diary.logs.get("a")
+  if (log !== undefined) {
+    fillError(line, log.last)
+  }
+}
+/** An `Error` that holds `line`'s pointer, and the object another call would keep it in. */
+export const errorOf = (line: Line): Error => {
+  const snag = new Snag(line.id)
+  fillError(line, snag)
+  return snag
+}
+export const stash = (log: Log, e: Error): void => {
+  log.last = e
+}
+/** An interface of the program's own is judged as `Error` is: this one has a class with a place. */
+export interface Numbered {
+  readonly id: i32
+}
+export class Jack implements Numbered {
+  readonly id: i32
+  readonly slot: Slot
+  constructor(id: i32) {
+    this.id = id
+    this.slot = new Slot(id)
+  }
+}
+/** No class of this one has, so a call may take it beside a handle. */
+export interface Dated {
+  readonly day: i32
+}
+export class Stamp implements Dated {
+  readonly day: i32
+  readonly next: Dated | null
+  constructor(day: i32, next: Dated | null) {
+    this.day = day
+    this.next = next
+  }
+}
+export const newJack = (id: i32): Numbered => new Jack(id)
+export const newStamp = (day: i32): Dated => new Stamp(day, new Stamp(day, null))
+export const hasNumber = (line: Line, item: Numbered): boolean => item.id === line.id
+export const hasDay = (line: Line, item: Dated): boolean => item.day === line.id
 
 /** C has no type for the elements, so not even `ffi` has this one. */
 export const digits = (list: integer<0, 9>[]): i32 => list.length

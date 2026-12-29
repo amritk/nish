@@ -7,6 +7,6 @@ mod nish {
 pub fn host(nish: &nish::Nish) -> i32 {
     let slot = nish.newSlot(7);
     let other = nish.newSlot(8);
-    slot.take(other); //~ E0599
+    slot.adopt(other); //~ E0599
     0
 }

@@ -1,1 +1,2 @@
 _.constructor(this: _): void: only `ffi::__constructor`; it fills memory the caller has.
+Blot.constructor(this: Blot, message: string, cause: Error | null): void: only `ffi::Blot_constructor`; it fills memory the caller has.

@@ -46,3 +46,16 @@ export enum Clé {
   $a = 3,
 }
 export const pick = (_: Clé, $a: i32, $b: i32): Clé => ($a < $b ? _ : Clé.$a)
+
+/** No class here that an `Error` can stand for has a place, so a call may take two. */
+export class Blot implements Error {
+  readonly name: string = "Blot"
+  readonly message: string
+  readonly cause: Error | null
+  constructor(message: string, cause: Error | null) {
+    this.message = message
+    this.cause = cause
+  }
+}
+export const newBlot = (message: string): Error => new Blot(message, new Blot("ink", null))
+export const sameMessage = (a: Error, b: Error): boolean => a.message === b.message

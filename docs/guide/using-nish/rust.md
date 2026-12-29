@@ -168,7 +168,8 @@ in the file names each one, and says why:
 - a function that could leave a handle's pointer in an object that outlives
   the handle. Such an object has a `declare class` with fields somewhere in
   it, and the function also takes a handle or a second such object, or
-  returns a handle.
+  returns a handle. An interface, `Error` included, counts as such an object
+  when any class in the program that implements it does.
 
 You can still call those through the `ffi` module, whose functions are `unsafe`
 and follow [the C header](building-a-library.md). A function that C cannot

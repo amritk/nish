@@ -3,7 +3,7 @@ words(): string[]: only `ffi::words`; no safe form for one of its types.
 Line.constructor(this: Line, id: number): void: only `ffi::Line_constructor`; it fills memory the caller has.
 Line.fill(this: Line, slot: Slot): void: only `ffi::Line_fill`; it could leave a handle's pointer in an object that outlives the handle.
 Slot.constructor(this: Slot, id: number): void: only `ffi::Slot_constructor`; it fills memory the caller has.
-Slot.take(this: Slot, other: Slot): void: only `ffi::Slot_take`; it could leave a handle's pointer in an object that outlives the handle.
+Slot.adopt(this: Slot, other: Slot): void: only `ffi::Slot_adopt`; it could leave a handle's pointer in an object that outlives the handle.
 Slot.hold(this: Slot, line: Line): void: only `ffi::Slot_hold`; it could leave a handle's pointer in an object that outlives the handle.
 Rack.constructor(this: Rack, slot: Slot): void: only `ffi::Rack_constructor`; it fills memory the caller has.
 Mark.constructor(this: Mark, id: number): void: only `ffi::Mark_constructor`; it fills memory the caller has.
@@ -26,5 +26,25 @@ Index.constructor(this: Index): void: only `ffi::Index_constructor`; it fills me
 fillFault(line: Line, fault: Fault): boolean: only `ffi::fillFault`; it could leave a handle's pointer in an object that outlives the handle.
 fillCrate(line: Line, crate: Crate): number: only `ffi::fillCrate`; it could leave a handle's pointer in an object that outlives the handle.
 fillShelf(line: Line, shelf: Shelf): number: only `ffi::fillShelf`; it could leave a handle's pointer in an object that outlives the handle.
+Snag.constructor(this: Snag, id: number): void: only `ffi::Snag_constructor`; it fills memory the caller has.
+Log.constructor(this: Log, last: Error): void: only `ffi::Log_constructor`; it fills memory the caller has.
+Batch.constructor(this: Batch, all: Error[]): void: only `ffi::Batch_constructor`; it fills memory the caller has.
+Attempt.constructor(this: Attempt, end: Result<number, Error>): void: only `ffi::Attempt_constructor`; it fills memory the caller has.
+Box<Error>.constructor(this: Box$$Error, value: Error): void: only `ffi::nish_gen_Box__Error_constructor`; it fills memory the caller has.
+Parcel.constructor(this: Parcel, box: Box$$Error): void: only `ffi::Parcel_constructor`; it fills memory the caller has.
+Diary.constructor(this: Diary, log: Log): void: only `ffi::Diary_constructor`; it fills memory the caller has.
+noteError(line: Line, e: Error): void: only `ffi::noteError`; it could leave a handle's pointer in an object that outlives the handle.
+noteMaybeError(line: Line, e: Error | null): void: only `ffi::noteMaybeError`; it could leave a handle's pointer in an object that outlives the handle.
+noteLog(line: Line, log: Log): void: only `ffi::noteLog`; it could leave a handle's pointer in an object that outlives the handle.
+noteTrace(line: Line, trace: Trace): void: only `ffi::noteTrace`; it could leave a handle's pointer in an object that outlives the handle.
+noteBatch(line: Line, batch: Batch): void: only `ffi::noteBatch`; it could leave a handle's pointer in an object that outlives the handle.
+noteAttempt(line: Line, attempt: Attempt): void: only `ffi::noteAttempt`; it could leave a handle's pointer in an object that outlives the handle.
+noteBox(line: Line, box: Box$$Error): void: only `ffi::noteBox`; it could leave a handle's pointer in an object that outlives the handle.
+noteParcel(line: Line, parcel: Parcel): void: only `ffi::noteParcel`; it could leave a handle's pointer in an object that outlives the handle.
+noteDiary(line: Line, diary: Diary): void: only `ffi::noteDiary`; it could leave a handle's pointer in an object that outlives the handle.
+stash(log: Log, e: Error): void: only `ffi::stash`; it could leave a handle's pointer in an object that outlives the handle.
+Jack.constructor(this: Jack, id: number): void: only `ffi::Jack_constructor`; it fills memory the caller has.
+Stamp.constructor(this: Stamp, day: number, next: Dated | null): void: only `ffi::Stamp_constructor`; it fills memory the caller has.
+hasNumber(line: Line, item: Numbered): boolean: only `ffi::hasNumber`; it could leave a handle's pointer in an object that outlives the handle.
 digits(list: integer<0, 9>[]): number: not declared; C cannot spell one of its types.
 onlyHigh(level: Level.High): number: only `ffi::onlyHigh`; no safe form for one of its types.

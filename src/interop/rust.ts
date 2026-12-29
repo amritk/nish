@@ -15,7 +15,8 @@
 //   - A handle and an object borrow the `Nish`, and `reset` needs it whole.
 //   - A handle closes once, on drop, and never after one it was opened over.
 //   - No call can leave a handle's pointer in an object that outlives the
-//     handle (`leavesPointer`): the object's lifetime could not say so.
+//     handle (`leavesPointer`): the object's lifetime could not say so. A type
+//     is judged by all it can stand for, not by the fields it shows.
 //   - An enum's number is checked on its way out, and text is bytes until the
 //     host asks for UTF-8.
 //
@@ -35,6 +36,7 @@
 
 import { Compilation, ModuleUnit } from "../driver/compilation"
 import { StructInfo } from "../checker/program"
+import { implementsDeclaration } from "../checker/generics"
 import { isNativePointer } from "../checker/structs"
 import {
   banner,
@@ -563,7 +565,9 @@ const isHandleOut = (file: RustFile, t: i32): boolean => {
  * Whether a call can leave a handle's pointer in a value of type `t`. An
  * object has a place for one in a field that is a pointer or a `declare class`,
  * which C may answer with a part of the handle itself, or in an object it
- * names. A handle's own pointers are written once, by its constructor, so only
+ * names. An interface shows only its own fields, so it also has the place of any
+ * class that implements it: `Error` is one, and `findCause` answers the class
+ * again. A handle's own pointers are written once, by its constructor, so only
  * the objects it names count. A type this cannot read is taken to have a
  * place. `seen` is each class already asked about, which may name itself.
  */
@@ -590,6 +594,14 @@ const keepsPointer = (file: RustFile, t: i32, seen: i32[]): boolean => {
     return true
   }
   seen.push(bare)
+  for (const unit of file.compilation.modules) {
+    const wider = unit.checker.program.structList.some(
+      (cls): boolean => implementsDeclaration(cls, info) && keepsPointer(file, cls.type, seen)
+    )
+    if (wider) {
+      return true
+    }
+  }
   return info.fields.some(
     (field): boolean =>
       !(info.handle && isNativePointer(table, field.type)) && keepsPointer(file, field.type, seen)

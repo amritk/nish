@@ -11,14 +11,22 @@ function map<string, string, (member) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @memberNames$arrow0
-function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.19.keepsPointer$arrow0 [exported instance]
+function some<StructInfo, (cls) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.19.keepsPointer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: keepsPointer$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (field) => ... -> @keepsPointer$arrow0
+  callee +2:9 (cls) => ... -> @keepsPointer$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.19.keepsPointer$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: keepsPointer$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @keepsPointer$arrow1
 function map<string, string, (param) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.rustWrapper$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow rustWrapper$arrow0
@@ -4437,6 +4445,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import Compilation from "../driver/compilation" -> struct Compilation
 import ModuleUnit from "../driver/compilation" -> struct ModuleUnit
 import StructInfo from "../checker/program" -> struct StructInfo
+import implementsDeclaration from "../checker/generics" -> function @implementsDeclaration
 import isNativePointer from "../checker/structs" -> function @isNativePointer
 import banner from "./abi" -> function @banner
 import cFieldType from "./abi" -> function @cFieldType
@@ -4957,12 +4966,12 @@ function isHandleOut(file: RustFile, t: i32): boolean -> @isHandleOut
   local +5:9 info: StructInfo | null (const)
   callee +5:16 structOf -> @src_interop_rust$.structOf
 function keepsPointer(file: RustFile, t: i32, seen: i32[]): boolean -> @keepsPointer
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: file t
-  calls: TypeTable.enumBase TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull isNativePointer isScalar keepsPointer nish.some$$FieldInfo$fn.19.keepsPointer$arrow0 nish_array_grow src_interop_rust$.structOf
-  pointer file: size=104 writesThrough=true captured=true passedTo=keepsPointer#0 keepsPointer#0 keepsPointer#0 src_interop_rust$.structOf#0 keepsPointer$arrow0#3
-  pointer seen: size=0 writesThrough=true captured=false passedTo=keepsPointer#2 keepsPointer#2 keepsPointer#2 keepsPointer$arrow0#4
+  calls: TypeTable.enumBase TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull isNativePointer isScalar keepsPointer nish.some$$FieldInfo$fn.19.keepsPointer$arrow1 nish.some$$StructInfo$fn.19.keepsPointer$arrow0 nish_array_grow src_interop_rust$.structOf
+  pointer file: size=104 writesThrough=true captured=true passedTo=keepsPointer#0 keepsPointer#0 keepsPointer#0 src_interop_rust$.structOf#0 keepsPointer$arrow0#2 keepsPointer$arrow1#3
+  pointer seen: size=0 writesThrough=true captured=false passedTo=keepsPointer#2 keepsPointer#2 keepsPointer#2 keepsPointer$arrow0#3 keepsPointer$arrow1#4
   stackSites=0 stackLocals=0
   local -21:9 table: TypeTable (const)
   local -20:9 bare: i32 (const)
@@ -4980,9 +4989,14 @@ function keepsPointer(file: RustFile, t: i32, seen: i32[]): boolean -> @keepsPoi
   callee -9:77 TypeTable.errOf -> @TypeTable.errOf
   local -4:9 info: StructInfo | null (const)
   callee -4:16 structOf -> @src_interop_rust$.structOf
-  callee +1:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.19.keepsPointer$arrow0
-  callee +3:24 isNativePointer -> @isNativePointer
-  callee +3:63 keepsPointer -> @keepsPointer
+  local +1:14 unit: ModuleUnit (const)
+  local +2:11 wider: boolean (const)
+  callee +2:19 some<StructInfo, (cls) => ...> -> @nish.some$$StructInfo$fn.19.keepsPointer$arrow0
+  callee +3:25 implementsDeclaration -> @implementsDeclaration
+  callee +3:61 keepsPointer -> @keepsPointer
+  callee +9:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.19.keepsPointer$arrow1
+  callee +11:24 isNativePointer -> @isNativePointer
+  callee +11:63 keepsPointer -> @keepsPointer
 function leavesPointer(file: RustFile, fn: ExternalFunction): boolean -> @leavesPointer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via keepsPointer
@@ -5410,7 +5424,18 @@ function (member) => ...(member: string, scope: Names): string -> @memberNames$a
   stackSites=0 stackLocals=0
   callee +0:42 Names.pick -> @Names.pick
   callee +0:53 rustIdent -> @rustIdent
-function (field) => ...(field: FieldInfo, info: StructInfo, table: TypeTable, file: RustFile, seen: i32[]): boolean -> @keepsPointer$arrow0
+function (cls) => ...(cls: StructInfo, info: StructInfo, file: RustFile, seen: i32[]): boolean -> @keepsPointer$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via keepsPointer
+  calls: implementsDeclaration keepsPointer
+  pointer cls: size=224 writesThrough=false captured=false passedTo=implementsDeclaration#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=implementsDeclaration#1
+  pointer file: size=104 writesThrough=true captured=true passedTo=keepsPointer#0
+  pointer seen: size=0 writesThrough=true captured=false passedTo=keepsPointer#2
+  stackSites=0 stackLocals=0
+  callee +0:25 implementsDeclaration -> @implementsDeclaration
+  callee +0:61 keepsPointer -> @keepsPointer
+function (field) => ...(field: FieldInfo, info: StructInfo, table: TypeTable, file: RustFile, seen: i32[]): boolean -> @keepsPointer$arrow1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via keepsPointer
   calls: isNativePointer keepsPointer

@@ -1,5 +1,6 @@
 fields 1 2 3 4
 members __ É Member
+errors true false
 close cord 2
 close wire 1
 done

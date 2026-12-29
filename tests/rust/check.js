@@ -39,10 +39,11 @@ const directivesOf = (text) =>
     .filter((line) => line.startsWith("// cargo:"))
     .map((line) => line.slice(3))
 
-/** Command lines that cannot write a Rust file, and names the file cannot have. */
-const checkCommandLines = async ({ work, nish, check, shown }) => {
-  const one = path.join(work, "one.ts")
-  fs.writeFileSync(one, "export const one = (): i32 => 1;\n")
+/**
+ * Command lines that cannot write a Rust file, and names the file cannot have:
+ * the claim, the arguments and the message, for the program `one.ts` in `work`.
+ */
+const refusalsIn = (work) => {
   const h = path.join(work, "x.h")
   const rs = path.join(work, "x.rs")
   const hpp = path.join(work, "x.hpp")
@@ -142,20 +143,32 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
       `\`${flag}\` cannot be used with --emit-cargo, whose module builds the library itself`,
     ])
   }
-  await pool(refusals, defaultJobs(), async ([claim, args, message]) => {
-    const r = await nish([one, ...args])
+  return refusals
+}
+
+const checkCommandLines = async ({ work, nish, check, shown }) => {
+  const text = "export const one = (): i32 => 1;\n"
+  const one = path.join(work, "one.ts")
+  const h = path.join(work, "x.h")
+  const rs = path.join(work, "x.rs")
+  fs.writeFileSync(one, text)
+  // A directory for each, so that a file one of them writes fails no other.
+  await pool([...refusalsIn(work).keys()], defaultJobs(), async (i) => {
+    const dir = path.join(work, `refusal-${i}`)
+    fs.mkdirSync(dir)
+    fs.writeFileSync(path.join(dir, "one.ts"), text)
+    const [claim, args, message] = refusalsIn(dir)[i]
+    const r = await nish([path.join(dir, "one.ts"), ...args])
+    const left = fs.readdirSync(dir)
     check(
       `rust: ${claim} is refused`,
-      r.status === 2 &&
-        r.stderr.includes(message) &&
-        ![h, rs, hpp, over, path.join(work, "one.ll")].some((file) => fs.existsSync(file)),
-      shown(r)
+      r.status === 2 && r.stderr.includes(message) && left.length === 1,
+      `${shown(r)}\nleft: ${left.join(" ")}`
     )
   })
 
   // A copy, so that a compiler that writes over it spoils no other check.
   const source = path.join(work, "source.ts")
-  const text = fs.readFileSync(one, "utf8")
   for (const args of [
     ["--emit-cargo", source],
     ["--emit-header", h, "--emit-rust", source],
@@ -513,13 +526,17 @@ const checkRefusedHosts = async ({ work, out, root, check, shown }) => {
     const lines = fs.readFileSync(file, "utf8").split("\n")
     const at = lines.findIndex((line) => line.includes("//~ "))
     const code = lines[at]?.split("//~ ")[1]
+    // The first call on the line is the refused one: another is an argument of it.
+    const missing = code === "E0599" ? `no method named \`${/\.(\w+)\(/.exec(lines[at])?.[1]}\` found` : ""
     const refused = await compile(file)
     const errors = refused.stderr.split("\n").filter((line) => /: error\[E\d+\]/.test(line))
     check(
       `rust refused/${name}: rustc says ${code} on the marked line, and nothing else`,
       refused.status === 1 &&
         errors.length > 0 &&
-        errors.every((line) => line.startsWith(`${file}:${at + 1}:`) && line.includes(`error[${code}]`)),
+        errors.every(
+          (line) => line.startsWith(`${file}:${at + 1}:`) && line.includes(`error[${code}]: ${missing}`)
+        ),
       shown(refused)
     )
     // The line is what is refused: the host without it compiles.

@@ -112,6 +112,8 @@ fn main() {
         let slot = nish.newSlot(7);
         println!("slots {} {} {}", slot.id(), nish.slotId(slot), nish.slotId(nish.newRack(8).slot()));
         println!("tags {} {}", nish.hasTag(&first, nish.newTag(1)), nish.hasTag(&first, nish.newTag(2)));
+        // An interface that no class with a place implements.
+        println!("days {} {}", nish.hasDay(&first, nish.newStamp(1)), nish.hasDay(&first, nish.newStamp(2)));
         // Objects that hold `first`'s pointer, each while `first` is open.
         let rack = nish.rackOf(&first);
         let tried = nish.trySlotOf(&first).unwrap();

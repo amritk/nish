@@ -33,6 +33,8 @@ fn main() {
     let blank = nish.blank();
     println!("fields {} {} {} {}", blank.__(), blank.é(), blank.field(), blank.field_());
     println!("members {:?} {:?} {:?}", nish.pick(Clé::__, 1, 2), nish.pick(Clé::É, 1, 2), nish.pick(Clé::É, 2, 1));
+    let (a, b) = (nish.newBlot("a"), nish.newBlot("b"));
+    println!("errors {} {}", nish.sameMessage(a, a), nish.sameMessage(a, b));
     {
         let _first = nish.openWire();
         let _second = nish.openCord();
