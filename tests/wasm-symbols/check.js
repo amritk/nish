@@ -6,7 +6,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pool, run } from "../pool.js"
-import { UNLINKED } from "./symbols.js"
+import { NOT_IMPORTED, UNLINKED } from "./symbols.js"
 
 /** wasm-ld stops naming undefined symbols after this many. */
 const NAMED = 20
@@ -170,11 +170,22 @@ export const runWasmSymbolChecks = async ({ root, nish, out, std, check, shown }
     )
     const r = await spawn(
       nish,
-      ["main.ts", "--allow-panics", "--target", "wasm32", "--memories", "1", "-o", `ll${path.sep}`],
+      [
+        "main.ts",
+        ...["--allow-panics", "--target", "wasm32", "--memories", "1"],
+        // `nish/gpu`'s classes are the page's, so a build of it names the page's half.
+        ...(file.startsWith("std/gpu/") ? ["--host", path.join(root, "std/gpu/web.ts")] : []),
+        ...["-o", `ll${path.sep}`],
+      ],
       dir
     )
     if (r.status !== 0) {
-      return { file, linked: false, wrong: / error: /.test(r.stderr) ? "" : shown(r) }
+      // Refused for the target, in the words every such refusal has.
+      const refused = / error: .*\ba (?:freestanding )?wasm32 build\b/.test(r.stderr)
+      return { file, linked: false, wrong: refused || NOT_IMPORTED.includes(file) ? "" : shown(r) }
+    }
+    if (NOT_IMPORTED.includes(file)) {
+      return { file, linked: true, wrong: "compiles now: take it out of NOT_IMPORTED in symbols.js" }
     }
     const irs = irFiles(path.join(dir, "ll")).map((ll) => fs.readFileSync(ll, "utf8"))
     const defined = new Set(
@@ -189,7 +200,7 @@ export const runWasmSymbolChecks = async ({ root, nish, out, std, check, shown }
   })
   const wrong = swept.filter((m) => m.wrong !== "")
   check(
-    "wasm-symbols: every std/ module either compiles for wasm32 to calls that link there or is refused with a diagnostic",
+    "wasm-symbols: every std/ module either compiles for wasm32 to calls that link there or is refused by a diagnostic that says the target is why",
     wrong.length === 0 && swept.filter((m) => m.linked).length > 100,
     `${swept.filter((m) => m.linked).length} compiled\n${wrong.map((m) => `${m.file}: ${m.wrong}`).join("\n")}`
   )

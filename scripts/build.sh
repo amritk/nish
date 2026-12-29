@@ -2109,7 +2109,7 @@ case "$profile${lib:+ library}" in
         esac
       done
     done
-    lazy_lib=(-Wl,--start-lib "${lazy_objects[@]}" -Wl,--end-lib)
+    lazy_lib=("-Wl,--start-lib" "${lazy_objects[@]}" "-Wl,--end-lib")
     # A page's C: runtime/page-libc.c, each source, and what ships built, all
     # objects before the C library that answers them. page-libc.c is never LTO
     # bitcode, so the code generator's own calls find its malloc.

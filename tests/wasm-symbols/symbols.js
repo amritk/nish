@@ -3,6 +3,13 @@
 // every other symbol of the runtime table in every page profile, so a new runtime
 // function either links there or is written here, in the group true of it.
 
+/**
+ * The files of `std/` no wasm32 program imports, whatever it calls: a builtin
+ * module's own source, imported as `nish:<name>`, and `nish/gpu`'s native
+ * binding, which is written for 64-bit C.
+ */
+export const NOT_IMPORTED = ["std/region.ts", "std/secret.ts", "std/gpu/sys.ts"]
+
 /** Which symbols are left out, by what a program that needs one meets. */
 export const UNLINKED = {
   // The compiler refuses the program, or lowers the operation another way for the

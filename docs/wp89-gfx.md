@@ -1933,8 +1933,8 @@ for each threaded demo:
   `WORKER_STACK` in `page-gfx.mjs` is the wasm link's `-z stack-size`;
 - `isolate()`, run three times on a page that stays unisolated, registers
   `coi-sw.js` each time and reloads once;
-- a `Mutex` program and a `Channel` program each fail the threaded
-  wasm-host link, naming `nish_mutex_wait` and `nish_channel_send`.
+- a `Mutex` program and a `Channel` program are each refused at the import
+  (NL2959), and no IR is written.
 
 The frame time is measured on the isolated page with the pool at its
 default size against `?workers=0`, auto-scale on; the method and the
