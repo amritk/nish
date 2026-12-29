@@ -4571,11 +4571,11 @@ function promiseMethodMessage(ctx: CheckContext, callee: Node, scope: Scope): st
   callee +0:20 unwrapParens -> @unwrapParens
   callee +1:74 Scope.lookup -> @Scope.lookup
   local +2:11 race: string (const)
-  callee +7:5 directCall -> @directCall
-  callee +8:5 Scope.lookup -> @Scope.lookup
-  local +10:11 sig: FunctionSig | null (const)
-  callee +10:17 CheckContext.signature -> @CheckContext.signature
-  callee +11:25 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee +8:5 directCall -> @directCall
+  callee +9:5 Scope.lookup -> @Scope.lookup
+  local +11:11 sig: FunctionSig | null (const)
+  callee +11:17 CheckContext.signature -> @CheckContext.signature
+  callee +12:25 FunctionSig.isAsync -> @FunctionSig.isAsync
 function taskCallArgumentMessage(name: string, shape: string): string -> @taskCallArgumentMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -4695,17 +4695,18 @@ function isAwaitAllShape(decl: Node): boolean -> @isAwaitAllShape [exported]
   local +9:9 init: Node (const)
   callee +9:16 unwrapParens -> @unwrapParens
   callee +10:67 directCall -> @directCall
-function cancelsOnErr(program: CheckedProgram, table: TypeTable, calls: Node[]): boolean -> @cancelsOnErr [exported]
+function joinCancels(program: CheckedProgram, table: TypeTable, join: Node): boolean -> @joinCancels [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.isResult nish_panic_index unwrapParens
+  calls: TypeTable.isResult nish_panic_index nish_str_eq unwrapParens
   pointer program: size=1160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
-  pointer calls: size=0 writesThrough=false captured=false
+  pointer join: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 call: Node (const)
-  local +1:11 callee: FunctionSig | null (const)
-  callee +1:40 unwrapParens -> @unwrapParens
-  callee +2:29 TypeTable.isResult -> @TypeTable.isResult
+  local +0:9 canonical: string (const)
+  local +4:14 call: Node (const)
+  local +5:11 callee: FunctionSig | null (const)
+  callee +5:40 unwrapParens -> @unwrapParens
+  callee +6:29 TypeTable.isResult -> @TypeTable.isResult
 function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): string -> @awaitPatternMessage [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: directCall isJoin joinFormMessage nish_panic_index nish_str_concat nish_str_eq unwrapParens
@@ -4719,9 +4720,9 @@ function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): stri
   callee +1:16 directCall -> @directCall
   local +7:7 form: string (let)
   local +8:14 imp: ImportBinding (const)
-  callee +10:48 isJoin -> @isJoin
-  callee +10:75 joinFormMessage -> @joinFormMessage
-  local +19:14 slot: Node (const)
+  callee +11:43 isJoin -> @isJoin
+  callee +11:70 joinFormMessage -> @joinFormMessage
+  local +20:14 slot: Node (const)
 function orReturnIn(ctx: CheckContext, node: Node): Node | null -> @orReturnIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node

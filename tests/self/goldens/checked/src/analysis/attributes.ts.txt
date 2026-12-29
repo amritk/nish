@@ -4381,6 +4381,7 @@ import panicTailCallees from "../codegen/builtins" -> function @panicTailCallees
 import readCBytesChecked from "../codegen/builtins" -> function @readCBytesChecked
 import isBuiltinFunction from "../checker/builtins" -> function @isBuiltinFunction
 import PAGE_GFX_IMPORT_MODULE from "../features/module-storage/page" -> const PAGE_GFX_IMPORT_MODULE
+import isAsyncJoin from "../checker/nish-modules" -> function @isAsyncJoin
 import isExecutorCall from "../checker/nish-modules" -> function @isExecutorCall
 import netOption from "../checker/nish-modules" -> function @netOption
 import numericLiteralValue from "../checker/constants" -> function @numericLiteralValue
@@ -7741,12 +7742,13 @@ function FactCollector.noteWrittenArguments(this: FactCollector, call: Node): vo
 function FactCollector.collectIdentifierBuiltinFacts(this: FactCollector, node: Node): void -> @FactCollector.collectIdentifierBuiltinFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteWorld FactCollector.noteWrittenArguments StringSet.add builtinCalleesNamed builtinNameOf identifierBuiltinCallees identifierBuiltinCalleesNamed isArenaCall isExecutorCall isSimdLoad isWasmBuild nish_panic_index nish_str_eq nish_str_index_of nish_str_index_of_from spawnsShared
+  calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteWorld FactCollector.noteWrittenArguments StringSet.add builtinCalleesNamed builtinNameOf identifierBuiltinCallees identifierBuiltinCalleesNamed isArenaCall isAsyncJoin isExecutorCall isSimdLoad isWasmBuild nish_panic_index nish_str_eq nish_str_index_of nish_str_index_of_from spawnsShared
   pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltin#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteWrittenArguments#0
   pointer node: size=40 writesThrough=true captured=true passedTo=spawnsShared#2 FactCollector.noteBuiltinSite#1 FactCollector.noteBuiltinSite#1 builtinNameOf#1 FactCollector.noteBuiltin#2 identifierBuiltinCalleesNamed#2 builtinCalleesNamed#3 FactCollector.noteWorld#1 identifierBuiltinCallees#2 FactCollector.noteWorld#1 isArenaCall#1 FactCollector.noteWrittenArguments#1 builtinNameOf#1
   stackSites=0 stackLocals=0
   local -7:11 imported: string (const)
   callee +2:11 spawnsShared -> @spawnsShared
+  callee +7:9 isAsyncJoin -> @isAsyncJoin
   callee +18:9 isExecutorCall -> @isExecutorCall
   callee +21:7 FactCollector.noteBuiltinSite -> @FactCollector.noteBuiltinSite
   callee +24:5 FactCollector.noteBuiltinSite -> @FactCollector.noteBuiltinSite
