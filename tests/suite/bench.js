@@ -2165,8 +2165,9 @@ export const benchSections = async () => {
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
     // answers unsupported; nish/host/save's, whose native half writes under the
     // user's home; the .windows.ts and .darwin.ts twins, built only for
-    // targets no counted run has) raises it with its line.
-    const EXEMPT_LINES = 51
+    // targets no counted run has; std/async.ts, which is one enum) raises it
+    // with its line.
+    const EXEMPT_LINES = 52
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of

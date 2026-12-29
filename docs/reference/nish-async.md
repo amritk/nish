@@ -4,8 +4,11 @@
 
 Tasks for `async` functions: start one and go on, or await two to eight at once.
 
+The `nish:async` builtin module, whose source is `std/async.ts`. A program imports it as `nish:async`; the compiler refuses `nish/async`. [The language reference](language/builtins.md#builtin-modules-nish) is the normative list.
+
 ```ts
 import {
+  WaitOutcome,
   awaitAll,
   cancel,
   cancelAfter,
@@ -52,7 +55,7 @@ Wait for two calls at once.
 
 <scalar-card title="cancel" icon="phosphor/regular/function" href="#cancel">
 
-Cancel a task: every `sleep`, `readable` or `writable` it is waiting on answers `false` at once, and so does every one it makes later, so it runs on to its end, its `using` bindings dispose and its region is freed.
+Cancel a task: every `sleep`, `readable` or `writable` it is waiting on answers `false` at once, a `readableWithin` or `writableWithin` answers `WaitOutcome.Cancelled`, and so does every one it makes later, so it runs on to its end, its `using` bindings dispose and its region is freed.
 
 </scalar-card>
 
@@ -516,7 +519,8 @@ The answers, in the order the calls are written.
 ### cancel
 
 Cancel a task: every `sleep`, `readable` or `writable` it is waiting on
-answers `false` at once, and so does every one it makes later, so it runs
+answers `false` at once, a `readableWithin` or `writableWithin` answers
+`WaitOutcome.Cancelled`, and so does every one it makes later, so it runs
 on to its end, its `using` bindings dispose and its region is freed. A
 task is never stopped in the middle of its code. Refused under
 `--emit-ts` (NL4018).
@@ -641,7 +645,10 @@ or `ms` milliseconds pass, whichever comes first. Written only as
 Refused under `--emit-ts` (NL4018).
 
 ```ts
-const readableWithin: (fd: i32, ms: i32) => Promise<boolean>
+const readableWithin: (
+  fd: i32,
+  ms: i32,
+) => Promise<WaitOutcome>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -657,10 +664,11 @@ The most milliseconds to wait; a negative `ms` waits without a
 
 </scalar-field>
 
-<scalar-field name="returns" type="Promise&lt;boolean&gt;">
+<scalar-field name="returns" type="Promise&lt;WaitOutcome&gt;">
 
-`true` once `fd` is ready; `false` when `ms` passed first, when
-  the wait could not be made, or when the task is cancelled.
+Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+  `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+  it is not a boolean (NL2957).
 
 </scalar-field>
 
@@ -751,7 +759,10 @@ milliseconds pass, whichever comes first. Written only as
 Refused under `--emit-ts` (NL4018).
 
 ```ts
-const writableWithin: (fd: i32, ms: i32) => Promise<boolean>
+const writableWithin: (
+  fd: i32,
+  ms: i32,
+) => Promise<WaitOutcome>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -767,9 +778,10 @@ The most milliseconds to wait; a negative `ms` waits without a
 
 </scalar-field>
 
-<scalar-field name="returns" type="Promise&lt;boolean&gt;">
+<scalar-field name="returns" type="Promise&lt;WaitOutcome&gt;">
 
-`true` once `fd` is ready; `false` when `ms` passed first, when
-  the wait could not be made, or when the task is cancelled.
+Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+  `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+  it is not a boolean (NL2957).
 
 </scalar-field>
