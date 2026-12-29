@@ -1372,7 +1372,9 @@ and an arrow may read a local it captures but never
 assign it (NL2586, [Function parameters](#function-parameters)), so no loop
 that compiles stores through any of them. A loop that holds a
 labelled statement or a labelled `break` or `continue` anywhere in its body
-is one the pass gives up on: it keeps the checker's widened state.
+is one the pass gives up on: it keeps the checker's widened state. Only the
+compatibility dialect's [`labels`](#labels) feature (`--compat` or
+`--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
 **Across a sidecar.** A union has no C spelling yet, so a function exported
 through `--emit-header` or `--emit-napi` whose parameter or return holds a
@@ -4878,6 +4880,16 @@ export const main = (): void => {
   signature reaches keeps its function-typed field
   (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
   `fnref_sidecar_wasm32`), since no host is handed one to store into.
+  Every export of the root package is host-visible, not only the entry's, so
+  an export two of its modules share is refused too. Where only such an
+  export lets a host reach the reference, the message goes on to name it and
+  its file
+  (`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+  `tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+  does not when the entry's own signature reaches it
+  (`fnref_host_export_hint_entry`), where neither would help, or under
+  `--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+  with no `export` is public too.
   `--emit-header` follows the same rule
   (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
   its header lists every class's layout, and spells the field as the
@@ -10508,7 +10520,9 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. What this says of labels
+applies only under the compatibility dialect's [`labels`](#labels) feature
+(`--compat` or `--compat=labels`, or `nish.compat` in `package.json`). Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
