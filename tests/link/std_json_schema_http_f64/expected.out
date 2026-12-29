@@ -1,0 +1,75 @@
+PASS  a new loader fetches nothing
+PASS  allowPrivateHosts does not turn it on
+PASS  and the server saw no request
+PASS  by default no host is named, and remote and private hosts are off
+PASS  by default the caps are the documented ones
+PASS  allowedHosts turns it on
+PASS  and the schema fetched is the one that holds
+PASS  remote turns it on for any host
+PASS  a host that is not listed is refused
+PASS  and by a redirect too
+PASS  a redirect to a listed host is followed
+PASS  a redirect on one host is followed
+PASS  a redirect without an end is not
+PASS  127.0.0.1 is refused
+PASS  localhost is refused
+PASS  [::1] is refused
+PASS  10.0.0.1 is refused
+PASS  192.168.0.1 is refused
+PASS  169.254.169.254 is refused
+PASS  [fe80::1] is refused
+PASS  [fd00::1] is refused
+PASS  a listed host at a loopback address is refused
+PASS  and let through with allowPrivateHosts
+PASS  allowPrivateHosts lets 127.0.0.1 through
+PASS  and without it 127.0.0.1 is refused
+PASS  allowPrivateHosts lets 10.0.0.1 through
+PASS  and without it 10.0.0.1 is refused
+PASS  allowPrivateHosts lets 192.168.0.1 through
+PASS  and without it 192.168.0.1 is refused
+PASS  allowPrivateHosts lets 169.254.169.254 through
+PASS  and without it 169.254.169.254 is refused
+PASS  allowPrivateHosts lets ::1 through
+PASS  and without it ::1 is refused
+PASS  allowPrivateHosts lets fe80::1 through
+PASS  and without it fe80::1 is refused
+PASS  allowPrivateHosts lets fd00::1 through
+PASS  and without it fd00::1 is refused
+PASS  a public address is let through
+PASS  the first hop is let through
+PASS  a redirect to a private address is refused
+PASS  and says which address
+PASS  http is fetched past the environment's proxy
+PASS  https goes to the host itself, which speaks no TLS
+PASS  and the proxy saw no connection
+PASS  which a client of the same environment does use
+PASS  a third document is past maxFetches 2
+PASS  and is not asked for
+PASS  three are within maxFetches 3
+PASS  and the count starts again with the next compile
+PASS  a body past maxBytes is refused
+PASS  one of just maxBytes is not
+PASS  the bytes of all the documents count together
+PASS  and just maxBytes over all of them is taken
+PASS  none is fetched once maxBytes is spent
+PASS  a slow body is given up on at timeoutMs
+PASS  and not after it
+PASS  the time is that of all the documents
+PASS  a timeoutMs of 0 fetches nothing
+PASS  and is not no limit
+PASS  three references to one document hold
+PASS  and again in a second compile
+PASS  the document that names it was fetched once
+PASS  and so was the one it names
+PASS  a YAML document holds
+PASS  and refuses
+PASS  a path with no extension is read as YAML when it is not JSON
+PASS  a .json path is JSON only
+PASS  YAML with an error
+PASS  two YAML documents
+PASS  a status other than 200
+PASS  a file URL in the schema
+PASS  a file URL in a fetched document
+PASS  another scheme
+PASS  a server that is not there
+std/json-schema-http: 74 passed, 0 failed, 0 skipped
