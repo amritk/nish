@@ -97,7 +97,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [Globals](builtins.md) | Ambient declarations for the Nish global surface. |
-| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, or await two to eight at once. |
+| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, await two to eight at once, or race them. |
 | [`nish:compact`](nish-compact.md) | The marker interfaces that pick a class's layout (WP48). |
 | [`nish:dyn`](nish-dyn.md) | `Dyn<I>`: an instance of any class that declares `implements I`, held in a local, a parameter or a return, whose method calls dispatch on its class. |
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |

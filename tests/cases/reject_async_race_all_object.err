@@ -1,0 +1,1 @@
+await raceAll(f(x), g(y))`, from two to eight calls; the answers are read by position, so the pattern is an array, not an object

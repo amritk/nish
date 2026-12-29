@@ -15,7 +15,7 @@
  *
  * The caller lays out the head (`frameHead`), which is the callee frame's
  * prefix, in its own `kids` area, so every frame has a size known when the
- * program is linked: `K` is the most any one await (or `awaitAll`) of `F`
+ * program is linked: `K` is the most any one await (or join) of `F`
  * needs, in 16-byte units, and is written as a placeholder the whole-program
  * pass (`finalizeAsync`) replaces once every module is emitted, since a
  * callee's frame may live in another module.
@@ -39,7 +39,8 @@ import { isDigit } from "../../syntax/lexer"
 import { StringMap } from "../../support/map"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { FunctionSig } from "../../checker/program"
-import { cancelsOnErr } from "./check"
+import { isAsyncJoin } from "../../checker/nish-modules"
+import { joinCancels } from "./check"
 import { resultLayout } from "../../checker/result"
 import { StringBuilder } from "../../support/strings"
 import { roundUpTo } from "../../checker/structs"
@@ -47,7 +48,7 @@ import { Local } from "../../checker/symbols"
 import { HARDENING_ATTRS } from "../../codegen/target"
 import { T_BOOL, T_STRING } from "../../checker/types"
 
-/** How `emitCall` lowers a call to a suspending function: awaited, spawned, or one of an `awaitAll`. */
+/** How `emitCall` lowers a call to a suspending function: awaited, spawned, or one of a join. */
 export const ASYNC_AWAIT: i32 = 0
 const ASYNC_SPAWN: i32 = 1
 const ASYNC_ALL: i32 = 2
@@ -96,13 +97,15 @@ export class AsyncRegistry {
   /** Task kind -> frame id. */
   spawnFrames: i32[]
   /**
-   * The lane record of each call of the `awaitAll` being emitted, in call
-   * order: a frame field runtime-async.c reads as its `nish_lane`. Empty for a
-   * join with a call that answers no `Result`, which cancels nothing.
+   * The lane record of each call of the join being emitted, in call order: a
+   * frame field runtime-async.c reads as its `nish_lane`. Empty for an
+   * `awaitAll` with a call that answers no `Result`, which cancels nothing.
    */
   laneRecords: string[]
   /** Suspending member of that join -> the index of its call. */
   laneCalls: i32[]
+  /** The `i32` frame field of the `raceAll` being emitted that holds the winner's position, -1 until a call ends; "" in an `awaitAll`. */
+  raceWinner: string
 
   constructor() {
     this.module = 0
@@ -118,6 +121,7 @@ export class AsyncRegistry {
     this.spawnFrames = []
     this.laneRecords = []
     this.laneCalls = []
+    this.raceWinner = ""
   }
 
   idOf(name: string): i32 {
@@ -244,13 +248,13 @@ const emitPoll = (emitter: Emitter, group: i32, names: string[]): void => {
 }
 
 /**
- * `awaitAll`'s poll: resume each member still waiting inside its own region,
+ * A join's poll: resume each member still waiting inside its own region,
  * so no lane bumps, rewinds or frees memory another lane still holds, and
  * leave the function pending unless every lane slot is 0. A member that
  * finishes has its region adopted by the arena the poll runs in, where its
  * answer, and whatever that answer points at, lives on after the join. In a
  * join that cancels, the resume also runs inside the member's lane record, and
- * a member that finishes with `Err` cancels the others.
+ * a member that finishes may cancel the others (`emitMemberEnd`).
  */
 const emitLanePoll = (emitter: Emitter, group: i32, callees: FunctionSig[]): void => {
   const fn = emitter.fn
@@ -329,10 +333,22 @@ const laneCallOf = (emitter: Emitter, member: i32): i32 => {
 }
 
 /**
- * Call `index` of a join of `Result`s has ended, `ok` saying which arm it
- * answered: on `Err`, cancel every other call. One that is waiting wakes with
- * Cancelled, one not started yet starts cancelled, and one that has ended has
- * no wait to end and reads its flag no more.
+ * Cancel every call of the join being emitted but call `index`. One that is
+ * waiting wakes with Cancelled, one not started yet starts cancelled, and one
+ * that has ended has no wait to end and reads its flag no more.
+ */
+const emitCancelOthers = (emitter: Emitter, index: i32): void => {
+  const count = emitter.asyncRegistry.laneRecords.length
+  for (let k = 0; k < count; k = k + 1) {
+    if (k !== index) {
+      emitLaneCall(emitter, "nish_async_lane_cancel", k)
+    }
+  }
+}
+
+/**
+ * Call `index` of an `awaitAll` of `Result`s has ended, `ok` saying which arm
+ * it answered: on `Err`, cancel every other call.
  */
 const emitLaneEnd = (emitter: Emitter, index: i32, ok: string): void => {
   const fn = emitter.fn
@@ -340,21 +356,46 @@ const emitLaneEnd = (emitter: Emitter, index: i32, ok: string): void => {
   const kept = fn.newBlock("lane.ok")
   fn.emit(`br i1 ${ok}, label %${kept.label}, label %${err.label}`)
   fn.placeBlock(err)
-  const count = emitter.asyncRegistry.laneRecords.length
-  for (let k = 0; k < count; k = k + 1) {
-    if (k !== index) {
-      emitLaneCall(emitter, "nish_async_lane_cancel", k)
-    }
-  }
+  emitCancelOthers(emitter, index)
   fn.emit(`br label %${kept.label}`)
   fn.placeBlock(kept)
 }
 
-/** Suspending member `member`, a call of `sig` with its frame at `base`, has finished: read its answer's arm. */
+/**
+ * Call `index` of a `raceAll` has ended. The first to say so wins: store its
+ * position and cancel every other call, whatever it answered. The calls are
+ * started and polled in order, so of two that end in one poll the lower wins.
+ */
+const emitRaceEnd = (emitter: Emitter, index: i32): void => {
+  const fn = emitter.fn
+  const winner = emitter.asyncRegistry.raceWinner
+  const held = fn.emitValue(`load i32, i32* ${winner}`)
+  const open = fn.emitValue(`icmp slt i32 ${held}, 0`)
+  const won = fn.newBlock("race.won")
+  const kept = fn.newBlock("race.kept")
+  fn.emit(`br i1 ${open}, label %${won.label}, label %${kept.label}`)
+  fn.placeBlock(won)
+  fn.emit(`store i32 ${index}, i32* ${winner}`)
+  emitCancelOthers(emitter, index)
+  fn.emit(`br label %${kept.label}`)
+  fn.placeBlock(kept)
+}
+
+/**
+ * Suspending member `member`, a call of `sig` with its frame at `base`, has
+ * finished: a `raceAll` asks whether it is the first, and an `awaitAll` that
+ * cancels reads its answer's arm.
+ */
 const emitMemberEnd = (emitter: Emitter, sig: FunctionSig, member: i32, base: string): void => {
   const index = laneCallOf(emitter, member)
+  if (index < 0) {
+    return
+  }
+  if (emitter.asyncRegistry.raceWinner.length > 0) {
+    emitRaceEnd(emitter, index)
+    return
+  }
   if (
-    index < 0 ||
     member >= emitter.asyncHeads.length ||
     member >= emitter.asyncCounts.length ||
     member >= emitter.asyncAbis.length
@@ -423,7 +464,7 @@ const loadAnswer = (
 
 /**
  * A call to the suspending `sig`, its arguments lowered: an `await` lays the
- * frame out in this function's kids and polls it; one of an `awaitAll`
+ * frame out in this function's kids and polls it; one of a join
  * lays it out at its member's place and starts it, for the declaration to
  * poll; a `spawn` starts it in a node of its own.
  */
@@ -657,7 +698,7 @@ export const emitSpawn = (emitter: Emitter, expr: Node): string => {
   return "void"
 }
 
-/** Whether `decl` is `const [a, b] = await awaitAll(f(x), g(y))`, the checker having said so. */
+/** Whether `decl` is `const [a, b] = await awaitAll(f(x), g(y))` or a `raceAll`'s, the checker having said so. */
 export const isAwaitAllDeclaration = (emitter: Emitter, decl: Node): boolean => {
   if (decl.children.length < 3) {
     return false
@@ -667,12 +708,13 @@ export const isAwaitAllDeclaration = (emitter: Emitter, decl: Node): boolean => 
     return false
   }
   const call = unwrapParens(init.children[0])
-  return emitter.program.nodeBuiltins[call.id] === "async.awaitAll"
+  return isAsyncJoin(emitter.program.nodeBuiltins[call.id])
 }
 
 /**
- * Give each call of a join of `Result`s its lane record, zeroed: all of them
- * before the first call starts, because an `Err` flags the ones after it too.
+ * Give each call of a join that can cancel its lane record, zeroed: all of
+ * them before the first call starts, because one that ends as it starts flags
+ * the ones after it too.
  */
 const emitLaneRecords = (emitter: Emitter, count: i32): void => {
   const fn = emitter.fn
@@ -731,7 +773,7 @@ const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): vo
     }
     b = b - 1
   }
-  asyncFail(emitter, "an `awaitAll` call that was not lowered to a call of its function")
+  asyncFail(emitter, "a joined call that was not lowered to a call of its function")
 }
 
 /**
@@ -740,16 +782,21 @@ const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): vo
  * for all of them and each name takes its call's answer. When every call
  * answers a `Result`, the first to end with `Err` cancels the others
  * (docs/wp103-async-outcomes.md, "The lane record").
+ *
+ * `const [i, a, b] = await raceAll(f(x), g(y))` is the same join, in which the
+ * first call to end, whatever it answers, cancels the others and gives the
+ * first name its position.
  */
 export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
   const registry = emitter.asyncRegistry
   const owner = emitter.currentSig
   if (!suspends(owner) || owner === null) {
-    asyncFail(emitter, "an `awaitAll` outside a suspending function")
+    asyncFail(emitter, "a join outside a suspending function")
     return
   }
   const init = unwrapParens(decl.children[2])
-  const args = unwrapParens(init.children[0]).children[1].children
+  const joined = unwrapParens(init.children[0])
+  const args = joined.children[1].children
   const members: i32[] = []
   const callees: FunctionSig[] = []
   const calls: Node[] = []
@@ -770,7 +817,14 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
   emitter.asyncLanes = []
   registry.laneRecords = []
   registry.laneCalls = []
-  const cancels = cancelsOnErr(emitter.program, emitter.table, calls)
+  registry.raceWinner = ""
+  const race = emitter.program.nodeBuiltins[joined.id] === "async.raceAll"
+  if (race) {
+    const winner = emitter.fn.emitAlloca("async.winner", "i32", 4)
+    emitter.fn.emit(`store i32 -1, i32* ${winner}`)
+    registry.raceWinner = winner
+  }
+  const cancels = joinCancels(emitter.program, emitter.table, joined)
   if (cancels) {
     emitLaneRecords(emitter, calls.length)
   }
@@ -791,7 +845,11 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
     const value = emitter.emitExpression(call)
     if (plain && callee !== null) {
       enterPlainCall(emitter, lane, callee)
-      emitLaneEnd(emitter, values.length, emitObjectOk(emitter, callee.returnType, value))
+      if (race) {
+        emitRaceEnd(emitter, values.length)
+      } else {
+        emitLaneEnd(emitter, values.length, emitObjectOk(emitter, callee.returnType, value))
+      }
     }
     values.push(value)
   }
@@ -799,13 +857,24 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
     emitLanePoll(emitter, group, callees)
   }
   const names = decl.children[0].children
+  let named = 0
+  if (race && names.length > 0) {
+    const name = names[0]
+    const local = emitter.program.nodeLocals[name.id]
+    if (local === null) {
+      asyncFail(emitter, "a `raceAll` position with no local")
+      return
+    }
+    bindAwaitAllName(emitter, local, emitter.fn.emitValue(`load i32, i32* ${registry.raceWinner}`), name)
+    named = 1
+  }
   member = 0
   // `values` holds one value per call, so its test only says so to the
   // bounds prover; all three are read before the calls end the length facts.
   let i = 0
-  while (i < calls.length && i < names.length && i < values.length) {
+  while (i < calls.length && named < names.length && i < values.length) {
     const call = calls[i]
-    const name = names[i]
+    const name = names[named]
     let value = values[i]
     const callee = emitter.program.nodeCallees[call.id]
     if (callee !== null && suspends(callee)) {
@@ -823,16 +892,17 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
     }
     const local = emitter.program.nodeLocals[name.id]
     if (local === null || emitter.table.isMaybe(local.type)) {
-      asyncFail(emitter, "an `awaitAll` name with no plain local")
+      asyncFail(emitter, "a joined name with no plain local")
       return
     }
     bindAwaitAllName(emitter, local, value, name)
     i = i + 1
+    named = named + 1
   }
 }
 
 /**
- * The slot of one `awaitAll` name, holding `value`: what
+ * The slot of one name of a join, holding `value`: what
  * `emitVariableDeclaration` writes for a `const`, with the value already
  * computed. A function of its own because its pass stores the slot, so the
  * loop above can release nothing per name, and the type strings made here

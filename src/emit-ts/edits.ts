@@ -70,7 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
-import { cancelsOnErr } from "../features/async/check"
+import { joinCancels } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -152,10 +152,10 @@ const WAIT_REFUSAL: string =
 
 /**
  * The message the bounded waits, the cancellation calls and a join that
- * cancels carry: Node's timers and promises have no task a cancel could reach.
+ * can cancel carry: Node's timers and promises have no task a cancel could reach.
  */
 export const CANCEL_REFUSAL: string =
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
@@ -733,11 +733,7 @@ const observe = (walk: Walk, node: Node): string => {
     walk.refuse(node, WAIT_REFUSAL)
     return ""
   }
-  if (isExecutorCall(name) && name !== "async.sleep") {
-    walk.refuse(node, CANCEL_REFUSAL)
-    return ""
-  }
-  if (name === "async.awaitAll" && cancelsOnErr(program, walk.table, node.children[1].children)) {
+  if ((isExecutorCall(name) && name !== "async.sleep") || joinCancels(program, walk.table, node)) {
     walk.refuse(node, CANCEL_REFUSAL)
     return ""
   }

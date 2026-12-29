@@ -17,6 +17,7 @@ cases/arr_index_bitwise_rebound_compound refused  # refused: NL4012 under --emit
 cases/async_await_all_or_return refused  # refused: NL4018 under --emit-ts
 cases/async_await_all_results refused  # refused: NL4018 under --emit-ts
 cases/async_cancel refused  # refused: NL4018 under --emit-ts
+cases/async_race_all refused  # refused: NL4018 under --emit-ts
 cases/async_spawn order  # differ: stdout line 1 differs
 cases/async_wait_outcome refused  # refused: NL4018 under --emit-ts
 cases/caps_ffi ffi  # refused: NL4010 under --emit-ts

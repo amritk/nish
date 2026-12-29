@@ -2,7 +2,7 @@
 
 # nish\:async
 
-Tasks for `async` functions: start one and go on, or await two to eight at once.
+Tasks for `async` functions: start one and go on, await two to eight at once, or race them.
 
 The `nish:async` builtin module, whose source is `std/async.ts`. A program imports it as `nish:async`; the compiler refuses `nish/async`. [The language reference](language/builtins.md#builtin-modules-nish) is the normative list.
 
@@ -14,6 +14,7 @@ import {
   cancelAfter,
   cancelled,
   lend,
+  raceAll,
   readable,
   readableWithin,
   sleep,
@@ -77,6 +78,12 @@ Read `view`, an object or array its spawner owns, in place, without copying it i
 
 </scalar-card>
 
+<scalar-card title="race​All" icon="phosphor/regular/function" href="#raceall">
+
+Race two calls: the first to end cancels the others.
+
+</scalar-card>
+
 <scalar-card title="readable" icon="phosphor/regular/function" href="#readable">
 
 Suspend the task until `fd` has bytes to read, or its peer has hung up, while the executor runs the others.
@@ -123,10 +130,10 @@ Suspend the task until `fd` takes bytes without blocking, or `ms` milliseconds p
 
 <scalar-callout type="info">
 
-All five are reached only through the import. Each argument to `awaitAll`
-or `spawn` is a direct call to an `async` function, written where it is
-made, which the checker holds it to (`src/features/async/check.ts`); `tsc` sees ordinary promises. A spawned
-call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
+All of them are reached only through the import. Each argument to `awaitAll`,
+`raceAll` or `spawn` is a direct call to an `async` function, written where it
+is made, which the checker holds it to (`src/features/async/check.ts`); `tsc`
+sees ordinary promises. A spawned call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
 task outlives the function that spawned it.
 
 </scalar-callout>
@@ -157,7 +164,8 @@ There is no `async` in a wasm build: under a `wasm32` target or
 is `Promise.all` over its calls, and `spawn` starts its task without
 awaiting it and keeps it, for the launcher to wait on before it exits. The
 output resumes in Node's order, not the native one. An `awaitAll` whose
-every call answers a `Result` cancels calls, which Node cannot, and is NL4018.
+every call answers a `Result`, and every `raceAll`, cancels calls, which Node
+cannot, and is NL4018.
 
 </scalar-detail>
 
@@ -639,6 +647,400 @@ The spawner's object or array the task reads.
 <scalar-field name="returns" type="T">
 
 `view` itself.
+
+</scalar-field>
+
+### raceAll
+
+Race two calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B>(
+  a: Promise<A>,
+  b: Promise<B>,
+) => Promise<[i32, A, B]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race three calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+) => Promise<[i32, A, B, C]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race four calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c, d] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C, D>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+  d: Promise<D>,
+) => Promise<[i32, A, B, C, D]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="d" type="Promise&lt;D&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C, D]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race five calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c, d, e] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C, D, E>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+  d: Promise<D>,
+  e: Promise<E>,
+) => Promise<[i32, A, B, C, D, E]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="d" type="Promise&lt;D&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="e" type="Promise&lt;E&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C, D, E]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race six calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c, d, e, f] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C, D, E, F>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+  d: Promise<D>,
+  e: Promise<E>,
+  f: Promise<F>,
+) => Promise<[i32, A, B, C, D, E, F]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="d" type="Promise&lt;D&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="e" type="Promise&lt;E&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="f" type="Promise&lt;F&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C, D, E, F]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race seven calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c, d, e, f, g] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C, D, E, F, G>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+  d: Promise<D>,
+  e: Promise<E>,
+  f: Promise<F>,
+  g: Promise<G>,
+) => Promise<[i32, A, B, C, D, E, F, G]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="d" type="Promise&lt;D&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="e" type="Promise&lt;E&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="f" type="Promise&lt;F&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="g" type="Promise&lt;G&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C, D, E, F, G]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
+
+</scalar-field>
+
+Race eight calls: the first to end cancels the others. It is awaited into the
+winner's position, then one name per call,
+`const [i, a, b, c, d, e, f, g, h] = await raceAll(...)`; anything else is NL2963.
+
+A cancelled call's waits answer at once and `cancelled()` is true in it. It
+still runs to its own `return` before the join answers, so every answer is
+there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+that end in the same turn of the executor, the one written first wins.
+
+```ts
+const raceAll: <A, B, C, D, E, F, G, H>(
+  a: Promise<A>,
+  b: Promise<B>,
+  c: Promise<C>,
+  d: Promise<D>,
+  e: Promise<E>,
+  f: Promise<F>,
+  g: Promise<G>,
+  h: Promise<H>,
+) => Promise<[i32, A, B, C, D, E, F, G, H]>
+```
+
+<scalar-field name="a" type="Promise&lt;A&gt;" required>
+
+The first direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="b" type="Promise&lt;B&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="c" type="Promise&lt;C&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="d" type="Promise&lt;D&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="e" type="Promise&lt;E&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="f" type="Promise&lt;F&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="g" type="Promise&lt;G&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="h" type="Promise&lt;H&gt;" required>
+
+The next direct call to an `async` function.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Promise&lt;[i32, A, B, C, D, E, F, G, H]&gt;">
+
+The winner's position, counted from 0, then the answers in the order
+  the calls are written.
 
 </scalar-field>
 
