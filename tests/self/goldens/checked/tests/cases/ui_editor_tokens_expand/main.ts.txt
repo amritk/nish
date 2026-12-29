@@ -1593,23 +1593,26 @@ function Expander.word(this: Expander): void -> @nish.Expander.word [exported me
   local +9:15 end: i32 (const)
   callee +9:21 TokenWalk.before -> @nish.TokenWalk.before
   callee +10:9 Expander.offer -> @nish.Expander.offer
-  callee +12:11 TokenWalk.after -> @nish.TokenWalk.after
-  callee +13:9 Expander.overLines -> @nish.Expander.overLines
-  local +17:11 kind: TokenKind (const)
-  local +17:19 start: i32 (const)
-  local +17:26 end: i32 (const)
-  callee +25:7 Expander.wordIn -> @nish.Expander.wordIn
-  callee +28:7 Expander.textIn -> @nish.Expander.textIn
-  callee +31:10 Expander.overLines -> @nish.Expander.overLines
-  callee +32:7 Expander.offer -> @nish.Expander.offer
+  callee +13:11 TokenWalk.after -> @nish.TokenWalk.after
+  callee +13:31 TokenWalk.before -> @nish.TokenWalk.before
+  callee +14:9 Expander.overLines -> @nish.Expander.overLines
+  local +18:11 kind: TokenKind (const)
+  local +18:19 start: i32 (const)
+  local +18:26 end: i32 (const)
+  callee +26:7 Expander.wordIn -> @nish.Expander.wordIn
+  callee +29:7 Expander.textIn -> @nish.Expander.textIn
+  callee +32:10 Expander.overLines -> @nish.Expander.overLines
+  callee +33:7 Expander.offer -> @nish.Expander.offer
 function Expander.overLines(this: Expander): boolean -> @nish.Expander.overLines [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenWalk.previous
-  calls: nish.Expander.offer nish.Expander.textIn nish.Highlighter.isInText nish.TokenWalk.after nish.TokenWalk.next nish.TokenWalk.previous
+  calls: nish.Expander.offer nish.Expander.textIn nish.Highlighter.isInText nish.TextBuffer.lineOf nish.TokenWalk.after nish.TokenWalk.next nish.TokenWalk.previous
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.Expander.textIn#0 nish.Expander.offer#0
   stackSites=0 stackLocals=0
-  local +0:11 highlighter: Highlighter (const)
-  local +0:26 walk: TokenWalk (const)
+  local +0:11 buffer: TextBuffer (const)
+  local +0:21 highlighter: Highlighter (const)
+  local +0:34 walk: TokenWalk (const)
+  local +0:40 to: i32 (const)
   local +1:11 kind: TokenKind (const)
   local +1:19 start: i32 (const)
   local +1:26 end: i32 (const)
@@ -1621,9 +1624,11 @@ function Expander.overLines(this: Expander): boolean -> @nish.Expander.overLines
   local +12:9 hasNext: boolean (let)
   callee +12:28 TokenWalk.after -> @nish.TokenWalk.after
   callee +15:17 TokenWalk.next -> @nish.TokenWalk.next
-  callee +15:52 Highlighter.isInText -> @nish.Highlighter.isInText
-  callee +25:7 Expander.textIn -> @nish.Expander.textIn
-  callee +27:5 Expander.offer -> @nish.Expander.offer
+  callee +18:29 Highlighter.isInText -> @nish.Highlighter.isInText
+  callee +18:50 TextBuffer.lineOf -> @nish.TextBuffer.lineOf
+  callee +19:38 Highlighter.isInText -> @nish.Highlighter.isInText
+  callee +30:7 Expander.textIn -> @nish.Expander.textIn
+  callee +32:5 Expander.offer -> @nish.Expander.offer
 function Expander.wordIn(this: Expander, start: i32, end: i32): void -> @nish.Expander.wordIn [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Expander.offer
@@ -2065,6 +2070,7 @@ const OPEN_BRACE: i32 = 123
 const BAR: i32 = 124
 const CLOSE_BRACE: i32 = 125
 const TILDE: i32 = 126
+const SOFT: string = "as abstract async await catch declare delete enum finally from in instanceof of private protected public readonly static try type typeof using var yield"
 struct LineLexer (class) size=48 align=8 exported
   field braces: i32[] index=0 offset=0 readonly
   field kind: TokenKind index=1 offset=8 initialized
@@ -2078,6 +2084,7 @@ struct LineLexer (class) size=48 align=8 exported
   field noneTo: i32 index=9 offset=40 initialized
   field isEnded: boolean index=10 offset=44 initialized
   field isMember: boolean index=11 offset=45 initialized
+  field isSoft: boolean index=12 offset=46 initialized
   constructor -> @nish.LineLexer.constructor
   method begin -> @nish.LineLexer.begin
   method state -> @nish.LineLexer.state
@@ -2321,9 +2328,9 @@ function LineLexer.begin(this: LineLexer, start: i32, end: i32, state: u32): voi
   stackSites=0 stackLocals=0
   local -2:11 braces: i32[] (const)
   local -1:11 word: i32 (const)
-  local +8:9 rest: i32 (let)
-  local +9:14 i: i32 (let)
-  callee +10:7 putElement -> @nish._________std_ui_editor_tokens$.putElement
+  local +9:9 rest: i32 (let)
+  local +10:14 i: i32 (let)
+  callee +11:7 putElement -> @nish._________std_ui_editor_tokens$.putElement
 function LineLexer.state(this: LineLexer): u32 -> @nish.LineLexer.state [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish._________std_ui_editor_tokens$.elementAt
@@ -2520,33 +2527,43 @@ function LineLexer.name(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: nish.LineLexer.hasSmall nish.LineLexer.isKeyword nish.LineLexer.token nish.bufferMinus nish.byteIn nish.isCapital nish.isListed nish.keywordsFrom nish.skipBlanks nish.skipName nish.typesFrom
+  calls: nish.LineLexer.hasSmall nish.LineLexer.isKeyword nish.LineLexer.token nish.bufferMinus nish.bufferPlus nish.byteIn nish.isCapital nish.isListed nish.keywordsFrom nish.skipBlanks nish.skipName nish.typesFrom
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.LineLexer.isKeyword#0 nish.LineLexer.token#0 nish.LineLexer.token#0 nish.LineLexer.hasSmall#0 nish.LineLexer.token#0 nish.LineLexer.token#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.skipName#0 nish.byteIn#0 nish.byteIn#0 nish.skipBlanks#0 nish.isListed#0 nish.LineLexer.isKeyword#1 nish.isListed#0 nish.isListed#0 nish.LineLexer.hasSmall#1
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.skipName#0 nish.byteIn#0 nish.skipBlanks#0 nish.byteIn#0 nish.isListed#0 nish.isListed#0 nish.byteIn#0 nish.isListed#0 nish.LineLexer.isKeyword#1 nish.isListed#0 nish.isListed#0 nish.LineLexer.hasSmall#1
   stackSites=0 stackLocals=0
-  local -5:11 lineEnd: i32 (const)
-  local -5:22 isMember: boolean (const)
-  local -4:11 wasEnded: boolean (const)
-  local -3:11 end: i32 (const)
-  callee -3:17 skipName -> @nish.skipName
-  local -2:11 first: i32 (const)
-  callee -2:19 byteIn -> @nish.byteIn
+  local -6:11 lineEnd: i32 (const)
+  local -6:22 isMember: boolean (const)
+  local -6:32 isSoft: boolean (const)
+  local -5:11 wasEnded: boolean (const)
+  local -4:11 end: i32 (const)
+  callee -4:17 skipName -> @nish.skipName
+  local -3:11 first: i32 (const)
+  callee -3:19 byteIn -> @nish.byteIn
+  local -2:11 next: i32 (const)
+  callee -2:18 skipBlanks -> @nish.skipBlanks
   local -1:11 after: i32 (const)
   callee -1:19 byteIn -> @nish.byteIn
-  callee -1:33 skipBlanks -> @nish.skipBlanks
-  callee +2:7 isListed -> @nish.isListed
-  callee +2:32 keywordsFrom -> @nish.keywordsFrom
-  callee +3:7 LineLexer.isKeyword -> @nish.LineLexer.isKeyword
-  callee +6:34 isListed -> @nish.isListed
-  callee +7:14 LineLexer.token -> @nish.LineLexer.token
-  callee +10:35 isListed -> @nish.isListed
-  callee +10:60 typesFrom -> @nish.typesFrom
-  callee +11:16 LineLexer.token -> @nish.LineLexer.token
-  callee +13:11 isCapital -> @nish.isCapital
-  callee +13:32 bufferMinus -> @nish.bufferMinus
-  callee +13:62 LineLexer.hasSmall -> @nish.LineLexer.hasSmall
-  callee +14:16 LineLexer.token -> @nish.LineLexer.token
-  callee +17:12 LineLexer.token -> @nish.LineLexer.token
+  callee +1:9 isListed -> @nish.isListed
+  callee +1:34 keywordsFrom -> @nish.keywordsFrom
+  local +2:13 canBeName: boolean (const)
+  callee +2:25 isListed -> @nish.isListed
+  local +3:13 second: i32 (const)
+  callee +3:22 byteIn -> @nish.byteIn
+  callee +3:36 bufferPlus -> @nish.bufferPlus
+  local +4:13 isDivided: boolean (const)
+  local +5:13 isOperator: boolean (const)
+  callee +5:38 isListed -> @nish.isListed
+  callee +6:25 LineLexer.isKeyword -> @nish.LineLexer.isKeyword
+  callee +10:50 isListed -> @nish.isListed
+  callee +11:9 LineLexer.token -> @nish.LineLexer.token
+  callee +17:35 isListed -> @nish.isListed
+  callee +17:60 typesFrom -> @nish.typesFrom
+  callee +18:16 LineLexer.token -> @nish.LineLexer.token
+  callee +20:11 isCapital -> @nish.isCapital
+  callee +20:32 bufferMinus -> @nish.bufferMinus
+  callee +20:62 LineLexer.hasSmall -> @nish.LineLexer.hasSmall
+  callee +21:16 LineLexer.token -> @nish.LineLexer.token
+  callee +24:12 LineLexer.token -> @nish.LineLexer.token
 function LineLexer.hasSmall(this: LineLexer, bytes: u8[], start: i32, end: i32): boolean -> @nish.LineLexer.hasSmall [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: end start
@@ -2557,20 +2574,19 @@ function LineLexer.hasSmall(this: LineLexer, bytes: u8[], start: i32, end: i32):
   local +0:14 i: i32 (let)
   callee +1:11 isSmall -> @nish.isSmall
   callee +1:19 byteIn -> @nish.byteIn
-function LineLexer.isKeyword(this: LineLexer, bytes: u8[], at: i32, end: i32, after: i32, wasEnded: boolean, isMember: boolean): boolean -> @nish.LineLexer.isKeyword [exported method]
+function LineLexer.isKeyword(this: LineLexer, bytes: u8[], at: i32, end: i32, after: i32, isDivided: boolean, isOperator: boolean, isMember: boolean, isSoft: boolean): boolean -> @nish.LineLexer.isKeyword [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: after at end
   calls: nish.isListed nish.isNameStart
   pointer this: size=48 writesThrough=false captured=false
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.isListed#0 nish.isListed#0 nish.isListed#0 nish.isListed#0
   stackSites=0 stackLocals=0
-  callee +0:8 isListed -> @nish.isListed
-  callee +20:9 isListed -> @nish.isListed
-  callee +23:9 isListed -> @nish.isListed
-  callee +26:9 isListed -> @nish.isListed
-  callee +27:14 isNameStart -> @nish.isNameStart
-  callee +29:9 isListed -> @nish.isListed
-  callee +30:14 isNameStart -> @nish.isNameStart
+  callee +0:9 isListed -> @nish.isListed
+  callee +3:9 isListed -> @nish.isListed
+  callee +7:9 isListed -> @nish.isListed
+  callee +8:14 isNameStart -> @nish.isNameStart
+  callee +10:9 isListed -> @nish.isListed
+  callee +11:14 isNameStart -> @nish.isNameStart
 function LineLexer.constructor(this: LineLexer): void -> @nish.LineLexer.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=48 writesThrough=true captured=false
@@ -3254,7 +3270,7 @@ function checkWords(t: Suite): void -> @checkWords
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via check
   calls: check
-  pointer t: size=32 writesThrough=true captured=false passedTo=check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0
+  pointer t: size=32 writesThrough=true captured=false passedTo=check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0 check#0
   stackSites=0 stackLocals=0
   callee +0:3 check -> @check
   callee +1:3 check -> @check
@@ -3291,6 +3307,11 @@ function checkWords(t: Suite): void -> @checkWords
   callee +32:3 check -> @check
   callee +33:3 check -> @check
   callee +34:3 check -> @check
+  callee +35:3 check -> @check
+  callee +36:3 check -> @check
+  callee +37:3 check -> @check
+  callee +38:3 check -> @check
+  callee +39:3 check -> @check
 function checkExpressions(t: Suite): void -> @checkExpressions
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via check

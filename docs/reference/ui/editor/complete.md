@@ -40,8 +40,9 @@ export const main = (): i32 => {
 <scalar-detail title="What it offers">
 
 The names in the file come first, the nearest to the cursor before the
-others, then the words of the language, then its built-in types. It leaves out the words of
-TypeScript that Nish refuses, such as `var`. After a dot it offers only names. It knows no
+others, then the words of the language, then its built-in types. The words of
+TypeScript that Nish refuses, such as `var`, are not among those, but a name in the file that
+is such a word is offered. After a dot it offers only names. It knows no
 types, so `a.` does not say which names `a` has.
 
 </scalar-detail>
@@ -66,8 +67,9 @@ regular expression that the highlighter reads as a division.
 
 <scalar-detail title="What it does not read">
 
-The names after a line with more than `LINE_TOKENS` tokens, on
-the side of the cursor that the line is on, and those after that many in the line.
+Where a line has more than `LINE_TOKENS` tokens: if it is above
+the cursor, that line and all above it. If it is below, or the cursor is on it, what comes
+after that many tokens, and all the lines below it.
 
 </scalar-detail>
 

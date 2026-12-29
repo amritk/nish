@@ -79,9 +79,18 @@ open in each.
 break is one token for each line here, and the `${` and the `}` of a template string
 are tokens of their own, so they have partners as other brackets do. The compiler's
 lexer leaves a regular expression to the parser. Here a `/` starts one where the token
-before does not end an expression. So one after the `)` of an `if`, or after a `}`, is read
-as a division, and what is in it as code. A backtick or a `/*` in such a one changes the
-kinds of all the lines after it.
+before does not end an expression.
+
+</scalar-detail>
+
+<scalar-detail title="It can take a `/` for the other one">
+
+It reads a regular expression as a division after
+the `)` of an `if`, after a `}`, and after a word that Nish takes as a name before a `/`,
+such as `typeof` or `await`. It reads a division as a regular expression after a variable
+named `in` or `instanceof` at the start of a statement, where the token before it ends an
+expression. A backtick or a `/*` in such a place changes the kinds of all the
+lines after it.
 
 </scalar-detail>
 
