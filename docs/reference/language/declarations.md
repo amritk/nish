@@ -1460,8 +1460,8 @@ whose symbol carries the package, may have any of these names
 linear memory as `memory` (the second one, where a `wasm-host` module has
 two), and `scripts/build.sh --profile wasm` links with `--export-all`
 (or `--export-dynamic`, for a module that seeds a hash key;
-`--profile wasm-host` with an export list of the module's exported
-functions and `memory`), so in that module an exported
+`--profile wasm-host` with an export list of the root package's
+exported functions and `memory`), so in that module an exported
 function of that name, or any function under `--no-strict-exports`, is a
 second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
 `wasi` command module exports only `memory` and `_start`, so the function

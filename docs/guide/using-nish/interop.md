@@ -152,8 +152,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your exported functions, `memory`, and the
-runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+profile instead. It exports your program's own exported functions, `memory`,
+and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
 others), and one whose loader calls the arena's entry points has those without

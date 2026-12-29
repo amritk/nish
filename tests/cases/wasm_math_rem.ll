@@ -1,6 +1,7 @@
 target datalayout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
 target triple = "wasm32-unknown-unknown"
 
+
 declare void @nish_panic_div(i1 noundef zeroext) #3
 declare i32 @llvm.fptosi.sat.i32.f64(double) #2
 declare i32 @llvm.ctlz.i32(i32, i1) #2
