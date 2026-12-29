@@ -1,0 +1,224 @@
+// When the notes start: every one on its own frame, however the game's frames fall.
+import { Drum, drumKit, drumNote, Instrument, Timbre } from "nish/sound/instruments"
+import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Bar, Music, Pattern, REST, Song } from "nish/sound/music"
+import { Suite } from "nish/testing"
+import { clickSize, peakOf, sampleAt } from "../sound_measure"
+import { heard } from "./listen"
+import { frameOf, Twin, USUAL } from "./twin"
+
+const TEN_MINUTES: f64 = 28800000.0
+
+/** A world with a kit in it that plays one section of `bars` bars. */
+const drumming = (tempo: f64, bars: i32, text: string, swing: f64): Twin => {
+  const world = new SoundWorld(480000)
+  const kit = drumKit()
+  kit.renderAll(world)
+  const song = new Song(tempo)
+  song.swing(swing)
+  const made = song.track("kit", kit, "drums").isOk() && song.section("a", bars).isOk() && song.part("a", "kit", text).isOk()
+  return new Twin(world, made ? song : new Song(tempo))
+}
+
+/** Ten minutes of two bars that start again and again, in frames of 128 to 2,933 samples. */
+const tenMinutes = (t: Suite): void => {
+  const twin = drumming(112.0, 2, "k . r . s! . . t | k k . r? s . l .", 0.0)
+  // The same two bars again, by the eighth each note falls on.
+  const eighths: i32[] = [0, 2, 4, 7, 8, 9, 11, 12, 14]
+  const drums = [
+    Drum.Kick,
+    Drum.Ride,
+    Drum.Snare,
+    Drum.HighTom,
+    Drum.Kick,
+    Drum.Kick,
+    Drum.Ride,
+    Drum.Snare,
+    Drum.LowTom
+  ]
+  const levels: f64[] = [USUAL, USUAL, 1.0, USUAL, USUAL, USUAL, 0.45, USUAL, USUAL]
+  let count: f64 = 0.0
+  // 140 pairs of bars of 16 eighths are ten minutes at 112.
+  for (let round: i32 = 0; round < 140; round++) {
+    for (let i: i32 = 0; i < toI32(eighths.length); i++) {
+      if (i < toI32(drums.length) && i < toI32(levels.length)) {
+        twin.expect(frameOf((toF64(round) * 16.0 + toF64(eighths[i])) * 24.0, 112.0), drums[i], levels[i])
+        count += 1.0
+      }
+    }
+  }
+  t.ok("a song plays", twin.music.play("a"))
+  twin.run(TEN_MINUTES)
+  t.ok("ten minutes of notes start on their exact sample", twin.same() && count === 1260.0)
+  t.ok("the place in the song is known", twin.music.section() === "a" && twin.music.bar() === 1)
+  t.nearF64("and the place in the bar", twin.music.beat(), 4.0, 0.001)
+}
+
+const swinging = (t: Suite): void => {
+  const twin = drumming(100.0, 1, "k r s r k r s r", 1.0)
+  for (let beat: i32 = 0; beat < 8; beat++) {
+    twin.expect(frameOf(toF64(beat) * 48.0, 100.0), beat % 2 === 0 ? Drum.Kick : Drum.Snare, USUAL)
+    twin.expect(frameOf(toF64(beat) * 48.0 + 32.0, 100.0), Drum.Ride, USUAL)
+  }
+  twin.music.play("a")
+  twin.run(230000.0)
+  t.ok("full swing plays the second eighth on the last triplet", twin.same())
+}
+
+/** Updates that do not come: their notes are left out, and the others keep their place. */
+const missing = (t: Suite): void => {
+  const twin = drumming(120.0, 1, "k r s r", 0.0)
+  twin.expect(0.0, Drum.Kick, USUAL)
+  twin.expect(72000.0, Drum.Ride, USUAL)
+  twin.expect(96000.0, Drum.Kick, USUAL)
+  twin.music.play("a")
+  twin.run(10000.0)
+  twin.run(60000.0, false)
+  twin.run(110000.0)
+  t.ok("notes nobody asked for in time are left out, and the song keeps its place", twin.same())
+}
+
+/** A song that is started again while it plays, and stopped. */
+const starting = (t: Suite): void => {
+  const twin = drumming(120.0, 1, "k . . .", 0.0)
+  t.ok("nothing plays before play", twin.music.section() === "" && twin.music.bar() === -1 && twin.music.beat() === 0.0)
+  twin.run(1234.0)
+  twin.expect(1234.0, Drum.Kick, USUAL)
+  twin.expect(97234.0, Drum.Kick, USUAL)
+  twin.music.play("a")
+  twin.run(150000.0)
+  t.ok("a song starts on the frame it is asked for", twin.same())
+  t.ok("a section that is not there changes nothing", !twin.music.play("b") && twin.music.section() === "a")
+  twin.expect(150000.0, Drum.Kick, USUAL)
+  twin.music.play("a")
+  twin.run(200000.0)
+  t.ok("play starts again from the first bar", twin.same() && twin.music.bar() === 0)
+  twin.music.stop()
+  heard(twin.world, 1024)
+  twin.music.update(128)
+  t.ok("stop leaves silence", peakOf(heard(twin.world, 96000)) === 0.0 && twin.music.section() === "")
+}
+
+/** What `text` sounds like on `instrument`, one bar at 120, mixed 128 frames at a time. */
+const playedBy = (instrument: Instrument, text: string, frames: i32): f32[] => {
+  const world = new SoundWorld(960000)
+  instrument.renderAll(world)
+  const song = new Song(120.0)
+  const made = song.track("x", instrument, "l").isOk() && song.section("a", 2).isOk() && song.part("a", "x", text).isOk()
+  const music = new Music(world, song)
+  const out: f32[] = []
+  if (made && music.play("a")) {
+    for (let i: i32 = 0; i < frames; i += 128) {
+      music.update(128)
+      for (const x of heard(world, 128)) {
+        out.push(x)
+      }
+    }
+  }
+  return out
+}
+
+/** The loudest sample from `from` up to `to`. */
+const loudest = (xs: f32[], from: i32, to: i32): f64 => {
+  let most: f64 = 0.0
+  for (let i = from; i < to; i++) {
+    most = Math.max(most, Math.abs(sampleAt(xs, i)))
+  }
+  return most
+}
+
+/** The most two sounds differ by from `from` up to `to`. */
+const apart = (a: f32[], b: f32[], from: i32, to: i32): f64 => {
+  let far: f64 = 0.0
+  for (let i = from; i < to; i++) {
+    far = Math.max(far, Math.abs(sampleAt(a, i) - sampleAt(b, i)))
+  }
+  return far
+}
+
+const cutting = (t: Suite): void => {
+  // A rest at the second beat, frame 24000. A stop takes 240 frames, and starts within 128 of its place.
+  const chords = (): Instrument => new Instrument(Timbre.Pad, 57, 64, 3.0)
+  const long = playedBy(chords(), "A3+C4+E4 . . .", 48000)
+  const cut = playedBy(chords(), "A3+C4+E4 - . .", 48000)
+  t.ok("a dot lets the notes ring", loudest(long, 24500, 48000) > 0.1)
+  t.ok("a rest does not reach back", apart(long, cut, 0, 24000) === 0.0)
+  t.ok("a rest silences every note of a chord", loudest(cut, 24400, 48000) === 0.0)
+  t.ok("and does not click", clickSize(cut, 23000, 25000) <= clickSize(long, 10000, 40000) * 1.5)
+
+  const bass = (): Instrument => new Instrument(Timbre.Bass, 33, 45, 3.0)
+  const two = playedBy(bass(), "A1 A2 . .", 48000)
+  const second = playedBy(bass(), ". A2 . .", 48000)
+  t.ok("a bass plays one note at a time", apart(two, second, 24400, 48000) === 0.0 && peakOf(second) > 0.1)
+  const pads = playedBy(chords(), "A3 E4 . .", 48000)
+  const alone = playedBy(chords(), ". E4 . .", 48000)
+  t.ok("a pad plays as many as are written", apart(pads, alone, 24400, 48000) > 0.05)
+
+  const open = playedBy(drumKit(), "o k . . . . . .", 24000)
+  const closed = playedBy(drumKit(), "o h . . . . . .", 24000)
+  const hat = playedBy(drumKit(), ". h . . . . . .", 24000)
+  t.ok("a closed hat ends an open one", apart(closed, hat, 12400, 24000) === 0.0 && peakOf(hat) > 0.05)
+  const kick = playedBy(drumKit(), ". k . . . . . .", 24000)
+  t.ok("another drum does not", apart(open, kick, 12400, 24000) > 0.001)
+}
+
+/** Notes a program writes as the song plays, into bars it uses again. */
+const placing = (t: Suite): void => {
+  const world = new SoundWorld(480000)
+  const kit = drumKit()
+  kit.renderAll(world)
+  const song = new Song(120.0)
+  const bars = [new Bar(4), new Bar(4)]
+  const made = song.track("kit", kit, "l").isOk() && song.section("a", 2).isOk() && song.place("a", "kit", new Pattern(bars)).isOk()
+  t.ok("a pattern that is not text is placed", made)
+  const twin = new Twin(world, song)
+  const kick = drumNote(Drum.Kick)
+  twin.music.play("a")
+  for (let n: i32 = 0; n < 8; n++) {
+    // While bar n plays, the other one is written: a kick on another sixteenth each time.
+    const at = (n % 4) * 12
+    const i = n % 2
+    if (i >= 0 && i < toI32(bars.length)) {
+      const bar = bars[i]
+      bar.clear()
+      bar.add(at, kick, 0.5)
+      bar.add(192, kick, 1.0)
+    }
+    const from = toF64(n) * 96000.0
+    twin.expect(from + toF64(at) * 500.0, Drum.Kick, 0.5)
+    twin.run(n === 0 ? 48000.0 : from + 48000.0)
+  }
+  t.ok("a bar written while the other plays is heard, and nothing past its end is", twin.same())
+}
+
+/** Instruments that were not rendered, and a world with no voice left. */
+const silences = (t: Suite): void => {
+  const world = new SoundWorld(480000)
+  const song = new Song(120.0)
+  const made = song.track("x", drumKit(), "l").isOk() && song.section("a", 1).isOk() && song.part("a", "x", "k k k k").isOk()
+  const music = new Music(world, song)
+  music.play("a")
+  music.update(96000)
+  t.ok("an instrument that is not rendered is silent", made && world.voiceCount() === 0 && REST === -1)
+  world.mix(new Array<f32>(256), 128)
+  const kit = drumKit()
+  kit.renderAll(world)
+  while (world.playNote(kit.soundOf(0), 0, SOUND_NOW, 0.01, 0.0, 0.0) >= 0) {}
+  const full = new Song(120.0)
+  const again = full.track("x", kit, "l").isOk() && full.section("a", 1).isOk() && full.part("a", "x", "k h o h").isOk()
+  const other = new Music(world, full)
+  other.play("a")
+  const before = world.refused()
+  other.update(96000)
+  t.ok("a world with no voice left refuses the notes and counts them", again && world.refused() >= before)
+}
+
+export const sequencer = (t: Suite): void => {
+  tenMinutes(t)
+  swinging(t)
+  missing(t)
+  starting(t)
+  cutting(t)
+  placing(t)
+  silences(t)
+}

@@ -1,0 +1,209 @@
+// `nish/sound/instruments`, measured: the pitch, the ends and the loudness of
+// every instrument, and how it goes into the bank.
+import {
+  Drum,
+  drumHit,
+  drumKit,
+  drumNote,
+  DRUMS,
+  HIGHEST_NOTE,
+  Instrument,
+  LOWEST_NOTE,
+  noteHz,
+  noteSound,
+  Timbre,
+} from "nish/sound/instruments"
+import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Suite } from "nish/testing"
+import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
+import { heard } from "./listen"
+
+const ZERO: f64 = 0.0
+const NAN: f64 = ZERO / ZERO
+/** How far a note may be from its pitch, in cents. */
+const CENTS: f64 = 3.0
+
+const pitched = (): Timbre[] => [
+  Timbre.Bass,
+  Timbre.Pluck,
+  Timbre.Pad,
+  Timbre.Lead,
+  Timbre.ElectricPiano,
+  Timbre.Bells,
+]
+
+const drums = (): Drum[] => [
+  Drum.Kick,
+  Drum.Snare,
+  Drum.Clap,
+  Drum.Hat,
+  Drum.OpenHat,
+  Drum.LowTom,
+  Drum.HighTom,
+  Drum.Ride,
+  Drum.Crash,
+]
+
+/** The name of an instrument. */
+export const timbreName = (timbre: Timbre): string => {
+  switch (timbre) {
+    case Timbre.Bass:
+      return "bass"
+    case Timbre.Pluck:
+      return "plucked string"
+    case Timbre.Pad:
+      return "pad"
+    case Timbre.Lead:
+      return "lead"
+    case Timbre.ElectricPiano:
+      return "electric piano"
+    case Timbre.Bells:
+      return "bells"
+    default:
+      return "drums"
+  }
+}
+
+/** How far the strongest tone near a note's pitch is from it, in cents. */
+export const offPitch = (xs: readonly f32[], from: i32, note: i32): f64 => {
+  const hz = noteHz(note)
+  return Math.abs(cents(pitchOf(spectrum(xs, from), SOUND_RATE, hz * 0.9, hz * 1.11), hz))
+}
+
+const pitches = (t: Suite): void => {
+  for (const timbre of pitched()) {
+    let worst: f64 = 0.0
+    let ends: f64 = 0.0
+    let bad: i32 = 0
+    let lowest: f64 = 1000.0
+    let highest: f64 = -1000.0
+    for (let note: i32 = LOWEST_NOTE + 3; note <= HIGHEST_NOTE; note += 4) {
+      const xs = noteSound(timbre, note, 1.4)
+      const off = offPitch(xs, 600, note)
+      worst = Math.max(worst, off)
+      ends = Math.max(ends, Math.abs(sampleAt(xs, 0)) + Math.abs(sampleAt(xs, toI32(xs.length) - 1)))
+      bad = Math.max(bad, badSamples(xs))
+      if (note >= 36 && note <= 84) {
+        const loud = loudnessDb(xs, 0, 24000)
+        lowest = Math.min(lowest, loud)
+        highest = Math.max(highest, loud)
+      }
+    }
+    const name = timbreName(timbre)
+    t.ok(`${name}: every note is within 3 cents of its pitch`, worst <= CENTS)
+    t.ok(`${name}: every note starts and ends on 0`, ends === 0.0 && bad === 0)
+    t.ok(`${name}: four octaves are within 6 dB of one loudness`, highest - lowest <= 6.0)
+  }
+}
+
+/** The notes between two rendered ones are the same sound played faster or slower. */
+const zones = (t: Suite): void => {
+  const world = new SoundWorld(480000)
+  const piano = new Instrument(Timbre.ElectricPiano, 57, 64, 1.5)
+  t.ok("an instrument renders its whole range", piano.renderAll(world) && piano.missing() === 0)
+  let worst: f64 = 0.0
+  let silent = false
+  for (let note: i32 = 57; note <= 64; note++) {
+    const voice = world.playNote(piano.soundOf(note), 0, SOUND_NOW, piano.rateOf(note), 1.0, 0.0)
+    const xs = heard(world, 72000)
+    world.stop(voice)
+    heard(world, 1024)
+    worst = Math.max(worst, offPitch(xs, 600, note))
+    silent = silent || peakOf(xs) < 0.2
+  }
+  t.ok("every note between two rendered ones is within 3 cents too", worst <= CENTS && !silent)
+  t.ok(
+    "a note outside the range has no sound",
+    piano.soundOf(56) === SOUND_NO_SOUND &&
+      piano.soundOf(65) === SOUND_NO_SOUND &&
+      piano.soundOf(-1) === SOUND_NO_SOUND &&
+      piano.soundOf(100000) === SOUND_NO_SOUND
+  )
+}
+
+/** How much louder the low pitches of a drum are than the high ones, in dB. */
+const tilt = (drum: Drum): f64 => {
+  const power = spectrum(drumHit(drum), 0)
+  return bandDb(power, SOUND_RATE, 30.0, 300.0) - bandDb(power, SOUND_RATE, 5000.0, 16000.0)
+}
+
+const kit = (t: Suite): void => {
+  let clean = true
+  let seconds: f64 = 0.0
+  let count: f64 = 0.0
+  for (const drum of drums()) {
+    const xs = drumHit(drum)
+    const size = toI32(xs.length)
+    const ends = Math.abs(sampleAt(xs, 0)) + Math.abs(sampleAt(xs, size - 1))
+    clean = clean && badSamples(xs) === 0 && ends === 0.0 && Math.abs(peakOf(xs) - 0.9) < 0.001
+    seconds += toF64(size) / toF64(SOUND_RATE)
+    count += 1.0
+  }
+  t.ok("the kit has nine drums", count === toF64(DRUMS))
+  t.ok("every drum starts and ends on 0 and has a peak of 0.9", clean)
+  t.ok("the kit takes about 6 seconds of the bank", seconds > 5.0 && seconds < 6.5)
+  const kicks = Math.min(tilt(Drum.Kick), Math.min(tilt(Drum.LowTom), tilt(Drum.HighTom)))
+  t.ok("a kick and the toms are low", kicks > 20.0)
+  t.ok("the hats and the ride are high", Math.max(tilt(Drum.Hat), tilt(Drum.Ride)) < -20.0)
+  t.ok("a snare is both", Math.abs(tilt(Drum.Snare)) < 15.0)
+  const closed = toF64(drumHit(Drum.Hat).length)
+  t.ok("an open hat is longer than two closed ones", toF64(drumHit(Drum.OpenHat).length) > closed * 2.0)
+  t.ok("a drum has no pitched samples", toI32(noteSound(Timbre.Drums, 60, 1.0).length) === 0)
+}
+
+/** What a kit plays through a world it was rendered into, `samples` at a time. */
+const played = (samples: i32): f32[] => {
+  const world = new SoundWorld(480000)
+  const drum = drumKit()
+  let more = true
+  while (more) {
+    more = drum.render(world, samples)
+  }
+  for (const d of drums()) {
+    const n = drumNote(d)
+    world.playNote(drum.soundOf(n), 0, SOUND_NOW, drum.rateOf(n), 0.1, 0.0)
+  }
+  return heard(world, 24000)
+}
+
+const rendering = (t: Suite): void => {
+  const whole = played(480000)
+  const slices = played(800)
+  let far: f64 = 0.0
+  for (let i: i32 = 0; i < toI32(whole.length); i++) {
+    far = Math.max(far, Math.abs(sampleAt(whole, i) - sampleAt(slices, i)))
+  }
+  t.ok("a kit rendered 800 samples a frame is the one rendered at once", far === 0.0 && peakOf(whole) > 0.1)
+
+  // Room for one note of a second and not for two.
+  const small = new SoundWorld(60000)
+  const bells = new Instrument(Timbre.Bells, 60, 67, 1.0)
+  t.ok("an instrument says when the bank had no room", !bells.renderAll(small) && bells.missing() === 1)
+  t.ok(
+    "the notes that had no room are no sound, and the others play",
+    bells.soundOf(60) !== SOUND_NO_SOUND && bells.soundOf(67) === SOUND_NO_SOUND
+  )
+
+  const unmade = new Instrument(Timbre.Lead, 60, 67, 1.0)
+  t.ok("a note that is not rendered yet has no sound", unmade.soundOf(60) === SOUND_NO_SOUND)
+
+  const odd = new Instrument(Timbre.Pluck, 2000000000, -2000000000, NAN)
+  const world = new SoundWorld(480000)
+  t.ok(
+    "a range past the ends is held to them, and a length that is no number is a second",
+    odd.lowest === HIGHEST_NOTE && odd.highest === HIGHEST_NOTE && odd.renderAll(world)
+  )
+  t.ok(
+    "a length is held to a tenth of a second to ten",
+    toI32(noteSound(Timbre.Bells, 60, -5.0).length) === 4800 &&
+      toI32(noteSound(Timbre.Bells, 60, 1.0e300).length) === 480000 &&
+      toI32(noteSound(Timbre.Bells, 60, NAN).length) === 48000
+  )
+}
+
+export const instruments = (t: Suite): void => {
+  pitches(t)
+  zones(t)
+  kit(t)
+  rendering(t)
+}
