@@ -2087,10 +2087,10 @@ case "$profile${lib:+ library}" in
     # visibility and leaves wasm-ld to run the constructors before each export,
     # as it does under wasm-host. The runtime's functions are hidden, so the
     # ones a loader calls are named.
-    wasm_exports=(-Wl,--export-all)
+    wasm_exports=("-Wl,--export-all")
     for i in ${inputs[@]+"${inputs[@]}"}; do
       if LC_ALL=C grep -qa 'nish_entropy' "$i"; then
-        wasm_exports=(-Wl,--export-dynamic)
+        wasm_exports=("-Wl,--export-dynamic")
         for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
         break
       fi
