@@ -776,7 +776,7 @@ export class Input {
       let at = this.touched
       while (at !== null) {
         const input = at.input
-        const wants: Handler | null = input === null ? null : input.drag
+        const wants: Handler | null = input?.drag ?? null
         if (wants !== null && keeps(event, wants)) {
           this.hold(null)
           this.hover(null)

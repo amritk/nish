@@ -83,7 +83,7 @@ const headless = (_dirty: Dirty): void => {
  * Empties a list and keeps its capacity: a fresh one each frame would grow the arena.
  *
  * @internal
- * @param xs The list, empty afterwards.
+ * @param xs - the list, empty afterwards.
  */
 export const empty = (xs: UiNode[]): void => {
   while (xs.length > 0) {
@@ -95,8 +95,8 @@ export const empty = (xs: UiNode[]): void => {
  * Takes the last node off a list.
  *
  * @internal
- * @param xs The list, one shorter afterwards.
- * @returns The node, or `null` when the list is empty.
+ * @param xs - the list, one shorter afterwards.
+ * @returns the node, or `null` when the list is empty.
  */
 export const takeLast = (xs: UiNode[]): UiNode | null => {
   const at = toI32(xs.length) - 1

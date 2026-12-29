@@ -674,7 +674,9 @@ export class Paint {
       const top = n.edge(1) * scale
       const right = n.edge(2) * scale
       const bottom = n.edge(3) * scale
-      this.list.pushClip(box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING)))
+      this.list.pushClip(
+        box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING))
+      )
       // `walk` looks inside where the sides meet the damage.
       this.reach(x, y, w, h)
     }

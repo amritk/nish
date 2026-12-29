@@ -54,7 +54,7 @@
  * The view scrolls as in `nish/ui/scroll`, which also says what size it needs.
  */
 
-import { Handler, Rt, Scope, Signal, Store, signal } from "../signals"
+import { Rt, Scope, Signal, Store, signal } from "../signals"
 import { Ui, UiNode } from "./node"
 import { Scroll, scrollView } from "./scroll"
 
@@ -223,12 +223,20 @@ export class VirtualList {
     this.view = this.scroll.view
   }
 
-  /** The first item in view, or -1 when there is none. One that shows in part counts. */
+  /**
+   * Which items are in view. One that shows in part counts.
+   *
+   * @returns the first of them, or -1 when there is none.
+   */
   first(): i32 {
     return this.firstSeen
   }
 
-  /** The last item in view. */
+  /**
+   * Where the items in view end.
+   *
+   * @returns the last of them, or -1 when there is none.
+   */
   last(): i32 {
     return this.lastSeen
   }
@@ -237,7 +245,7 @@ export class VirtualList {
    * Scrolls so that an item is at the top of the view, or as near to it as the end of the list
    * lets it. In a list that measures, it stays there while the rows around it are measured.
    *
-   * @param i One past either end is the first or the last item.
+   * @param i - one past either end is the first or the last item.
    */
   scrollToIndex(i: i32): void {
     const n = this.items(this.count.peek())
@@ -382,7 +390,11 @@ export class VirtualList {
       for (const row of rows) {
         const i = row.index.peek()
         // One that got its item after the layout still has the height of the item before.
-        if (i >= 0 && row.since < ui.dirty.rounds && heights.put(i, Math.max(LEAST, ui.dirty.tall(row.slot)))) {
+        if (
+          i >= 0 &&
+          row.since < ui.dirty.rounds &&
+          heights.put(i, Math.max(LEAST, ui.dirty.tall(row.slot)))
+        ) {
           isOther = true
         }
       }
@@ -463,10 +475,12 @@ const start = (l: VirtualList): VirtualList => {
 /**
  * Makes a list whose rows are all as high as each other.
  *
- * @param count How many items there are. Below 0 is none, and the list follows a change: one
+ * @param ui - the tree the list is for.
+ * @param count - how many items there are. Below 0 is none, and the list follows a change: one
  *   that is scrolled past the new end goes to it.
- * @param rowHeight In the pixels of `UiNode.height`. Below 1 is 1.
- * @param build Makes a row. The node it gives fills the row, and is of this tree.
+ * @param rowHeight - in the pixels of `UiNode.height`. Below 1 is 1.
+ * @param build - makes a row. The node it gives fills the row, and is of this tree.
+ * @returns the list. Its `view` goes in the tree.
  */
 export const virtualList = (ui: Ui, count: Signal<i32>, rowHeight: i32, build: BuildRow): VirtualList =>
   start(new VirtualList(ui, count, rowHeight, false, build))
@@ -477,8 +491,12 @@ export const virtualList = (ui: Ui, count: Signal<i32>, rowHeight: i32, build: B
  * 16,777,216 items and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
  * the furthest one that was in view, rounded up to a power of two.
  *
- * @param estimate How high a row is until it was near the view. The nearer it is to the
+ * @param ui - the tree the list is for.
+ * @param count - how many items there are, as for `virtualList`.
+ * @param estimate - how high a row is until it was near the view. The nearer it is to the
  *   truth, the less the thumb of the scrollbar moves by itself.
+ * @param build - makes a row, as for `virtualList`.
+ * @returns the list. Its `view` goes in the tree.
  */
 export const measuredList = (ui: Ui, count: Signal<i32>, estimate: i32, build: BuildRow): VirtualList =>
   start(new VirtualList(ui, count, estimate, true, build))

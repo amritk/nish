@@ -248,19 +248,29 @@ export class Scroll {
     this.view.child(body).child(this.across.thumb).child(this.down.thumb)
   }
 
-  /** The furthest `x` goes, as of the last frame: 0 when the child fits. */
+  /**
+   * How far there is to scroll to the right.
+   *
+   * @returns the furthest `x` goes, as of the last frame: 0 when the child fits.
+   */
   endX(): f64 {
     return this.across.end
   }
 
-  /** The furthest `y` goes. */
+  /**
+   * How far there is to scroll down.
+   *
+   * @returns the furthest `y` goes, as of the last frame: 0 when the child fits.
+   */
   endY(): f64 {
     return this.down.end
   }
 
   /**
-   * Scrolls by a number of pixels, to the right and down, as far as there is more.
+   * Scrolls by a number of pixels, as far as there is more.
    *
+   * @param dx - how far to the right. Below 0 is to the left.
+   * @param dy - how far down. Below 0 is up.
    * @returns `false` when it did not move.
    */
   by(dx: f64, dy: f64): boolean {
@@ -272,8 +282,10 @@ export class Scroll {
    * Scrolls no further than it takes to bring a part of the child into view. One that is
    * larger than the view gets its start there, unless it fills the view already.
    *
-   * @param left From the left edge of the child, in the pixels of `UiNode.x`.
-   * @param top From its top edge.
+   * @param left - from the left edge of the child, in the pixels of `UiNode.x`.
+   * @param top - from its top edge.
+   * @param w - how wide the part is.
+   * @param h - how high it is.
    */
   show(left: f64, top: f64, w: f64, h: f64): void {
     reach(this.across, left, w)
@@ -543,7 +555,9 @@ const hold = (s: Scroll): void => {
  * Puts a node in a view that scrolls. The view shows nothing until it is
  * in a tree and has a size.
  *
- * @param child A node of the same tree with no parent. The view is its parent from here on.
+ * @param ui - the tree the view is for.
+ * @param child - a node of the same tree with no parent. The view is its parent from here on.
+ * @returns the scroll. Its `view` goes in the tree.
  */
 export const scrollView = (ui: Ui, child: UiNode): Scroll => {
   const s = new Scroll(ui, child)
