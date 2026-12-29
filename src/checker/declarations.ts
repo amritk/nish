@@ -19,10 +19,12 @@ import { rejectStoredMask } from "../features/simd/simd"
 import { hostTypeProblem } from "../features/module-storage/host"
 import {
   ASYNC_RETURN_MESSAGE,
+  byValueArguments,
   promiseArgument,
   deferExportedLayout,
   deferForeignLayout,
   rejectForeignPointer,
+  resolveByValue,
   resolveType,
 } from "./annotations"
 import { annotationSpelling } from "./arrays"
@@ -161,7 +163,13 @@ export const collectParams = (
         }
       }
     }
-    const type = untypedDefault || annotation.text === COUNTED_BY ? T_ERROR : resolveType(annotation, ctx)
+    const lent: Node | null = foreign && !ctx.source.host ? byValueArguments(annotation, ctx) : null
+    let type = T_ERROR
+    if (lent !== null) {
+      type = resolveByValue(lent, annotation, ctx)
+    } else if (!untypedDefault && annotation.text !== COUNTED_BY) {
+      type = resolveType(annotation, ctx)
+    }
     if (counted !== "" && type !== T_ERROR && !isForeignBuffer(ctx.table, type)) {
       ctx.error(annotation, COUNTED_BY_FORM_MESSAGE)
     }
@@ -203,6 +211,9 @@ export const collectParams = (
       } else {
         deferExportedLayout(ctx, type, where, param.children[1])
       }
+    }
+    if (lent !== null) {
+      sig.byValueParams.push(sig.paramNames.length)
     }
     if (isCompatOptional(ctx, param)) {
       collectOptional(ctx, sig, param, type)
@@ -631,7 +642,10 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
       sig.returnSpelling = annotationSpelling(ctx, true, answer)
     }
   } else {
-    sig.returnType = resolveType(returnAnnotation, ctx)
+    const copied: Node | null = foreign && !ctx.source.host ? byValueArguments(returnAnnotation, ctx) : null
+    sig.byValueResult = copied !== null
+    sig.returnType =
+      copied !== null ? resolveByValue(copied, returnAnnotation, ctx) : resolveType(returnAnnotation, ctx)
     sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
   }
   if (foreign && ctx.source.host) {
@@ -970,12 +984,21 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
     // and `Name | null` answers `null` for `NULL` the way `CPtr | null` does.
     return
   }
+  if (sig.byValueResult) {
+    // The importing module would copy fields it has no layout for (WP89 S3b),
+    // as it would for a parameter of the class.
+    if (sig.exported) {
+      deferForeignLayout(ctx, sig.returnType, "the return type of an exported function", decl.children[2])
+    }
+    return
+  }
   if (layoutClass(ctx.program, ctx.table, ctx.table.stripNull(sig.returnType)) !== null) {
-    // S4.1: C returning a struct by value, or a pointer into memory it owns,
-    // has no owner on this side; S4.2's `readStruct` copies one out of a `CPtr`.
+    // S4.1: the bare class is a pointer into memory C owns, which has no owner
+    // on this side; S4.2's `readStruct` copies one out of a `CPtr`, and WP99
+    // S5's `ByValue<T>` names a struct C returns by value.
     ctx.error(
       decl.children[2],
-      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and a C struct is only lent to C by pointer: take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
+      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and C keeps the memory behind a pointer it returns: write \`ByValue<${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}>\` for a C function that returns the struct itself, or take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
     )
   } else if (ctx.table.isRanged(sig.returnType)) {
     refuseForeignRange(ctx, decl.children[2], name, "returns", sig.returnType)

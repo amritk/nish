@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1164
+export const RULE_COUNT: i32 = 1166
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -254,7 +254,7 @@ const diagnosticRules = (): string[] => [
   "` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close",
   "NL2562",
   "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
-  "NL2960",
+  "NL2962",
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
   "NL2850",
   ": a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`",
@@ -427,6 +427,8 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines",
+  "NL2960",
   "; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes",
   "NL3022",
   ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
@@ -713,6 +715,8 @@ const diagnosticRules = (): string[] => [
   "NL2010",
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`",
+  "NL2961",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
   "NL2369",
   "` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns",
@@ -1379,6 +1383,8 @@ const diagnosticRules = (): string[] => [
   "NL2611",
   "Template literal hole must be string, number, or boolean, got ",
   "NL2238",
+  ", and C keeps the memory behind a pointer it returns: write `",
+  "NL2742",
   "` is a built-in type name and cannot be used for a type alias",
   "NL2275",
   "`; a function argument must have exactly its parameter's type",
@@ -1467,8 +1473,6 @@ const diagnosticRules = (): string[] => [
   "NL2292",
   " links with lld, and ld.lld is not on PATH; install lld",
   "NL3067",
-  ", and a C struct is only lent to C by pointer: take a `",
-  "NL2742",
   "` is a generic function, and a generic function cannot ",
   "NL2298",
   "` is a place, not a value: read and write its fields (`",

@@ -3341,7 +3341,7 @@ a task, so it reads its spawner's cancel (both
 `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 
 **`orReturn()` is refused in the arguments of every call of an `awaitAll` but
-the first** (NL2960, `reject_async_await_all_or_return`,
+the first** (NL2962, `reject_async_await_all_or_return`,
 `reject_async_await_all_or_return_plain`): it would return with the earlier
 calls started and nothing left to wait for them. Bind the value on a line
 before the join. In the first call's arguments nothing has started, and
@@ -7605,7 +7605,8 @@ through `Result`, `T | null`, an array, a generic instance or a class of this
 program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
 an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
 `_holder`, `_holder_nullable`). The declaration itself stays in its module
-(NL2746, below), and so does an exported `declare function` that takes one.
+(NL2746, below), and so does an exported `declare function` that takes or
+returns one.
 
 **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
 out for wasm32, so a page lends one to the C it links
@@ -7646,11 +7647,12 @@ passing it to a function this program defines — is
 
 **It is not a return type or an array element.** An
 [opaque](#an-opaque-declare-class-a-c-pointer-type) one is a return type of
-a `declare function`, and still not an array element. C returning a struct by
-value, or a pointer into memory it owns, leaves the copy with no owner on
-this side: `` a C struct is only lent to C by pointer: take a `Point`
-parameter for C to fill `` (NL2742, `reject_ffi_struct_return`); a struct
-C owns is copied out with `readStruct` (below) from the `CPtr` C returns. An array of
+a `declare function`, and still not an array element. A C function that
+returns the struct itself returns [`ByValue<Point>`](#structs-by-value); a
+bare `Point` would read as a pointer into memory C owns: `` write
+`ByValue<Point>` for a C function that returns the struct itself `` (NL2742,
+`reject_ffi_struct_return`). A struct C owns is copied out with `readStruct`
+(below) from the `CPtr` C returns. An array of
 them would be a C array the program lays out element by element, and is
 `` cannot be an array element `` (NL2740, `reject_ffi_struct_array`,
 `reject_ffi_struct_array_literal`, `reject_ffi_struct_array_new`), however
@@ -7665,6 +7667,84 @@ not a value: `` which a spread cannot copy `` (NL2754,
 
 **`--emit-ts` refuses a module that declares one**, with the same message as
 for a `declare function` (NL4010): it is C's layout, and JavaScript has none.
+
+### Structs by value
+
+**`ByValue<T>` passes the `declare class` `T` itself, not a pointer to it.**
+It is written as the whole type of a parameter or of the result of a
+`declare function` that C defines, and it is how a C signature that has
+`struct point p`, not `struct point *p`, is declared:
+
+```ts
+declare class Point {
+  x: f64
+  y: f64
+}
+
+declare function mirrored(p: ByValue<Point>): ByValue<Point>
+
+export const flip = (p: Point): f64 => mirrored(p).x
+```
+
+**It is a copy, both ways.** What C writes to its parameter is not seen by
+the caller, and a result is a new object of this program, allocated as
+`new Point()` is, that lives on after the call. No pointer, alias or
+lifetime crosses, so `ByValue` is a global type beside `CPtr` and
+`CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
+to the program: the argument is a `Point`, and so is the value the call
+gives (`tests/cases/ffi_by_value`).
+
+**A name of the program wins.** A class, an interface, an alias or an enum
+of the program named `ByValue` keeps its own meaning, with type arguments or
+without (`tests/link/by_value_shadow`). A module that imports any name
+`ByValue`, a value's included, has no global of that name.
+
+**The struct goes where clang puts it for the target**, because LLVM does
+not lower a struct argument by the C rules on its own:
+
+| Target | A small struct | A larger one | Result |
+| --- | --- | --- | --- |
+| x86-64 Linux, macOS | up to 16 bytes: each eight bytes in one integer register, or in one SSE register when they hold only floats | `byval`, on the stack | the same registers, or `sret` above 16 bytes |
+| aarch64 Linux, Apple arm64 | one to four floats of one width: that many vector registers; else up to 16 bytes in one or two integer registers | a pointer to a copy the caller makes | the same registers, or `sret` above 16 bytes |
+| x86-64 Windows | 1, 2, 4 or 8 bytes: one integer register | a pointer to a copy the caller makes | an integer register, or `sret` |
+| wasm32 | one scalar in all: that scalar | `byval` | that scalar, or `sret` |
+
+On x86-64 Linux and macOS a struct that needs more registers than the
+arguments before it left goes to the stack whole, and a later scalar still
+takes a register that is free.
+
+**The target is that of the C the build calls.** With no `--target` it is
+this machine, and the IR names no triple, so IR meant for another machine
+needs `--target`. An `--emit-dts` compile calls a page's wasm32 C, unless the
+same IR is linked natively: with `--link`, or with a native sidecar
+(`--emit-header`, `--emit-napi`, `--emit-napi-async`) and no `--emit-link`.
+It then calls this machine's.
+
+**A wrong register is silent corruption, not a failed build**, so the
+lowering is held to clang. `node tests/run.js abi-conformance` compares the
+`declare` and every call of each shape, and of argument lists that run out of
+registers, with `clang -S -emit-llvm` on every one of those targets, and on
+the host runs `echo_<shape>` and `sum_<shape>` compiled by clang.
+
+**The cost.** Each crossing copies the struct through the caller's frame,
+and a result is one allocation more. The call cannot panic, and it is never a
+`tail` call, since the callee may read the caller's frame.
+
+**Refused anywhere else.** On a function written in Nish or one of a host
+module, on a field, in an alias, or inside another type: `` `ByValue` copies
+a struct into or out of a C call, so it is written only as the whole type of
+a parameter or of the result of a `declare function` that C defines ``
+(NL2960, `tests/link/by_value_place`).
+
+**Refused of anything but one C struct.** A scalar, a class of this program,
+a nullable struct or an [opaque](#an-opaque-declare-class-a-c-pointer-type)
+`declare class`, whose fields C keeps: `` `ByValue` takes one `declare
+class` with fields and no `null`, and its parameter is required `` (NL2961,
+`tests/link/by_value_form`).
+
+**A bare `T` result stays refused** (NL2742, `reject_ffi_struct_return`),
+and the message names `ByValue<T>`: `T` as a parameter is a pointer, so `T`
+as a result would read as the pointer C returned.
 
 ### An opaque `declare class`: a C pointer type
 
@@ -7927,10 +8007,11 @@ binding reaches nothing.
 `` `declare class Point` cannot be exported: it has fields, and a C struct
 layout is built and read only in the module that declares it `` (NL2746,
 `tests/link/export_declare_layout`). An exported `declare function` that
-takes one, `| null` or not, is refused in every build, where an exported
+takes one, `| null` or not, or returns one `ByValue`, is refused in every
+build, where an exported
 function of this program is refused only for a JavaScript or WebAssembly
 host (NL2756, `tests/link/export_declare_layout_param`,
-`export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+`export_declare_layout_nullable`, `export_declare_by_value_result`). Behind an array or in a `Result` arm it
 is refused before that, because no `declare function` takes either
 (`export_declare_layout_array`, `export_declare_layout_result`). Only an
 opaque class, which every module holds as the same C pointer, crosses.
