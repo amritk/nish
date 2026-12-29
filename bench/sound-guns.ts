@@ -78,7 +78,10 @@ class Rack {
     if (kind === 4) {
       return toI32(this.touches.length)
     }
-    return kind === 7 ? 3 : 4
+    if (kind === 5) {
+      return toI32(this.thrown.length)
+    }
+    return kind === 6 ? toI32(this.charges.length) : 3
   }
 
   /** Render sound `which` of a kind, going round again past the last. */

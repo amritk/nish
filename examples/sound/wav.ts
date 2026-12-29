@@ -9,8 +9,10 @@
 // `walk-gravel`, `impact-glass`, `effect-laser`. The file has one channel of
 // 16-bit samples, 48,000 a second.
 //
+// A beep and the three waves of `synth-` are the same whatever the seed.
+//
 // It exits 0 when the file is written, 1 when it cannot be, and 2 when the name
-// or the seed is not one.
+// or the seed is not one, or there is a name and no file.
 // smoke: skip writes a file, whose bytes tests/suite/gfx.js checks for every sound
 import { writeFileSync } from "nish:fs"
 import { Effect, Start } from "nish/sound/effects"
@@ -333,22 +335,40 @@ const wavBytes = (samples: readonly f32[]): u8[] => {
   return out
 }
 
+/** Whether `word` is digits, with a minus before them or not. `Number` also reads spaces, "" and 0x7. */
+const isWhole = (word: string): boolean => {
+  let digits = false
+  for (let i: i32 = 0; i < toI32(word.length); i++) {
+    const c: i32 = word.charCodeAt(i)
+    const minus = i === 0 && c === 45
+    if (!minus && (c < 48 || c > 57)) {
+      return false
+    }
+    digits = !minus
+  }
+  return digits
+}
+
 export const main = (): i32 => {
   const args = process.argv
   if (args.length < 3) {
+    if (args.length === 2) {
+      console.error("wav: name a file to write the sound to, as wav <sound> <file> [seed]")
+      return 2
+    }
     console.log("wav <sound> <file> [seed]")
     for (const kind of kinds()) {
       for (const name of kind.names) {
         console.log(`${kind.prefix}${name}`)
       }
     }
-    return args.length < 2 ? 0 : 2
+    return 0
   }
   const name = args[1]
   const file = args[2]
-  const seed: f64 = args.length > 3 ? Number(args[3]) : 1.0
-  // Not a number is no seed either: it is equal to nothing, itself included.
-  if (Math.floor(seed) !== seed || seed < LEAST_SEED || seed > MOST_SEED) {
+  const word = args.length > 3 ? args[3] : "1"
+  const seed: f64 = Number(word)
+  if (!isWhole(word) || seed < LEAST_SEED || seed > MOST_SEED) {
     console.error("wav: the seed is a whole number of 32 bits")
     return 2
   }

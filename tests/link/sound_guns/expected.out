@@ -143,6 +143,10 @@ PASS  no fuse is one of 40 s
 PASS  a fuse that is not a number is one of 40 s
 PASS  time left that is not a number is nothing left
 PASS  crack: clean
+PASS  crack: starts at its top
+PASS  crack: is through 0 halfway down
+PASS  crack: goes as far below
+PASS  crack: and is over
 PASS  crack: peaks within a millisecond
 PASS  whiz: clean
 PASS  whiz: loudest 0.08 s in
@@ -165,43 +169,51 @@ PASS  a rate of 1000001 is 48,000
 PASS  a rate of -2147483648 is 48,000
 PASS  a rate of 2147483647 is 48,000
 PASS  guns at 1000 samples a second
+PASS  ringing, a beep and a crack at 1000 samples a second
+PASS  a crack starts with its shock at 1000 samples a second
 PASS  guns at 8000 samples a second
+PASS  ringing, a beep and a crack at 8000 samples a second
+PASS  a crack starts with its shock at 8000 samples a second
 PASS  guns at 44100 samples a second
+PASS  ringing, a beep and a crack at 44100 samples a second
+PASS  a crack starts with its shock at 44100 samples a second
 PASS  guns at 96000 samples a second
+PASS  ringing, a beep and a crack at 96000 samples a second
+PASS  a crack starts with its shock at 96000 samples a second
 PASS  every seed gives a sound
 PASS  lead 0, 100 m down and 3 m aside: the crack comes first
 PASS  lead 0, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 0, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 0, 100 m down and 3 m aside: the blast waits no longer than it may
 PASS  lead 0, 300 m down and 40 m aside: the crack comes first
 PASS  lead 0, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 0, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 0, 300 m down and 40 m aside: the blast waits no longer than it may
 PASS  lead 0, 8 m down and fired now: the crack comes first
 PASS  lead 0, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 0, 8 m down and fired now: the blast waits no longer than the lead
+PASS  lead 0, 8 m down and fired now: the blast waits no longer than it may
 PASS  lead 1200, 100 m down and 3 m aside: the crack comes first
 PASS  lead 1200, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 1200, 100 m down and 3 m aside: the blast waits no longer than it may
 PASS  lead 1200, 300 m down and 40 m aside: the crack comes first
 PASS  lead 1200, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 1200, 300 m down and 40 m aside: the blast waits no longer than it may
 PASS  lead 1200, 8 m down and fired now: the crack comes first
 PASS  lead 1200, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 8 m down and fired now: the blast waits no longer than the lead
+PASS  lead 1200, 8 m down and fired now: the blast waits no longer than it may
 PASS  lead 4800, 100 m down and 3 m aside: the crack comes first
 PASS  lead 4800, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 100 m down and 3 m aside: the blast waits no longer than the lead
+PASS  lead 4800, 100 m down and 3 m aside: the blast waits no longer than it may
 PASS  lead 4800, 300 m down and 40 m aside: the crack comes first
 PASS  lead 4800, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 300 m down and 40 m aside: the blast waits no longer than the lead
+PASS  lead 4800, 300 m down and 40 m aside: the blast waits no longer than it may
 PASS  lead 4800, 8 m down and fired now: the crack comes first
 PASS  lead 4800, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 8 m down and fired now: the blast waits no longer than the lead
+PASS  lead 4800, 8 m down and fired now: the blast waits no longer than it may
 PASS  a direction of any length: the crack comes first
 PASS  a direction of any length: the gap is the geometry's, ±1 ms
-PASS  a direction of any length: the blast waits no longer than the lead
+PASS  a direction of any length: the blast waits no longer than it may
 PASS  a bullet hardly faster than sound: the crack comes first
 PASS  a bullet hardly faster than sound: the gap is the geometry's, ±1 ms
-PASS  a bullet hardly faster than sound: the blast waits no longer than the lead
+PASS  a bullet hardly faster than sound: the blast waits no longer than it may
 PASS  whiz: loudest as the bullet passes
 PASS  a near miss is a blast, a crack and a whiz
 PASS  past 5 m there is no whiz
@@ -213,10 +225,14 @@ PASS  a bullet that never stops
 PASS  behind the gun there is only the blast
 PASS  no direction is a blast alone
 PASS  a direction that is not a number is a blast alone
+PASS  a direction -1e+200 long
+PASS  a direction -1e-200 long
 PASS  beside the muzzle the shock does not pass
 PASS  the shooter hears the blast alone
 PASS  a start that is not a number is now
 PASS  a bullet that does not fly is a blast alone
+PASS  a bullet ten seconds away does not whiz
+PASS  a slow one that is sooner does
 PASS  at 342 m/s there is no crack
 PASS  at 344 m/s there is
 PASS  a start of NaN is now
@@ -229,4 +245,4 @@ PASS  a burst is four takes
 PASS  and then the first again
 PASS  the crack and the whiz are two more
 PASS  a world with no room
-sound_guns: 231 passed, 0 failed, 0 skipped
+sound_guns: 247 passed, 0 failed, 0 skipped

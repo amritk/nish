@@ -731,6 +731,7 @@ export const gfxMat4AllocSections = () => {
       const list = built.status === 0 ? wav() : built
       const names = list.status === 0 ? list.stdout.trim().split("\n").slice(1) : []
       const file = path.join(dir, "out.wav")
+      const written = new Map()
       /** What is wrong with the file one name writes, or "" for a good one. */
       const faultOf = (name) => {
         fs.rmSync(file, { force: true })
@@ -756,7 +757,16 @@ export const gfxMat4AllocSections = () => {
           bytes.toString("latin1", 36, 40) === "data",
           bytes.readUInt32LE(40) === bytes.length - 44,
         ]
-        const loud = bytes.subarray(44).some((byte) => byte !== 0)
+        const data = bytes.subarray(44)
+        const loud = data.some((byte) => byte !== 0)
+        // The beep and the waves have no seed, so two equal files are one sound
+        // under two names.
+        const print = data.toString("latin1")
+        const same = written.get(print)
+        written.set(print, name)
+        if (same !== undefined) {
+          return `${name}: the sound of ${same}`
+        }
         return head.every(Boolean) && loud
           ? ""
           : `${name}: header ${head.map(Number).join("")}, ${loud ? "sound" : "silence"}`
@@ -767,17 +777,64 @@ export const gfxMat4AllocSections = () => {
         names.length >= 143 && new Set(names).size === names.length && faults.length === 0,
         `${names.length} names; ${faults.join("; ") || shown(list)}`
       )
+      // The tool lists each enum by hand, so a sound added to one is missed unless
+      // the names are counted against the library.
+      const uncounted = [
+        ["guns", "Gun", ["", "suppressed-", "far-", "indoor-"]],
+        ["guns", "Handling", ["gun-"]],
+        ["guns", "Grenade", ["grenade-"]],
+        ["guns", "Bomb", ["bomb-"]],
+        ["foley", "Surface", ["walk-", "run-", "crouch-", "jump-", "land-"]],
+        ["foley", "Gait", [""], "-concrete"],
+        ["foley", "Material", ["impact-", "scrape-", "shatter-"]],
+        ["effects", "Start", ["effect-"]],
+      ].flatMap(([module, name, prefixes, suffix = ""]) => {
+        const source = fs.readFileSync(path.join(root, "std", "sound", `${module}.ts`), "utf8")
+        const body = new RegExp(`^export enum ${name} \\{\\n([^}]*)^\\}`, "m").exec(source)?.[1] ?? ""
+        const members = [...body.matchAll(/^ {2}(\w+)( = \d+)?,$/gm)].map(([, member]) =>
+          member.replace(/(?!^)[A-Z]/g, "-$&").toLowerCase()
+        )
+        const missing = members.flatMap((member) =>
+          prefixes.map((prefix) => prefix + member + suffix).filter((sound) => !names.includes(sound))
+        )
+        return members.length === 0 ? [`no ${name} in std/sound/${module}.ts`] : missing
+      })
+      check(
+        "examples/sound/wav.ts: every gun, step, material and effect of the library has a name",
+        uncounted.length === 0,
+        uncounted.join("; ")
+      )
+      // A triangle wave at 440 Hz moves a little with each sample. Bytes in the
+      // wrong order, or samples that wrapped, jump across the whole range.
+      wav("synth-triangle", file)
+      const bytes = fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0)
+      const wave = Array.from({ length: Math.max((bytes.length - 44) >> 1, 0) }, (_, i) =>
+        bytes.readInt16LE(44 + i * 2)
+      )
+      const peak = wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+      const jump = wave.reduce((most, x, i) => (i === 0 ? 0 : Math.max(most, Math.abs(x - wave[i - 1]))), 0)
+      check(
+        "examples/sound/wav.ts: the samples of a wave are written in order and to scale",
+        wave.length === 24000 && peak > 14000 && peak < 16500 && jump < 700,
+        `${wave.length} samples, peak ${peak}, largest step ${jump}`
+      )
       // Each row: the arguments, and the exit status the file's header gives them.
       const refused = [
         [["no-such-sound", file], 2],
         [["rifle"], 2],
         [["rifle", file, "x"], 2],
+        [["rifle", file, ""], 2],
+        [["rifle", file, " "], 2],
+        [["rifle", file, "7 "], 2],
         [["rifle", file, "1.5"], 2],
+        [["rifle", file, "0x7"], 2],
+        [["rifle", file, "-"], 2],
+        [["rifle", file, "-7"], 0],
         [["rifle", file, "99999999999"], 2],
         [["rifle", path.join(dir, "missing", "out.wav")], 1],
       ].map(([args, want]) => [args.join(" "), want, built.status === 0 ? wav(...args).status : null])
       check(
-        "examples/sound/wav.ts: a bad name, seed or path has its documented exit status",
+        "examples/sound/wav.ts: a bad name, seed or path, or none, has its documented exit status",
         refused.every(([, want, got]) => got === want),
         refused.map(([args, want, got]) => `${args}: exit ${got}, want ${want}`).join("; ")
       )

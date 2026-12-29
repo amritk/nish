@@ -127,8 +127,14 @@ const NEAR_MISS: f64 = 5.0
 /** How far into its sound a whiz is loudest, in seconds. */
 const WHIZ_PEAK: f64 = 0.08
 
+/** The longest a bullet flies and still whizzes, in seconds: a whiz keeps a voice until it is heard. */
+const LONGEST_FLIGHT: f64 = 10.0
+
 /** The lead a `SoundWorld` starts with, in frames. */
 const USUAL_LEAD: f64 = 1200.0
+
+/** How much noise is made at a time, in samples: a long hiss needs no block of its own length. */
+const GRAIN: i32 = 512
 
 /** Hold `x` between `low` and `high`; `other` when it is not a number. */
 const within = (x: f64, low: f64, high: f64, other: f64): f64 => {
@@ -149,6 +155,13 @@ const silence = (frames: i32): f32[] => {
 }
 
 /**
+ * How much of the world's lead `playAt` cannot take off a sound that travels
+ * `metres` to the listener, in frames. Such a sound is given that much early.
+ */
+const uncovered = (lead: f64, metres: f64): f64 =>
+  Math.max(lead - (metres / SOUND_SPEED) * toF64(SOUND_RATE), 0.0)
+
+/**
  * One sound being put together: the samples so far, and the chance that makes
  * each seed different. Every method adds one thing at a time given in seconds
  * from the start, and drops whatever falls past the end.
@@ -158,6 +171,7 @@ class Layers {
   private hz: f64
   private chance: Rng
   private rate: i32
+  private grain: f32[] = silence(GRAIN)
 
   constructor(rate: i32, seconds: f64, seed: i32) {
     this.rate = rate >= 1000 && rate <= 1000000 ? rate : 48000
@@ -185,7 +199,27 @@ class Layers {
     mixInto(this.out, push, 1.0, 1.0)
   }
 
-  /** A sine that starts from 0, slides from one pitch to another and falls by 60 dB in `seconds`, where it stops. */
+  /**
+   * The wave of a shock, which is the shape of an N: up at once, straight down
+   * through 0 to as far below, and back at once. It starts on the second sample,
+   * since `finish` makes the first one 0.
+   */
+  shock(seconds: f64, level: f64): void {
+    const { out } = this
+    const frames = Math.max(Math.round(seconds * this.hz), 2.0)
+    const fall = (2.0 * level) / (frames - 1.0)
+    let now = level
+    for (let i: i32 = 1; toF64(i) <= frames && i < toI32(out.length); i++) {
+      out[i] = out[i] + toF32(now)
+      now -= fall
+    }
+  }
+
+  /**
+   * A sine that starts from 0, slides from one pitch to another and falls by
+   * 60 dB in `seconds`, where it stops. A pitch too high for the rate is the
+   * highest it holds, so a sound that is one tone is never silent.
+   */
   slide(at: f64, from: f64, to: f64, seconds: f64, level: f64): void {
     const { out } = this
     const frames = Math.max(seconds * this.hz, 4.0)
@@ -216,15 +250,14 @@ class Layers {
    * falls by 60 dB in `fall`.
    */
   hiss(at: f64, rise: f64, fall: f64, low: f64, high: f64, level: f64): void {
-    const { out } = this
+    const { grain, out } = this
     const start = at * this.hz
     const swell = Math.max(rise * this.hz, 1.0)
     const frames = Math.min(swell + fall * this.hz, toF64(out.length) - start)
     if (!(frames >= 1.0)) {
       return
     }
-    const burst = silence(toI32(frames))
-    new Noise(this.rate, this.chance.nextI32()).white(burst)
+    const noise = new Noise(this.rate, this.chance.nextI32())
     // Four one-pole filters, two for each edge, in the loop that mixes: every
     // sound here is mostly this loop, and one pass is half the time of three.
     const floor = toF32(1.0 - Math.exp(-TURN * Math.min(low / this.hz, 0.45)))
@@ -239,19 +272,22 @@ class Layers {
     let gain: f32 = 0.0
     let rising = true
     let to: i32 = toI32(start)
-    for (let i: i32 = 0; i < toI32(burst.length) && to >= 0 && to < toI32(out.length); i++) {
-      soft += ceiling * (burst[i] - soft)
-      softer += ceiling * (soft - softer)
-      below += floor * (softer - below)
-      const cut = softer - below
-      deeper += floor * (cut - deeper)
-      out[to] = out[to] + (cut - deeper) * gain
-      to++
-      if (rising) {
-        gain += step
-        rising = gain < top
-      } else {
-        gain *= keep
+    for (let left: i32 = toI32(frames); left > 0; left -= GRAIN) {
+      noise.white(grain)
+      for (let i: i32 = 0; i < left && i < toI32(grain.length) && to >= 0 && to < toI32(out.length); i++) {
+        soft += ceiling * (grain[i] - soft)
+        softer += ceiling * (soft - softer)
+        below += floor * (softer - below)
+        const cut = softer - below
+        deeper += floor * (cut - deeper)
+        out[to] = out[to] + (cut - deeper) * gain
+        to++
+        if (rising) {
+          gain += step
+          rising = gain < top
+        } else {
+          gain *= keep
+        }
       }
     }
   }
@@ -693,7 +729,7 @@ export const grenade = (rate: i32, what: Grenade, seed: i32): f32[] => {
       s.press(2.0)
       return s.finish(0.0001, LOUDEST)
     case Grenade.Ringing:
-      s.ring(0.0, 4000.0, 5.0, 1.0)
+      s.slide(0.0, 4000.0, 4000.0, 5.0, 1.0)
       s.ring(0.0, s.near(6100.0, 0.02), 3.0, 0.2)
       return s.finish(0.05, 0.3)
     default:
@@ -742,7 +778,7 @@ export const bomb = (rate: i32, what: Bomb, seed: i32): f32[] => {
   const s = new Layers(rate, bombSeconds(what), seed)
   switch (what) {
     case Bomb.Beep:
-      s.ring(0.0, 2000.0, 0.3, 1.0)
+      s.slide(0.0, 2000.0, 2000.0, 0.3, 1.0)
       s.ring(0.0, 6000.0, 0.2, 0.12)
       return s.finish(0.003, 0.4)
     case Bomb.Plant:
@@ -783,8 +819,8 @@ export const bombBeepGap = (left: f64, fuse: f64): f64 =>
 
 /**
  * The crack of a bullet that is faster than sound: the N-shaped wave of its
- * shock and the short hiss after it. It lasts 0.15 s, and the wave itself about
- * a quarter of a millisecond.
+ * shock, a quarter of a millisecond long, and the short hiss after it. It lasts
+ * 0.15 s.
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param seed which take; every value works
@@ -792,11 +828,10 @@ export const bombBeepGap = (left: f64, fuse: f64): f64 =>
  */
 export const bulletCrack = (rate: i32, seed: i32): f32[] => {
   const s = new Layers(rate, 0.15, seed)
-  // The straight fall of a wave this sharp is the N: up, through 0, and as far down.
-  s.blast(0.000125, 0.5, 1.0)
+  s.shock(0.00025, 1.0)
   s.hiss(0.0002, 0.0005, 0.06, 1800.0, 14000.0, 0.35)
   s.hiss(0.004, 0.004, 0.12, 700.0, 5000.0, 0.1)
-  return s.finish(0.00002, 0.9)
+  return s.finish(0.0, 0.9)
 }
 
 /**
@@ -852,8 +887,9 @@ export class WorldGun {
   /** How fast the bullet flies, in metres a second, as `GunSound` gave it. */
   bulletSpeed: f64
   /**
-   * The lead the world has, in frames. Give it what `setLead` was given:
-   * without it, the crack of a bullet that passes near comes in late.
+   * The lead the world has, in frames. Give it what `setLead` was given: with
+   * any other number, the crack of a bullet that passes near comes too soon or
+   * too late.
    */
   lead: f64 = USUAL_LEAD
   private takes: i32[]
@@ -920,9 +956,9 @@ export class WorldGun {
  *
  * - the crack, when the bullet is faster than sound and its shock cone passes
  *   the listener, at the point of the path the shock leaves for the listener;
- * - the whiz, when the bullet passes within 5 metres, at the nearest point. It
- *   swells for 0.08 s first, so a bullet that arrives sooner than that is
- *   already past when its whiz is loudest.
+ * - the whiz, when the bullet passes within 5 metres and within 10 seconds, at
+ *   the nearest point. It swells for 0.08 s first, so the loudest part can
+ *   come late when the bullet passes very soon after the shot.
  *
  * The time from the crack to the blast is what the distances make it, to within
  * a millisecond. The bullet is taken to fly straight and not slow down. When the
@@ -965,10 +1001,16 @@ export const shotInWorld = (
   const rate = toF64(SOUND_RATE)
   const lead = within(gun.lead, 0.0, rate, USUAL_LEAD)
   const speed = gun.bulletSpeed
-  const size = Math.sqrt(dx * dx + dy * dy + dz * dz)
-  const ux = dx / size
-  const uy = dy / size
-  const uz = dz / size
+  // Divided by its largest part first: the square of a very long or a very
+  // short direction is not a number an f64 holds.
+  const most = Math.max(Math.max(Math.abs(dx), Math.abs(dy)), Math.abs(dz))
+  const px = dx / most
+  const py = dy / most
+  const pz = dz / most
+  const size = Math.sqrt(px * px + py * py + pz * pz)
+  const ux = px / size
+  const uy = py / size
+  const uz = pz / size
   const lx = ex - x
   const ly = ey - y
   const lz = ez - z
@@ -981,10 +1023,8 @@ export const shotInWorld = (
   // Each test is false when a number in it is not one, and then only the blast is played.
   if (mach > 1.0 && from > 0.0 && from <= reach) {
     const flight = (from / speed) * rate
-    const travel = ((aside * mach) / (slant * SOUND_SPEED)) * rate
-    // `playAt` cannot take the whole lead off a sound nearer than it, so the
-    // crack leaves early by what is missing, and the shot waits when it cannot.
-    const missing = Math.max(lead - travel, 0.0)
+    // The crack leaves early by what is missing, and the shot waits when it cannot.
+    const missing = uncovered(lead, (aside * mach) / slant)
     start += Math.max(missing - flight, 0.0)
     world.playAt(
       gun.crackSound(),
@@ -995,8 +1035,8 @@ export const shotInWorld = (
       start + flight - missing
     )
   }
-  if (speed > 0.0 && along > 0.0 && along <= reach && aside <= NEAR_MISS) {
-    const missing = Math.max(lead - (aside / SOUND_SPEED) * rate, 0.0)
+  if (along > 0.0 && along <= reach && along <= speed * LONGEST_FLIGHT && aside <= NEAR_MISS) {
+    const missing = uncovered(lead, aside)
     const passes = (along / speed - WHIZ_PEAK) * rate
     world.playAt(
       gun.whizSound(),
@@ -1007,6 +1047,6 @@ export const shotInWorld = (
       start + Math.max(passes - missing, 0.0)
     )
   }
-  const near = Math.max(lead - (Math.sqrt(lx * lx + ly * ly + lz * lz) / SOUND_SPEED) * rate, 0.0)
-  return world.playAt(gun.nextShot(), x, y, z, gun.volume, Math.max(start - near, now))
+  const missing = uncovered(lead, Math.sqrt(lx * lx + ly * ly + lz * lz))
+  return world.playAt(gun.nextShot(), x, y, z, gun.volume, Math.max(start - missing, now))
 }

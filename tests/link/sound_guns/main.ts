@@ -213,6 +213,10 @@ const isSound = (xs: readonly f32[]): boolean => {
   )
 }
 
+/** Whether a sound is `seconds` long, to the frame. */
+const lasts = (xs: readonly f32[], seconds: f64): boolean =>
+  Math.abs(toF64(xs.length) - seconds * toF64(RATE)) <= 1.0
+
 /** Say that a check passed, or by how much it did not. */
 const within = (t: Suite, name: string, got: f64, low: f64, high: f64): void => {
   if (got >= low && got <= high) {
@@ -264,10 +268,11 @@ const testForms = (t: Suite): void => {
     const near = take(gun, false, 0.0, 1)
     const quiet = take(gun, true, 0.0, 1)
     within(t, `${name}: suppressed is 15 dB quieter`, loudness(near) - loudness(quiet), 15.0, 30.0)
-    const highs = share(near, 4000.0, 24000.0) - share(quiet, 4000.0, 24000.0)
+    const bright = share(near, 4000.0, 24000.0)
+    const highs = bright - share(quiet, 4000.0, 24000.0)
     const lows = share(near, 0.0, 400.0) - share(quiet, 0.0, 400.0)
     within(t, `${name}: suppressed loses the highs most`, highs - lows, 6.0, 90.0)
-    let before = share(near, 4000.0, 24000.0)
+    let before = bright
     let falls = true
     const distances: f64[] = [100.0, 400.0, 1500.0]
     for (const metres of distances) {
@@ -309,7 +314,7 @@ const testLengths = (t: Suite): void => {
   short.indoors = true
   short.tailSeconds = 0.1
   short.actionSeconds = 0.01
-  within(t, "the shortest shot is 0.15 s", toF64(gunShot(RATE, short, 1).length), 7199.0, 7201.0)
+  t.ok("the shortest shot is 0.15 s", lasts(gunShot(RATE, short, 1), 0.15))
   let i: i32 = 0
   for (const what of handlings()) {
     const seconds = handlingLength(what)
@@ -318,7 +323,7 @@ const testLengths = (t: Suite): void => {
     let clean = true
     for (const seed of manySeeds()) {
       const xs = gunHandling(RATE, what, seed)
-      right = right && Math.abs(toF64(xs.length) - seconds * toF64(RATE)) <= 1.0
+      right = right && lasts(xs, seconds)
       clean = clean && isSound(xs) && clickSize(xs, 0, 4) <= CLICK
     }
     t.ok(`handling ${i}: every take is that long`, right)
@@ -331,7 +336,7 @@ const testLengths = (t: Suite): void => {
     const seconds = grenadeLength(what)
     const xs = grenade(RATE, what, 1)
     t.nearF64(`grenade ${i}: its documented length`, grenadeSeconds(what), seconds, 0.0)
-    t.ok(`grenade ${i}: clean, and that long`, isSound(xs) && Math.abs(toF64(xs.length) - seconds * toF64(RATE)) <= 1.0)
+    t.ok(`grenade ${i}: clean, and that long`, isSound(xs) && lasts(xs, seconds))
     i = i < 99 ? i + 1 : i
   }
   i = 0
@@ -339,7 +344,7 @@ const testLengths = (t: Suite): void => {
     const seconds = bombLength(what)
     const xs = bomb(RATE, what, 1)
     t.nearF64(`bomb ${i}: its documented length`, bombSeconds(what), seconds, 0.0)
-    t.ok(`bomb ${i}: clean, and that long`, isSound(xs) && Math.abs(toF64(xs.length) - seconds * toF64(RATE)) <= 1.0)
+    t.ok(`bomb ${i}: clean, and that long`, isSound(xs) && lasts(xs, seconds))
     i = i < 99 ? i + 1 : i
   }
 }
@@ -349,10 +354,10 @@ const testExplosions = (t: Suite): void => {
   const power = spectrum(ringing, 0)
   within(t, "ringing: at 4,000 Hz", pitchOf(power, RATE, 100.0, 20000.0), 3990.0, 4010.0)
   within(t, "ringing: falls 60 dB in its 5 s", decaySeconds(ringing, RATE, RATE, RATE * 4, RATE / 10), 4.75, 5.25)
-  // At 12,000 Hz a spectrum holds all four seconds of the blast.
-  const blast = bomb(12000, Bomb.Blast, 1)
+  // At 8,000 Hz all four seconds fit in the half of the spectrum after the quiet.
+  const blast = bomb(8000, Bomb.Blast, 1)
   const whole = spectrum(centred(blast), 0)
-  const low = bandDb(whole, 12000, 0.0, 120.0) - bandDb(whole, 12000, 0.0, 6000.0)
+  const low = bandDb(whole, 8000, 0.0, 120.0) - bandDb(whole, 8000, 0.0, 4000.0)
   within(t, "bomb blast: more than half of it is under 120 Hz", low, -3.0, 0.0)
   const explosive = grenade(RATE, Grenade.Explosive, 1)
   const flash = grenade(RATE, Grenade.Flash, 1)
@@ -372,6 +377,12 @@ const testExplosions = (t: Suite): void => {
 const testBullets = (t: Suite): void => {
   const crack = bulletCrack(RATE, 1)
   t.ok("crack: clean", isSound(crack))
+  // The N: from the top, a quarter of a millisecond straight down to as far below 0.
+  const top = sampleAt(crack, 1)
+  within(t, "crack: starts at its top", top / peakOf(crack), 0.95, 1.0)
+  within(t, "crack: is through 0 halfway down", (sampleAt(crack, 6) + sampleAt(crack, 7)) / top, -0.1, 0.1)
+  within(t, "crack: goes as far below", sampleAt(crack, 12) / top, -1.1, -0.9)
+  within(t, "crack: and is over", sampleAt(crack, 13) / top, -0.1, 0.1)
   within(t, "crack: peaks within a millisecond", toF64(reaches(crack, 1.0)), 0.0, MILLISECOND)
   const whiz = bulletWhiz(RATE, 1)
   t.ok("whiz: clean", isSound(whiz))
@@ -381,9 +392,9 @@ const testBullets = (t: Suite): void => {
   const early = pitchOf(spectrum(cut(spin, 1000), 0), RATE, 500.0, 8000.0)
   const late = pitchOf(spectrum(cut(spin, 24000), 0), RATE, 500.0, 8000.0)
   t.ok("ricochet: its whine falls", late < early * 0.8)
-  within(t, "crack: 0.15 s", toF64(crack.length), 7199.0, 7201.0)
-  within(t, "whiz: 0.3 s", toF64(whiz.length), 14399.0, 14401.0)
-  within(t, "ricochet: 0.8 s", toF64(spin.length), 38399.0, 38401.0)
+  t.ok("crack: 0.15 s", lasts(crack, 0.15))
+  t.ok("whiz: 0.3 s", lasts(whiz, 0.3))
+  t.ok("ricochet: 0.8 s", lasts(spin, 0.8))
   t.ok("ricochet: two seeds are two sounds", alike(spin, ricochet(RATE, 2)) < 0.9)
 }
 
@@ -444,6 +455,18 @@ const testLimits = (t: Suite): void => {
       clean = clean && badSamples(xs) === 0 && peakOf(xs) <= LOUDEST && peakOf(xs) > 0.0
     }
     t.ok(`guns at ${rate} samples a second`, clean)
+    const others = [grenade(rate, Grenade.Ringing, 1), bomb(rate, Bomb.Beep, 1), bulletCrack(rate, 1)]
+    let heardAll = true
+    for (const xs of others) {
+      heardAll = heardAll && badSamples(xs) === 0 && peakOf(xs) <= LOUDEST && peakOf(xs) > 0.25
+    }
+    t.ok(`ringing, a beep and a crack at ${rate} samples a second`, heardAll)
+    // Each seed has its own hiss, which can be loud on one sample by chance.
+    let shocked = true
+    for (const seed of manySeeds()) {
+      shocked = shocked && sampleAt(bulletCrack(rate, seed), 1) > 0.5
+    }
+    t.ok(`a crack starts with its shock at ${rate} samples a second`, shocked)
   }
   let clean = true
   for (const seed of manySeeds()) {
@@ -571,15 +594,15 @@ const heard = (world: SoundWorld, seconds: f64): f32[] => {
   return out
 }
 
-/** Check the times of one shot against the geometry. */
-const timed = (t: Suite, name: string, range: Range): void => {
+/** Check the times of one shot against the geometry; `waits` is the longest the shot itself is held back. */
+const timed = (t: Suite, name: string, range: Range, waits: f64): void => {
   const crack = range.arrival(1)
   const blast = range.arrival(0)
   const gap = range.callFrom(0.0) - range.soonest()
   t.ok(`${name}: the crack comes first`, crack < blast && gap > 0.0)
   within(t, `${name}: the gap is the geometry's, ±1 ms`, blast - crack - gap, -MILLISECOND, MILLISECOND)
   const due = range.start + Math.max(range.callFrom(0.0) - range.lead, 0.0)
-  within(t, `${name}: the blast waits no longer than the lead`, blast - due, -MILLISECOND, range.lead + MILLISECOND)
+  within(t, `${name}: the blast waits no longer than it may`, blast - due, -MILLISECOND, waits + MILLISECOND)
 }
 
 const testWorld = (t: Suite): void => {
@@ -589,17 +612,17 @@ const testWorld = (t: Suite): void => {
     a.lead = lead
     a.ex = 3.0
     a.ez = -100.0
-    timed(t, `lead ${lead}, 100 m down and 3 m aside`, a)
+    timed(t, `lead ${lead}, 100 m down and 3 m aside`, a, 0.0)
     a.ex = -40.0
     a.ey = 5.0
     a.ez = -300.0
-    timed(t, `lead ${lead}, 300 m down and 40 m aside`, a)
+    timed(t, `lead ${lead}, 300 m down and 40 m aside`, a, 0.0)
     // The crack is so near and so soon that the shot itself has to wait.
     a.ex = 1.0
     a.ey = 0.0
     a.ez = -8.0
     a.start = SOUND_NOW
-    timed(t, `lead ${lead}, 8 m down and fired now`, a)
+    timed(t, `lead ${lead}, 8 m down and fired now`, a, lead)
   }
   const b = new Range()
   b.gun = Gun.Sniper
@@ -609,12 +632,12 @@ const testWorld = (t: Suite): void => {
   b.ex = 130.0
   b.ey = 40.0
   b.ez = -150.0
-  timed(t, "a direction of any length", b)
+  timed(t, "a direction of any length", b, 0.0)
   b.gun = Gun.Smg
   b.ex = 95.0
   b.ey = 30.0
   b.ez = -120.0
-  timed(t, "a bullet hardly faster than sound", b)
+  timed(t, "a bullet hardly faster than sound", b, 0.0)
 }
 
 const testWhiz = (t: Suite): void => {
@@ -656,6 +679,11 @@ const testCounts = (t: Suite): void => {
   t.eqI32("no direction is a blast alone", voices(a), 1)
   a.dz = NAN
   t.eqI32("a direction that is not a number is a blast alone", voices(a), 1)
+  const lengths: f64[] = [-1e200, -1e-200]
+  for (const length of lengths) {
+    a.dz = length
+    t.eqI32(`a direction ${length} long`, voices(a), 3)
+  }
   a.dz = -1.0
   a.ex = 50.0
   a.ez = -10.0
@@ -669,6 +697,11 @@ const testCounts = (t: Suite): void => {
   a.start = 4800.0
   a.bulletSpeed = 0.0
   t.eqI32("a bullet that does not fly is a blast alone", voices(a), 1)
+  // 200 m in just over ten seconds, and in just under.
+  a.bulletSpeed = 19.9
+  t.eqI32("a bullet ten seconds away does not whiz", voices(a), 1)
+  a.bulletSpeed = 20.1
+  t.eqI32("a slow one that is sooner does", voices(a), 2)
   a.bulletSpeed = 342.0
   a.reach = INFINITE
   t.eqI32("at 342 m/s there is no crack", voices(a), 2)

@@ -180,14 +180,15 @@ the same noise twice.
 For the sounds most games need, you do not have to join the parts yourself.
 `nish/sound/foley` makes footsteps, hits, scrapes and breaks, and
 `nish/sound/effects` makes the short sounds a game answers with.
-[`nish/sound/guns`](#guns-grenades-and-a-bomb) makes gunfire and explosions, and
-puts a shot in the world. Each call returns one whole sound as a new `f32[]`, so
-call it while the game loads and play the result later, as with the bell above.
+[`nish/sound/guns`](#guns-grenades-and-a-bomb) makes gunfire and explosions. Each
+call that makes a sound returns the whole of it as a new `f32[]`, so call it while
+the game loads and play the result later, as with the bell above.
 
-The last number of every call is a **seed**. The same seed gives the same sound
-every time. Another seed gives another sound of the same kind, as two real steps
-on the same gravel are never quite alike. An effect whose `vary` you set to 0 can
-sound the same with every seed.
+The last number of each of those calls is a **seed**. The same seed gives the same
+sound every time. Another seed is there to give another sound of the same kind, as
+two real steps on the same gravel are never quite alike. Some sounds can be the
+same with every seed: plain tones, such as the beep of the bomb, and an effect
+whose `vary` you set to 0.
 
 ## Footsteps
 
@@ -795,9 +796,10 @@ a bang after 35 hundredths of a second
 a bang after 85 hundredths of a second
 ```
 
-A bullet that passes within 5 metres of the listener is also heard to whiz. A
-bullet slower than sound, such as the pistol's, has no crack. To change that, set
-`bulletSpeed` in the `GunSound` before you make the `WorldGun`.
+A bullet that passes within 5 metres of the listener is also heard to whiz, unless
+it takes more than 10 seconds to get there. A bullet slower than sound, such as
+the pistol's, has no crack. To change that, set `bulletSpeed` in the `GunSound`
+before you make the `WorldGun`.
 
 The bullet is taken to fly straight and at one speed. Whenever you give the world
 a lead with `setLead`, give the same number to the gun's `lead`. Without it, the
@@ -807,6 +809,7 @@ it returns, which is the blast's.
 
 To listen to any sound in the library, build
 [`examples/sound/wav.ts`](https://github.com/amritk/nish/blob/main/examples/sound/wav.ts)
-and give it the name of a sound. It writes a WAV file that any player opens. The
+and run it with the name of a sound and of the file to write. The file is a WAV
+file, which any player opens. Run it with neither to see the names. The
 [`nish/sound/guns` reference](../../reference/sound/guns.md) lists every gun,
 sound and field with its range.

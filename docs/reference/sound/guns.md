@@ -66,7 +66,7 @@ How long each sound of a bomb is.
 
 <scalar-card title="bullet​Crack" icon="phosphor/regular/function" href="#bulletcrack">
 
-The crack of a bullet that is faster than sound: the N-shaped wave of its shock and the short hiss after it.
+The crack of a bullet that is faster than sound: the N-shaped wave of its shock, a quarter of a millisecond long, and the short hiss after it.
 
 </scalar-card>
 
@@ -246,8 +246,8 @@ its length in seconds, the same for every seed
 ### bulletCrack
 
 The crack of a bullet that is faster than sound: the N-shaped wave of its
-shock and the short hiss after it. It lasts 0.15 s, and the wave itself about
-a quarter of a millisecond.
+shock, a quarter of a millisecond long, and the short hiss after it. It lasts
+0.15 s.
 
 ```ts
 const bulletCrack: (rate: i32, seed: i32) => f32[]
@@ -484,9 +484,9 @@ Fire a gun in the world. It plays the blast at the muzzle. It also plays:
 
 - the crack, when the bullet is faster than sound and its shock cone passes
   the listener, at the point of the path the shock leaves for the listener;
-- the whiz, when the bullet passes within 5 metres, at the nearest point. It
-  swells for 0.08 s first, so a bullet that arrives sooner than that is
-  already past when its whiz is loudest.
+- the whiz, when the bullet passes within 5 metres and within 10 seconds, at
+  the nearest point. It swells for 0.08 s first, so the loudest part can
+  come late when the bullet passes very soon after the shot.
 
 The time from the crack to the blast is what the distances make it, to within
 a millisecond. The bullet is taken to fly straight and not slow down. When the
@@ -643,7 +643,7 @@ class WorldGun
 | `new WorldGun(world: SoundWorld, sound: GunSound, seed: i32)` | Make the sounds and add them to the world: four takes of the shot, a crack and a whiz. When the world has no room for one of them, it is not heard. Do it at load: the memory they are worked out in stays in use after it. |
 | `bulletSpeed: f64` | How fast the bullet flies, in metres a second, as `GunSound` gave it. |
 | `crackVolume: f64` | How loud the crack is one metre from the path, the same way. |
-| `lead: f64` | The lead the world has, in frames. Give it what `setLead` was given: without it, the crack of a bullet that passes near comes in late. |
+| `lead: f64` | The lead the world has, in frames. Give it what `setLead` was given: with any other number, the crack of a bullet that passes near comes too soon or too late. |
 | `volume: f64` | How loud the blast is one metre from the muzzle: the `volume` of `playAt`. |
 | `whizVolume: f64` | How loud the whiz is one metre from the path, the same way. |
 | `crackSound(): i32` | The sound of the crack. |
