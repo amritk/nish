@@ -79,8 +79,10 @@ column is against OpenSSL's scalar assembly. Two things in
   products of 64 × 64 → 128 through the `mulHigh` builtin and two narrow ones.
   Sealing 16 KiB and 1 MiB is 1.12x to 1.16x as fast at the minimum over two
   runs
-  ([the measurement](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3)). wasm32
-  and Node keep the 26-bit limbs. Poly1305 stays in Nish under the kernel too
+  ([the measurement](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3)). A later
+  run there, on another CPU than the table above, puts Nish portable 1.84x to
+  2.14x behind the fastest portable twin from 1350 B up. wasm32 and Node keep
+  the 26-bit limbs. Poly1305 stays in Nish under the kernel too
   ([wp38-simd.md](https://github.com/amritk/nish/blob/main/docs/wp38-simd.md) §3.1 timed a C copy and found it within the
   noise), so it is a floor under both columns.
 
