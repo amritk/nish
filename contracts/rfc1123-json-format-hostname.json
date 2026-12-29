@@ -4,7 +4,7 @@
   "source": {
     "title": "Host Names for nish/json-format",
     "main": "rfc1123-json-format-hostname",
-    "sha256": "b9c462d3035341fdc2521a39d5176e7d6adff10b970c418b9eac9836758d84f8"
+    "sha256": "bd660f7875d22512e8970ea18a66110dadf18caaef51b866a2cec0686f6ef850"
   },
   "sources": [
     {
@@ -1580,6 +1580,28 @@
     {
       "name": "JSON_FORMAT_REGEX",
       "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 486,
+      "reason": "Equivalent: every range starts at 0 or later, and one that is empty or ends before 1 is refused by the last comparison."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 494,
+      "reason": "Equivalent: a label of four characters with its last a hyphen is refused above, and one of three has the delimiter after it, or -1 at the end of the text, where its fourth character would be."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 505,
+      "reason": "Equivalent: an empty range has no unit to read and its one label is refused as empty, and `isHostname` passes a range that starts at 0, where the sum and the difference are one number."
     }
   ]
 }

@@ -4,7 +4,7 @@
   "source": {
     "title": "Dotted-Quad IPv4 Addresses for nish/json-format",
     "main": "rfc2673-json-format-ipv4",
-    "sha256": "6e8b1b5ff3f62bb34bb8bba3658fffbe592aa173ca3b00afa69788d7e9377fe7"
+    "sha256": "25833979057e0e0a32c4bba0d41d156713e9e5f1e794cffdd1cfc6b2a504bcd7"
   },
   "sources": [
     {
@@ -262,6 +262,25 @@
       "args": [
         {
           "str": "1.0.0.1000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-WRAP",
+      "title": "a part that is 1 in 32 bits",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.4294967297.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.4294967297.0.1"
         }
       ],
       "expect": {
@@ -1244,6 +1263,23 @@
     {
       "name": "JSON_FORMAT_REGEX",
       "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     }
   ]
 }

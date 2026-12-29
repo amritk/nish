@@ -1,0 +1,19 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    }
+  ]
+}

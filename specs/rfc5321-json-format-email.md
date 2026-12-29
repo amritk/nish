@@ -83,6 +83,11 @@ lengths below, and true when it also passes the rules of {{narrower}}.
 `atext` is RFC 5322's: the letters, the digits and the 19 marks the properties
 below name. The 64 octets count the quotes of a quoted string.
 
+Only the lengths of the local part and of the domain are checked. The limit of
+256 octets {{Section 4.5.3.1.3 of RFC5321}} puts on a path, which is a mailbox in
+angle brackets with any source route, is not, so a string isEmail answers true
+for can be too long for a path.
+
 # The Domain
 
 > Domain = sub-domain \*("." sub-domain)
@@ -124,8 +129,8 @@ below name. The 64 octets count the quotes of a quoted string.
 {: #R-DCONTENT gi="blockquote"}
 
 An address after `IPv6:` is read as RFC 4291 writes one, so `::` may stand for a
-single group. The comment on `IPv6-comp` asks for two, but the text is also a
-`General-address-literal`, so the grammar has it either way. A tag is not looked
+single group. The comments on `IPv6-comp` and `IPv6v4-comp` ask for two, but the
+text is also a `General-address-literal`, so the grammar has it either way. A tag is not looked
 up in IANA's registry.
 
 # Narrower Than the Grammar {#narrower}
@@ -266,6 +271,7 @@ joe@[tag:a\b]
 | M-V6-NO-TAG | `isEmail("joe@[::1]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[::1]"'` | an IPv6 address with no tag |
 | M-V6-EMPTY | `isEmail("joe@[IPv6:]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:]"'` | the tag and no address |
 | M-V6-TEXT | `isEmail("joe@[IPv6:zzz]")` | `false` | R-V6-TAG | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:zzz]"'` | the tag and no IPv6 address |
+| M-V6-TEXT-CASE | `isEmail("joe@[ipv6:zzz]")` | `false` | R-V6-TAG | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[ipv6:zzz]"'` | the tag in another case and no IPv6 address |
 | M-V6-V4 | `isEmail("joe@[IPv6:1.2.3.4]")` | `false` | R-V6-TAG | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1.2.3.4]"'` | the tag and an IPv4 address |
 | M-TAG-JPV6 | `isEmail("joe@[JPv6:zzz]")` | `true` | R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[JPv6:zzz]"'` | another first letter, and so another tag |
 | M-TAG-IQV6 | `isEmail("joe@[IQv6:zzz]")` | `true` | R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IQv6:zzz]"'` | another second letter |
@@ -299,6 +305,7 @@ joe@[tag:a\b]
 | M4-Q-999 | `isEmail("joe@[1.999.0.1]")` | `false` | R-V4 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.999.0.1]"'` | three nines |
 | M4-Q-FOUR-DIGITS | `isEmail("joe@[1.1000.0.1]")` | `false` | R-V4 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.1000.0.1]"'` | a part of four digits |
 | M4-Q-FOUR-LAST | `isEmail("joe@[1.0.0.1000]")` | `false` | R-V4 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.0.0.1000]"'` | a last part of four digits |
+| M4-Q-WRAP | `isEmail("joe@[1.4294967297.0.1]")` | `false` | R-V4 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.4294967297.0.1]"'` | a part that is 1 in 32 bits |
 | M4-Q-LEAD-FIRST | `isEmail("joe@[01.2.3.4]")` | `false` | R-V4, R-SNUM-ZERO | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[01.2.3.4]"'` | a leading zero in the first part |
 | M4-Q-LEAD-LAST | `isEmail("joe@[1.2.3.04]")` | `false` | R-V4, R-SNUM-ZERO | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.2.3.04]"'` | a leading zero in the last part |
 | M4-Q-LEAD-THREE | `isEmail("joe@[1.2.034.4]")` | `false` | R-V4, R-SNUM-ZERO | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[1.2.034.4]"'` | a leading zero before two digits |
@@ -331,10 +338,10 @@ joe@[tag:a\b]
 | M6-A-LOWER | `isEmail("joe@[IPv6:2001:db8::8:800:200c:417a]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:2001:db8::8:800:200c:417a]"'` | lower-case digits |
 | M6-A-LEADING-ZEROS | `isEmail("joe@[IPv6:2001:0db8:0000:0000:0008:0800:200c:417a]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:2001:0db8:0000:0000:0008:0800:200c:417a]"'` | four digits in every field |
 | M6-A-TRAILING | `isEmail("joe@[IPv6:2001:db8::]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:2001:db8::]"'` | trailing zeros compressed |
-| M6-A-ONE-LAST | `isEmail("joe@[IPv6:1:2:3:4:5:6:7::]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7::]"'` | `::` for one group at the end |
-| M6-A-ONE-FIRST | `isEmail("joe@[IPv6:::2:3:4:5:6:7:8]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::2:3:4:5:6:7:8]"'` | `::` for one group at the start |
-| M6-A-ONE-MIDDLE | `isEmail("joe@[IPv6:1:2:3::5:6:7:8]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3::5:6:7:8]"'` | `::` for one group in the middle |
-| M6-A-MIXED-ONE | `isEmail("joe@[IPv6:1:2:3:4:5::1.2.3.4]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5::1.2.3.4]"'` | `::` for one group before four decimal bytes |
+| M6-A-ONE-LAST | `isEmail("joe@[IPv6:1:2:3:4:5:6:7::]")` | `true` | R-V6, R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7::]"'` | `::` for one group at the end |
+| M6-A-ONE-FIRST | `isEmail("joe@[IPv6:::2:3:4:5:6:7:8]")` | `true` | R-V6, R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::2:3:4:5:6:7:8]"'` | `::` for one group at the start |
+| M6-A-ONE-MIDDLE | `isEmail("joe@[IPv6:1:2:3::5:6:7:8]")` | `true` | R-V6, R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3::5:6:7:8]"'` | `::` for one group in the middle |
+| M6-A-MIXED-ONE | `isEmail("joe@[IPv6:1:2:3:4:5::1.2.3.4]")` | `true` | R-V6, R-GENERAL | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5::1.2.3.4]"'` | `::` for one group before four decimal bytes |
 | M6-A-SEVEN | `isEmail("joe@[IPv6:1:2:3:4:5:6:7]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7]"'` | seven groups |
 | M6-A-NINE | `isEmail("joe@[IPv6:1:2:3:4:5:6:7:8:9]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7:8:9]"'` | nine groups |
 | M6-A-TEN | `isEmail("joe@[IPv6:1:2:3:4:5:6:7:8:9:a]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7:8:9:a]"'` | ten groups |
@@ -346,6 +353,7 @@ joe@[tag:a\b]
 | M6-A-TRIPLE | `isEmail("joe@[IPv6::::1]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6::::1]"'` | three colons |
 | M6-A-TRIPLE-END | `isEmail("joe@[IPv6:1:::]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:::]"'` | three colons at the end |
 | M6-A-COLON | `isEmail("joe@[IPv6::]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6::]"'` | one colon |
+| M6-A-COLON-GROUP | `isEmail("joe@[IPv6::1]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6::1]"'` | one colon before a last group |
 | M6-A-COLON-FIRST | `isEmail("joe@[IPv6::1:2:3:4:5:6:7]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6::1:2:3:4:5:6:7]"'` | an empty first field |
 | M6-A-COLON-LAST | `isEmail("joe@[IPv6:1:2:3:4:5:6:7:]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7:]"'` | an empty last field |
 | M6-A-COLON-NINTH | `isEmail("joe@[IPv6:1:2:3:4:5:6:7:8:]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7:8:]"'` | a colon after eight groups |
@@ -356,7 +364,7 @@ joe@[tag:a\b]
 | M6-A-G | `isEmail("joe@[IPv6:::g]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::g]"'` | the letter after f |
 | M6-A-G-UPPER | `isEmail("joe@[IPv6:::G]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::G]"'` | the letter after F |
 | M6-A-AT | `isEmail("joe@[IPv6:::@]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::@]"'` | the character before A |
-| M6-A-BACKTICK-NEXT | `isEmail("joe@[IPv6:::/]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::/]"'` | the character before 0 |
+| M6-A-SLASH | `isEmail("joe@[IPv6:::/]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::/]"'` | the character before 0 |
 | M6-A-SEMICOLON | `isEmail("joe@[IPv6:1;2:3:4:5:6:7:8]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1;2:3:4:5:6:7:8]"'` | a semicolon for a colon |
 | M6-A-ONE-FIELD | `isEmail("joe@[IPv6:1]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1]"'` | one field |
 | M6-A-QUAD-SEVEN | `isEmail("joe@[IPv6:1:2:3:4:5:6:7:1.2.3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:1:2:3:4:5:6:7:1.2.3.4]"'` | seven groups and four decimal bytes |
@@ -373,6 +381,9 @@ joe@[tag:a\b]
 | M6-A-QUAD-HEX | `isEmail("joe@[IPv6:::a.2.3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::a.2.3.4]"'` | a hexadecimal digit in a decimal byte |
 | M6-A-QUAD-DOTS | `isEmail("joe@[IPv6:::1..3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1..3.4]"'` | an empty decimal byte |
 | M6-A-QUAD-LONG | `isEmail("joe@[IPv6:::1.2.3.1000]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.1000]"'` | a decimal byte of four digits |
+| M6-A-QUAD-COMMA | `isEmail("joe@[IPv6:::1.2,3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2,3.4]"'` | a comma for a dot between decimal bytes |
+| M6-A-QUAD-SLASH-AFTER | `isEmail("joe@[IPv6:::1.2.3.1/]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.1/]"'` | the character before 0 after a digit of a decimal byte |
+| M6-A-QUAD-WRAP | `isEmail("joe@[IPv6:::1.2.3.4294967297]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.4294967297]"'` | a decimal byte that is 1 in 32 bits |
 | M6-A-QUAD-ZEROS | `isEmail("joe@[IPv6:::0.0.0.0]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::0.0.0.0]"'` | decimal bytes of zero |
 | M6-A-QUAD-ONES | `isEmail("joe@[IPv6:::255.255.255.255]")` | `true` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::255.255.255.255]"'` | decimal bytes at their greatest value |
 | M6-A-QUAD-NO-BYTE | `isEmail("joe@[IPv6:::1.2.3.:]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.:]"'` | the character after 9 for a decimal byte |

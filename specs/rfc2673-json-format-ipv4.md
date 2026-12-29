@@ -107,6 +107,7 @@ source is a reference written from its grammar, which also stops unless Python's
 | Q-999 | `isIpv4("1.999.0.1")` | `false` | R-RANGE | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.999.0.1"'` | three nines |
 | Q-FOUR-DIGITS | `isIpv4("1.1000.0.1")` | `false` | R-DECBYTE | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.1000.0.1"'` | a part of four digits |
 | Q-FOUR-LAST | `isIpv4("1.0.0.1000")` | `false` | R-DECBYTE | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.0.0.1000"'` | a last part of four digits |
+| Q-WRAP | `isIpv4("1.4294967297.0.1")` | `false` | R-DECBYTE | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.4294967297.0.1"'` | a part that is 1 in 32 bits |
 | Q-LEAD-FIRST | `isIpv4("01.2.3.4")` | `false` | R-LEADING-ZERO | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"01.2.3.4"'` | a leading zero in the first part |
 | Q-LEAD-LAST | `isIpv4("1.2.3.04")` | `false` | R-LEADING-ZERO | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.2.3.04"'` | a leading zero in the last part |
 | Q-LEAD-THREE | `isIpv4("1.2.034.4")` | `false` | R-LEADING-ZERO | `python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '"1.2.034.4"'` | a leading zero before two digits |

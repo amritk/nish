@@ -10,6 +10,7 @@ local part and domain. It uses the standard library only and shares no code
 with std/json-format.ts.
 """
 
+import email.errors
 import email.headerregistry
 import ipaddress
 import json
@@ -61,7 +62,11 @@ def is_addr_spec(text):
     local, domain = match.groups()
     if local.startswith('"'):
         local = re.sub(r"\\(.)", r"\1", local[1:-1])
-    address = email.headerregistry.Address(addr_spec=text)
+    try:
+        address = email.headerregistry.Address(addr_spec=text)
+    except (ValueError, email.errors.MessageError) as error:
+        # It decodes an RFC 2047 encoded word, such as `=?utf-8?q?a?=`, in an atom.
+        sys.exit(f"email.headerregistry does not read {text!r}: {error!r}")
     if (address.username, address.domain) != (local, domain):
         sys.exit(f"email.headerregistry reads {text!r} as {address!r}")
     return True

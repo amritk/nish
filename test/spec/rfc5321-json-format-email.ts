@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 8a7ccb1427d88c45d8114d2c3ba15e485b0c2c7a62b7db19cb8c0171b597a61e
+// vector-contract-sha256: 902689596d676ea145939cddd15360f98c6db31047b5a56f112ebd79d99e3614
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -438,6 +438,15 @@ const clause_M_V6_EMPTY = (t: Suite): boolean => t.eqBool("[M-V6-EMPTY] the tag 
 const clause_M_V6_TEXT = (t: Suite): boolean => t.eqBool("[M-V6-TEXT] the tag and no IPv6 address (R-V6-TAG)", isEmail("joe@[IPv6:zzz]"), false);
 
 /**
+ * the tag in another case and no IPv6 address
+ *
+ * R-V6-TAG — rfc5321-json-format-email §7, MUST:
+ *   isEmail MUST answer false when an address literal starts with the tag
+ *   IPv6:, in any case, and no IPv6 address follows it.
+ */
+const clause_M_V6_TEXT_CASE = (t: Suite): boolean => t.eqBool("[M-V6-TEXT-CASE] the tag in another case and no IPv6 address (R-V6-TAG)", isEmail("joe@[ipv6:zzz]"), false);
+
+/**
  * the tag and an IPv4 address
  *
  * R-V6-TAG — rfc5321-json-format-email §7, MUST:
@@ -710,6 +719,14 @@ const clause_M4_Q_FOUR_DIGITS = (t: Suite): boolean => t.eqBool("[M4-Q-FOUR-DIGI
  *   IPv4-address-literal = Snum 3("." Snum)
  */
 const clause_M4_Q_FOUR_LAST = (t: Suite): boolean => t.eqBool("[M4-Q-FOUR-LAST] a last part of four digits (R-V4)", isEmail("joe@[1.0.0.1000]"), false);
+
+/**
+ * a part that is 1 in 32 bits
+ *
+ * R-V4 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv4-address-literal = Snum 3("." Snum)
+ */
+const clause_M4_Q_WRAP = (t: Suite): boolean => t.eqBool("[M4-Q-WRAP] a part that is 1 in 32 bits (R-V4)", isEmail("joe@[1.4294967297.0.1]"), false);
 
 /**
  * a leading zero in the first part
@@ -988,32 +1005,44 @@ const clause_M6_A_TRAILING = (t: Suite): boolean => t.eqBool("[M6-A-TRAILING] tr
  *
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
  *   IPv6-address-literal = "IPv6:" IPv6-addr
+ *
+ * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
+ *   General-address-literal = Standardized-tag ":" 1*dcontent
  */
-const clause_M6_A_ONE_LAST = (t: Suite): boolean => t.eqBool("[M6-A-ONE-LAST] :: for one group at the end (R-V6)", isEmail("joe@[IPv6:1:2:3:4:5:6:7::]"), true);
+const clause_M6_A_ONE_LAST = (t: Suite): boolean => t.eqBool("[M6-A-ONE-LAST] :: for one group at the end (R-V6, R-GENERAL)", isEmail("joe@[IPv6:1:2:3:4:5:6:7::]"), true);
 
 /**
  * :: for one group at the start
  *
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
  *   IPv6-address-literal = "IPv6:" IPv6-addr
+ *
+ * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
+ *   General-address-literal = Standardized-tag ":" 1*dcontent
  */
-const clause_M6_A_ONE_FIRST = (t: Suite): boolean => t.eqBool("[M6-A-ONE-FIRST] :: for one group at the start (R-V6)", isEmail("joe@[IPv6:::2:3:4:5:6:7:8]"), true);
+const clause_M6_A_ONE_FIRST = (t: Suite): boolean => t.eqBool("[M6-A-ONE-FIRST] :: for one group at the start (R-V6, R-GENERAL)", isEmail("joe@[IPv6:::2:3:4:5:6:7:8]"), true);
 
 /**
  * :: for one group in the middle
  *
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
  *   IPv6-address-literal = "IPv6:" IPv6-addr
+ *
+ * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
+ *   General-address-literal = Standardized-tag ":" 1*dcontent
  */
-const clause_M6_A_ONE_MIDDLE = (t: Suite): boolean => t.eqBool("[M6-A-ONE-MIDDLE] :: for one group in the middle (R-V6)", isEmail("joe@[IPv6:1:2:3::5:6:7:8]"), true);
+const clause_M6_A_ONE_MIDDLE = (t: Suite): boolean => t.eqBool("[M6-A-ONE-MIDDLE] :: for one group in the middle (R-V6, R-GENERAL)", isEmail("joe@[IPv6:1:2:3::5:6:7:8]"), true);
 
 /**
  * :: for one group before four decimal bytes
  *
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
  *   IPv6-address-literal = "IPv6:" IPv6-addr
+ *
+ * R-GENERAL — RFC 5321 §4.1.3, DEFINITION:
+ *   General-address-literal = Standardized-tag ":" 1*dcontent
  */
-const clause_M6_A_MIXED_ONE = (t: Suite): boolean => t.eqBool("[M6-A-MIXED-ONE] :: for one group before four decimal bytes (R-V6)", isEmail("joe@[IPv6:1:2:3:4:5::1.2.3.4]"), true);
+const clause_M6_A_MIXED_ONE = (t: Suite): boolean => t.eqBool("[M6-A-MIXED-ONE] :: for one group before four decimal bytes (R-V6, R-GENERAL)", isEmail("joe@[IPv6:1:2:3:4:5::1.2.3.4]"), true);
 
 /**
  * seven groups
@@ -1104,6 +1133,14 @@ const clause_M6_A_TRIPLE_END = (t: Suite): boolean => t.eqBool("[M6-A-TRIPLE-END
 const clause_M6_A_COLON = (t: Suite): boolean => t.eqBool("[M6-A-COLON] one colon (R-V6)", isEmail("joe@[IPv6::]"), false);
 
 /**
+ * one colon before a last group
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_M6_A_COLON_GROUP = (t: Suite): boolean => t.eqBool("[M6-A-COLON-GROUP] one colon before a last group (R-V6)", isEmail("joe@[IPv6::1]"), false);
+
+/**
  * an empty first field
  *
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
@@ -1189,7 +1226,7 @@ const clause_M6_A_AT = (t: Suite): boolean => t.eqBool("[M6-A-AT] the character 
  * R-V6 — RFC 5321 §4.1.3, DEFINITION:
  *   IPv6-address-literal = "IPv6:" IPv6-addr
  */
-const clause_M6_A_BACKTICK_NEXT = (t: Suite): boolean => t.eqBool("[M6-A-BACKTICK-NEXT] the character before 0 (R-V6)", isEmail("joe@[IPv6:::/]"), false);
+const clause_M6_A_SLASH = (t: Suite): boolean => t.eqBool("[M6-A-SLASH] the character before 0 (R-V6)", isEmail("joe@[IPv6:::/]"), false);
 
 /**
  * a semicolon for a colon
@@ -1318,6 +1355,30 @@ const clause_M6_A_QUAD_DOTS = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-DOTS] 
  *   IPv6-address-literal = "IPv6:" IPv6-addr
  */
 const clause_M6_A_QUAD_LONG = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-LONG] a decimal byte of four digits (R-V6)", isEmail("joe@[IPv6:::1.2.3.1000]"), false);
+
+/**
+ * a comma for a dot between decimal bytes
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_M6_A_QUAD_COMMA = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-COMMA] a comma for a dot between decimal bytes (R-V6)", isEmail("joe@[IPv6:::1.2,3.4]"), false);
+
+/**
+ * the character before 0 after a digit of a decimal byte
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_M6_A_QUAD_SLASH_AFTER = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-SLASH-AFTER] the character before 0 after a digit of a decimal byte (R-V6)", isEmail("joe@[IPv6:::1.2.3.1/]"), false);
+
+/**
+ * a decimal byte that is 1 in 32 bits
+ *
+ * R-V6 — RFC 5321 §4.1.3, DEFINITION:
+ *   IPv6-address-literal = "IPv6:" IPv6-addr
+ */
+const clause_M6_A_QUAD_WRAP = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-WRAP] a decimal byte that is 1 in 32 bits (R-V6)", isEmail("joe@[IPv6:::1.2.3.4294967297]"), false);
 
 /**
  * decimal bytes of zero
@@ -3093,6 +3154,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M_V6_NO_TAG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_TEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M_V6_TEXT_CASE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_V4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_TAG_JPV6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_TAG_IQV6(t) ? "1" : "0"}`;
@@ -3126,6 +3188,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M4_Q_999(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_FOUR_DIGITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_FOUR_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M4_Q_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_THREE(t) ? "1" : "0"}`;
@@ -3173,6 +3236,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_TRIPLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_TRIPLE_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_COLON_GROUP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_NINTH(t) ? "1" : "0"}`;
@@ -3183,7 +3247,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_G(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_G_UPPER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_AT(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_M6_A_BACKTICK_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_SLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_SEMICOLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_ONE_FIELD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_SEVEN(t) ? "1" : "0"}`;
@@ -3200,6 +3264,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_QUAD_HEX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_COMMA(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_SLASH_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_ONES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_NO_BYTE(t) ? "1" : "0"}`;

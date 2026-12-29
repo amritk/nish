@@ -4,7 +4,7 @@
   "source": {
     "title": "IPv6 Addresses in Text for nish/json-format",
     "main": "rfc4291-json-format-ipv6",
-    "sha256": "6fe796b8130fb07fa8a2c9bbb5da5acc349a9a9a029d525004a531e9aa1d3f3f"
+    "sha256": "ffdae80ac5e8dbeec3785a388fee6abe7229125bb05ddb1b9a7867fadb5916d0"
   },
   "sources": [
     {
@@ -683,6 +683,25 @@
     },
     {
       "kind": "vector",
+      "id": "A-COLON-GROUP",
+      "title": "one colon before a last group",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\":1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ":1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "A-COLON-FIRST",
       "title": "an empty first field",
       "covers": ["R-NUMERAL"],
@@ -873,7 +892,7 @@
     },
     {
       "kind": "vector",
-      "id": "A-BACKTICK-NEXT",
+      "id": "A-SLASH",
       "title": "the character before 0",
       "covers": ["R-PREFERRED"],
       "source": {
@@ -1226,6 +1245,63 @@
       "args": [
         {
           "str": "::1.2.3.1000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-COMMA",
+      "title": "a comma for a dot between decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2,3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2,3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-SLASH-AFTER",
+      "title": "the character before 0 after a digit of a decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.1/\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.1/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-WRAP",
+      "title": "a decimal byte that is 1 in 32 bits",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.4294967297\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.4294967297"
         }
       ],
       "expect": {
@@ -2483,6 +2559,53 @@
     {
       "name": "JSON_FORMAT_REGEX",
       "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 408,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 410,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 417,
+      "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 423,
+      "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 427,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 446,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     }
   ]
 }

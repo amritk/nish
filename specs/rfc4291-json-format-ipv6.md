@@ -149,6 +149,7 @@ source is a reference written from that section, which also stops unless Python'
 | A-TRIPLE | `isIpv6(":::1")` | `false` | R-ONCE | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '":::1"'` | three colons |
 | A-TRIPLE-END | `isIpv6("1:::")` | `false` | R-ONCE | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"1:::"'` | three colons at the end |
 | A-COLON | `isIpv6(":")` | `false` | R-NUMERAL | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '":"'` | one colon |
+| A-COLON-GROUP | `isIpv6(":1")` | `false` | R-NUMERAL | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '":1"'` | one colon before a last group |
 | A-COLON-FIRST | `isIpv6(":1:2:3:4:5:6:7")` | `false` | R-NUMERAL | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '":1:2:3:4:5:6:7"'` | an empty first field |
 | A-COLON-LAST | `isIpv6("1:2:3:4:5:6:7:")` | `false` | R-NUMERAL | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"1:2:3:4:5:6:7:"'` | an empty last field |
 | A-COLON-NINTH | `isIpv6("1:2:3:4:5:6:7:8:")` | `false` | R-NUMERAL | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"1:2:3:4:5:6:7:8:"'` | a colon after eight groups |
@@ -159,7 +160,7 @@ source is a reference written from that section, which also stops unless Python'
 | A-G | `isIpv6("::g")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::g"'` | the letter after f |
 | A-G-UPPER | `isIpv6("::G")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::G"'` | the letter after F |
 | A-AT | `isIpv6("::@")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::@"'` | the character before A |
-| A-BACKTICK-NEXT | `isIpv6("::/")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::/"'` | the character before 0 |
+| A-SLASH | `isIpv6("::/")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::/"'` | the character before 0 |
 | A-SEMICOLON | `isIpv6("1;2:3:4:5:6:7:8")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"1;2:3:4:5:6:7:8"'` | a semicolon for a colon |
 | A-EMPTY | `isIpv6("")` | `false` | R-ANSWER | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '""'` | the empty string |
 | A-ONE-FIELD | `isIpv6("1")` | `false` | R-PREFERRED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"1"'` | one field |
@@ -178,6 +179,9 @@ source is a reference written from that section, which also stops unless Python'
 | A-QUAD-HEX | `isIpv6("::a.2.3.4")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::a.2.3.4"'` | a hexadecimal digit in a decimal byte |
 | A-QUAD-DOTS | `isIpv6("::1..3.4")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1..3.4"'` | an empty decimal byte |
 | A-QUAD-LONG | `isIpv6("::1.2.3.1000")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1.2.3.1000"'` | a decimal byte of four digits |
+| A-QUAD-COMMA | `isIpv6("::1.2,3.4")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1.2,3.4"'` | a comma for a dot between decimal bytes |
+| A-QUAD-SLASH-AFTER | `isIpv6("::1.2.3.1/")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1.2.3.1/"'` | the character before 0 after a digit of a decimal byte |
+| A-QUAD-WRAP | `isIpv6("::1.2.3.4294967297")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1.2.3.4294967297"'` | a decimal byte that is 1 in 32 bits |
 | A-QUAD-ZEROS | `isIpv6("::0.0.0.0")` | `true` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::0.0.0.0"'` | decimal bytes of zero |
 | A-QUAD-ONES | `isIpv6("::255.255.255.255")` | `true` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::255.255.255.255"'` | decimal bytes at their greatest value |
 | A-QUAD-NO-BYTE | `isIpv6("::1.2.3.:")` | `false` | R-MIXED | `python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '"::1.2.3.:"'` | the character after 9 for a decimal byte |

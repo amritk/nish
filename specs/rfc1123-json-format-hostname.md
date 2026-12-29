@@ -69,6 +69,10 @@ and are inside the limits below, in either case of the letters.
 > {{Section 2 of RFC1123}}
 {: #R-63 gi="blockquote"}
 
+The RFC requires it of host software, and means a whole name. One label may have
+63 characters, the most a label of the DNS can hold, so a name of one label meets
+it.
+
 isHostname MUST answer false when a label is longer than 63 characters.
 {: #R-LABEL-LENGTH}
 

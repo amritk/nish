@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 1f4408a4f35b201b35b9c06a5905c5e8347e102b108be141d32280b78009db4e
+// vector-contract-sha256: 1ea2bf6baad6fda4780cd8e792d043c0c29e68a54aa69965a77863225cc4b75d
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -41,7 +41,9 @@ const clause_M_DOTS = (t: Suite): boolean => t.eqBool("[M-DOTS] three atoms (R-D
  * the marks an atom may hold
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_M_ATEXT = (t: Suite): boolean => t.eqBool("[M-ATEXT] the marks an atom may hold (R-ATEXT)", isEmail("!#$%&'*+-/=?^_{}~@example.com"), true);
 
@@ -49,7 +51,9 @@ const clause_M_ATEXT = (t: Suite): boolean => t.eqBool("[M-ATEXT] the marks an a
  * the first and last letters and digits
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_M_EDGES = (t: Suite): boolean => t.eqBool("[M-EDGES] the first and last letters and digits (R-ATEXT)", isEmail("azAZ09@example.com"), true);
 
@@ -122,7 +126,9 @@ const clause_M_EMPTY = (t: Suite): boolean => t.eqBool("[M-EMPTY] the empty stri
  * a space in an atom
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_M_SPACE = (t: Suite): boolean => t.eqBool("[M-SPACE] a space in an atom (R-ATEXT)", isEmail("joe smith@example.com"), false);
 
@@ -130,7 +136,9 @@ const clause_M_SPACE = (t: Suite): boolean => t.eqBool("[M-SPACE] a space in an 
  * letters outside ASCII
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_M_UTF8 = (t: Suite): boolean => t.eqBool("[M-UTF8] letters outside ASCII (R-ATEXT)", isEmail("jösé@example.com"), false);
 
@@ -215,7 +223,8 @@ const clause_M_QUOTED_JOE = (t: Suite): boolean => t.eqBool("[M-QUOTED-JOE] a qu
  *   quoted-string = [CFWS] DQUOTE *([FWS] qcontent) [FWS] DQUOTE [CFWS]
  *
  * R-QTEXT — RFC 5322 §3.2.4, DEFINITION:
- *   qtext = %d33 / ; Printable US-ASCII
+ *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
+ *   %d93-126 / ; "\" or the quote character obs-qtext
  *
  * R-LOCAL — RFC 5322 §3.4.1, DEFINITION:
  *   local-part = dot-atom / quoted-string / obs-local-part
@@ -232,7 +241,8 @@ const clause_M_QUOTED = (t: Suite): boolean => t.eqBool("[M-QUOTED] a space in a
  *   quoted-string = [CFWS] DQUOTE *([FWS] qcontent) [FWS] DQUOTE [CFWS]
  *
  * R-QTEXT — RFC 5322 §3.2.4, DEFINITION:
- *   qtext = %d33 / ; Printable US-ASCII
+ *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
+ *   %d93-126 / ; "\" or the quote character obs-qtext
  */
 const clause_M_QUOTED_AT = (t: Suite): boolean => t.eqBool("[M-QUOTED-AT] an @ in a quoted string (R-QUOTED, R-QTEXT)", isEmail("\"joe@smith\"@example.com"), true);
 
@@ -248,7 +258,8 @@ const clause_M_QUOTED_EMPTY = (t: Suite): boolean => t.eqBool("[M-QUOTED-EMPTY] 
  * the first and last character of each range
  *
  * R-QTEXT — RFC 5322 §3.2.4, DEFINITION:
- *   qtext = %d33 / ; Printable US-ASCII
+ *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
+ *   %d93-126 / ; "\" or the quote character obs-qtext
  */
 const clause_M_QUOTED_EDGES = (t: Suite): boolean => t.eqBool("[M-QUOTED-EDGES] the first and last character of each range (R-QTEXT)", isEmail("\" !#[]~\"@example.com"), true);
 
@@ -288,7 +299,8 @@ const clause_M_QUOTED_LETTERS = (t: Suite): boolean => t.eqBool("[M-QUOTED-LETTE
  * a letter outside ASCII in a quoted string
  *
  * R-QTEXT — RFC 5322 §3.2.4, DEFINITION:
- *   qtext = %d33 / ; Printable US-ASCII
+ *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
+ *   %d93-126 / ; "\" or the quote character obs-qtext
  */
 const clause_M_QUOTED_UTF8 = (t: Suite): boolean => t.eqBool("[M-QUOTED-UTF8] a letter outside ASCII in a quoted string (R-QTEXT)", isEmail("\"é\"@example.com"), false);
 
@@ -336,7 +348,9 @@ const clause_M_QUOTED_ESCAPED_END = (t: Suite): boolean => t.eqBool("[M-QUOTED-E
  * a quote inside an atom
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_M_QUOTED_INSIDE = (t: Suite): boolean => t.eqBool("[M-QUOTED-INSIDE] a quote inside an atom (R-ATEXT)", isEmail("a\"b\"@example.com"), false);
 
@@ -465,6 +479,16 @@ const clause_M_V6_EMPTY = (t: Suite): boolean => t.eqBool("[M-V6-EMPTY] the tag 
 const clause_M_V6_TEXT = (t: Suite): boolean => t.eqBool("[M-V6-TEXT] the tag and no IPv6 address (R-LITERALS)", isEmail("joe@[IPv6:zzz]"), false);
 
 /**
+ * the tag in another case and no IPv6 address
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M_V6_TEXT_CASE = (t: Suite): boolean => t.eqBool("[M-V6-TEXT-CASE] the tag in another case and no IPv6 address (R-LITERALS)", isEmail("joe@[ipv6:zzz]"), false);
+
+/**
  * the tag and an IPv4 address
  *
  * R-LITERALS — rfc5322-json-format-email §5, MUST:
@@ -534,7 +558,7 @@ const clause_M_TAG_IPV66 = (t: Suite): boolean => t.eqBool("[M-TAG-IPV66] anothe
  *
  * R-DTEXT — RFC 5322 §3.4.1, DEFINITION:
  *   dtext = %d33-90 / ; Printable US-ASCII %d94-126 / ; characters not
- *   including
+ *   including obs-dtext ; "[", "]", or "\"
  *
  * R-DOMAIN-LITERAL — RFC 5322 §3.4.1, DEFINITION:
  *   domain-literal = [CFWS] "[" *([FWS] dtext) [FWS] "]" [CFWS]
@@ -789,6 +813,16 @@ const clause_M4_Q_FOUR_DIGITS = (t: Suite): boolean => t.eqBool("[M4-Q-FOUR-DIGI
  *   some dtext.
  */
 const clause_M4_Q_FOUR_LAST = (t: Suite): boolean => t.eqBool("[M4-Q-FOUR-LAST] a last part of four digits (R-LITERALS)", isEmail("joe@[1.0.0.1000]"), false);
+
+/**
+ * a part that is 1 in 32 bits
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M4_Q_WRAP = (t: Suite): boolean => t.eqBool("[M4-Q-WRAP] a part that is 1 in 32 bits (R-LITERALS)", isEmail("joe@[1.4294967297.0.1]"), false);
 
 /**
  * a leading zero in the first part
@@ -1261,6 +1295,16 @@ const clause_M6_A_TRIPLE_END = (t: Suite): boolean => t.eqBool("[M6-A-TRIPLE-END
 const clause_M6_A_COLON = (t: Suite): boolean => t.eqBool("[M6-A-COLON] one colon (R-LITERALS)", isEmail("joe@[IPv6::]"), false);
 
 /**
+ * one colon before a last group
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M6_A_COLON_GROUP = (t: Suite): boolean => t.eqBool("[M6-A-COLON-GROUP] one colon before a last group (R-LITERALS)", isEmail("joe@[IPv6::1]"), false);
+
+/**
  * an empty first field
  *
  * R-LITERALS — rfc5322-json-format-email §5, MUST:
@@ -1368,7 +1412,7 @@ const clause_M6_A_AT = (t: Suite): boolean => t.eqBool("[M6-A-AT] the character 
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
  */
-const clause_M6_A_BACKTICK_NEXT = (t: Suite): boolean => t.eqBool("[M6-A-BACKTICK-NEXT] the character before 0 (R-LITERALS)", isEmail("joe@[IPv6:::/]"), false);
+const clause_M6_A_SLASH = (t: Suite): boolean => t.eqBool("[M6-A-SLASH] the character before 0 (R-LITERALS)", isEmail("joe@[IPv6:::/]"), false);
 
 /**
  * a semicolon for a colon
@@ -1529,6 +1573,36 @@ const clause_M6_A_QUAD_DOTS = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-DOTS] 
  *   some dtext.
  */
 const clause_M6_A_QUAD_LONG = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-LONG] a decimal byte of four digits (R-LITERALS)", isEmail("joe@[IPv6:::1.2.3.1000]"), false);
+
+/**
+ * a comma for a dot between decimal bytes
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M6_A_QUAD_COMMA = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-COMMA] a comma for a dot between decimal bytes (R-LITERALS)", isEmail("joe@[IPv6:::1.2,3.4]"), false);
+
+/**
+ * the character before 0 after a digit of a decimal byte
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M6_A_QUAD_SLASH_AFTER = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-SLASH-AFTER] the character before 0 after a digit of a decimal byte (R-LITERALS)", isEmail("joe@[IPv6:::1.2.3.1/]"), false);
+
+/**
+ * a decimal byte that is 1 in 32 bits
+ *
+ * R-LITERALS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain literal holds none of these: an
+ *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
+ *   some dtext.
+ */
+const clause_M6_A_QUAD_WRAP = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-WRAP] a decimal byte that is 1 in 32 bits (R-LITERALS)", isEmail("joe@[IPv6:::1.2.3.4294967297]"), false);
 
 /**
  * decimal bytes of zero
@@ -2062,7 +2136,9 @@ const clause_P_TAB = (t: Suite): boolean => {
  * every character of atext is an atom alone and among letters
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_P_ATOM = (t: Suite): boolean => {
   const table_a: string[] = [
@@ -2598,7 +2674,9 @@ const clause_P_ATOM = (t: Suite): boolean => {
  * a character outside atext is refused in an atom
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
- *   atext = ALPHA / DIGIT / ; Printable US-ASCII
+ *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
+ *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
+ *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
 const clause_P_NO_ATOM = (t: Suite): boolean => {
   const table_a: string[] = [
@@ -2633,7 +2711,8 @@ const clause_P_NO_ATOM = (t: Suite): boolean => {
  *   quoted-string = [CFWS] DQUOTE *([FWS] qcontent) [FWS] DQUOTE [CFWS]
  *
  * R-QTEXT — RFC 5322 §3.2.4, DEFINITION:
- *   qtext = %d33 / ; Printable US-ASCII
+ *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
+ *   %d93-126 / ; "\" or the quote character obs-qtext
  */
 const clause_P_QUOTED = (t: Suite): boolean => {
   const table_a: string[] = [
@@ -3294,6 +3373,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M_V6_NO_TAG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_TEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M_V6_TEXT_CASE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_V6_V4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_TAG_JPV6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M_TAG_IQV6(t) ? "1" : "0"}`;
@@ -3327,6 +3407,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M4_Q_999(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_FOUR_DIGITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_FOUR_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M4_Q_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M4_Q_LEAD_THREE(t) ? "1" : "0"}`;
@@ -3374,6 +3455,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_TRIPLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_TRIPLE_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_COLON_GROUP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_COLON_NINTH(t) ? "1" : "0"}`;
@@ -3384,7 +3466,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_G(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_G_UPPER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_AT(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_M6_A_BACKTICK_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_SLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_SEMICOLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_ONE_FIELD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_SEVEN(t) ? "1" : "0"}`;
@@ -3401,6 +3483,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_M6_A_QUAD_HEX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_COMMA(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_SLASH_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_M6_A_QUAD_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_ONES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_M6_A_QUAD_NO_BYTE(t) ? "1" : "0"}`;

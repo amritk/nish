@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 2bc72cbc31ad5aa1cdf8780eee7f5a48cf228dac382c7b9d16828f2732e7444d
+// vector-contract-sha256: fdb9bd581547a3290f53aa18f5db38317734a4b9790afc6937689e956e5125f1
 
 import { Suite } from "nish/testing";
 import { isIpv6 } from "nish/json-format";
@@ -329,6 +329,16 @@ const clause_A_TRIPLE_END = (t: Suite): boolean => t.eqBool("[A-TRIPLE-END] thre
 const clause_A_COLON = (t: Suite): boolean => t.eqBool("[A-COLON] one colon (R-NUMERAL)", isIpv6(":"), false);
 
 /**
+ * one colon before a last group
+ *
+ * R-NUMERAL — RFC 4291 §2.2, DEFINITION:
+ *   Note that it is not necessary to write the leading zeros in an
+ *   individual field, but there must be at least one numeral in every field
+ *   (except for the case described in 2.).
+ */
+const clause_A_COLON_GROUP = (t: Suite): boolean => t.eqBool("[A-COLON-GROUP] one colon before a last group (R-NUMERAL)", isIpv6(":1"), false);
+
+/**
  * an empty first field
  *
  * R-NUMERAL — RFC 4291 §2.2, DEFINITION:
@@ -429,7 +439,7 @@ const clause_A_AT = (t: Suite): boolean => t.eqBool("[A-AT] the character before
  *   The preferred form is x:x:x:x:x:x:x:x, where the 'x's are one to four
  *   hexadecimal digits of the eight 16-bit pieces of the address.
  */
-const clause_A_BACKTICK_NEXT = (t: Suite): boolean => t.eqBool("[A-BACKTICK-NEXT] the character before 0 (R-PREFERRED)", isIpv6("::/"), false);
+const clause_A_SLASH = (t: Suite): boolean => t.eqBool("[A-SLASH] the character before 0 (R-PREFERRED)", isIpv6("::/"), false);
 
 /**
  * a semicolon for a colon
@@ -621,6 +631,39 @@ const clause_A_QUAD_DOTS = (t: Suite): boolean => t.eqBool("[A-QUAD-DOTS] an emp
  *   (standard IPv4 representation).
  */
 const clause_A_QUAD_LONG = (t: Suite): boolean => t.eqBool("[A-QUAD-LONG] a decimal byte of four digits (R-MIXED)", isIpv6("::1.2.3.1000"), false);
+
+/**
+ * a comma for a dot between decimal bytes
+ *
+ * R-MIXED — RFC 4291 §2.2, DEFINITION:
+ *   x:x:x:x:x:x:d.d.d.d, where the 'x's are the hexadecimal values of the
+ *   six high-order 16-bit pieces of the address, and the 'd's are the
+ *   decimal values of the four low-order 8-bit pieces of the address
+ *   (standard IPv4 representation).
+ */
+const clause_A_QUAD_COMMA = (t: Suite): boolean => t.eqBool("[A-QUAD-COMMA] a comma for a dot between decimal bytes (R-MIXED)", isIpv6("::1.2,3.4"), false);
+
+/**
+ * the character before 0 after a digit of a decimal byte
+ *
+ * R-MIXED — RFC 4291 §2.2, DEFINITION:
+ *   x:x:x:x:x:x:d.d.d.d, where the 'x's are the hexadecimal values of the
+ *   six high-order 16-bit pieces of the address, and the 'd's are the
+ *   decimal values of the four low-order 8-bit pieces of the address
+ *   (standard IPv4 representation).
+ */
+const clause_A_QUAD_SLASH_AFTER = (t: Suite): boolean => t.eqBool("[A-QUAD-SLASH-AFTER] the character before 0 after a digit of a decimal byte (R-MIXED)", isIpv6("::1.2.3.1/"), false);
+
+/**
+ * a decimal byte that is 1 in 32 bits
+ *
+ * R-MIXED — RFC 4291 §2.2, DEFINITION:
+ *   x:x:x:x:x:x:d.d.d.d, where the 'x's are the hexadecimal values of the
+ *   six high-order 16-bit pieces of the address, and the 'd's are the
+ *   decimal values of the four low-order 8-bit pieces of the address
+ *   (standard IPv4 representation).
+ */
+const clause_A_QUAD_WRAP = (t: Suite): boolean => t.eqBool("[A-QUAD-WRAP] a decimal byte that is 1 in 32 bits (R-MIXED)", isIpv6("::1.2.3.4294967297"), false);
 
 /**
  * decimal bytes of zero
@@ -1674,6 +1717,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_A_TRIPLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_TRIPLE_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_COLON_GROUP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_COLON_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_COLON_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_COLON_NINTH(t) ? "1" : "0"}`;
@@ -1684,7 +1728,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_A_G(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_G_UPPER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_AT(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_A_BACKTICK_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_SLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_SEMICOLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_ONE_FIELD(t) ? "1" : "0"}`;
@@ -1703,6 +1747,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_A_QUAD_HEX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_QUAD_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_QUAD_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_QUAD_COMMA(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_QUAD_SLASH_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_QUAD_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_QUAD_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_QUAD_ONES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_QUAD_NO_BYTE(t) ? "1" : "0"}`;

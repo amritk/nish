@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: d58568d8665a8a84bd56249ff7674e3f171d293bb91ab1a68ba229d3ffdafa2b
+// vector-contract-sha256: 8a9b90129284f62fb19c7bd91407dc43edccca17d9b7924e538f903f32e6820a
 
 import { Suite } from "nish/testing";
 import { isIpv4 } from "nish/json-format";
@@ -107,6 +107,14 @@ const clause_Q_FOUR_DIGITS = (t: Suite): boolean => t.eqBool("[Q-FOUR-DIGITS] a 
  *   decbyte = 1*3DIGIT
  */
 const clause_Q_FOUR_LAST = (t: Suite): boolean => t.eqBool("[Q-FOUR-LAST] a last part of four digits (R-DECBYTE)", isIpv4("1.0.0.1000"), false);
+
+/**
+ * a part that is 1 in 32 bits
+ *
+ * R-DECBYTE — RFC 2673 §3.2, DEFINITION:
+ *   decbyte = 1*3DIGIT
+ */
+const clause_Q_WRAP = (t: Suite): boolean => t.eqBool("[Q-WRAP] a part that is 1 in 32 bits (R-DECBYTE)", isIpv4("1.4294967297.0.1"), false);
 
 /**
  * a leading zero in the first part
@@ -622,6 +630,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_Q_999(t) ? "1" : "0"}`;
   ran = `${ran}${clause_Q_FOUR_DIGITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_Q_FOUR_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_Q_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_Q_LEAD_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_Q_LEAD_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_Q_LEAD_THREE(t) ? "1" : "0"}`;

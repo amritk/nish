@@ -4,7 +4,7 @@
   "source": {
     "title": "Internet Message Addresses for nish/json-format",
     "main": "rfc5322-json-format-email",
-    "sha256": "720640f12165f4bb625e87aeb325209894043b73b49d43a197cd6e12d15a26a3"
+    "sha256": "71f40863e5fbdc772934afbda0fe467270abca1a5c299bc4036fb412f4d6658b"
   },
   "sources": [
     {
@@ -56,7 +56,7 @@
       "source": "rfc5322",
       "section": "3.4.1",
       "level": "DEFINITION",
-      "quote": "dtext = %d33-90 / ; Printable US-ASCII %d94-126 / ; characters not including"
+      "quote": "dtext = %d33-90 / ; Printable US-ASCII %d94-126 / ; characters not including obs-dtext ; \"[\", \"]\", or \"\\\""
     },
     {
       "id": "R-ANSWER",
@@ -76,14 +76,14 @@
       "source": "rfc5322",
       "section": "3.2.3",
       "level": "DEFINITION",
-      "quote": "atext = ALPHA / DIGIT / ; Printable US-ASCII"
+      "quote": "atext = ALPHA / DIGIT / ; Printable US-ASCII \"!\" / \"#\" / ; characters not including \"$\" / \"%\" / ; specials. Used for atoms. \"&\" / \"'\" / \"*\" / \"+\" / \"-\" / \"/\" / \"=\" / \"?\" / \"^\" / \"_\" / \"`\" / \"{\" / \"|\" / \"}\" / \"~\""
     },
     {
       "id": "R-QTEXT",
       "source": "rfc5322",
       "section": "3.2.4",
       "level": "DEFINITION",
-      "quote": "qtext = %d33 / ; Printable US-ASCII"
+      "quote": "qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including %d93-126 / ; \"\\\" or the quote character obs-qtext"
     },
     {
       "id": "R-QCONTENT",
@@ -1090,6 +1090,25 @@
     },
     {
       "kind": "vector",
+      "id": "M-V6-TEXT-CASE",
+      "title": "the tag in another case and no IPv6 address",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[ipv6:zzz]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[ipv6:zzz]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "M-V6-V4",
       "title": "the tag and an IPv4 address",
       "covers": ["R-LITERALS"],
@@ -1709,6 +1728,25 @@
       "args": [
         {
           "str": "joe@[1.0.0.1000]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M4-Q-WRAP",
+      "title": "a part that is 1 in 32 bits",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[1.4294967297.0.1]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[1.4294967297.0.1]"
         }
       ],
       "expect": {
@@ -2610,6 +2648,25 @@
     },
     {
       "kind": "vector",
+      "id": "M6-A-COLON-GROUP",
+      "title": "one colon before a last group",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6::1]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "M6-A-COLON-FIRST",
       "title": "an empty first field",
       "covers": ["R-LITERALS"],
@@ -2800,7 +2857,7 @@
     },
     {
       "kind": "vector",
-      "id": "M6-A-BACKTICK-NEXT",
+      "id": "M6-A-SLASH",
       "title": "the character before 0",
       "covers": ["R-LITERALS"],
       "source": {
@@ -3115,6 +3172,63 @@
       "args": [
         {
           "str": "joe@[IPv6:::1.2.3.1000]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-COMMA",
+      "title": "a comma for a dot between decimal bytes",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6:::1.2,3.4]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2,3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-SLASH-AFTER",
+      "title": "the character before 0 after a digit of a decimal byte",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.1/]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.1/]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "M6-A-QUAD-WRAP",
+      "title": "a decimal byte that is 1 in 32 bits",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.4294967297]\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@[IPv6:::1.2.3.4294967297]"
         }
       ],
       "expect": {
