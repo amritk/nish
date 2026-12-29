@@ -266,7 +266,7 @@ local name:
 | `nish:unsafe` | unchecked array access, copies out of and into C memory, and wrapping arithmetic, available only through the import; importing a function that can break memory, such as `uncheckedGet`, warns in your own package |
 | `nish:simd` | sixteen-byte vectors and the calls that make, load and store them ([Vectors](simd.md)), available only through the import |
 | `nish:string` | `builder` and the `Builder` type, for building a large text without filling the arena ([Generating many files](../using-nish/generating-files.md)), available only through the import |
-| `nish:async` | `spawn` and `awaitAll` for `async` functions ([Async functions](async.md)), available only through the import |
+| `nish:async` | `spawn`, `awaitAll` and `raceAll` for `async` functions ([Async functions](async.md)), available only through the import |
 
 <!-- nish:ok -->
 ```ts

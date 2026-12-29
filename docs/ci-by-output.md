@@ -434,3 +434,36 @@ program they are made once, over all its members:
 SQLite is built for threads when any part of the program starts one. `g11` holds
 14 `std_sqlite` tests beside 4 that use threads, so those 14 run on a SQLite
 built with `SQLITE_THREADSAFE=2`, where alone they run on one built with 0.
+
+## Two shards on one machine
+
+Each `test` job runs one shard on one machine with 4 cores. The question is
+whether one machine should run two shards at the same time (issue #3978). It is
+built only if total machine time falls by at least 15% and the longest job stays
+within 20 minutes.
+
+The start is what a whole run costs today. These are the nine `test` jobs of
+[run 52537417298](https://github.com/amritk/nish/actions/runs/52537417298),
+which passed on 2026-12-29:
+
+| Shard | Job | The tests | Set-up |
+| --- | --- | --- | --- |
+| 1 | 1,991 s | 1,894 s | 97 s |
+| 2 | 1,673 s | 1,603 s | 70 s |
+| 3 | 843 s | 738 s | 105 s |
+| 4 | 1,655 s | 1,581 s | 74 s |
+| 5 | 989 s | 910 s | 79 s |
+| 6 | 950 s | 887 s | 63 s |
+| 7 | 828 s | 759 s | 69 s |
+| 8 | 1,724 s | 1,656 s | 68 s |
+| 9 | 1,178 s | 1,108 s | 70 s |
+| All | 11,831 s | 11,136 s | 695 s |
+
+Set-up is 5.9% of the total. Halving the number of machines saves half of it,
+about 3%. The rest of the 15% has to come from two shards running at once taking
+less time than the same two one after the other.
+
+**It was not built.** Two shards at once took 31% less time than the same two one
+after the other, but shard 1's job is already over 20 minutes in most runs. The
+rounds and the reasons are in
+[wp10-ci.md](wp10-ci.md#two-shards-on-one-machine).

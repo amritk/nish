@@ -2196,6 +2196,10 @@ export const benchSections = async () => {
         }
         // Each compiled function names its module; only those fields count.
         const { functions } = JSON.parse(fs.readFileSync(report, "utf8"))
+        // An entry in std/ spells itself, and what it imports by a relative path, in full.
+        for (const f of functions) {
+          f.module = path.isAbsolute(f.module) ? path.relative(root, f.module) : f.module
+        }
         return new Set(functions.map((f) => f.module).filter((m) => /^std\/.+\.ts$/.test(m)))
       } finally {
         fs.rmSync(out, { recursive: true, force: true })

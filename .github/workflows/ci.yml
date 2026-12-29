@@ -86,8 +86,10 @@
 #       docs/wp10-ci.md, "The related checks"): the compiler's or the runtime's
 #       core for src/ and runtime/, the whole suite over nine for the harness
 #       and any file nothing is known to read, and none for a path the suite
-#       never reads. The jobs that build or compare the compiler are off for a
-#       change outside src/ and runtime/.
+#       never reads. Of the link programs, `moved` then leaves the ones whose
+#       compiled output and link inputs are the base commit's. The other jobs
+#       that build or compare the compiler are off for a change outside src/
+#       and runtime/.
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
@@ -222,6 +224,16 @@ jobs:
       # and `nish-cmp-elision` take only the x86_64-linux seed row (the
       # `seeds` job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
+      # The sections the `quick` job runs, a JSON list: those of QUICK in
+      # scripts/ci-scope.mjs the change selects, or `[]`. No shard runs
+      # one, in its own share or for a FOCUS filter.
+      quick: ${{ steps.scope.outputs.quick }}
+      # Whether the `moved` job runs: `true` when the change can move what a
+      # link program compiles to and the link programs were chosen by it.
+      compare: ${{ steps.scope.outputs.compare }}
+      # Whether it adds the one program in ten that a change to the loop over
+      # them runs, moved or not.
+      sample: ${{ steps.scope.outputs.sample }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
       shards: ${{ steps.scope.outputs.shards }}
@@ -265,12 +277,246 @@ jobs:
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
         run: node scripts/ci-scope.mjs
 
+  # The sections of the suite that most bookkeeping mistakes fail (a pinned
+  # count, a budget, a licence row), run on one machine before any `test` shard
+  # or `nish-cmp` row starts: such a mistake is red here in minutes, and costs
+  # none of those machines. No other lane waits for it. `scope` names the
+  # sections, the shards leave the same ones out, and a check in tests/run.js
+  # holds that each runs in one place (docs/wp10-ci.md, "Quick checks before
+  # the shards", which has the eight-minute limit and what did not fit).
+  quick:
+    name: quick
+    needs: scope
+    if: needs.scope.outputs.quick != '[]'
+    runs-on: ubuntu-latest
+    # The limit is eight minutes on a usual machine. This is about twice that,
+    # because a slow one takes half as long again and must not time out.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18 + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      # This job saves a miss, so that the shards, which start after it, copy
+      # the compiler. The first shard still saves the miss of a run that skips
+      # this job.
+      - name: The compiler under test
+        timeout-minutes: 10
+        uses: ./.github/actions/compiler-cache
+
+      # As the `test` job's Test step: the step's status is npm's, tee's goes
+      # beside the log, and a log with no summary line is red.
+      - name: Test
+        env:
+          WASI_SYSROOT: /usr
+          SECTIONS: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}
+        run: |
+          set +e
+          npm test -- --seed build/seed/bin/nish --sections "$SECTIONS" | tee --output-error=warn "$RUNNER_TEMP/test.log"
+          status=("${PIPESTATUS[@]}")
+          echo "npm=${status[0]} tee=${status[1]}" > "$RUNNER_TEMP/test.status"
+          if [ "${status[0]}" = 0 ] && ! grep -Eq '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/test.log"; then
+            echo "::error title=Test log lost its tail::npm test exited 0 but test.log has no summary line: the log lost its tail, so nothing after the cut is proved"
+            exit 1
+          fi
+          exit "${status[0]}"
+
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
+
+  # The link programs whose compiled output or link inputs the change moved.
+  # Both compilers, the base commit's and this one's, compile every program of
+  # tests/link, and only one whose key differs, or that has no key, is run: the
+  # shards below are dealt from that list (docs/wp10-ci.md, "Only the link
+  # programs that moved"). Beside `quick` rather than in it, which has no
+  # minutes left.
+  #
+  # The steps from the base commit's tree on may fail without failing the job,
+  # and the outputs are empty unless the list was uploaded: with none, the
+  # shards run every program `scope` selected.
+  moved:
+    name: moved
+    needs: scope
+    if: needs.scope.outputs.compare != 'false'
+    runs-on: ubuntu-latest
+    # More than its steps' own limits add up to: a job cancelled here is a red
+    # one, where a step that runs out of time only leaves no list.
+    timeout-minutes: 80
+    outputs:
+      # `shards` and `plan` as `scope` gives them, over the programs that
+      # moved: the plan names the files of the `moved-programs` artifact.
+      shards: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.shards || '' }}
+      plan: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.plan || '' }}
+      # The difference from `scope`'s shards, as the `test` matrix takes it:
+      # the ones to leave out, and the ones to add.
+      drop: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.drop || '' }}
+      more: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.more || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18 + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      # `quick` or the first shard saves a miss.
+      - name: The compiler under test
+        timeout-minutes: 10
+        uses: ./.github/actions/compiler-cache
+        with:
+          save: false
+
+      # The commit `nish-cmp` compares with, found the way it finds it, in a
+      # tree at the path it uses: the cache entry below is that job's.
+      - name: Put the pull request's base commit in its own tree
+        id: base
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          SEED: ${{ github.workspace }}/build/seed/bin/nish
+        run: |
+          mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p; /^$/q')
+          if [ "${#parents[@]}" -ne 2 ]; then
+            echo "::error::HEAD has ${#parents[@]} parent(s), not a merge commit's 2, so the base commit is unknown"
+            exit 1
+          fi
+          tree="$RUNNER_TEMP/nish-cmp-base"
+          git fetch --quiet --depth 1 origin "${parents[0]}"
+          git worktree add --detach "$tree" "${parents[0]}"
+          key="$(cd "$tree" && node tests/self/compiler-cache.js --key --seed "$SEED")" || key=""
+          { echo "sha=${parents[0]}"; echo "tree=$tree"; echo "key=$key"; } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the base commit's compiler
+        if: steps.base.outputs.key != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
+          key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
+
+      - name: Link the base commit's compiler, or copy it from the cache
+        id: base-link
+        if: steps.base.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SEED: ${{ github.workspace }}/build/seed/bin/nish
+          BASE: ${{ steps.base.outputs.tree }}
+        run: |
+          cd "$BASE"
+          mkdir -p build
+          node tests/self/compiler-cache.js --link "$BASE/build/nish" --seed "$SEED"
+
+      - name: Compare what every link program compiles to
+        id: compare
+        if: steps.base-link.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          BASE: ${{ steps.base.outputs.tree }}
+        run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out build/moved/compared.json
+
+      - name: Deal the shards from the programs that moved
+        id: deal
+        if: steps.compare.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          SCOPE: ${{ toJSON(needs.scope.outputs) }}
+        run: node scripts/ci-scope.mjs --moved build/moved/compared.json
+
+      # `overwrite` for a second attempt of this job.
+      - name: Upload the list for the shards
+        id: upload
+        if: steps.deal.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moved-programs
+          path: build/moved/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      # The job is green without a list, so this is what says there is none.
+      - name: Say so when there is no list
+        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}
+        continue-on-error: true
+        run: |
+          said="No list of the link programs that moved: the comparison with the base commit failed or ran out of time, so the test shards run the programs the scope job selected."
+          echo "::warning title=No list of moved link programs::$said"
+          echo "$said" >> "$GITHUB_STEP_SUMMARY"
+
   test:
     name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/9)
     # Not created for a pull request the suite reads no changed path of, which
     # has no `test` rows. The name keeps `/9` whatever the number of rows.
-    needs: scope
-    if: needs.scope.outputs.shards != '[]'
+    #
+    # It waits for `quick`. A job that needs a skipped one is skipped too
+    # unless its `if:` has a status function, hence `!cancelled()` and the
+    # results spelled out: a red `quick` starts no shard, a skipped one does.
+    # It waits for `moved` too, whatever that one's result: without its list
+    # the shards are `scope`'s, and with an empty one there are none.
+    needs: [scope, quick, moved]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && needs.moved.outputs.shards != '[]' }}
     runs-on: ${{ matrix.os }}
     # 40 minutes, up from 25: shard 1 was cancelled at 25 on slow runners with
     # no check failed (issue #4003), which fails ci-gate. The higher limit lets
@@ -362,7 +608,7 @@ jobs:
         # change.
         os: [ubuntu-latest] # , macos-latest -- see the four checks above
         # `npm test` is split nine ways by `--shard` (tests/run.js, "Shards"):
-        # in a run of everything, shard 1 runs the sections after the
+        # by number, shard 1 runs the sections after the
         # tests/link programs that are not dealt (`DEALT_SECTIONS`), shard 2
         # the `simd` group some steps below read, and the programs and the other sections are dealt by their
         # cost in tests/shard-costs.json so that the nine finish together.
@@ -374,6 +620,10 @@ jobs:
         # `focus`), or none, which the job's `if:` answers for, since GitHub
         # refuses an empty matrix.
         shard: ${{ fromJSON(needs.scope.outputs.shards) }}
+        # The shards the programs that moved leave with nothing to run, and
+        # the ones they need beside the rest.
+        exclude: ${{ fromJSON(needs.moved.outputs.drop || '[]') }}
+        include: ${{ fromJSON(needs.moved.outputs.more || '[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -531,13 +781,14 @@ jobs:
       # every shard, and the same binary as the last run whose src/, std/, seed
       # and toolchain were these: tests/self/compiler-cache.js keys it on all
       # of them, and the Test step below copies it rather than linking again.
-      # The first shard that runs saves a miss, and it alone, since they all
-      # build the same bytes; `fuzz-smoke` and `postgres-live` read the same key
-      # and save nothing.
+      # The `quick` job, which ran before this one, has saved a miss. When that
+      # job is skipped the first shard that runs saves it, and no other shard,
+      # since they all build the same bytes; `fuzz-smoke` and `postgres-live`
+      # read the same key and save nothing.
       - name: The compiler under test
         uses: ./.github/actions/compiler-cache
         with:
-          save: ${{ matrix.shard == fromJSON(needs.scope.outputs.shards)[0] }}
+          save: ${{ matrix.shard == fromJSON(needs.moved.outputs.shards || needs.scope.outputs.shards)[0] }}
 
       # A server `nish run --watch` swaps closes its SO_REUSEPORT listener
       # while the new one is up, and Linux resets the connections still queued
@@ -551,24 +802,32 @@ jobs:
           sudo sysctl -w net.ipv4.tcp_migrate_req=1
           test "$(cat /proc/sys/net/ipv4/tcp_migrate_req)" = 1
 
+      - name: The list of the link programs that moved
+        if: needs.moved.outputs.plan != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: moved-programs
+          path: build/moved
+
       # A pull request's run reads the link programs' records an earlier push of
       # its own left in this shard: a cache is scoped to the ref that saved it,
       # and no run on main saves one, so the first run builds every program. The
       # Release PR's dispatched run and the release never restore one, and they
       # are what a key that missed a read is caught by.
       - name: The link programs' results from an earlier run
-        if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''
+        if: github.event_name == 'pull_request' && needs.moved.outputs.plan != '' && fromJSON(needs.moved.outputs.plan)[format('s{0}', matrix.shard)].args != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/link-results
-          key: link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
+            link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
 
       # ARGS is this shard's share: `--shard N/9` of the whole suite, or the
-      # exact names of the related sections, link programs and cases dealt to
-      # it. DELEGATE is the next three flags, each only while the job it hands
-      # a check to runs too.
+      # exact names of the sections, link programs and cases dealt to it: the
+      # related ones, or the whole suite's where the `moved` job dealt it
+      # again. Some are in files that job wrote. DELEGATE is the next
+      # four flags, each only while the job it hands a check to runs too.
       #
       # `--seed` rather than NISH_BOOTSTRAP: the variable also turns on
       # `tests/nish-cmp.js`, which the `nish-cmp` job below already runs, one
@@ -599,13 +858,20 @@ jobs:
       # for the Release PR; workflow_call times them too. A check in
       # tests/run.js fails if this job stops running on a dispatch.
       #
+      # `--delegate-quick=<key>,...` names the sections the `quick` job ran
+      # before this one started, which no shard runs again. The filters' step
+      # below takes this flag too, and none of the others.
+      #
       # `--link-results`: the tests/link programs' records, kept between runs
-      # by everything each one reads (tests/link-results.js, and
+      # by what each one compiles to (tests/link-results.js, and
       # docs/wp10-ci.md, "Link-program results across runs"). A program whose
-      # compiler, harness, runtime, toolchain, directory and sources match a
-      # run in which it passed replays that run's checks, under a REPLAY line,
-      # instead of being built again. Only a pull request's run restores the
-      # file (the step before this one); it saves it after the summary.
+      # compiled output, link inputs, harness and toolchain match a run in
+      # which it passed replays that run's checks, under a REPLAY line, instead
+      # of being built again. `--link-keys` is where the `moved` job left those
+      # keys; with none from it a shard keeps and replays nothing, since
+      # computing them again costs it more than it has. Only a pull request's
+      # run restores the file (the step before this one); it saves it after the
+      # summary.
       #
       # `WASI_SYSROOT=/usr` because Debian's wasi-libc installs under
       # /usr/lib/wasm32-wasi and /usr/include/wasm32-wasi rather than in a
@@ -626,17 +892,22 @@ jobs:
       # fail on a missing line with no word of why.
       - name: Test
         id: lists
-        if: fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''
+        if: fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''
         env:
           WASI_SYSROOT: /usr
           SHARD: ${{ matrix.shard }}
-          ARGS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args }}
+          ARGS: ${{ fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args }}
           DELEGATE: ${{ needs.scope.outputs.delegate }}
+          MOVED: ${{ needs.moved.outputs.plan != '' }}
         run: |
           set +e
           read -ra args <<< "$ARGS"
+          results=()
+          if [ "$MOVED" = true ]; then
+            results=(--link-results "build/cache/link-results/shard-$SHARD.json" --link-keys build/moved/compared.json)
+          fi
           read -ra delegate <<< "$DELEGATE"
-          npm test -- --seed build/seed/bin/nish "${delegate[@]}" --link-results "build/cache/link-results/shard-$SHARD.json" "${args[@]}" | tee --output-error=warn "$RUNNER_TEMP/test.log"
+          npm test -- --seed build/seed/bin/nish "${delegate[@]}" "${results[@]}" "${args[@]}" | tee --output-error=warn "$RUNNER_TEMP/test.log"
           status=("${PIPESTATUS[@]}")
           echo "npm=${status[0]} tee=${status[1]}" > "$RUNNER_TEMP/test.status"
           if [ "${status[0]}" = 0 ] && ! grep -Eq '^[0-9]+ passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/test.log"; then
@@ -652,10 +923,11 @@ jobs:
       # must print its summary line and pass something: a filter that names no
       # section any more would otherwise be green for having run nothing.
       - name: Test the sections that read the CI files
-        if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
+        if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
         env:
           WASI_SYSROOT: /usr
-          WORDS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words }}
+          WORDS: ${{ fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words }}
+          QUICK: ${{ join(fromJSON(needs.scope.outputs.quick), ',') }}
         run: |
           set +e
           failed=0
@@ -666,7 +938,7 @@ jobs:
           ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
           for filter in $WORDS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
-            npm test -- --seed build/seed/bin/nish "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
+            npm test -- --seed build/seed/bin/nish ${QUICK:+"--delegate-quick=$QUICK"} "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
             status=("${PIPESTATUS[@]}")
             cat "$RUNNER_TEMP/focus.log" >> "$RUNNER_TEMP/test.log"
             [ "${status[0]}" = 0 ] || failed="${status[0]}"
@@ -731,7 +1003,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/link-results
-          key: link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The steps from here on run in one shard each: each answers once for
       # the commit, and every shard built the same compiler. A step that reads
@@ -1317,14 +1589,16 @@ jobs:
   # release note and the tool cannot drift apart.
   nish-cmp:
     name: nish-cmp (${{ matrix.seed.asset }})
-    needs: [seeds, scope]
+    needs: [seeds, scope, quick]
     # Empty for the two reasons the `cmpSince` note in seed-targets.json
     # separates: no release has happened, or every release so far carries a
     # seed that cannot compile the corpus. Either way this is grey rather than
     # green, because a green check here would claim a comparison that nothing
     # made -- and an empty matrix is an error GitHub refuses to evaluate rather
     # than a job with no rows, which is why the `if` is on the job.
-    if: needs.scope.outputs.nish_cmp != 'false' && needs.seeds.outputs.cmp != '[]'
+    #
+    # It waits for `quick` as `test` does.
+    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.seeds.result == 'success' && needs.scope.outputs.nish_cmp != 'false' && needs.seeds.outputs.cmp != '[]' }}
     runs-on: ${{ matrix.seed.runner }}
     # The byte compare, its second pass without sidecars over the programs
     # the first refused, and the two fuzz passes. The byte compare alone took
@@ -1485,6 +1759,11 @@ jobs:
           BASE: ${{ steps.base.outputs.tree }}
         run: |
           set -o pipefail
+          # A log that lost its tail may have lost refused rows with it (#3858).
+          if ! grep -Eq '^nish-cmp: [0-9]+/[0-9]+ programs agree ' "$RUNNER_TEMP/nish-cmp.log"; then
+            echo "::error title=nish-cmp log lost its tail::nish-cmp.log has no summary line, so the refused programs it names may not be all of them"
+            exit 1
+          fi
           mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' "$RUNNER_TEMP/nish-cmp.log")
           if [ "${#refused[@]}" -eq 0 ]; then
             echo "nish-cmp: no program was refused by both, so the IR-only pass has nothing more to compare"
@@ -3039,6 +3318,8 @@ jobs:
     if: always()
     needs:
       - scope
+      - quick
+      - moved
       - test
       - examples
       - seeds

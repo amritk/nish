@@ -1338,11 +1338,18 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   Anywhere inside a larger expression is `NL2642`, so bind first:
   `const n = await load(1); console.log(n);`.
 - An `async` call that is not awaited is `NL2645`: a promise is never a value.
-  No `.then` (`NL2650`), no `Promise.all` (`NL2649`), no `for await`
-  (`NL2133`).
+  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`, or
+  `NL2643` under an `await`), no `for await` (`NL2133`).
 - Several at once: `import { awaitAll, spawn } from "nish:async"`, then
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
-  each, `NL2647`). `spawn(f(x))` starts a task without waiting; `f` answers
+  each, `NL2647`). When every call answers a `Result`, the first `Err` cancels
+  the others (their waits answer at once, `cancelled()` is true) and every
+  answer is still bound; bind an `orReturn()` before the join (`NL2962`).
+  `const [i, a, b] = await raceAll(f(x), g(y))` cancels the others when the
+  first call ends, whatever it answers, and binds its position first, then
+  every answer (`NL2963`); for a timeout, race an `async` function that awaits
+  `sleep`.
+  `spawn(f(x))` starts a task without waiting; `f` answers
   `void` or a `Result` (`NL2646`).
 - No recursion through `await`, direct or mutual (`NL2648`): write a loop.
 - An `async` arrow goes only to a parameter whose function type answers

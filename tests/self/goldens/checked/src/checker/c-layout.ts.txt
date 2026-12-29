@@ -4625,7 +4625,7 @@ function carriesCPtr(table: TypeTable, field: FieldInfo): boolean -> @carriesCPt
 function taggedMember(program: CheckedProgram, table: TypeTable, node: Node): FieldInfo | null -> @taggedMember [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType TypeTable.stripNull nish_panic_index nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4696,7 +4696,7 @@ function alignAt(align: i32, offset: i32): i32 -> @alignAt [exported]
 function placeAlign(program: CheckedProgram, table: TypeTable, receiver: Node, info: StructInfo): i32 -> @placeAlign [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType StructInfo.field TypeTable.stripNull alignAt nish_panic_index placeAlign unwrapParens
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0 placeAlign#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0 placeAlign#0
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 placeAlign#1
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer info: size=232 writesThrough=false captured=false

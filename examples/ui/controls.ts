@@ -1,7 +1,8 @@
-// The basic controls (WP92 S9): a panel of settings with a button, a checkbox, a
+// The basic controls (WP92 S9): a panel of settings with two buttons, a checkbox, a
 // toggle, a slider, an image and a text that follows them. Each works by mouse
 // and by keyboard: Tab goes from one to the next, with a ring around the one that
 // has the keyboard, Space or Enter clicks it, and the arrows move the slider.
+// "Theme" swaps the light theme and the dark one.
 // The same file runs natively, and in the browser under nish/page/gfx, which
 // calls the exported `start` and `draw` itself.
 //   NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/ui/controls.ts --link build/controls
@@ -15,6 +16,7 @@ import { Rt, Signal, Store, signal, TextBuf } from "nish/signals"
 import { UiApp } from "nish/ui/app"
 import { makeControls } from "nish/ui/controls"
 import { Fit, makeUi, Ui, UiNode } from "nish/ui/node"
+import { darkTheme, lightTheme } from "nish/ui/theme"
 
 const WIDTH: i32 = 320
 const HEIGHT: i32 = 320
@@ -26,15 +28,15 @@ const SLIDER_WIDE: i32 = 144
 const ROW_HIGH: i32 = 28
 const PICTURE_SIDE: i32 = 32
 
-const INK: i32 = 0x1f2933
 const HALF: f64 = 0.5
 const FULL: f64 = 1
 
-/** What the panel sets, and the clicks its button took. */
+/** What the panel sets, and the clicks "Save" took. */
 class Settings {
   app: UiApp
   clicks: Signal<i32>
   sound: Signal<boolean>
+  alerts: Signal<boolean>
   dark: Signal<boolean>
   volume: Signal<f64>
 
@@ -42,6 +44,7 @@ class Settings {
     this.app = app
     this.clicks = signal(rt, toI32(0))
     this.sound = signal(rt, true)
+    this.alerts = signal(rt, false)
     this.dark = signal(rt, false)
     this.volume = signal(rt, HALF)
   }
@@ -63,6 +66,17 @@ const saved = (s: Settings, out: TextBuf): void => {
   out.str("Saved: ")
   out.i32(s.clicks.get())
 }
+
+const relight = (s: Settings): void => {
+  s.dark.set(!s.dark.peek())
+}
+
+// One set, which each control and the page follow.
+const dress = (s: Settings): void => {
+  s.app.ui.theme().set(s.dark.get() ? darkTheme() : lightTheme())
+}
+
+const paper = (s: Settings): i32 => s.app.ui.theme().get().surface
 
 const loudness = (s: Settings, out: TextBuf): void => {
   if (s.sound.get()) {
@@ -89,7 +103,7 @@ const picture = (): u8[] => {
 
 /** One line of the panel: what it is, then the control. */
 const line = (ui: Ui, label: UiNode, control: UiNode): UiNode =>
-  ui.row().height(ROW_HIGH).itemsCenter().child(label.width(LABEL_WIDE).color(INK)).child(control)
+  ui.row().height(ROW_HIGH).itemsCenter().child(label.width(LABEL_WIDE)).child(control)
 
 const makePanel = (): void => {
   const rt = new Rt()
@@ -101,21 +115,24 @@ const makePanel = (): void => {
   const s = new Settings(rt, app)
   SETTINGS[0] = s
   const save = controls.button("Save").onClick(store.handler(s, count))
-  const page = ui.column().padding(PAD).gap(GAP)
-  page.child(controls.text("Settings").fontSize(24).color(INK))
-  page.child(line(ui, ui.text("").bindText(store.computedStr(s, saved)), save))
-  page.child(line(ui, ui.text("Sound"), controls.checkbox(s.sound)))
-  page.child(line(ui, ui.text("Dark mode"), controls.toggle(s.dark)))
+  store.effect(s, dress)
+  const page = ui.column().height(HEIGHT).padding(PAD).gap(GAP).bindBackground(store.computedI32(s, paper))
+  page.child(controls.text("Settings").fontSize(24))
+  page.child(line(ui, controls.text("").bindText(store.computedStr(s, saved)), save))
+  page.child(line(ui, controls.text("Sound"), controls.checkbox(s.sound)))
+  page.child(line(ui, controls.text("Alerts"), controls.toggle(s.alerts)))
   page.child(
     line(
       ui,
-      ui.text("").bindText(store.computedStr(s, loudness)),
+      controls.text("").bindText(store.computedStr(s, loudness)),
       controls.slider(s.volume, 0, FULL, 0.05).width(SLIDER_WIDE)
     )
   )
-  page.child(
-    controls.image(picture(), PICTURE_SIDE, PICTURE_SIDE).width(LABEL_WIDE).height(64).fit(Fit.Contain)
-  )
+  const square = ui
+    .row()
+    .child(controls.image(picture(), PICTURE_SIDE, PICTURE_SIDE).width(64).height(64).fit(Fit.Contain))
+  const theme = controls.button("Theme").onClick(store.handler(s, relight))
+  page.child(line(ui, square, theme).height(64))
 }
 
 /**
@@ -152,7 +169,7 @@ const told = (): string => {
   if (s === null) {
     return "none"
   }
-  return `clicks ${s.clicks.peek()} sound ${s.sound.peek()} dark ${s.dark.peek()} volume ${s.volume.peek()}`
+  return `alerts ${s.alerts.peek()} clicks ${s.clicks.peek()} sound ${s.sound.peek()} dark ${s.dark.peek()} volume ${s.volume.peek()}`
 }
 
 export const main = (): i32 => {

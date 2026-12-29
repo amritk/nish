@@ -1,0 +1,4 @@
+join: lane cancelled, refused
+after the join: cancelled() false, sleeps true
+at the deadline: sleeps false, cancelled() true
+main: sleeps true

@@ -8,7 +8,14 @@
  * module's own source, imported as `nish:<name>`, and `nish/gpu`'s native
  * binding, which is written for 64-bit C.
  */
-export const NOT_IMPORTED = ["std/async.ts", "std/region.ts", "std/secret.ts", "std/gpu/sys.ts"]
+export const NOT_IMPORTED = [
+  "std/async.ts",
+  "std/region.ts",
+  "std/secret.ts",
+  "std/gpu/sys.ts",
+  // A program: it exports `main`, which only the entry module may.
+  "std/ui/import-tokens.ts",
+]
 
 /** Which symbols are left out, by what a program that needs one meets. */
 export const UNLINKED = {
@@ -28,6 +35,9 @@ export const UNLINKED = {
     "nish_async_copy_str",
     "nish_async_done",
     "nish_async_enter",
+    "nish_async_lane_cancel",
+    "nish_async_lane_enter",
+    "nish_async_lane_leave",
     "nish_async_leave",
     "nish_async_next",
     "nish_async_poll",

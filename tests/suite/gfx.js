@@ -10,6 +10,7 @@ import { runGfxWindowsChecks } from "../gfx/windows.js"
 import { writePngImages } from "./png-images.js"
 import { decodePng, encodePng, PICTURES, readPictures } from "../ui-pixels/png.js"
 import {
+  HAS_CLANG,
   HAS_LLVM_AS,
   NISH,
   buildDir,
@@ -190,6 +191,158 @@ const uiPixelChecks = () => {
   check("ui_paint: every PNG has a picture", undrawn.length === 0, undrawn.join(", "))
 }
 
+/**
+ * WP92 S11: `nish run nish/ui/import-tokens`, the standard library's program that writes a theme
+ * module from a design token file, and how `nish run` takes the name of a module.
+ */
+const uiTokensProgramChecks = () => {
+  if (!HAS_CLANG) {
+    skip("ui_tokens_module: clang not on PATH, so the importer cannot be linked")
+    return
+  }
+  const work = path.join(buildDir, "ui-tokens-module")
+  fs.rmSync(work, { recursive: true, force: true })
+  fs.mkdirSync(work, { recursive: true })
+  const fixture = path.join(casesDir, "ui_tokens_module")
+  const tokens = path.join(fixture, "tokens.json")
+  const run = (args) =>
+    spawnNish(["run", ...args], {
+      cwd: work,
+      encoding: "utf8",
+      timeout: 300000,
+      env: { ...process.env, XDG_CACHE_HOME: path.join(work, "cache") },
+    })
+  const importer = (args) => run(["nish/ui/import-tokens", ...args])
+  const refusal = (label, res, status, words) =>
+    check(
+      `ui_tokens_module: ${label}`,
+      res.status === status && res.stdout === "" && res.stderr.includes(words),
+      shown(res)
+    )
+
+  const golden = path.join(fixture, "brand.ts")
+  const printed = importer([tokens])
+  if (process.env.UPDATE_GOLDENS && printed.status === 0) {
+    fs.writeFileSync(golden, printed.stdout)
+  }
+  check(
+    "ui_tokens_module: the importer writes brand.ts from tokens.json (run with UPDATE_GOLDENS=1 to rewrite)",
+    printed.status === 0 && printed.stdout === fs.readFileSync(golden, "utf8"),
+    shown(printed)
+  )
+  const written = importer([tokens, "-o", "theme.ts", "--name", "Night2"])
+  const theme = path.join(work, "theme.ts")
+  check(
+    "ui_tokens_module: -o writes the module and --name names the theme",
+    written.status === 0 &&
+      written.stdout === "" &&
+      fs.existsSync(theme) &&
+      fs.readFileSync(theme, "utf8") === printed.stdout.replace("brandTheme", "night2Theme"),
+    shown(written)
+  )
+
+  // The name goes into the module as code, so a name that is not one is refused, not escaped.
+  for (const name of ["", "2night", "a-b", "a = 1; const b", "a\nb", "\u00e9t\u00e9", "a".repeat(65)]) {
+    refusal(
+      `--name ${JSON.stringify(name)} is refused`,
+      importer([tokens, "-o", "named.ts", "--name", name]),
+      2,
+      "--name takes a letter and then letters and digits"
+    )
+  }
+  fs.writeFileSync(path.join(work, "cycle.json"), '{ "a": { "$value": "{b}" }, "b": { "$value": "{a}" } }')
+  fs.writeFileSync(
+    path.join(work, "clear.json"),
+    '{ "color": { "$type": "color", "surface": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 0.5 } } } }'
+  )
+  refusal("a cycle is refused", importer(["cycle.json", "-o", "named.ts"]), 1, "import-tokens: ")
+  refusal(
+    "a theme colour with alpha is refused",
+    importer(["clear.json", "-o", "named.ts"]),
+    1,
+    "color.surface"
+  )
+  refusal(
+    "a missing token file is refused",
+    importer(["none.json", "-o", "named.ts"]),
+    1,
+    "cannot read the token file"
+  )
+  check(
+    "ui_tokens_module: a refusal writes no module",
+    !fs.existsSync(path.join(work, "named.ts")),
+    "named.ts was written"
+  )
+  refusal(
+    "an output that cannot be written is an error",
+    importer([tokens, "-o", path.join("none", "theme.ts")]),
+    1,
+    "cannot write the module"
+  )
+  refusal("no token file is a usage error", importer([]), 2, "tokens.json")
+
+  // The path of the token file has a link in it, so the two names differ and the file is one.
+  const source = path.join(work, "source.json")
+  fs.copyFileSync(tokens, source)
+  fs.symlinkSync("source.json", path.join(work, "linked.json"))
+  refusal(
+    "-o does not replace the token file",
+    importer(["linked.json", "-o", "source.json"]),
+    1,
+    "the module would replace the token file: name another file with -o"
+  )
+  check(
+    "ui_tokens_module: and the token file is as it was",
+    fs.readFileSync(source, "utf8") === fs.readFileSync(tokens, "utf8"),
+    "source.json was written"
+  )
+  const many = Array.from({ length: 200 }, (_, i) => `"t${i}": { "$value": 1 }`).join(", ")
+  fs.writeFileSync(
+    path.join(work, "wide.json"),
+    `{ "g": { "$type": "number", "$deprecated": "${"x".repeat(100000)}", ${many} } }`
+  )
+  refusal(
+    "a module of more than 16 MiB is refused",
+    importer(["wide.json", "-o", "named.ts"]),
+    1,
+    "the module would be over 16777216 bytes"
+  )
+
+  // A name with `..` or an empty part would reach a file beside the library, or one of it by two names.
+  for (const name of [
+    "nish/ui/import-token",
+    "nish/",
+    "nish/../compile",
+    "nish/../src/compile",
+    "nish/ui/../ui/import-tokens",
+    "nish//ui/import-tokens",
+  ]) {
+    refusal(
+      `\`nish run ${name}\` is refused, and the modules are listed`,
+      run([name]),
+      2,
+      `run: \`${name}\` is not a file here or a module of the standard library (it has: `
+    )
+  }
+  refusal(
+    "`nish run` of a module with no `main` is refused",
+    run(["nish/ui/theme"]),
+    1,
+    "run: `nish/ui/theme` is a library module to import, not a program: it has no `main`"
+  )
+  fs.mkdirSync(path.join(work, "nish", "ui"), { recursive: true })
+  fs.writeFileSync(
+    path.join(work, "nish", "ui", "import-tokens"),
+    'export const main = (): i32 => {\n  console.log("the file here")\n  return 0\n}\n'
+  )
+  const local = importer([])
+  check(
+    "ui_tokens_module: a path that exists is the program, whatever module has its name",
+    local.status === 0 && local.stdout === "the file here\n",
+    shown(local)
+  )
+}
+
 export const uiProgramsSections = () => {
   // --- WP92 S3, S4 and S6 to S9: std/ui/node, dirty, app, layout, paint, atlas, text, events, focus and controls, std/font and std/png ---
   // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_input_*/`, `ui_layout_*/`,
@@ -204,13 +357,13 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|text)|font|png)_/.test(name) &&
+          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|text|tokens)|font|png)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ ui_tokens_ font_ png_".includes(
         only
       )
     ) {
@@ -218,6 +371,9 @@ export const uiProgramsSections = () => {
     }
     if (selects("ui_paint")) {
       uiPixelChecks()
+    }
+    if (programs.includes("ui_tokens_module")) {
+      uiTokensProgramChecks()
     }
     if (programs.some((name) => name.startsWith("png_"))) {
       writePngImages(path.join(buildDir, "png"))

@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1185
+export const RULE_COUNT: i32 = 1187
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -133,6 +133,8 @@ const diagnosticRules = (): string[] => [
   "NL2697",
   ": `nish.link` is an object whose `pkgConfig`, `libraries`, `libraryDirs`, `frameworks`, `rpath`, `sources`, `includeDirs`, `defines`, `staticLibraries` and `objects` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`",
   "NL3059",
+  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
+  "NL4018",
   "` is wiped outside its holder's `wipe()`: a `Secret` field ends only in that method, on every path, so a wipe anywhere else would leave the holder holding zeros that its other uses then read and its own `wipe()` wipes again; call the holder's `wipe()` instead",
   "NL2547",
   "` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close",
@@ -235,8 +237,6 @@ const diagnosticRules = (): string[] => [
   "NL2429",
   " and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it",
   "NL2367",
-  "--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native",
-  "NL4018",
   "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there",
   "NL2352",
   "`, and only its `[Symbol.dispose]` may call it on the pointer the object owns: the `using` block closes it at every exit, so a close written here would be followed by a use after close and a second close",
@@ -535,6 +535,8 @@ const diagnosticRules = (): string[] => [
   "NL2813",
   "` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name",
   "NL2739",
+  "`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls",
+  "NL2963",
   " mask is a value held only in a local, a parameter or a return of a function this module keeps; store the vectors it selects, or its `bitmask`",
   "NL2622",
   " that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line",
@@ -573,6 +575,8 @@ const diagnosticRules = (): string[] => [
   "NL2715",
   "` has no field whose type is one enum member: `tag` is the string a tagged union's variant writes its tag as, so only a variant gives one",
   "NL2724",
+  "` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`",
+  "NL2962",
   "`: which fields a spread copies depends on the variant it holds at run time, so narrow it to one variant first, or set the fields by name",
   "NL2704",
   " (it aborts rather than unwinding): return a `Result<T, E>` for a failure a caller should handle, or `panic(message)` to end the process",

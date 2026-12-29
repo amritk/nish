@@ -4463,7 +4463,7 @@ function PortabilityWalk.constructor(this: PortabilityWalk, program: CheckedProg
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: body bound opts parents program sig table
   pointer this: size=56 writesThrough=true captured=false
-  pointer program: size=1152 writesThrough=true captured=true
+  pointer program: size=1160 writesThrough=true captured=true
   pointer table: size=256 writesThrough=true captured=true
   pointer opts: size=296 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true
