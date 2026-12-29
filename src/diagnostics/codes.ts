@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1164
+export const RULE_COUNT: i32 = 1165
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -426,7 +426,7 @@ const diagnosticRules = (): string[] => [
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
   "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines",
-  "NL2959",
+  "NL2960",
   "; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes",
   "NL3022",
   ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
@@ -714,7 +714,7 @@ const diagnosticRules = (): string[] => [
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`",
-  "NL2960",
+  "NL2961",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
   "NL2369",
   "` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns",
@@ -1662,6 +1662,8 @@ const diagnosticRules = (): string[] => [
   "NL2233",
   "Regular expression literals are forbidden in ",
   "NL1050",
+  ", and a freestanding wasm32 build links none",
+  "NL2959",
   "` in i32 number mode (use --number-mode f64)",
   "NL2071",
   "` takes a call to an `async` function, and `",

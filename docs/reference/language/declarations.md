@@ -1808,7 +1808,18 @@ in `load` `` (`tests/link/package_wasm_hostless`,
 calls one in a function the program never reaches is not refused: a
 wasm32 program may import `nish/cli` for `Style` (`npm test` "wasm
 hostless"). `--target wasm32-wasi` and `--profile wasi` have the calls,
-and refuse none of them.
+and refuse none of them. Such a call in a dependency or the standard
+library is emitted as a trap, so that the module links though
+`--profile wasm` exports every function of the files it is given.
+
+**An import of what a page has nothing under is refused** (NL2959): a
+freestanding wasm32 build links no POSIX shared memory and no SQLite, and
+no `Mutex` or `Channel`, whose wait a page's main thread may not make. So
+an import of `nish/sync/shm`, `nish/sync/ring` or `nish/sqlite`, or of
+either name from `nish/threads`, is an error at the import, `--threads` or
+not: `` `nish/sqlite` reaches SQLite's C library (which `--profile wasi`
+links), and a freestanding wasm32 build links none ``
+(`tests/link/wasm_modules_refused`, `tests/link/wasm_waits_refused`).
 
 An imported constant contributes no `declare` and no relocation: it is
 folded into every use site in the importing module exactly as it is in the
@@ -5738,7 +5749,12 @@ ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
 of the test: a root-package file that happens to sit at `std/text.ts` is an
 ordinary module, and its walker is called as written. The kernel picks a
 scalar, a 16-byte (SSE2 or NEON) or a 32-byte (AVX2) path on its first call,
-and `NISH_SIMD=scalar|base|avx2` pins it.
+and `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32
+build, which has no environment to read: there a link calls the scalar path,
+or the 128-bit one under `--cpu simd128`. `scripts/build.sh` links the kernel
+into a module that calls it and into no other, under `--profile wasm` and
+`--profile wasm-host` both, and does the same for `nish/regex`'s
+`nish_regex_scan` (`npm test` "wasm-symbols").
 
 **It is variable-time.** How long the search takes says where the first
 match is, so it is never for secret data: `std/crypto` does not call it on
@@ -7686,12 +7702,12 @@ and a result is one allocation more. The call cannot panic, and it is never a
 module, on a field, in an alias, or inside another type: `` `ByValue` copies
 a struct into or out of a C call, so it is written only as the whole type of
 a parameter or of the result of a `declare function` that C defines ``
-(NL2959, `tests/link/by_value_place`).
+(NL2960, `tests/link/by_value_place`).
 
 **Refused of anything but one C struct.** A scalar, a class of this program,
 a nullable struct or an [opaque](#an-opaque-declare-class-a-c-pointer-type)
 `declare class`, whose fields C keeps: `` `ByValue` takes one `declare
-class` with fields and no `null`, and its parameter is required `` (NL2960,
+class` with fields and no `null`, and its parameter is required `` (NL2961,
 `tests/link/by_value_form`).
 
 **A bare `T` result stays refused** (NL2742, `reject_ffi_struct_return`),

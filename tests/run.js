@@ -139,6 +139,7 @@ import {
   closureSignalsWasiSections,
   signalsSections,
   pageJoltSections,
+  wasmSymbolsSections,
   pageSizesSections,
 } from "./suite/wasm.js"
 import {
@@ -355,6 +356,7 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()

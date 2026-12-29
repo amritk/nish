@@ -4402,6 +4402,7 @@ import FactsTable from "../analysis/attributes" -> struct FactsTable
 import FunctionFacts from "../analysis/attributes" -> struct FunctionFacts
 import hostFunction from "../analysis/attributes" -> function @hostFunction
 import capabilityIndex from "../capabilities/capabilities" -> function @capabilityIndex
+import isHostlessSymbol from "../capabilities/capabilities" -> function @isHostlessSymbol
 import ByValueCall from "./by-value" -> struct ByValueCall
 import byValueCall from "./by-value" -> function @byValueCall
 import byValueDeclaration from "./by-value" -> function @byValueDeclaration
@@ -4575,6 +4576,7 @@ import bindsHiddenReceiver from "../syntax/nodes" -> function @bindsHiddenReceiv
 import nodeName from "../syntax/nodes" -> function @nodeName
 import compatMetadata from "../features/compat/compat" -> function @compatMetadata
 import Options from "../driver/options" -> struct Options
+import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
 import typedView from "../interop/abi" -> function @typedView
 import wasmCarries from "../interop/wasm" -> function @wasmCarries
 import TbaaCache from "./tbaa" -> struct TbaaCache
@@ -4596,6 +4598,7 @@ import ARGV_GLOBAL from "./runtime" -> const ARGV_GLOBAL
 import ERRNO_SLOT_GLOBAL from "./runtime" -> const ERRNO_SLOT_GLOBAL
 import ERRNO_SLOT_GLOBAL_TLS from "./runtime" -> const ERRNO_SLOT_GLOBAL_TLS
 import ARRAY_TYPE from "./runtime" -> const ARRAY_TYPE
+import hostlessTrap from "./runtime" -> function @hostlessTrap
 import inlineAllocator from "./runtime" -> function @inlineAllocator
 import inlineAllocatorAttrs from "./runtime" -> function @inlineAllocatorAttrs
 import inlineRefAllocator from "./runtime" -> function @inlineRefAllocator
@@ -5546,8 +5549,8 @@ function Emitter.metadata(this: Emitter, text: string): string -> @Emitter.metad
 function Emitter.emitRuntimePrelude(this: Emitter): void -> @Emitter.emitRuntimePrelude [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
-  calls: IRModule.addDeclaration IRModule.addGlobal IRModule.addRawDefinition IRModule.addTypeDecl IRModule.attrGroupFor StringSet.add StringSet.has inlineAllocator inlineAllocatorAttrs inlineRefAllocator nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  calls: Emitter.declare IRModule.addDeclaration IRModule.addGlobal IRModule.addRawDefinition IRModule.addTypeDecl IRModule.attrGroupFor StringSet.add StringSet.has hostlessTrap inlineAllocator inlineAllocatorAttrs inlineRefAllocator isFreestandingWasmBuild isHostlessSymbol nish_str_concat nish_str_eq
+  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.declare#0
   stackSites=0 stackLocals=0
   local +0:11 all: boolean (const)
   local +1:11 wantsRef: boolean (const)
@@ -5564,21 +5567,28 @@ function Emitter.emitRuntimePrelude(this: Emitter): void -> @Emitter.emitRuntime
   callee +24:16 StringSet.has -> @StringSet.has
   callee +25:7 IRModule.addTypeDecl -> @IRModule.addTypeDecl
   callee +29:7 IRModule.addGlobal -> @IRModule.addGlobal
-  local +31:16 rt: RuntimeFunction (const)
-  callee +33:13 StringSet.has -> @StringSet.has
-  callee +33:73 StringSet.has -> @StringSet.has
-  local +36:13 group: string (const)
-  callee +36:56 IRModule.attrGroupFor -> @IRModule.attrGroupFor
-  callee +37:7 IRModule.addDeclaration -> @IRModule.addDeclaration
-  local +40:13 group: string (const)
-  callee +40:21 IRModule.attrGroupFor -> @IRModule.attrGroupFor
-  callee +40:46 inlineAllocatorAttrs -> @inlineAllocatorAttrs
-  callee +45:9 IRModule.addGlobal -> @IRModule.addGlobal
-  callee +47:18 StringSet.has -> @StringSet.has
-  callee +48:9 IRModule.addRawDefinition -> @IRModule.addRawDefinition
-  callee +48:38 inlineAllocator -> @inlineAllocator
-  callee +52:9 IRModule.addRawDefinition -> @IRModule.addRawDefinition
-  callee +52:38 inlineRefAllocator -> @inlineRefAllocator
+  local +31:11 trapsHostless: boolean (const)
+  callee +31:27 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+  local +32:16 rt: RuntimeFunction (const)
+  callee +34:13 StringSet.has -> @StringSet.has
+  callee +34:73 StringSet.has -> @StringSet.has
+  callee +41:28 isHostlessSymbol -> @isHostlessSymbol
+  callee +41:57 StringSet.has -> @StringSet.has
+  callee +42:9 Emitter.declare -> @Emitter.declare
+  callee +43:9 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +43:38 hostlessTrap -> @hostlessTrap
+  local +46:13 group: string (const)
+  callee +46:56 IRModule.attrGroupFor -> @IRModule.attrGroupFor
+  callee +47:7 IRModule.addDeclaration -> @IRModule.addDeclaration
+  local +50:13 group: string (const)
+  callee +50:21 IRModule.attrGroupFor -> @IRModule.attrGroupFor
+  callee +50:46 inlineAllocatorAttrs -> @inlineAllocatorAttrs
+  callee +55:9 IRModule.addGlobal -> @IRModule.addGlobal
+  callee +57:18 StringSet.has -> @StringSet.has
+  callee +58:9 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +58:38 inlineAllocator -> @inlineAllocator
+  callee +62:9 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +62:38 inlineRefAllocator -> @inlineRefAllocator
 function Emitter.emitBlock(this: Emitter, block: Node): void -> @Emitter.emitBlock [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitStatement

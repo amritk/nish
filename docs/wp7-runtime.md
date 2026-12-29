@@ -388,7 +388,10 @@ has a scalar path, a base path on the vectors every machine of the target has
 on x86-64 an AVX2 path compiled with `target("avx2")`. A kernel is called
 through a pointer that starts at its resolver, which picks a path on the first
 call; `NISH_SIMD=scalar|base|avx2` pins the pick, and `bench/run.mjs` sets
-`base` so that an instruction count does not depend on the host. Its 675
+`base` so that an instruction count does not depend on the host. A freestanding
+wasm32 build has no environment and no CPU to ask, so there each search calls
+its base path directly, and `scripts/build.sh` links each as an archive member
+of its own, into a module that calls it and no other. Its 675
 bytes are the scalar path 105, SSE2 189, AVX2 169, the resolver 203 and the
 entry point 9.
 

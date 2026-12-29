@@ -23,11 +23,20 @@ const narrowTargets = ["aarch64", "windows"].map((os) => ({
 export const declared = [
   ...byValue.map((program) => ({ program, file: "exit", changelog, why })),
   ...narrowTargets,
-  // The modules new in this change import `src/analysis/parallel.ts`, so they move where their siblings do.
-  ...["src/codegen/by-value.ts", "src/codegen/c-abi.ts"].map((program) => ({
-    program,
-    file: "parallel.ll",
-    changelog: "Keep an array grown through a helper's answer",
-    why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
-  })),
+  // The modules new in this change import `src/analysis/parallel.ts`, and export
+  // functions that take a string, so they move where their siblings do.
+  ...["by-value", "c-abi"].flatMap((stem) => [
+    {
+      program: `src/codegen/${stem}.ts`,
+      file: "parallel.ll",
+      changelog: "Keep an array grown through a helper's answer",
+      why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+    },
+    ...["d.ts", "mjs"].map((sidecar) => ({
+      program: `src/codegen/${stem}.ts`,
+      file: `${stem}.${sidecar}`,
+      changelog: "page passes a string to a wasm export",
+      why: "an export that takes a string is declared in the `.d.ts` and wrapped in the `.mjs`, where the reference lists it as a comment",
+    })),
+  ]),
 ]

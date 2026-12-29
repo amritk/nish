@@ -2106,6 +2106,7 @@
   "netLimits": 128,
   "sandboxGrants": 16,
   "wasiLinks": 59,
+  "wasmSymbols": 25,
   "wasmHost": 50,
   "persist": 51,
   "wasmPages": 18,

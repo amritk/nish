@@ -79,7 +79,7 @@ import {
   FunctionFacts,
   hostFunction,
 } from "../analysis/attributes"
-import { capabilityIndex } from "../capabilities/capabilities"
+import { capabilityIndex, isHostlessSymbol } from "../capabilities/capabilities"
 import { ByValueCall, byValueCall, byValueDeclaration, emitByValueResult } from "./by-value"
 import { CheckedString, closeCheckedStrings, openCheckedStrings } from "./checked-strings"
 import { DebugInfo } from "./debug"
@@ -260,6 +260,7 @@ import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
+import { ROOT_PACKAGE } from "../driver/packages"
 import { typedView } from "../interop/abi"
 import { wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
@@ -285,6 +286,7 @@ import {
   ERRNO_SLOT_GLOBAL,
   ERRNO_SLOT_GLOBAL_TLS,
   ARRAY_TYPE,
+  hostlessTrap,
   inlineAllocator,
   inlineAllocatorAttrs,
   inlineRefAllocator,
@@ -1794,9 +1796,19 @@ export class Emitter {
     if (all) {
       this.module.addGlobal(ARGV_GLOBAL)
     }
+    const trapsHostless = isFreestandingWasmBuild(this.opts) && this.program.packageName !== ROOT_PACKAGE
     for (const rt of this.runtime.functions) {
       // Intrinsics are not part of the C ABI prelude: declared only when used.
       if ((!this.usedRuntime.has(rt.name) && (!all || rt.intrinsic)) || this.definesRuntime.has(rt.name)) {
+        continue
+      }
+      // A call the driver let through is in a function the program never
+      // reaches (`refuseHostlessBuiltins`), but `--profile wasm` exports that
+      // function, and the call would be an undefined symbol there. The root
+      // package's modules keep the declaration: what they export is judged.
+      if (trapsHostless && isHostlessSymbol(rt.name) && this.usedRuntime.has(rt.name)) {
+        this.declare("declare void @llvm.trap()")
+        this.module.addRawDefinition(hostlessTrap(rt.signature))
         continue
       }
       const group = this.opts.optimizeAttributes ? ` ${this.module.attrGroupFor(rt.attrs)}` : ""

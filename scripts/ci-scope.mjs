@@ -1186,6 +1186,7 @@ export const COMPILER_CORE = [
   "sizeBudgets",
   "stdPanics",
   "wasiLinks",
+  "wasmSymbols",
 ]
 
 /** The part of the compiler one more section is the test of. */
@@ -1311,17 +1312,17 @@ export const RUNTIME_AREAS = [
   {
     files: ["runtime/runtime-bytes.c"],
     core: true,
-    sections: ["jsonTokLanes", "nishSimd", "simd", "stdJsonTokenizer"],
+    sections: ["jsonTokLanes", "nishSimd", "simd", "stdJsonTokenizer", "wasmSymbols"],
     links: ["json", "std_bytes", "std_json"],
   },
   {
     files: ["runtime/runtime-simd.c"],
     core: true,
-    sections: ["cpuLevel", "nishSimd", "simd"],
+    sections: ["cpuLevel", "nishSimd", "simd", "wasmSymbols"],
     links: ["simd"],
   },
   // Linked by nothing but its own programs, so its rows are its readers.
-  { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks"], links: ["wasm"] },
+  { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks", "wasmSymbols"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
   { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
   {
