@@ -234,3 +234,59 @@ The native side runs the same two commands with `--target=wasm32-wasi`,
 `/usr/lib/wasm32-wasi` and
 `/usr/lib/llvm-18/lib/clang/18/lib/wasi/libclang_rt.builtins-wasm32.a`, one
 `clang -c` per module.
+
+## Errors without pressing Run, measured
+
+[WP116](../.claude/plans/wp116-code-editor.plan.md) S8 checks a program
+shortly after typing stops, in a worker of its own
+(`playground/worker/check.mjs`). A check is the build's compile step alone
+(`createChecker` in `playground/pipeline.mjs`), so it downloads `nish.wasm`
+and the library modules a build reads, and nothing of LLVM. Those are the
+modules the program imports, the seven the compiler may add on its own
+(`IMPLICIT` in `web/modules.mjs`), and what each of them imports, so a program
+that imports nothing downloads some too.
+
+Each check was timed in the worker, in headless Chromium, from the text it
+holds to the diagnostics, with downloads left out. One worker made every
+check, a fresh instance of the compiled module each time. The programs are
+the playground's examples and a generated one of 2,000 lines that imports
+nothing. Five interleaved rounds, each checking every program twice and
+starting one program later than the round before.
+
+Milliseconds, median (min–max) of 5 rounds:
+
+| Program | Lines | Check | A-vs-A |
+| --- | ---: | ---: | ---: |
+| `hello.ts` | 19 | 43.2 (40.6–45.2) | 1.9% |
+| `json.ts` | 60 | 164.0 (162.2–195.3) | 4.5% |
+| `stdin.ts` | 31 | 45.5 (43.7–49.3) | 1.3% |
+| `word-count.ts` | 40 | 52.1 (49.1–60.0) | 2.7% |
+| 2,000 lines | 2,000 | 67.1 (63.8–76.1) | 2.4% |
+
+CPU: `Intel(R) Xeon(R) Processor @ 2.30GHz`, 4 cores, Node v22.24.0,
+Chromium 159.0.8154.112; `nish.wasm` built from `23c6f733`, the worker as it
+landed with this section.
+
+**A-vs-A band.** The last column is the gap between the medians of
+the two copies of one check: 4.5% at most.
+
+What the times say for the pause:
+
+- No example is near the 500 ms the plan set as the limit for a note, so the
+  pause stays at 300 ms, and a check adds 43 to 164 ms to it on this machine.
+- The pause is twice the last check's time once that is longer, so
+  after a check of `json.ts` it is 328 ms. The cost follows the library a
+  program imports more than its own length: 60 lines that import `nish/json` take 2.4 times
+  as long as 2,000 lines that import nothing.
+- A worker's first check of `hello.ts` took 79 ms in the same run (one
+  sample). That figure and the 2 s limit both leave out compiling `nish.wasm`,
+  which each new worker does once: 14 ms (9–17, 5 samples) in the same run.
+- A check that computes for 2 s is ended with its worker. That is twelve times
+  the slowest median here, so it leaves room for a phone; no phone was timed.
+
+Run it again with a built `dist/`:
+
+```sh
+node playground/build.mjs --out build/playground/dist
+node tests/playground/check-time.mjs playground/build.mjs build/playground/dist
+```

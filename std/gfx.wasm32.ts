@@ -18,6 +18,8 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_KEEP_AWAKE,
+  GFX_APP_LANDSCAPE,
   GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
@@ -238,6 +240,20 @@ export class App {
   windowDepth: i32
   /** Whether the window fills its display. */
   fullscreen: boolean
+  /**
+   * Whether the screen stays on while the game runs: false by default, set
+   * before the app starts. A page holds a wake lock while it shows; a browser
+   * with none, or that refuses it, changes nothing. SDL keeps a window's screen
+   * on at `false` too, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1` is set.
+   */
+  keepAwake: boolean
+  /**
+   * Whether a page holds the screen in landscape while the canvas fills it:
+   * false by default, set before the app starts. It needs `fullscreen`, and a
+   * browser that cannot turn the screen, as an iPhone's cannot, changes
+   * nothing. A window ignores it.
+   */
+  landscape: boolean
   /** Whether a frame waits for the display's refresh: true by default. */
   vsync: boolean
   /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
@@ -274,6 +290,8 @@ export class App {
     this.width = 960
     this.height = 540
     this.fullscreen = false
+    this.keepAwake = false
+    this.landscape = false
     this.vsync = true
     this.offscreen = false
     this.frames = 0
@@ -313,6 +331,8 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FRAMES_IN_FLIGHT] = toF64(gfxFramesInFlight(app))
   GFX_APP[GFX_APP_MODE] = toF64(app.mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS)
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
+  GFX_APP[GFX_APP_KEEP_AWAKE] = app.keepAwake ? 1.0 : 0.0
+  GFX_APP[GFX_APP_LANDSCAPE] = app.landscape ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
   GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
