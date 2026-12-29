@@ -1064,7 +1064,8 @@ a test that reaches the site, a `const` bound to an integer literal (never a
 answers, and a loop counting down from `s.length` under `end > 0`. A call to
 `readCString` or `readStruct` from `nish:unsafe` is refused there: each
 tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-removes. (Importing either in your own package also warns, with
+removes. So is a read of a [C union with a tag](c-import.md#a-union-with-a-tag),
+which panics with `ffi-tag` on a tag the class does not list. (Importing either in your own package also warns, with
 `--allow-panics` or without.) So is a descriptor wait from `nish:async`
 (`readable`, `writable` and their `Within` forms), which exits when the
 system's poller fails

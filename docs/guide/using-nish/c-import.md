@@ -88,6 +88,8 @@ Each part of the header becomes one kind of declaration:
 | a function | a `declare function` with the same name, exported unless it takes an out class or takes or returns a struct with fields |
 | a struct of numbers and pointers | a `declare class` with the same fields; a pointer field is `CPtr \| null` |
 | a fixed-length array field of numbers (`uint32_t h[8]`) | a field of type `Record<integer<0, 7>, u32>`, indexed `d.h[i]` |
+| a bitfield (`unsigned mode : 3`) | a field of type `CBits<u32, 3>`, read and written as a `u32` |
+| a packed struct, one with an `aligned` attribute, a union and its members | the same `declare class` with the [layout types](#unions-bitfields-and-packed-structs) that state it |
 | a struct the header only names (`typedef struct counter counter`) that a bound function returns | an exported opaque class, `export declare class counter {}`: a pointer to it is a `counter` |
 | an enum constant, an integer `#define` | an `export const` of `i32`, `u32`, `i64` or `u64`, by the C type of the constant or of its enum |
 | a string `#define` of printable ASCII | an `export const` of `string` |
@@ -113,8 +115,8 @@ A `const char *` parameter is a `string`, which is never null; a
 A pointer to a struct the header defines, and the command binds, is the
 struct's class as a parameter, never null unless the overrides file says
 `"nullable": true`. As a result it is a `CPtr | null`. A defined struct the
-command does not bind (a bitfield, a union, a packed layout, an array it
-cannot hold) stays a `CPtr` both ways. So does a struct that has a
+command does not bind (one with an array it cannot hold, say) stays a `CPtr`
+both ways. So does a struct that has a
 [handle class](#handle-classes-a-result-the-caller-owns), with fields or
 without, in each function that is not a method of the class.
 
@@ -204,6 +206,103 @@ export const count = (): i64 => {
   return bytes + wordCount;
 };
 ```
+
+### Unions, bitfields and packed structs
+
+Where C's layout is not one field after another at each field's own alignment,
+the module states it. This header:
+
+```c
+struct reg { unsigned ready : 1; unsigned mode : 3; };
+struct __attribute__((packed)) wire { unsigned char tag; unsigned length; };
+struct cell { int kind; union { int i; double d; char *s; } u; };
+```
+
+becomes, on x86-64 Linux:
+
+```ts
+declare class reg {
+  ready: CBits<u32, 1>
+  mode: CBits<u32, 3>
+}
+
+declare class wire implements CPacked {
+  tag: u8
+  length: u32
+}
+
+declare class cell_u {
+  i: CAt<i32, 0>
+  d: CAt<f64, 0>
+}
+
+declare class cell {
+  kind: i32
+  u: cell_u
+}
+```
+
+You read and write each field by its name, as any other: `r.mode = 5`,
+`c.u.d`. Nothing in `cell` says which member of the union C wrote last, so
+reading the wrong one gives you its bytes as another number, as it does in C.
+That is why `s`, a pointer, is left out and listed. The fields of an unnamed
+struct or union inside a struct become fields of the struct itself.
+
+The numbers are clang's for the target the module names, so generate the module
+once per target. [Interop](interop.md#unions-bitfields-and-packed-structs) says
+how to write these types by hand.
+
+### A union with a tag
+
+Many C structs keep a tag beside the union that says which member is there. If
+the header is yours, say so with an annotation on each member, which the C
+compiler ignores:
+
+```c
+#define NISH_TAG(field, value) \
+  __attribute__((annotate("nish:tag(" #field ", " #value ")")))
+
+enum ev_type { EV_KEY = 1, EV_TEXT = 2 };
+struct ev_key { int code; int down; };
+struct ev {
+  enum ev_type type;
+  union {
+    struct ev_key key NISH_TAG(type, EV_KEY);
+    const char *text NISH_TAG(type, EV_TEXT);
+  } data;
+};
+int ev_next(struct ev *out);
+```
+
+The field is then a [discriminated union](../language/unions.md),
+and a `switch` or an `if` on its tag gives you the member:
+
+```ts
+const show = (e: ev): void => {
+  const data = e.data
+  if (data.type === ev_data_tag.EV_KEY) {
+    console.log(data.key.code)
+  } else {
+    const text = data.text.value // CPtr | null
+    console.log(text === null ? "nothing" : "a text")
+  }
+}
+```
+
+- A pointer member is bound here, since the tag says when it is there. A pointer
+  or an array is read through one field called `value`.
+- `e.data` copies the member out of C's struct. A tag no member is annotated
+  with is an `ffi-tag` panic, so a module that reads one is built with
+  [`--allow-panics`](cli.md).
+- A member with no annotation is left out and listed.
+- The value is an enumerator the header declares, and the field a plain integer
+  of the same struct, not a bitfield.
+- An annotation the command cannot use is an error, exit code 1: a `nish:` word
+  it does not know, a field or an enumerator that is not there, or one value on
+  two members.
+
+The overrides file has no key for this: which member a tag means is a fact of
+the C code, so it stays in the header.
 
 ### Importing the bindings from another module
 
@@ -338,16 +437,16 @@ bind today:
 - a function-like macro `macros` gives no signature, a macro whose value is not an integer or a string,
   an integer macro wider than 8 bytes (`((__int128)1)`), and a string macro
   with an escape, two pieces or a byte that is not printable ASCII (`"café"`);
-- a union, a struct with a bitfield, a packed struct or one with an
-  `aligned` attribute or under `#pragma pack`, whose layout a `declare class`
-  cannot copy;
+- a pointer member of a union, unless the header [tags the
+  union](#a-union-with-a-tag). The class keeps the union's other members, and a
+  union with no other member is left out, with the structs that hold it;
 - a struct with an array field whose element is not an `i32`, `i64`, `i8`,
   `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
   `_Bool`, or an `aligned` typedef), a flexible array
   member (`int data[]`) and a zero-length array;
 - `long double`, `__int128` and `_Complex`, in any spelling or word order;
-- a type clang does not resolve to one of the above, an unnamed struct,
-  union or enum, a `typeof` type, and a type with an attribute;
+- a type clang does not resolve to one of the above, a variable of an
+  unnamed struct, union or enum, a `typeof` type, and a type with an attribute;
 - an enum whose values need more than 4 bytes, and a packed enum, narrower
   than an `int`; an enum constant above 2^63 is listed too;
 - a function declared with an `asm` label (`int f(void) __asm__("g")`) or
@@ -355,7 +454,7 @@ bind today:
 - a function declared `_Noreturn` or `noreturn`, with a calling convention
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
-- a variable that is a pointer to an array, a union, a struct with no
+- a variable that is a pointer to an array, a struct or union with no
   `declare class`, `volatile`, an array whose elements or their fields are
   `volatile` or of a type `nish c-import` cannot read (`_Atomic`, `typeof`),
   thread-local, `static`, weak, `dllimport` on a Windows target,
