@@ -85,8 +85,9 @@ each. A run holds two `i32` arrays of `maxRequests` entries: at the most
 `maxRequests` more, at most 64 KiB.
 
 The queue is allocated in its constructor. The dedup table and each run's
-arrays double when a take fills them, so they follow the most requests one
-take has bound, not those waiting; no server answer makes them grow. A
+arrays grow only when a take has more requests than they hold, to the next
+power of two (at least 16, at most `maxRequests`), so they follow the requests
+taken, not those waiting; no server answer makes them grow. A
 key refused for room, by `maxBytes` or by the connection's `maxOutput`, is not
 a panic: the take stops there, cancels the bind when nothing was bound, and the
 request waits.

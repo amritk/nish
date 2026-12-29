@@ -186,9 +186,9 @@
  *  as a later key's row does; with `sorted` false it does not (no Sort node,
  *  when `orderBy` is ""), rows are answered in whatever order they come, and
  *  every last event waits for the execution's end. It reads no clock, and after
- *  its constructor allocates only when a take fills its arrays, which then
- *  double, up to `maxRequests` (the connection's output buffer a take writes
- *  into may also grow, up to its `maxOutput`); when to take is the program's.
+ *  its constructor allocates only when a take needs more room than its own or
+ *  its run's arrays have (the connection's output buffer a take writes into may
+ *  also grow, up to its `maxOutput`); when to take is the program's.
  *
  * **Batching writes.** `PgBatcher` is for reads only, and this module has no
  * counterpart that merges different requests' writes into one statement. A
@@ -5143,7 +5143,7 @@ export const PG_BATCH_FAILED: i32 = 4
 
 // The most requests one execution answers. The cost of a request does not grow
 // with it: each probes at most `PG_BATCH_PROBES` slots, and the arrays that
-// hold a take double as it fills them, whatever the cap. It is
+// hold a take are sized by the requests it takes, not by the cap. It is
 // 65536 so that one full run's arrays stay at 512 KiB, and one execution's
 // int8 key array, which the server reads into memory whole, at about 1.4 MiB
 // (65536 keys of at most 20 digits and a comma); a text key array is bounded
@@ -5866,11 +5866,20 @@ export class PgBatcher {
     }
     // The requests grouped by key, each key's in the order they were added.
     if (toI32(run.tags.length) < taken) {
+      // Sized by this take, not by the largest before it, which another run answered.
       // Grown together: `first` holds one more than `tags`, which bounds the keys too.
-      run.tags = new Array<i32>(toI32(takenKeys.length))
-      run.first = new Array<i32>(toI32(toI64(takenKeys.length) + toI64(1)))
+      // `room` is never negative; the test on it states so for the prover.
+      let room: i32 = PG_BATCH_MIN_GROWTH
+      while (room > 0 && room < taken && room < 65536) {
+        room *= 2
+      }
+      if (room < 0 || room > toI32(takenKeys.length)) {
+        room = toI32(takenKeys.length)
+      }
+      run.tags = new Array<i32>(room)
+      run.first = new Array<i32>(toI32(toI64(room) + toI64(1)))
       if (!this.sorted) {
-        run.had = new Array<boolean>(toI32(takenKeys.length))
+        run.had = new Array<boolean>(room)
       }
     }
     const first: i32[] = run.first
@@ -5942,9 +5951,9 @@ export class PgBatcher {
    * Grows `take`'s arrays past the requests they hold, which fill them, with
    * the take's first `keys` keys kept: to the next power of two, at least
    * `PG_BATCH_MIN_GROWTH` and at most `maxRequests`, and the table to at least
-   * twice that, so it is at most half full. Called for each request `take` finds no
-   * room for, not once for all that wait: `maxBytes` or the connection can stop
-   * a take after a few of a long queue.
+   * twice that, so it is at most half full. Called as `take` fills them, not
+   * sized from the queue: `maxBytes` or the connection can stop a take after a
+   * few of a long queue.
    */
   private grow(keys: i32): void {
     const oldEntries: i32[] = this.keyEntries

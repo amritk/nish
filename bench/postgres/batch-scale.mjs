@@ -236,6 +236,9 @@ for (let r = 0; r < runs; r++) {
   console.error(`run ${r + 1}/${runs} done`)
 }
 
+/** A run's wall and client CPU time, in ns per request answered. */
+const wallOf = (o) => o.ns / o.keys
+const cpuOf = (o) => (o.cpu * 1000) / o.keys
 const show = (xs, digits) =>
   `${median(xs).toFixed(digits)} (${Math.min(...xs).toFixed(digits)}–${Math.max(...xs).toFixed(digits)})`
 console.log(`\n${runs} runs per cell; median (min–max)\n`)
@@ -247,8 +250,8 @@ for (const mode of MODES) {
   const base = median(results[0].get(`${mode} 1`).map((o) => o.peak))
   for (const n of SIZES) {
     const list = results[0].get(`${mode} ${n}`)
-    const wall = list.map((o) => o.ns / o.keys)
-    const cpu = list.map((o) => (o.cpu * 1000) / o.keys)
+    const wall = list.map(wallOf)
+    const cpu = list.map(cpuOf)
     const built = list.map((o) => o.built)
     const perKey =
       n === 1
@@ -264,8 +267,8 @@ for (const mode of MODES) {
 }
 
 const FIGURES = [
-  ["wall", (o) => o.ns / o.keys],
-  ["client CPU", (o) => (o.cpu * 1000) / o.keys],
+  ["wall", wallOf],
+  ["client CPU", cpuOf],
 ]
 const spread = (xs) => (Math.max(...xs) - Math.min(...xs)) / median(xs)
 console.log("\nns/request, 65536 over 1024 requests per take:\n")

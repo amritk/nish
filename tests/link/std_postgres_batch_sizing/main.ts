@@ -109,6 +109,8 @@ const prepared = (b: PgBatcher): PgConnection => {
   const c = new PgConfig();
   c.user = "app";
   c.database = "db";
+  // Room for the large take of `smallRuns` in one bind.
+  c.maxOutput = 4194304;
   const lifecycle = pgLifecycle();
   if (!lifecycle.ok) {
     panic("the postgres lifecycle does not build");
@@ -146,6 +148,47 @@ const takeOnce = (b: PgBatcher, conn: PgConnection): i32 => {
     panic("a request was not answered");
   }
   return taken;
+};
+
+/** Runs left in flight after a large take, each holding a small one. */
+const RUNS: i32 = 16;
+
+/**
+ * Whether the runs of 3-request takes stay small once another take bound
+ * 65536: arrays as long as that take's are 512 KiB in each, 8 MiB in all.
+ */
+const smallRuns = (): boolean => {
+  const c = new PgBatchConfig();
+  c.name = "titles";
+  c.select = "select title from articles where id = q.key";
+  c.maxRequests = QUEUED;
+  c.queueSize = QUEUED;
+  c.maxBytes = 1048576;
+  c.runs = RUNS;
+  const b = new PgBatcher(c);
+  const conn: PgConnection = prepared(b);
+  for (let k: i32 = 0; k < QUEUED; k++) {
+    b.addInt(toI64(k), k);
+  }
+  if (takeOnce(b, conn) !== QUEUED) {
+    panic("the large take was split");
+  }
+  const before: i64 = rssKib();
+  for (let r: i32 = 0; r < RUNS; r++) {
+    for (let k: i32 = 0; k < 3; k++) {
+      b.addInt(toI64(k), k);
+    }
+    if (b.take(conn) < 0) {
+      panic("a run was not free");
+    }
+    conn.sync();
+    drain(conn);
+  }
+  const after: i64 = rssKib();
+  if (platform === "linux") {
+    console.error(`resident set: ${before} KiB before the small takes, ${after} KiB after`);
+  }
+  return platform !== "linux" || (before > 0 && after - before <= LIMIT_KIB);
 };
 
 export const main = (): number => {
@@ -187,5 +230,7 @@ export const main = (): number => {
   }
   const flat: boolean = platform !== "linux" || (before > 0 && after - before <= LIMIT_KIB);
   console.log(`takes of a long queue keep the resident set flat: ${flat}`);
-  return flat ? 0 : 1;
+  const small: boolean = smallRuns();
+  console.log(`runs of small takes stay small after a large one: ${small}`);
+  return flat && small ? 0 : 1;
 };
