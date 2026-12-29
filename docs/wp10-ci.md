@@ -1606,7 +1606,7 @@ The band says which phase refused the program:
 | `NL2xxx` | the checker: signatures, bodies, types |
 | `NL3xxx` | the driver and module loading |
 | `NL4xxx` | the interop sidecar generators |
-| `NL7xxx` | a deprecation warning: a call that still compiles and that a later breaking release removes ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
+| `NL7xxx` | a deprecation warning: a form that still compiles, and that a later breaking release removes or that is kept only for ported code ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
 | `NL8xxx` | a WP33 portability warning, under `--warn-portability` ([wp33-round-trip.md](wp33-round-trip.md) §5.2) |
 | `NL9xxx` | a WP15 §8 performance warning |
 

@@ -70,9 +70,9 @@ import {
 } from "./types"
 
 const SUPPORTED_REFERENCES: string =
-  "(supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+  "(supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
 const SUPPORTED_TYPES: string =
-  "(Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+  "(Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 
 /** The element type of a typed-array alias, or -1 when `name` is not one. */
 export const typedArrayElement = (name: string): i32 => {

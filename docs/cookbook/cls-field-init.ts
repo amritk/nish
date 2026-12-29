@@ -1,13 +1,13 @@
 class Leaf {
-  value: number
+  value: i32
 
-  constructor(value: number) {
+  constructor(value: i32) {
     this.value = value
   }
 }
 
 class Tree {
-  kids: number[] = []
+  kids: i32[] = []
   left: Leaf = new Leaf(7)
 }
 

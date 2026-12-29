@@ -1578,7 +1578,7 @@ import Failure.toLogJson from "nish/failure" -> generic function failureToLogJso
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
 unsafe import 196:10 wrappingAdd from "nish:unsafe"
-unsafe call 726:23 wrappingAdd (node 1630)
+unsafe call 726:23 wrappingAdd (node 1632)
 const TLS_VERSION_1_2: i32 = 771 [exported]
 const TLS_VERSION_1_3: i32 = 772 [exported]
 const HTTP_E_NONE: i32 = 0 [exported]
@@ -4383,14 +4383,12 @@ function httpClientWaitAsync(fd: i32, write: boolean, until: i64, code: i32): i3
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   escaping: code until
-  calls: nish.httpClientAfter nish.httpClientWaitMs nish_monotonic_nanos
+  calls: nish.httpClientWaitMs nish_monotonic_nanos
   stackSites=0 stackLocals=0
-  local +0:9 ready: boolean (let)
-  local +1:9 bounded: boolean (let)
-  local +2:9 sliceEnd: i64 (let)
+  local +0:9 outcome: WaitOutcome (let)
+  local +2:11 ready: boolean (let)
   local +10:13 ms: i64 (const)
   callee +10:23 httpClientWaitMs -> @nish.httpClientWaitMs
-  callee +16:18 httpClientAfter -> @nish.httpClientAfter
 function httpClientAsyncWaitText(code: i32, options: HttpOptions, text: string): string -> @nish.httpClientAsyncWaitText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: code text
@@ -16348,6 +16346,7 @@ function outboundTrimDot(s: string): string -> @nish.outboundTrimDot
   calls: nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
+module std/async.ts [package nish]
 module std/crypto/mlkem.ts [package nish]
 import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter
 import ditLeave from "nish/crypto/ct" -> function @nish.ditLeave

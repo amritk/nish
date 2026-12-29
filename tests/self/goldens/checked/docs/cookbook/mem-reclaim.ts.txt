@@ -34,5 +34,5 @@ function report(b: Box, n: i32): string -> @report
   calls: fill join nish_str_concat
   pointer b: size=8 writesThrough=true captured=false passedTo=fill#0
   stackSites=0 stackLocals=0
-  callee +0:47 join -> @join
-  callee +0:57 fill -> @fill
+  callee +0:44 join -> @join
+  callee +0:54 fill -> @fill

@@ -31,6 +31,7 @@ import { shapeReferenceCalls } from "../features/fnrefs/places"
 import { internalErrorFor } from "../support/ice"
 import {
   applyModuleEdits,
+  CANCEL_REFUSAL,
   emitModule,
   HOST_HANDLE_ALIAS,
   narrowAliases,
@@ -45,6 +46,7 @@ import { StringSet } from "../support/map"
 import { Lexer } from "../syntax/lexer"
 import { scriptMain } from "../checker/script"
 import {
+  ASYNC_SPECIFIER,
   isBuiltinSpecifier,
   REGION_SPECIFIER,
   SECRET_SPECIFIER,
@@ -55,7 +57,7 @@ import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram } from "../checker/program"
 import { dirname, joinPath, normalizePath, relativePath, resolvePath } from "../support/paths"
 import { isBuilderModule } from "../features/builder/builder"
-import { isFailureModule, isMathModule } from "../checker/std-modules"
+import { isAsyncModule, isFailureModule, isMathModule } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
 import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER } from "../features/temporal/global"
 
@@ -68,10 +70,9 @@ const ENTRY_FILE: string = "entry.ts"
 /** The specifier the corpus refuses whole (NL4011). */
 const NET_SPECIFIER: string = "nish:net"
 /**
- * `nish:async` and the file the output reads it from: not `nish/runtime`,
- * where `spawn` is `nish:process`'s (`runtime/async.mjs`).
+ * The file the output reads `nish:async` from: not `nish/runtime`, where
+ * `spawn` is `nish:process`'s (`runtime/async.mjs`).
  */
-const ASYNC_SPECIFIER: string = "nish:async"
 const ASYNC_RUNTIME: string = "nish/runtime/async.mjs"
 
 /** One file `--emit-ts` writes: a path relative to the output directory, and its text. */
@@ -154,6 +155,11 @@ const outputPathOf = (unit: ModuleUnit, base: string): string => {
   if (unit.packageName === CLI && unit.name === "std/secret.ts") {
     return ""
   }
+  // `std/async.ts` is `nish:async`'s `WaitOutcome`, which only the refused
+  // waits answer, so no written module reads it.
+  if (isAsyncModule(unit.packageName, unit.name)) {
+    return ""
+  }
   // `nish:string`'s bodies are intrinsics over the native builder; the
   // runtime's `Builder` answers the import instead.
   if (isBuilderModule(unit.packageName, unit.name)) {
@@ -164,6 +170,14 @@ const outputPathOf = (unit: ModuleUnit, base: string): string => {
   }
   return ""
 }
+
+/** Whether a node is the import specifier of `WaitOutcome`, renamed or not. */
+const namesWaitOutcome = (spec: Node): boolean =>
+  spec.kind === NodeKind.ImportSpec && spec.children[0].text === "WaitOutcome"
+
+/** Whether an import statement of `nish:async` names `WaitOutcome`. */
+const importsWaitOutcome = (stmt: Node): boolean =>
+  stmt.children.some((list) => list.children.some(namesWaitOutcome))
 
 /** Whether `list` holds `text`. */
 const holds = (list: string[], text: string): boolean => {
@@ -489,6 +503,12 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       }
       if (stmt.text === REGION_SPECIFIER) {
         walk.refuse(stmt, REGION_REFUSAL)
+        continue
+      }
+      // Before the check for a specifier already seen: a second import of
+      // `nish:async` may be the one that names it.
+      if (stmt.text === ASYNC_SPECIFIER && importsWaitOutcome(stmt)) {
+        walk.refuse(stmt, CANCEL_REFUSAL)
         continue
       }
       // A second import of one specifier: its rewrite is already listed, and

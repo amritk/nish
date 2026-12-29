@@ -4,7 +4,7 @@
 class Cell {
   value: i32 = 0
 }
-export const test = (): number => {
+export const test = (): i32 => {
   const cell: Cell | null = new Cell()
   const xs: i32[] | null = null
   let n: i32 = 0

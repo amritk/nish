@@ -14,7 +14,8 @@
  *    `--compat --number-mode <the case's own>` after them. Naming the 32-bit
  *    integer beside the dialect is priced by one performance note (NL9020),
  *    which is taken out with the mark, and out of the count a report of
- *    several warnings closes with;
+ *    several warnings closes with. The strict side alone warns about a bare
+ *    `number` (NL7003), and that is taken out of it the same way;
  *  - **the dialect's number**: `--number-mode f64` against a bare `--compat`,
  *    for a case whose `.args` name no number mode. Most of the corpus is
  *    refused there (it was written for the 32-bit integer), and is refused
@@ -85,8 +86,11 @@ const DIALECT_NOTE_JSON = /"this program's dialect is `compat=[a-z,-]+`",?/
 /** The words of NL9020, the note on `--number-mode i32` beside the dialect. */
 const PRICED_NOTE = "`--number-mode i32` beside the compatibility dialect: "
 
-/** The line a report of performance warnings closes with. */
-const WARNING_COUNT = /^(\d+) performance warnings$/
+/** The words of NL7003, the strict dialect's warning about a bare `number`. */
+const BARE_NUMBER_NOTE = "`number` is `i32` here, not JavaScript's double ("
+
+/** The line a report of several warnings of one kind closes with. */
+const COUNT_OF = { deprecation: /^\d+ deprecation warnings$/, performance: /^\d+ performance warnings$/ }
 
 /** A line of the source excerpt under a diagnostic: the quoted line, or its caret. */
 const EXCERPT = /^ +\d* \| /
@@ -305,6 +309,46 @@ const unmarkedModule = (bytes) => {
 }
 
 /**
+ * A stream's lines without the first warning whose message holds `words`:
+ * one JSON line under `--json`, and otherwise the message with the source line
+ * and the caret under it. A report of two or more of its kind closes by
+ * counting them, and that count drops by one.
+ */
+const withoutWarning = (lines, words) => {
+  const at = lines.findIndex((line) => line.includes(words))
+  if (at < 0) {
+    return lines
+  }
+  let end = at + 1
+  while (!lines[at].startsWith("{") && end < at + 3 && end < lines.length && EXCERPT.test(lines[end])) {
+    end++
+  }
+  const kept = withoutLines(lines, at, end)
+  // The deprecations are a report of their own, before the performance warnings and with its own count.
+  const kind = lines[at].includes(": deprecation: ") ? "deprecation" : "performance"
+  const count = kept.findIndex((line, i) => i >= at && COUNT_OF[kind].test(line))
+  if (count < 0) {
+    return kept
+  }
+  const left = Number.parseInt(kept[count], 10) - 1
+  return left === 1 ? withoutLines(kept, count, count + 1) : kept.with(count, `${left} ${kind} warnings`)
+}
+
+/** A strict answer without its warnings about a bare `number`: one per module that writes one. */
+const withoutBareNumber = (answer) => {
+  const strip = (bytes) => {
+    let lines = bytes.toString("latin1").split("\n")
+    let before
+    do {
+      before = lines
+      lines = withoutWarning(before, BARE_NUMBER_NOTE)
+    } while (lines !== before)
+    return Buffer.from(lines.join("\n"), "latin1")
+  }
+  return { ...answer, stdout: strip(answer.stdout), stderr: strip(answer.stderr) }
+}
+
+/**
  * A stream without what the dialect says about itself on it: the line
  * `--emit-checked` opens with, the note a refusal adds naming a dialect that
  * leaves the refusal's feature out, and the note that prices
@@ -320,22 +364,7 @@ const unmarkedStream = (bytes) => {
   if (CHECKED_LINE.test(lines[0])) {
     lines = lines.slice(1)
   }
-  const at = lines.findIndex((line) => line.includes(PRICED_NOTE))
-  if (at >= 0) {
-    let end = at + 1
-    while (!lines[at].startsWith("{") && end < at + 3 && end < lines.length && EXCERPT.test(lines[end])) {
-      end++
-    }
-    lines = withoutLines(lines, at, end)
-    // A report of two or more closes by counting them.
-    const count = lines.findIndex((line, i) => i >= at && WARNING_COUNT.test(line))
-    if (count >= 0) {
-      const left = Number(WARNING_COUNT.exec(lines[count])[1]) - 1
-      lines =
-        left === 1 ? withoutLines(lines, count, count + 1) : lines.with(count, `${left} performance warnings`)
-    }
-  }
-  return Buffer.from(lines.join("\n"), "latin1")
+  return Buffer.from(withoutWarning(lines, PRICED_NOTE).join("\n"), "latin1")
 }
 
 /**
@@ -617,7 +646,14 @@ const erase = async (name) => {
         )
       }
     }
-    if (await compare(flags, without, [...dialect, NUMBER_MODE, mode], `${dialect[0]} changed`)) {
+    if (
+      await compare(
+        flags,
+        withoutBareNumber(without),
+        [...dialect, NUMBER_MODE, mode],
+        `${dialect[0]} changed`
+      )
+    ) {
       return result
     }
     result.files += without.files.length
