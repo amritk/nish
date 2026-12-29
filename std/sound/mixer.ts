@@ -1403,8 +1403,9 @@ export class SoundWorld {
    * ground and off each wall that `setWall` names.
    *
    * @param room the surroundings, from `nish/sound/room`
-   * @param seconds how long the change takes, up to 60; what is in the air
-   *   stays there. A change asked for during another starts when that is over
+   * @param seconds how long the change takes, up to 60. What is in the air
+   *   dies away as the new room has it, and with the change in `Room.None`. A
+   *   change asked for during another starts when that is over
    */
   setRoom(room: Room, seconds: f64 = 0.5): void {
     this.reverb.change(room, seconds)
@@ -1424,7 +1425,9 @@ export class SoundWorld {
    * Name a wall near the listener, for its echo. It is a flat surface with no
    * edges, through a place. Call it as the listener goes about, for up to five
    * of the walls round them; a ceiling is one too. An echo that leaps because
-   * the wall did fades out and in.
+   * the wall did fades out and in. A surface between a sound and the listener
+   * gives none, and nor does one whose echo would be more than a third of a
+   * second behind the sound.
    *
    * @param wall which of the five it is, from 0 to 4
    * @param x a place on it, in metres
@@ -1688,7 +1691,7 @@ export class SoundWorld {
       }
     }
     this.choose(frames)
-    const surface = this.reverb.surface()
+    const surface = this.reverb.surface(n)
     const echoing = surface > 0.0 || this.echoes.busy()
     if (echoing) {
       this.seatEchoes(surface)
@@ -1732,7 +1735,7 @@ export class SoundWorld {
       for (let k: i32 = 0; k < toI32(slots.length); k++) {
         const s = slots[k]
         const index: i32 = s.voice
-        if (index >= 0 && index < toI32(this.voices.length) && s.echo < 0 && !s.leaving) {
+        if (index >= 0 && index < toI32(this.voices.length) && s.echo < 0) {
           const v = this.voices[index]
           if (v.kind !== NOTE && v.loud > loud) {
             best = k

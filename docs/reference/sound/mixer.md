@@ -128,7 +128,7 @@ class SoundWorld
 | `setRoom(room: Room, seconds: f64 = 0.5): void` | Say what surroundings everything is heard in. A world starts in `Room.None`, which has no tail and no echoes and next to no cost. In any other, each voice with a place is heard in the one reverb as well, more of it the further away it is, and the eight loudest give an echo off the ground and off each wall that `setWall` names. |
 | `setSend(voice: i32, amount: f64): void` | Say how much of a voice the room hears. For one with a place that is on top of what its distance says, and it starts with 1. A note has no distance, and starts with 0. |
 | `setVolume(voice: i32, volume: f64): void` | Change the volume of a voice. |
-| `setWall(wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean` | Name a wall near the listener, for its echo. It is a flat surface with no edges, through a place. Call it as the listener goes about, for up to five of the walls round them; a ceiling is one too. An echo that leaps because the wall did fades out and in. |
+| `setWall(wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean` | Name a wall near the listener, for its echo. It is a flat surface with no edges, through a place. Call it as the listener goes about, for up to five of the walls round them; a ceiling is one too. An echo that leaps because the wall did fades out and in. A surface between a sound and the listener gives none, and nor does one whose echo would be more than a third of a second behind the sound. |
 | `stop(voice: i32): void` | Stop a voice. It dies away in 5 ms, and its handle is dead at once. |
 | `voiceCount(): i32` | How many voices play, heard or not. One that was stopped counts, and keeps its place, until it has died away. |
 

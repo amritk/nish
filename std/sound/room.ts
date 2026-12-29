@@ -106,9 +106,6 @@ const SURFACE: readonly f64[] = [0.0, 0.4, 0.6, 0.45, 0.55, 0.75, 0.85]
 /** The length of each line, against the shortest: no two have a beat in common. */
 const SPREAD: readonly f64[] = [1.0, 1.127, 1.283, 1.447, 1.619, 1.831, 2.053, 2.311]
 
-/** Which way round each line hears the send. */
-const SIGN_IN: readonly f64[] = [1.0, -1.0, -1.0, 1.0, 1.0, 1.0, -1.0, -1.0]
-
 /** The all-pass filters: longer than a block, so that a block reads only what is written. */
 const THICKEN: readonly i32[] = [149, 211, 307]
 
@@ -356,13 +353,17 @@ export class Reverb {
   }
 
   /**
-   * How much of a sound a surface of this room gives back, during a change too.
+   * How much of a sound a surface of this room gives back at the end of the
+   * next block, during a change too. It starts a change that was asked for, so
+   * a sound played right after one has its echoes from its first block.
    *
+   * @param frames how long the block is, and 0 for how it is now
    * @returns a gain from 0 to 1, and 0 in no room
    */
-  surface(): f64 {
+  surface(frames: i32): f64 {
+    this.begin()
     const from = this.shape.surface
-    return this.changing ? from + (this.coming.surface - from) * this.share : from
+    return this.changing ? from + (this.coming.surface - from) * this.after(frames) : from
   }
 
   /**
@@ -395,10 +396,7 @@ export class Reverb {
       return
     }
     this.begin()
-    let next = this.share
-    if (this.changing) {
-      next = Math.min(this.share + this.pace * toF64(frames), 1.0)
-    }
+    const next = this.after(frames)
     const heard = this.take(send, frames, next)
     if (heard > NOTHING) {
       this.still = 0
@@ -432,6 +430,11 @@ export class Reverb {
       this.changing = false
       this.share = 0.0
     }
+  }
+
+  /** How far a change is after `frames` more. */
+  private after(frames: i32): f64 {
+    return this.changing ? Math.min(this.share + this.pace * toF64(frames), 1.0) : this.share
   }
 
   /** Start the change that was asked for, unless one is under way. */
@@ -659,7 +662,6 @@ export class Reverb {
     }
     for (let k: i32 = 0; k < LINES && k < toI32(this.rings.length); k++) {
       const ring = this.rings[k]
-      const sign = splatF32x4(toF32(row(SIGN_IN, k)))
       for (let i: i32 = 0; i < frames; i += 4) {
         const to: i32 = at + i
         const from: i32 = k * APART + i
@@ -671,7 +673,7 @@ export class Reverb {
         ) {
           return
         }
-        store(add(loadF32x4(mixed, from), mul(loadF32x4(sent, i), sign)), ring, to)
+        store(add(loadF32x4(mixed, from), loadF32x4(sent, i)), ring, to)
       }
       seam(ring, at, frames)
     }

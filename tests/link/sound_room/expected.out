@@ -33,6 +33,8 @@ PASS  a reverb in no room adds nothing
 PASS  it is open from when a room is asked for
 PASS  the two sides of a tail have little in common
 PASS  and are as loud
+PASS  the tail of a hall has the loudness it should
+PASS  it is close to noise after a tenth of a second
 PASS  no pitch stands out of a hall
 PASS  a change over half a second has no click over -60 dB, hall to container
 PASS  nor street to tunnel
@@ -61,6 +63,15 @@ PASS  a wall at a slant: the echo is as late as its way is longer
 PASS  and on the side it comes from
 PASS  and as loud as that way leaves it
 PASS  a wall between the two gives nothing back
+PASS  nor is the sound any louder for it
+PASS  the ground when nobody says where it is, at 0: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  a click before the first block of its room: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  an echo a third of a second late is heard
+PASS  and one later than that is not
 PASS  five walls and the ground are six echoes
 PASS  a voice by itself echoes
 PASS  so does the eighth
@@ -68,24 +79,39 @@ PASS  a ninth that is quieter does not
 PASS  one that is louder takes a place
 PASS  and so does one that is as loud and starts
 PASS  each shot of a burst has its echo, long after it
+PASS  a voice under way that is a little louder takes no place
+PASS  one that is a third louder does
+PASS  a voice that has ended gives way to one half as loud
+PASS  and nobody else does
+PASS  of voices as loud, the one that has played longest gives way
+PASS  and nothing of it is heard with the voice that has its place next
+PASS  a voice that has ended has its last echo off a far wall
+PASS  and by then none off a near one
+PASS  a voice in its place has echoes of its own sound only
 PASS  a wall that leaps has no click over -60 dB
 PASS  nor has one that is taken away
 PASS  nor has a change of room
 PASS  nor has a listener who turns
 PASS  nor has a voice that loses its echoes to a louder one
 PASS  nor has a wall on its way
+PASS  nor has a voice that is sent to the room
+PASS  nor has one under way that gets a place for its echoes
 PASS  a sound is more in the room the further it is
 PASS  a send of 2 is twice as much
 PASS  and one of 0 is none
 PASS  a note is not in the room
 PASS  unless it is sent there
 PASS  a send that is not a number is none
-PASS  a bus that is faded out has no tail and no echo
+PASS  a bus has the echoes of its voices
+PASS  a bus at half its volume has half the tail
+PASS  and half the echo
+PASS  a sound that goes on in silence has the tail of one that ends
 PASS  a world with a room is heard in it
 PASS  and one that has left it is not, bit for bit
 PASS  through headphones an echo is as late, to the width of a head
 PASS  a change in no number of seconds is made at once
 PASS  a sample that is no number is not heard in the room
+PASS  nor does it change a tail under way
 PASS  a block that is too long, too short or empty does nothing
 PASS  a wall that is nowhere, or is a sixth, is refused
 PASS  and changes nothing: the echo is as late as its way is longer
@@ -96,4 +122,4 @@ PASS  a voice is given a seat
 PASS  it is not another's
 PASS  it keeps it
 PASS  and is nowhere past the last
-nish/sound/room: 98 passed, 0 failed, 0 skipped
+nish/sound/room: 124 passed, 0 failed, 0 skipped

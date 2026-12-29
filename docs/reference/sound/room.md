@@ -168,7 +168,7 @@ class Reverb
 | `add(send: readonly f32[], left: f32[], right: f32[], frames: i32): void` | Add the tail of a block to a left and a right one. |
 | `change(room: Room, seconds: f64): void` | Move to another room. What is in the air stays there, and dies away as the new room has it. A change that is asked for during another starts when that one is over, and only the last one asked for does. |
 | `open(): boolean` | Whether the room hears anything. It does not in no room, and a caller can then leave out the work of a send. |
-| `surface(): f64` | How much of a sound a surface of this room gives back, during a change too. |
+| `surface(frames: i32): f64` | How much of a sound a surface of this room gives back at the end of the next block, during a change too. It starts a change that was asked for, so a sound played right after one has its echoes from its first block. |
 
 ## Constants
 

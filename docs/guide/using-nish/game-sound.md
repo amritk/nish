@@ -535,8 +535,9 @@ by 60 decibels, which is a thousandth of where it started:
 | `Container` | 1.0 | a shipping container, bright and ringing |
 
 A room changes over half a second, or as long as you say, so the player can walk
-out of a tunnel while a shot still rings in it. What was already in the air stays
-there and dies away.
+out of a tunnel while a shot still rings in it. What was already in the air then
+dies away as the new room has it: quickly in the open, and within the change
+itself when you go to `Room.None`.
 
 The first **echo** tells a listener how near the walls are. In a room, the eight
 loudest sounds with a place each give one off the ground, which `setGround` puts
@@ -587,8 +588,10 @@ nowhere: silence
 in a tunnel: it still rings
 ```
 
-A wall has no edges, so clear one with `clearWall` when the player has gone past
-its end. Notes and music are not in the room. `setSend(voice, 0.3)` puts one
+Two surfaces give no echo of a sound: one that is between it and the listener,
+and one so far off that its echo would come more than a third of a second after
+the sound, which is some 57 metres further to go. A wall has no edges, so clear
+one with `clearWall` when the player has gone past its end. Notes and music are not in the room. `setSend(voice, 0.3)` puts one
 there, and for a sound with a place it says how much more or less of it the room
 hears.
 

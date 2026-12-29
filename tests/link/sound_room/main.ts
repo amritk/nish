@@ -7,7 +7,6 @@
 // program: this file calls every export, so it is also the proof that none can.
 import {
   SOUND_AMBIENCE,
-  SOUND_EFFECTS,
   SOUND_NOW,
   SOUND_RATE,
   SoundWorld,
@@ -117,6 +116,20 @@ const arrival = (xs: readonly f32[], from: i32, to: i32): f64 => {
 
 /** A ratio of energies in dB. */
 const energyDb = (a: f64, b: f64): f64 => (10.0 * Math.log(Math.max(a, 1.0e-30) / Math.max(b, 1.0e-30))) / Math.log(10.0)
+
+/**
+ * How much of a sound is further from 0 than its own mean power. Noise has
+ * 0.3173 there, and a tail of single clicks has far less.
+ */
+const strewn = (xs: readonly f32[]): f64 => {
+  const n = toF64(toI32(xs.length))
+  const mean = energy(xs, 0, toI32(xs.length)) / Math.max(n, 1.0)
+  let over: f64 = 0.0
+  for (let i: i32 = 0; i < toI32(xs.length); i++) {
+    over += sampleAt(xs, i) * sampleAt(xs, i) > mean ? 1.0 : 0.0
+  }
+  return over / Math.max(n, 1.0)
+}
 
 /** What a reverb adds, a side to an array. */
 class Tail {
@@ -271,6 +284,9 @@ const spread = (t: Suite): void => {
   const alike = both / Math.sqrt(energy(hall.left, 0, 24000) * energy(hall.right, 0, 24000))
   t.ok("the two sides of a tail have little in common", Math.abs(alike) < 0.25)
   t.nearF64("and are as loud", energyDb(energy(hall.left, 0, 24000), energy(hall.right, 0, 24000)), 0.0, 1.0)
+  // A click is mostly highs, and those fall sooner: that is the 5 dB.
+  t.nearF64("the tail of a hall has the loudness it should", energyDb(energy(hall.left, 0, 24000), 1.0), -5.2, 1.0)
+  t.ok("it is close to noise after a tenth of a second", strewn(cut(hall.left, 4800, 2400)) > 0.23)
   // A tail that is one pitch rings: in this band no 50 Hz has much more than its share.
   const power = spectrum(cut(hall.left, 4800, 16384), 0)
   const whole = bandDb(power, SOUND_RATE, 500.0, 1500.0)
@@ -308,16 +324,16 @@ const changes = (t: Suite): void => {
   const tail = new Tail(200000)
   tail.reverb.change(Room.Tunnel, 0.0)
   tail.until([], 256)
-  t.nearF64("a tunnel gives back three quarters", tail.reverb.surface(), 0.75, 0.000001)
+  t.nearF64("a tunnel gives back three quarters", tail.reverb.surface(0), 0.75, 0.000001)
   tail.reverb.change(Room.OpenGround, 0.5)
   tail.reverb.change(Room.SmallRoom, 0.5)
   tail.until([], 256 + 96 * BLOCK)
-  t.nearF64("only the last change asked for starts, and is half way at half its time", tail.reverb.surface(), 0.6, 0.01)
+  t.nearF64("only the last change asked for starts, and is half way at half its time", tail.reverb.surface(0), 0.6, 0.01)
   tail.reverb.change(Room.Hall, 0.0)
   tail.until([], 256 + 97 * BLOCK)
-  t.nearF64("one asked for during it waits", tail.reverb.surface(), 0.6, 0.01)
+  t.nearF64("one asked for during it waits", tail.reverb.surface(0), 0.6, 0.01)
   tail.until([], 256 + 200 * BLOCK)
-  t.nearF64("and then comes", tail.reverb.surface(), 0.55, 0.000001)
+  t.nearF64("and then comes", tail.reverb.surface(0), 0.55, 0.000001)
   tail.until(tone(4800, 500.0, 1.0), 40064)
   tail.reverb.change(Room.None, 0.0)
   tail.until([], 40064 + BLOCK)
@@ -381,6 +397,15 @@ const oneEcho = (t: Suite, name: string, take: Take, extra: f64, level: f64, pan
   t.nearF64("and as loud as that way leaves it", whole / sum, level * side, 0.02)
 }
 
+/** The energy of the echo of a click off a wall behind the listener, `extra` frames after it. */
+const lateEcho = (extra: f64): f64 => {
+  const take = new Take(24000)
+  const world = outside(Room.Container, take)
+  world.setWall(0, 0.0, 0.0, (extra * 0.5 * SPEED) / toF64(SOUND_RATE), 0.0, 0.0, 1.0)
+  shot(world, take, 0.0, 0.0, -10.0)
+  return energy(take.left, plus(peakAt(take.left), 1000), 24000)
+}
+
 /** Each surface, by its time, its side and its loudness. */
 const surfaces = (t: Suite): void => {
   const ground = new Take(12000)
@@ -424,6 +449,33 @@ const surfaces = (t: Suite): void => {
   shot(hidden, between, 0.0, 0.0, -10.0)
   const first: i32 = peakAt(between.left)
   t.ok("a wall between the two gives nothing back", energy(between.left, plus(first, 24), 12000) < 1.0e-15)
+  // The way off it would be the shorter one, so its echo would be in the sound itself.
+  const bare = new Take(12000)
+  shot(outside(Room.Street, bare), bare, 0.0, 0.0, -10.0)
+  t.ok("nor is the sound any louder for it", apart(between.left, bare.left, 0) === 0.0)
+
+  const high = new Take(12000)
+  const tall = new SoundWorld(400000)
+  tall.setLead(0.0)
+  tall.headphones(false)
+  tall.setRoom(Room.Street, 0.0)
+  tall.listen(0.0, 1.7, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  high.until(tall, 1024)
+  shot(tall, high, 0.0, 1.7, -10.0)
+  oneEcho(t, "the ground when nobody says where it is, at 0", high, down - 10.0, 6.0 / down, 0.0)
+
+  // Near enough to start at once with the usual lead, so it is over in that block.
+  const soon = new Take(12000)
+  const fresh = new SoundWorld(400000)
+  fresh.headphones(false)
+  fresh.setRoom(Room.Street, 0.0)
+  fresh.setGround(-1.7)
+  shot(fresh, soon, 0.0, 0.0, -3.0)
+  const near = Math.sqrt(9.0 + 3.4 * 3.4)
+  oneEcho(t, "a click before the first block of its room", soon, near - 3.0, 1.8 / near, 0.0)
+
+  t.ok("an echo a third of a second late is heard", lateEcho(15900.0) > 0.0)
+  t.ok("and one later than that is not", lateEcho(16100.0) === 0.0)
 
   const all = new Take(12000)
   const box = outside(Room.Container, all)
@@ -490,6 +542,20 @@ const crowds = (t: Suite): void => {
   t.nearF64("each shot of a burst has its echo, long after it", heard, 12.0, 0.0)
 }
 
+/** Eight voices that are louder than a tone, and whose sound does not come while it is measured. */
+const eightLouder = (world: SoundWorld): i32[] => {
+  const xs = quiet(90000)
+  set(xs, 89999, 1.0)
+  const bank = world.add(xs)
+  const voices: i32[] = []
+  for (let i: i32 = 0; i < ECHO_VOICES; i++) {
+    const voice = world.playAt(bank, 0.0, 0.0, -3.0, 4.0, SOUND_NOW)
+    world.setSend(voice, 0.0)
+    voices.push(voice)
+  }
+  return voices
+}
+
 /** A tone in a street, and what is done to it at frame 24,064. */
 const jolt = (what: i32): f64 => {
   const take = new Take(60000)
@@ -499,6 +565,14 @@ const jolt = (what: i32): f64 => {
   const hum = world.addLoop(tone(48000, 500.0, 0.25), 0)
   const voice = world.playAt(hum, 0.0, 0.0, -3.0, 1.0, SOUND_NOW)
   world.setSend(voice, 0.0)
+  if (what === 7) {
+    take.until(world, 8064)
+    const others = eightLouder(world)
+    take.until(world, 24064)
+    for (const other of others) {
+      world.stop(other)
+    }
+  }
   take.until(world, 24064)
   if (what === 0) {
     world.setWall(0, -9.0, 0.0, 0.0, 1.0, 0.0, 0.0)
@@ -509,14 +583,13 @@ const jolt = (what: i32): f64 => {
   } else if (what === 3) {
     world.listen(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
   } else if (what === 4) {
-    // Eight that are louder, and have no sound in them, take every place there is.
-    for (let i: i32 = 0; i < ECHO_VOICES; i++) {
-      world.playAt(world.add(quiet(4800)), 0.0, 0.0, -3.0, 100.0, SOUND_NOW)
-    }
+    eightLouder(world)
+  } else if (what === 6) {
+    world.setSend(voice, 20.0)
   } else {
-    // A wall that comes a metre nearer in a second.
+    // A wall that goes 10 m further in a second.
     for (let i: i32 = 0; i < 200; i++) {
-      world.setWall(0, 4.0 - (toF64(i) * toF64(BLOCK)) / toF64(SOUND_RATE), 0.0, 0.0, 1.0, 0.0, 0.0)
+      world.setWall(0, 4.0 + (10.0 * toF64(i) * toF64(BLOCK)) / toF64(SOUND_RATE), 0.0, 0.0, 1.0, 0.0, 0.0)
       take.until(world, plus(24064, i * BLOCK))
     }
   }
@@ -532,6 +605,8 @@ const moves = (t: Suite): void => {
   t.ok("nor has a listener who turns", jolt(3) < 0.001)
   t.ok("nor has a voice that loses its echoes to a louder one", jolt(4) < 0.001)
   t.ok("nor has a wall on its way", jolt(5) < 0.001)
+  t.ok("nor has a voice that is sent to the room", jolt(6) < 0.001)
+  t.ok("nor has one under way that gets a place for its echoes", jolt(7) < 0.001)
 }
 
 /**
@@ -559,24 +634,31 @@ const wet = (far: f64, amount: f64): f64 => {
 const wetNote = (amount: f64): f64 => {
   const take = new Take(40000)
   const world = outside(Room.Hall, take)
+  world.setGround(-1.7)
   const voice = world.playNote(world.add(click(16, 0.5)), 0, SOUND_NOW, 1.0, 1.0, -1.0)
   if (amount >= 0.0) {
     world.setSend(voice, amount)
   }
   take.until(world, 40000)
-  return energy(take.left, 2000, 40000)
+  return energy(take.left, plus(peakAt(take.left), 24), 40000)
 }
 
-/** The energy of the tail and echoes of a sound on a bus that is faded out. */
-const wetBus = (bus: i32): f64 => {
+/** The energy of the tail, or of the echo, of a sound on a bus at `volume`. It has `length` samples, all but one silent. */
+const wetBus = (volume: f64, tail: boolean, length: i32): f64 => {
   const take = new Take(40000)
   const world = outside(Room.Hall, take)
-  world.setGround(-1.7)
-  world.fadeBus(SOUND_AMBIENCE, 0.0, 0.0)
+  if (!tail) {
+    world.setGround(-1.7)
+  }
+  world.fadeBus(SOUND_AMBIENCE, volume, 0.0)
   take.until(world, 2048)
-  world.setBus(world.playAt(world.add(click(16, 0.5)), 0.0, 0.0, -5.0, 1.0, toF64(4096)), bus)
+  const voice = world.playAt(world.add(click(length, 0.5)), 0.0, 0.0, -5.0, 1.0, toF64(4096))
+  world.setBus(voice, SOUND_AMBIENCE)
+  if (!tail) {
+    world.setSend(voice, 0.0)
+  }
   take.until(world, 40000)
-  return energy(take.left, 2048, 40000)
+  return energy(take.left, plus(peakAt(take.left), 24), 40000)
 }
 
 /** How much of each sound the room hears. */
@@ -588,7 +670,12 @@ const sends = (t: Suite): void => {
   t.ok("a note is not in the room", wetNote(-1.0) === 0.0)
   t.ok("unless it is sent there", wetNote(1.0) > 0.0001)
   t.ok("a send that is not a number is none", wetNote(NAN) === 0.0)
-  t.ok("a bus that is faded out has no tail and no echo", wetBus(SOUND_AMBIENCE) === 0.0 && wetBus(SOUND_EFFECTS) > 0.0001)
+  const tail = wetBus(1.0, true, 16)
+  const echo = wetBus(1.0, false, 16)
+  t.ok("a bus has the echoes of its voices", echo > 0.0001)
+  t.nearF64("a bus at half its volume has half the tail", wetBus(0.5, true, 16) / tail, 0.25, 0.001)
+  t.nearF64("and half the echo", wetBus(0.5, false, 16) / echo, 0.25, 0.001)
+  t.nearF64("a sound that goes on in silence has the tail of one that ends", wetBus(1.0, true, 20000) / tail, 1.0, 0.001)
 
   // A room that was left is as if it had never been.
   const take = new Take(96000)
@@ -625,6 +712,170 @@ const sends = (t: Suite): void => {
   t.nearF64("through headphones an echo is as late, to the width of a head", late, travel(Math.sqrt(200.0) - 10.0), travel(0.175))
 }
 
+/** An `Echoes`, a block at a time, with the listener at 0. */
+class Seats {
+  readonly echoes: Echoes = new Echoes()
+  readonly left: f32[] = quiet(BLOCK)
+  readonly right: f32[] = quiet(BLOCK)
+  /** The loudest sample on each side since they were last set to 0. */
+  peakLeft: f64 = 0.0
+  peakRight: f64 = 0.0
+  private readonly silence: f32[] = quiet(PAIRS)
+  private readonly loud: f32[] = quiet(PAIRS)
+
+  constructor() {
+    this.loud.fill(0.5)
+  }
+
+  start(): void {
+    this.echoes.hear(0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+  }
+
+  /** Give a seat its block: a voice at the listener. */
+  feed(seat: i32, sounding: boolean): void {
+    this.echoes.aim(seat, 0.0, 0.0, 0.0, 1.0)
+    this.echoes.feed(seat, sounding ? this.loud : this.silence, 16, BLOCK)
+  }
+
+  /** Hear one seat, or every one for -1, and end the block. */
+  end(only: i32): void {
+    const { left, right } = this
+    left.fill(0.0)
+    right.fill(0.0)
+    for (let i: i32 = 0; i < ECHO_SEATS; i++) {
+      if (only < 0 || i === only) {
+        this.echoes.add(i, left, right, BLOCK)
+      }
+    }
+    this.echoes.turn(BLOCK)
+    this.peakLeft = Math.max(this.peakLeft, peakOf(left))
+    this.peakRight = Math.max(this.peakRight, peakOf(right))
+  }
+}
+
+/** Eight voices as loud as each other, each a block older than the next. */
+const full = (): Seats => {
+  const s = new Seats()
+  s.echoes.setGround(-1.0)
+  const seats: i32[] = []
+  for (let i: i32 = 0; i < ECHO_VOICES; i++) {
+    s.start()
+    for (let k: i32 = 0; k < toI32(seats.length); k++) {
+      s.echoes.keep(seats[k], k, 1, 1.0)
+    }
+    seats.push(s.echoes.sit(i, 1, 1.0, false, i))
+    for (const seat of seats) {
+      s.feed(seat, true)
+    }
+    s.end(-1)
+  }
+  s.start()
+  return s
+}
+
+/** The seat that says it is for `bus`, or -1. */
+const seatOf = (s: Seats, bus: i32): i32 => {
+  for (let i: i32 = 0; i < ECHO_SEATS; i++) {
+    if (s.echoes.bus(i) === bus) {
+      return i
+    }
+  }
+  return -1
+}
+
+/** Keep all of the eight but one. */
+const keepBut = (s: Seats, gone: i32): void => {
+  for (let i: i32 = 0; i < ECHO_VOICES; i++) {
+    if (i !== gone) {
+      s.echoes.keep(seatOf(s, i), i, 1, 1.0)
+    }
+  }
+}
+
+/** Who gives a seat up, and what is left in it. */
+const seats = (t: Suite): void => {
+  const even = full()
+  keepBut(even, -1)
+  t.ok("a voice under way that is a little louder takes no place", even.echoes.sit(20, 1, 1.2, true, 20) === -1)
+  t.ok("one that is a third louder does", even.echoes.sit(20, 1, 1.33, true, 20) >= 0)
+
+  const over = full()
+  keepBut(over, 3)
+  t.ok("a voice that has ended gives way to one half as loud", over.echoes.sit(20, 1, 0.6, false, 20) >= 0)
+  over.end(-1)
+  t.ok("and nobody else does", seatOf(over, 3) === -1 && seatOf(over, 0) >= 0)
+
+  const old = full()
+  keepBut(old, -1)
+  const taker = old.echoes.sit(20, 1, 1.0, false, 20)
+  for (let i: i32 = 0; i < ECHO_SEATS; i++) {
+    old.feed(i, i !== taker)
+  }
+  old.end(-1)
+  t.ok("of voices as loud, the one that has played longest gives way", seatOf(old, 0) === -1 && seatOf(old, 1) >= 0)
+  // The place it had is the next to be given.
+  old.start()
+  keepBut(old, 0)
+  old.echoes.keep(taker, 20, 1, 1.0)
+  const next = old.echoes.sit(21, 1, 1.0, false, 21)
+  old.peakLeft = 0.0
+  old.feed(next, false)
+  old.end(next)
+  // Until its echo off the ground has come to where it started.
+  for (let i: i32 = 0; i < 8; i++) {
+    old.start()
+    old.echoes.keep(next, 21, 1, 1.0)
+    old.feed(next, false)
+    old.end(next)
+  }
+  t.ok("and nothing of it is heard with the voice that has its place next", next >= 0 && next !== taker && old.peakLeft === 0.0)
+
+  // A near wall on the left, a far one on the right, and a voice between them
+  // that has played for longer than is kept of it.
+  const two = new Seats()
+  two.echoes.setGround(NO_GROUND)
+  two.echoes.setWall(0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+  two.echoes.setWall(1, 50.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+  two.start()
+  const seat = two.echoes.sit(1, 1, 1.0, false, 0)
+  two.feed(seat, true)
+  two.end(-1)
+  for (let i: i32 = 0; i < 160; i++) {
+    two.start()
+    two.echoes.keep(seat, 1, 1, 1.0)
+    two.feed(seat, true)
+    two.end(-1)
+  }
+  for (let i: i32 = 0; i < 4; i++) {
+    two.start()
+    two.end(-1)
+  }
+  two.peakLeft = 0.0
+  two.peakRight = 0.0
+  let more: i32 = 0
+  while (two.echoes.busy() && more < 1000) {
+    two.start()
+    two.end(-1)
+    more += 1
+  }
+  t.ok("a voice that has ended has its last echo off a far wall", two.peakRight > 0.001 && more < 130)
+  t.ok("and by then none off a near one", two.peakLeft === 0.0)
+
+  // Another in that place, before it has played for as long as the far echo takes.
+  two.start()
+  const after = two.echoes.sit(2, 1, 1.0, false, 0)
+  two.peakRight = 0.0
+  two.feed(after, false)
+  two.end(-1)
+  for (let i: i32 = 0; i < 40; i++) {
+    two.start()
+    two.echoes.keep(after, 2, 1, 1.0)
+    two.feed(after, false)
+    two.end(-1)
+  }
+  t.ok("a voice in its place has echoes of its own sound only", after === seat && two.peakRight === 0.0)
+}
+
 /** Every number that is none, or is out of range. */
 const nonsense = (t: Suite): void => {
   const bad: readonly f64[] = [NAN, INFINITE, -INFINITE, 1.0e30, -1.0e30]
@@ -635,9 +886,21 @@ const nonsense = (t: Suite): void => {
   const tail = new Tail(48000)
   tail.reverb.change(Room.Tunnel, NAN)
   tail.until([], 256)
-  t.nearF64("a change in no number of seconds is made at once", tail.reverb.surface(), 0.75, 0.000001)
+  t.nearF64("a change in no number of seconds is made at once", tail.reverb.surface(0), 0.75, 0.000001)
   tail.until(spoilt, 48000)
   t.ok("a sample that is no number is not heard in the room", peakOf(tail.left) === 0.0 && badSamples(tail.left) === 0)
+  // The same in a room that is sounding, next to one that is not spoilt.
+  const clean = new Tail(24000)
+  const mixed = new Tail(24000)
+  clean.reverb.change(Room.Tunnel, 0.0)
+  mixed.reverb.change(Room.Tunnel, 0.0)
+  clean.until([], 256)
+  mixed.until([], 256)
+  clean.until(click(16, 0.5), 2048)
+  mixed.until(click(16, 0.5), 2048)
+  clean.until([], 24000)
+  mixed.until(spoilt, 24000)
+  t.ok("nor does it change a tail under way", peakOf(clean.left) > 0.001 && apart(mixed.left, clean.left, 0) === 0.0)
   tail.reverb.change(Room.Hall, -1.0)
   const short = quiet(100)
   const block = quiet(BLOCK)
@@ -647,7 +910,7 @@ const nonsense = (t: Suite): void => {
   tail.reverb.add(short, block, block, BLOCK)
   tail.reverb.add(sound, short, block, BLOCK)
   tail.reverb.add(sound, block, short, BLOCK)
-  t.nearF64("a block that is too long, too short or empty does nothing", tail.reverb.surface(), 0.75, 0.000001)
+  t.nearF64("a block that is too long, too short or empty does nothing", tail.reverb.surface(0), 0.75, 0.000001)
 
   const right = new Take(12000)
   const world = outside(Room.Street, right)
@@ -700,6 +963,7 @@ export const main = (): i32 => {
   changes(t)
   surfaces(t)
   crowds(t)
+  seats(t)
   moves(t)
   sends(t)
   nonsense(t)
