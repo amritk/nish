@@ -21,7 +21,7 @@ is held to 64 documents, 16 MiB and 30 seconds, unless the program sets
 others.
 
 Three findings are fixed, all while the module was written (JSH-1 and JSH-2
-Medium, JSH-3 Low); four are open (JSH-4 to JSH-7, Low).
+Medium, JSH-3 Low); six are open (JSH-4 to JSH-9, Low).
 
 ## Scope
 
@@ -60,7 +60,8 @@ a schema may also write one. An error's text is not either: it can name the
 address a name resolved to, as [`outbound.md`](outbound.md#threat-model) says
 of a refusal, and it tells a closed port from a refused address or a status. A
 program that shows it to whoever wrote the schema tells them about its
-network, and should answer them with a fixed message.
+network, and should answer them with a fixed message. What it gives away to a
+reader of the program's log is JSH-9.
 
 ## Which addresses are refused
 
@@ -88,11 +89,13 @@ was built and run.
 | --- | --- | --- | --- | --- |
 | JSH-1 | Medium | `SchemaHttpLoader.fetch` | The client reads a total timeout of 0 as no limit. A compile whose time was spent passed it what was left, 0, and so went on for as long as a server cared to answer. | **Fixed** before the module shipped: `fetch` refuses once no time is left. Before, `a timeoutMs of 0 fetches nothing` and `and is not no limit` failed; after, they pass. |
 | JSH-2 | Medium | `SchemaHttpLoader.fetch` | A cap on each fetch is no cap on a compile: 64 documents of just under 16 MiB, each just under 30 seconds away, are 1 GiB and half an hour. | **Fixed** before the module shipped: the bytes and the time are counted over all the documents of one `compile`. Before, `the bytes of all the documents count together` and `the time is that of all the documents` failed; after, they pass. |
-| JSH-3 | Low | `SchemaHttpLoader.clientOptions` | A new policy has caps of its own, 8 MiB and 30 seconds, and the client takes the lower one. A program that raised `maxBytes` or `timeoutMs` was held to those, with an error that named neither. | **Fixed** before the module shipped: the policy takes `maxBytes` and leaves the time to the options. Before, `a document over the default maxBytes is taken once maxBytes is` and `the policy has the loader's caps and no time of its own` failed; after, they pass. |
+| JSH-3 | Low | `SchemaHttpLoader.clientOptions` | A new policy has caps of its own, 8 MiB and 30 seconds, and the client takes the lower one. It also gives up on a server that is quiet for 30 seconds. A program that raised `maxBytes` or `timeoutMs` was held to those, with an error that named neither. | **Fixed** before the module shipped: the policy takes `maxBytes` and leaves the time to the options, which have no limit on a quiet server but the time left. Before, `a document over the default maxBytes is taken once maxBytes is`, `the policy has the loader's caps and no time of its own` and `a quiet server is waited for as long as timeoutMs allows` failed; after, they pass. |
 | JSH-4 | Low | `SchemaHttpLoader.clientOptions` | With `remote` and no `allowedHosts`, a name the schema's author chose is looked up before its address can be refused. The lookup reaches their name server and can carry data out in the name. This is [OB-5](outbound.md#findings) through a schema. | **Open, accepted.** The check needs the address. `allowedHosts` is the remedy, and the module's comment and the guide say so: a name not on it is refused before any lookup (`a URL naming a host not on it is blocked before the lookup` in `link/net_outbound`). |
 | JSH-5 | Low | `SchemaHttpLoader.allowedHosts` | An entry names a host and no port, so a schema reaches every port of a listed host, with a `GET` whose path its author chose. | **Open, accepted.** The policy's allowlist has no ports. List hosts that serve schemas and nothing else. The module's comment and the guide say so. |
-| JSH-6 | Low | `SchemaHttpLoader.fetch` | A redirect is not counted in `maxFetches`, nor its body in `maxBytes`, and the client sends a request again when a kept connection turns out closed. One document can so take more than one request: up to 6 with its 5 redirects. | **Open, accepted.** Each request is under the policy and within the time of the compile, and the redirects have a cap of their own (`a redirect without an end is not`). |
+| JSH-6 | Low | `SchemaHttpLoader.fetch` | A redirect is not counted in `maxFetches`, nor its body in `maxBytes`, and the client sends a request again when a kept connection turns out closed. One document can so take up to 12 requests: the first and its 5 redirects, each sent twice. | **Open, accepted.** Each request is under the policy and within the time of the compile, and the redirects have a cap of their own (`a redirect without an end is not`). `a redirect's body is not counted in maxBytes`; one whose `Content-Length` is over it fails (`and one announced over maxBytes fails the fetch`), and any other is read to at most 64 KiB, which `drain` in `std/net/fetch.ts` sets. |
 | JSH-7 | Low | `SchemaHttpLoader.load` | A reference may name `http`, which nothing protects on its way: whoever is on the path can put another schema in the place of the one meant, and a check that should refuse a value then takes it. | **Open, accepted.** Schemas are at `http` URLs on private networks and in tests. A program that needs `https` has to look at the URLs of the schemas it takes; a redirect from `https` to `http` is refused by the client (`a redirect from https to http is refused even with crossOriginRedirects` in `link/net_http_fetch_tls`). |
+| JSH-8 | Low | `SchemaHttpLoader.load` | A relative reference in a document that a redirect led to is resolved against the URL asked for, and not the final one as RFC 3986 §5.1.3 has it. It can so name another document than its author meant, on the host that redirected. | **Open, accepted.** `SchemaCompiler.addResource` takes one URI, both the name a reference finds the document by and its base. The document fetched is under the policy like any other. The module's comment and the guide say so, and an `$id` that is a whole URL sets the base. Pinned by `a redirected document's references start from the URL asked for`. |
+| JSH-9 | Low | `SchemaHttpLoader.load`, `fetch` | An error starts with the whole URL a reference stands for, a password or a token in it included, also one a relative reference takes from its base, and a program that logs the error logs those. | **Open, accepted.** The error has to say which reference failed, and the compiler's own errors hold the URI too. The module's comment and the guide say so. Pinned by `an error holds the whole URL`. |
 
 ## Fuzzing
 
@@ -160,7 +163,7 @@ connections.
   fetched once` and `and so was the one it names`.
 - **Only a whole answer is a schema.** `a status other than 200`, though its
   body is one; `a .json path is JSON only`; `YAML with an error`; `two YAML
-  documents`.
+  documents`; `an empty answer`.
 - **No panic site.** `tests/link/std_json_schema_http_caps` is built without
   `--allow-panics`, so a bounds check, an overflow check or an `unwrap` the
   compiler cannot discharge fails its build. Its `expected.caps.json` pins what

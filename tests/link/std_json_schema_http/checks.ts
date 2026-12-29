@@ -1,11 +1,6 @@
 // The loader's checks, run in a child process against the server in server.ts.
 import { SCHEMA_INVALID, SCHEMA_VALID, Schema, SchemaCompiler } from "nish/json-schema";
-import {
-  JSON_SCHEMA_HTTP_MAX_BYTES,
-  JSON_SCHEMA_HTTP_MAX_FETCHES,
-  JSON_SCHEMA_HTTP_TIMEOUT_MS,
-  SchemaHttpLoader,
-} from "nish/json-schema-http";
+import { SchemaHttpLoader } from "nish/json-schema-http";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
@@ -81,9 +76,7 @@ const switches = (t: Suite, port: i32): void => {
   t.ok("by default no host is named, and remote and private hosts are off", !web.remote && !web.allowPrivateHosts && web.allowedHosts.length === 0);
   t.ok(
     "by default the caps are the documented ones",
-    web.maxBytes === JSON_SCHEMA_HTTP_MAX_BYTES &&
-      web.maxFetches === JSON_SCHEMA_HTTP_MAX_FETCHES &&
-      web.timeoutMs === JSON_SCHEMA_HTTP_TIMEOUT_MS,
+    web.maxBytes === 16777216 && web.maxFetches === 64 && web.timeoutMs === 30000,
   );
   t.eqStr("allowedHosts turns it on", ofRef(local(), at, '"a"'), "valid");
   t.eqStr("and the schema fetched is the one that holds", ofRef(local(), at, "1"), "invalid");
@@ -184,6 +177,13 @@ const caps = (t: Suite, port: i32): void => {
     "the policy has the loader's caps and no time of its own",
     policy !== null && policy.maxBodyBytes === 20971520 && policy.totalTimeoutMs === 0 && options.maxBodyBytes === 20971520,
   );
+  t.eqI32("a quiet server is waited for as long as timeoutMs allows", options.readTimeoutMs, 0);
+  const wordy: SchemaHttpLoader = local();
+  wordy.maxBytes = 30;
+  t.eqStr("a redirect's body is not counted in maxBytes", ofRef(wordy, `${at}/moved-wordy.json`, "1"), "invalid");
+  const terse: SchemaHttpLoader = local();
+  terse.maxBytes = 29;
+  t.contains("and one announced over maxBytes fails the fetch", ofRef(terse, `${at}/moved-wordy.json`, "1"), ": body too large: ");
   const spent: SchemaHttpLoader = local();
   spent.maxBytes = 48;
   t.eqStr("none is fetched once maxBytes is spent", ofRef(spent, `${at}/link1.json`, "1"), `${at}/link3.json: more bytes than maxBytes allows (48)`);
@@ -209,6 +209,8 @@ const once = (t: Suite, port: i32): void => {
   t.eqStr("and again in a second compile", ofRef(web, `http://127.0.0.1:${port}/twice.json`, '"a"'), "valid");
   t.eqStr("the document that names it was fetched once", ask(port, "/count?/twice.json"), "1");
   t.eqStr("and so was the one it names", ask(port, "/count?/part.json"), "1");
+  // `/dir/part.json` takes a number and `/part.json` does not.
+  t.eqStr("a redirected document's references start from the URL asked for", ofRef(local(), `http://127.0.0.1:${port}/moved-link.json`, "1"), "invalid");
 };
 
 /** What an answer may be. */
@@ -221,6 +223,9 @@ const answers = (t: Suite, port: i32): void => {
   t.contains("YAML with an error", ofRef(local(), `${at}/not-yaml.yaml`, "1"), `${at}/not-yaml.yaml: not YAML: `);
   t.eqStr("two YAML documents", ofRef(local(), `${at}/two.yaml`, "1"), `${at}/two.yaml: the answer holds more than one YAML document`);
   t.eqStr("a status other than 200", ofRef(local(), `${at}/none.json`, "1"), `${at}/none.json: the server answered with the status 404`);
+  t.eqStr("an empty answer", ofRef(local(), `${at}/empty.json`, "1"), `${at}/empty.json: the answer is empty`);
+  const secret: string = `http://user:word@127.0.0.1:${port}/none.json?key=token`;
+  t.eqStr("an error holds the whole URL", ofRef(local(), secret, "1"), `${secret}: the server answered with the status 404`);
   const other: string = "file:///etc/hostname: only http and https URLs are fetched; give the compiler this document with addResource";
   t.eqStr("a file URL in the schema", ofRef(local(), "file:///etc/hostname", "1"), other);
   t.eqStr("a file URL in a fetched document", ofRef(local(), `${at}/file.json`, "1"), other);

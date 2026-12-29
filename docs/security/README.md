@@ -211,8 +211,10 @@ only.
 | CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` also matches another program's item with the same service and account and more attributes: `delete` removes it, a newer one makes `get` answer `CRED_E_STORE`, and a locked one makes `delete` answer that too | — |
 | JSH-4 | Low | `std/json-schema-http.ts` (`clientOptions`) | With `remote` and no `allowedHosts`, a name a schema's author chose is looked up before its address can be refused | — |
 | JSH-5 | Low | `std/json-schema-http.ts` (`allowedHosts`) | An entry names no port, so a schema reaches every port of a listed host | — |
-| JSH-6 | Low | `std/json-schema-http.ts` (`fetch`) | Redirects count neither in `maxFetches` nor in `maxBytes`, so one document can take up to 6 requests | — |
+| JSH-6 | Low | `std/json-schema-http.ts` (`fetch`) | Redirects count neither in `maxFetches` nor in `maxBytes`, so one document can take up to 12 requests | — |
 | JSH-7 | Low | `std/json-schema-http.ts` (`load`) | A schema at an `http` URL can be changed on its way | — |
+| JSH-8 | Low | `std/json-schema-http.ts` (`load`) | A redirected document's relative references are resolved against the URL asked for, not the final one | — |
+| JSH-9 | Low | `std/json-schema-http.ts` (`load`, `fetch`) | An error holds the whole URL, a password or a token in it included | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
 | SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind an answer that fits the output buffer loses from `headTimeout` the time the handler before it took, computing or awaiting, and a pipelined request's body loses from its 30 s the time handlers of the same pass held the thread, so either connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |

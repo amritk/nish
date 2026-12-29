@@ -434,8 +434,9 @@ export const main = (): i32 => {
 ```
 
 It fetches `order.json`, then each document that one refers to, and so on. A
-relative reference is resolved against the URL of the document it is written in,
-or the `$id` there. For a reference with another scheme,
+relative reference is resolved against the URL its document was asked for at,
+even if that URL redirected, or against the `$id` in it. For a reference with
+another scheme,
 [add that document](#from-anywhere-else) yourself.
 
 **The loader is off until you turn it on.** Whoever writes a schema chooses the
@@ -467,14 +468,16 @@ not. The server's `Content-Type` is not looked at. The limits on
 One `compile` fetches at most 64 documents and 16,777,216 bytes over all of
 them, and fetches nothing once 30 seconds have passed since it began. Set
 `web.maxFetches`, `web.maxBytes` and `web.timeoutMs` to change that; at 0 nothing
-is fetched. The thread waits while a document is fetched.
+is fetched. A host that has not been reached after 10 seconds is an error,
+whatever `timeoutMs` is. The thread waits while a document is fetched.
 
 A document that was fetched stays in the compiler and is not fetched again, so a
 later change to it is not seen. Make a new `SchemaCompiler` and loader to fetch
 it again.
 
 **Do not show an error to whoever wrote the schema.** It can name the private
-address a host has, or say which of your ports answer.
+address a host has, or say which of your ports answer. It also holds the whole
+URL, so a password or a token in one ends up where you log the error.
 
 The loader needs the capability `net`.
 [`nish run --capabilities`](cli.md) also shows `clock`, `entropy`, `env`,

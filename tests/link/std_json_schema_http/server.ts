@@ -96,6 +96,12 @@ export class Server {
     if (path === "/link2.json") {
       return '{ "$ref": "link3.json" }';
     }
+    if (path === "/dir/link.json") {
+      return '{ "$ref": "part.json" }';
+    }
+    if (path === "/dir/part.json") {
+      return "{}";
+    }
     if (path === "/file.json") {
       return '{ "$ref": "file:///etc/hostname" }';
     }
@@ -131,6 +137,14 @@ export class Server {
       conn.due = nowMs() + 1000;
       return;
     }
+    if (target === "/empty.json") {
+      write(conn.fd, `${head}Content-Length: 0\r\n\r\n`);
+      return;
+    }
+    if (target === "/moved-wordy.json") {
+      write(conn.fd, `HTTP/1.1 302 Found\r\nLocation: /string.json\r\nContent-Length: 30\r\n\r\nmoved moved moved moved moved `);
+      return;
+    }
     if (target === "/big.json") {
       write(conn.fd, `${head}Content-Length: ${toI32(STRING.length) + BIG_PAD}\r\n\r\n${STRING}`);
       conn.pad = BIG_PAD;
@@ -139,6 +153,8 @@ export class Server {
     let to: string = "";
     if (target === "/moved.json") {
       to = "/string.json";
+    } else if (target === "/moved-link.json") {
+      to = "/dir/link.json";
     } else if (target === "/to-name.json") {
       to = `http://localhost:${this.port}/string.json`;
     } else if (target === "/to-other.json") {

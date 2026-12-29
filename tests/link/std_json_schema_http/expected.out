@@ -53,6 +53,9 @@ PASS  the bytes of all the documents count together
 PASS  and just maxBytes over all of them is taken
 PASS  a document over the default maxBytes is taken once maxBytes is
 PASS  the policy has the loader's caps and no time of its own
+PASS  a quiet server is waited for as long as timeoutMs allows
+PASS  a redirect's body is not counted in maxBytes
+PASS  and one announced over maxBytes fails the fetch
 PASS  none is fetched once maxBytes is spent
 PASS  a slow body is given up on at timeoutMs
 PASS  and not after it
@@ -63,6 +66,7 @@ PASS  three references to one document hold
 PASS  and again in a second compile
 PASS  the document that names it was fetched once
 PASS  and so was the one it names
+PASS  a redirected document's references start from the URL asked for
 PASS  a YAML document holds
 PASS  and refuses
 PASS  a path with no extension is read as YAML when it is not JSON
@@ -70,8 +74,10 @@ PASS  a .json path is JSON only
 PASS  YAML with an error
 PASS  two YAML documents
 PASS  a status other than 200
+PASS  an empty answer
+PASS  an error holds the whole URL
 PASS  a file URL in the schema
 PASS  a file URL in a fetched document
 PASS  another scheme
 PASS  a server that is not there
-std/json-schema-http: 76 passed, 0 failed, 0 skipped
+std/json-schema-http: 82 passed, 0 failed, 0 skipped

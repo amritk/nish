@@ -44,20 +44,30 @@
  * path is the one in the reference, not that of a redirect, and the
  * `Content-Type` is not read.
  *
+ * A relative reference in a document is resolved against the URL the document
+ * was asked for at, or the `$id` in it, and not against the one a redirect led
+ * to. Where the two differ, name the final URL, or give the document an `$id` that
+ * is a whole URL.
+ *
  * **Limits.** One `compile` fetches at most `maxFetches` documents and
  * `maxBytes` bytes over all of them, and no fetch goes on past `timeoutMs`
- * milliseconds after `compile` began. A redirect is not counted as a fetch, nor
- * its body as bytes. The compiler's own limits, on patterns and on the work of
- * one compile, hold over all the documents together, and each is held to what
- * `JsonDocument` takes with the default `JsonLimits`: 262,144 values, 64 levels,
- * 1,048,576 bytes in a string and 256 in the text of a number.
+ * milliseconds after `compile` began. Finding a host and connecting to it have
+ * 10 seconds of that at most. A redirect is not counted as a fetch, nor its body
+ * as bytes, but a redirect whose `Content-Length` is over `maxBytes` fails. The
+ * compiler's own limits, on patterns and on the work of one compile, hold over
+ * all the documents together, and each is held to what `JsonDocument` takes with
+ * the default `JsonLimits`: 262,144 values, 64 levels, 1,048,576 bytes in a
+ * string and 256 in the text of a number.
  *
  * A fetched document stays in the compiler, so a URL is fetched once however
  * many schemas refer to it, and a change to it is not seen. Use a new compiler
  * to fetch it again.
  *
  * **Errors.** An error can hold the address a name resolved to, a private one
- * included. Do not show it to whoever wrote the schema.
+ * included. Do not show it to whoever wrote the schema. It also holds the whole
+ * URL a reference stands for, a password or a token in it included, so take care
+ * where it is logged. A user name and password in a URL are not sent to the
+ * server.
  *
  * It uses the blocking client, so a fetch stops the whole thread, and it does
  * not run under `--emit-ts`.
@@ -243,6 +253,8 @@ export class SchemaHttpLoader {
     policy.totalTimeoutMs = 0
     const options: HttpOptions = new HttpOptions()
     options.maxBodyBytes = toI64(this.maxBytes)
+    // A quiet server is waited for as long as the compile has, not the client's 30 s.
+    options.readTimeoutMs = 0
     options.outbound = policy
     options.followRedirects = true
     options.crossOriginRedirects = true
@@ -297,6 +309,9 @@ export class SchemaHttpLoader {
     const body: u8[] | null = res.body.readAll(bytesLeft)
     if (body === null) {
       return Err(`${uri}: ${client.errorText}`)
+    }
+    if (body.length === 0) {
+      return Err(`${uri}: the answer is empty`)
     }
     this.bytesLeft = toI32(toI64(bytesLeft) - toI64(body.length))
     return Ok(body)
