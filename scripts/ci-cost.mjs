@@ -126,13 +126,14 @@ const askGitHub = async (request) => {
 class Reader {
   missing = []
   #answers = new Map()
+  #offline
   #record
 
   constructor({ record, replay }) {
-    this.offline = replay !== undefined
+    this.#offline = replay !== undefined
     this.#record = record
     const file = replay ?? record
-    if (file !== undefined && (this.offline || fs.existsSync(file))) {
+    if (file !== undefined && (this.#offline || fs.existsSync(file))) {
       for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
         const { request, answer } = JSON.parse(line)
         this.#answers.set(request, answer)
@@ -146,7 +147,7 @@ class Reader {
     if (known !== undefined) {
       return known
     }
-    if (this.offline) {
+    if (this.#offline) {
       this.missing.push(`${request}: not in the recording`)
       return null
     }
@@ -329,13 +330,13 @@ const median = (values) => {
 /** The 90th percentile by nearest rank: the least value that 90% of them do not pass. */
 const p90 = (values) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * 0.9) - 1]
 
-const minutesOf = (run) => sum(run.jobs.map((job) => (job.end === null ? 0 : job.end - job.start))) / MINUTE
+const minutesOf = (jobs) => sum(jobs.map((job) => (job.end === null ? 0 : job.end - job.start))) / MINUTE
 
 const FAILED = new Set(["failure", "timed_out"])
 
 /** The minutes of `runs`, and how many of them were in runs that failed or were cancelled. */
 const spent = (runs) => {
-  const minutes = (kept) => sum(kept.map(minutesOf))
+  const minutes = (kept) => minutesOf(kept.flatMap((run) => run.jobs))
   return {
     runs: runs.length,
     minutes: minutes(runs),
@@ -370,7 +371,7 @@ const waits = (jobs) => {
 
 const report = ({ runs, merges }, from, to) => {
   const jobs = runs.flatMap((run) => run.jobs)
-  const perMerge = merges.map((merge) => sum(merge.runs.map(minutesOf)))
+  const perMerge = merges.map((merge) => minutesOf(merge.runs.flatMap((run) => run.jobs)))
   const all = spent(runs)
   const byName = Object.groupBy(jobs, (job) => job.name)
   const byHour = Object.groupBy(jobs, (job) => iso(job.queued).slice(11, 13))
@@ -395,7 +396,7 @@ const report = ({ runs, merges }, from, to) => {
         name,
         failed: of.filter((job) => FAILED.has(job.conclusion)).length,
         cancelled: of.filter((job) => job.conclusion === "cancelled").length,
-        minutes: minutesOf({ jobs: of }),
+        minutes: minutesOf(of),
         ...waits(of),
       }))
       .sort((a, b) => b.failed - a.failed || b.minutes - a.minutes || (a.name < b.name ? -1 : 1)),

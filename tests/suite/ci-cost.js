@@ -23,7 +23,7 @@ import {
   runsAsked,
   runsPage,
 } from "../ci-cost/made.js"
-import { buildDir, check, picks, root, selects } from "./harness.js"
+import { buildDir, check, picks, root, selects, shown } from "./harness.js"
 
 export const ciCostSections = () => {
   if (!picks("ciCost")) {
@@ -43,14 +43,14 @@ export const ciCostSections = () => {
         "scripts/ci-cost.mjs",
         ...args,
       ]
-      const options = { cwd: root, encoding: "utf8", timeout: 60000 }
       return spawnSync(process.execPath, command, {
-        ...options,
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60000,
         // CI names the repository it runs in, which for a fork is not the recorded one.
         env: { ...process.env, GITHUB_REPOSITORY: REPO, ...env },
       })
     }
-    const shown = (ran) => `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
     const write = (name, set) => {
       const file = path.join(dir, name)
       const lines = [...set].map(([request, answer]) => `${JSON.stringify({ request, answer })}\n`)
@@ -206,12 +206,18 @@ export const ciCostSections = () => {
       const rows = Array.isArray(answer) ? answer : (answer.workflow_runs ?? answer.jobs ?? [])
       const list = rows.map((row) => ({ ...row, url: "not kept" }))
       if (Array.isArray(answer)) {
-        return [request, list]
+        // GitHub gives null for the repository of a deleted fork, which is kept as one with no name.
+        return [
+          request,
+          list.map((pull) =>
+            pull.head.repo.full_name === undefined ? { ...pull, head: { ...pull.head, repo: null } } : pull
+          ),
+        ]
       }
       return [request, rows.length === 0 ? answer : { ...answer, [Object.keys(answer).at(-1)]: list }]
     })
     const asked = path.join(dir, "asked.txt")
-    fs.writeFileSync(path.join(dir, "raw.json"), JSON.stringify(raw).replace('"repo":{}', '"repo":null'))
+    fs.writeFileSync(path.join(dir, "raw.json"), JSON.stringify(raw))
     fs.writeFileSync(
       path.join(bin, "gh.cjs"),
       `const fs = require("node:fs")

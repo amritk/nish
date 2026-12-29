@@ -4,44 +4,37 @@
  * runs. Each row is there for one rule of `scripts/ci-cost.mjs`, which its
  * comment names, and `FIGURES` is what the rules make of them.
  */
+import { snakeKeys } from "../suite/harness.js"
+
 export const REPO = "amritk/nish"
 export const PERIOD = ["--since", "2026-01-05T10:00:00Z", "--until", "2026-01-05T12:00:00Z"]
 
 const CI = ".github/workflows/ci.yml"
 const on = (time) => `2026-01-05T${time}Z`
 
-/** `value` with its names, at every depth, in GitHub's spelling: `runnerId` is `runner_id`. */
-const github = (value) => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return value
-  }
-  const spelled = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
-  return Object.fromEntries(Object.entries(value).map(([name, held]) => [spelled(name), github(held)]))
-}
-
 /** A page of a list, with the count of the whole list beside it. */
-export const counted = (totalCount) => github({ totalCount })
-export const runsPage = (totalCount, workflowRuns) => github({ totalCount, workflowRuns })
-export const jobsPage = (totalCount, jobs) => github({ totalCount, jobs })
+export const counted = (totalCount) => snakeKeys({ totalCount })
+export const runsPage = (totalCount, workflowRuns) => snakeKeys({ totalCount, workflowRuns })
+export const jobsPage = (totalCount, jobs) => snakeKeys({ totalCount, jobs })
 
 export const run = (
   id,
   created,
   { path = CI, event = "pull_request", conclusion, branch = "a/b", repo = REPO }
 ) =>
-  github({
+  snakeKeys({
     id,
     path,
     event,
     status: conclusion === null ? "in_progress" : "completed",
     conclusion,
     headBranch: branch,
-    headRepository: { fullName: repo },
+    headRepository: snakeKeys({ fullName: repo }),
     createdAt: on(created),
   })
 
 export const job = (name, attempt, conclusion, runner, [queued, start, end]) =>
-  github({
+  snakeKeys({
     name,
     runAttempt: attempt,
     conclusion,
@@ -52,12 +45,12 @@ export const job = (name, attempt, conclusion, runner, [queued, start, end]) =>
   })
 
 const pull = (number, [created, merged, updated], ref, repo = REPO) =>
-  github({
+  snakeKeys({
     number,
     createdAt: on(created),
     updatedAt: on(updated),
     mergedAt: merged === null ? null : on(merged),
-    head: { ref, repo: repo === null ? {} : { fullName: repo } },
+    head: { ref, repo: repo === null ? {} : snakeKeys({ fullName: repo }) },
   })
 
 const shard = (n) => `test (ubuntu-latest, shard ${n}/2)`
