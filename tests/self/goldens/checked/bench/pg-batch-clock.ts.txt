@@ -528,7 +528,6 @@ struct PgBatcher (class) size=160 align=8 exported
   method sameKey -> @nish.PgBatcher.sameKey
   method takeDue -> @nish.PgBatcher.takeDue
   method take -> @nish.PgBatcher.take
-  method room -> @nish.PgBatcher.room
   method grow -> @nish.PgBatcher.grow
   method bindKey -> @nish.PgBatcher.bindKey
   method run -> @nish.PgBatcher.run
@@ -2883,8 +2882,8 @@ function PgBatcher.takeDue(this: PgBatcher, conn: PgConnection, clock: PgBatchCl
 function PgBatcher.take(this: PgBatcher, conn: PgConnection): i32 -> @nish.PgBatcher.take [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.PgBatchRun.reset nish.PgBatcher.bindKey nish.PgBatcher.grow nish.PgBatcher.room nish.PgBatcher.sameKey nish.PgConnection.arrayEnd nish.PgConnection.arrayStart nish.PgConnection.bindCancel nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.bindStartBinary nish_panic nish_panic_overflow
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.grow#0 nish.PgBatcher.sameKey#0 nish.PgBatcher.bindKey#0 nish.PgBatcher.room#0
+  calls: nish.PgBatchRun.reset nish.PgBatcher.bindKey nish.PgBatcher.grow nish.PgBatcher.sameKey nish.PgConnection.arrayEnd nish.PgConnection.arrayStart nish.PgConnection.bindCancel nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.bindStartBinary nish_panic
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.grow#0 nish.PgBatcher.sameKey#0 nish.PgBatcher.bindKey#0
   pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.bindStartBinary#0 nish.PgConnection.bindStart#0 nish.PgConnection.arrayStart#0 nish.PgConnection.bindCancel#0 nish.PgBatcher.bindKey#1 nish.PgConnection.bindCancel#0 nish.PgConnection.bindCancel#0 nish.PgConnection.arrayEnd#0 nish.PgConnection.bindEnd#0
   stackSites=0 stackLocals=0
   local -105:11 count: i32 (const)
@@ -2928,39 +2927,31 @@ function PgBatcher.take(this: PgBatcher, conn: PgConnection): i32 -> @nish.PgBat
   local +30:14 k: i32 (let)
   local +31:13 slot: i32 (const)
   callee +37:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
-  local +43:13 room: i32 (const)
-  callee +43:25 PgBatcher.room -> @nish.PgBatcher.room
-  local +50:11 first: i32[] (const)
-  local +51:11 runTags: i32[] (const)
-  local +52:11 uses: i32 (const)
-  local +53:11 n: i32 (const)
-  callee +65:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
-  local +69:9 f: i32 (let)
-  local +70:14 k: i32 (let)
-  local +74:13 c: i32 (const)
-  local +80:9 p: i32 (let)
-  local +81:14 i: i32 (let)
-  local +86:13 k: i32 (const)
-  local +90:13 at: i32 (const)
-  callee +101:5 PgConnection.arrayEnd -> @nish.PgConnection.arrayEnd
-  callee +102:5 PgConnection.bindEnd -> @nish.PgConnection.bindEnd
-  callee +103:5 PgBatchRun.reset -> @nish.PgBatchRun.reset
-function PgBatcher.room(this: PgBatcher, need: i32): i32 -> @nish.PgBatcher.room [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=160 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (let)
+  local +49:11 first: i32[] (const)
+  local +50:11 runTags: i32[] (const)
+  local +51:11 uses: i32 (const)
+  local +52:11 n: i32 (const)
+  callee +64:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
+  local +68:9 f: i32 (let)
+  local +69:14 k: i32 (let)
+  local +73:13 c: i32 (const)
+  local +79:9 p: i32 (let)
+  local +80:14 i: i32 (let)
+  local +85:13 k: i32 (const)
+  local +89:13 at: i32 (const)
+  callee +100:5 PgConnection.arrayEnd -> @nish.PgConnection.arrayEnd
+  callee +101:5 PgConnection.bindEnd -> @nish.PgConnection.bindEnd
+  callee +102:5 PgBatchRun.reset -> @nish.PgBatchRun.reset
 function PgBatcher.grow(this: PgBatcher, keys: i32): void -> @nish.PgBatcher.grow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.PgBatcher.room nish_panic nish_panic_overflow
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.room#0
+  calls: nish_panic
+  pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -51:11 oldEntries: i32[] (const)
-  local -50:11 oldCounts: i32[] (const)
-  local -49:11 oldTaken: i32[] (const)
-  local -48:11 size: i32 (const)
-  callee -48:23 PgBatcher.room -> @nish.PgBatcher.room
+  local -57:11 oldEntries: i32[] (const)
+  local -56:11 oldCounts: i32[] (const)
+  local -55:11 oldTaken: i32[] (const)
+  local -54:9 size: i32 (let)
   local -46:9 tableSize: i32 (let)
   local -42:11 table: i32[] (const)
   local -41:11 slots: i32[] (const)
