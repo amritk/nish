@@ -19,8 +19,9 @@
 #       The table above the pair says which conclusion means which.
 # nish-cmp: WP19 G2.1, the successor to the two largest oracles R6 deletes.
 #       `tests/nish-cmp.js` compiles the corpus with the last released compiler
-#       and with the one HEAD builds and requires every byte of every file to
-#       match -- Go's `toolstash -cmp`. It shares the `seeds` job with
+#       (on a pull request, the one its base commit builds) and with the one
+#       HEAD builds and requires every byte of every file to match -- Go's
+#       `toolstash -cmp`. It shares the `seeds` job with
 #       `bootstrap` and is a matrix for the same reason, so a row appears when
 #       a release carries a seed it can use and there is no row otherwise; the
 #       `cmpSince` note in .github/seed-targets.json says which releases those
@@ -1299,6 +1300,11 @@ jobs:
   # nobody declared, which is the strongest thing a single-implementation
   # compiler can say about itself (docs/wp19-stage0-retirement.md §2B, §6).
   #
+  # A pull request compares with the compiler of the commit it starts from
+  # instead, so it answers for the output it moves and never for what an
+  # earlier merge moved. The Release PR, the release, a merge queue's run and
+  # a dispatched one compare with the released seed.
+  #
   # It is a job rather than a step in `test` because it needs a seed, which
   # `test` has no reason to download, and because it costs the corpus twice --
   # about three minutes -- which should be a runner rather than wall-clock time
@@ -1346,7 +1352,7 @@ jobs:
           node-version: 26.13.1
           cache: npm
 
-      # The candidate is built by the reference through `--link`
+      # The candidate is built by the seed through `--link`
       # (`buildCandidate` in tests/nish-cmp.js, the arrangement G3 puts in
       # scripts/bootstrap.sh), so this job wants the toolchain for the same
       # reason `bootstrap` does rather than only to read IR.
@@ -1384,22 +1390,83 @@ jobs:
           bash scripts/fetch-seed.sh "${TAG#v}" --expect-tarball "$TARBALL"
           echo "path=$PWD/build/seed/bin/nish" >> "$GITHUB_OUTPUT"
 
-      # `NISH_BOOTSTRAP` rather than `--reference`, so the spelling is the one
-      # scripts/bootstrap.sh and the harness already read and there is one name
-      # for the seed across all three.
+      # What a pull request compares with: the commit it starts from, in a tree
+      # of its own, because a compiler reads the `std/` beside it. That commit
+      # is the first parent of the merge commit checked out here, not the
+      # event's `base.sha`, which can be older than the merge. Every other run
+      # skips these steps, so its reference is the seed: the Release PR
+      # (`release/next`, however its run starts) and the release.
+      - name: Put the pull request's base commit in its own tree
+        id: base
+        if: github.event_name == 'pull_request' && github.head_ref != 'release/next'
+        env:
+          SEED: ${{ steps.download.outputs.path }}
+        run: |
+          mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p; /^$/q')
+          if [ "${#parents[@]}" -ne 2 ]; then
+            echo "::error::HEAD has ${#parents[@]} parent(s), not a merge commit's 2, so the base commit is unknown"
+            exit 1
+          fi
+          tree="$RUNNER_TEMP/nish-cmp-base"
+          git fetch --quiet --depth 1 origin "${parents[0]}"
+          git worktree add --detach "$tree" "${parents[0]}"
+          key="$(cd "$tree" && node tests/self/compiler-cache.js --key --seed "$SEED")" || key=""
+          { echo "sha=${parents[0]}"; echo "tree=$tree"; echo "key=$key"; } >> "$GITHUB_OUTPUT"
+
+      # .github/actions/compiler-cache runs the checkout's own script, so the
+      # base's is run here, inside its tree, with a cache entry of its own.
+      - name: Restore the base commit's compiler
+        id: base-restore
+        if: steps.base.outputs.key != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
+          key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
+
+      - name: Link the base commit's compiler, or copy it from the cache
+        id: base-link
+        if: steps.base.outputs.tree != ''
+        env:
+          SEED: ${{ steps.download.outputs.path }}
+          BASE: ${{ steps.base.outputs.tree }}
+        run: |
+          cd "$BASE"
+          mkdir -p build
+          if [ -f tests/self/compiler-cache.js ]; then
+            node tests/self/compiler-cache.js --link "$BASE/build/nish" --seed "$SEED"
+          else
+            . "$GITHUB_WORKSPACE/scripts/nish-compiler.sh"
+            nish_allow_panics "$SEED"
+            "$SEED" ${allow_panics[@]+"${allow_panics[@]}"} src/compile.ts --link "$BASE/build/nish"
+          fi
+          echo "path=$BASE/build/nish" >> "$GITHUB_OUTPUT"
+
+      - name: Save the base commit's compiler
+        if: steps.base.outputs.key != '' && steps.base-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
+          key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
+
+      # `NISH_BOOTSTRAP` is the seed that builds HEAD, spelled as
+      # scripts/bootstrap.sh and the harness already read it. `--reference` is
+      # what HEAD is compared with: the base commit's compiler, or the seed.
       #
       # `--jobs 4`, one per core, where the harness's default is one per two
       # cores to leave a developer's machine usable. Nothing else runs here,
       # and four compiles of the compiler's own modules at once, the heaviest
       # programs in the corpus, stay inside the runner's 16 GB
       # (docs/wp10-ci.md has the figures).
-      - name: The released compiler and HEAD write the same bytes
+      - name: The reference compiler and HEAD write the same bytes
         env:
           SEED: ${{ steps.download.outputs.path }}
+          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}
+          BASE: ${{ steps.base.outputs.tree }}
         run: |
           set -o pipefail
-          "$SEED" --version
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
+          "$REFERENCE" --version
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --reference "$REFERENCE" ${BASE:+--base "$BASE"} --jobs 4 --verbose \
+            | tee "$RUNNER_TEMP/nish-cmp.log"
 
       # The same comparison on the .ll files alone (WP48 S4b), for the
       # programs the step above reports as refused by both. Both compilers
@@ -1411,9 +1478,11 @@ jobs:
       # them) are compiled again: a second whole-corpus pass ran past the
       # job's limit. The candidate is the `build/self/compile` the step above
       # just linked from this tree.
-      - name: The released compiler and HEAD write the same IR, sidecars aside
+      - name: The reference compiler and HEAD write the same IR, sidecars aside
         env:
           SEED: ${{ steps.download.outputs.path }}
+          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}
+          BASE: ${{ steps.base.outputs.tree }}
         run: |
           set -o pipefail
           mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' "$RUNNER_TEMP/nish-cmp.log")
@@ -1422,7 +1491,8 @@ jobs:
             exit 0
           fi
           echo "nish-cmp: comparing the IR alone of the ${#refused[@]} program(s) refused by both above"
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile "${refused[@]}" \
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --reference "$REFERENCE" ${BASE:+--base "$BASE"} --jobs 4 \
+            --no-sidecars --candidate build/self/compile "${refused[@]}" \
             | tee "$RUNNER_TEMP/nish-cmp-no-sidecars.log"
 
       # The same equality on programs nobody wrote, which every seeded
@@ -1431,12 +1501,14 @@ jobs:
       # programs, a superset of the harness's 16, in about 3 s, because the
       # candidate is the `build/self/compile` the step above just linked from
       # this tree rather than a second 15 s link.
-      - name: The released compiler and HEAD emit the same IR for random programs
+      - name: The reference compiler and HEAD emit the same IR for random programs
         env:
           SEED: ${{ steps.download.outputs.path }}
+          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}
+          BASE: ${{ steps.base.outputs.tree }}
         run: |
           NISH_BOOTSTRAP="$SEED" node tests/differential/fuzz.js --stage1 --seed 20261001 --count 200 \
-            --candidate build/self/compile
+            --reference "$REFERENCE" ${BASE:+--base "$BASE"} --candidate build/self/compile
 
       # The same programs held to the other round trip (WP33 R4): each built
       # natively and written out with `--emit-ts` by the same HEAD compiler,
@@ -1457,10 +1529,15 @@ jobs:
         env:
           TAG: ${{ matrix.seed.tag }}
           ASSET: ${{ matrix.seed.asset }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
+          reference="$TAG"
+          if [ -n "$BASE_SHA" ]; then
+            reference="base commit $BASE_SHA"
+          fi
           summary="$(tail -n 1 "$RUNNER_TEMP/nish-cmp.log")"
-          echo "::notice::$TAG's $ASSET compiler and HEAD agree byte for byte. $summary"
-          { echo "### nish-cmp (WP19 G2.1)"; echo; echo "\`$TAG\`'s \`$ASSET\` compiler and HEAD write the same bytes over the corpus."; echo; echo "\`\`\`"; echo "$summary"; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::$reference's $ASSET compiler and HEAD agree byte for byte. $summary"
+          { echo "### nish-cmp (WP19 G2.1)"; echo; echo "\`$reference\`'s \`$ASSET\` compiler and HEAD write the same bytes over the corpus."; echo; echo "\`\`\`"; echo "$summary"; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"
 
 
   # The soundness differential, beside the byte compare rather than after it:
@@ -2607,10 +2684,23 @@ jobs:
         with:
           node-version: 26.13.1
 
+      # The action keeps the archive zipped, and still fails on a digest that
+      # does not match. Its own unpacking opens every entry's file at once, and
+      # Node on Windows can hold 8,192: past that it stops with EMFILE, which it
+      # does not print (#4389).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-exe
-          path: ${{ runner.temp }}/windows-exe
+          path: ${{ runner.temp }}/windows-exe-zip
+          skip-decompress: true
+      # Windows' own tar writes one file at a time, and names the entry and the
+      # error it stops on.
+      - name: Unpack the programs
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir windows-exe
+          "$SYSTEMROOT/System32/tar.exe" -xf windows-exe-zip/windows-exe.zip -C windows-exe
 
       - name: Run every program natively
         shell: bash

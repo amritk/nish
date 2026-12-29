@@ -1,4 +1,4 @@
-export const replace = (path: string, bytes: readonly u8[]): number => {
+export const replace = (path: string, bytes: readonly u8[]): i32 => {
   const tmp = `${path}.tmp`
   const written = writeFileSync(tmp, bytes)
   if (written.isErr()) {
@@ -9,4 +9,4 @@ export const replace = (path: string, bytes: readonly u8[]): number => {
   return moved.isErr() ? -moved.error : 0
 }
 
-export const echo = (bytes: readonly u8[]): number => writeBytes(bytes, 0, bytes.length)
+export const echo = (bytes: readonly u8[]): i32 => writeBytes(bytes, 0, bytes.length)

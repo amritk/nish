@@ -43,7 +43,7 @@ const sumCalled = (buf: u8[]): i32 => {
   return sum
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const table: u8[] = new Array<u8>(256)
   for (let k = 0; k < table.length; k++) {
     table[k] = toU8(k)

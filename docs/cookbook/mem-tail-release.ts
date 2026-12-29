@@ -4,7 +4,7 @@
 // The scope release has to move for the same reason — left between the call
 // and the `ret` it would be work after the call — so `@nish_arena_release` is
 // emitted after the arguments and before the call instead.
-const sum = (n: number, acc: number): number => {
+const sum = (n: i32, acc: i32): i32 => {
   if (n === 0) {
     return acc
   }
@@ -15,7 +15,7 @@ const sum = (n: number, acc: number): number => {
 // No temporaries, so no scope and nothing to move: here the marker is the
 // whole of it, and it is what makes a deep recursion fit at `--profile debug`,
 // where nothing rewrites the recursion into a loop.
-const steps = (n: number, acc: number): number => {
+const steps = (n: i32, acc: i32): i32 => {
   if (n === 0) {
     return acc
   }
@@ -26,7 +26,7 @@ const steps = (n: number, acc: number): number => {
 // under the callee — and a pointer into this frame is exactly what the marker
 // would be denying — so this one keeps its release after the call and carries
 // no `tail`.
-const joinTo = (n: number, text: string): number => {
+const joinTo = (n: i32, text: string): i32 => {
   if (n === 0) {
     return text.length
   }

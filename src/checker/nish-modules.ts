@@ -252,8 +252,10 @@ export const simdSuffix = (name: string, prefix: string): string => {
  * `cancelled` and `cancelAfter`, which are plain calls. Stage 6 adds `lend`,
  * which hands a task its spawner's memory in place: the identity at run time,
  * and a borrow the region walk holds to reads (`src/features/region/rules.ts`).
+ * `WaitOutcome`, what a bounded wait answers, is an enum and not a builtin:
+ * its source is `std/async.ts` (`Checker.importWaitOutcome`).
  */
-const ASYNC_SPECIFIER: string = "nish:async"
+export const ASYNC_SPECIFIER: string = "nish:async"
 
 const isAsyncExport = (name: string): boolean =>
   name === "spawn" ||
@@ -381,7 +383,7 @@ export const nishModuleExports = (specifier: string): string => {
     return `${SIMD_TYPE_NAMES}, splatU8x16, splatU16x8, splatI32x4, splatU32x4, splatF32x4, splatF64x2, loadU8x16, loadU16x8, loadI32x4, loadU32x4, loadF32x4, loadF64x2, store, extract, replace, ${SIMD_MASK_NAMES}, ${SIMD_OP_NAMES}`
   }
   if (specifier === ASYNC_SPECIFIER) {
-    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
+    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend, WaitOutcome"
   }
   if (specifier === unsafeModule()) {
     return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno, readCBytes, writeCBytes"

@@ -583,7 +583,7 @@ const REFERENCE_DIRS = [".refcache/**", "rfcs/**", "specs/**", "tests/json-schem
  */
 const TEXT_CHECKS = ["arrowCorpus", "licences"]
 
-/** The differences from the last release that `nish-cmp` allows, one file to a pull request. */
+/** The output differences that `nish-cmp` allows, one file to a pull request. */
 const DECLARATIONS = ["tests/nish-cmp/*.js"]
 
 /**
@@ -883,6 +883,7 @@ const GRAPH_DIRS = ["std/", "src/", "examples/", "docs/cookbook/", "tests/cases/
  */
 export const IMPLICIT_MODULES = [
   "array",
+  "async",
   "collections",
   "date",
   "failure",
@@ -1167,7 +1168,7 @@ const unreadDocument = (file, tree) =>
  * section and link program compiles something, so "whatever reads it" is the
  * whole suite; these are the ones that failed on the pull requests that
  * changed `src/` (docs/wp10-ci.md, "What a change to the compiler runs"). The
- * link programs are left to `nish-cmp`, which compiles each with the released
+ * link programs are left to `nish-cmp`, which compiles each with the reference
  * compiler and this one and compares the two, and to the Release PR's run.
  */
 export const COMPILER_CORE = [
@@ -1185,6 +1186,7 @@ export const COMPILER_CORE = [
   "sizeBudgets",
   "stdPanics",
   "wasiLinks",
+  "wasmSymbols",
 ]
 
 /** The part of the compiler one more section is the test of. */
@@ -1310,17 +1312,17 @@ export const RUNTIME_AREAS = [
   {
     files: ["runtime/runtime-bytes.c"],
     core: true,
-    sections: ["jsonTokLanes", "nishSimd", "simd", "stdJsonTokenizer"],
+    sections: ["jsonTokLanes", "nishSimd", "simd", "stdJsonTokenizer", "wasmSymbols"],
     links: ["json", "std_bytes", "std_json"],
   },
   {
     files: ["runtime/runtime-simd.c"],
     core: true,
-    sections: ["cpuLevel", "nishSimd", "simd"],
+    sections: ["cpuLevel", "nishSimd", "simd", "wasmSymbols"],
     links: ["simd"],
   },
   // Linked by nothing but its own programs, so its rows are its readers.
-  { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks"], links: ["wasm"] },
+  { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks", "wasmSymbols"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
   { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
   {

@@ -2890,7 +2890,7 @@ declare function netRingState(): i32;
  * ```ts
  * import { readStdin, setRawMode, waitStdin } from "nish:term";
  *
- * export const main = (): number => {
+ * export const main = (): i32 => {
  *   setRawMode(true);
  *   const keys: u8[] = new Array<u8>(16);
  *   let running = true;
@@ -5555,7 +5555,7 @@ declare module "nish:io" {
  *
  *     import { readStdin, setRawMode, waitStdin } from "nish:term";
  *
- *     export const main = (): number => {
+ *     export const main = (): i32 => {
  *       setRawMode(true);
  *       const keys: u8[] = new Array<u8>(16);
  *       let running = true;
@@ -6300,6 +6300,25 @@ declare module "nish:async" {
    */
   export function writable(fd: i32): Promise<boolean>;
   /**
+   * Why a bounded wait (`readableWithin`, `writableWithin`) is over. What
+   * happens first decides: a task cancelled after its wait was answered still
+   * reads that answer. Refused under `--emit-ts` (NL4018).
+   */
+  export enum WaitOutcome {
+    /**
+     * The wait could not be made or kept: `fd` is negative or not open, or the
+     * system refused the poller or its wait. In a cancelled task a negative
+     * `fd` still answers this, and any other `fd` answers `Cancelled`, open or not.
+     */
+    Failed = 0,
+    /** `fd` is ready, or is a file the poller does not watch, which never blocks. */
+    Ready = 1,
+    /** The milliseconds passed before `fd` was seen to be ready. */
+    TimedOut = 2,
+    /** The task was cancelled, before the wait or while it was parked. */
+    Cancelled = 3,
+  }
+  /**
    * Suspend the task until `fd` has bytes to read, or its peer has hung up,
    * or `ms` milliseconds pass, whichever comes first. Written only as
    * `await readableWithin(fd, ms)` inside an `async` function (NL2671).
@@ -6308,10 +6327,11 @@ declare module "nish:async" {
    * @param fd An open descriptor: a socket, a pipe or a terminal.
    * @param ms The most milliseconds to wait; a negative `ms` waits without a
    *   limit, as `readable` does.
-   * @returns `true` once `fd` is ready; `false` when `ms` passed first, when
-   *   the wait could not be made, or when the task is cancelled.
+   * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+   *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+   *   it is not a boolean (NL2957).
    */
-  export function readableWithin(fd: i32, ms: i32): Promise<boolean>;
+  export function readableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
    * Suspend the task until `fd` takes bytes without blocking, or `ms`
    * milliseconds pass, whichever comes first. Written only as
@@ -6321,10 +6341,11 @@ declare module "nish:async" {
    * @param fd An open descriptor: a socket, a pipe or a terminal.
    * @param ms The most milliseconds to wait; a negative `ms` waits without a
    *   limit, as `writable` does.
-   * @returns `true` once `fd` is ready; `false` when `ms` passed first, when
-   *   the wait could not be made, or when the task is cancelled.
+   * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+   *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+   *   it is not a boolean (NL2957).
    */
-  export function writableWithin(fd: i32, ms: i32): Promise<boolean>;
+  export function writableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
    * The running task's handle, to hand to `cancel` or `cancelAfter`. `main`'s
    * handle is 0, which no call cancels. Refused under `--emit-ts` (NL4018).
@@ -6334,7 +6355,8 @@ declare module "nish:async" {
   export function taskId(): i64;
   /**
    * Cancel a task: every `sleep`, `readable` or `writable` it is waiting on
-   * answers `false` at once, and so does every one it makes later, so it runs
+   * answers `false` at once, a `readableWithin` or `writableWithin` answers
+   * `WaitOutcome.Cancelled`, and so does every one it makes later, so it runs
    * on to its end, its `using` bindings dispose and its region is freed. A
    * task is never stopped in the middle of its code. Refused under
    * `--emit-ts` (NL4018).
@@ -7480,8 +7502,10 @@ interface StringConstructor {
  *
  * A float key and a class instance key are not keyed, so a program keying a
  * table by floats a peer chose converts them to a string or a scaled integer
- * first. On wasm32 the key comes from WASI's `random_get`, and a reactor module
- * is keyed only once its host calls `_initialize`. A pair of `i32`s is one
+ * first. A WASI build's key comes from `random_get`, and a reactor module is
+ * keyed only once its host calls `_initialize`; a `--target wasm32` module asks
+ * its page for one through the import `nish.entropy`, which the generated loader
+ * answers. A pair of `i32`s is one
  * `i64` key: `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `nish/map` adds
  * `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
  * call for. A module that declares or imports its own `Map` gets no implicit

@@ -96,7 +96,7 @@ CAPS-9 to CAPS-11 are the lockfile's, each found to hold, and CAPS-12 and
 CAPS-13 its accepted limits.
 CAPS-14 to CAPS-20 are the grant arguments': CAPS-14 to CAPS-16 and CAPS-20
 hold, CAPS-17 and CAPS-18 are accepted, and CAPS-19 is open. CAPS-21 is
-accepted. CAPS-22 is fixed. The index counts CAPS-19 and CAPS-22.
+accepted. CAPS-22 is fixed.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |

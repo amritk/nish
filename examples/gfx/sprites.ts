@@ -37,4 +37,4 @@ export const start = (): i32 => {
   return runApp(app)
 }
 
-export const main = (): number => start()
+export const main = (): i32 => start()

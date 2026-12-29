@@ -54,6 +54,17 @@ import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./
 /** The needs a run of the whole suite has on one of its shards. */
 const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
 
+/** The script of a workflow step's `run: |` block, or one that fails when it has none. */
+const scriptOf = (step) =>
+  /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
+
+/** Runs that script with the shell flags GitHub gives a `shell: bash` step. */
+const runStep = (step, options) =>
+  spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", scriptOf(step)], {
+    encoding: "utf8",
+    ...options,
+  })
+
 export const ciScopeSections = async () => {
   if (!picks("ciScope")) {
     return
@@ -1631,6 +1642,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/gen-reference.mjs", "the generator, whose --check lint runs"],
       ["scripts/language-pages.mjs", "the generator's language half"],
       ["scalar.config.json", "the site's routes, which the generator writes"],
+      ["scripts/sync-main.mjs", "the paths a merge regenerates"],
+      ["tests/suite/sync-main.js", "a fixture's file"],
       ["tests/ci-scope/related.js", "a fixture's file"],
     ]
     // The one file that names a plan while no section opens any: its plans are a fixture's.
@@ -1797,8 +1810,6 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
     const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
     const focusStep = stepNamed("Test the sections that read the CI files")
-    const focusScript =
-      /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(focusStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
       path.join(focusDir, "npm"),
@@ -1811,9 +1822,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       if (before !== null) {
         fs.writeFileSync(path.join(focusDir, "test.status"), `${before}\n`)
       }
-      const focusRan = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
+      const focusRan = runStep(focusStep, {
         cwd: focusDir,
-        encoding: "utf8",
         env: {
           ...process.env,
           PATH: `${focusDir}:${process.env.PATH}`,
@@ -3561,6 +3571,165 @@ export const workflowPermissionsSections = async () => {
       !/^ {4}continue-on-error:/m.test(job) &&
       [...job.matchAll(/^ {4}if: (.*)$/gm)].map((m) => m[1]).join() === jobIf
 
+    // What `nish-cmp` compares with (docs/wp10-ci.md, "What a pull request is
+    // compared with"): on a pull request the compiler its base commit builds,
+    // and on the Release PR, the release and a dispatched run the seed. The
+    // steps' own scripts run here on a small merge commit, with a seed that writes
+    // its arguments down.
+    const cmpJob = ciJob(ciYmlText, "nish-cmp")
+    const cmpStep = (name) => stepsOf(cmpJob).find((s) => s.startsWith(`name: ${name}`)) ?? ""
+    const keyOf = (step, key) => new RegExp(`^ {8}${key}: (.*)$`, "m").exec(step)?.[1] ?? ""
+    const baseStep = cmpStep("Put the pull request's base commit in its own tree")
+    const linkStep = cmpStep("Link the base commit's compiler, or copy it from the cache")
+    const baseIf = "github.event_name == 'pull_request' && github.head_ref != 'release/next'"
+    const comparing = [
+      "The reference compiler and HEAD write the same bytes",
+      "The reference compiler and HEAD write the same IR, sidecars aside",
+      "The reference compiler and HEAD emit the same IR for random programs",
+    ].map(cmpStep)
+    const lacking = (steps, texts) => steps.filter((step) => !texts.every((text) => step.includes(text)))
+    const comparingWrong = lacking(comparing, [
+      "\n          REFERENCE: ${{ steps.base-link.outputs.path || steps.download.outputs.path }}\n",
+      '--reference "$REFERENCE"',
+      'NISH_BOOTSTRAP="$SEED" node ',
+    ])
+    const undeclaredBase = lacking(comparing, [
+      "\n          BASE: ${{ steps.base.outputs.tree }}\n",
+      '--reference "$REFERENCE" ${BASE:+--base "$BASE"} ',
+    ])
+    check(
+      "ci.yml: nish-cmp takes the base commit's compiler on a pull request and the seed on every other run",
+      keyOf(baseStep, "id") === "base" &&
+        keyOf(baseStep, "if") === baseIf &&
+        keyOf(linkStep, "id") === "base-link" &&
+        keyOf(linkStep, "if") === "steps.base.outputs.tree != ''" &&
+        comparingWrong.length === 0 &&
+        undeclaredBase.length === 0,
+      JSON.stringify({
+        base: keyOf(baseStep, "if"),
+        link: keyOf(linkStep, "if"),
+        comparingWrong,
+        undeclaredBase,
+      })
+    )
+    // A base step below a comparison leaves its outputs empty there, and an `if:`
+    // on a comparison can turn it off: both read as a green comparison with the seed.
+    const cmpSteps = stepsOf(cmpJob)
+    const orderOf = (step) => cmpSteps.indexOf(step)
+    const conditional = comparing.filter((step) => /^ {8}if:/m.test(step))
+    check(
+      "ci.yml: nish-cmp has the base commit's compiler before it compares, and compares on every event",
+      orderOf(baseStep) >= 0 &&
+        orderOf(baseStep) < orderOf(linkStep) &&
+        comparing.every((step) => orderOf(linkStep) < orderOf(step)) &&
+        conditional.length === 0,
+      JSON.stringify({ order: [baseStep, linkStep, ...comparing].map(orderOf), conditional })
+    )
+    const cmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-cmp-base-"))
+    try {
+      const at = (...parts) => path.join(cmpDir, ...parts)
+      const git = (cwd, ...args) =>
+        execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@localhost", "-C", cwd, ...args], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim()
+      const put = (file, text, mode = 0o644) => {
+        fs.mkdirSync(path.dirname(at(file)), { recursive: true })
+        fs.writeFileSync(at(file), text, { mode })
+      }
+      // `runStep` adds `pipefail` to the flags GitHub gives these steps, which name no `shell:` and
+      // have no pipe; `outputs` is what the step leaves for later ones.
+      const stepRun = (step, cwd, env) => {
+        put("outputs", "")
+        const ran = runStep(step, {
+          cwd,
+          env: { ...process.env, RUNNER_TEMP: cmpDir, GITHUB_OUTPUT: at("outputs"), ...env },
+        })
+        const written = fs.readFileSync(at("outputs"), "utf8").matchAll(/^(\w+)=(.*)$/gm)
+        const outputs = Object.fromEntries([...written].map((m) => [m[1], m[2]]))
+        return { status: ran.status, outputs, shown: `${ran.stdout}${ran.stderr}` }
+      }
+      // The base's own script answers with its own tree, so a run of the checkout's would show.
+      put(
+        "origin/tests/self/compiler-cache.js",
+        'const fs = require("node:fs")\nconst args = process.argv.slice(2)\n' +
+          'if (args[0] === "--key") console.log("key of " + fs.readFileSync("who", "utf8"))\n' +
+          'else fs.writeFileSync(args[1], fs.readFileSync("who", "utf8") + " " + args.slice(2).join(" "))\n'
+      )
+      put("origin/who", "start")
+      put(
+        "seed",
+        '#!/bin/sh\necho "$@" >> "$ASKED"\n[ "$1" = --help ] && echo "  --allow-panics"\nexit 0\n',
+        0o755
+      )
+      const origin = at("origin")
+      git(origin, "init", "--quiet", "--initial-branch=main")
+      git(origin, "add", ".")
+      git(origin, "commit", "--quiet", "-m", "start")
+      git(origin, "checkout", "--quiet", "-b", "change")
+      put("origin/change", "")
+      git(origin, "add", ".")
+      git(origin, "commit", "--quiet", "-m", "change")
+      git(origin, "checkout", "--quiet", "main")
+      put("origin/who", "base")
+      git(origin, "commit", "--quiet", "-am", "base")
+      const baseCommit = git(origin, "rev-parse", "HEAD")
+      git(origin, "merge", "--quiet", "--no-ff", "-m", "merge", "change")
+      put("origin/who", "merged")
+      git(origin, "commit", "--quiet", "-a", "--amend", "--no-edit")
+      // What actions/checkout leaves: the merge commit alone, without its parents.
+      const shallow = (name) => {
+        git(cmpDir, "clone", "--quiet", "--depth", "1", `file://${origin}`, at(name))
+        return at(name)
+      }
+      const checkout = shallow("checkout")
+      const seed = at("seed")
+      const merged = stepRun(baseStep, checkout, { SEED: seed })
+      const tree = at("nish-cmp-base")
+      const linked = stepRun(linkStep, checkout, { SEED: seed, BASE: tree, ASKED: at("asked") })
+      const binary = path.join(tree, "build", "nish")
+      const linkedAs = fs.existsSync(binary) ? fs.readFileSync(binary, "utf8") : "nothing"
+      check(
+        "ci.yml: nish-cmp builds the first parent of the merge commit, with that tree's own script",
+        merged.status === 0 &&
+          merged.outputs.sha === baseCommit &&
+          merged.outputs.tree === tree &&
+          merged.outputs.key === "key of base" &&
+          linked.status === 0 &&
+          linked.outputs.path === binary &&
+          linkedAs === `base --seed ${seed}`,
+        JSON.stringify({ merged, linked, linkedAs, baseCommit })
+      )
+      // A base from before that script: the seed links it directly.
+      fs.rmSync(path.join(tree, "tests", "self", "compiler-cache.js"), { force: true })
+      const direct = stepRun(linkStep, checkout, {
+        SEED: seed,
+        BASE: tree,
+        ASKED: at("asked"),
+        GITHUB_WORKSPACE: root,
+      })
+      const asked = fs.existsSync(at("asked")) ? fs.readFileSync(at("asked"), "utf8").trim().split("\n") : []
+      check(
+        "ci.yml: nish-cmp links a base commit that has no compiler-cache.js with the seed",
+        direct.status === 0 &&
+          direct.outputs.path === binary &&
+          asked.at(-1) === `--allow-panics src/compile.ts --link ${binary}`,
+        JSON.stringify({ direct, asked })
+      )
+      fs.rmSync(tree, { recursive: true, force: true })
+      git(origin, "checkout", "--quiet", "change")
+      const plain = stepRun(baseStep, shallow("plain"), { SEED: seed })
+      check(
+        "ci.yml: nish-cmp stops on a pull request whose HEAD is not a merge commit, naming why",
+        plain.status === 1 &&
+          plain.outputs.tree === undefined &&
+          plain.shown.includes("::error::HEAD has 1 parent(s)"),
+        JSON.stringify(plain)
+      )
+    } finally {
+      fs.rmSync(cmpDir, { recursive: true, force: true })
+    }
+
     // Every command each lane's job runs, with files it opens: its entry
     // script, what that imports, and the fixtures it compiles (the composite
     // compiler-cache action counts as a command of every lane that uses it).
@@ -3616,6 +3785,10 @@ export const workflowPermissionsSections = async () => {
           "tests/cases/caps_pure.ts",
           "tests/driver.c",
           "CHANGELOG.md",
+        ],
+        "tests/self/compiler-cache.js --key / --link, in the base commit's tree": [
+          ...compilerCache,
+          "scripts/nish-compiler.sh",
         ],
         "node tests/differential/fuzz.js --stage1 / --emit-ts": [
           "tests/differential/fuzz.js",
@@ -4786,10 +4959,14 @@ export const workflowPermissionsSections = async () => {
       (l) => l === "EVENT: ${{ github.event_name }}",
       (l) => l === "PR_BASE: ${{ github.event.pull_request.base.sha }}",
       (l) => l === "PR_HEAD: ${{ github.event.pull_request.head.sha }}",
+      // nish-cmp takes a pull request's base commit as its reference. A
+      // dispatched `release/next` run and the tag's run both skip the step and
+      // compare with the last release.
+      (l) => l === "if: github.event_name == 'pull_request' && github.head_ref != 'release/next'",
     ]
     const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
     check(
-      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
+      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore, the instruction-count base and nish-cmp's base commit read the ref or event",
       unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
       `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
     )

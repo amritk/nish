@@ -2,7 +2,7 @@
 // entry-block alloca (docs/wp6-memory.md §1), so a loop bumps one out of the
 // arena every pass. Nothing here keeps it past the iteration, so the compiler
 // names the hoist.
-export const test = (): number => {
+export const test = (): i32 => {
   const width = 3;
   let total = 0;
   let i = 0;

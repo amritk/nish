@@ -83,7 +83,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 `runApp` opens the window and the GPU, runs the loop until the window
@@ -283,7 +283,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 A touch's time can be later than the `input.at` of the step that reads it. A
@@ -360,7 +360,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 Escape gives the pointer back, and so does a window that loses the focus.
@@ -747,7 +747,7 @@ const scene = (alpha: f64): void => {
   gfxDrawMesh(IDS[0], IDS[1], 0, COUNT)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = new App(draw)
   app.setup = setup
   app.scene = scene
@@ -886,7 +886,7 @@ const scene = (alpha: f64): void => {
   gfxPassPresent(IDS[0])
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = new App(draw)
   app.setup = setup
   app.scene = scene
@@ -1055,7 +1055,7 @@ export const start = (): i32 => {
   return runApp(app)
 }
 
-export const main = (): number => start()
+export const main = (): i32 => start()
 ```
 
 The shader compares against `s.z - 0.01`, a little nearer to the sun than the
@@ -2168,7 +2168,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 An iPhone does less than an Android phone, so a game for both has to work

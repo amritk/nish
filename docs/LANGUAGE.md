@@ -1853,22 +1853,46 @@ interop block).
 booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
-unpacks a result. A `Result` held by pointer still does not cross either JS
-boundary: it is arena memory the next call may recycle.
+unpacks a result. A `Result` held by pointer is arena memory the next call may
+recycle, so it does not cross to Node, and it crosses to a page as one shape
+only: the result `Result<string, E>`, which the wasm loader copies out before
+it releases the arena (below).
 
-**A wasm export's `string` result is a JS string; a `string` parameter is
-not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
+**A wasm export's `string` parameter and `string` result are JS strings**
+(`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
+`TextEncoder` into a string of the call's arena, so its `length` in the module
+is its count of UTF-8 bytes, a lone surrogate arrives as U+FFFD, and it is
+released with the call's mark unless [root storage](#root-storage-an-object-graph-kept-between-calls)
+keeps it. An argument that is not a JS string is a `TypeError` before the
+module runs (`tests/link/wasm_string_param`; `tests/run.js`, section
+`wasm-string-param`). The loader decodes the result's
 UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
 never holds module memory; an invalid sequence becomes U+FFFD. With two
 memories, the default for a page module
 ([Host modules](#host-modules-the-functions-a-page-supplies)), it decodes the
 copy the module makes in the exchange area; with `--memories 1`, the string
-itself, straight out of the arena. An export that takes a `string` is left out
-of the `.d.ts` and the loader with
-`` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
-the page writes the text into a `u8[]` module storage and the module reads
+itself, straight out of the arena.
+
+**An export that may have no string to answer returns `string | null` or
+`Result<string, E>`.** The page gets `string | null`, where the empty string
+is not `null`, and `{ ok: true, value: string }` or `{ ok: false, error: E }`,
+decoded before the mark is released as a bare string is (`tests/run.js`,
+section `wasm-fallible`).
+
+`E` is any type that is a result the loader carries: a number of any width, a
+ranged integer, a `boolean` (`true` or `false` here, not the `0` or `1` a bare
+`boolean` result is), a `string`, a typed array or a host handle. An `E` that
+is itself a `Result` or a `T | null` keeps the export out of the loader. So do
+`string | null` and `Result<string, E>` as parameters, and a `Result` held by
+pointer whose value is not a `string`.
+
+A `string[]` and a class that holds a string are left out of the `.d.ts` and
+the loader in either position, each with its reason.
+
+Text can also cross through module storage, with no allocation:
+the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
-Going the other way, `textRead(buf, n)` answers `null` for an `n` that is
+`textRead(buf, n)` answers `null` for an `n` that is
 negative or past the buffer, and each writer (`textWrite`, `textWriteInt`,
 `textWriteF64`) takes the offset to write at and answers the offset after
 what it wrote, so writes chain. **Text that does not fit writes nothing and
@@ -2001,7 +2025,7 @@ A function is declared as an arrow bound to a module-level `const`
 ([wp22-arrow-functions.md](wp22-arrow-functions.md)):
 
 ```ts
-const add = (a: number, b: number): number => {
+const add = (a: i32, b: i32): i32 => {
   return a + b;
 };
 
@@ -2112,8 +2136,8 @@ spelling; the two compile to identical IR, instruction for instruction
 #### Default and rest parameters
 
 ```ts
-const scale = (x: number, by: number = 2): number => { return x * by }
-const area = (w: number, h: number = w): number => { return w * h }
+const scale = (x: i32, by: i32 = 2): i32 => { return x * by }
+const area = (w: i32, h: i32 = w): i32 => { return w * h }
 const total = (...xs: i64[]): i64 => { let s: i64 = 0; for (const x of xs) { s = s + x } return s }
 
 scale(3)        // scale(3, 2)
@@ -3286,7 +3310,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
 - **A wasm module's function is not named `memory`.** The module exports its
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
-  (`--profile wasm-host` with an export list of the module's exported
+  (or `--export-dynamic`, for a module that seeds a hash key;
+  `--profile wasm-host` with an export list of the module's exported
   functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
@@ -3617,7 +3642,17 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
     calls one in a function the program never reaches is not refused: a
     wasm32 program may import `nish/cli` for `Style` (`npm test` "wasm
     hostless"). `--target wasm32-wasi` and `--profile wasi` have the calls,
-    and refuse none of them.
+    and refuse none of them. Such a call in a dependency or the standard
+    library is emitted as a trap, so that the module links though
+    `--profile wasm` exports every function of the files it is given.
+  - **An import of what a page has nothing under is refused** (NL2959): a
+    freestanding wasm32 build links no POSIX shared memory and no SQLite, and
+    no `Mutex` or `Channel`, whose wait a page's main thread may not make. So
+    an import of `nish/sync/shm`, `nish/sync/ring` or `nish/sqlite`, or of
+    either name from `nish/threads`, is an error at the import, `--threads` or
+    not: `` `nish/sqlite` reaches SQLite's C library (which `--profile wasi`
+    links), and a freestanding wasm32 build links none ``
+    (`tests/link/wasm_modules_refused`, `tests/link/wasm_waits_refused`).
 - An imported constant contributes no `declare` and no relocation: it is
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
@@ -3718,7 +3753,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
 ### `main`
 
 ```ts
-export const main = (): number => {   // or `: void`; `: i32` in f64 mode
+export const main = (): i32 => {      // or `: void`
   console.log("hello");
   return 0;                             // the process exit code
 };
@@ -3731,9 +3766,9 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 - It takes no parameters (`` `main` cannot take parameters ``,
   `tests/cases/reject_main_params`; the command line is
   [`process.argv`](#process)) and
-  returns `void` (exit code 0, `tests/cases/entry_main_void`) or an
-  `i32`-lowered `number` (`tests/cases/entry_main`, `tests/link/two_file`).
-  In f64 mode declare `main(): i32`; `main(): number` is rejected with
+  returns `void` (exit code 0, `tests/cases/entry_main_void`) or `i32`
+  (`tests/cases/entry_main`, `tests/link/two_file`). `main(): number` is the
+  same where `number` is `i32`; in f64 mode it is rejected with
   `` `main` must return void or an i32 number ... under --number-mode f64 declare `main(): i32` ``
   *(CLI only)*.
 - The user's function is emitted as `@nish_main`; the compiler adds a C
@@ -3747,16 +3782,16 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 
 ```ts
 class Point {
-  x: number;
-  y: number;
+  x: i32;
+  y: i32;
   label: string = "p";          // literal initializer
 
-  constructor(x: number, y: number) {
+  constructor(x: i32, y: i32) {
     this.x = x;
     this.y = y;
   }
 
-  manhattan(): number {
+  manhattan(): i32 {
     return this.x + this.y;
   }
 }
@@ -5241,14 +5276,15 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](security/async.md),
 ASYNC-4).
 
-A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
-`false` when the system cannot make its poller or the poller's wait fails, as
-it does for a closed descriptor: every pending descriptor wait wakes with
-`false`, and the timers keep running. The errno does not reach the program. A
-failed create is tried again at the next wait. No such call is a
-[panic site](#panic-sites), so `--deny-panics` accepts it
+When the system cannot make its poller, the wait that asked for it fails at
+once; when the poller's wait fails, every pending descriptor wait does. Either
+way it answers as for a closed descriptor: `readable` and `writable` answer
+`false`, and `readableWithin` and `writableWithin`, below, answer
+`WaitOutcome.Failed`. The timers keep running. The errno does not reach the
+program. A failed create is tried again at the next wait. No such call is a [panic site](#panic-sites), so `--deny-panics` accepts it
 ([`docs/security/async.md`](security/async.md), ASYNC-21;
-`tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
+`tests/link/async_poller_fail`, `tests/link/async_wait_poller_fail`,
+`tests/link/deny_panics_async`).
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -5294,30 +5330,48 @@ calls:
 
 | Call | Answers |
 | --- | --- |
-| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | `true` once `fd` is ready; `false` when `ms` milliseconds passed first, when the wait could not be made, or when the task is cancelled. A negative `ms` waits without a limit |
+| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | a `WaitOutcome`, below: whether `fd` is ready, `ms` milliseconds passed first, the task was cancelled or the wait could not be made. A negative `ms` waits without a limit |
 | `taskId()` | the running task's handle, an `i64`; `main`'s is 0 |
 | `cancel(task)` | `true` when the task was still running, so it is now cancelled; `false` for a finished task or `main` |
 | `cancelled()` | whether the running task has been cancelled |
 | `cancelAfter(task, ms)` | as `cancel`, `ms` milliseconds from now unless the task finishes first; a later call replaces the deadline, a negative `ms` removes it |
 
 A cancel is cooperative: it never stops a task in the middle of its code.
-Every `sleep`, `readable`, `writable` or bounded wait the task has parked
-answers `false` at once, and every one it makes later answers `false`
-without parking, so the task runs on to its end, its `using` bindings
+Every wait the task has parked answers at once, and every one it makes later
+answers without parking: `sleep`, `readable` and `writable` answer `false`,
+and a bounded wait `WaitOutcome.Cancelled`. So the task runs on to its end, its `using` bindings
 dispose and its region is freed. A task that does not await is not reached
 until it does. A handle names its task and no later one: a handle kept past
 its task's end, once the executor reuses the task's slot, cancels nothing
 ([`docs/security/async.md`](security/async.md), ASYNC-18).
 
+`WaitOutcome` is an enum imported from `nish:async`, and a bounded wait
+answers one of its four members (`async_wait_outcome`,
+`tests/link/async_wait_poller_fail`):
+
+| Member | The wait ended because |
+| --- | --- |
+| `WaitOutcome.Ready` | `fd` is ready. Except on Windows, a regular file is ready at once, and on Linux so is every descriptor `epoll` does not take because it never blocks (a directory, `/dev/null`) |
+| `WaitOutcome.TimedOut` | `ms` milliseconds passed. A negative `ms` never answers it |
+| `WaitOutcome.Cancelled` | the task is cancelled |
+| `WaitOutcome.Failed` | the wait could not be made or did not last: `fd` is negative or closed, or the system refused something the wait needs (the poller, its wait, a duplicate of `fd`). On Windows, also when `fd` is not a socket |
+
+The first cause to end the wait is the answer, and it does not change after.
+A negative `fd` is `Failed` even in a cancelled task. `TimedOut` says that
+the limit passed, not that `fd` was idle: a descriptor that became ready as
+the limit passed can still answer it.
+
 ```ts
-import { cancelAfter, cancelled, readableWithin, taskId } from "nish:async"
+import { cancelAfter, readableWithin, taskId, WaitOutcome } from "nish:async"
 
 const serveOne = async (fd: i32): Promise<void> => {
   // The whole task gets two seconds; this one read gets half of one.
   cancelAfter(taskId(), 2000)
-  const ready = await readableWithin(fd, 500)
-  if (!ready) {
-    console.log(cancelled() ? "cancelled" : "timed out")
+  const outcome = await readableWithin(fd, 500)
+  if (outcome === WaitOutcome.TimedOut) {
+    console.log("timed out")
+  }
+  if (outcome !== WaitOutcome.Ready) {
     return
   }
 }
@@ -5326,8 +5380,16 @@ const serveOne = async (fd: i32): Promise<void> => {
 - **The bounded waits are waits.** Each is written only where it is
   awaited (NL2671, `reject_async_within_bare`) and takes two `i32`s:
   `` `readableWithin` takes two `i32`s: the descriptor it waits on, and the
-  milliseconds it waits at most before it answers false `` (NL2692,
-  `reject_async_within_argument`).
+  milliseconds it waits at most before it answers `WaitOutcome.TimedOut` ``
+  (NL2692, `reject_async_within_argument`).
+- **A bounded wait's answer is compared, not tested.** It is not a `boolean`,
+  so using it as a condition, under `!` or as an operand of `&&` or `||` is
+  `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
+  answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
+  (NL2957, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  `reject_async_outcome_and`).
+- **`WaitOutcome` comes from `nish:async`.** The library module that declares
+  it, `nish/async`, is not written in an import (NL2958, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -5371,8 +5433,9 @@ counterpart a task can await, so a program that calls either is
 `--emit-ts cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, since a Node promise is not a task the executor can cancel
-(NL4018, `tests/emit-ts/async/refused-cancel`). A program whose spawned tasks print in an
+`cancelAfter`, or imports `WaitOutcome`, since a Node promise is not a task
+the executor can cancel (NL4018, `tests/emit-ts/async/refused-cancel`,
+`tests/emit-ts/async/refused-outcome`). A program whose spawned tasks print in an
 interleaving prints the same lines in another order (`async_spawn`, the
 `order` row of `tests/differential/emit-ts-known.txt`).
 
@@ -7370,7 +7433,12 @@ export const main = (): i32 => {
   of the test: a root-package file that happens to sit at `std/text.ts` is an
   ordinary module, and its walker is called as written. The kernel picks a
   scalar, a 16-byte (SSE2 or NEON) or a 32-byte (AVX2) path on its first call,
-  and `NISH_SIMD=scalar|base|avx2` pins it.
+  and `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32
+  build, which has no environment to read: there a link calls the scalar path,
+  or the 128-bit one under `--cpu simd128`. `scripts/build.sh` links the kernel
+  into a module that calls it and into no other, under `--profile wasm` and
+  `--profile wasm-host` both, and does the same for `nish/regex`'s
+  `nish_regex_scan` (`npm test` "wasm-symbols").
 - **It is variable-time.** How long the search takes says where the first
   match is, so it is never for secret data: `std/crypto` does not call it on
   one, and `nish:secret`'s `expose` lets it through only because it touches
@@ -7609,7 +7677,7 @@ export const main = (): i32 => {
 ### Interfaces and object literals
 
 ```ts
-interface Pair { first: number; second: number; }
+interface Pair { first: i32; second: i32; }
 
 const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
 ```
@@ -9964,7 +10032,7 @@ exception:
   `[{ kind, at }]` with one entry per panic site, indexed by `site`. Passed to
   `load` (parsed), it ends each message with ` at path:line:col`; without it
   the message is the native text alone. Under `--profile wasm` the module
-  imports nothing and each panic is a bare trap, with no message and no
+  has no panic import and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
 - **A panic ends the module.** `memory` survives for a page that reads it:
@@ -11535,7 +11603,7 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:async`](reference/nish-async.md)** exports `spawn`, `awaitAll`,
 `sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled`, `cancelAfter`.
+`taskId`, `cancel`, `cancelled`, `cancelAfter`, `lend`, `WaitOutcome`.
 They are **reached only through the import**
 ([Async functions](#async-functions-async-and-await)).
 
@@ -15318,7 +15386,7 @@ when a key arrives early and the frame rate holds when none does.
 ```ts
 import { readStdin, setRawMode, waitStdin } from "nish:term";
 
-export const main = (): number => {
+export const main = (): i32 => {
   setRawMode(true);
   const keys: u8[] = new Array<u8>(16);
   let running = true;
@@ -16415,9 +16483,20 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   of one program hash under two keys. Iteration is still insertion order, so
   nothing a program prints depends on the key. When the entropy source fails
   the program panics before `main`: `` Map: the system's entropy source
-  failed ``. On wasm32 the key comes from WASI's `random_get`, and a reactor
-  module is keyed only once its host calls `_initialize`
-  (docs/security/json.md, JSON-13).
+  failed ``. Under `--target wasm32-wasi` the key comes from WASI's
+  `random_get`, and a reactor module is keyed only once its host calls
+  `_initialize` (docs/security/json.md, JSON-13). Under `--target wasm32` the
+  module asks its host for it: it imports `nish.entropy`, a function of no
+  arguments that answers 32 random bits, and calls it four times for each of
+  the two keys its programs use, once, before the first export it runs. The
+  loader `--emit-dts` writes answers it from `crypto.getRandomValues`. There is
+  no fixed key to fall back to: a host that leaves the import out cannot
+  instantiate the module, and an exception the import throws ends the call that
+  asked, or the load of a module that links C. A module with no keyed `Map` or
+  `Set` does not have the import (`tests/host-import/hash-seed`;
+  docs/security/wasm-host.md, "A map's hash key comes from the host"). A
+  compile without `--target wasm32` reads `getentropy` whatever its `.ll` is
+  linked as, so `scripts/build.sh` cannot link that `.ll` for a page.
 - **An integer, `boolean` or enum key is hashed under a per-process random
   key too**, drawn the same way: a key of 32 bits or fewer by
   multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` key by a
@@ -16425,7 +16504,7 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   unkeyed `fmix32` run within 8 times of as many ordinary keys, where 0.28
   ran them about 215 times slower (`tests/cases/map_key_int_collide`). The
   `i64` hash is keyed but not provably universal, and before `_initialize` a
-  wasm32 reactor hashes every key of 32 bits or fewer to one bucket
+  WASI reactor hashes every key of 32 bits or fewer to one bucket
   (docs/security/json.md, JSON-15). **A float key and a class instance key
   are not keyed**: a float hashes its canonical bits with `fmix64` and an
   instance its address, so a program keying a table by floats a peer chose
@@ -18757,6 +18836,12 @@ The call is not marked when:
   smaller number;
 - the call is not the whole of the `return`.
 
+One marked call still costs a frame a level. An export of a `--profile wasm-host`
+module over two memories that answers text or a typed array names the value to
+the runtime just before its `ret`, after the call. Such an export that calls
+itself 200,000 deep overflows the stack. Recurse in a function you do not export,
+and let the export call it.
+
 This changes how much stack a recursion costs and when memory is reused, never
 what a value holds. Turning the recursion into an actual loop is the optimiser's
 job, which every build profile but `debug` runs
@@ -19078,7 +19163,7 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | `error` | the code is not valid Nish |
 | `performance` | there is a faster way, the arithmetic is not what you meant, or the code can break memory |
 | `portability` | Node would give a different answer |
-| `deprecation` | it works today and will be removed later |
+| `deprecation` | it works, but it will be removed later or is kept only for ported code |
 
 Only an `error` stops the program from compiling. The other three are warnings.
 You always see performance and deprecation warnings, unless you turn the first off
@@ -19996,8 +20081,9 @@ by `tests/run.js`'s emit-ts section, and its pin is
 #### Deprecation warnings
 
 **Deprecation warnings are the third diagnostic that is not an error.** One
-marks a call the language still compiles, to exactly the IR it always did, and
-is going to take away in a later breaking release, naming what replaces it:
+marks a form the language still compiles, to exactly the IR it always did, and
+either is going to take away in a later breaking release or keeps only for
+ported code. The message names what to write instead:
 `file:line:col: deprecation: <text>`, with the excerpt, and
 `"severity":"deprecation"` under `--json`. They are **on by default** with no
 flag to silence them — `--no-warn-performance` does not, and `nish run` prints
@@ -20006,14 +20092,29 @@ them too — and **never change the exit code**.
 They print only for a compilation that checked cleanly, **before** the
 performance warnings and on the same streams, capped at 20 with
 `...and N more deprecation warnings` and an `N deprecation warnings` line, in
-the order the other two reports use. A call in a generic body warns once,
-however many instantiations check it. The standard library and the examples call
-nothing deprecated, and `npm test` fails the day one of them does.
+the order the other two reports use. A form in a generic body warns once,
+however many instantiations check it. Compiling a standard library module or an
+example prints none, and `npm test` fails the day one does.
 
-**Nothing is deprecated today**: band NL7xxx holds only the retired NL7001
-(`Arena.release` and `Arena.reset`) and NL7002 (`--unchecked-indexing`'s sites),
-whose constructs were removed before 1.0 rather than kept behind a warning
-(`tests/wordings/unreachable.txt`).
+**One form is kept for ported code: a bare `number`** (NL7003). Under the default
+number mode it is `i32`, not the double a TypeScript reader expects, so each
+module that writes it as a type gets one warning, at the first site, with the
+count:
+
+```
+app.ts:1:22: deprecation: `number` is `i32` here, not JavaScript's double (3 in this file); write `i32`, or `f64` for a fraction
+```
+
+In the files named on the command line, `--fix` rewrites every site to `i32`,
+which is what each already means, so the IR does not move. The warning is for
+the program's own modules: a dependency and the standard library never get it.
+It is silent wherever `number` was chosen on purpose, which is under
+`--number-mode f64` and in every `--compat` build, whatever its feature list or
+number mode. `number` itself is not going away.
+
+The rest of band NL7xxx is retired: NL7001 (`Arena.release` and `Arena.reset`)
+and NL7002 (`--unchecked-indexing`'s sites) named constructs that were removed
+before 1.0 rather than kept behind a warning (`tests/wordings/unreachable.txt`).
 
 #### Output for tools: `--json`
 
@@ -20030,7 +20131,7 @@ each message is one line of JSON:
 `message`), nothing else on stdout and nothing on stderr, with the same exit
 code. `severity` is `"error"` for every error, `"performance"` for a WP15 §8
 warning, `"portability"` for a WP33 one and `"deprecation"` for a deprecated
-call, which is the field a tool filters on; `code` is the stable identifier for
+form, which is the field a tool filters on; `code` is the stable identifier for
 the rule (`NL1013`, `NL2231`, ...) and is the field to key on, because the prose
 may improve between releases and the code may not. `doc` is the path of the
 code's entry in the diagnostics reference.
@@ -20658,8 +20759,9 @@ There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
 (`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
-are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
-wait answers `false` when the system cannot make the poller or wait on it
+are there `async-poller` and `async-wait` kinds: when the system cannot make
+the poller or wait on the descriptor, a `nish:async` descriptor wait answers
+`false`, and a bounded one answers `WaitOutcome.Failed`
 (`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
 Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
 answers through `s.join()` (#2592), so the call that makes the scope is no
@@ -20675,13 +20777,19 @@ key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
 each 128 bits and filled from `getentropy` by a constructor the compiled module
 registers to run before `main`: the string key, `nish_hash_key`, which the
 runtime defines, and the integer key, `nish_int_hash_key`, which the module
-defines itself; a module fills only the one its key types need.
+defines itself; a module fills only the one its key types need. A
+`--target wasm32` module defines each one it needs and fills it from its host's
+`nish.entropy` import.
 
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
-newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
-to the page's panic import, and a freestanding `wasm32` build traps), before
-`main` and before any of the program's code runs.
+newline to stderr and exits with status 1, before `main` and before any of the
+program's code runs. A `--target wasm32` module has no such panic, though
+`--emit-panics` lists the call there too: a host
+without `nish.entropy` cannot instantiate it, and an exception the import throws
+comes out of the export call that wanted the key, before that export's own code
+runs, or out of `load` where the module links C
+(`tests/host-import/hash-seed`).
 
 The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to

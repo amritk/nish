@@ -370,8 +370,8 @@ for (const { name, threads } of DEMOS) {
 
 // A lock's contended path and a channel are left out of the wasm threads
 // runtime: both would wait, and the page's main thread may not. A program that
-// uses either fails at the threaded wasm-host link, which names the symbol,
-// rather than linking a wait that blocks the page.
+// uses either is refused at its import (NL2959), rather than linking a wait that
+// blocks the page.
 {
   const programs = {
     mutex: {
@@ -397,7 +397,7 @@ export const count = (): i32 => {
   return LAST[0]
 }
 `,
-      symbols: ["nish_mutex_wait"],
+      imported: "Mutex",
     },
     channel: {
       source: `import { Channel, scope } from "nish/threads"
@@ -438,10 +438,10 @@ export const total = (n: i32): i32 => {
   return LAST[0]
 }
 `,
-      symbols: ["nish_channel_send"],
+      imported: "Channel",
     },
   }
-  for (const [name, { source, symbols }] of Object.entries(programs)) {
+  for (const [name, { source, imported }] of Object.entries(programs)) {
     const dir = path.join(scratch, `left-out-${name}`)
     fs.mkdirSync(path.join(dir, "ll"), { recursive: true })
     fs.writeFileSync(path.join(dir, "main.ts"), source)
@@ -450,31 +450,14 @@ export const total = (n: i32): i32 => {
       ["main.ts", "--target", "wasm32", "--threads", "--allow-panics", "-o", "ll/"],
       { cwd: dir, encoding: "utf8" }
     )
-    const ll = compiled.status === 0 ? fs.readdirSync(path.join(dir, "ll")).filter((f) => f.endsWith(".ll")) : []
-    const linked =
-      ll.length === 0
-        ? undefined
-        : spawnSync(
-            "bash",
-            [
-              path.join(root, "scripts", "build.sh"),
-              ...ll.map((f) => path.join("ll", f)),
-              path.join(root, "runtime", "runtime-wasm.c"),
-              "-o",
-              "main.wasm",
-              "--profile",
-              "wasm-host",
-              "--threads",
-            ],
-            { cwd: dir, encoding: "utf8" }
-          )
     check(
-      `gfx-demos: a ${name} program's threaded wasm-host link fails, naming ${symbols.join(", ")}`,
-      linked !== undefined &&
-        linked.status !== 0 &&
-        symbols.every((s) => linked.stderr.includes(`undefined symbol: ${s}`)) &&
-        !fs.existsSync(path.join(dir, "main.wasm")),
-      linked === undefined ? shown(compiled) : shown(linked)
+      `gfx-demos: a ${name} program is refused for wasm32 at its import of ${imported}`,
+      compiled.status === 1 &&
+        compiled.stderr.includes(
+          `\`nish/threads\` reaches a \`${imported}\`'s wait, and a freestanding wasm32 build links none`
+        ) &&
+        fs.readdirSync(path.join(dir, "ll")).length === 0,
+      shown(compiled)
     )
   }
 }

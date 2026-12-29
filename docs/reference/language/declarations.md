@@ -88,7 +88,7 @@ A function is declared as an arrow bound to a module-level `const`
 ([wp22-arrow-functions.md](https://github.com/amritk/nish/blob/main/docs/wp22-arrow-functions.md)):
 
 ```ts
-const add = (a: number, b: number): number => {
+const add = (a: i32, b: i32): i32 => {
   return a + b;
 };
 
@@ -209,8 +209,8 @@ A non-`void` function must return on every path
 ### Default and rest parameters
 
 ```ts
-const scale = (x: number, by: number = 2): number => { return x * by }
-const area = (w: number, h: number = w): number => { return w * h }
+const scale = (x: i32, by: i32 = 2): i32 => { return x * by }
+const area = (w: i32, h: i32 = w): i32 => { return w * h }
 const total = (...xs: i64[]): i64 => { let s: i64 = 0; for (const x of xs) { s = s + x } return s }
 
 scale(3)        // scale(3, 2)
@@ -1459,7 +1459,8 @@ whose symbol carries the package, may have any of these names
 **A wasm module's function is not named `memory`.** The module exports its
 linear memory as `memory` (the second one, where a `wasm-host` module has
 two), and `scripts/build.sh --profile wasm` links with `--export-all`
-(`--profile wasm-host` with an export list of the module's exported
+(or `--export-dynamic`, for a module that seeds a hash key;
+`--profile wasm-host` with an export list of the module's exported
 functions and `memory`), so in that module an exported
 function of that name, or any function under `--no-strict-exports`, is a
 second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
@@ -1807,7 +1808,18 @@ in `load` `` (`tests/link/package_wasm_hostless`,
 calls one in a function the program never reaches is not refused: a
 wasm32 program may import `nish/cli` for `Style` (`npm test` "wasm
 hostless"). `--target wasm32-wasi` and `--profile wasi` have the calls,
-and refuse none of them.
+and refuse none of them. Such a call in a dependency or the standard
+library is emitted as a trap, so that the module links though
+`--profile wasm` exports every function of the files it is given.
+
+**An import of what a page has nothing under is refused** (NL2959): a
+freestanding wasm32 build links no POSIX shared memory and no SQLite, and
+no `Mutex` or `Channel`, whose wait a page's main thread may not make. So
+an import of `nish/sync/shm`, `nish/sync/ring` or `nish/sqlite`, or of
+either name from `nish/threads`, is an error at the import, `--threads` or
+not: `` `nish/sqlite` reaches SQLite's C library (which `--profile wasi`
+links), and a freestanding wasm32 build links none ``
+(`tests/link/wasm_modules_refused`, `tests/link/wasm_waits_refused`).
 
 An imported constant contributes no `declare` and no relocation: it is
 folded into every use site in the importing module exactly as it is in the
@@ -1917,7 +1929,7 @@ rather than a link error. The design is
 ## `main`
 
 ```ts
-export const main = (): number => {   // or `: void`; `: i32` in f64 mode
+export const main = (): i32 => {      // or `: void`
   console.log("hello");
   return 0;                             // the process exit code
 };
@@ -1930,9 +1942,9 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 - It takes no parameters (`` `main` cannot take parameters ``,
   `tests/cases/reject_main_params`; the command line is
   [`process.argv`](builtins.md#process)) and
-  returns `void` (exit code 0, `tests/cases/entry_main_void`) or an
-  `i32`-lowered `number` (`tests/cases/entry_main`, `tests/link/two_file`).
-  In f64 mode declare `main(): i32`; `main(): number` is rejected with
+  returns `void` (exit code 0, `tests/cases/entry_main_void`) or `i32`
+  (`tests/cases/entry_main`, `tests/link/two_file`). `main(): number` is the
+  same where `number` is `i32`; in f64 mode it is rejected with
   `` `main` must return void or an i32 number ... under --number-mode f64 declare `main(): i32` ``
   *(CLI only)*.
 - The user's function is emitted as `@nish_main`; the compiler adds a C
@@ -1946,16 +1958,16 @@ export const main = (): number => {   // or `: void`; `: i32` in f64 mode
 
 ```ts
 class Point {
-  x: number;
-  y: number;
+  x: i32;
+  y: i32;
   label: string = "p";          // literal initializer
 
-  constructor(x: number, y: number) {
+  constructor(x: i32, y: i32) {
     this.x = x;
     this.y = y;
   }
 
-  manhattan(): number {
+  manhattan(): i32 {
     return this.x + this.y;
   }
 }
@@ -3506,14 +3518,15 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](../../security/async.md),
 ASYNC-4).
 
-A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
-`false` when the system cannot make its poller or the poller's wait fails, as
-it does for a closed descriptor: every pending descriptor wait wakes with
-`false`, and the timers keep running. The errno does not reach the program. A
-failed create is tried again at the next wait. No such call is a
-[panic site](semantics-decisions/panic-sites.md), so `--deny-panics` accepts it
+When the system cannot make its poller, the wait that asked for it fails at
+once; when the poller's wait fails, every pending descriptor wait does. Either
+way it answers as for a closed descriptor: `readable` and `writable` answer
+`false`, and `readableWithin` and `writableWithin`, below, answer
+`WaitOutcome.Failed`. The timers keep running. The errno does not reach the
+program. A failed create is tried again at the next wait. No such call is a [panic site](semantics-decisions/panic-sites.md), so `--deny-panics` accepts it
 ([`docs/security/async.md`](../../security/async.md), ASYNC-21;
-`tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
+`tests/link/async_poller_fail`, `tests/link/async_wait_poller_fail`,
+`tests/link/deny_panics_async`).
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -3559,30 +3572,48 @@ calls:
 
 | Call | Answers |
 | --- | --- |
-| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | `true` once `fd` is ready; `false` when `ms` milliseconds passed first, when the wait could not be made, or when the task is cancelled. A negative `ms` waits without a limit |
+| `await readableWithin(fd, ms)`, `await writableWithin(fd, ms)` | a `WaitOutcome`, below: whether `fd` is ready, `ms` milliseconds passed first, the task was cancelled or the wait could not be made. A negative `ms` waits without a limit |
 | `taskId()` | the running task's handle, an `i64`; `main`'s is 0 |
 | `cancel(task)` | `true` when the task was still running, so it is now cancelled; `false` for a finished task or `main` |
 | `cancelled()` | whether the running task has been cancelled |
 | `cancelAfter(task, ms)` | as `cancel`, `ms` milliseconds from now unless the task finishes first; a later call replaces the deadline, a negative `ms` removes it |
 
 A cancel is cooperative: it never stops a task in the middle of its code.
-Every `sleep`, `readable`, `writable` or bounded wait the task has parked
-answers `false` at once, and every one it makes later answers `false`
-without parking, so the task runs on to its end, its `using` bindings
+Every wait the task has parked answers at once, and every one it makes later
+answers without parking: `sleep`, `readable` and `writable` answer `false`,
+and a bounded wait `WaitOutcome.Cancelled`. So the task runs on to its end, its `using` bindings
 dispose and its region is freed. A task that does not await is not reached
 until it does. A handle names its task and no later one: a handle kept past
 its task's end, once the executor reuses the task's slot, cancels nothing
 ([`docs/security/async.md`](../../security/async.md), ASYNC-18).
 
+`WaitOutcome` is an enum imported from `nish:async`, and a bounded wait
+answers one of its four members (`async_wait_outcome`,
+`tests/link/async_wait_poller_fail`):
+
+| Member | The wait ended because |
+| --- | --- |
+| `WaitOutcome.Ready` | `fd` is ready. Except on Windows, a regular file is ready at once, and on Linux so is every descriptor `epoll` does not take because it never blocks (a directory, `/dev/null`) |
+| `WaitOutcome.TimedOut` | `ms` milliseconds passed. A negative `ms` never answers it |
+| `WaitOutcome.Cancelled` | the task is cancelled |
+| `WaitOutcome.Failed` | the wait could not be made or did not last: `fd` is negative or closed, or the system refused something the wait needs (the poller, its wait, a duplicate of `fd`). On Windows, also when `fd` is not a socket |
+
+The first cause to end the wait is the answer, and it does not change after.
+A negative `fd` is `Failed` even in a cancelled task. `TimedOut` says that
+the limit passed, not that `fd` was idle: a descriptor that became ready as
+the limit passed can still answer it.
+
 ```ts
-import { cancelAfter, cancelled, readableWithin, taskId } from "nish:async"
+import { cancelAfter, readableWithin, taskId, WaitOutcome } from "nish:async"
 
 const serveOne = async (fd: i32): Promise<void> => {
   // The whole task gets two seconds; this one read gets half of one.
   cancelAfter(taskId(), 2000)
-  const ready = await readableWithin(fd, 500)
-  if (!ready) {
-    console.log(cancelled() ? "cancelled" : "timed out")
+  const outcome = await readableWithin(fd, 500)
+  if (outcome === WaitOutcome.TimedOut) {
+    console.log("timed out")
+  }
+  if (outcome !== WaitOutcome.Ready) {
     return
   }
 }
@@ -3591,8 +3622,16 @@ const serveOne = async (fd: i32): Promise<void> => {
 - **The bounded waits are waits.** Each is written only where it is
   awaited (NL2671, `reject_async_within_bare`) and takes two `i32`s:
   `` `readableWithin` takes two `i32`s: the descriptor it waits on, and the
-  milliseconds it waits at most before it answers false `` (NL2692,
-  `reject_async_within_argument`).
+  milliseconds it waits at most before it answers `WaitOutcome.TimedOut` ``
+  (NL2692, `reject_async_within_argument`).
+- **A bounded wait's answer is compared, not tested.** It is not a `boolean`,
+  so using it as a condition, under `!` or as an operand of `&&` or `||` is
+  `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
+  answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
+  (NL2957, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  `reject_async_outcome_and`).
+- **`WaitOutcome` comes from `nish:async`.** The library module that declares
+  it, `nish/async`, is not written in an import (NL2958, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -3636,8 +3675,9 @@ counterpart a task can await, so a program that calls either is
 `--emit-ts cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, since a Node promise is not a task the executor can cancel
-(NL4018, `tests/emit-ts/async/refused-cancel`). A program whose spawned tasks print in an
+`cancelAfter`, or imports `WaitOutcome`, since a Node promise is not a task
+the executor can cancel (NL4018, `tests/emit-ts/async/refused-cancel`,
+`tests/emit-ts/async/refused-outcome`). A program whose spawned tasks print in an
 interleaving prints the same lines in another order (`async_spawn`, the
 `order` row of `tests/differential/emit-ts-known.txt`).
 
@@ -5709,7 +5749,12 @@ ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
 of the test: a root-package file that happens to sit at `std/text.ts` is an
 ordinary module, and its walker is called as written. The kernel picks a
 scalar, a 16-byte (SSE2 or NEON) or a 32-byte (AVX2) path on its first call,
-and `NISH_SIMD=scalar|base|avx2` pins it.
+and `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32
+build, which has no environment to read: there a link calls the scalar path,
+or the 128-bit one under `--cpu simd128`. `scripts/build.sh` links the kernel
+into a module that calls it and into no other, under `--profile wasm` and
+`--profile wasm-host` both, and does the same for `nish/regex`'s
+`nish_regex_scan` (`npm test` "wasm-symbols").
 
 **It is variable-time.** How long the search takes says where the first
 match is, so it is never for secret data: `std/crypto` does not call it on
@@ -5961,7 +6006,7 @@ tested natively and under `--profile wasi` (`tests/link/std_sqlite*`).
 ## Interfaces and object literals
 
 ```ts
-interface Pair { first: number; second: number; }
+interface Pair { first: i32; second: i32; }
 
 const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
 ```
@@ -8440,7 +8485,7 @@ thrown either way.
 `[{ kind, at }]` with one entry per panic site, indexed by `site`. Passed to
 `load` (parsed), it ends each message with ` at path:line:col`; without it
 the message is the native text alone. Under `--profile wasm` the module
-imports nothing and each panic is a bare trap, with no message and no
+has no panic import and each panic is a bare trap, with no message and no
 site; the same loader still marks the module dead on it, so later calls
 throw as above.
 

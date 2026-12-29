@@ -35,7 +35,9 @@
 #          lld, LTO code generation runs on every core.
 #   size   -Oz + LTO + section GC + strip + no unwind tables. Rust
 #          `opt-level="z"`, `panic="abort"`, `strip=true` equivalent.
-#   wasm   wasm32 freestanding module exporting every non-internal function;
+#   wasm   wasm32 freestanding module exporting every non-internal function
+#          (when the program asks its host for the hash key of a Map or Set,
+#          the runtime's are the five that wasm-host exports);
 #          load it from Node. Add runtime/runtime-wasm.c to the inputs when a
 #          function uses arrays (the arena and the array cold paths, no libc);
 #          strings and I/O still need a WASI runtime and are not available.
@@ -1884,7 +1886,7 @@ case "$profile${lib:+ library}" in
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-bytes.c|runtime-bytes.c) bytes_named=1 ;;
-        *.ll) if grep -q '@nish_bytes_skip_' "$i"; then bytes_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(bytes_skip_|json_put_string\()' "$i"; then bytes_wanted=1; fi ;;
       esac
     done
     if [ "$bytes_wanted" = 1 ] && [ "$bytes_named" = 0 ]; then
@@ -2073,6 +2075,26 @@ case "$profile${lib:+ library}" in
     # -mbulk-memory lowers llvm.memset/memcpy (`new Array<T>(n)`, `push` growth) to the
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown "${wasm_level[@]}" -nostdlib -mbulk-memory -ffp-contract=off)
+    # The runtime's entry points a loader calls.
+    arena_exports=(nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena)
+    # The wasm profile exports everything. --export-all exports the linker's own
+    # __wasm_call_ctors too, and wasm-ld then takes the host to be the one that
+    # runs the constructors: a Map's random hash key would stay all zeros
+    # behind a host that does not. A program that asks for a key, which names
+    # @nish_entropy (seedFromHost in src/features/collections/emit.ts) whether
+    # it is handed over as IR, bitcode, an object or an archive, links
+    # --export-dynamic, which exports what the inputs define with default
+    # visibility and leaves wasm-ld to run the constructors before each export,
+    # as it does under wasm-host. The runtime's functions are hidden, so the
+    # ones a loader calls are named.
+    wasm_exports=("-Wl,--export-all")
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      if LC_ALL=C grep -qa 'nish_entropy' "$i"; then
+        wasm_exports=("-Wl,--export-dynamic")
+        for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
+        break
+      fi
+    done
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
     if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
     if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
@@ -2093,7 +2115,23 @@ case "$profile${lib:+ library}" in
     # program that defines its own keeps it.
     make_work
     "$CC" "${wasm_compile[@]}" -DNISH_WASM_MULTI3_ONLY -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c" -o "$work/multi3.o"
-    multi3_lib=("-Wl,--start-lib,$work/multi3.o,--end-lib")
+    # runtime-simd.c's two searches, `nish/text`'s `indexOfAny` and the scan
+    # `nish/regex` starts its matches with, are linked the same way: each an
+    # object of its own, so a module that calls one does not carry the other.
+    # They are compiled only for IR that names one, since most names neither.
+    lazy_objects=("$work/multi3.o")
+    for kernel in str_index_of_any:ANY regex_scan:SCAN; do
+      for i in ${inputs[@]+"${inputs[@]}"}; do
+        case "$i" in
+          *.ll) if grep -q "@nish_${kernel%%:*}(" "$i"; then
+            "$CC" "${wasm_compile[@]}" "-DNISH_SIMD_ONLY_${kernel#*:}" -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-simd.c" -o "$work/simd-${kernel#*:}.o"
+            lazy_objects+=("$work/simd-${kernel#*:}.o")
+            break
+          fi ;;
+        esac
+      done
+    done
+    lazy_lib=("-Wl,--start-lib" "${lazy_objects[@]}" "-Wl,--end-lib")
     # A page's C: runtime/page-libc.c, each source, and what ships built, all
     # objects before the C library that answers them. page-libc.c is never LTO
     # bitcode, so the code generator's own calls find its malloc.
@@ -2225,7 +2263,7 @@ case "$profile${lib:+ library}" in
         esac
       done
       if [ "$runtime_linked" = 1 ] && [ "$page_only_runtime" = 0 ]; then
-        for name in nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena; do
+        for name in "${arena_exports[@]}"; do
           exports+=("-Wl,--export=$name")
         done
       fi
@@ -2257,7 +2295,7 @@ case "$profile${lib:+ library}" in
             *.ll)
               while read -r name; do
                 case "$name" in
-                  nish_alloc_array_from|nish_export_out|nish_string_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
+                  nish_alloc_array_from|nish_export_out|nish_string_from|nish_string_out|nish_arms_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
                   *) echo "error: '$name' is not a crossing helper the runtime defines" >&2; exit 2 ;;
                 esac
               done < <(sed -nE 's/^; nish\.crossing (.*)$/\1/p' "$i" | sort -u) ;;
@@ -2362,7 +2400,7 @@ case "$profile${lib:+ library}" in
         # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
         page_link=("$CC" --target=wasm32-unknown-unknown -nostdlib
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"}
-          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")
+          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${lazy_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")
         if [ "$page_c" = 1 ]; then link_page_c; check_page_c; else "${page_link[@]}"; fi
         if [ "$wasm_memories" = 2 ]; then
           # A --memory build's memory 1 is fixed as memory 0 is: it never
@@ -2378,7 +2416,7 @@ case "$profile${lib:+ library}" in
         "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
           ${tls[@]+"${tls[@]}"} \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          "${host_inputs[@]}" "${multi3_lib[@]}" -o "$out"
+          "${host_inputs[@]}" "${lazy_lib[@]}" -o "$out"
       fi
       if [ "$profile" = wasm ]; then
         :                              # as without C: no pass of its own
@@ -2415,13 +2453,13 @@ case "$profile${lib:+ library}" in
     elif [ "$debug" = 1 ]; then
       wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
       "$CC" --target=wasm32-unknown-unknown -nostdlib \
-        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${objects[@]}" "${lazy_lib[@]}" -o "$out"
     else
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
-        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${inputs[@]}" "${lazy_lib[@]}" -o "$out"
     fi ;;
   wasi)
     find_wasi_sysroot "the wasi profile"
