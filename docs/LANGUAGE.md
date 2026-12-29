@@ -1856,19 +1856,25 @@ same union for the wasm build, and the generated loader packs an argument and
 unpacks a result. A `Result` held by pointer still does not cross either JS
 boundary: it is arena memory the next call may recycle.
 
-**A wasm export's `string` result is a JS string; a `string` parameter is
-not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
+**A wasm export's `string` parameter and `string` result are JS strings**
+(`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
+`TextEncoder` into a string of the call's arena, so its `length` in the module
+is its count of UTF-8 bytes, a lone surrogate arrives as U+FFFD, and it is
+released with the call's mark unless [root storage](#root-storage-an-object-graph-kept-between-calls)
+keeps it. An argument that is not a JS string is a `TypeError` before the
+module runs (`tests/link/wasm_string_param`; `tests/run.js`, section
+`wasm-string-param`). The loader decodes the result's
 UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
 never holds module memory; an invalid sequence becomes U+FFFD. With two
 memories, the default for a page module
 ([Host modules](#host-modules-the-functions-a-page-supplies)), it decodes the
 copy the module makes in the exchange area; with `--memories 1`, the string
-itself, straight out of the arena. An export that takes a `string` is left out
-of the `.d.ts` and the loader with
-`` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
-the page writes the text into a `u8[]` module storage and the module reads
+itself, straight out of the arena. A `string | null`, a `string[]` and a class
+that holds a string are still left out of the `.d.ts` and the loader, each with
+its reason. Text can also cross through module storage, with no allocation:
+the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
-Going the other way, `textRead(buf, n)` answers `null` for an `n` that is
+`textRead(buf, n)` answers `null` for an `n` that is
 negative or past the buffer, and each writer (`textWrite`, `textWriteInt`,
 `textWriteF64`) takes the offset to write at and answers the offset after
 what it wrote, so writes chain. **Text that does not fit writes nothing and

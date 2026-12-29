@@ -5760,13 +5760,14 @@ function Emitter.crossingHelpers(this: Emitter): string[] -> @Emitter.crossingHe
   stackSites=0 stackLocals=0
   local +0:9 argIn: boolean (let)
   local +1:9 arrayOut: boolean (let)
-  local +2:9 stringOut: boolean (let)
-  local +3:16 sig: FunctionSig (const)
-  callee +4:12 bridgesPage -> @bridgesPage
-  local +7:18 type: i32 (const)
-  callee +8:13 typedView -> @typedView
-  callee +14:18 typedView -> @typedView
-  local +18:11 names: string[] (const)
+  local +2:9 stringIn: boolean (let)
+  local +3:9 stringOut: boolean (let)
+  local +4:16 sig: FunctionSig (const)
+  callee +5:12 bridgesPage -> @bridgesPage
+  local +8:18 type: i32 (const)
+  callee +9:13 typedView -> @typedView
+  callee +17:18 typedView -> @typedView
+  local +21:11 names: string[] (const)
 function Emitter.exportTakesRange(this: Emitter): boolean -> @Emitter.exportTakesRange [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: this

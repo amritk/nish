@@ -16,7 +16,7 @@ const bytes = readFileSync(new URL("./main.wasm", import.meta.url))
 const m = loadSync(bytes, { host, onPanic: () => {} })
 const show = (s) => JSON.stringify(s)
 console.log(`speak ${m.speak(42, 0.1 + 0.2)}`)
-console.log(`label ${show(m.label(-7))} fixed ${show(m.fixed())} nothing ${show(m.nothing())} takes ${typeof m.takes}`)
+console.log(`label ${show(m.label(-7))} fixed ${show(m.fixed())} nothing ${show(m.nothing())} takes ${m.takes("é\u{1D11E}")}`)
 const mark = raw.nish_arena_mark()
 const size = m.memory.buffer.byteLength
 let same = true
