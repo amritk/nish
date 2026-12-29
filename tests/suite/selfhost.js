@@ -5304,6 +5304,21 @@ export const selfHostingSections = async () => {
           .filter(Boolean)
           .join("\n") || "the run step does not run from the artifact's root"
       )
+      // `actions/download-artifact` opens every entry's file at once, and Node on
+      // Windows holds at most 8,192 open files. The artifact has more entries
+      // than that, so the action must leave it zipped for tar (#4389).
+      const downloadStep = nativeJob
+        .split(/\n(?= {6}- )/)
+        .filter((step) => /uses: actions\/download-artifact@/.test(step))
+      check(
+        "ci.yml: the windows-native job unpacks the windows-exe artifact with tar, not in the download action",
+        downloadStep.length === 1 &&
+          /^ {10}skip-decompress: true$/m.test(downloadStep[0]) &&
+          /^ +"\$SYSTEMROOT\/System32\/tar\.exe" -xf windows-exe-zip\/windows-exe\.zip -C windows-exe$/m.test(
+            nativeJob
+          ),
+        "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
+      )
     }
 
     // WP19 G3: which equalities `scripts/bootstrap.sh --verify` asserts, and
