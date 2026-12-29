@@ -288,7 +288,9 @@ const readsOf = (tree, name) => {
     }
   }
   const named = namedPaths(tree, dirs)
-  return named.refusal === null ? { dirs, paths: named.paths, refusal: null } : none(named.refusal)
+  // `build/` is scratch: a program reads there only what it, or its own compile, wrote.
+  const paths = named.paths.filter((p) => !p.startsWith("build/"))
+  return named.refusal === null ? { dirs, paths, refusal: null } : none(named.refusal)
 }
 
 /**

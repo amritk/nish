@@ -35,6 +35,9 @@ const PROGRAMS = {
   // `--emit-header` writes to the checkout's own build/, outside the compile's directory.
   "sent/main.ts": `export const same = (n: i32): i32 => n\n\n${MAIN}`,
   "sent/args": "--emit-header build/test/link/sent/nish.h\n",
+  "sent/package.json":
+    '{ "name": "sent", "private": true, "nish": { "link": { "sources": ["probe.c"] } } }\n',
+  "sent/probe.c": '#include "../../../build/test/link/sent/nish.h"\n',
   "portable/main.ts": MAIN,
   "portable/expected.portability": "",
   "sqlite/main.ts":
@@ -301,6 +304,13 @@ export const outputKeySections = async () => {
     "output-key: a source compiled in a directory of its own is found there, with its headers",
     "runtime/sqlite/nish-sqlite.c" in inputs && "runtime/nish.h" in inputs && !("runtime" in inputs),
     Object.keys(inputs).join("\n")
+  )
+
+  const again = movedBy(before.sent, await outputKey(base, nish(base), "sent"))
+  check(
+    "output-key: the header an earlier compile left in build/ moves nothing",
+    again === null,
+    JSON.stringify(again)
   )
 
   // Each edit is made in a checkout of its own, at a path of its own, so an
